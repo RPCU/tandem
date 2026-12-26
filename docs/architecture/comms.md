@@ -43,6 +43,14 @@ recommendation below as built, and no text chat (6).
    comes back later, its 12 s counted all together; shown to its end, or the key pressed, it is seen for good:
    `ping_tip = off` in `tandem.ini`, never the save. The test roles have it
    off (`tools/game.sh role`).
+   **While watching the host's picture** (`WatchPing.reds`, 2026-12-26, not
+   run in game; scenario `spectate-ping`): the key marks what the picture
+   shows, its middle, with a hint of its own ("Mark this for NAME") as long
+   as it does; the look goes through the host's body when the picture is its
+   eyes. The game's look-at is kept only on the picture's ray (as through a
+   partner's optics, seen on 2.51), else the first static wall or ground
+   there. No mark in a cutscene, nor before the picture is up: until then
+   the key marked what our parked V, unseen, stood in front of.
 2. **The link: automatic in a co-op pair, with a setting** (decided).
    `tandem.ini` `link = auto` (default): every partner is linked from the
    start, until either side breaks it; `ask`: a link starts on a request
@@ -70,7 +78,9 @@ recommendation below as built, and no text chat (6).
    quickhack's reveals (outlined for the hack's length). Default `auto`:
    two to four friends who join each other want shared
    scans without a ceremony; `ask` is for sessions with strangers (join
-   codes passed around) and costs nothing to keep.
+   codes passed around) and costs nothing to keep. A link that makes itself
+   (`auto`) is shown by the party list, with no notice nor sound (2026-12-26);
+   one called for and answered says so.
    **The key never ends a link** (the user, 2026-12-23; it did since
    2026-11-19: a partner crossing the crosshair of an enemy's ping cost both
    the shared scans and the party bar). On a linked partner's V or car the

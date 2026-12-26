@@ -1217,6 +1217,7 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_saves) {
       this.m_saves.Chosen();
     }
+    TandemSessionRules.NoteEnd("");
     this.EndSession(true);
     TandemNative.Leave();
     TandemCoop.Notice(this.GetGameInstance(), notice);
@@ -3007,8 +3008,8 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.Log(s"\(line)\(wheel), \(ArraySize(this.m_parked)) parked copies");
   }
 
-  // For Radio.reds: whose copy a car is (0: ours or the world's), the remote
-  // players sitting in our car, and every car copy we made (driven or parked).
+  // For Radio.reds: whose copy a car is (0: ours or the world's), and every car
+  // copy we made (driven or parked).
   public func CarOwnerOf(id: EntityID) -> Uint32 {
     return this.CarOwner(id);
   }
@@ -3016,18 +3017,6 @@ public class TandemSystem extends ScriptableSystem {
   // Whose car a copy is, driven or parked (0: ours, the world's, no one's).
   public func CopyOwnerOf(id: EntityID) -> Uint32 {
     return this.CopyOwner(id);
-  }
-
-  public func Riders() -> Int32 {
-    let riders = 0;
-    if this.m_you != 0u {
-      for puppet in this.m_puppets {
-        if TDBID.IsValid(TandemNative.RemoteSeatVehicle(puppet.player)) && TandemNative.RemoteSeatOwner(puppet.player) == this.m_you {
-          riders += 1;
-        }
-      }
-    }
-    return riders;
   }
 
   // The copy of the vehicle a remote player is in (none: no copy here).
@@ -3282,6 +3271,7 @@ public class TandemSystem extends ScriptableSystem {
           break;
         case 4:
           this.m_you = event.player;
+          TandemSessionRules.NoteEnd("");
           if IsDefined(this.m_revive) {
             this.m_revive.InSession();
           }
@@ -3307,6 +3297,9 @@ public class TandemSystem extends ScriptableSystem {
           break;
         case 3:
           TandemNative.Log(s"session ended: \(event.name)");
+          if this.m_you != 0u {
+            TandemSessionRules.NoteEnd(event.name);
+          }
           if this.m_you != 0u {
             TandemText.NoticeReason(this.GetGameInstance(), "Session-Ended", event.name);
           }

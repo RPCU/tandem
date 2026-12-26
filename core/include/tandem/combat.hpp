@@ -547,4 +547,47 @@ bool Special(const proto::NpcStrike &strike);
 inline bool FriendlyFire(const proto::Rules &rules) {
   return (rules.flags & proto::kRuleFriendlyFire) != 0;
 }
+
+// ---- an enemy a player brought down: who else is paid for it ----
+// (progression.md, "XP rules": the user, 2026-12-26: every player who took
+// part, not the killer alone.) Each game asks it for its own V when an NPC is
+// dead, knocked out or defeated by another player's hand (or by its own V's
+// with nobody paid by the game), and pays the level XP and street cred the
+// game pays its killer: whole, once per NPC; a bounty's eddies stay the
+// killer's. Times are seconds ago, < 0: never.
+struct Fallen {
+  bool byPlayer{};    // a player brought it down (an NPC's or an accident's end: nothing, as alone)
+  bool paid{};        // our V was paid for it already (a defeat, then a kill)
+  bool elsewhere{};   // our V is in another world
+  float metres{-1.f}; // our V from it (< 0: unknown)
+  bool boss{};
+  bool fighter{}; // no civilian (kBeside alone asks)
+  float share{};  // of its health our V's own hits took, percent
+  float hurtAgo{-1.f};
+  float effectAgo{-1.f};  // a harmful effect of our V's on it (npcs::EffectIsHit)
+  bool sameCar{};         // our V sits in the car of who brought it down
+  float foughtAgo{-1.f};  // it had our V for an enemy, detected (NpcEntry::detected)
+  float deedAgo{-1.f};    // our V did its part in another enemy (kPartShare, an effect)...
+  float deedMetres{-1.f}; // ...that far from this one
+  float helpAgo{-1.f};    // our V was reviving somebody, or lay down itself
+};
+enum class TookPart : std::uint8_t { None = 0, Damage = 1, Effect = 2, Car = 3, Beside = 4 };
+inline constexpr float kPartReach = 100.f;   // metres, whatever the part
+inline constexpr float kPartShare = 10.f;    // percent of its health...
+inline constexpr float kPartBossShare = 5.f; // ...a boss's
+inline constexpr float kPartHurtFor = 120.f;
+inline constexpr float kPartEffectFor = 60.f;
+inline constexpr float kPartBesideReach = 50.f;
+// Beside: the same fight, not any near one. It fought our V as well, and our V
+// had its hands full there: a part (never a stray bullet) in another enemy
+// close to it, or a revive. One that lies down or revives is let go by the
+// enemies: longer.
+inline constexpr float kPartFoughtFor = 10.f;
+inline constexpr float kPartFoughtHelping = 120.f;
+inline constexpr float kPartDeedFor = 20.f;
+inline constexpr float kPartDeedReach = 30.f;
+inline constexpr float kPartHelpFor = 10.f;
+// The share of its health that is a part.
+float PartShare(bool boss);
+TookPart TookPartIn(const Fallen &fallen);
 } // namespace tandem::combat

@@ -740,6 +740,7 @@ public class TandemNpcs {
     let outcomes = TandemOutcomes.Of(this.m_game);
     if IsDefined(outcomes) {
       outcomes.Tick(now, you, this);
+      TandemAssists.Tick(this.m_game);
     }
   }
 
@@ -3008,6 +3009,9 @@ public class TandemNpcs {
     ArrayPush(this.m_roundBodies, npc);
     this.SharePart(49);
     let mask = this.Detected(npc, watched);
+    if (mask & TandemStealth.BitOf(this.m_you)) != 0 {
+      TandemAssists.Fights(npc);
+    }
     this.SharePart(38);
     let detectedBefore = known.detects;
     // One in a workspot (a bench, a stall) is placed by it on both games
@@ -3216,6 +3220,7 @@ public class TandemNpcs {
       TandemCorpses.Watch(this.m_game, known.npc, known.id);
       if by != this.m_you {
         this.PayAssist(player, known.id);
+        TandemAssists.Fell(this.m_game, npc, known.npc, by, false);
       }
     }
   }
@@ -3286,6 +3291,7 @@ public class TandemNpcs {
     let named = body.GetKiller() as GameObject;
     if killer != this.m_you || !IsDefined(named) || named != player {
       this.PayAssist(player, known.id);
+      TandemAssists.Fell(this.m_game, body as NPCPuppet, known.npc, killer, false);
     }
     // Its quest and important items reach the guests' corpses (Loot.reds).
     TandemLoot.HostCorpse(this.m_game, known.id, known.npc);
@@ -3850,6 +3856,7 @@ public class TandemNpcs {
     TandemFight.SendNpcDefeat(known.npc, by);
     if by != this.m_you {
       this.PayAssist(GetPlayer(this.m_game), known.id);
+      TandemAssists.Fell(this.m_game, GameInstance.FindEntityByID(this.m_game, known.id) as NPCPuppet, known.npc, by, false);
       TandemNative.Log(s"npcs: \(known.npc)'s defeat is player \(by)'s: said, our assist paid");
     }
   }
@@ -5546,6 +5553,7 @@ public class TandemNpcs {
         let pay = new ProcessQueuedCombatExperience();
         pay.Set(player, proxy.id);
         GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PlayerDevelopmentSystem").QueueRequest(pay);
+        this.TookPart(proxy, by);
       }
     }
     TandemNative.Log(s"npcs: proxy \(npc) knocked out\(by == this.m_you ? ", by us" : "")");
@@ -5565,6 +5573,7 @@ public class TandemNpcs {
     }
     if by != this.m_you {
       this.PayAssist(player, proxy.id);
+      this.TookPart(proxy, by);
       TandemNative.Log(s"npcs: proxy \(npc) defeated by player \(by): our assist paid");
       return;
     }
@@ -5578,6 +5587,15 @@ public class TandemNpcs {
       BountyManager.CompleteBounty(downed);
     }
     TandemNative.Log(s"npcs: proxy \(npc) defeated by us: paid as the game pays its own");
+  }
+
+  // A proxy another player brought down: our V paid too if it took part
+  // (Assists.reds), its next end none (`rewarded`). Not a body that fell
+  // before our load.
+  private func TookPart(proxy: ref<TandemNpcProxy>, by: Uint32) -> Void {
+    if !proxy.retold && TandemAssists.Fell(this.m_game, this.ProxyBody(proxy.id) as NPCPuppet, proxy.npc, by, proxy.rewarded) {
+      proxy.rewarded = true;
+    }
   }
 
   // The skill XP our own hits on a body queued, paid when another player
@@ -5683,6 +5701,7 @@ public class TandemNpcs {
       let pay = new ProcessQueuedCombatExperience();
       pay.Set(player, proxy.id);
       GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PlayerDevelopmentSystem").QueueRequest(pay);
+      this.TookPart(proxy, killer);
     }
     TandemNative.Log(s"npcs: proxy \(npc) died\(ours ? ", our kill" : "")");
     if IsDefined(this.m_bosses) {
