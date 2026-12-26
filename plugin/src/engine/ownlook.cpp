@@ -126,7 +126,7 @@ void DetourPartStart(void *controller, std::uint8_t *part) {
 }
 
 // The keys a puppet's thing asked of our V's customization are left out again:
-// its player's drawn arms are ours to put on (ScheduleArms), and these were
+// its player's drawn arms are ours to put on (ScheduleParts), and these were
 // our V's, over them. As a thing comes and as it goes: the same nothing.
 // alone: nothing: only a partner's puppet is asked for, and there is none.
 std::uintptr_t DetourItemKeys(void *component, void *thing, void *things, KeyArray *keys, bool on) {

@@ -84,6 +84,8 @@ std::vector<proto::AppearanceKey> BrandArms(const proto::Appearance &look);
 // That look with another jacket or coat, or (`whole`) with every piece of
 // RandomLook's another of its slot. A mod's pieces stay.
 proto::Appearance OtherClothes(proto::Appearance look, bool whole);
+// That look with its shoes off.
+proto::Appearance Barefoot(proto::Appearance look);
 // Its clothes' record names (an id where none is known), sorted, a space
 // between: what a scenario compares with a puppet's slots.
 std::string ClothesNames(const proto::Appearance &look);

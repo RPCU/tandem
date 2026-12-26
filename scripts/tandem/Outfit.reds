@@ -139,6 +139,37 @@ public abstract class TandemOutfit {
     return false;
   }
 
+  // Are shoes among them, as the game's own feet controller asks it: a thing
+  // in the feet's slot, or a whole outfit that hides the feet?
+  public static func Shod(body: ref<GameObject>, clothes: array<TweakDBID>) -> Bool {
+    for record in clothes {
+      let slot = TandemOutfit.SlotOf(record);
+      if slot == t"AttachmentSlots.Feet" {
+        return true;
+      }
+      if slot == t"AttachmentSlots.Outfit" && GameInstance.GetTransactionSystem(body.GetGame()).MatchVisualTagByItemID(ItemID.FromTDBID(record), body, n"hide_S1") {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // A woman's look has both pairs of her feet: the one her shoes ask for, on
+  // each change of them, asked again while the last change is not done.
+  public static func Feet(puppet: ref<TandemPuppet>, body: wref<Entity>) -> Void {
+    if puppet.feet == puppet.feetPut || !IsDefined(body) {
+      return;
+    }
+    let keys = TandemNative.WearFeet(body, puppet.player, puppet.feet == 2);
+    if keys == -2 {
+      return;
+    }
+    puppet.feetPut = puppet.feet;
+    if keys > 0 {
+      TandemNative.Log(s"player \(puppet.player): their feet \(puppet.feet == 2 ? "in shoes" : "bare") (\(keys) keys)");
+    }
+  }
+
   // Empties the slots these records went in.
   public static func TakeOff(puppet: ref<GameObject>, records: array<TweakDBID>) -> Void {
     let transactions = GameInstance.GetTransactionSystem(puppet.GetGame());

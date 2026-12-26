@@ -52,6 +52,7 @@ public abstract class TandemPuppetDriving {
     }
     // Its own arms against an arm cyberware drawn in its hand (Arms.reds).
     if puppet.dressed {
+      TandemOutfit.Feet(puppet, entities.GetEntity(puppet.id));
       TandemArms.Drive(system, puppet, entities.GetEntity(puppet.id) as GameObject);
     }
   }

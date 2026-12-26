@@ -1127,6 +1127,12 @@ TEST_CASE("sim look: the saved body keys, male by default") {
   CHECK(sim::Reskin(dark.look, "no_such_skin") == 0);
   CHECK(sim::Reskin(dark.look, "05_bl_espresso") == 3);
   CHECK(sim::BrandArms(dark)[0] != arms(proto::Body::Male, "mantis")[0]);
+  // The shoes off: one piece less, with its hint.
+  const auto bare = sim::Barefoot(look);
+  CHECK(bare.items.size() == look.items.size() - 1);
+  CHECK(bare.hints.size() == bare.items.size());
+  CHECK(sim::ClothesNames(bare).find("Shoes") == std::string::npos);
+  CHECK(sim::ClothesNames(bare).find("Boots") == std::string::npos);
   // Another jacket: one piece differs. Another outfit: every one does.
   const auto differ = [&](const proto::Appearance &other) {
     REQUIRE(other.items.size() == look.items.size());

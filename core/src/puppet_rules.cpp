@@ -212,6 +212,20 @@ DrawnArmsToWear(const proto::Appearance &appearance, bool male, DrawnArms arms,
   return plain.empty() ? keys : plain;
 }
 
+FeetSplit SplitFeet(const std::vector<proto::AppearanceKey> &look, bool shod) {
+  constexpr auto kRaised = Body("l0_000_base__full.app"), kFlat = Body("l0_000_base__cs_flat.app");
+  if (!std::ranges::contains(look, kRaised, &proto::AppearanceKey::resource) ||
+      !std::ranges::contains(look, kFlat, &proto::AppearanceKey::resource))
+    return {look, {}};
+  FeetSplit split;
+  for (const auto &key : look)
+    if (key.resource != kRaised && key.resource != kFlat)
+      split.look.push_back(key);
+    else if (key.resource == (shod ? kRaised : kFlat))
+      split.feet.push_back(key);
+  return split;
+}
+
 bool Reseats(bool dressed, bool seatChanged) { return dressed && seatChanged; }
 
 bool YieldsSeat(bool yielded, bool driverSeat, bool claimed) {

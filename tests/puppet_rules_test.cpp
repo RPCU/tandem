@@ -294,6 +294,23 @@ const std::string kRound =
     "a0_006__launcher\\entities\\appearances\\a0_006_ma__launcher_fragment.app";
 } // namespace
 
+TEST_CASE("puppets: a woman wears one pair of feet, by her shoes") {
+  const auto torso = Key("t0_000_base__full.app", "t0_000_pwa_base__05_bl_espresso");
+  const auto raised = Key("l0_000_base__full.app", "l0_000_pwa_base__05_bl_espresso");
+  const auto flat = Key("l0_000_base__cs_flat.app", "l0_000_pwa_base__05_bl_espresso");
+  using Keys = std::vector<proto::AppearanceKey>;
+  const Keys woman{torso, raised, flat};
+  CHECK(puppets::SplitFeet(woman, true).look == Keys{torso});
+  CHECK(puppets::SplitFeet(woman, true).feet == Keys{raised});
+  CHECK(puppets::SplitFeet(woman, false).look == Keys{torso});
+  CHECK(puppets::SplitFeet(woman, false).feet == Keys{flat});
+  // A man's look has none, a mod's body may have one of its own: left alone.
+  for (const auto &look : {Keys{torso}, Keys{torso, raised}, Keys{flat}, Keys{}}) {
+    CHECK(puppets::SplitFeet(look, false).look == look);
+    CHECK(puppets::SplitFeet(look, false).feet.empty());
+  }
+}
+
 // The engine's arms controller has no arms for a body of the other sex than
 // our V's (arms-host, combat-throw-launcher, fpp-pose-wheelchair, 2026-12-25).
 TEST_CASE("puppets: the drawn arms of a partner in its own sex, skin and nails") {

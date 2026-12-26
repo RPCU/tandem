@@ -470,8 +470,9 @@ tandem puppet]
   other sex nothing. [2.50 code read]
 - `gameuiCharacterCustomizationFeetController` (`0x14075bc20`) shows one of
   `lifted_feet` and `flat_feet`: lifted while a thing is in the slot it asks
-  (`Feet`, or by a tag), flat with none. A puppet's look has both keys, so a
-  barefoot woman may show both. [unverified]
+  (`Feet`) or has the visual tag `hide_S1`, flat with none. A puppet's look
+  has both keys, so a barefoot woman showed both until 2026-12-26
+  (`puppets::SplitFeet`). [2.50 code read]
 
 ### 13.520 V's cutscene body puts our own V's look on as it starts (2026-12-26, the 2.51 exe read; logs of 2026-12-24)
 
@@ -497,8 +498,9 @@ tandem puppet]
 - **Seen**: a man's puppet on a man's game (four logs, `puppet parts`) had
   each mesh of head, hair, body and arms twice; a woman's on that game its
   head and hair once. [2.51-tested] The arms' second set was the impostor's
-  (§13.503), left out since that evening; the head's and hair's since: not
-  looked at. [unverified]
+  (§13.503), left out since that evening; head, hair and body stayed twice
+  (2026-12-26 19:00), and are there once with the two starts hooked (four
+  bodies, 19:21). [2.51-tested]
 
 ### 13.521 An arm cyberware in a slot asks our own V's customization for its meshes (2026-12-26, the 2.51 exe read; two games' logs)
 

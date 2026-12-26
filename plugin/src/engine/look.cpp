@@ -207,12 +207,13 @@ std::int32_t Schedule(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
 // by a flag). A second, different look on the same entity would be worn over
 // the first (puppets::RelookStep).
 std::map<std::uint64_t, std::uint64_t> g_applied;
-// The drawn arms on each entity (ScheduleArms, game thread).
-struct WornArms {
+// The parts on each entity beside its look that change while it lives
+// (ScheduleParts, game thread), by which they are.
+struct WornParts {
   std::vector<proto::AppearanceKey> keys;
   std::shared_ptr<PendingChange> change;
 };
-std::map<std::uint64_t, WornArms> g_arms;
+std::map<std::pair<std::uint64_t, Parts>, WornParts> g_parts;
 // The shape each entity's morph target manager was asked for (game thread).
 std::map<std::uint64_t, std::vector<proto::ShapePart>> g_shaped;
 
@@ -403,13 +404,13 @@ std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
   return Wear(entity, HashOf(keys), std::move(pending));
 }
 
-std::int32_t ScheduleArms(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
-                          const std::vector<proto::AppearanceKey> &keys) {
+std::int32_t ScheduleParts(const RED4ext::Handle<RED4ext::ent::Entity> &entity, Parts which,
+                           const std::vector<proto::AppearanceKey> &keys) {
   if (!entity)
     return -1;
-  const auto id = entity->entityID.hash;
-  const auto worn = g_arms.find(id);
-  if (worn == g_arms.end() ? keys.empty() : worn->second.keys == keys)
+  const std::pair id{entity->entityID.hash, which};
+  const auto worn = g_parts.find(id);
+  if (worn == g_parts.end() ? keys.empty() : worn->second.keys == keys)
     return 0;
   auto pending = std::make_shared<PendingChange>();
   const auto fill = [](const std::vector<proto::AppearanceKey> &from,
@@ -421,20 +422,21 @@ std::int32_t ScheduleArms(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
       to.EmplaceBack(k);
     }
   };
-  if (worn != g_arms.end()) {
+  if (worn != g_parts.end()) {
     if (!worn->second.change->done)
-      return kArmsBusy;
+      return kPartsBusy;
     fill(worn->second.keys, pending->old);
   }
   fill(keys, pending->keys);
   const auto scheduled = Schedule(entity, pending);
   if (scheduled >= 0)
-    g_arms[id] = {keys, std::move(pending)};
+    g_parts[id] = {keys, std::move(pending)};
   return scheduled;
 }
 
 void ForgetLook(std::uint64_t entity) {
-  g_arms.erase(entity);
+  for (const auto which : {Parts::Arms, Parts::Feet})
+    g_parts.erase({entity, which});
   g_applied.erase(entity);
   g_shaped.erase(entity);
 }
