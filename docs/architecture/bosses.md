@@ -113,7 +113,11 @@ spot scaling`. The factor follows `enemy_scaling_health`, the host's.
   up after its death, boss-oda 2026-12-01), or held at its last sample
   alive (vanilla drops a dead boss from its bar before our death notice
   reads it, and a `combatEnded` notifier leaves a live hostile boss on it:
-  boss-late-join 2026-12-05). Its dividers are the record's, its health the pool's
+  boss-late-join 2026-12-05). A bar still wanted and hidden is asked again
+  every 0.5 s; one the HUD holds for that boss though hidden is unfolded again
+  (`TandemReshow`), vanilla's `AddBoss` doing nothing for the boss it already
+  shows (the partner had no bar against Smasher and the Animals' boss,
+  2026-12-25; run in no game since). Its dividers are the record's, its health the pool's
   share (which scaling keeps), `Chimera.HideBossHealthBar` (mirrored)
   hides it on both. A boss the game gives no bar (vanilla's `AddBoss` takes
   rarity Boss or MaxTac only) gets none asked (`no boss bar in the game`):

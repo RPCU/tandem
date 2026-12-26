@@ -172,6 +172,27 @@ func TestWalkAfterALoadingScreen(t *testing.T) {
 	fails(t, result, 1, "stuck at")
 }
 
+// A look held before the first pad step: the game must take input before it,
+// not after (pair-seat-hacks 2026-12-25: 9 s of nudges outlasted the look and
+// left the view on the car's own dashboard).
+func TestWokenBeforeALook(t *testing.T) {
+	result, _, lines := play(t, "cmd npc hostile\nuntil hostile > 0\nact target hostile\nact look target 9\nhold lb\n",
+		nil, routine.Options{WakeKeys: true})
+	passes(t, result)
+	done := 0 // steps done before the game took input: the three before the look
+	for _, line := range lines {
+		if strings.Contains(line, "the game takes input") {
+			break
+		}
+		if strings.Contains(line, "ok: ") {
+			done++
+		}
+	}
+	if done != 3 {
+		t.Errorf("woken after %d steps, not before the look:\n%s", done, strings.Join(lines, "\n"))
+	}
+}
+
 func TestCalibrateLearnsAnInvertedCamera(t *testing.T) {
 	text := "cmd npc hostile\nuntil hostile > 0\nact target hostile\ncalibrate look\nstick right 0.8 0.5 0.7\nface target tolerance 2\n"
 	result, world, _ := play(t, text, func(w *sim.Sim) { w.InvertLook = true }, routine.Options{})

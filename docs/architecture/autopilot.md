@@ -145,7 +145,8 @@ crouch, 2026-11-21; not yet run in game since). The simulator models it
 `ToggleCrouch` tapped or held, `final.reds:282129`).
 
 With keys and a mouse (`--pad keys`) the same nudge runs before the first
-pad step until it turns the view, for at most 10 s (`the game takes
+pad step or `act look` (woken after it, the nudges turned the view off its
+target) until it turns the view, for at most 10 s (`the game takes
 input`; else a WARN `the game took no input` and the run goes on: a view
 may rightly not turn, a scene's camera lock, a seat, a turret, a choice
 hub, and the routine's own steps fail if nothing is taken): after a teleport's loading screen

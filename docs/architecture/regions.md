@@ -449,6 +449,9 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   sleeps (`RagdollPutToSleepEvent`) and is measured 1 s later; a copy made
   to ragdoll stays animated until then (let go after its first lay, one was
   never laid again nor measured: corpse-rest, instance c 2026-12-05). A
+  copy that slides on is laid again past 10 cm, read each second for 15 s
+  more, 3 times at most (`KeepLaid`: 0.10 m off when measured, 0.51 m 14 s
+  later, `pair-corpse-pose` 2026-12-25; run in no game since). A
   second lay that fails is said once; the copy lies as first laid. Its
   ragdoll is read back each tick from 0.2 s after a lay: one the engine
   ends first (a forced copy 93.5 m from V, within 1 s of its lay:

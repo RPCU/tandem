@@ -713,7 +713,7 @@ public class TandemAttitudes {
   // run, else the test NPC NearestOurs picks, turned on the first puppet's
   // player's V the game's own way
   // (AIActionHelper.TryChangingAttitudeToHostile: its whole agent group on
-  // the target's), or calmed (GameObject.ChangeAttitudeToNeutral); "npc
+  // the target's) and set on it, or calmed (GameObject.ChangeAttitudeToNeutral); "npc
   // attitude provoke N": NPC N on our own V, who it fights at once; "npc
   // attitude target": the NPC it would pick, untouched; "npc attitude
   // report": each proxy within 30 m, its attitude to our V and its owner's
@@ -762,6 +762,9 @@ public class TandemAttitudes {
     if hostile {
       how = AIActionHelper.TryChangingAttitudeToHostile(target, body) ? "the game's own way" : "per agent";
       GameObject.ChangeAttitudeToHostile(target, body);
+      // And at it, as one it provoked is: hostile is not seen, and one that
+      // never noticed that V fought nobody (pair-npc-attitude, 2026-12-25).
+      TargetTrackingExtension.InjectThreat(target, body);
     } else {
       GameObject.ChangeAttitudeToNeutral(target, body);
     }

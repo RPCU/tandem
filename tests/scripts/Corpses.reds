@@ -12,7 +12,67 @@ public func VmTestWent(tries: Int32) -> Void {
   this.GiveUp(shown, "its copy went");
 }
 
+// The copy's ragdoll: how far off it is read (cm), and each lay counted.
+public abstract class VmStubsCorpses {
+  public static func TandemPresence_CorpseApart(npc: Uint32, entity: ref<Entity>) -> Float {
+    return Cast<Float>(TandemVmGetInt("apartCm")) / 100.0;
+  }
+
+  public static func TandemPresence_LayCorpse(npc: Uint32, entity: ref<Entity>) -> String {
+    TandemVmSetInt("lays", TandemVmGetInt("lays") + 1);
+    return "";
+  }
+}
+
+// One second and a little of a copy told and laid at `now`.
+@addMethod(TandemCorpses)
+public func VmTestShow(shown: ref<TandemCorpseShown>, body: ref<ScriptedPuppet>, now: Float) -> Void {
+  this.Show(shown, body, body.GetEntityID(), now, null);
+}
+
+@replaceMethod(TandemCorpses)
+private func Recuts(shown: ref<TandemCorpseShown>, body: ref<ScriptedPuppet>, npcs: ref<TandemNpcs>) -> Bool {
+  return false;
+}
+
 public class TandemVmTestCorpses {
+  // Laid twice and measured 0.10 m off, a copy slid on to 0.51 m and nothing
+  // looked at it any more (pair-corpse-pose, 2026-12-25).
+  public static func TestACopyThatSlidesOnIsLaidAgain() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(4001ul, t"Character.Dead", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let corpses = new TandemCorpses();
+    corpses.Start(GetGameInstance());
+    let shown = new TandemCorpseShown();
+    shown.npc = 9u;
+    TandemVmSetInt("lays", 0);
+    TandemVmSetInt("apartCm", 5);
+    let now = 100.0;
+    while now < 104.0 {
+      corpses.VmTestShow(shown, body, now);
+      now += 0.5;
+    }
+    TandemVmAssert(shown.measured, "measured");
+    TandemVmEqualInt(TandemVmGetInt("lays"), 2, "laid twice, at rest: no more");
+    TandemVmSetInt("apartCm", 30);
+    corpses.VmTestShow(shown, body, 105.0);
+    TandemVmEqualInt(TandemVmGetInt("lays"), 3, "slid on: laid again");
+    TandemVmSetInt("apartCm", 2);
+    corpses.VmTestShow(shown, body, 106.5);
+    TandemVmEqualInt(TandemVmGetInt("lays"), 3, "it stays: left alone");
+    TandemVmSetInt("apartCm", 30);
+    now = 107.0;
+    while now < 115.0 {
+      corpses.VmTestShow(shown, body, now);
+      now += 1.0;
+    }
+    TandemVmEqualInt(TandemVmGetInt("lays"), 5, "three times at most");
+    shown.keeps = 0;
+    corpses.VmTestShow(shown, body, 130.0);
+    TandemVmEqualInt(TandemVmGetInt("lays"), 5, "watched no more");
+  }
+
   public static func TestOneGoneAfterItsFirstTryIsNoFallback() -> Void {
     TandemVmSetInt("fallbacks", 0);
     let corpses = new TandemCorpses();

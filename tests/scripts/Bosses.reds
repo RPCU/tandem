@@ -616,6 +616,31 @@ public class TandemVmTestBossBar {
     TandemVmEqualStr(VmBosses.Notices(player), "shown shown", "up again: not asked");
   }
 
+  // Held by the HUD's bar and hidden: vanilla's AddBoss does nothing for it,
+  // so the notice alone was sent for ever (boss-smasher, boss-animals,
+  // 2026-12-25). Unfolded again instead.
+  public static func TestAHeldBarHiddenIsPutUpAgain() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let proxy = VmScene.Npc(3202ul, t"Character.Boss", new Vector4(0.0, 30.0, 0.0, 1.0));
+    proxy.vmBoss = true;
+    proxy.vmHighLevel = gamedataNPCHighLevelState.Combat;
+    proxy.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
+    let bosses = VmBosses.Bosses();
+    VmBosses.Body(bosses, proxy, 22u, false);
+    bosses.VmTestSample();
+    TandemVmSetInt("reshown", 0);
+    TandemVmSetInt("hudHolds", 1);
+    bosses.VmTestSample();
+    TandemVmEqualInt(TandemVmGetInt("reshown"), 0, "up: left alone");
+    TandemVmSetInt("hudTookBarDown", 1);
+    bosses.VmTestSample();
+    TandemVmSetInt("hudTookBarDown", 0);
+    TandemVmSetInt("hudHolds", 0);
+    TandemVmEqualInt(TandemVmGetInt("reshown"), 1, "held and hidden: put up again");
+    TandemVmEqualStr(VmBosses.Notices(player), "shown", "no notice it would not hear");
+  }
+
   // A boss whose bar we asked ends it when it dies, or once it is gone from
   // the world, as vanilla on a boss's death; never twice.
   public static func TestBarEndsOnDeathOrGone() -> Void {
@@ -710,6 +735,12 @@ public class TandemVmTestBossBar {
 @replaceMethod(TandemBosses)
 public static func BarShown() -> Bool {
   return TandemVmGetInt("hudTookBarDown") == 0;
+}
+
+@replaceMethod(TandemBosses)
+public static func Reshow(npc: ref<NPCPuppet>) -> Bool {
+  TandemVmSetInt("reshown", TandemVmGetInt("reshown") + 1);
+  return true;
 }
 
 // Whether the HUD's bar holds a boss we did not ask ("hudHolds").

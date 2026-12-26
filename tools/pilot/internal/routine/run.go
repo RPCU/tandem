@@ -387,7 +387,9 @@ func (r *runner) wake() error {
 }
 
 func (r *runner) step(step *Step) (string, error) {
-	if usesPad(step.Kind) {
+	// (A look too: woken after it, the nudges turned the view off what it was
+	// on, and its time ran out meanwhile: pair-seat-hacks, 2026-12-25.)
+	if usesPad(step.Kind) || step.Kind == Act && strings.HasPrefix(step.Text, "look ") {
 		if err := r.wake(); err != nil {
 			return "", err
 		}
