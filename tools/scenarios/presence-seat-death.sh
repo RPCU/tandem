@@ -15,6 +15,9 @@ cmd npc punch 0 npc 50002
 expect 'npc punch: ' 5
 expect_peer 'npc 50002 died' 10
 expect 'reaction: proxy 50002 died in its seat seat_front_left with no death reaction from the host: the seat.s death \(type 1\)' 10
+# How it sits after, in numbers (one that sits: hips 0.04 to 0.16 m, head
+# 0.64 over its root) and, where its car is in view, in the still.
+expect 'reaction: proxy 50002 dead in its seat: hips -?[0-9.]+ m over its root, head -?[0-9.]+ m, ragdoll false' 5
 shot presence-seat-death
 reject 'reaction: proxy 50002 died with no death reaction from the host: ragdoll'
 reject 'watchdog: game thread silent'

@@ -22,6 +22,8 @@
 public class TandemPendingDeath {
   public let npc: Uint32;
   public let at: Float;
+  // Its seat's death was played: how it sits is said once that is over.
+  public let seated: Bool;
 }
 
 public class TandemReactionsSync {
@@ -211,13 +213,33 @@ public class TandemReactionsSync {
         ArrayPush(waiting, death);
       } else {
         let body = IsDefined(npcs) ? GameInstance.FindEntityByID(this.m_game, npcs.ProxyEntity(death.npc)) as NPCPuppet : null;
-        if IsDefined(body) && !body.IsRagdolling() && !this.DiesSeated(death.npc, body) {
-          body.QueueEvent(CreateForceRagdollEvent(n"tandem_dead"));
-          TandemNative.Log(s"reaction: proxy \(death.npc) died with no death reaction from the host: ragdoll");
+        if IsDefined(body) && this.LiesUntold(death, body, now) {
+          ArrayPush(waiting, death);
         }
       }
     }
     this.m_deaths = waiting;
+  }
+
+  // One told no death reaction: its seat's death, else a ragdoll. True: looked at
+  // again, once its seat's death is over.
+  private func LiesUntold(death: ref<TandemPendingDeath>, body: ref<NPCPuppet>, now: Float) -> Bool {
+    if death.seated || body.IsRagdolling() {
+      if VehicleComponent.IsMountedToVehicle(this.m_game, body) {
+        let bones = TandemNpcs.Bones(body);
+        TandemNative.LogDebug(s"reaction: proxy \(death.npc) dead in its seat: hips \(bones.X) m over its root, head \(bones.Y) m, ragdoll \(body.IsRagdolling())");
+      }
+      return false;
+    }
+    if this.DiesSeated(death.npc, body) {
+      death.seated = true;
+      // (Its animation: about 1.5 s from now, past the 0.6 s of Tick.)
+      death.at = now + 0.9;
+      return true;
+    }
+    body.QueueEvent(CreateForceRagdollEvent(n"tandem_dead"));
+    TandemNative.Log(s"reaction: proxy \(death.npc) died with no death reaction from the host: ragdoll");
+    return false;
   }
 
   // The reactions played 5 s ago or more (m_playedAt).
@@ -237,9 +259,26 @@ public class TandemReactionsSync {
   // 469553, 469612), its type by presence::SeatDeathType. False when it sits
   // nowhere, or the type is the throw (a ragdoll, as before).
   private func DiesSeated(npc: Uint32, body: ref<NPCPuppet>) -> Bool {
-    let game = this.m_game;
-    if !VehicleComponent.IsMountedToVehicle(game, body) {
+    let type = TandemReactionsSync.SeatDeath(this.m_game, body);
+    if type == 3 {
       return false;
+    }
+    let info = GameInstance.GetMountingFacility(this.m_game).GetMountingInfoSingleWithObjects(body);
+    let slot = info.slotId.id;
+    let data = new AnimFeature_VehicleNPCDeathData();
+    data.deathType = type;
+    // The side the killing hit came from is its owner's: from the front.
+    data.side = 3;
+    AnimationControllerComponent.ApplyFeatureToReplicate(body, n"VehicleNPCDeathData", data);
+    AnimationControllerComponent.PushEventToReplicate(body, n"VehicleNPCDeathData");
+    TandemNative.Log(s"reaction: proxy \(npc) died in its seat \(NameToString(slot)) with no death reaction from the host: the seat's death (type \(type))");
+    return true;
+  }
+
+  // The death its seat plays (presence::SeatDeathType; 3: none, thrown).
+  public static func SeatDeath(game: GameInstance, body: ref<NPCPuppet>) -> Int32 {
+    if !VehicleComponent.IsMountedToVehicle(game, body) {
+      return 3;
     }
     let kind = "";
     VehicleComponent.GetVehicleType(game, body, kind);
@@ -252,18 +291,24 @@ public class TandemReactionsSync {
     if Equals(high, gamedataNPCHighLevelState.Dead) && IsDefined(states) {
       high = states.GetPreviousHighLevelState();
     }
-    let type = TandemPresence.SeatDeathType(Equals(kind, "Bike"), ArrayContains(seats, slot), Equals(slot, n"seat_front_left"), Equals(high, gamedataNPCHighLevelState.Combat));
-    if type == 3 {
-      return false;
+    return TandemPresence.SeatDeathType(Equals(kind, "Bike"), ArrayContains(seats, slot), Equals(slot, n"seat_front_left"), Equals(high, gamedataNPCHighLevelState.Combat));
+  }
+
+  // Before the kill of one in its seat (Npcs.reds DieHere): as VehicleDeathTask
+  // readies its own, its seat's workspot from its start and no ragdoll. Killed in
+  // the workspot without it, the seat's death was never played
+  // (presence-seat-death, 2026-12-26): a ragdoll by then, the one way past
+  // Tick that says nothing.
+  public static func ReadySeatDeath(game: GameInstance, body: ref<ScriptedPuppet>) -> Void {
+    let npc = body as NPCPuppet;
+    if !IsDefined(npc) || TandemReactionsSync.SeatDeath(game, npc) == 3 {
+      return;
     }
-    let data = new AnimFeature_VehicleNPCDeathData();
-    data.deathType = type;
-    // The side the killing hit came from is its owner's: from the front.
-    data.side = 3;
-    AnimationControllerComponent.ApplyFeatureToReplicate(body, n"VehicleNPCDeathData", data);
-    AnimationControllerComponent.PushEventToReplicate(body, n"VehicleNPCDeathData");
-    TandemNative.Log(s"reaction: proxy \(npc) died in its seat \(NameToString(slot)) with no death reaction from the host: the seat's death (type \(type))");
-    return true;
+    let spots = GameInstance.GetWorkspotSystem(game);
+    if spots.IsActorInWorkspot(npc) {
+      spots.HardResetPlaybackToStart(npc);
+    }
+    npc.SetDisableRagdoll(true);
   }
 
   // The proxy died (Npcs.reds): its death reaction is the host's.
