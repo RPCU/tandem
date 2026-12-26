@@ -1248,10 +1248,8 @@ public class TandemTraffic {
     return false;
   }
 
-  // How far our own copy `id` at `there` is from the car standing at `at`:
-  // none at all where that car was parked as its game announced it, wherever
-  // it was moved since (each world has its own copy at that spot; a placed
-  // one goes by its own id, the same in every game).
+  // Another game's car, where its owner says it is now: since when it has not
+  // moved.
   private func NoteStanding(car: ref<TandemCar>, said: Vector4) -> Void {
     if car.stoodAt <= 0.0 || Vector4.Distance(said, Vector4(car.x, car.y, car.z, 1.0)) > 0.5 {
       car.stoodAt = this.m_now;
@@ -1266,6 +1264,10 @@ public class TandemTraffic {
     return (car.flags & 1) != 0 || car.stoodAt > 0.0 && this.m_now - car.stoodAt >= 3.0;
   }
 
+  // How far our own copy `id` at `there` is from the car standing at `at`:
+  // none at all where that car was parked as its game announced it, wherever
+  // it was moved since (each world has its own copy at that spot; a placed
+  // one goes by its own id, the same in every game).
   private func ApartOf(car: ref<TandemCar>, id: EntityID, there: Vector4, at: Vector4) -> Float {
     // (Ours moved too while another shared car had it for its body: by the
     // spot it was first known by.)
