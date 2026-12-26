@@ -58,7 +58,11 @@ public class TandemRevive {
   private let m_game: GameInstance;
   private let m_system: wref<TandemSystem>;
   private let m_you: Uint32;
+  // Our tick's time, less what it stood still for (Follow): all of this class's
+  // times are on it. `m_tickAt`, the tick's own as last seen (0: none yet).
   private let m_now: Float;
+  private let m_tickAt: Float;
+  private let m_stood: Float;
 
   // ---- our V ----
   // 0 up, 1 down, 2 out (proto::Life), and what the others were told.
@@ -115,6 +119,7 @@ public class TandemRevive {
   private let m_downKeys: ref<TandemDownKeys>;
   // The game's prompts, not drawn while our V is down (DownPrompts.reds).
   private let m_downPrompts: ref<TandemDownPrompts>;
+  private let m_downPing: ref<TandemDownPing>;
   // The seconds of it the screen says, and one (CountDown; 0: nothing).
   private let m_downSaid: Int32;
   private let m_reviverStarts: array<Float>;
@@ -259,6 +264,7 @@ public class TandemRevive {
     this.m_lossesSeen = TandemNative.SessionLosses();
     this.m_livesSeen = -1;
     this.m_downHold = new TandemDownHold();
+    this.m_downPing = new TandemDownPing();
   }
 
   // Another V is up: ours goes down instead of dying.
@@ -318,6 +324,7 @@ public class TandemRevive {
   // leaves the session.
   public func Stop() -> Void {
     this.StopCount();
+    this.EndDownPing();
     this.HidePrompt();
     this.HideBar(false);
     let player = GetPlayer(this.m_game);
@@ -468,7 +475,7 @@ public class TandemRevive {
   // ---- every frame (TandemSystem.Tick) ----
 
   public func Tick(now: Float, you: Uint32) -> Void {
-    this.m_now = now;
+    this.Follow(now);
     this.m_you = you;
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
@@ -521,7 +528,25 @@ public class TandemRevive {
     }
     this.Kneel(player, this.m_holding != 0u);
     this.HoldPrompts();
+    this.DownPing();
     this.DownedPoses(others);
+  }
+
+  // A pause menu, ours or a partner's, holds the world and our tick with it,
+  // not the tick's clock: what a downed V waits for and the holds stand still
+  // too (0.5 s: a hitch at most). Under a menu our hold's key was let go
+  // unheard: over 2 s, the hold is given up.
+  private func Follow(now: Float) -> Void {
+    // steps: only half a second and more counts
+    let step = this.m_tickAt > 0.0 ? now - this.m_tickAt : 0.0;
+    this.m_tickAt = now;
+    if step > 0.5 {
+      this.m_stood += step;
+    }
+    this.m_now = now - this.m_stood;
+    if step > 2.0 && !this.m_testHold {
+      this.CancelHold("the game stood still");
+    }
   }
 
   private func HoldPrompts() -> Void {
@@ -529,6 +554,19 @@ public class TandemRevive {
       this.m_downPrompts = new TandemDownPrompts();
     }
     this.m_downPrompts.Tick(this.m_game, this.HearsNoKeys());
+  }
+
+  // Down or out, a partner up to tell: a tap of the phone's key pings.
+  private func DownPing() -> Void {
+    let travel = TandemTravel.Of(this.m_game);
+    let taken = IsDefined(travel) && travel.KeyTaken();
+    this.m_downPing.Tick(this.m_game, this.HearsNoKeys() && !taken && this.UpOthers() > 0 && TandemCommsNative.PingsOn());
+  }
+
+  private func EndDownPing() -> Void {
+    if IsDefined(this.m_downPing) {
+      this.m_downPing.End();
+    }
   }
 
   // Our V kneels at a revive it holds, as the game crouches V (its
@@ -669,16 +707,27 @@ public class TandemRevive {
   // were cut off). Whoever we were reviving is gone with it. Down or out
   // ourselves: nobody is left to stand our V up, it dies (as when the last
   // V up leaves), unless everyone was down and we wait for the host's
-  // reload (Lost).
-  public func SessionEnded() -> Void {
+  // reload (Lost); a host that said goodbye reloads nothing.
+  // `reason`: the session's last word (its log line).
+  public func SessionEnded(opt reason: String) -> Void {
     this.StopCount();
     this.CancelHold("the session ended");
     this.HidePrompt();
     this.HideBar(false);
     this.ClearRevivers();
+    if this.m_lost && TandemRevive.SaidGoodbye(reason) {
+      TandemNative.Log(s"revive: the host said goodbye (\(reason)): no reload of its to wait for");
+      this.m_lost = false;
+    }
     if !this.m_lost {
       this.DieIfDown("the session ended");
     }
+  }
+
+  // The host left on purpose (net_thread.cpp's two words as it does), not a
+  // line lost or a crash ("the host is gone"), from which it may be back.
+  public static func SaidGoodbye(reason: String) -> Bool {
+    return Equals(reason, "left the session") || Equals(reason, "the game closed");
   }
 
   // ---- our V's protection ----
@@ -753,6 +802,7 @@ public class TandemRevive {
       this.SendOurs(player);
       this.Unprotect(player);
       this.m_dying = true;
+      this.EndDownPing();
       this.StopCount();
       TandemNative.Log(this.UpOthers() == 0 ? "revive: our V died with nobody up: the session is lost" : "revive: our V (the host's) was killed outright: it dies the game's way (death screen, reload)");
       return false;
@@ -767,9 +817,9 @@ public class TandemRevive {
     return true;
   }
 
-  // `again`: out for having been revived less than 5 minutes ago, a rule
-  // nothing else on screen tells.
-  private func GoDown(player: ref<PlayerPuppet>, life: Int32, why: String, opt again: Bool) -> Void {
+  // `again`: down once more within 5 minutes of a revive, so out at once: the
+  // notice says that rule, which nothing on screen did.
+  private func GoDown(player: ref<PlayerPuppet>, life: Int32, why: String, again: Bool) -> Void {
     this.m_life = life;
     this.m_downAt = this.m_now;
     this.m_quietSince = this.m_now;
@@ -2179,6 +2229,7 @@ public class TandemRevive {
       GameObjectEffectHelper.StartEffectEvent(player, n"dying", false, null);
     }
     this.m_dying = true;
+    this.EndDownPing();
     this.m_life = 2;
     this.SendOurs(player);
     this.Vulnerable(player);
@@ -2504,10 +2555,8 @@ public class TandemRevive {
     let name = this.NameOf(p);
     TandemNative.Log(s"revive: \(name) is \(life == 0 ? "up" : life == 1 ? "down" : "out")");
     let notice = TandemReviveRules.LifeNotice(was, life);
-    // Out: we who are up need not run there (its body has no prompt).
-    let out = this.m_life == 0 ? "Revive-PlayerOutUp" : "Revive-PlayerOut";
-    let keys = ["", "Revive-PlayerDown", out, "Revive-PlayerUp"];
-    if notice != 0 {
+    let keys = ["", "Revive-PlayerDown", this.OutKey(p), "Revive-PlayerUp"];
+    if StrLen(keys[notice]) > 0 {
       this.Notice(notice == 3 ? SimpleMessageType.Neutral : SimpleMessageType.Negative, keys[notice], name);
     }
     if IsDefined(body) {
@@ -2517,6 +2566,18 @@ public class TandemRevive {
         this.Mark(body, life);
       }
     }
+  }
+
+  // A partner out gets up by itself, and nobody can revive it: said, or its
+  // partners ran to it. The host's V may be out by a quest's kill, which ends
+  // in its reload: that it is out, no more. "": nobody is up, and "Everyone is
+  // down" says it all.
+  private func OutKey(p: Uint32) -> String {
+    if this.m_life != 0 && this.UpOthers() == 0 {
+      return "";
+    }
+    let status = TandemNative.SessionStatus();
+    return p == status.host ? "Revive-PlayerOut" : "Revive-PlayerOutUp";
   }
 
   // Vanilla multiplayer's look for an incapacitated player: outlined and

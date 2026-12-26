@@ -700,6 +700,39 @@ std::string_view NameOf(std::uint64_t record) {
   return {};
 }
 
+std::span<const std::string_view> ClassesOf(Kind kind) {
+  static constexpr std::string_view kItem[] = {"gamedataItem_Record"},
+                                    kVehicle[] = {"gamedataVehicle_Record"},
+                                    kNpc[] = {"gamedataCharacter_Record"},
+                                    kEffect[] = {"gamedataStatusEffect_Record"};
+  // (A quest's reward and a car it unlocks come as an item: never replaced.)
+  static constexpr std::string_view kGiven[] = {"gamedataItem_Record", "gamedataRewardBase_Record",
+                                                "gamedataVehicle_Record"};
+  switch (kind) {
+  case Kind::Weapon:
+  case Kind::Clothing:
+    return kItem;
+  case Kind::Vehicle:
+    return kVehicle;
+  case Kind::Npc:
+    return kNpc;
+  case Kind::Item:
+    return kGiven;
+  case Kind::Effect:
+    return kEffect;
+  case Kind::LookPiece:
+  case Kind::NpcLook:
+  case Kind::Radio:
+    break;
+  }
+  return {};
+}
+
+bool KindFits(Kind kind, const std::function<bool(std::string_view)> &isA) {
+  const auto classes = ClassesOf(kind);
+  return classes.empty() || std::ranges::any_of(classes, isA);
+}
+
 Resolved Resolve(Kind kind, std::uint64_t record, const proto::RecordHint &hint,
                  const Known &known) {
   if (record == 0 || !known || known(kind, record))

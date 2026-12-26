@@ -1759,6 +1759,34 @@ does not, the two agree. One drive, one place, one time of day.
 - It needs the game's script bundle and CI's bench library; without them it says
   so and exits 3. So it is not in CI.
 
+### A scenario rehearsed
+
+`task rehearse -- NAME…` (`tests/harness/rehearse.py`): a scenario's own steps, by
+the real `tools/scenario.sh` and `game.sh`, against programs that stand in for
+the games, before it takes a game. A run is some 5 s here, whatever its waits
+say (`vclock.c`: the waits are skipped, the clock goes on). In CI: the
+scenarios of a push, a dozen at most.
+
+- It learns what a healthy game says there: a real line of this machine's kept
+  logs where one fits (`corpus.py`), else the shortest the wait takes. Nothing
+  learnt is kept in the repository.
+- The scenario must pass on that, and must not on a game that says nothing, is
+  gone or frozen half-way, is gone as the last line has come, or whose pilot
+  does not get going: `WRONG` otherwise, exit 1. A line or an answer that never
+  comes, and it passes all the same: `blind to`, told only.
+- **Caught**: the harness before 9d694506e, where a game that died after the last
+  awaited line was a pass: `markers` is WRONG there and holds since. **Not
+  caught**: `combat-friendly-fire-off` and `session-load-npcs` before their
+  mends of 2026-12-24 (b6cb1a8ce, 27837e932): a scenario that never asks whether
+  its subject happened looks well here (`happened N WHAT` is for that).
+- Two in three of a sample of 24 could be learnt; the others stage what the
+  stand-in has no idea of (a car's speed, a body turned, a save's folder) and
+  read `not rehearsed`.
+- It has no engine and runs none of our scripts. A pass says nothing about the
+  mod, nor that a real game ever says the line (`tools/scenarios-seen.py`).
+- It plays in a process namespace of its own, on instances named `fake-…`, and
+  refuses to run without one: it can neither see nor stop a real game.
+
 ### Replay-proven
 
 A scenario that passed in game with its golden traces recorded need not run

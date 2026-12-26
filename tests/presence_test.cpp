@@ -373,6 +373,16 @@ TEST_SUITE("presence") {
     CHECK(gate.ShouldSend(0, proto::kPresenceMenu, 260'000));    // the last of it
   }
 
+  TEST_CASE("an enemy noticing our V is said from a quarter of the meter, until it empties") {
+    CHECK_FALSE(presence::Noticed(false, 0.f));
+    CHECK_FALSE(presence::Noticed(false, 24.f));
+    CHECK(presence::Noticed(false, 25.f));
+    CHECK(presence::Noticed(true, 24.f)); // about the limit: no flicker
+    CHECK(presence::Noticed(true, 5.f));
+    CHECK_FALSE(presence::Noticed(true, 4.f));
+    CHECK_FALSE(presence::Noticed(true, 0.f));
+  }
+
   TEST_CASE("our loading screen is said once it lasts, and unsaid when it goes") {
     constexpr std::uint64_t kMs = 1'000;
     presence::LoadingMark mark;

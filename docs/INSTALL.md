@@ -362,6 +362,8 @@ The world and the story are the host's save. As a guest:
   and quests are back as they were. Quests done with the host are noted in
   your save, so their rewards are not paid twice when your own story gets
   there.
+- **Helping a friend with a quest you have done** pays you its XP and
+  eddies once, not its items.
 - **You give back the host's quest items** (keycards, quest shards and
   props) when you leave, so they cannot unlock your own quests out of
   order.
@@ -728,8 +730,8 @@ unaffected.
 
 tandem plays alongside other mods, and never refuses a session for them.
 It sorts the mods of each game by what they add (only on your screen, new
-items, vehicles, characters or looks, gameplay changes) and tells you what
-differs, for example _Judy has mods you don't (3): 2 with new items (shown
+items, vehicles, characters or looks, gameplay changes), tells you at the join
+when they differ, and lists it, for example _Judy has mods you don't (3): 2 with new items (shown
 as similar vanilla ones), 1 changing gameplay_. Only a number for each mod
 and what it adds leave your PC; its name goes only to a partner who opens
 **Co-op → More options → Partners' mods** in the pause menu, and only for the mods they
@@ -738,7 +740,7 @@ do not have.
 - Mods that only change looks, sound or the interface are harmless.
 - A weapon, piece of clothing, car or character from a mod the other
   game lacks shows there as a similar vanilla one (or not at all), and
-  both of you are told. An item from such a mod cannot be traded, dropped
+  the player who sees it is told. An item from such a mod cannot be traded, dropped
   for or given to a player who lacks it: it stays with you.
 - Mods that change gameplay (weapon stats, enemy health, AI, quickhacks,
   time) should be the same on every game, or each player sees a slightly

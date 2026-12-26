@@ -99,6 +99,9 @@ public native class TandemCommsRules extends IScriptable {
   // and seen for good.
   public static native func TipStep(owed: Bool, shown: Bool, calm: Bool, pressed: Bool, now: Float, since: Float) -> Int32
   public static native func TipReach() -> Float
+  // A passenger's waypoint offered at the wheel (Follow.reds): 0 it stays, 1
+  // over, 2 taken.
+  public static native func FollowStep(taken: Bool, stands: Bool, busy: Bool, now: Float, since: Float) -> Int32
   // The call view's time is up (Holocall.reds modes 2 calling, 3 on the
   // call, `choices` its choices up, 4 not taken).
   public static native func CallLapsed(mode: Int32, now: Float, since: Float, choices: Bool) -> Bool

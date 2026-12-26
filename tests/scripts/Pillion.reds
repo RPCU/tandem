@@ -218,6 +218,18 @@ public class TandemVmTestPillion {
     TandemVmEqualInt(TandemVmGetInt("asked"), 2, "each asked once");
   }
 
+  // Off the bike, the tick that gives its weapons back still to come: a save
+  // in between held a V with no weapons for good.
+  public static func TestNoSaveKeepsItUnarmed() -> Void {
+    TandemVmTestPillion.Scene();
+    let system = TandemSystem.Of(GetGameInstance());
+    TandemVmAssert(!TandemPillion.LocksSaves(GetGameInstance()), "on foot: saves as ever");
+    system.m_pillionUnarmed = true;
+    TandemVmAssert(TandemPillion.LocksSaves(GetGameInstance()), "off the bike, unarmed still: no save yet");
+    system.m_pillionUnarmed = false;
+    TandemVmAssert(!TandemPillion.LocksSaves(GetGameInstance()), "its weapons back: saves again");
+  }
+
   public static func TestASeatThatStaysIsSaid() -> Void {
     let bike = TandemVmTestPillion.Scene();
     let system = TandemSystem.Of(GetGameInstance());

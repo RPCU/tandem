@@ -2539,7 +2539,10 @@ struct TandemNative : Red::IScriptable {
   static std::uint64_t NodeRefHash(Red::NodeRef node) { return node.hash; }
   static Red::NodeRef NodeRefOf(std::uint64_t hash) { return Red::NodeRef(hash); }
 
-  static void Log(Red::CString text) { log::Info("[script] {}", text.c_str()); }
+  static void Log(Red::CString text) {
+    const std::string_view line(text.c_str());
+    log::InfoOf(KindOfText(line), line, "[script] {}", line);
+  }
   // A detail for `log = debug` only (log.hpp): per hit, shot, proxy.
   static void LogDebug(Red::CString text) { log::Debug("[script] {}", text.c_str()); }
 
