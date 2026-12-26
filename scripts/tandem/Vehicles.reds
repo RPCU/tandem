@@ -44,6 +44,13 @@ public abstract class TandemVehicles {
     if inSpot {
       GameInstance.GetWorkspotSystem(game).UnmountFromVehicle(car, child, true);
     }
+    // One dead in its seat falls once out of it (VehicleDeathTask.Deactivate;
+    // its ragdoll off until then: ReadySeatDeath).
+    let npc = child as NPCPuppet;
+    if inSpot && IsDefined(npc) && npc.IsDead() {
+      npc.SetDisableRagdoll(false);
+      npc.QueueEvent(CreateForceRagdollEvent(n"tandem_out_of_its_seat"));
+    }
     return inSpot;
   }
 

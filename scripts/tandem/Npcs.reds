@@ -5710,6 +5710,7 @@ public class TandemNpcs {
       // fell before our load.)
       GameInstance.GetTransactionSystem(this.m_game).RemoveAllItems(body);
     }
+    TandemReactionsSync.ReadySeatDeath(this.m_game, body);
     body.Kill(ours ? GetPlayer(this.m_game) : null, proxy.retold, false);
     // Its owner's cut waiting for this death, in the frame of its Kill as
     // on its owner's game (TandemOutcomes.ShowWounds).
