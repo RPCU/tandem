@@ -39,6 +39,9 @@ expect_value "$back" = retrieve
 pause 2
 query taken vitem weapons
 expect_value "$taken" = "$before"
+# Our own, back: no gift of our iconics to every player (loot.md; thirteen
+# went out here on 2026-12-25).
+reject 'loot: we got .*: every player gets it'
 # Handed in again, and the session ends with them in the locker.
 query again vitem locker
 expect_value "$again" = deposit

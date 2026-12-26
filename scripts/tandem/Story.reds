@@ -2484,9 +2484,13 @@ public class TandemStorySystem extends ScriptableSystem {
   // ---- session items, and whose gig it is (quest-carryover.md) ----
 
   // Loot.reds: a quest prop came into our V's inventory.
-  public func NoteSessionItem(record: TweakDBID, quantity: Int32) -> Void {
+  // `gift`: co-op gave it (the host's quest's, or another guest's for it),
+  // which is the session's wherever our V is.
+  // script logic: whose an item is, said by its caller; the rest is the
+  // list's own loop.
+  public func NoteSessionItem(record: TweakDBID, quantity: Int32, gift: Bool) -> Void {
     // Ours to keep when we host, play alone, or run our own gig apart.
-    if !this.IsGuest() || this.m_apart || quantity <= 0 {
+    if !this.IsGuest() || this.m_apart && !gift || quantity <= 0 {
       return;
     }
     let i = 0;
@@ -2962,7 +2966,7 @@ public class TandemStorySystem extends ScriptableSystem {
       let record = TDBID.Create(StrAfterFirst(command, "item "));
       let player = GetPlayer(this.GetGameInstance());
       if IsDefined(player) && GameInstance.GetTransactionSystem(this.GetGameInstance()).GiveItem(player, ItemID.FromTDBID(record), 1) {
-        this.NoteSessionItem(record, 1);
+        this.NoteSessionItem(record, 1, false);
       }
     } else if Equals(command, "quest report") {
       TandemNative.Log(TandemStory.FreezeReport());
