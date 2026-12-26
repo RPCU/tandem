@@ -153,6 +153,8 @@ order() {
     grep -qE '^[^#]*\$game stop' "$f" && stops=1
     # One that spends its game (restarted after it) as one that stops it.
     grep -q '^# spends the game' "$f" && stops=1
+    # One run without Load Begone (tools/scenario.sh, run): together too.
+    grep -qE '^ *(menu_up|loaded|new_game)( |$)' "$f" && stops=1
     group=$(sed -n 's/^ensure //p' "$f" | head -1)
     printf '%s\t%s\t%s\t%s\t%s\n' "$last" "$pair" "${group:--}" "$stops" "$name"
   done | LC_ALL=C sort -t$'\t' -k1,1n -k2,2n -k3,3 -k4,4n -k5,5 |

@@ -83,8 +83,8 @@ one machine) and a handful of launch details that only a try will settle.
   `Resolution` from `INSTANCE_SIZE` (it also failed before: jq is a
   multi-output package, its link is `run/nix-jq-bin`).
 - **From launch to a loaded save** without a key from anywhere else:
-  `tools/instance.sh load NAME` (Load Begone, then a click on Continue, then
-  Space at the loading screen, as tandem's log tells).
+  `tools/instance.sh load NAME` (Space at the title screen, a click on
+  Continue, Space at the loading screen, each as tandem's log tells).
 
 **Blocks or bites** `[anya]`:
 
@@ -285,9 +285,9 @@ A window (2, 3) appears in the session Sunshine streams.
 ### 4. Input for two bots
 
 - **Best: no OS input.** tandem's command file (`tandem.cmd`) and scripts
-  drive a game from inside, per instance, whatever has focus. Load Begone
-  gets each game from launch to the main menu without a key; Continue
-  takes one click (`tools/instance.sh load`) `[anya]`.
+  drive a game from inside, per instance, whatever has focus. The title
+  screen takes a Space, Continue one click (`tools/instance.sh load`)
+  `[anya]`; with or without Load Begone: testing.md.
 - **Keyboard and mouse: through gamescope's own X server.** Each nested
   gamescope runs an Xwayland of its own (`DISPLAY=:1`, `:2`…); XTEST events
   sent there (`DISPLAY=:2 xdotool key …`) reach that game only, focused in

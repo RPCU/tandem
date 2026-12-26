@@ -1211,8 +1211,8 @@ await() {
   return 1
 }
 # loaded PATTERN SECS: expect a line a save's load says once it plays,
-# Space every 12 s while it has not come: on an instance (2.51 without Load
-# Begone) the loading screen ends on "Press Space to continue" and the game
+# Space every 12 s while it has not come: on an instance (run without Load
+# Begone, run()) the loading screen ends on "Press Space to continue" and the game
 # waits there (coop-campaign-open, sweep 2026-12-16). The Steam game's Load
 # Begone passes it: there, a plain expect.
 loaded() {
@@ -3407,7 +3407,7 @@ repair() {
       /\\[script\\] main menu world: not a game/ { menu = 1 } \
       /session: chosen / { sub(/.*session: chosen /, \"\"); chosen = \$1 } \
       END { printf \"%d %d %d %s \", dead, locked, menu, chosen == \"\" ? \"-\" : chosen }' \"\$f\"; \
-    s=\$(sed 's/^[^ ]* //' red4ext/plugins/tandem/.started 2>/dev/null); a=\$(sed -n 's/^address *= *//p' red4ext/plugins/tandem/tandem.ini); \
+    s=\$(sed 's/^[^ ]* //; s/,loadbegone=on$//' red4ext/plugins/tandem/.started 2>/dev/null); a=\$(sed -n 's/^address *= *//p' red4ext/plugins/tandem/tandem.ini); \
     echo \"\${s:--} \${a:--}\"") || return 0
   if [ "$dead" = 1 ] || [ "$locked" = 1 ] || [ "$menu" = 1 ]; then
     why="our V is dead on the death screen"
@@ -3523,6 +3523,13 @@ run() {
   out=.cache/scenarios/$name-$(date +%H%M%S)$suffix
   mkdir -p "$out" # there before the scenario's first line (gone again when nothing is put in it)
   echo "== $name: $(sed -n 's/^# //p;q' "$file")"
+  # A test of the main menu, or of a save loaded from it, sees the title
+  # screen and the loading screen's prompt as a player does: without Load
+  # Begone, even where the other runs have it (tools/instance.sh).
+  local -x INSTANCE_LOADBEGONE=${INSTANCE_LOADBEGONE:-auto}
+  if [ "$INSTANCE_LOADBEGONE" = auto ] && grep -qE '^ *(menu_up|loaded|new_game)( |$)' "$file"; then
+    INSTANCE_LOADBEGONE=menu
+  fi
   local start=$SECONDS said
   golden_tmp=$cache/golden/$name
   if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then

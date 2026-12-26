@@ -539,7 +539,19 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   that must not change) or a screenshot stays, as short as its outcome
   needs, with a comment.
 
-- **Keys an instance waits for** (2.51 instances have no Load Begone): an
+- **Load Begone** (Nexus 8144, somebody else's mod: never in this repository
+  nor our zip) skips the title screen and the loading screen's prompt. A test
+  game has it when the machine has a copy, its zip unpacked in
+  `/data/Steam/tandem-instances/loadbegone` (3.5.0 at least on 2.51: 3.4.0
+  ends the game), and `INSTANCE_LOADBEGONE=0` turns it off for a run, its
+  archive out too; `tools/instance.sh loadbegone NAME say` and each start say
+  which. Its Dogtown gate and speed limit, on by default, are off in tests;
+  it turns the game's Mod Verification setting off (already off in ours). A
+  scenario that calls `menu_up`, `loaded` or `new_game` always runs without
+  it: most players do not have it. Tried in game: not yet.
+- **A start's time**: `instance.sh load` says `playing (…), N s from its
+  launch`; `~/.cache/tandem/run-times.tsv` has each scenario's `start`.
+- **Keys an instance waits for** (without Load Begone): an
   exit to the main menu can land on the title screen, "Press Space to
   continue" (`menu_up`, and `cmd` sends a command the title kept again
   after it), and a save loaded from the menu can end on the loading
