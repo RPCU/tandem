@@ -357,6 +357,14 @@ into the others as `{1}` or `{2}`.
 | --- | --- | --- | --- |
 | `Session-Hosting` | Hosting co-op. {1} | Partie coop hébergée. {1} | Coop.reds |
 | `Session-JoinedOf` | Joined {1}'s session | Vous avez rejoint la session de {1} | Coop.reds |
+| `HostWorld-HomeLost` | The connection to {1} was lost. You are back in your own world, and your V keeps what it earned: saved. To go back: pause menu, Co-op, Join a game | La connexion avec {1} est perdue. Vous êtes de retour dans votre monde, et votre V garde ce qu'il a gagné : sauvegardé. Pour y retourner : menu pause, Coop, Rejoindre une partie | VRecord.reds |
+| `HostWorld-HomeEnded` | {1} ended the session. You are back in your own world, and your V keeps what it earned: saved | {1} a mis fin à la session. Vous êtes de retour dans votre monde, et votre V garde ce qu'il a gagné : sauvegardé | VRecord.reds |
+| `Evening-Sum` | Your time with {1}: {2} | Votre moment avec {1} : {2} | Evening.reds |
+| `Evening-Level` | level {1} > {2} | niveau {1} > {2} | Evening.reds |
+| `Evening-Cred` | street cred {1} > {2} | réputation {1} > {2} | Evening.reds |
+| `Evening-Money` | +{1} eddies | +{1} eddies | Evening.reds |
+| `Evening-Items` | new items: {1} | nouveaux objets : {1} | Evening.reds |
+| `Evening-Quests` | quests done: {1} | quêtes terminées : {1} | Evening.reds |
 | `Session-Joined` | Joined the co-op session | Vous avez rejoint la session coop | Coop.reds |
 | `Session-YouLeft` | You left the co-op session | Vous avez quitté la session coop | System.reds |
 | `Session-PlayerJoined` | {1} joined the session | {1} a rejoint la session | System.reds |
@@ -423,6 +431,8 @@ in either: `TandemText.Said`, above.
 | `Reason-NoExpansion` | your game has no Phantom Liberty: tandem needs the expansion on every player's game | votre jeu n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
 | `Reason-HostNoExpansion` | the host's game has no Phantom Liberty: tandem needs the expansion on every player's game | le jeu de l'hôte n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
 | `Reason-HostGone` | the connection to the host was lost | la connexion avec l'hôte est perdue | Text.reds |
+| `Reason-HostLeft` | the host left | l'hôte est parti | Text.reds |
+| `Reason-HostClosed` | the host's game closed | le jeu de l'hôte s'est fermé | Text.reds |
 | `Reason-Unreachable` | their game did not answer | leur jeu n'a pas répondu | Text.reds |
 | `Reason-Connecting` | connecting | connexion | Text.reds |
 | `Reason-RelaySilent` | no answer from the server that finds games: check your connection | le serveur qui trouve les parties ne répond pas : vérifiez votre connexion | Text.reds |

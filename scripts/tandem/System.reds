@@ -1217,6 +1217,7 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_saves) {
       this.m_saves.Chosen();
     }
+    TandemSessionRules.NoteEnd("");
     this.EndSession(true);
     TandemNative.Leave();
     TandemCoop.Notice(this.GetGameInstance(), notice);
@@ -3282,6 +3283,7 @@ public class TandemSystem extends ScriptableSystem {
           break;
         case 4:
           this.m_you = event.player;
+          TandemSessionRules.NoteEnd("");
           if IsDefined(this.m_revive) {
             this.m_revive.InSession();
           }
@@ -3307,6 +3309,9 @@ public class TandemSystem extends ScriptableSystem {
           break;
         case 3:
           TandemNative.Log(s"session ended: \(event.name)");
+          if this.m_you != 0u {
+            TandemSessionRules.NoteEnd(event.name);
+          }
           if this.m_you != 0u {
             TandemText.NoticeReason(this.GetGameInstance(), "Session-Ended", event.name);
           }
