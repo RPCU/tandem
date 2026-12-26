@@ -190,6 +190,11 @@ public class TandemAnger {
     return null;
   }
 
+  // A V is drawn in now: to be let go of, partners here or not.
+  public func DrewIn() -> Bool {
+    return ArraySize(this.m_drawn) > 0;
+  }
+
   // Each scan (Attitudes.reds, every 2 s): the NPCs we run around the Vs,
   // each against every V here (`players[i]` in `bodies[i]`, ours too).
   public func Step(now: Float, npcs: array<ref<NPCPuppet>>, bodies: array<ref<GameObject>>, players: array<Uint32>, you: Uint32) -> Void {

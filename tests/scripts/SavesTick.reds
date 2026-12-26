@@ -76,8 +76,11 @@ public abstract class VmStubsSavesTick {
 
   public static func TandemProgress_LeaveReset() -> Void {}
 
+  // The pause menu's Exit (AskExit; 1 the main menu, 2 the desktop): taken once.
   public static func TandemProgress_TakeExit() -> Int32 {
-    return 0;
+    let asked = TandemVmGetInt("exitAsked");
+    TandemVmSetInt("exitAsked", 0);
+    return asked;
   }
 
   // The save keys' ask (AskSave), held for the tick: taken once.

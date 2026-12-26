@@ -973,7 +973,9 @@ Two more ways out want that save whatever `leave` says, and never load it
   `TandemProgress.AskExit` (an atomic: the wrap is a UI callback in
   `scripts-threads.known`, not proven to run on the game thread) and closes
   the menu, since the pause menu pauses everyone and our tick with it. The
-  tick takes it (`TakeExit`, `Saves.reds`): leave as the co-op menu's Leave
+  tick takes it (`TakeExit`, `Saves.reds`), or the frame call while a
+  partner's pause menu holds our world and our tick (`Pause.reds`
+  `ExitWhileHeld`: else no exit before they come back): leave as the co-op menu's Leave
   does, with "saving your V before exiting" (`Exit-Saving`); clean, the
   quick save; written, the game's own exit through the system requests
   handler (`GotoMainMenu`, after `ResetChoice`, or `ExitGame`). Waiting for
