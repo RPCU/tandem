@@ -258,6 +258,9 @@ public class TandemVmTestRealStreet {
   // places, all at once, and ours, asked to go, are there for `frames` more.
   // No car of the host's that had a body is long without.
   private static func OursSlowToLeave(frames: Int32) -> Void {
+    // (A woman, as the partner: on a man's game her stand-in is built again,
+    // and the body before it would wait on what this test holds back.)
+    TandemVmSetInt("our V a woman", 1);
     TandemBenchEngine.DisposeAfter(frames);
     let host = TandemBench.Partner("Pana", true);
     let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));

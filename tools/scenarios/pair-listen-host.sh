@@ -22,7 +22,7 @@ ensure host scene_test=on
 # 2.8 m pie on her front: our hub came up and went 0.26 s later
 # (2026-12-06 02:46). Our game starts Viktor's dialogue itself for a V
 # within 8 m of him: our V waits at START_AT (vik-garage, 9 m off) until
-# the partner stands 1.8 m behind the stool (BEHIND), facing it as our V
+# the partner stands 2.5 m behind the stool (BEHIND; 1.8 until 2026-12-24: 2 m or more apart), facing it as our V
 # does, then walks in; the scene's start is played again (as
 # pair-listen-npc does).
 scene_at=${SCENE_AT:-vik-stool}
@@ -39,7 +39,7 @@ class_file=$mark_file class_line=$mark_line
 pmark
 heard_file=$pmark_file heard_line=$pmark_line
 at "${START_AT:-vik-garage}"
-pat "$(spot "$scene_at" | awk -v d="${BEHIND:-1.8}" '{ r = $4 * 3.14159265 / 180; print $1 + d * sin(r), $2 - d * cos(r), $3, $4 }')"
+pat "$(spot "$scene_at" | awk -v d="${BEHIND:-2.5}" '{ r = $4 * 3.14159265 / 180; print $1 + d * sin(r), $2 - d * cos(r), $3, $4 }')"
 mark
 pmark
 # Its resource loaded first: the classifier reads it (scene_info).

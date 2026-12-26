@@ -40,7 +40,20 @@ for side in "0 -1 0" "0 1 180" "-1 0 270" "1 0 90"; do
     break
   fi
 done
-[ -n "$stood" ] || fail "our V could not stand $far m from the glass (west, east, south or north)"
+# Else a fixture 100 to 250 m from it: each has ground.
+if [ -z "$stood" ]; then
+  for name in $(fixtures); do
+    read -r fx fy fz _ <<<"$(spot "$name")"
+    read -r way yaw sx sy <<<"$(awk -v x="$fx" -v y="$fy" -v a="$gx" -v b="$gy" 'BEGIN { dx = a - x; dy = b - y; d = sqrt(dx * dx + dy * dy); if (d < 1) d = 1; printf "%.0f %.1f %.4f %.4f", d, atan2(-dx, dy) * 45 / atan2(1, 1), -dx / d, -dy / d }')"
+    ((way >= 100 && way <= 250)) || continue
+    if at "$fx $fy $fz $yaw" try; then
+      stood=1 far=$way
+      note "our V at $name, $way m from the glass"
+      break
+    fi
+  done
+fi
+[ -n "$stood" ] || fail "our V could not stand $far m from the glass (west, east, south or north, nor at a fixture)"
 pause 4 # settle: our world streamed round our V's new place
 mark
 pmark

@@ -16,6 +16,9 @@ expect 'garage: our bike [^ ]+ called' 10
 take_car
 await_pvalue rider '~' ' seat_front_left ' 30 mounted player 1
 query here position
+# (2026-12-24) the route along the bike's own heading: 60 m due +Y
+# ran into the dumpsters by the wall at (-924 1852)
+ahead=$(awk -v h="$here" -v d=60 'BEGIN { split(h, a, " "); r = a[4] * 3.14159265 / 180; printf "%.1f %.1f", a[1] - d * sin(r), a[2] + d * cos(r) }')
 pat "$(awk '{ print $1 + 1.6, $2 - 0.4, $3, 90 }' <<<"$here")"
 pcmd vehicle pillion
 expect "pillion: player $pid holds the rider" 15
@@ -45,7 +48,7 @@ pmark
   echo 'limit 100'
   echo 'needs veh == 1'
   echo 'calibrate steer'
-  echo 'drive ~0 ~60 speed 12'
+  echo "drive $ahead speed 12"
   echo 'trigger lt 1 3'
   echo 'until speed < 0.5 timeout 10'
   # The game's own AutoDrive from here (its turns, its braking): a fixed

@@ -144,6 +144,12 @@ arm_look() {
   if [ "$arm" = launcher ]; then
     # Drawn only while its button is held: the pilot holds it 12 s, then
     # puts it away unfired (launcher.pilot).
+    # Turned 30 degrees off our V: a launcher drawn with a friendly under the
+    # crosshair goes to the game's own Safe state (left arm 1), which puts it
+    # away 2 s later, a companion in single player too (LeftHandCyberwareSafe,
+    # final.reds; put away after 2.2 s three times, 2026-12-26).
+    # LAUNCHER_AT_US=1: facing us, to see just that.
+    [ -n "${LAUNCHER_AT_US:-}" ] || pat "$(awk '{ print $1, $2, $3, $4 + 30 }' <<<"$front")"
     pause 3 # settle: our copy's new body standing before the launcher comes out; no line says when it is dressed
     pcmd test arms launcher ready
     look_says partner 'test arms: launcher filled \([0-9]+ round\(s\) before\), on the button Items.ProjectileLauncher, 0 choice hub\(s\), zone [0-9]+; in the inventory true .*restricted false' 5 || true
@@ -152,11 +158,12 @@ arm_look() {
     # button Alt, r6/config/inputUserMappings.xml; the pilot binds neither.)
     pgame pilot run tools/pilot/routines/launcher.pilot --keys rb=mouse2,y=alt >"$out/pilot-partner-launcher.log" 2>&1 &
     holding=$!
-    # The held button alone drew nothing with every round there (13:11,
-    # 2026-12-24; it pings too): asked for as the game's own script does, the
-    # button down by then.
-    pause 3 # settle: the pilot has nudged the view and holds the button; its log says so on the game machine
-    pcmd test arms launcher draw
+    # The held button alone drew nothing now and then (13:11, 2026-12-24; it
+    # pings too): asked for then as the game's own script does, the button
+    # down by then. Never once it is out: asked again it is put away (0.9 s
+    # after the button drew it, 2026-12-26, twice).
+    pawait "pose stream: our V's launcher is out" 4 >/dev/null ||
+      pcmd test arms launcher draw
   fi
   # Hidden at once, or (the body not dressed yet then) when looked at again.
   look_says ours "arms: player [0-9]+'s own arms hidden(, $record drawn in its hand| again): [0-9]+ parts" "$([ -n "$holding" ] && echo 8 || echo 30)" || true
@@ -166,6 +173,8 @@ arm_look() {
   arms_show "^$record own 0 hands [1-9]" 4
   [ "$arm" != mantis ] || blades_out
   [ "$arm" != launcher ] || launcher_aimed
+  # Charging as its button is held (left arm 5), not Safe (1).
+  [ "$arm" != launcher ] || look_says partner "hands: our V holds $record .*, left arm 5;" 2 || true
   query in_hand arms
   # shellcheck disable=SC2154 # (set by query)
   [[ $in_hand != "$record "* ]] || drawn_arms=$((drawn_arms + 1))

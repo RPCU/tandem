@@ -98,7 +98,7 @@ our_bike
 await_pvalue rider '~' ' seat_front_left ' 30 mounted player 1
 save_now with
 query here position
-pat "$(awk '{ print $1 + 1.6, $2 - 0.4, $3, 90 }' <<<"$here")"
+pat "$(awk '{ print $1 + 2.0, $2 - 0.4, $3, 90 }' <<<"$here")"
 pcmd vehicle pillion
 await_value behind '~' ' seat_back_left ' 20 mounted player "$pid"
 save_now ridden

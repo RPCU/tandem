@@ -678,8 +678,9 @@ runs_keep() { # NAME pass|fail START_MS: returns at once
 # (0.3.0 mocks beside 0.4.1's DLL in six trees, 2026-12-24). Refused, as the
 # staging's failure, when core or vendor differs between the two commits, or
 # peer does and the mock's is not the later one; a commit this repository
-# does not know is refused too. (Not on any difference: a commit of scripts
-# or docs changes the name alone.) A scenario that wants another build's mock
+# does not know is refused too. A mock whose peer is this tree's own fits: CI
+# builds the two of one head on sibling commits (d5dd319f0, 2026-12-26). (Not
+# on any difference: a commit of scripts or docs changes the name alone.) A scenario that wants another build's mock
 # says "# mock of another build".
 build_re='[0-9]+\.[0-9]+\.[0-9]+(\+[0-9A-Za-z]+)?'
 mock_build() { # the build's name in the binary (1.4 GB: read once, then kept)
@@ -712,7 +713,8 @@ mock_fits() {
     why='a commit not known here'
   elif ! git diff --quiet "$d" "$m" -- core vendor; then
     why='core or vendor differs between them'
-  elif ! git diff --quiet "$d" "$m" -- peer && ! git merge-base --is-ancestor "$d" "$m"; then
+  elif ! git diff --quiet "$d" "$m" -- peer && ! git merge-base --is-ancestor "$d" "$m" &&
+    ! git diff --quiet "$m" HEAD -- peer; then
     why="peer differs and the mock's is not the later one"
   fi
   if [ -z "$why" ]; then
@@ -2076,7 +2078,11 @@ psince() {
 }
 psynced() { mirror_sync "$pdir/$pmark_file"; }
 # The partner's screen, kept beside ours (a pair: shot NAME, pshot NAME-partner).
-pshot() { mkdir -p "$out" && pgame shot "$1" >/dev/null && cp "$cache/shots/$1.png" "$out/"; }
+# (Its path as said: the partner's own folder, never ours.)
+pshot() {
+  local taken
+  mkdir -p "$out" && taken=$(pgame shot "$1") && cp "$(tail -1 <<<"$taken")" "$out/$1.png"
+}
 pcmd() {
   local text="$*"
   text=${text//27450/$game_port}
@@ -2936,6 +2942,20 @@ take_car() {
   $ask car summons ours
   [ "$car" != none ] || fail "$name's car is not in its world"
   $ask here position
+  # Left far off by an earlier drive (a car called while one is out stays where
+  # that one is, against a wall 230 m away, 2026-12-26): another of ours is
+  # called beside V.
+  if awk -v c="$car" -v h="$here" 'BEGIN { split(c, p, " "); split(h, q, " "); exit !((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2 > 10000) }'; then
+    note "$name's car is over 100 m off: another one called"
+    if [ "$who" = partner ]; then pcmd garage summon other; else cmd garage summon other; fi
+    pause 3 # settle: the first one goes, the other spawns before it is asked for
+    $run pilot run tools/pilot/routines/summon-car.pilot >"$out/$log-summon.log" 2>&1 ||
+      fail "$name did not call its other car: $(tail -2 "$out/$log-summon.log" | tr '\n' ' ')"
+    $report 60 'garage cars: ours [^ ]+ .* said parked' garage cars
+    $ask car summons ours
+    [ "$car" != none ] || fail "$name's other car is not in its world"
+    $ask here position
+  fi
   read -r gap tx ty tz yaw < <(awk -v c="$car" -v h="$here" 'BEGIN {
     split(c, p, " "); split(h, q, " ")
     dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy)

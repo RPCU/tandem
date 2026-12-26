@@ -491,6 +491,10 @@ public class TandemNpcs {
   private let m_carriedOwners: array<Uint32>;
   private let m_carriedSlots: array<CName>;
   private let m_carriedAt: array<Float>;
+  // NPCs of ours handed over with no body here (streamed out as our V
+  // left): each is owed a proxy, which the next check spawns (Owe).
+  private let m_owedIds: array<Uint32>;
+  private let m_owedAt: array<Float>;
   // Each V's level, the session's, and our NPCs' or proxies' (Levels.reds).
   private let m_levels: ref<TandemLevels>;
   // Enemies tougher for each extra player near them (Scaling.reds).
@@ -1020,6 +1024,8 @@ public class TandemNpcs {
     ArrayClear(this.m_carriedOwners);
     ArrayClear(this.m_carriedSlots);
     ArrayClear(this.m_carriedAt);
+    ArrayClear(this.m_owedIds);
+    ArrayClear(this.m_owedAt);
     this.ShowHeldBack();
     this.Stop();
   }
@@ -4958,7 +4964,7 @@ public class TandemNpcs {
             TandemNative.Log(s"consistency: proxy \(npc.npc) was missing, spawned from the session's record (\(note))");
             TandemDegraded.Fallback("proxy respawned", s"proxy \(npc.npc) was missing: spawned from the session's record (\(note))");
           } else if first < 0.0 {
-            TandemNative.LogDebug(s"npcs: proxy \(npc.npc) spawned, \(FloatToStringPrec(away, 1)) m from our V (put off while farther)");
+            this.SaySpawned(npc.npc, away);
           } else if !ArrayContains(lost, npc.npc) {
             TandemNative.Log(s"npcs: proxy \(npc.npc) was missing \(FloatToStringPrec(now - first, 1)) s after our world was rebuilt or our V jumped (\(FloatToStringPrec(now - this.m_vJumpedAt, 1)) s ago): spawned from the session's record, no fallback");
           }
@@ -4970,6 +4976,44 @@ public class TandemNpcs {
     }
     this.m_missingIds = missing;
     this.m_missingSince = since;
+    this.PruneOwed(now);
+  }
+
+  // One of ours that goes to `owner` with no body here: expected, no
+  // fallback. In a street car's seat it comes with that car's body
+  // (NoteCarried); any other with the next check that finds it in the
+  // session's record, within our range (npcs::MissingFor, as one put off).
+  private func Owe(npc: Uint32, known: ref<TandemNpcKnown>, owner: Uint32) -> Void {
+    if IsDefined(known) {
+      this.NoteCarried(npc, known, null, owner);
+    }
+    if owner != 0u && !ArrayContains(this.m_carriedIds, npc) && !ArrayContains(this.m_owedIds, npc) {
+      ArrayPush(this.m_owedIds, npc);
+      ArrayPush(this.m_owedAt, this.m_now);
+    }
+  }
+
+  // Those the record had by now are spawned, or wait as put off
+  // (m_missingSince -1). It has one only once the host has said the new
+  // owner: 5 s for that, then nobody shares it.
+  private func PruneOwed(now: Float) -> Void {
+    let i = ArraySize(this.m_owedIds) - 1;
+    while i >= 0 {
+      if TandemSync.IsNpcShared(this.m_owedIds[i]) || now - this.m_owedAt[i] > 5.0 {
+        ArrayErase(this.m_owedIds, i);
+        ArrayErase(this.m_owedAt, i);
+      }
+      i -= 1;
+    }
+  }
+
+  // One whose spawn waited, spawned from the session's record: no fallback.
+  private func SaySpawned(npc: Uint32, away: Float) -> Void {
+    if ArrayContains(this.m_owedIds, npc) {
+      TandemNative.Log(s"npcs: proxy \(npc) spawned, \(FloatToStringPrec(away, 1)) m from our V (handed over with no body here)");
+    } else {
+      TandemNative.LogDebug(s"npcs: proxy \(npc) spawned, \(FloatToStringPrec(away, 1)) m from our V (put off while farther)");
+    }
   }
 
   // One spawned from the session's record may have a twin of ours, as one just
@@ -5040,7 +5084,9 @@ public class TandemNpcs {
       if gone.due {
         let whose = proxy.native ? "the game's own" : "ours";
         TandemNative.Log(s"consistency: proxy \(proxy.npc) lost its body (\(whose))\(proxy.dead ? ", corpse dropped" : ", spawned again")");
-        if !streamed {
+        // (A living one of the game's own, handed over in place, is the
+        // game's to take back: KeepBody. Expected: one of ours follows.)
+        if !streamed && (proxy.dead || !proxy.native) {
           TandemDegraded.Fallback("proxy respawned", s"proxy \(proxy.npc) lost its body (\(whose))\(proxy.dead ? ": its corpse is dropped" : "")");
         }
         keep = false;
@@ -5141,8 +5187,11 @@ public class TandemNpcs {
   }
 
   // Since when the host's NPC has had no proxy here (now: from now; -1:
-  // it waited farther than we show).
+  // it waited farther than we show, or is owed since its hand-over).
   private func MissingSince(npc: Uint32, now: Float) -> Float {
+    if ArrayContains(this.m_owedIds, npc) {
+      return -1.0;
+    }
     let i = 0;
     while i < ArraySize(this.m_missingIds) {
       if this.m_missingIds[i] == npc {
@@ -6098,7 +6147,8 @@ public class TandemNpcs {
     let body = IsDefined(known) ? GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet : null;
     if !IsDefined(known) || !IsDefined(body) {
       // Nothing of it here to read (it streamed out with us): they take it
-      // as their proxy shows it (flag 8: blind).
+      // as their proxy shows it (flag 8: blind). We are owed one of it.
+      this.Owe(npc, known, to);
       this.ForgetKnown(npc);
       this.m_anims.Forget(npc);
       TandemRegions.Give(npc, to, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 8, 0u, 0, 0, 0, none, noTimes, noStacks);
@@ -6195,13 +6245,16 @@ public class TandemNpcs {
   // test reset: the NPCs we run that another player announced (handed over
   // or inherited from a mock player, a chaser among them) are deleted: they
   // outlive the scenario and, nobody else up, kill our V at the test field.
+  // One we announced too, handed out and back: it wears a body we spawned,
+  // without the test's tag (a provoked test ganger stabbed our V dead before
+  // the next pair's join, pair-vendors-apart 2026-12-26).
   // The scan reports them gone.
   public func DeleteInheritedForTests() -> Int32 {
     let entities = GameInstance.GetDynamicEntitySystem();
     let deleted = 0;
     for known in this.m_known {
       let announcer = known.npc / 16777216u + 1u;
-      if this.m_you != 0u && announcer != this.m_you && EntityID.IsDefined(known.id) {
+      if this.m_you != 0u && (announcer != this.m_you || known.managed) && EntityID.IsDefined(known.id) {
         TandemEntities.Delete(known.id);
         deleted += 1;
       }
@@ -6446,7 +6499,9 @@ public class TandemNpcs {
       // our modifier off it first.
       this.m_levels.Release(known, known.id);
       this.LetTakenGo(known, body);
-      this.NoteCarried(npc, known, body, owner);
+      if !IsDefined(body) {
+        this.Owe(npc, known, owner);
+      }
     }
     TandemNative.Log(s"regions: npc \(npc) is no longer ours (now player \(owner)'s)");
   }

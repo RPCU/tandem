@@ -64,11 +64,11 @@ output=$(pgame ensure off $PARTNER_KEYS 2>&1) || fail "the partner game ($partne
 ! grep -qE '^launched|reloaded' <<<"$output" || ready=''
 pmark
 [ -n "$ready" ] || partner_reset
-state_is partner 'never set|hidden' 10 || fail "the partner's own story has the race's barriers up already"
+state_is partner 'never set|hidden' 10 || fail "the partner's own story has the race's barriers up already, or its game did not say: $(psince | grep -aE 'world: variant ' | tail -1 | sed 's/.*world: //')"
 pat race-finish
 pause 3 # settle: the street streamed in at full detail before the picture; no line says when
 pshot pair-hostworld-nodes-partner-before
-pat test-field
+pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')" # (2026-12-24) never on our V's spot
 # ---- ours differs: the barriers up, as the race's quest puts them ----
 at test-field
 mark
@@ -110,7 +110,7 @@ expect_partner 'world: world state: [0-9]+ world nodes set by quests.*the host.s
 pat race-finish
 pause 3 # settle: the street streamed in at full detail before the picture; no line says when
 pshot pair-hostworld-nodes-partner-joined
-pat test-field
+pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')" # (2026-12-24) never on our V's spot
 # Near the partner's V a node waits until it is farther; one its own story
 # set and ours never did stays its own (the fallback, its registry's).
 # ---- home: its own save loads, its own world again ----

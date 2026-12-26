@@ -115,11 +115,14 @@ others stay on what was decided, and what happens when they do not.
   `npcs::MissingFor`; one of ours handed over in a street car whose body had
   left our world, the traffic's car and its riders, waits with no fallback
   for that car's body and comes in its seat, or on foot once its owner says
-  it is out of the seat: `Npcs.Carried`), a proxy whose body is gone (streamed out, a fast travel) is spawned
+  it is out of the seat: `Npcs.Carried`; any other of ours handed over with no
+  body here, streamed out as our V left, is spawned by the next check, no
+  fallback: `Npcs.Owe`), a proxy whose body is gone (streamed out, a fast travel) is spawned
   again (no `proxy respawned` fallback within 60 s of a long move of our V,
   a gap in the checks, a clock skip or any rebuild of our world,
   `TandemSync.Rebuilds`; a body of the game's own handed over in place is
-  replaced by one of ours first, `regions.md` §4); a second spawn of an NPC that has a proxy is ignored. Puppets
+  replaced by one of ours first, `regions.md` §4, and one the engine took back
+  before that, alive, is no fallback); a second spawn of an NPC that has a proxy is ignored. Puppets
   against the roster: a puppet of a player no longer in the session goes, a
   player with no puppet gets one.
 - **Stale time-sensitive events.** Kept with the host time they were made

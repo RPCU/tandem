@@ -19,10 +19,10 @@ note "the barrel: $barrel $cls"
 cmd where
 expect 'where: [-0-9.]+ ' 5
 read -r x y z < <(since | grep -oE 'where: [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $2, $3, $4 }')
-pat "$(awk -v x="$x" 'BEGIN { print x + 1.0 }') $y $z"
-pmark
-pcmd device near barrel
-expect_partner "devices: nearest barrel $barrel " 10
+# (Toward the barrel from our V: beside it another one may be the nearer.)
+query bat device "$barrel" where
+pat "$(awk -v x="$x" -v y="$y" -v b="$bat" 'BEGIN { split(b, p, " "); dx = p[1] - x; dy = p[2] - y; d = sqrt(dx * dx + dy * dy); if (d < 1) d = 1; printf "%.2f %.2f", x + dx / d * 2.5, y + dy / d * 2.5 }') $z"
+pnear barrel "$barrel"
 pquery plook device "$barrel" look
 expect_value "$plook" = whole
 # The partner leaves; our V blows the barrel up; the partner, still beside

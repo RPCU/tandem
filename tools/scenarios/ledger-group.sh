@@ -26,7 +26,8 @@ for where in "${spots[@]}"; do
     break
   fi
 done
-expect 'ledger: group [0-9a-f]+ .*: [2-9][0-9]* alive, 0 kept out, 0 dead' 2
+since | has -aE 'ledger: group [0-9a-f]+ .*: [2-9][0-9]* alive, 0 kept out, 0 dead' ||
+  fail "not staged: no whole group within 60 m of ${spots[*]} (one killed there before in this game: start it anew)"
 before=$(since | grep -aoE ': [0-9]+ alive, 0 kept out, 0 dead' | tail -1 | grep -oE '[0-9]+' | head -1)
 shot ledger-group-before
 mark
@@ -61,6 +62,21 @@ expect 'ledger: (kept out at|none of the last group)' 5
 kept=$(since | grep -aoE 'ledger: kept out at .*' | tail -1)
 if [ -n "$kept" ]; then
   read -r kx ky kz <<<"$(sed -E 's/.*kept out at ([-0-9.]+) ([-0-9.]+) ([-0-9.]+),.*/\1 \2 \3/' <<<"$kept")"
+  # Our V beside it first: it may be posted a stair or a wall away (28.8 m
+  # short of it at niwaki-plaza, 2026-12-25).
+  beside=''
+  for side in "0 -4 0" "0 4 180" "4 0 90" "-4 0 -90"; do
+    read -r dx dy yaw <<<"$side"
+    if at "$(awk -v x="$kx" -v d="$dx" 'BEGIN { print x + d }') $(awk -v y="$ky" -v d="$dy" 'BEGIN { print y + d }') $(awk -v z="$kz" 'BEGIN { print z + 0.3 }') $yaw" try; then
+      beside=1
+      break
+    fi
+  done
+  [ -n "$beside" ] || fail "not staged: no ground 4 m from the copy kept out at $kx $ky $kz"
+  # (at marks the log past a loading screen: its place asked again.)
+  mark
+  cmd ledger group kept
+  expect 'ledger: kept out at ' 5
   kz=$(awk -v z="$kz" 'BEGIN { print z + 1.3 }')
   mkdir -p "$out"
   cat >"$out/kept-aim.pilot" <<PILOT

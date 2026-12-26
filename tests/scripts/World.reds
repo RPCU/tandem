@@ -474,8 +474,9 @@ public class VmPlayer extends PlayerPuppet {
   public let vmInvisible: Bool;
   public let vmSenseType: gamedataSenseObjectType;
 
+  // (TandemVmSetInt("our V a woman", 1), before she attaches.)
   public func GetResolvedGenderName() -> CName {
-    return n"Male";
+    return TandemVmGetInt("our V a woman") != 0 ? n"Female" : n"Male";
   }
 
   public func IsInvisible() -> Bool {

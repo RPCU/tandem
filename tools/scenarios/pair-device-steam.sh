@@ -16,8 +16,12 @@ device=$(since | grep -oE 'nearest activated [0-9a-f]+' | tail -1 | cut -d' ' -f
 note "the trap: $device"
 query place device "$device" where
 expect_value "$place" '~' '^-?[0-9.]+ -?[0-9.]+ -?[0-9.]+$'
-read -r x y z <<<"$place"
-pat "$(awk -v x="$x" 'BEGIN { print x + 4.0 }') $y $z"
+read -r x y _ <<<"$place"
+# (Beside our V, whose ground is known, toward the trap: 4 m from the trap
+# itself nothing stood under V, 2026-12-25.)
+query here position
+read -r hx hy hz _ <<<"$here"
+pat "$(awk -v x="$x" -v y="$y" -v a="$hx" -v b="$hy" 'BEGIN { dx = x - a; dy = y - b; d = sqrt(dx * dx + dy * dy); if (d < 1) d = 1; printf "%.2f %.2f", a + dx / d * 2, b + dy / d * 2 }') $hz"
 pnear activated "$device"
 query before device "$device" state
 mark
