@@ -21,7 +21,8 @@ expect_partner "vendor: the shop's screen is up" 10
 # screen is gone.
 read -r fx fy fz _ <<<"$(spot "${FAR_AT:-kabuki-market}")"
 cmd regroup jump "$fx" "$fy" "$fz"
-expect 'travel: offered everyone to join us \(offer [0-9]+, reason 3\)' 10
+# (Told by the script, or by the net thread while our loading screen shows.)
+expect 'travel: (offered everyone to join us|our V taken far, behind its loading screen: offered to everyone) \(offer [0-9]+, reason 3\)' 10
 expect_partner 'travel: the host was taken from beside us: going along' 10
 expect_partner "screens: the join of Nova waits for the screen over our world to close" 5
 pause 5 # settle: the join must stay put while the shop's screen is up (no line says it did not go)

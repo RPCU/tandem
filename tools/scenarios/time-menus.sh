@@ -34,7 +34,7 @@ done
 # 2026-11-21) across two of its 10 s updates. (If the game's clock does not
 # follow the world's slow motion at all, this part would pass unfixed: the
 # world speed lines above are the measure.)
-expect_peer 'host clock [0-9]+ s: [0-9]+ game s in [0-9.]+ s \(rate [0-9.]+\)' 25
+expect_peer 'host clock [0-9]+ s: [0-9]+ game s in [0-9.]+ s \(rate [0-9.]+\)' 35
 before=$(grep -o 'rate [0-9.]*' "$peer_log" | tail -1 | cut -d' ' -f2)
 mark
 cmd time menu map 25

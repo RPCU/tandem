@@ -467,7 +467,7 @@ classify() {
   *'referee: ['*) echo referee && return ;;
   *'script hooks ran'*) echo threads && return ;;
   'degraded: '*) echo degraded && return ;;
-  *'not in its test state'*) echo reset && return ;;
+  *'not in its test state'* | *'world stands still after its test reset'*) echo reset && return ;;
   *'is not running this build'*) echo launch && return ;;
   *"pilot's routine"*) echo pilot && return ;;
   *'did not hold, the rest ran'*) echo misses && return ;;
@@ -580,9 +580,19 @@ sweep_slice() {
     class=$(classify "$rc" "$log" "$ev" "$state" "$name")
     # Not in its test state: what the last one left (a menu, the phone) would
     # fail every later one too; the next ensure starts a fresh game.
+    # (Nor one whose world stands still after its reset: 143 in a row,
+    # 2026-12-25. The partner's: the partner is stopped, ours runs on.)
     if [ "$class" = reset ] && [ "${state%% *}" = ok ]; then
-      timeout 90 "$game" stop </dev/null >/dev/null 2>&1 || true
-      echo "  harness: not in its test state: the game stopped, the next one starts it" >>"$log"
+      if grep -qE "^  FAIL: the partner game('s world stands still| is not in its test state)" "$log" && [ -n "${TANDEM_PARTNER:-}" ]; then
+        (
+          unset GAME_DIR
+          TANDEM_INSTANCE=$TANDEM_PARTNER timeout 90 "$game" stop
+        ) </dev/null >/dev/null 2>&1 || true
+        echo "  harness: the partner is not in its test state: stopped, the next pair starts it" >>"$log"
+      else
+        timeout 90 "$game" stop </dev/null >/dev/null 2>&1 || true
+        echo "  harness: not in its test state: the game stopped, the next one starts it" >>"$log"
+      fi
     fi
     # A co-op menu choice (a join, a host) lasts for the game's run and no
     # test reset takes it back: one that failed before its own restore would

@@ -433,7 +433,11 @@ struct TandemBench : Red::IScriptable {
     game->name = name.c_str();
     Identity identity{.name = name.c_str(), .body = proto::Body::Female};
     identity.install.build = compat::Build();
-    game->endpoint = Endpoint::Offline(identity, hosts);
+    // (A host keeps a lost guest's place, as the plugin's does.)
+    Timing timing;
+    if (hosts)
+      timing.grace = kPlayerGrace;
+    game->endpoint = Endpoint::Offline(identity, hosts, timing);
     game->peer = ++bench.peers;
     game->v.orientation = {0.f, 0.f, 0.f, 1.f};
     Watch(*game, hosts);

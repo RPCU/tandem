@@ -735,6 +735,14 @@ struct NetThread::Impl {
           if (id == you)
             continue;
           ++others;
+          // Away, its place kept: told so, or the new scripts built a body
+          // for nobody. (The story and comms let go of it as it went.)
+          if (endpoint->IsAway(id)) {
+            log::Info("session: player {} ({}) is still away: our new scripts told so", id,
+                      player.name);
+            runtime.PushEvent({ScriptEvent::Kind::PlayerAway, id, player.name, player.body});
+            continue;
+          }
           runtime.PushEvent({ScriptEvent::Kind::PlayerJoined, id, player.name, player.body});
           Story::Get().PushInbound({.kind = StoryInbound::Kind::Joined, .player = id});
         }

@@ -56,6 +56,12 @@ public func VmWearArms(item: ItemID) -> Void {
   this.m_equipAreaIndexCache[EnumInt(gamedataEquipmentArea.ArmsCW)] = 0;
 }
 
+// (IComponent.IsEnabled is the engine's: every part of the VM's is drawn.)
+@replaceMethod(TandemArms)
+private static func Shows(component: ref<IComponent>) -> Bool {
+  return true;
+}
+
 public class TandemVmTestArms {
   // The meshes the engine puts on a partner's body for the cyberware in its
   // hand are not its own: switched off with them, its sleeves were empty
@@ -86,6 +92,15 @@ public class TandemVmTestArms {
     TandemVmEqualInt(TandemArms.Looks(1, 2, 2), 2, "seen twice: its own go");
     TandemVmEqualInt(TandemArms.Looks(7, 1, 2), 0, "one gone: its own back");
     TandemVmEqualInt(TandemArms.Looks(1, 1, 1), 2, "the launcher's one");
+  }
+
+  // What the fallback says of an item whose hands are not seen.
+  public static func TestTheItemsPartsAreSaid() -> Void {
+    let body = new VmMeshedPuppet();
+    body.VmWear(["a0_000_pwa_base__nails_l", "t0_000_pwa_base__full"], false);
+    TandemVmEqualStr(TandemArms.ItemParts(body), "none of its parts on the body", "its own arms alone");
+    body.VmWear(["a0_006_wa__launcher_shells8722"], false);
+    TandemVmEqualStr(TandemArms.ItemParts(body), "its parts: a0_006_wa__launcher_shells8722", "the launcher's hand");
   }
 
   // Whatever its item category: the launcher's is Cyberware, not Weapon, and

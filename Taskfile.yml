@@ -241,6 +241,7 @@ tasks:
     desc: "The test tools' own tests, on folders that answer as games do (tools/try.sh, tools/instance.sh without)"
     cmds:
       - tests/tools_try.sh
+      - tests/tools_sweep_class.sh
       - tests/tools_without_tandem.sh
 
   scenarios:check:
@@ -248,6 +249,7 @@ tasks:
     cmds:
       - python3 tools/check-kept.py scenarios-check.py
       - tests/tools_soak_watch.sh
+      - tests/tools_record_clear.sh
       - python3 tools/check-kept.py scenarios-traps.py
       - python3 tools/check-kept.py record-names.py scenarios
       - python3 tools/scenarios-patterns.py

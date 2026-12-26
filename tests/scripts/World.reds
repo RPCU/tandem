@@ -432,8 +432,10 @@ public class VmNpc extends NPCPuppet {
     return this.vmAttitude;
   }
 
+  public let vmSpots: ref<VmWeakspots>;
+
   public func GetWeakspotComponent() -> ref<WeakspotComponent> {
-    return null;
+    return this.vmSpots;
   }
 
   public let vmQuest: Bool;
@@ -453,6 +455,15 @@ public class VmNpc extends NPCPuppet {
   // Its puppet state: a board of the scene's (HighLevel 0 until set).
   public func GetPuppetStateBlackboard() -> ref<IBlackboard> {
     return GameInstance.GetBlackboardSystem(GetGameInstance()).GetLocalInstanced(this.GetEntityID(), GetAllBlackboardDefs().PuppetState);
+  }
+}
+
+// An NPC's weak spots (none until set: VmNpc.vmSpots).
+public class VmWeakspots extends WeakspotComponent {
+  public let vmSpots: array<wref<WeakspotObject>>;
+
+  public func GetWeakspots(out weakspots: array<wref<WeakspotObject>>) -> Void {
+    weakspots = this.vmSpots;
   }
 }
 

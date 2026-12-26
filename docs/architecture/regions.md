@@ -449,6 +449,9 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   sleeps (`RagdollPutToSleepEvent`) and is measured 1 s later; a copy made
   to ragdoll stays animated until then (let go after its first lay, one was
   never laid again nor measured: corpse-rest, instance c 2026-12-05). A
+  copy that slides on is laid again past 10 cm, read each second for 15 s
+  more, 3 times at most (`KeepLaid`: 0.10 m off when measured, 0.51 m 14 s
+  later, `pair-corpse-pose` 2026-12-25; run in no game since). A
   second lay that fails is said once; the copy lies as first laid. Its
   ragdoll is read back each tick from 0.2 s after a lay: one the engine
   ends first (a forced copy 93.5 m from V, within 1 s of its lay:
@@ -558,8 +561,9 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   none): with three games or more, the farthest idle proxy gives its slot
   up (`npcs::SlotFrom`). One that holds a weapon, one our V sees go, one a
   scene holds and one kept out for a death stay in the world, nowhere for our
-  V (`TandemVisibility.Absent`): meshes hidden (again in turn, ten bodies a
-  second at most, whatever their number), no collision, hit shapes,
+  V (`TandemVisibility.Absent`): meshes hidden (again 1, 2 and 3 s
+  later, then in turn, 30 bodies a second, one a tick; ours looked at for a
+  scene in a round of their own, each once a second up to 200), no collision, hit shapes,
   targeting, visible object, sound nor interactions (a scene's keep theirs),
   its hit shapes a point's size, its own time stopped, its shots and the hits
   on it dropped: with its brain off alone it took steps, and shot at it
@@ -1024,7 +1028,8 @@ map and comes by an hour later. Built and tested without the game.
   3): as many of our own copies of the entry are kept out as members died
   (`ledger::Deaths::OfEntry`, `TandemRegions.EntryDeaths`,
   `TandemLedger.Buries`): those that fell in our own world by their entity
-  ids, which the game posts them anew under (`NoteFell`; research
+  ids, which the game posts them anew under (`NoteFell`, let go with their
+  deaths, `ForgetFallen`; research
   `engine/npcs.md` §13.7), another's death or one whose id is not back 3 s
   after its entry was: whichever of ours comes first; less those who
   lie here themselves (`TandemNpcs.LyingOf`: without them, one of a group
