@@ -44,7 +44,8 @@ lesquelles il a été fait : [RED4ext][red4ext] (charge `tandem.dll`),
 [TweakXL][tweakxl] (charge les fiches des corps des autres joueurs).
 Les quatre sont les versions publiées par leurs auteurs, telles quelles.
 Extraire le zip les installe, ou remplace ceux que vous avez ; les autres
-mods qui s'en servent continuent de marcher. Si vous installez plus tard
+mods qui s'en servent continuent de marcher. (Si vous en avez déjà une plus
+récente, répondez non quand le zip demande à la remplacer.) Si vous installez plus tard
 vous-même une autre version de l'un d'eux, tandem demande au moins RED4ext
 **1.32.2**, redscript **0.5.32**, Codeware **1.22.3** et TweakXL
 **1.13.1**, faits pour le patch 2.51 : les versions faites pour le patch

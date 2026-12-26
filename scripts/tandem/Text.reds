@@ -663,7 +663,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelaySilent", "no answer from the server that finds games: check your connection");
     this.Text("Tandem-Reason-RelayToken", "the relay refused our host token");
     this.Text("Tandem-Reason-RelayNoSession", "the host left");
-    this.Text("Tandem-Reason-RelayBusy", "the relay has too many sessions open");
+    this.Text("Tandem-Reason-RelayBusy", "the server that finds games is full: try again in a few minutes");
     this.Text("Tandem-Reason-RelayTaken", "another host holds this session on the relay");
     this.Text("Tandem-Reason-RelayNoCode", "no game has this code: ask your friend for their current one");
     this.Text("Tandem-Reason-RelayThrottled", "too many join attempts: try again in a minute");
@@ -674,7 +674,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayLoop", "the relay's servers disagree (sent on twice)");
     this.Text("Tandem-Reason-RelayIpv6", "the relay sent us to an address we cannot reach (IPv6)");
     this.Text("Tandem-Reason-RelayDraining", "the relay is restarting: try again in a moment");
-    this.Text("Tandem-Reason-RelaySourceBusy", "the relay hosts as many sessions from your address as it may");
+    this.Text("Tandem-Reason-RelaySourceBusy", "your connection already hosts as many games as the server allows: try again in two minutes");
     this.Text("Tandem-Player-Unnamed", "Player {1}");
 
     // Names (the co-op menu's prompt; the host's (2), (3)).
@@ -1533,7 +1533,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelaySilent", "le serveur qui trouve les parties ne répond pas : vérifiez votre connexion");
     this.Text("Tandem-Reason-RelayToken", "le relais a refusé notre jeton d'hôte");
     this.Text("Tandem-Reason-RelayNoSession", "l'hôte est parti");
-    this.Text("Tandem-Reason-RelayBusy", "le relais a trop de sessions ouvertes");
+    this.Text("Tandem-Reason-RelayBusy", "le serveur qui trouve les parties est complet : réessayez dans quelques minutes");
     this.Text("Tandem-Reason-RelayTaken", "un autre hôte tient cette session sur le relais");
     this.Text("Tandem-Reason-RelayNoCode", "aucune partie n'a ce code : demandez à votre ami son code actuel");
     this.Text("Tandem-Reason-RelayThrottled", "trop de tentatives : réessayez dans une minute");
@@ -1544,7 +1544,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayLoop", "les serveurs du relais se contredisent (renvoyé deux fois)");
     this.Text("Tandem-Reason-RelayIpv6", "le relais nous envoie vers une adresse injoignable (IPv6)");
     this.Text("Tandem-Reason-RelayDraining", "le relais redémarre : réessayez dans un instant");
-    this.Text("Tandem-Reason-RelaySourceBusy", "le relais héberge déjà autant de sessions de votre adresse qu'il le peut");
+    this.Text("Tandem-Reason-RelaySourceBusy", "votre connexion héberge déjà autant de parties que le serveur le permet : réessayez dans deux minutes");
     this.Text("Tandem-Player-Unnamed", "Joueur {1}");
     this.Text("Tandem-Name-Title", "Votre nom en coop");
     this.Text("Tandem-Name-Ask", "Le nom que les autres joueurs voient au-dessus de votre V et dans leur liste d'équipe : 1 à 16 caractères (annuler : V pour l'instant)");

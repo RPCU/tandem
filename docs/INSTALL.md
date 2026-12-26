@@ -41,7 +41,8 @@ with: [RED4ext][red4ext] (loads `tandem.dll`), [redscript][redscript]
 menus use it) and [TweakXL][tweakxl] (loads the records of the other
 players' bodies). All four are their authors' own releases, unchanged.
 Extracting the zip installs them, or replaces the copies you have; other
-mods that use them keep working. If you later install another version of
+mods that use them keep working. (If you already have a newer one, answer no
+when the zip asks to replace it.) If you later install another version of
 one yourself, tandem needs at least RED4ext **1.32.2**, redscript
 **0.5.32**, Codeware **1.22.3** and TweakXL **1.13.1**, made for patch 2.51:
 the versions made for patch 2.50 do not run on it. redscript 1.0 (a

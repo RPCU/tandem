@@ -318,6 +318,34 @@ with tandem; 20 overlaps with tandem's wraps, all chains:
   the original; tandem writes the host's choice hubs into that UI
   (`Dialogue.reds`): to check in game.
 
+### Widely used script mods, offline (2026-12-26)
+
+The published sources of the mods below, read by `tools/mods-check.py`;
+djkovrik's (all but HUD Painter and the two add-ons named last) and
+Equipment-EX also compiled beside tandem by scc 0.5.32, together with the
+sample install's own (`TANDEM_REDSCRIPT_BASE=` a copy of the base with their
+folders in `r6/scripts`): no error, no warning in ours. **Not run in the
+game.**
+
+- djkovrik's collection (CP77Mods: Limited HUD, Wannabe Edgerunner, Virtual
+  Atelier and its delivery, Revised Backpack, Enhanced Craft, HUDitor,
+  Virtual Car Dealer, Combat Awareness, Muted Markers, Metro Pocket Guide,
+  Vehicle Summon Tweaks…), Equipment-EX, Mod Settings, ArchiveXL, Let There
+  Be Flight, World Builder, AppearanceMenuMod, Native Settings UI, RadioExt.
+- **One conflict**: Immersive Timeskip replaces
+  `TimeskipGameController.OnUninitialize`. tandem's wrap goes round it and
+  still tells the others that the wheel closed; `Apply` and `Cancel`, which
+  ask them, are not touched. Its world goes on during the skip, a guest's
+  own choice.
+- **Two order-sensitive**, each calling the original: Native Settings UI on
+  `AddMenuItem` (the pause menu's entries), RadioExt on
+  `QuickSlotsManager.SendRadioEvent`. Everything else chains.
+- **What stops every script mod is one that lacks its own library**: HUD
+  Painter and Custom Map Markers' exporter without RedFileSystem and RedData,
+  Virtual Car Dealer's ClaimVehicles add-on without that mod. The game then
+  runs no script at all, tandem's neither, and names the mod in its window;
+  INSTALL.md says how to read it.
+
 ## Verify in game
 
 1. The startup log's `other mods by what they add:` line on the sample

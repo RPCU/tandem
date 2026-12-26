@@ -420,12 +420,12 @@ in either: `TandemText.Said`, above.
 | `Reason-RelaySilent` | no answer from the server that finds games: check your connection | le serveur qui trouve les parties ne répond pas : vérifiez votre connexion | Text.reds |
 | `Reason-RelayToken` | the relay refused our host token | le relais a refusé notre jeton d'hôte | Text.reds |
 | `Reason-RelayNoSession` | the host left | l'hôte est parti | Text.reds |
-| `Reason-RelayBusy` | the relay has too many sessions open | le relais a trop de sessions ouvertes | Text.reds |
+| `Reason-RelayBusy` | the server that finds games is full: try again in a few minutes | le serveur qui trouve les parties est complet : réessayez dans quelques minutes | Text.reds |
 | `Reason-RelayTaken` | another host holds this session on the relay | un autre hôte tient cette session sur le relais | Text.reds |
 | `Reason-RelayNoCode` | no game has this code: ask your friend for their current one | aucune partie n'a ce code : demandez à votre ami son code actuel | Text.reds |
 | `Reason-RelayThrottled` | too many join attempts: try again in a minute | trop de tentatives : réessayez dans une minute | Text.reds |
 | `Reason-RelaySocket` | could not open a socket to the relay | impossible d'ouvrir une connexion vers le relais | Text.reds |
-| `Reason-RelaySourceBusy` | the relay hosts as many sessions from your address as it may | le relais héberge déjà autant de sessions de votre adresse qu'il le peut | Text.reds |
+| `Reason-RelaySourceBusy` | your connection already hosts as many games as the server allows: try again in two minutes | votre connexion héberge déjà autant de parties que le serveur le permet : réessayez dans deux minutes | Text.reds |
 
 ### Players
 
