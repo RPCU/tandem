@@ -444,7 +444,12 @@ both the contents and what is kept out).
   after `Users` or `home` in a path → `<user>`; IPv4 addresses keep two
   parts (loopback and 0.0.0.0 stay); `relay_token` and `join` are removed
   from the ini, commented out or not; a join code as a log shows it
-  (`K7Q-2M9`) → `<code>`. IPv6 addresses and host names are not masked.
+  (`K7Q-2M9`) → `<code>`; a host name joined by address (tandem.ini's
+  `address` and `last_address`, `recent.txt`) → `<address>` everywhere
+  (`report::HideNames`; one with no dot only before a port). Players' names,
+  the relay's host name and IPv6 addresses (tandem joins none) stay.
+- **A freeze's `stall.log`** (`plugin/src/stall.hpp`) goes in, and the run
+  before's: a frozen game is killed, then started again to make the report.
 - **`last-session.txt`** (`report::SessionSummary`) is written by the net
   thread when a session ends: role, through the relay or not, start,
   length, most players at once, why it ended, the last ping and loss, the

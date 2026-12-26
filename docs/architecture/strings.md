@@ -165,7 +165,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Popup-CoopOff` | Co-op is off | Coop désactivée | Coop.reds |
 | `Popup-Report` | Bug report | Rapport de bug | Coop.reds |
 | `Report-Failed` | The report could not be written. tandem's log in red4ext/logs says why. | Le rapport n'a pas pu être écrit. Le journal de tandem dans red4ext/logs dit pourquoi. | Coop.reds |
-| `Report-Written` | Written in the game's folder: {1} It holds tandem's log, … Attach it to your bug report. | Écrit dans le dossier du jeu : {1} Il contient le journal de tandem, … Joignez-le à votre rapport de bug. | Coop.reds |
+| `Report-Written` | Written in the game's folder: {1} It holds tandem's logs, … Attach it to a new issue at github.com/RPCU/tandem/issues. | Écrit dans le dossier du jeu : {1} Il contient les journaux, … Joignez-le à un nouveau ticket sur github.com/RPCU/tandem/issues. | Coop.reds |
 | `Menu-Settings` | Settings | Paramètres | Coop.reds |
 | `Menu-Screen` | Name and screen | Nom et affichage | Coop.reds |
 | `Menu-CopyCode` | Copy the join code | Copier le code d'invitation | Coop.reds |
