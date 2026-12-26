@@ -1581,6 +1581,7 @@ protected cb func OnUseSecurityLocker(evt: ref<UseSecurityLocker>) -> Bool {
         ArrayPush(records, ItemID.GetTDBID(id));
         ArrayPush(seeds, ItemID.GetRngSeed(id));
         ArrayPush(counts, item.GetQuantity());
+        TandemLoot.Back(item);
       }
     }
     this.tandemBackRecord = records;
