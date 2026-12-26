@@ -2976,7 +2976,9 @@ TEST_CASE("a message of a kind no game has is dropped, a list keeps its good ent
   CHECK(kept(HitTaken{.player = 1}));
   CHECK_FALSE(kept(HitTaken{.player = 1, .shape = 4}));
   CHECK_FALSE(kept(Noise{.stim = kLastStim + 1}));
-  CHECK_FALSE(kept(Subtitle{.type = 13}));
+  CHECK(kept(Subtitle{.type = 13})); // a narrator's
+  CHECK_FALSE(kept(Subtitle{.type = 14}));
+  CHECK_FALSE(kept(ListenLine{.type = 14}));
   CHECK_FALSE(kept(PhoneCall{.phase = 4}));
   CHECK_FALSE(kept(PhoneCall{.visuals = 2}));
   // The game's own effects, and ours from 200 on; none between.
