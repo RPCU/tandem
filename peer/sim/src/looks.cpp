@@ -290,9 +290,10 @@ std::vector<proto::AppearanceKey> BrandArms(const proto::Appearance &look) {
       "monowire_whip\\pimp_chrome\\arasaka\\a0_000_unholstered_monowire_arasaka_whip.app",
       "launcher\\pimp_chrome\\darra\\a0_000_unholstered_launcher_darra__cyberware_01.app"};
   const auto brand = app(kBrands[look.drawnArms - 1]);
-  if (keys.size() == 1) // the monowire: one part, a skin's
-    return {{brand, keys[0].definition}};
-  keys[1] = {brand, Hash(male ? "male" : "female")};
+  if (look.drawnArms == static_cast<std::uint8_t>(puppets::DrawnArms::Nanowire))
+    keys[0].resource = brand; // one part, by skin
+  else
+    keys[1] = {brand, Hash(male ? "male" : "female")};
   return keys;
 }
 

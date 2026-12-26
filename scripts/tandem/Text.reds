@@ -250,7 +250,8 @@ public class TandemText {
     let asks = [
       "", "Session-Ended", "Story-NotRestored", "Story-SceneStarted", "Scene-InScene", "Transit-Leaving",
       "Travel-FastTravelledTo", "Travel-FastTravelled", "Travel-Labelled", "Travel-Scene",
-      "Travel-InFight", "Travel-InVehicle", "Travel-Hunted", "Travel-WaitVehicle", "Travel-WaitScene",
+      "Travel-InFight", "Travel-InVehicle", "Travel-Hunted", "Travel-TheyFight", "Travel-TheyHunted",
+      "Travel-Again", "Travel-Nearby", "Travel-OnFoot", "Travel-WaitVehicle", "Travel-WaitScene",
       "Travel-Taken", "Travel-Asks", "Travel-Blocked", "Travel-GetUp", "Revive-Down", "Revive-DownAlone",
       "Revive-Out", "Revive-OutAgain", "Revive-AllDown", "Revive-WaitHost", "Activities-AsksSleep", "Activities-AsksWait",
       "Activities-CannotSkip", "Trade-Asks", "Comms-LinkAsked", "Comms-LinkBusy", "Saves-Failed", "Saves-WhenYouCan",
@@ -1096,6 +1097,12 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-InFight", "You're in a fight: once it's over, join {1} from your phone");
     this.Text("Tandem-Travel-InVehicle", "Get out of the vehicle first, then join {1}");
     this.Text("Tandem-Travel-Hunted", "The police are after you: lose them, then join {1} from your phone");
+    // What holds a join of one's own choice (Travel.reds ChoiceHeld).
+    this.Text("Tandem-Travel-TheyFight", "{1} is in a fight: join them once it's over");
+    this.Text("Tandem-Travel-TheyHunted", "The police are after {1}: join them once they are safe");
+    this.Text("Tandem-Travel-Again", "You joined someone a moment ago. You can again in {1} s");
+    this.Text("Tandem-Travel-Nearby", "{1} is in a guarded place: you arrive nearby");
+    this.Text("Tandem-Travel-OnFoot", "{1} is in a guarded place: go to them yourself");
     this.Text("Tandem-Travel-WaitVehicle", "In {1}'s session: get out of the vehicle to go to them");
     this.Text("Tandem-Travel-WaitScene", "In {1}'s session: you go to them once this scene lets you go");
     // A join accepted while our V sits (Travel.reds Seated).
@@ -1990,6 +1997,11 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Travel-InFight", "Combat en cours : une fois terminé, rejoignez {1} depuis votre téléphone");
     this.Text("Tandem-Travel-InVehicle", "Descendez d'abord du véhicule, puis rejoignez {1}");
     this.Text("Tandem-Travel-Hunted", "La police vous recherche : semez-la, puis rejoignez {1} depuis votre téléphone");
+    this.Text("Tandem-Travel-TheyFight", "Combat en cours pour {1} : vous pourrez y aller une fois terminé");
+    this.Text("Tandem-Travel-TheyHunted", "La police recherche {1} : vous pourrez y aller une fois l'alerte passée");
+    this.Text("Tandem-Travel-Again", "Vous venez de rejoindre quelqu'un. De nouveau possible dans {1} s");
+    this.Text("Tandem-Travel-Nearby", "{1} se trouve dans un lieu gardé : vous arrivez à proximité");
+    this.Text("Tandem-Travel-OnFoot", "{1} se trouve dans un lieu gardé : allez-y par vous-même");
     this.Text("Tandem-Travel-WaitVehicle", "Dans la session de {1} : descendez du véhicule pour aller à ses côtés");
     this.Text("Tandem-Travel-WaitScene", "Dans la session de {1} : vous irez à ses côtés dès la fin de cette scène");
     this.Text("Tandem-Travel-GetUp", "Levez-vous d'abord : vous rejoindrez {1} une fois debout");

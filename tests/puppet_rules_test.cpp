@@ -283,6 +283,15 @@ proto::AppearanceKey Key(const std::string &app, std::string_view appearance) {
   return {Fnv("base\\characters\\common\\player_base_bodies\\appearances\\" + app),
           Fnv(appearance)};
 }
+// What the drawn arms strike with: a blade, a cable, knuckles, a round.
+proto::AppearanceKey Strikes(const std::string &app, std::string_view appearance) {
+  return {Fnv("base\\characters\\cyberware\\player\\" + app), Fnv(appearance)};
+}
+const std::string kEdge = "a0_003__mantisblade\\appearances\\a0_003_wa__mantisblades_edge.app";
+const std::string kCable = "a0_002__monowire_whip\\appearances\\a0_002_wa__monowire_whip_cable.app";
+const std::string kKnuckles = "a0_005__strongarms\\appearances\\a0_005_wa_strongarms_knuckles.app";
+const std::string kRound =
+    "a0_006__launcher\\entities\\appearances\\a0_006_ma__launcher_fragment.app";
 } // namespace
 
 TEST_CASE("puppets: a woman wears one pair of feet, by her shoes") {
@@ -317,12 +326,14 @@ TEST_CASE("puppets: the drawn arms of a partner in its own sex, skin and nails")
                     Key("arms\\mantisblade\\a0_000_unholstered_mantisblade__cyberware_01.app",
                         "female__05_bl_espresso"),
                     Key("arms\\mantisblade\\a0_000_unholstered_mantisblade__nails.app",
-                        "a0_000_pwa_base__nails_02_fire__multilayer")});
-  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Strong).size() == 2);
+                        "a0_000_pwa_base__nails_02_fire__multilayer"),
+                    Strikes(kEdge, "female_base")});
+  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Strong).size() == 3);
   CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Nanowire) ==
         std::vector{Key("arms\\monowire_whip\\a0_000_unholstered_monowire_whip.app",
-                        "female__05_bl_espresso")});
-  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Launcher).size() == 3);
+                        "female__05_bl_espresso"),
+                    Strikes(kCable, "female_base")});
+  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Launcher).size() == 4);
   // A man on a woman's game, his skin read from his arms.
   const std::vector<proto::AppearanceKey> man = {
       Key("a0_000_base__full.app", "a0_000_pma_base__01_ca_pale_00_warm_ivory")};
@@ -330,7 +341,8 @@ TEST_CASE("puppets: the drawn arms of a partner in its own sex, skin and nails")
         std::vector{Key("arms\\launcher\\a0_000_unholstered_launcher__base.app",
                         "male__01_ca_pale_00_warm_ivory"),
                     Key("arms\\launcher\\a0_000_unholstered_launcher__cyberware_01.app",
-                        "male__01_ca_pale_00_warm_ivory")});
+                        "male__01_ca_pale_00_warm_ivory"),
+                    Strikes(kRound, "male_base")});
   // Every skin of the creator, both sexes: the names the game's drawn arms
   // have (2.51's .app files, each with these for both, down to the meshes).
   for (const std::string skin :
@@ -354,6 +366,11 @@ TEST_CASE("puppets: the drawn arms of a partner in its own sex, skin and nails")
         std::vector<proto::AppearanceKey> real;
         for (const auto &app : apps)
           real.push_back(Key(app, (male ? "male__" : "female__") + skin));
+        real.push_back(Strikes(arms == DrawnArms::Mantis     ? kEdge
+                               : arms == DrawnArms::Strong   ? kKnuckles
+                               : arms == DrawnArms::Nanowire ? kCable
+                                                             : kRound,
+                               male ? "male_base" : "female_base"));
         CHECK(
             puppets::DrawnArmsKeys({Key("t0_000_base__full.app",
                                         (male ? "t0_000_pma_base__" : "t0_000_pwa_base__") + skin)},
@@ -396,6 +413,13 @@ TEST_CASE("puppets: the drawn arms of a partner in its own sex, skin and nails")
           arms);
   CHECK(puppets::DrawnArmsOf("holstered_default") == DrawnArms::None);
   CHECK(puppets::DrawnGroup(DrawnArms::None).empty());
+  // And what it strikes with, by its damage.
+  CHECK(puppets::ElementGroup(DrawnArms::Mantis, "thermal") == "elemental_mantis_thermal");
+  CHECK(puppets::ElementGroup(DrawnArms::Strong, "chemical") == "elemental_strong_chemical");
+  CHECK(puppets::ElementGroup(DrawnArms::Nanowire, "electric") == "elemental_nanowire_electric");
+  CHECK(puppets::ElementGroup(DrawnArms::Launcher, "") == "elemental_launcher_base");
+  CHECK(puppets::ElementGroup(DrawnArms::Mantis, "physical") == "elemental_mantis_base");
+  CHECK(puppets::ElementGroup(DrawnArms::None, "base").empty());
   // None drawn, a mod's skin, no look: nothing.
   CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::None).empty());
   CHECK(puppets::DrawnArmsKeys({Key("t0_000_base__full.app", "t0_000_pwa_base__mod")}, false,

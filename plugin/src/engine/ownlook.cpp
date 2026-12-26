@@ -33,6 +33,12 @@ constexpr std::uint32_t kBodyStart = 1582048687;
 // a weak handle; empty on the other sex) and the body (+0x40).
 constexpr std::uint32_t kPartStart = 4190576795;
 constexpr std::size_t kPartState = 0x30;
+// What a thing in a body's slot asks of the customization (0x141F81F80):
+// (component, thing, the things, the keys, on or off). A customizable one (arm
+// cyberware, holstered arms) adds to the keys those of its own group, and its
+// parts' of theirs (a blade, a cable), out of our V's customization of the
+// body's sex; none on the other sex.
+constexpr std::uint32_t kItemKeys = 3921300146;
 
 // The code as measured on 2.51: each function's first bytes, and what is read
 // of it.
@@ -53,14 +59,30 @@ constexpr Code kCode[] = {
     {kPartStart, 0x00, "405741564883ec684c8bf1488bfa", "a part's start"},
     // mov rcx,[rdi+38h]; mov [rdi+38h],rdx; mov [rdi+30h],r8
     {kPartStart, 0x1EC, "488b4f38488957384c894730", "where a part keeps the customization"},
+    // push r12…r15; lea rbp,[rsp-1Fh]; sub rsp,0E0h; mov rsi,[rdx]; mov
+    // r12,r9: the keys
+    {kItemKeys, 0x0D, "4154415541564157488d6c24e14881ece0000000488b324d8be1", "a slot's thing"},
+    // call [r9+1F0h]; cmp [rbp-61h],0; je: no customization, no key
+    {kItemKeys, 0x318, "41ff91f001000048837d9f000f84", "a slot's thing without a customization"},
+    // mov r9,r12; …; call [rax+1B0h]: the arms' keys
+    {kItemKeys, 0x3DF, "4d8bcc450fb6c7488b01ff90b0010000", "a slot's thing's keys"},
 };
 
 using BodyStart = std::uintptr_t (*)(void *);
+// The keys' array, as the engine has it.
+struct KeyArray {
+  void *entries;
+  std::uint32_t capacity;
+  std::uint32_t size;
+};
+using ItemKeys = std::uintptr_t (*)(void *, void *, void *, KeyArray *, bool);
 using PartStart = void (*)(void *, std::uint8_t *);
 BodyStart g_bodyStart = nullptr;
 PartStart g_partStart = nullptr;
+ItemKeys g_itemKeys = nullptr;
 void *g_bodyTarget = nullptr;
 void *g_partTarget = nullptr;
+void *g_itemTarget = nullptr;
 
 // The bodies started without a customization (their entity ids). Taken for a
 // moment on a job thread, never across an engine call.
@@ -103,6 +125,18 @@ void DetourPartStart(void *controller, std::uint8_t *part) {
   reinterpret_cast<State *>(part + kPartState)->Swap(ours);
 }
 
+// The keys a puppet's thing asked of our V's customization are left out again:
+// its player's drawn arms are ours to put on (ScheduleArms), and these were
+// our V's, over them. As a thing comes and as it goes: the same nothing.
+// alone: nothing: only a partner's puppet is asked for, and there is none.
+std::uintptr_t DetourItemKeys(void *component, void *thing, void *things, KeyArray *keys, bool on) {
+  const auto before = keys ? keys->size : 0;
+  const auto answer = g_itemKeys(component, thing, things, keys, on);
+  if (keys && keys->size > before && PuppetOf(component))
+    keys->size = before; // (a hash and a name each: nothing to let go)
+  return answer;
+}
+
 int Nibble(char c) {
   if (c >= '0' && c <= '9')
     return c - '0';
@@ -114,7 +148,7 @@ bool CodeMatches(const Code &code) {
   const auto base = FindAddress(kFeature, code.what, code.hash);
   if (!base)
     return false;
-  std::array<std::uint8_t, 24> bytes{};
+  std::array<std::uint8_t, 32> bytes{};
   const auto size = std::strlen(code.bytes) / 2;
   const auto at = base + code.offset;
   bool same = size <= bytes.size() && InGameImage(at) && InGameImage(at + size - 1) &&
@@ -141,32 +175,43 @@ std::string InstallOwnLook(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandl
   g_partTarget = reinterpret_cast<void *>(FindAddress(kFeature, "a part's start", kPartStart));
   g_bodyTarget =
       reinterpret_cast<void *>(FindAddress(kFeature, "the body controller's start", kBodyStart));
+  g_itemTarget = reinterpret_cast<void *>(FindAddress(kFeature, "a slot's thing", kItemKeys));
   if (!sdk->hooking->Attach(handle, g_partTarget, reinterpret_cast<void *>(&DetourPartStart),
                             reinterpret_cast<void **>(&g_partStart))) {
-    g_partTarget = g_bodyTarget = nullptr;
+    g_partTarget = g_bodyTarget = g_itemTarget = nullptr;
     FeatureOff(kFeature, "could not hook the customization controllers' parts");
     return "off (hook refused)";
   }
   if (!sdk->hooking->Attach(handle, g_bodyTarget, reinterpret_cast<void *>(&DetourBodyStart),
                             reinterpret_cast<void **>(&g_bodyStart))) {
     sdk->hooking->Detach(handle, g_partTarget);
-    g_partTarget = g_bodyTarget = nullptr;
+    g_partTarget = g_bodyTarget = g_itemTarget = nullptr;
     FeatureOff(kFeature, "could not hook the body controller's start");
+    return "off (hook refused)";
+  }
+  if (!sdk->hooking->Attach(handle, g_itemTarget, reinterpret_cast<void *>(&DetourItemKeys),
+                            reinterpret_cast<void **>(&g_itemKeys))) {
+    sdk->hooking->Detach(handle, g_bodyTarget);
+    sdk->hooking->Detach(handle, g_partTarget);
+    g_partTarget = g_bodyTarget = g_itemTarget = nullptr;
+    FeatureOff(kFeature, "could not hook what a slot's thing asks of the customization");
     return "off (hook refused)";
   }
   return "hooked (a partner's body alone)";
 }
 
 void RemoveOwnLook(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  if (g_itemTarget)
+    sdk->hooking->Detach(handle, g_itemTarget);
   if (g_bodyTarget)
     sdk->hooking->Detach(handle, g_bodyTarget);
   if (g_partTarget)
     sdk->hooking->Detach(handle, g_partTarget);
-  g_bodyTarget = g_partTarget = nullptr;
+  g_bodyTarget = g_partTarget = g_itemTarget = nullptr;
 }
 
 void CheckOwnLook() {
-  bool ok = g_bodyTarget && g_partTarget; // (said at load when not)
+  bool ok = g_bodyTarget && g_partTarget && g_itemTarget; // (said at load when not)
   // (A component's owner, +0x50, and an entity's id are all that is read.)
   ok = ClassSizeIs(kFeature, "entIComponent", 0x90) && ok;
   ok = ClassSizeIs(kFeature, "entEntity", 0x160) && ok;

@@ -116,18 +116,23 @@ std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::Appeara
   // appearance names.
   struct Drawn {
     std::string_view base, cyberware, nails;
+    std::string_view strikes; // its blades, cable, knuckles or round
   };
   static constexpr Drawn kDrawn[] = {
       {},
       {"arms\\mantisblade\\a0_000_unholstered_mantisblade__base.app",
        "arms\\mantisblade\\a0_000_unholstered_mantisblade__cyberware_01.app",
-       "arms\\mantisblade\\a0_000_unholstered_mantisblade__nails.app"},
+       "arms\\mantisblade\\a0_000_unholstered_mantisblade__nails.app",
+       "a0_003__mantisblade\\appearances\\a0_003_wa__mantisblades_edge.app"},
       {"arms\\strong_arms\\a0_000_unholstered_strong_arms__base.app",
-       "arms\\strong_arms\\a0_000_unholstered_strong_arms__cyberware_01.app", ""},
-      {"arms\\monowire_whip\\a0_000_unholstered_monowire_whip.app", "", ""},
+       "arms\\strong_arms\\a0_000_unholstered_strong_arms__cyberware_01.app", "",
+       "a0_005__strongarms\\appearances\\a0_005_wa_strongarms_knuckles.app"},
+      {"arms\\monowire_whip\\a0_000_unholstered_monowire_whip.app", "", "",
+       "a0_002__monowire_whip\\appearances\\a0_002_wa__monowire_whip_cable.app"},
       {"arms\\launcher\\a0_000_unholstered_launcher__base.app",
        "arms\\launcher\\a0_000_unholstered_launcher__cyberware_01.app",
-       "arms\\launcher\\a0_000_unholstered_launcher__nails.app"},
+       "arms\\launcher\\a0_000_unholstered_launcher__nails.app",
+       "a0_006__launcher\\entities\\appearances\\a0_006_ma__launcher_fragment.app"},
   };
   const auto index = static_cast<std::size_t>(arms);
   const auto skin = SkinOf(look, male);
@@ -142,6 +147,8 @@ std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::Appeara
   for (const auto &key : look)
     if (!drawn.nails.empty() && key.resource == Body("a0_000_base__nails.app"))
       keys.push_back({Body(drawn.nails), key.definition});
+  keys.push_back({Fnv(drawn.strikes, Fnv("base\\characters\\cyberware\\player\\")),
+                  Fnv(male ? "male_base" : "female_base")});
   return keys;
 }
 
@@ -167,6 +174,15 @@ std::string_view DrawnGroup(DrawnArms arms) {
     break;
   }
   return {};
+}
+
+std::string ElementGroup(DrawnArms arms, std::string_view element) {
+  const auto drawn = DrawnGroup(arms);
+  if (drawn.empty())
+    return {};
+  const bool known = element == "chemical" || element == "electric" || element == "thermal";
+  return "elemental_" + std::string(drawn.substr(drawn.find('_') + 1)) + "_" +
+         std::string(known ? element : "base");
 }
 
 std::vector<proto::AppearanceKey>

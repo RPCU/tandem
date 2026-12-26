@@ -3149,7 +3149,7 @@ public class TandemSystem extends ScriptableSystem {
     // which the game keeps in play (the mirror reads it, final.reds 378326).
     let state = GameInstance.GetCharacterCustomizationSystem(game).GetState();
     let voiceMale = IsDefined(state) ? state.IsBrainGenderMale() : male;
-    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, shown, TandemMods.ItemHints(shown));
+    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, TandemArms.Element(player), shown, TandemMods.ItemHints(shown));
     this.m_sentItems = shown;
     this.m_sentArms = arms;
     this.m_sentStyle = style;
@@ -3283,6 +3283,9 @@ public class TandemSystem extends ScriptableSystem {
         case 4:
           this.m_you = event.player;
           TandemSessionRules.NoteEnd("");
+          if IsDefined(this.m_travel) {
+            this.m_travel.ForgetChosen();
+          }
           if IsDefined(this.m_revive) {
             this.m_revive.InSession();
           }

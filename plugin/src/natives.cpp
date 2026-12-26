@@ -966,8 +966,8 @@ struct TandemNative : Red::IScriptable {
   // not usable).
   static std::int32_t
   SubmitAppearance(Red::Handle<Red::game::ui::ICharacterCustomizationState> state, bool male,
-                   bool voiceMale, Red::CString arms, Red::DynArray<Red::TweakDBID> items,
-                   Red::DynArray<TandemRecordHint> hints) {
+                   bool voiceMale, Red::CString arms, Red::CString element,
+                   Red::DynArray<Red::TweakDBID> items, Red::DynArray<TandemRecordHint> hints) {
     proto::Appearance appearance;
     appearance.body = male ? proto::Body::Male : proto::Body::Female;
     appearance.voice = voiceMale ? proto::Body::Male : proto::Body::Female;
@@ -983,7 +983,9 @@ struct TandemNative : Red::IScriptable {
       appearance.look.resize(proto::kMaxAppearanceKeys);
     const auto drawn = puppets::DrawnArmsOf(arms.c_str());
     appearance.drawnArms = static_cast<std::uint8_t>(drawn);
-    appearance.drawn = engine::CollectDrawn(state, male, puppets::DrawnGroup(drawn));
+    appearance.drawn = engine::CollectDrawn(
+        state, male,
+        {std::string(puppets::DrawnGroup(drawn)), puppets::ElementGroup(drawn, element.c_str())});
     // Our own look's pieces are on our disk: the check of a partner's.
     ModRecords::Get().CheckDepot(appearance.look);
     const auto keys = static_cast<std::int32_t>(appearance.look.size());
@@ -2532,6 +2534,19 @@ struct TandemNative : Red::IScriptable {
                                                         .hostLoads = hostLoads,
                                                         .locked = locked}));
   }
+  // A join our player chooses (travel::HowToJoin): 0 beside them, 1 they
+  // fight, 2 hunted, 3 again too soon, 4 to a point near them, 5 on foot.
+  static std::int32_t HowToJoin(bool fights, bool hunted, bool guarded, bool lockedIn, float since,
+                                float pointToThem, float usToThem) {
+    return static_cast<std::int32_t>(travel::HowToJoin({.fights = fights,
+                                                        .hunted = hunted,
+                                                        .guarded = guarded,
+                                                        .lockedIn = lockedIn,
+                                                        .since = since,
+                                                        .pointToThem = pointToThem,
+                                                        .usToThem = usToThem}));
+  }
+  static std::int32_t JoinAgainIn(float since) { return travel::JoinAgainIn(since); }
   // Our answer to player `to`'s offer (offer 0: we come on our own).
   static void SendRegroupAnswer(std::uint32_t to, std::uint32_t offer, bool accepted) {
     Runtime::Get().SubmitRegroupAnswer({.to = to, .offer = offer, .accepted = accepted});
@@ -3167,6 +3182,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(TakenFarStands);
   RTTI_METHOD(TakenFarClear);
   RTTI_METHOD(GoesAlong);
+  RTTI_METHOD(HowToJoin);
+  RTTI_METHOD(JoinAgainIn);
   RTTI_METHOD(SendRegroupAnswer);
   RTTI_METHOD(TakeRegroups);
   RTTI_METHOD(NodeRefHash);

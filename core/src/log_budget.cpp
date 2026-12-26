@@ -34,9 +34,14 @@ std::uint64_t KindOfFormat(std::string_view format) {
 
 std::uint64_t KindOfText(std::string_view line) {
   auto hash = kSeed;
-  for (const char c : line.substr(0, 32))
-    if (c < '0' || c > '9')
-      hash = Mix(hash, c);
+  int words = 0;
+  for (const char c : line) {
+    if (c >= '0' && c <= '9')
+      continue;
+    hash = Mix(hash, c);
+    if (++words == 32)
+      break;
+  }
   return hash;
 }
 } // namespace tandem

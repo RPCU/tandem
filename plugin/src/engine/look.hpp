@@ -14,6 +14,7 @@
 #include "tandem/protocol.hpp"
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -43,11 +44,11 @@ std::vector<proto::ShapePart>
 CollectShape(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
              bool male, std::string_view arms);
 
-// The keys `state`'s own V puts on as the arm cyberware of `group`
-// (puppets::DrawnGroup) is drawn. Empty when it has none or is unusable.
+// The keys `state`'s own V puts on as an arm cyberware is drawn: of its groups
+// (puppets::DrawnGroup, ElementGroup). Empty when it has none or is unusable.
 std::vector<proto::AppearanceKey>
 CollectDrawn(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
-             bool male, std::string_view group);
+             bool male, const std::vector<std::string> &groups);
 
 // What `entity`'s morph target manager is still to be asked for `shape`
 // (puppets::ShapeSteps), taken as worn from now on.

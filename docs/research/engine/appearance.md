@@ -502,6 +502,29 @@ tandem puppet]
   (2026-12-26 19:00), and are there once with the two starts hooked (four
   bodies, 19:21). [2.51-tested]
 
+### 13.521 An arm cyberware in a slot asks our own V's customization for its meshes (2026-12-26, the 2.51 exe read; two games' logs)
+
+- **Where**: `0x141F81F80` (3921300146), called as a thing comes to a slot of
+  a body (its keys to +0xF0 of the component) and as it goes (+0x100). A thing
+  whose record is `isCustomizable`: the state of the body's own sex (vtable
+  +0x1F0), then the keys of the group its record's `appearanceName` says (the
+  arms' getter, +0x1B0; the head's, +0x190, for a head's thing), then its
+  parts' own (+0x240 of each): `elemental_mantis_base`, `_thermal`… On null no
+  key at all. [2.51-offline]
+- **So** on a body of our V's sex the drawn arms are ours by this way, not by
+  the arms controller's alone (§13.517); on the other sex there are none, the
+  blades and the monowire's cable neither. [2.51-offline]
+- **Seen** with §13.520's hooks and our own keys on a dark man of a brand
+  (`arms-man`, 19:25): `a0_002_ma__monowire_whip_l`, `_r` and `whip1_l`, `_r`
+  shown, our V's, the partner's `a0_002_wa__monowire_whip_l_cableless` hidden
+  as his own: pale hands. Every part of the other three arms twice. A woman's
+  mantis blades: hands, no `_blade` part. [2.51-tested]
+- **`elemental_*`**: a group an arm and a damage, each with a brand's variants;
+  resources `a0_003__mantisblade\appearances\a0_003_wa__mantisblades_edge.app`,
+  `a0_002_wa__monowire_whip_cable.app`, `a0_005_wa_strongarms_knuckles.app`,
+  `a0_006_ma__launcher_fragment.app`, appearances `male_base`,
+  `female_thermal`… [2.51-offline]
+
 ### 13.516 The meshes of a V's head, by component name and class (2026-12-24, every option of both creators read offline, up to four appearances of each `.app`; two puppets' logs)
 
 - **Where**: the puppets' templates (`player_{ma,wa}_tpp_cutscene.ent`) have

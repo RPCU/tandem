@@ -15,15 +15,16 @@ cmd weather mod 24h_weather_sunny
 cmd test arms holster
 pause 6 # settle: the sun out, our hands empty
 shown=0
+mkdir -p "$out"
 own=(--arms-style "${STYLE:-plain}")
 [ -z "${SKIN:-}" ] || own+=(--skin "$SKIN")
 missed=()
 for arm in mantis gorilla monowire launcher; do
   case $arm in
-  mantis) record=Items.MantisBlades ;;
-  gorilla) record=Items.StrongArms ;;
-  monowire) record=Items.NanoWires ;;
-  launcher) record=Items.ProjectileLauncher ;;
+  mantis) record=Items.MantisBlades most=2 ;;
+  gorilla) record=Items.StrongArms most=4 ;; # two parts a hand, one name
+  monowire) record=Items.NanoWires most=2 ;;
+  launcher) record=Items.ProjectileLauncher most=2 ;; # a brand's shell on its own
   esac
   mark
   # (Its body starts without our V's look, its drawn arms neither.)
@@ -42,6 +43,16 @@ for arm in mantis gorilla monowire launcher; do
   else
     missed+=("$record drawn: '$on_her'")
   fi
+  # One set of them: our V's own were there too, over a man's (his monowire's
+  # hands pale, arms-man 2026-12-26).
+  query on_her arms
+  hands=$(sed -nE 's/.* hands ([0-9]+) .*/\1/p' <<<"$on_her")
+  [ "${hands:-0}" -le "$most" ] || missed+=("$record: $hands hands of its on the body, $most at most: a second set")
+  # What it strikes with: a woman's blades were not there on a man's game.
+  synced
+  since | grep -a "'s parts shown:" | tail -1 >"$out/parts-$arm.txt"
+  [ "$arm" != mantis ] || grep -q 'mantisblade_left_blade' "$out/parts-$arm.txt" || missed+=("$record drawn: no blade on the body")
+  [ "$arm" != monowire ] || grep -q '_whip1_l' "$out/parts-$arm.txt" || missed+=("$record drawn: no cable on the body")
   pause 3 # settle: she stands with them drawn
   aim_at_partner ours tandem-peer
   shot "${SHOTS:-arms-woman}-$arm"
