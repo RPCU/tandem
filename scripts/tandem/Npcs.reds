@@ -183,10 +183,10 @@ public class TandemNpcProxy {
   public let seatLate: Bool;
   public let seatSatAt: Float;
   // Asked into its seat's workspot (TandemVehicles.SeatSpot).
+  public let seatSpot: Bool;
   // In its seat by its bones (npcs::ReadHips): what the last look read, when
   // the next is, whether it is animated out of our camera for it, and the
   // reading it was last said drawn with (0: none).
-  public let seatSpot: Bool;
   public let hips: Int32;
   public let hipsAt: Float;
   public let hipsAwake: Bool;
