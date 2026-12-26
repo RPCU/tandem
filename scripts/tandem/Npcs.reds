@@ -1518,7 +1518,7 @@ public class TandemNpcs {
     // lent her, Misty's talk choice, up on our board as the scene began,
     // was gone 27 s on (pair-listen-vendor, 2026-12-06; research story.md
     // §13.240).
-    if lendable && this.LendsNow(npc) {
+    if lendable && this.LendsNow(npc, true) {
       ArrayPush(this.m_hiddenIds, id);
       this.m_hidden += 1;
       this.LendOut(npc, false);
@@ -1855,11 +1855,14 @@ public class TandemNpcs {
   // on this body: held back at once, none came up, our V stayed in the scene
   // and no trade prompt shows beside a scene (Vendors.reds Prompt), so its
   // shop was out of reach until our V walked off (vendor-guest, 2026-12-25).
+  // Its owner's V may be in a talk with it too (we join a host at Viktor's from
+  // our own talk with him): noted all the same, lent once that talk is over
+  // (LendNear) if ours still holds our V.
   private func NoteTalkVendor(npc: ref<ScriptedPuppet>) -> Bool {
     let id = npc.GetEntityID();
     let held = PlayerPuppet.GetSceneTier(GetPlayer(this.m_game)) >= 2;
     let vendorIds = TandemVendors.IdsOf(npc);
-    if npc.IsCrowd() || ArraySize(vendorIds) == 0 || !held || !this.LendsNow(npc) {
+    if npc.IsCrowd() || ArraySize(vendorIds) == 0 || !held || !this.LendsNow(npc, false) {
       return false;
     }
     ArrayPush(this.m_lendable, id);
@@ -1917,7 +1920,7 @@ public class TandemNpcs {
 
   // One our V's own scene holds within reach now (npcs::Lend, as LendNear
   // would answer at its next pass).
-  private func LendsNow(body: ref<ScriptedPuppet>) -> Bool {
+  private func LendsNow(body: ref<ScriptedPuppet>, owners: Bool) -> Bool {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return false;
@@ -1925,7 +1928,7 @@ public class TandemNpcs {
     let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
     let inScene = IsDefined(scenes) && scenes.IsEntityInScene(body.GetEntityID());
     let metres = Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition());
-    return TandemNpcRules.Lend(false, inScene, metres, PlayerPuppet.GetSceneTier(player) >= 2, this.OwnerTalks(this.StandInNpc(body))) == 1;
+    return TandemNpcRules.Lend(false, inScene, metres, PlayerPuppet.GetSceneTier(player) >= 2, owners && this.OwnerTalks(this.StandInNpc(body))) == 1;
   }
 
   // A partner's copy stands in for one of ours, where ours is.

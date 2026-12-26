@@ -668,13 +668,29 @@ public class TandemBosses {
     return false;
   }
 
+  // The hidden bar was last another boss's, whose turn puts it up again: of
+  // two in one fight the first of our list took it from the one our V was
+  // hitting, until its next hit (vanilla shows the boss last hit or met).
+  private func AnothersBar(npc: ref<NPCPuppet>) -> Bool {
+    let shown = TandemBosses.BarBoss();
+    if !IsDefined(shown) || shown == npc || shown.IsDead() {
+      return false;
+    }
+    for body in this.m_bodies {
+      if body.barSaid && !body.dead && body.id == shown.GetEntityID() {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Vanilla's bar takes itself down when the boss leaves our V's threats
   // (BossHealthBarGameController's OnThreatRemoved, RemoveBoss): a boss
   // fighting another V only. Still ours to show: asked again (cerberus,
   // royce and the PL miniboss hid on the host, their bar asked, while they
   // fought the partner, 2026-11-29).
   private func KeepBar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, keep: Bool) -> Void {
-    if !keep || TandemBosses.BarShown() {
+    if !keep || TandemBosses.BarShown() || this.AnothersBar(npc) {
       return;
     }
     // Held and hidden: vanilla's AddBoss returns at once for the boss it
@@ -1041,6 +1057,22 @@ public class TandemBosses {
       }
     }
     return false;
+  }
+
+  // The boss the game's bar shows, or showed as it was hidden.
+  public static func BarBoss() -> ref<NPCPuppet> {
+    let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
+    if !IsDefined(layer) {
+      return null;
+    }
+    let controllers = layer.GetGameControllers();
+    for controller in controllers {
+      let bar = controller as BossHealthBarGameController;
+      if IsDefined(bar) {
+        return bar.TandemShows();
+      }
+    }
+    return null;
   }
 
   // The bar that holds this boss, hidden, put up again (KeepBar). False: no
@@ -1420,6 +1452,11 @@ protected func Check(context: ScriptExecutionContext) -> AIbehaviorConditionOutc
 @addMethod(BossHealthBarGameController)
 public func TandemHolds(npc: ref<NPCPuppet>) -> Bool {
   return IsDefined(npc) && (this.m_boss == npc || ArrayContains(this.m_bossPuppets, npc));
+}
+
+@addMethod(BossHealthBarGameController)
+public func TandemShows() -> ref<NPCPuppet> {
+  return this.m_boss;
 }
 
 // Its bar put up as for a boss just met: with no boss shown, vanilla's own

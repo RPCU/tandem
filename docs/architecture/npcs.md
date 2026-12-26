@@ -222,7 +222,8 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   a talk under way (`NoteTalkVendor`: a scene holds our V within 6 m of it as
   it is to be held back, a join beside Viktor), for that talk alone
   (`TalkVendorVerdict`: back as no scene holds our V, or its owner's is
-  dead): held back at once, its choices never came and, no trade prompt
+  dead; its owner's V in a talk with it too: once that one is over): held
+  back at once, its choices never came and, no trade prompt
   showing beside a scene, its shop was out of reach (vendor-guest,
   2026-12-25). When the session ends the
   proxies are deleted and the density reset. Verified 2026-11-18: 9–12 own
