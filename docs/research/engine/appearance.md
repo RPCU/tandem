@@ -343,6 +343,16 @@ tandem puppet]
   under), only its round further back. So a puppet's, told nothing, is open,
   unlike the mantis blades' (§13.499). [2.51-offline] Not seen: the partner
   wore a coat, whose sleeve covers the forearm to the wrist. [unverified]
+- **Drawn at a friendly, it goes away after 2 s**: `LeftHandCyberwareSafe` is
+  entered when the drawing V aims at a friendly (`IsAimingAtFriendly`: in
+  combat too, unlike a gun's safe), in the scanner's vision, stunned or in a
+  safe zone, and ends in `Unequip` after 2.00 s, the button held or not. Out
+  and charging it stays, whatever it points at: let go at a friendly, it is
+  put away unfired. The flag is read again only as the look-at object changes.
+  A partner's puppet is a friendly, as a companion is. Seen in
+  two `pair-arms` (2026-12-26, the `hands:` line's `left arm`): our V under
+  the crosshair, 4 then 1 (Safe), away 2.1 s after; turned 30 degrees aside,
+  4 then 5 (charging) for the 12 s its button was held. [2.51-tested]
 
 ### 13.503 The impostor component: V's cutscene body copies what our V has in its slots (2026-12-24, the exe and the templates read; two games' logs)
 
