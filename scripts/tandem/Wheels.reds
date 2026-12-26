@@ -1333,6 +1333,14 @@ public class TandemWheelsSync {
     roller.body = body;
     roller.since = this.m_now;
     roller.seatChanges = TandemNative.RemoteSeatChanges(event.player);
+    // (Its stream moves one car: the last it left, whatever it left before.)
+    let i = ArraySize(this.m_rollers) - 1;
+    while i >= 0 {
+      if this.m_rollers[i].player == event.player {
+        ArrayErase(this.m_rollers, i);
+      }
+      i -= 1;
+    }
     ArrayPush(this.m_rollers, roller);
     TandemNative.Log(s"wheels: player \(event.player)'s car rolls on with nobody at the wheel");
   }
