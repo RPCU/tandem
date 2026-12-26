@@ -666,6 +666,30 @@ TEST_CASE("referee: a revive crosses the host's word that a V back from a crash 
   CHECK(Rules(host) == std::vector<std::string>{"authority.revive-not-down"});
 }
 
+TEST_CASE("referee: a hand-over asked for our id's former game crosses our return") {
+  // sim-fuzz --real-time --players 3, seed 4022: player 3's NPCs asked for
+  // player 2, whose game crashed and came back before they were given: its
+  // new game was told of none of them, and refuses them.
+  const proto::NpcId npc = regions::MakeNpcId(3, 11);
+  proto::NpcHandoverState give{.npc = npc, .from = 3, .to = 2};
+  auto guest = Guest();
+  SUBCASE("a moment after our welcome: refused, then gone") {
+    guest.Received(1, give, kSecond + 45'000);
+    guest.Sent(1, proto::NpcHandoverDone{.npc = npc, .accepted = false}, kSecond + 45'000);
+    guest.Received(1, proto::NpcGone{.npc = npc, .reason = proto::kGoneAway}, kSecond + 330'000);
+    CHECK(Rules(guest).empty());
+  }
+  SUBCASE("inherited: the host's own word, for our game as it is") {
+    give.flags = proto::kHandoverInherited;
+    guest.Received(1, give, kSecond + 45'000);
+    CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-npc"});
+  }
+  SUBCASE("long after: an NPC we should have been told of") {
+    guest.Received(1, give, 20 * kSecond);
+    CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-npc"});
+  }
+}
+
 TEST_CASE("referee: the host's ask for an NPC crosses our word that it went") {
   auto guest = Guest();
   guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);

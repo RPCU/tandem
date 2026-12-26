@@ -904,6 +904,16 @@ message's lag, and is told only while its sender goes on talking (a game
 quiet for a second is taken for gone, as `listen.not-cast`'s rule); its
 sender's leave forgets it.
 
+The Fuzz workflow, 2026-12-26 (real clock, seed 4022, three players; a
+timing): the host asked player 2 for two NPCs for player 3, whose game had
+just crashed; its new game took its place back 32 ms before the answers
+came, so the host passed it gives of NPCs it was never told of
+(`ids.unknown-npc`). It refuses them and the host lets them go, as when a
+taker leaves; the giver was over 80 m from them (`regions::kKeep`), so they
+go from its street far off, nothing doubled or stuck. The referee's own: a
+give (no inheritance) within a reliable message's lag of our welcome needs
+no spawn.
+
 ## Open
 
 - A real host recorded (`.tsession`) as the world model's training data:

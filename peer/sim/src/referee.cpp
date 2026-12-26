@@ -2969,7 +2969,12 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           NeedPlayer(m.holderPlayer, name);
         } else if constexpr (std::is_same_v<M, p::NpcHandoverState>) {
           forUs(m.to);
-          NeedNpc(m.npc, name);
+          // A give asked for our id's former game (crashed, back under it):
+          // its owner's answer crossed our join, and we refuse it. (An
+          // inheritance is the host's own, of our game as it is. sim-fuzz
+          // --real-time --players 3, seed 4022, 2026-12-26.)
+          if ((m.flags & p::kHandoverInherited) || m_nowUs - m_welcomedUs >= LagUs())
+            NeedNpc(m.npc, name);
         } else if constexpr (std::is_same_v<M, p::RegionHold>) {
           notOurs(m.player);
         } else if constexpr (std::is_same_v<M, p::NpcAnims>) {
