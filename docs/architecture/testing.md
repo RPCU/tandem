@@ -913,7 +913,8 @@ before the clear and 10 s after; the run's transfers at its end. A round
 fails on a watched strong count under 2 or over 1000 (a record destroyed:
 freed memory reads anything), on a gun's count after the clear not as after
 the round before (hosted; solo, our V's last-shot field moves one, said
-only), and, with fire, when the Pulsar or no other gun fired; at the
+only, as a gun none of the four held, the street's:
+`tools/record-clear-judge.py`), and, with fire, when the Pulsar or no other gun fired; at the
 puppet a round with under 20 shots announced at it is unmeasured. At the
 first command not taken it keeps the game, takes `tools/game.sh bt`, then
 its process state (state, CPU over 2 s, threads); run it by

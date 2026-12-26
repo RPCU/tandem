@@ -574,6 +574,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: tests/tools_soak_watch.sh
 
+      # task scenarios:check
+      - name: record-clear's judge
+        if: ${{ !cancelled() }}
+        run: tests/tools_record_clear.sh
+
       # task scripts:solo and hooks:check: the tools' own test (the check of
       # our scripts itself needs the game's bundle: on a machine that has it)
       - name: Without a session, the tools that watch what we touch
