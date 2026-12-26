@@ -808,11 +808,12 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     // Down, revive, respawn.
     this.Text("Tandem-Revive-Down", "You are down. {1} can revive you");
     this.Text("Tandem-Revive-DownAlone", "You are down");
-    this.Text("Tandem-Revive-Out", "You are out. You will get up beside {1}");
-    this.Text("Tandem-Revive-OutAgain", "Down again too soon to be revived. You will get up beside {1} within about 30 seconds");
+    // (revive::RespawnWhy: 3 s after their fight, or 30 s.)
+    this.Text("Tandem-Revive-Out", "You are out. You get up beside {1} once their fight is over, in about 30 s at most");
+    this.Text("Tandem-Revive-OutAgain", "Down again within 5 minutes: no revive this time. You get up beside {1} in about 30 s at most");
     this.Text("Tandem-Revive-AllDown", "Everyone is down");
     this.Text("Tandem-Revive-WaitHost", "Everyone is down. Waiting for {1} to load the last checkpoint");
-    this.Text("Tandem-Revive-RevivedBy", "{1} revived you");
+    this.Text("Tandem-Revive-RevivedBy", "{1} revived you. Fall again within 5 minutes and nobody can revive you");
     this.Text("Tandem-Revive-BackBeside", "Back beside {1}");
     this.Text("Tandem-Revive-PlayerDown", "{1} is down");
     this.Text("Tandem-Revive-PlayerOut", "{1} is out");
@@ -1688,11 +1689,11 @@ public class TandemTextFrench extends ModLocalizationPackage {
 
     this.Text("Tandem-Revive-Down", "Vous êtes à terre. {1} peut vous réanimer");
     this.Text("Tandem-Revive-DownAlone", "Vous êtes à terre");
-    this.Text("Tandem-Revive-Out", "Vous êtes hors combat. Vous vous relèverez près de {1}");
-    this.Text("Tandem-Revive-OutAgain", "À terre trop tôt après une réanimation. Vous vous relèverez près de {1} d'ici 30 secondes environ");
+    this.Text("Tandem-Revive-Out", "Vous êtes hors combat. Vous vous relèverez près de {1} à la fin du combat, dans 30 s environ au plus");
+    this.Text("Tandem-Revive-OutAgain", "Encore à terre en moins de 5 minutes : pas de réanimation. Vous vous relèverez près de {1} dans 30 s environ au plus");
     this.Text("Tandem-Revive-AllDown", "Tout le monde est à terre");
     this.Text("Tandem-Revive-WaitHost", "Tout le monde est à terre. En attente du dernier point de contrôle de {1}");
-    this.Text("Tandem-Revive-RevivedBy", "Vous revoilà sur pied, grâce à {1}");
+    this.Text("Tandem-Revive-RevivedBy", "Vous revoilà sur pied, grâce à {1}. Une nouvelle chute dans les 5 minutes sera sans réanimation");
     this.Text("Tandem-Revive-BackBeside", "De retour près de {1}");
     this.Text("Tandem-Revive-PlayerDown", "{1} est à terre");
     this.Text("Tandem-Revive-PlayerOut", "{1} est hors combat");

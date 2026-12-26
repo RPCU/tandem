@@ -767,9 +767,9 @@ public class TandemRevive {
     return true;
   }
 
-  // `again`: out for having been revived less than 5 minutes ago, a rule
-  // nothing else on screen tells.
-  private func GoDown(player: ref<PlayerPuppet>, life: Int32, why: String, opt again: Bool) -> Void {
+  // `again`: down once more within 5 minutes of a revive, so out at once: the
+  // notice says that rule, which nothing on screen did.
+  private func GoDown(player: ref<PlayerPuppet>, life: Int32, why: String, again: Bool) -> Void {
     this.m_life = life;
     this.m_downAt = this.m_now;
     this.m_quietSince = this.m_now;
@@ -2504,10 +2504,8 @@ public class TandemRevive {
     let name = this.NameOf(p);
     TandemNative.Log(s"revive: \(name) is \(life == 0 ? "up" : life == 1 ? "down" : "out")");
     let notice = TandemReviveRules.LifeNotice(was, life);
-    // Out: we who are up need not run there (its body has no prompt).
-    let out = this.m_life == 0 ? "Revive-PlayerOutUp" : "Revive-PlayerOut";
-    let keys = ["", "Revive-PlayerDown", out, "Revive-PlayerUp"];
-    if notice != 0 {
+    let keys = ["", "Revive-PlayerDown", this.OutKey(p), "Revive-PlayerUp"];
+    if StrLen(keys[notice]) > 0 {
       this.Notice(notice == 3 ? SimpleMessageType.Neutral : SimpleMessageType.Negative, keys[notice], name);
     }
     if IsDefined(body) {
@@ -2517,6 +2515,18 @@ public class TandemRevive {
         this.Mark(body, life);
       }
     }
+  }
+
+  // A partner out gets up by itself, and nobody can revive it: said, or its
+  // partners ran to it. The host's V may be out by a quest's kill, which ends
+  // in its reload: that it is out, no more. "": nobody is up, and "Everyone is
+  // down" says it all.
+  private func OutKey(p: Uint32) -> String {
+    if this.m_life != 0 && this.UpOthers() == 0 {
+      return "";
+    }
+    let status = TandemNative.SessionStatus();
+    return p == status.host ? "Revive-PlayerOut" : "Revive-PlayerOutUp";
   }
 
   // Vanilla multiplayer's look for an incapacitated player: outlined and
