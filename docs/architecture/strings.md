@@ -696,6 +696,7 @@ in either: `TandemText.Said`, above.
 | `Comms-ClearDescription` | Take this target's mark off your partners' HUDs. | Retire la marque de cette cible de l'ATH de vos partenaires. | Comms.reds |
 | `Comms-OnlyShared` | Only shared targets can be marked | Seules les cibles partagées peuvent être marquées | Comms.reds |
 | `Comms-LinksOff` | Links are off (tandem.ini) | Les liens sont désactivés (tandem.ini) | Comms.reds |
+| `Mods-DifferWhere` | Your mods and {1}'s differ: some things may look or act otherwise here. Which: pause menu, Co-op, More options, Partners' mods | Vos mods et ceux de {1} diffèrent : certaines choses peuvent paraître ou agir autrement ici. Lesquelles : menu pause, Coop, Autres options, Mods des partenaires | Mods.reds |
 | `Comms-Linked` | Linked with {1}: scans and pings are shared | Lié à {1} : analyses et signaux partagés | Comms.reds |
 | `Comms-LinkBroken` | Link with {1} broken | Lien avec {1} rompu | Comms.reds |
 | `Comms-LinkSent` | Link request sent to {1} | Demande de lien envoyée à {1} | Comms.reds |

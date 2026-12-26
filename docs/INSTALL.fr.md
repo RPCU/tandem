@@ -742,7 +742,8 @@ n'est pas touché.
 tandem joue à côté des autres mods, et ne refuse jamais une session à
 cause d'eux. Il range les mods de chaque jeu selon ce qu'ils ajoutent
 (seulement à votre écran, de nouveaux objets, véhicules, personnages ou
-apparences, des changements de jeu) et vous dit ce qui diffère, par exemple
+apparences, des changements de jeu), vous dit en rejoignant s'ils diffèrent, et
+en donne la liste, par exemple
 « Judy a des mods que vous n'avez pas (3) : 2 avec de nouveaux objets
 (montrés comme des objets d'origine proches), 1 qui changent le jeu ». Seuls
 un numéro pour chaque mod et ce qu'il ajoute quittent votre PC ; son nom ne
@@ -753,7 +754,7 @@ menu pause, et seulement pour les mods qu'il n'a pas.
   risque.
 - Une arme, un vêtement, une voiture ou un personnage d'un mod absent de
   l'autre jeu s'y affiche comme un équivalent du jeu de base (ou pas du
-  tout), et vous êtes tous deux prévenus. Un objet d'un tel mod ne peut
+  tout), et qui le voit ainsi est prévenu. Un objet d'un tel mod ne peut
   être ni échangé, ni lâché, ni donné à un joueur qui ne l'a pas : il reste
   chez vous.
 - Les mods qui changent le jeu (statistiques des armes, santé des ennemis,

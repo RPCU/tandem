@@ -70,7 +70,9 @@ recommendation below as built, and no text chat (6).
    quickhack's reveals (outlined for the hack's length). Default `auto`:
    two to four friends who join each other want shared
    scans without a ceremony; `ask` is for sessions with strangers (join
-   codes passed around) and costs nothing to keep.
+   codes passed around) and costs nothing to keep. A link that makes itself
+   (`auto`) is shown by the party list, with no notice nor sound (2026-12-26);
+   one called for and answered says so.
    **The key never ends a link** (the user, 2026-12-23; it did since
    2026-11-19: a partner crossing the crosshair of an enemy's ping cost both
    the shared scans and the party bar). On a linked partner's V or car the
