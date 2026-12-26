@@ -259,6 +259,31 @@ public class TandemVmTestSeatHacks {
     TandemVmAssert(!TandemSeatHacks.Rides(v), "a car no partner has");
   }
 
+  // What the seat is for, on the hint bar while we ride and can hack: off
+  // while we scan, out of the seat, and as the session ends.
+  public static func TestThePassengerIsToldOfTheScanner() -> Void {
+    TandemVmTestSeatHacks.Ride(n"seat_front_right");
+    let v = GetPlayer(GetGameInstance());
+    let system = TandemVmTestSeatHacks.System();
+    TandemVmAssert(!v.m_tandemSeatHint, "no cyberdeck: nothing to say");
+    v.m_tandemSeatDeck = true;
+    v.m_tandemSeatDeckAt = 10.0;
+    TandemSeatHacks.Tick(system, 10.1, true);
+    TandemVmAssert(v.m_tandemSeatHint, "a cyberdeck: said");
+    let psm = v.GetPlayerStateMachineBlackboard();
+    psm.SetInt(GetAllBlackboardDefs().PlayerStateMachine.Vision, 1);
+    TandemSeatHacks.Tick(system, 10.2, true);
+    TandemVmAssert(!v.m_tandemSeatHint, "scanning: the scanner's own hints");
+    psm.SetInt(GetAllBlackboardDefs().PlayerStateMachine.Vision, 0);
+    TandemSeatHacks.Tick(system, 10.3, true);
+    TandemVmAssert(v.m_tandemSeatHint, "the scanner closed: back");
+    TandemSeatHacks.Tick(system, 10.4, false);
+    TandemVmAssert(!v.m_tandemSeatHint, "a loading screen, or out of the seat: gone");
+    TandemSeatHacks.Hint(v, true);
+    TandemSeatHacks.End(GetGameInstance(), true);
+    TandemVmAssert(!v.m_tandemSeatHint, "the session over: gone");
+  }
+
   // The look on our own car: no target, and never in the way of what the
   // look finds beyond it.
   public static func TestRideIsNoTarget() -> Void {

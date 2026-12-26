@@ -19,7 +19,8 @@ living world's (tests/scripts/Street.reds). The two logs it writes are read as
 a real run's are.
 
 A case's `# own: X Y Z YAW[ all];…` line: vehicles our V left standing there
-(`all`: its own one, which every game has).
+(`all`: its own one, which every game has). `# joins: X Y Z YAW;…`: where the
+engine put each standing car handed to us as it joined the lanes, in turn.
 
 --every S  one seat every S seconds, whatever core says (1: as until #1409)
 
@@ -127,7 +128,8 @@ def numbers(tool, runs, shows):
 
 def play(case, folder, every):
     own = re.search(r"^# own: (.*)$", case.read_text(), re.M)
-    env = {**os.environ, "TANDEM_BENCH_LOGS": str(folder), "TANDEM_STREET": str(case), "TANDEM_STREET_EVERY": str(every), "TANDEM_STREET_OWN": own[1] if own else ""}
+    joins = re.search(r"^# joins: (.*)$", case.read_text(), re.M)
+    env = {**os.environ, "TANDEM_BENCH_LOGS": str(folder), "TANDEM_STREET": str(case), "TANDEM_STREET_EVERY": str(every), "TANDEM_STREET_OWN": own[1] if own else "", "TANDEM_STREET_JOINS": joins[1] if joins else ""}
     done = subprocess.run([ROOT / "tools/scripts-test.sh", "TandemVmTestRealReplay"], env=env, capture_output=True, text=True)
     if done.returncode:
         said = [line for line in (done.stdout + done.stderr).splitlines() if re.match(r"FAIL|FAILED|\[ERROR|Error|error", line)]

@@ -1751,6 +1751,12 @@ the judge of a run (`tools/run-judge.py`).
 When the queue grows it is harsher than the game by some seconds; when it
 does not, the two agree. One drive, one place, one time of day.
 
+- **A car handed to us** (`handed-over-queue`, `M` in a case): the engine puts a
+  standing car on its lane some metres ahead as it joins, and the case's
+  `# joins:` says where it did in that run. Wrong on 94b1bcb0f (before #1446):
+  two cars 1.1 m apart, as in the game at 17:33; right after it, the second
+  waiting behind the first. It shows that the car waits, not where the engine
+  would put it.
 - **What the living world makes up**: a body comes 0.23 s after it is asked for, a
   seat is taken at once and kept, every car is one record, the frames are 30 a
   second, no ground, no crowd of our own.
