@@ -39,6 +39,10 @@ import stage
 HARD = ("healthy", "mute", "dead", "frozen", "gone", "stuck")
 TOLD = ("missing", "empty", "refused")
 KEPT = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "tandem/harness-corpus.pickle"
+# Played beside the others: one of them that does not hold means the rehearsal
+# itself does not work here (each game was refused on CI's first run, and three
+# scenarios "not rehearsed" were a green job).
+CONTROLS = ("glass-guest", "drive")
 LEARN, LIMIT = 150, 240  # s of learning, of bends, a scenario
 
 
@@ -79,6 +83,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-j", type=int, default=2)
     ap.add_argument("--changed", metavar="REV")
+    ap.add_argument("--controls", action="store_true", help="and two that are known to hold: exit 2 when they do not")
     ap.add_argument("names", nargs="*")
     args = ap.parse_args()
     names = args.names
@@ -88,23 +93,32 @@ def main():
     unknown = set(names) - set(stage.scenarios())
     if unknown:
         sys.exit(f"rehearse: no scenario {' '.join(sorted(unknown))}")
-    if not names:
+    controls = [n for n in CONTROLS if args.changed is not None or args.controls]
+    if not names and not controls:
         print("rehearse: no scenario to rehearse")
         return 0
+    names = [*names, *(n for n in controls if n not in names)]
     kept = lines_of_real_games()
     stage.prepare()
     wrong = blind = skipped = 0
+    broken = []
     with tempfile.TemporaryDirectory() as folder, concurrent.futures.ProcessPoolExecutor(args.j) as pool:
         for name, why, runs, found in pool.map(one, [(n, kept, Path(folder)) for n in names]):
             hard = [f for f in found if f[0] in HARD]
             told = [f for f in found if f[0] in TOLD]
             wrong, blind, skipped = wrong + bool(hard), blind + bool(told), skipped + bool(why)
+            if name in controls and (why or hard):
+                broken.append(name)
             print(f"{name}: " + (f"not rehearsed: {why[:200]}" if why else f"{'WRONG' if hard else 'holds'} ({runs} runs)"), flush=True)
             for kind, what, said in hard:
                 print(f"  WRONG: {kind}{' ' + what if what else ''}: {said}", flush=True)
             for kind, what, said in told:
                 print(f"  blind to: {kind} {what}", flush=True)
     print(f"rehearse: {wrong} wrong, {len(names) - wrong - skipped} hold ({blind} with something they are blind to), {skipped} not rehearsed")
+    if broken:
+        run = stage.run(broken[0], {"games": ["a", "b"], "says": {}, "answers": {}})
+        print(f"rehearse: {' and '.join(broken)}, known to hold, did not: the rehearsal does not work here. {broken[0]} on a silent game:\n{run.output[-3000:]}")
+        return 2
     return 1 if wrong else 0
 
 

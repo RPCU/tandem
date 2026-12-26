@@ -440,8 +440,8 @@ jobs:
           # (Since the push before; a branch's first: its last commit.)
           git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=HEAD~1
           mapfile -t names < <(git diff --name-only --diff-filter=AMR "$BEFORE" HEAD -- 'tools/scenarios/*.sh' | xargs -rn1 basename -s .sh | head -12)
-          [ ${#names[@]} != 0 ] || names=(smoke drive glass-guest)
-          python3 tests/harness/rehearse.py -j 4 "${names[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          # (And two that must hold: exit 2 when the rehearsal itself does not work.)
+          python3 tests/harness/rehearse.py -j 4 --controls "${names[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # What the stand-in games said and the runs kept (no real game's).
       - uses: actions/upload-artifact@v7
