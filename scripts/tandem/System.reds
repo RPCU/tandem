@@ -3338,7 +3338,7 @@ public class TandemSystem extends ScriptableSystem {
             this.m_stealth.End();
           }
           if IsDefined(this.m_revive) {
-            this.m_revive.SessionEnded();
+            this.m_revive.SessionEnded(event.name);
           }
           if IsDefined(this.m_elsewhere) {
             this.m_elsewhere.End();
