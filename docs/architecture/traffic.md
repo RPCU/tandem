@@ -416,7 +416,7 @@ world with it`). A guest's driver who walked to its own crowd car held
   shared whatever it rides: its copies stand (`workspot unread`), except a
   police unit in a police car of its game, which is announced wherever it
   is (Who announces). Seated
-  with `NpcSeat`: one proxy a second at most, the one whose vehicle is
+  with `NpcSeat`: one proxy a quarter second at most (`npcs::kSeatEvery`; one a second until 2026-12-26: riding through traffic 67 of 188 riders never had their turn), the one whose vehicle is
   nearest our V first (`npcs::SeatsFirst`), those in our V's view before
   the others, before all a player's own passenger, one that fights or is in a
   scene and one that has waited 10 s (`Npcs.reds` `SeatTurn`; in arrival order, the riders of
@@ -496,7 +496,7 @@ entered`, and still seated when it can be; a street car's rider out of sight
   pushed to 3 s; one seated before then keeps the seat's controller, ours
   going on once it is out of the seat (`Attach`). From a car entering 45 m
   of the partner to its riders seated there: their spawn, at most 0.1 s to
-  be shared, 1 s, and the seat gate (one a second; a car's copy here 2 s,
+  be shared, 1 s, and the seat gate (four a second; a car's copy here 2 s,
   `npcs::kFreshCar`), 1.5 s at best: a car at 8 m/s covers the 25 m to
   20 m of the partner in about 3 s. Timeline of a car the crowd spawned
   29 m from the partner (pair-partner-riders, 2026-12-06 11:55): its copy

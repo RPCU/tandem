@@ -1,6 +1,6 @@
 // scripts/tandem/Npcs.reds' riders outside the game: a proxy whose owner says
 // it sits in a vehicle is out of sight until it sits there (WaitUnseen,
-// ShowSitting), one seat a second (npcs::kSeatEvery), and never stays so.
+// ShowSitting), one seat at a time (npcs::kSeatEvery), and never stays so.
 // The seat itself is the engine's: "riders" has a mount taken at once.
 
 // The rules as core/src/npcs.cpp answers them.
@@ -37,7 +37,7 @@ public abstract class VmStubsRiders {
     if streetCar && shownFor < 2.0 {
       return now + 0.5;
     }
-    return now < gateAt && now >= gateAt - 1.0 ? gateAt : -1.0;
+    return now < gateAt && now >= gateAt - 0.25 ? gateAt : -1.0;
   }
 
   public static func TandemNpcRules_SeatsFirst(metres: Float, best: Float) -> Bool {
@@ -45,7 +45,7 @@ public abstract class VmStubsRiders {
   }
 
   public static func TandemNpcRules_SeatEvery() -> Float {
-    return 1.0;
+    return 0.25;
   }
 
   public static func TandemNpcRules_SeatCheck() -> Float {
@@ -354,17 +354,18 @@ public class TandemVmTestRiders {
     TandemVmSetInt("a hiding", 0);
   }
 
-  // Two riders, one seat a second: the second is out of sight until its turn.
+  // Two riders, one seat at a time: the second is out of sight until its turn.
   public static func TestTheSecondWaitsUnseen() -> Void {
     let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
     npcs.VmTestSeats(100.0);
     TandemVmAssert(TandemVmTestRiders.Away(1u) && TandemVmTestRiders.Away(2u), "out of sight from the tick their bodies came");
     npcs.VmTestSeats(101.0);
     TandemVmAssert(npcs.VmTestSeatedIn(1u) && !npcs.VmTestSeatedIn(2u), "the nearer one seated");
-    npcs.VmTestSeats(101.5);
-    TandemVmAssert(TandemVmTestRiders.Away(2u), "the other waits unseen");
-    npcs.VmTestSeats(102.0);
+    npcs.VmTestSeats(101.2);
+    TandemVmAssert(TandemVmTestRiders.Away(2u) && !npcs.VmTestSeatedIn(2u), "the other waits unseen");
+    npcs.VmTestSeats(101.3);
     TandemVmAssert(npcs.VmTestSeatedIn(2u), "its turn");
+    npcs.VmTestSeats(102.0);
     npcs.VmTestSeats(102.4);
     TandemVmAssert(!TandemVmTestRiders.Away(2u), "seen, seated");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");

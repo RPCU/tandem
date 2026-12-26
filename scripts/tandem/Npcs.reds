@@ -411,7 +411,7 @@ public class TandemNpcs {
   private let m_noStreetSeats: Bool;
   // When our V was last seen mounted (FollowSeat waits 5 s after it).
   private let m_rodeAt: Float;
-  // No proxy seated before this (one a second, game-wide: FollowSeat).
+  // No proxy seated before this (npcs::kSeatEvery, game-wide: FollowSeat).
   private let m_seatGateAt: Float;
   // The proxy past every seat gate this tick whose vehicle is nearest our V
   // (SeatIn), seated after the tick's proxies (Follow); how near.
@@ -4699,7 +4699,7 @@ public class TandemNpcs {
   }
 
   // Into its owner's vehicle's copy here (or a shared street car's proxy),
-  // a free seat, one seat a second, the vehicle nearest our V first.
+  // a free seat, one at a time (npcs::kSeatEvery), the vehicle nearest our V first.
   private func SeatIn(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
     let game = this.m_game;
     // Its owner's car copy, or a shared world vehicle's proxy here.
