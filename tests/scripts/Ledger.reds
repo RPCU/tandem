@@ -716,6 +716,22 @@ public class TandemVmTestLedger {
     TandemVmAssert(visibility.IsAbsent(own), "and stays so, near as our V is");
   }
 
+  // Its owner's V in a talk with it as we come (a join beside the host at
+  // Viktor's, from our own talk with him): ours waits, out of the way, and is
+  // lent once that talk is over.
+  public static func TestAVendorBothVsTalkWithIsLentAfter() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    let own = TandemVmTestLedger.Vendor(npcs, 2);
+    let visibility = TandemVmTestLedger.Seen();
+    TandemVmSetInt("owner talks", 1);
+    npcs.VmTestSuppress(own);
+    npcs.VmTestLendNear();
+    TandemVmAssert(visibility.IsAbsent(own), "the owner's talk is on: ours waits");
+    TandemVmSetInt("owner talks", 0);
+    npcs.VmTestLendNear();
+    TandemVmAssert(!visibility.IsAbsent(own), "over: ours is lent");
+  }
+
   // Its owner's dies during the talk: that body is shown.
   public static func TestATalkingVendorDiesAtItsOwners() -> Void {
     let npcs = TandemVmTestLedger.Begin();
@@ -772,6 +788,11 @@ public static func IdsOf(body: ref<ScriptedPuppet>) -> array<EntityID> {
   let ids: array<EntityID>;
   ArrayPush(ids, body.GetEntityID());
   return ids;
+}
+
+@wrapMethod(TandemNpcs)
+private func OwnerTalks(npc: Uint32) -> Bool {
+  return TandemVmGetInt("owner talks") == 1 || wrappedMethod(npc);
 }
 
 @addMethod(TandemNpcs)
