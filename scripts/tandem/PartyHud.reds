@@ -308,6 +308,29 @@ public class TandemPartyHud {
     // Where the marker is (Markers.reds): the plate takes its label's place.
     this.m_slot = n"roleMappin";
     this.m_path = "-";
+    TandemPartyHud.Sweep(this.Window());
+  }
+
+  // Every widget of ours but the curtains (which sweep their own) that a
+  // system of the world before left on the HUD's window: a save loaded in a
+  // session ends none of them (research re.md §13.349), and two lists, or
+  // "NAME paused the game", would stay drawn.
+  public static func Sweep(window: wref<inkCompoundWidget>) -> Void {
+    if !IsDefined(window) {
+      return;
+    }
+    let swept = 0;
+    for name in [n"tandem_party", n"tandem_nameplates", n"tandem_paused_by", n"tandem_race"] {
+      let tries = 0;
+      while tries < 4 && IsDefined(window.GetWidgetByPathName(name)) {
+        window.RemoveChildByName(name);
+        tries += 1;
+      }
+      swept += tries;
+    }
+    if swept > 0 {
+      TandemNative.Log(s"hud: \(swept) widget(s) left on the HUD layer by the world before, taken off");
+    }
   }
 
   public func Stop() -> Void {
@@ -596,16 +619,17 @@ public class TandemPartyHud {
 
   // The world held paused by another player's pause menu: who, centred near
   // the top of the screen until it runs again ("": nobody). Called every
-  // frame (TandemPause.Frame); the widget changes only with the text.
-  public func PausedBy(text: String) -> Void {
+  // frame (TandemPause.Frame); the widget changes only with the text. True:
+  // the note is on screen.
+  public func PausedBy(text: String) -> Bool {
     if Equals(text, this.m_pauseText) {
-      return;
+      return IsDefined(this.m_pauseNote) && StrLen(text) > 0;
     }
     this.m_pauseText = text;
     if !IsDefined(this.m_pauseNote) {
       let window = this.Window();
       if !IsDefined(window) || StrLen(text) == 0 {
-        return;
+        return false;
       }
       let note = TandemPartyHud.Text(n"tandem_paused_by", 44, n"Medium", n"MainColors.Blue", 0u);
       note.SetAnchor(inkEAnchor.TopCenter);
@@ -620,6 +644,7 @@ public class TandemPartyHud {
     this.m_pauseNote.SetText(text);
     this.m_pauseNote.SetVisible(StrLen(text) > 0);
     TandemNative.Log(StrLen(text) > 0 ? s"hud: paused note shown [\(text)]" : "hud: paused note gone");
+    return StrLen(text) > 0;
   }
 
   // A text in the HUD's font: in a colour of the game's style (`style`), or
@@ -903,8 +928,9 @@ public class TandemPartyHud {
 
   // What a partner who is up and about does, that a body out of sight does
   // not say: its scanner slows time (proto::kTimeScanning, 8; everyone near
-  // is slowed with it, and is told whose it was once a session only), or it
-  // is in combat (proto::kPresenceCombat, 4: someone hostile has seen it).
+  // is slowed with it, and is told whose it was once a session only), it is
+  // in combat (proto::kPresenceCombat, 4: someone hostile has seen it), or an
+  // enemy is noticing it (proto::kPresenceNoticed, 16).
   public static func DoingText(status: Int32, flags: Int32, abilities: Int32, opt english: Bool) -> String {
     if status != 0 {
       return "";
@@ -912,7 +938,10 @@ public class TandemPartyHud {
     if (abilities & 8) != 0 {
       return TandemText.T(english, "Party-Scanning");
     }
-    return (flags & 4) != 0 ? TandemText.T(english, "Party-Combat") : "";
+    if (flags & 4) != 0 {
+      return TandemText.T(english, "Party-Combat");
+    }
+    return (flags & 16) != 0 ? TandemText.T(english, "Party-Noticed") : "";
   }
 
   // On a change (scenarios read it).

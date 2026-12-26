@@ -725,6 +725,7 @@ public abstract class TandemCombat {
         return;
       }
       let xp = TandemCombat.AwardDamageExperience(game, hitEvent, measured);
+      TandemAssists.Hurt(hitEvent.target as NPCPuppet, xp);
       TandemNative.LogDebug(s"combat: hit on proxy \(npc) for \(damage), for the host (skill XP for \(xp)% of its health queued)");
       // It takes the last of the health this proxy has here: a kill, or a
       // knock-out for a non-lethal one on an NPC that can be defeated
@@ -969,18 +970,30 @@ public abstract class TandemCombat {
   // pool mirrors the host's NPC (Npcs.reds ApplyHealth). The queue is paid
   // when the proxy dies (Npcs.reds Die).
   public static func AwardDamageExperience(game: GameInstance, hitEvent: ref<gameHitEvent>, damage: Float) -> Float {
+    let drained = TandemCombat.ShareTaken(game, hitEvent.target, damage);
+    if drained > 0.0 {
+      RPGManager.AwardExperienceFromDamage(hitEvent, drained);
+    }
+    return drained;
+  }
+
+  // The share of its health a hit of ours of `damage` takes, in percent, and
+  // counts off it.
+  // job thread safe: it writes two scalars of the hit's own target
+  public static func ShareTaken(game: GameInstance, victim: ref<GameObject>, damage: Float) -> Float {
     let pools = GameInstance.GetStatPoolsSystem(game);
-    let id = Cast<StatsObjectID>(hitEvent.target.GetEntityID());
+    let id = Cast<StatsObjectID>(victim.GetEntityID());
     let percent = pools.GetStatPoolValue(id, gamedataStatPoolType.Health, true);
     let points = pools.ToPoints(id, gamedataStatPoolType.Health, percent);
     if points <= 0.0 {
       points = 1.0;
     }
-    // The proxy's pool is lowered only by its owner's word: every hit
-    // before it was measured against the same health, and together they
-    // queued more than 100 % (a shotgun's pellets, a burst). What our hits
-    // took since that word is kept on the hit's target and counted off.
-    let target = hitEvent.target as NPCPuppet;
+    // The proxy's pool is lowered only by its owner's word (one of ours a
+    // little after the hit): every hit before it was measured against the
+    // same health, and together they queued more than 100 % (a shotgun's
+    // pellets, a burst). What our hits took since that word is kept on the
+    // hit's target and counted off.
+    let target = victim as NPCPuppet;
     let left = percent;
     if IsDefined(target) {
       if target.tandemXpBase != percent {
@@ -990,11 +1003,8 @@ public abstract class TandemCombat {
       left = MaxF(percent - target.tandemXpTaken, 0.0);
     }
     let drained = MinF(damage * percent / points, left);
-    if drained > 0.0 {
-      if IsDefined(target) {
-        target.tandemXpTaken += drained;
-      }
-      RPGManager.AwardExperienceFromDamage(hitEvent, drained);
+    if drained > 0.0 && IsDefined(target) {
+      target.tandemXpTaken += drained;
     }
     return drained;
   }
@@ -1406,8 +1416,10 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
   }
   let npc = TandemCombat.ProxyNpc(game, hitEvent.target);
   if npc == 0u {
-    // Our own V's hit on a shared NPC we run (whose kill it is: KillerOf).
+    // Our own V's hit on a shared NPC we run (whose kill it is: KillerOf;
+    // our V's part in it: Assists.reds).
     TandemCombat.NoteOwnHit(game, hitEvent);
+    TandemAssists.OwnHit(game, hitEvent);
     wrappedMethod(hitEvent);
     // Guest: a proxy's shot (Shots.reds) hit our V, by our game's decision.
     let shots = TandemShots.Of(game);
@@ -1514,6 +1526,7 @@ protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Boo
     StatusEffectHelper.RemoveStatusEffect(this, evt.staticData.GetID());
     return result;
   }
+  TandemAssists.Put(this, evt);
   // A breach's daemons are run by the NPC's owner from the breach itself
   // (Breach.reds): never forwarded from a proxy as well.
   if TandemCombat.ForwardsEffect(this, evt) {
