@@ -1993,6 +1993,19 @@ marked, 0 a proxy's own, 0 of those stopped`), and is gone.
   then came by another path: 3 of them register the state `shot rounds`
   (`SayRounds`; within the window such hits count as a handed shot's).
   Untested in game. [2.5-untested]
+- **A boss's missile outlives a 3 s window.** Smasher's guided rounds are
+  `rain_missile` (`RainMissileProjectile`, `final.reds (2.51):527768`): it
+  climbs for `p1DurationMin`..`Max` (1.0 to 1.25 s; the 16 such records:
+  0 to 4.25 s, the Chimera's the longest), then curves in at
+  `p2StartVelocity` (20 m/s), and its blast (`royce_explosions`
+  `default_explosion`) is of attack type Ranged, its owner the instigator.
+  boss-late-join (2026-12-26 14:37): from 26 m the first blast came 3.04 s
+  after the first shot; the blasts of 36.19 to 36.56 s, past the window on
+  both games, were sent by the owner as its hits, and the V's game dropped 3
+  as a proxy's own, `shot rounds` said while Smasher was alive (his
+  periodic hits after his death are of type 2, Effect, and never counted).
+  A guided shot stands 10 s on both games (`TandemShots.InFlight`).
+  [2.5-verified] the log readings and the records; [2.5-untested] the 10 s
 
 ### 13.232 Which targets an NPC's senses trace: every one only near the local V, the local V alone farther (2026-12-06, Ghidra and disassembly of the 2.50 exe, `senses_tracing.csv` read from the archives; the pair-blade-deflect, pair-combat-target and pair-aggro logs of 2026-12-04 to 12-06 read, not run)
 

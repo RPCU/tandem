@@ -14,6 +14,64 @@ public class TandemVmTestShots {
     TandemVmAssert(TandemShots.OwnHitsUnseenBy(40), "more: the state");
   }
 
+  // Smasher's missiles (boss-late-join 2026-12-26: the last fired at 33.1 s,
+  // blasts to 36.6 s): on the V's game each blast is its shot's, on its
+  // owner's left to that game; a plain shot's 3 s stay, and another shooter
+  // or another player has none of it.
+  public static func TestMissilesInFlight() -> Void {
+    VmScene.Reset();
+    let boss = TandemVmTestShots.Body(71ul);
+    let ganger = TandemVmTestShots.Body(72ul);
+    let v = TandemVmTestShots.Body(73ul);
+    let third = TandemVmTestShots.Body(74ul);
+    let system = VmTandemSystem.Register();
+    system.m_puppets = [];
+    TandemVmTestShots.Puppet(system, 2u, 73ul);
+    TandemVmTestShots.Puppet(system, 3u, 74ul);
+    let shots = new TandemShots();
+    shots.Start(GetGameInstance());
+    let atV = TandemVmTestShots.Blast(boss, v);
+    // The boss's plain shot after its last missile leaves the missile's time.
+    shots.NoteRecent(EntityID.FromHash(71ul), 33.1, true);
+    shots.NoteRecent(EntityID.FromHash(71ul), 33.2, false);
+    shots.NoteRecent(EntityID.FromHash(72ul), 33.1, false);
+    shots.NoteAnnounced(EntityID.FromHash(71ul), 2u, 33.1, true);
+    shots.NoteAnnounced(EntityID.FromHash(71ul), 2u, 33.2, false);
+    shots.NoteAnnounced(EntityID.FromHash(72ul), 2u, 33.1, false);
+    TandemVmSetTime(36.0);
+    TandemVmAssert(shots.IsSimulatedHit(TandemVmTestShots.Blast(ganger, v)), "a plain shot's hit within 3 s");
+    TandemVmSetTime(36.6);
+    TandemVmAssert(shots.IsSimulatedHit(atV), "a missile's blast 3.5 s on is the shot's, no proxy's own");
+    TandemVmAssert(shots.SimulatedByGuest(atV), "and the owner's own copy of it is left to that V's game");
+    TandemVmAssert(!shots.IsSimulatedHit(TandemVmTestShots.Blast(ganger, v)), "a plain shot's 3 s are over");
+    TandemVmAssert(!shots.SimulatedByGuest(TandemVmTestShots.Blast(ganger, v)), "on both games");
+    TandemVmAssert(!shots.SimulatedByGuest(TandemVmTestShots.Blast(boss, third)), "the blast that caught a third V is the owner's");
+    TandemVmSetTime(44.0);
+    TandemVmAssert(!shots.IsSimulatedHit(atV) && !shots.SimulatedByGuest(atV), "no missile flies 10 s");
+  }
+
+  private static func Body(id: Uint64) -> ref<GameObject> {
+    let body = new VmShotAt();
+    TandemVmPlace(body, EntityID.FromHash(id), Vector4(0.0, 0.0, 0.0, 1.0), 0.0);
+    return body;
+  }
+
+  private static func Puppet(system: ref<TandemSystem>, player: Uint32, id: Uint64) -> Void {
+    let puppet = new TandemPuppet();
+    puppet.player = player;
+    puppet.id = EntityID.FromHash(id);
+    ArrayPush(system.m_puppets, puppet);
+  }
+
+  private static func Blast(by: ref<GameObject>, target: ref<GameObject>) -> ref<gameHitEvent> {
+    let hit = new gameHitEvent();
+    hit.target = target;
+    hit.attackData = new AttackData();
+    hit.attackData.SetInstigator(by);
+    hit.attackData.SetAttackType(gamedataAttackType.Ranged);
+    return hit;
+  }
+
   // Two shooters, a smart gun's and another's, at one puppet behind cover:
   // each shot by its own gun's cover rule, none before the time between
   // hits, and nothing of theirs kept in the puppet's component.
