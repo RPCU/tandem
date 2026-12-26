@@ -958,7 +958,7 @@ public class TandemTraffic {
       // wreck in both worlds): ours goes first, out of sight, and the
       // check below spawns the proxy then (two bodies in one place collide
       // and burn).
-      if !EntityID.IsDefined(car.body) && this.SpawnsAt(at, car.record) {
+      if !EntityID.IsDefined(car.body) && this.SpawnsAt(at, turn, car.record) {
         car.body = TandemTraffic.SpawnProxy(car.record, car.appearance, at, turn);
       }
       TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of player \(TandemStreet.RunBy(car.id)) (flags \(car.flags)) spawning at (\(event.x), \(event.y), \(event.z))");
@@ -1032,8 +1032,8 @@ public class TandemTraffic {
 
   // A proxy body of `record` may be asked for at `at` now: a spawn left
   // this moment, nothing of ours there (OwnNear, asked only then).
-  private func SpawnsAt(at: Vector4, record: TweakDBID) -> Bool {
-    return !this.SpawnsSpent() && !this.OwnNear(at, record) && this.MaySpawn();
+  private func SpawnsAt(at: Vector4, turn: Quaternion, record: TweakDBID) -> Bool {
+    return !this.SpawnsSpent() && !this.OwnNear(at, turn, record) && this.MaySpawn();
   }
 
   // Each vehicle of our world's record and place, read once this tick (the
@@ -1057,9 +1057,6 @@ public class TandemTraffic {
     }
   }
 
-  // A vehicle of our own world we do not share stands within 5 m, or the
-  // body of another proxy within 2.5 m (copies spawned onto each other
-  // flickered and burnt on one game, 2026-11-23).
   // A shared car beyond our streaming (250 m): its body would stream out
   // again; asked for when our V comes near (after our fast travel, cars 770 m
   // behind were spawned again every few seconds, regroup 2026-11-27).
@@ -1068,6 +1065,22 @@ public class TandemTraffic {
     return IsDefined(player) && Vector4.Distance(player.GetWorldPosition(), Vector4(car.x, car.y, car.z, 1.0)) > 250.0;
   }
 
+  // Whose a vehicle of our world we do not share is (traffic::Standing): a
+  // player's stays where it stands, any other goes in time.
+  private func StandingOf(vehicle: ref<VehicleObject>) -> Int32 {
+    let system = TandemSystem.Of(this.m_game);
+    let id = vehicle.GetEntityID();
+    let summoned = TandemSummons.OurCar(this.m_game);
+    if IsDefined(summoned) && summoned.GetEntityID() == id || IsDefined(system) && (id == system.m_ownCar || system.LastCarOwnerOf(id) != 0u) {
+      return 1;
+    }
+    return vehicle.IsPlayerVehicle() ? 2 : 0;
+  }
+
+  // A vehicle of our own world we do not share stands in the way of a body at
+  // `at`, turned `turn` (traffic::OwnInTheWay: 5 m, less for a player's), or
+  // the body of another proxy within 2.5 m (copies spawned onto each other
+  // flickered and burnt on one game, 2026-11-23).
   // Or one of ours of `record` we share within PairMetres (2.5 m): each
   // world's own car at one parking place, which neither may remove (a
   // quest's: Judy's van at the test field, both shared after a join and
@@ -1075,13 +1088,16 @@ public class TandemTraffic {
   // the game that does not run the area leaves the share (Paired).
   // (The place first: our cars' bodies looked for only among the vehicles
   // within 5 m, our own of another record never looked at; LiveRead.)
-  private func OwnNear(at: Vector4, record: TweakDBID) -> Bool {
+  private func OwnNear(at: Vector4, turn: Quaternion, record: TweakDBID) -> Bool {
     this.LiveRead();
     let i = 0;
     while i < ArraySize(this.m_live) {
       let vehicle = this.m_live[i];
       if Vector4.Distance(this.m_livePlaces[i], at) < 5.0 && IsDefined(vehicle) && !IsDefined(this.FindBody(vehicle.GetEntityID())) {
-        return true;
+        let angles = Quaternion.ToEulerAngles(turn);
+        if TandemTrafficRules.OwnInTheWay(this.StandingOf(vehicle), this.m_livePlaces[i], vehicle.GetWorldYaw(), at, angles.Yaw) {
+          return true;
+        }
       }
       i += 1;
     }
@@ -2498,7 +2514,7 @@ public class TandemTraffic {
   // put off and this moment's spawns are spent, or it is beyond our
   // streaming.
   private func PutOff(car: ref<TandemCar>) -> Bool {
-    return !EntityID.IsDefined(car.body) && this.SpawnsSpent() || this.OwnNear(Vector4(car.x, car.y, car.z, 1.0), car.record) || !EntityID.IsDefined(car.body) && !this.MaySpawn() || this.FarFromUs(car);
+    return !EntityID.IsDefined(car.body) && this.SpawnsSpent() || this.OwnNear(Vector4(car.x, car.y, car.z, 1.0), TandemStreet.Orientation(car.id), car.record) || !EntityID.IsDefined(car.body) && !this.MaySpawn() || this.FarFromUs(car);
   }
 
   // A proxy's body asked for again (CheckBody), the one before deleted.

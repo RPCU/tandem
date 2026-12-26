@@ -334,6 +334,25 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::Paired(false, -1.f, false));                        // none there
   CHECK_FALSE(traffic::Paired(true, 0.f, false)); // our area: ours is the shared one
   CHECK_FALSE(traffic::Paired(false, 0.f, true)); // our V gets into its proxy: not yet
+  // Our world's own keeps a body off within 5 m; a player's, every game's,
+  // as another proxy does. A guest's bike and car parked 3.7 m from two of
+  // the host's cars kept both without a body for two minutes
+  // (pair-pillion-ride, 2026-12-26: these are their places).
+  const proto::Vec3 bike{-849.04f, 1828.87f, 36.32f}, behindIt{-852.75f, 1828.f, 36.39f};
+  const proto::Vec3 car{-875.53f, 1831.92f, 36.37f}, besideIt{-875.05f, 1828.27f, 36.33f};
+  using traffic::OwnInTheWay;
+  using traffic::Standing;
+  CHECK(OwnInTheWay(Standing::World, bike, -95.f, behindIt, -95.f));
+  CHECK(OwnInTheWay(Standing::World, car, 90.f, besideIt, -90.f));
+  CHECK_FALSE(OwnInTheWay(Standing::World, bike, 0.f, car, 0.f));
+  CHECK_FALSE(OwnInTheWay(Standing::Players, bike, -95.f, behindIt, -95.f));
+  CHECK(OwnInTheWay(Standing::Players, bike, 0.f, {-850.5f, 1828.f, 36.4f}, 0.f));
+  // One of ours the others do not have: only where the two would touch.
+  CHECK_FALSE(OwnInTheWay(Standing::OursAlone, car, 90.f, besideIt, -90.f)); // side by side
+  CHECK(OwnInTheWay(Standing::OursAlone, car, 0.f, besideIt, 0.f));        // nose to tail, touching
+  CHECK(OwnInTheWay(Standing::OursAlone, {}, 0.f, {3.f, 0.f, 0.f}, 90.f)); // across its side
+  CHECK_FALSE(OwnInTheWay(Standing::OursAlone, {}, 0.f, {3.8f, 0.f, 0.f}, 90.f));
+  CHECK(OwnInTheWay(Standing::OursAlone, {}, 0.f, {1.f, 1.f, 0.f}, 30.f));
   // Each runs its own area: the higher id gives way, in one game only, once
   // Paired had its time.
   CHECK(traffic::YieldsSpot(0x2000001, 0x1000009, traffic::kSpotYields));
