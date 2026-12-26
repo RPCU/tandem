@@ -17,6 +17,19 @@ public abstract class TandemArms {
     return TandemArms.GroupOf(ItemID.GetTDBID(TandemArms.Worn(data)));
   }
 
+  // The glamdoc's style of our V's arms ("": none). The game swaps it for one
+  // that fits long sleeves, and back, only once the garment is on or off
+  // (PlayerPuppet.OnItemAddedToSlot, OnItemRemovedFromSlot): after our look
+  // may have gone with the clothes, so a change of it sends our look too.
+  public static func Style(game: GameInstance) -> String {
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"CyberwareCustomizationSystem") as CyberwareCustomizationSystem;
+    if !IsDefined(system) {
+      return "";
+    }
+    let saved = system.GetSavedData();
+    return saved.enabled ? s"\(NameToString(saved.switcherName)) \(saved.switcherIndex)" : "";
+  }
+
   // The arm cyberware worn: what is in its equipment area. Never the game's
   // GetActiveMeleeWare, which answers weapons only: the launcher's category
   // is Cyberware, and its arm was never sent (pair-arms, 2026-12-24).

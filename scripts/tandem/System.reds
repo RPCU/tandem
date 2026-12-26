@@ -417,6 +417,7 @@ public class TandemSystem extends ScriptableSystem {
   // Our look as last sent.
   private let m_sentItems: array<TweakDBID>;
   private let m_sentArms: String;
+  private let m_sentStyle: String;
   private let m_sentAppearance: Bool;
   private let m_lastAppearanceCheck: Float;
   // What our V holds, as last sent.
@@ -3132,7 +3133,8 @@ public class TandemSystem extends ScriptableSystem {
     // The arms of the arm cyberware it wears (a ripperdoc's change): its
     // puppet built again with them on the others' games (RelookStep).
     let arms = TandemArms.Ours(player);
-    if this.m_sentAppearance && TandemOutfit.Same(shown, this.m_sentItems) && Equals(arms, this.m_sentArms) {
+    let style = TandemArms.Style(game);
+    if this.m_sentAppearance && TandemOutfit.Same(shown, this.m_sentItems) && Equals(arms, this.m_sentArms) && Equals(style, this.m_sentStyle) {
       return;
     }
     let male = Equals(player.GetResolvedGenderName(), n"Male");
@@ -3143,6 +3145,7 @@ public class TandemSystem extends ScriptableSystem {
     let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, shown, TandemMods.ItemHints(shown));
     this.m_sentItems = shown;
     this.m_sentArms = arms;
+    this.m_sentStyle = style;
     this.m_sentAppearance = true;
     TandemNative.Log(s"our look sent: \(keys) keys, \(ArraySize(shown)) clothes, arms \(arms), voice \(voiceMale ? "male" : "female")");
   }
