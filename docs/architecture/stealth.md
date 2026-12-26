@@ -38,7 +38,9 @@
   off. A refused grab breaks free on the guest, vanilla's end for a failed
   grapple; a refused pick up is a forced drop. A disposed body is gone for
   everyone (`NpcGone` reason 2: proxies deleted). A guest's proxy killed by
-  the host during its own takedown dies once its animation is over.
+  the host during its own takedown dies once its animation is over; one only
+  grappled dies in its arms at once. Let go, a proxy has the prompts the game
+  gives that body as it attaches (`ToggleInteractionLayers`), none when down.
   - _The grapple as the game's own mount_ (2026-11-22, not yet run in
     game). Vanilla's grapple is two steps: the takedown effect (the NPC's
     workspot, which gives it `BaseStatusEffect.Grappled`), then the NPC

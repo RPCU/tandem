@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <functional>
 #include <future>
+#include <limits>
 #include <map>
 #include <set>
 #include <string>
@@ -861,6 +862,87 @@ TEST_CASE("a guest's pause menu reaches the host and the other guest, stamped") 
   CHECK(atA.front() == proto::Pause{1, true});
   CHECK(b->Paused() == std::set<proto::PlayerId>{1});
   CHECK(host->Paused() == std::set<proto::PlayerId>{1});
+}
+
+TEST_CASE("a guest's numbers that are none reach neither the host's game nor another's") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  auto other = Endpoint::Join({"other"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(other, error);
+  REQUIRE(Pump({host.get(), other.get()},
+               [&](std::size_t, const auto &) { return other->Players().size() == 2; }));
+  // A raw connection, to send what the Endpoint API never would.
+  auto raw = net::Session::Connect("127.0.0.1", port, error);
+  REQUIRE_MESSAGE(raw, error);
+
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  bool sent = false;
+  std::vector<proto::PlayerState> atHost, atOther;
+  std::size_t hits = 0;
+  const auto look = [&](const std::vector<SessionEvent> &events,
+                        std::vector<proto::PlayerState> &states) {
+    for (const auto &event : events) {
+      if (const auto *state = std::get_if<events::RemoteState>(&event);
+          state && state->state.position.x != 0.f)
+        states.push_back(state->state);
+      hits += std::holds_alternative<events::NpcHitBy>(event);
+    }
+  };
+  const auto deadline = std::chrono::steady_clock::now() + test::Patience(3s);
+  while ((atHost.empty() || atOther.empty()) && std::chrono::steady_clock::now() < deadline) {
+    for (const auto &event : raw->Poll(1ms)) {
+      if (event.kind == net::Event::Kind::Connected)
+        raw->Send(event.peer, proto::Hello{.name = "raw"});
+      if (event.kind != net::Event::Kind::Received || sent ||
+          !std::holds_alternative<proto::Welcome>(*event.message))
+        continue;
+      sent = true;
+      const auto now = host->HostNowUs();
+      raw->Send(event.peer, proto::NpcHit{.npc = proto::NpcId{7}, .damage = nan});
+      raw->Send(event.peer,
+                proto::PlayerState{.seq = 1, .timeUs = now, .position = {nan, 1.f, 1.f}});
+      raw->Send(event.peer,
+                proto::PlayerState{.seq = 2, .timeUs = now + 1, .position = {5.f, 6.f, 7.f}});
+    }
+    look(host->Update(1ms), atHost);
+    look(other->Update(1ms), atOther);
+  }
+  REQUIRE(sent);
+  REQUIRE(atHost.size() == 1);
+  CHECK(atHost[0].position == proto::Vec3{5.f, 6.f, 7.f});
+  REQUIRE(atOther.size() == 1);
+  CHECK(atOther[0].position == proto::Vec3{5.f, 6.f, 7.f});
+  CHECK(hits == 0);
+  CHECK(host->Counters().notFinite == 2);
+  CHECK(host->Players().size() == 3); // it stays: a game's own fault is no reason to end it
+}
+
+TEST_CASE("one of our NPCs at no place does not move the others") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
+  REQUIRE((host && guest));
+  REQUIRE(Pump({host.get(), guest.get()},
+               [&](std::size_t, const auto &) { return guest->Players().size() == 2; }));
+  host->SendNpcSpawn({.npc = 1, .record = 9, .position = {10.f, 20.f, 30.f}});
+  host->SendNpcSpawn({.npc = 2, .record = 9, .position = {11.f, 20.f, 30.f}});
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  // The broken one first: the wire form's origin is taken from it.
+  host->SendNpcStates({.npcs = {{.npc = 1, .position = {nan, nan, nan}},
+                                {.npc = 2, .position = {12.f, 20.f, 30.f}}}});
+  std::vector<proto::NpcEntry> heard;
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *states = std::get_if<events::HostNpcStates>(&event); states && i == 1)
+        heard = states->states.npcs;
+    return !heard.empty();
+  }));
+  REQUIRE(heard.size() == 1);
+  CHECK(heard[0].npc == 2);
+  CHECK(heard[0].position.x == doctest::Approx(12.f).epsilon(0.01));
 }
 
 TEST_CASE("a guest cannot pause or resume in someone else's name") {

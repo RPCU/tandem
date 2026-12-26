@@ -8,7 +8,9 @@
   is computed without being applied (`StatPoolsManager.ApplyDamage` with
   `forReal` false) and sent as `NpcHit`. Instant kills
   (`ProcessInstantKill`, the `Kill` flag) go as lethal hits. The hit
-  marker and damage numbers still show at once. The host lowers the real
+  marker and damage numbers still show at once (none, nor skill XP, on one
+  invulnerable now by its owner's word and here, a boss between two phases:
+  `TandemCombat.ImmuneNow`). The host lowers the real
   NPC's health (`RequestChangingStatPoolValue`, the guest's puppet as
   instigator) or kills it, and sends its health (`NpcHealth`, on every 1 %
   change, kept for late joiners) and its death (`NpcGone` reason 1). The
@@ -23,7 +25,8 @@
   effect chances), the target owner's game the target's side, and the
   killer's game gets the kill (on-kill perks, XP). Status effects a
   guest's hit applies to a proxy go to the host (`NpcEffect`), which puts
-  them on the real NPC for their behaviour (stun, panic, blind, burning);
+  them on the real NPC for their behaviour (stun, panic, blind, burning; one
+  put on again starts its time again there too, `TandemCombat.AgainDue`);
   their damage ticks stay the guest's (they reach the host as hits), and
   the host's own ticks for them deal nothing. Stealth bonuses depend on
   the attacker's combat state, so they follow per-player detection
@@ -127,7 +130,8 @@
   proxy pacified again, research §13.207) or off: an NPC gun's shot is
   hitscan and a hit names no shot, so the shot is the only place the two
   are told apart (`TandemShots.ProxyFires`, research §13.230; own ranged
-  hits on our V all the same: degradation `shot rounds`). Our V's
+  hits on our V once no handed shot can still fly, 3 s, a guided one's
+  blast 10 s (`InFlight`): degradation `shot rounds`). Our V's
   explosion or pressure wave on another V's puppet (on any game) runs the
   attacker's side only and goes as `AreaHit`, through the host, to that
   V's game, which runs it on its V from our puppet by its own rules; so do

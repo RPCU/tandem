@@ -608,7 +608,7 @@ scenario `coop-lobby`).
   status panel has one line per player whose mods differ.
 - **What the game runs without** (`degradations.md`): the status panel
   keeps a line per state that holds ("Runs without: …", "(your setting)"
-  for a `tandem.ini` switch), per fallback taken ("Fell back N time(s):
+  for a `tandem.ini` switch), per fallback taken ("Hiccup, N time(s):
   …") and per state of another player's game ("NAME's game runs without:
   …"), solo too (`TandemDegradedSay.StatusLines`). With a core feature off
   the page opens with the popup of the startup problems, the feature and

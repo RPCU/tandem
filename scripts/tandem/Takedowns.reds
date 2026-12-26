@@ -301,13 +301,14 @@ public class TandemTakedowns extends ScriptableSystem {
 
   // Guest: the host's NPC died while our own takedown of its proxy still
   // plays: the proxy dies the game's way once the animation is over
-  // (TandemNpcs.Die asks).
+  // (TandemNpcs.Die asks). One only in our arms (a partner's shot, 1) dies at
+  // once: it stood alive there until 6 s after our grab.
   public func DefersDeath(npc: Uint32, killer: Uint32, pool: Bool) -> Bool {
     if this.m_flushing || this.Owns(npc) {
       return false;
     }
     let held = this.Find(npc);
-    if !IsDefined(held) || held.player != this.m_you || this.m_now - held.since > 6.0 {
+    if !IsDefined(held) || held.player != this.m_you || held.how == 1 || this.m_now - held.since > 6.0 {
       return false;
     }
     ArrayPush(this.m_deferredNpc, npc);
@@ -506,7 +507,12 @@ public class TandemTakedowns extends ScriptableSystem {
   private func EndSession() -> Void {
     for held in this.m_held {
       // Out of a puppet's arms before the puppet goes.
-      this.Ungrapple(this.BodyOf(held.npc), held);
+      let body = this.BodyOf(held.npc);
+      this.Ungrapple(body, held);
+      // A body of our own world handed over stays: its prompts again.
+      if held.player != this.m_you && IsDefined(body) {
+        TandemTakedowns.Interactions(body, true);
+      }
       TandemNative.HoldPuppet(TandemNative.NpcPuppetId(held.npc), false);
     }
     for npc in this.m_unholdNpc {
@@ -1206,13 +1212,24 @@ public class TandemTakedowns extends ScriptableSystem {
   }
 
   // Nobody else grabs, takes down or finishes what another player holds.
+  // Let go, it has the prompts the game gives it as it attaches
+  // (ToggleInteractionLayers: a boss's and a massive target's for those
+  // alone, none for a vendor); one down or dead has none, as the game took
+  // them (OnIncapacitated).
   public static func Interactions(proxy: ref<ScriptedPuppet>, on: Bool) -> Void {
+    if on && (proxy.IsIncapacitated() || proxy.IsDead()) {
+      return;
+    }
     proxy.EnableInteraction(n"Grapple", on);
     proxy.EnableInteraction(n"TakedownLayer", on);
     proxy.EnableInteraction(n"AerialTakedown", on);
-    proxy.EnableInteraction(n"NewPerkFinisherLayer", on);
-    proxy.EnableInteraction(n"BossTakedownLayer", on);
-    proxy.EnableInteraction(n"MassiveTargetTakedownLayer", on);
+    if on {
+      proxy.TandemOwnLayers();
+      return;
+    }
+    proxy.EnableInteraction(n"NewPerkFinisherLayer", false);
+    proxy.EnableInteraction(n"BossTakedownLayer", false);
+    proxy.EnableInteraction(n"MassiveTargetTakedownLayer", false);
   }
 
   // (test) tools/game.sh cmd takedown grab|kill|knockout|release|finisher|
@@ -1300,6 +1317,12 @@ public class TandemTakedowns extends ScriptableSystem {
     let health = GameInstance.GetStatPoolsSystem(this.GetGameInstance()).GetStatPoolValue(Cast<StatsObjectID>(target.GetEntityID()), gamedataStatPoolType.Health, true) / 100.0;
     this.Act(player, target, kind, name, none, noEntity, health, Vector4(forward.X * 100.0, forward.Y * 100.0, 20.0, 0.0));
   }
+}
+
+// The takedown prompts the game gives this body as it attaches.
+@addMethod(ScriptedPuppet)
+public final func TandemOwnLayers() -> Void {
+  this.ToggleInteractionLayers();
 }
 
 // ---- the vanilla paths that move, animate or kill an NPC (our V's side) ----

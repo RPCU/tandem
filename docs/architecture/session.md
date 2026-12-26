@@ -105,6 +105,22 @@ Tests: "three players: a guest nothing comes from…"
 `sim-fuzz` cuts a guest's link for 4 s), referee `silent.broken`; scenario
 `pair-partner-silent`.
 
+**A number that is not one** (`proto::KeepFinite`, `tandem/finite.hpp`): each
+endpoint looks at every message as it comes, before anything reads it or
+passes it on. One with a NaN or an infinite number (a V at no place, a hit
+of no damage: to the engine as it is, a body teleported nowhere, a health
+pool that stays so in the save) is dropped, never its sender: a game whose
+physics broke may say it. In a list of bodies (`NpcStates`, `TrafficStates`,
+`PropStates`) the bad entry alone goes; `VehicleExit` loses its speed;
+those whose handler mends them (`Elsewhere`, `Activity`, `TimeEffect`,
+`VehicleDamage`, `TrafficHandoverState`) are left to it. Counted
+(`NetCounters::notFinite`), said in the log each minute it grew. An owner
+leaves such an NPC out of its list (`SendNpcStates`), and `sync::Track`, as
+`VehicleTrack`, takes no state past 1 000 km. Tests: "a guest's numbers that
+are none…", "one of our NPCs at no place…" (`tests/endpoint_test.cpp`), "a
+message whose numbers are none…" (`tests/protocol_test.cpp`), "a state no
+body can be in…" (`tests/interpolation_test.cpp`).
+
 **Names** (`core/include/tandem/names.hpp`, [`presence.md`](presence.md),
 Names): the host sanitizes the name each `Hello` brings (controls and
 comment signs dropped, 16 characters at most, nothing left is `V`) and

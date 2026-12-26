@@ -1500,6 +1500,7 @@ public:
     std::uint64_t poseOtherKey{}, poseDropped{};
     std::uint64_t statesHeld{}, statesSkipped{};
     std::uint64_t npcMotions{}, npcWhole{};
+    std::uint64_t notFinite{}; // messages dropped (proto::KeepFinite)
   };
   NetCounters Counters() const;
   // Off: the wire as before netcode.md (every state every frame, whole
@@ -2034,6 +2035,7 @@ private:
   std::map<proto::PlayerId, pose::PoseEncoder> m_relayEncoders;
   std::map<proto::PlayerId, pose::PoseDecoder> m_poseDecoders;
   std::uint64_t m_poseSkipped{}, m_statesSkipped{}, m_npcMotions{}, m_npcWhole{};
+  std::uint64_t m_notFinite{};
   netcode::StillGate<proto::PlayerState> m_stateGate;
   netcode::StillGate<proto::VehicleState> m_vehicleGate;
   // The last state of our V and of its car we sent: the next one carries it

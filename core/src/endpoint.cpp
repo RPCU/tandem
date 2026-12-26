@@ -4,6 +4,7 @@
 #include "tandem/combat.hpp"
 #include "tandem/compat.hpp"
 #include "tandem/elsewhere.hpp"
+#include "tandem/finite.hpp"
 #include "tandem/host_clock.hpp"
 #include "tandem/names.hpp"
 #include "tandem/npcs.hpp"
@@ -217,6 +218,7 @@ Endpoint::NetCounters Endpoint::Counters() const {
       .statesSkipped = m_statesSkipped,
       .npcMotions = m_npcMotions,
       .npcWhole = m_npcWhole,
+      .notFinite = m_notFinite,
   };
   for (const auto &[player, decoder] : m_poseDecoders) {
     counters.poseOtherKey += decoder.OtherKey();
@@ -431,12 +433,16 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
     m_seq = 1;
   }
 
-  const auto polled = m_session->Poll(wait);
+  auto polled = m_session->Poll(wait);
   if (m_tracer)
     m_tracer->Polled(net::NowUs());
-  for (const auto &event : polled) {
+  for (auto &event : polled) {
     if (m_tracer)
       m_tracer->Net(event);
+    if (event.message && !proto::KeepFinite(*event.message)) {
+      ++m_notFinite;
+      continue;
+    }
     if (IsHost())
       OnHostEvent(event, out);
     else
@@ -3459,6 +3465,9 @@ bool Endpoint::PlacedTaken(const proto::NpcPlaced &placed) const {
 
 void Endpoint::SendNpcStates(proto::NpcStates states, bool partial) {
   states.timeUs = SessionStamp(states.timeUs); // when our game read them, else now
+  // One read at no place (a body whose physics broke): the first of the list
+  // would take the others' places with it (NpcCoder's origin).
+  std::erase_if(states.npcs, [](const proto::NpcEntry &entry) { return !proto::Finite(entry); });
   // Our own read of their pace (the recording keeps it: a replay sends it).
   m_npcVelocities.Fill(states);
   Record(states);
