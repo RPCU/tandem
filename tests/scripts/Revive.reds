@@ -63,10 +63,6 @@ public abstract class VmStubsRevive {
     TandemVmSetStr("vitals", s"\(life) \(flags)");
   }
 
-  public static func TandemReviveRules_Held(life: Int32, release: Bool) -> Bool {
-    return life != 0 && !release;
-  }
-
   // The other players in the session (VmSession.Join).
   public static func TandemNative_OtherPlayers() -> array<Uint32> {
     let out: array<Uint32>;
