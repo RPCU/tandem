@@ -48,8 +48,8 @@ s'affiche, déjà copié : collez-le à vos amis.
 Ceux qui rejoignent, une fois l'hôte dans son monde : copiez le code,
 **Coop** → **Rejoindre une partie** → **Rejoindre avec K7Q-2M9 (copié)**,
 puis choisissez votre V. Vous arrivez près de l'hôte. Pour arrêter : menu
-pause → **Coop** → **Quitter la session**, puis sauvegardez pour garder ce
-que votre V a gagné.
+pause → **Coop** → **Quitter la session**. Votre propre sauvegarde se
+charge, et votre V a ce qu'il a gagné.
 
 ## Ce qu'il faut
 
@@ -388,18 +388,31 @@ tout le monde et chaque invité revient dans son propre monde.
 
 Le monde et l'histoire sont la sauvegarde de l'hôte. En tant qu'invité :
 
-- **Vous ne pouvez pas sauvegarder pendant une session** (le jeu dit que la
-  sauvegarde est désactivée).
+- **Sauvegarder pendant une session ne sauvegarde que votre V**
+  (sauvegarde rapide, ou Sauvegarder du menu pause) : son niveau, ses
+  compétences, ses avantages, ses objets et son argent, jamais le monde de
+  l'hôte. Votre propre sauvegarde reste le monde que vous avez quitté en
+  rejoignant ; votre V y revient avec ce qu'il a gagné, à la fin de la
+  session ou au chargement suivant après un plantage. (Avec `host_world =
+off`, sauvegarder quitte la session un instant, sauvegarde votre propre
+  monde, puis la rejoint.)
 - **Votre V garde tout ce qu'il a gagné** : XP, niveau, réputation,
   progression des compétences, points d'avantage, argent, butin, composants
   d'artisanat, munitions, récompenses de quêtes (armes iconiques
   comprises), objets échangés avec les autres joueurs, succès.
+- **Les contrats et missions NCPD faits loin de l'hôte sont à vous.** Ceux
+  de votre propre monde s'y jouent (à quelque 200 m de l'hôte), et ils sont
+  marqués terminés dans votre partie à votre retour. Près de l'hôte, ce
+  sont les siens qui se jouent : un contrat que vous aviez commencé attend
+  que vous vous soyez éloignés.
 - **Votre propre histoire n'est pas touchée.** Pendant que vous jouez dans
   l'histoire de l'hôte, la vôtre attend, et votre journal montre celui de
   l'hôte ; en partant, votre journal et vos quêtes reviennent comme ils
   étaient. Les quêtes faites avec l'hôte sont notées dans votre sauvegarde,
   pour que leurs récompenses ne soient pas payées deux fois quand votre
   propre histoire y arrivera.
+- **Aider un ami dans une quête que vous avez déjà faite** vous rapporte
+  son XP et ses eddies une fois, pas ses objets.
 - **Vous rendez les objets de quête de l'hôte** (cartes d'accès, fragments
   et objets de quête) en partant, pour qu'ils ne débloquent pas vos propres
   quêtes dans le désordre.
@@ -407,10 +420,15 @@ Le monde et l'histoire sont la sauvegarde de l'hôte. En tant qu'invité :
   participiez est noté comme gagné (`vehicle_rewards = keep` dans
   `tandem.ini` le met aussi dans votre garage).
 
-En partant, tandem dit « De retour dans votre monde. Votre V garde tout ce
-qu'il a gagné dans la partie de NOM : sauvegardez pour le garder pour de
-bon », avec la touche de sauvegarde rapide du jeu en indication pendant 30
-secondes : **sauvegardez** pour le garder. Le Quitter du menu pause (vers
+Quand la session se termine, quelle qu'en soit la raison, votre propre
+sauvegarde se charge : vous revenez là où vous étiez en rejoignant.
+Quelques secondes plus tard votre V a ce qu'il a gagné, le jeu sauvegarde,
+et tandem dit « De retour dans votre monde. Votre V garde ce qu'il a gagné
+en coop : sauvegardé ». S'il dit plutôt « sauvegardez pour le garder pour
+de bon » (votre monde n'a pas pu être sauvegardé avant de rejoindre),
+sauvegardez vous-même. Pour y retourner : menu pause → Coop → **Rejoindre
+une partie** ; si votre propre connexion a lâché, votre place est gardée 3
+minutes. Le Quitter du menu pause (vers
 le menu principal, ou fermer le jeu) sauvegarde d'abord votre V ; quand
 aucune sauvegarde n'est possible (en combat, dans une scène), il demande
 s'il faut quitter sans sauvegarder.
@@ -475,7 +493,11 @@ Ce qui est partagé, en bref :
   quand tous les V sont à terre en même temps que le jeu de l'hôte affiche
   l'écran de mort.
 - **Les déplacements** : quand un joueur fait un voyage rapide, les autres
-  se voient proposer de le suivre ; vous pouvez monter dans la voiture d'un
+  se voient proposer de le suivre. **Rejoindre NOM** (son nom dans votre
+  téléphone, son repère sur la carte) vous mène à ses côtés, une fois toutes les
+  3 minutes, sauf si l'un de vous est en plein combat ou recherché ; dans un
+  lieu gardé, vous arrivez dehors, à votre point de voyage rapide le plus
+  proche ; vous pouvez monter dans la voiture d'un
   partenaire quand une place est libre. Vos partenaires peuvent conduire
   vos voitures (`lend` dans `tandem.ini`).
 - **Montrer** : la touche de marquage du scanner (le bouton du milieu de la
@@ -509,9 +531,8 @@ d'état.
 - **Voulu, propre à chaque joueur** : un conteneur vidé brille encore pour
   un partenaire qui ne l'a pas fouillé ; le stock des vendeurs ; la
   décoration des appartements.
-- **Les activités du monde ouvert** (crimes signalés par la NCPD, missions
-  de fixer de quartier) sont partagées quand vous jouez près de l'hôte ;
-  les activités et contrats de Dogtown (Phantom Liberty) ne le sont pas.
+- **Le contrat d'un invité ne se joue pas ensemble** : quand l'hôte
+  s'approche, il s'arrête et attend. Ceux de l'hôte se jouent ensemble.
 - **Les autres mods** : un objet, un véhicule ou un personnage d'un mod
   absent de l'autre jeu s'y affiche comme un équivalent du jeu de base, et
   vous êtes tous deux prévenus ; les mods qui ajoutent des quêtes doivent
@@ -727,7 +748,8 @@ n'est pas touché.
 tandem joue à côté des autres mods, et ne refuse jamais une session à
 cause d'eux. Il range les mods de chaque jeu selon ce qu'ils ajoutent
 (seulement à votre écran, de nouveaux objets, véhicules, personnages ou
-apparences, des changements de jeu) et vous dit ce qui diffère, par exemple
+apparences, des changements de jeu), vous dit en rejoignant s'ils diffèrent, et
+en donne la liste, par exemple
 « Judy a des mods que vous n'avez pas (3) : 2 avec de nouveaux objets
 (montrés comme des objets d'origine proches), 1 qui changent le jeu ». Seuls
 un numéro pour chaque mod et ce qu'il ajoute quittent votre PC ; son nom ne
@@ -738,7 +760,7 @@ menu pause, et seulement pour les mods qu'il n'a pas.
   risque.
 - Une arme, un vêtement, une voiture ou un personnage d'un mod absent de
   l'autre jeu s'y affiche comme un équivalent du jeu de base (ou pas du
-  tout), et vous êtes tous deux prévenus. Un objet d'un tel mod ne peut
+  tout), et qui le voit ainsi est prévenu. Un objet d'un tel mod ne peut
   être ni échangé, ni lâché, ni donné à un joueur qui ne l'a pas : il reste
   chez vous.
 - Les mods qui changent le jeu (statistiques des armes, santé des ennemis,

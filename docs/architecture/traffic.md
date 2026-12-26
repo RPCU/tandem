@@ -172,6 +172,15 @@ copy cannot fly`): inherited it goes for everyone, else back to its
   free (`TandemDriveOn`: an impulse, then `AIVehicleJoinTrafficCommand`,
   research §13.70). A parked car or a wreck stays where it stands. Its driver
   wakes up in its seat (Npcs.reds keeps a rider seated on `Take`).
+  **A standing one waits for the way ahead** (`JoinLane`, `traffic::JoinsNow`):
+  the engine puts a joining car on its lane some way ahead of where it stood
+  (162 taken standing, 2026-12-24 to 26: 4.0 m in the middle, 17 at most),
+  whoever stands there. One put 6.9 m on stood 14 s in the car before it, on
+  the taker's game (`pair-traffic-drivers` 17:33, 16777289 in 16777284; the only
+  such pair of the 252 takes in the kept logs), and the other game, which gives no
+  body within 2.5 m of another, had none of it. So it joins once no car we
+  know and no V stands within `kJoinReach` (16 m) ahead in its lane, asked twice a
+  second; a wreck, an abandoned or a taken one never does. Not run in game.
 - **Coming into sight** (not yet run in game). A link that forms sends
   the newly linked game every vehicle of the owner's at once, and a car
   newly shared near a V comes as its owner announces it: a proxy whose
@@ -468,7 +477,8 @@ entered`, and still seated when it can be; a street car's rider out of sight
   nothing answers: a seated proxy is looked at every 0.5 s, and one out of
   its seat of the body its car has here for a second (the mount undone or
   never taken, the copy's body replaced) is seated again through the same
-  gates, five times in a row at most (`npcs::SeatLost`, `Npcs.reds`
+  gates, a street rider out of sight from the first look (`HideSlipped`), five
+  times in a row at most (`npcs::SeatLost`, `Npcs.reds`
   `CheckSeated`: "was out of its seat … seated again"). Two riders seated in
   a street car's copy were out of its seats 4 s on with nothing said, the
   copy empty while its owner's car had both (proof-seated, 2026-12-05).

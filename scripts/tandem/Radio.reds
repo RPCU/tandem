@@ -4,7 +4,11 @@
 // NPC, with no pocket radio; a car copy's radio is kept off). In a car the
 // driver owns the radio: the driver's game sends it (VehicleRadio) when it
 // changes and when a passenger gets in; a passenger's game sets its copy of
-// the car to it and keeps its own pocket radio quiet until it gets out.
+// the car to it and keeps its own pocket radio quiet until it gets out. A
+// passenger's pick on the radio wheel is the car's: its game says it with the
+// same message, and the driver's sets the car's radio to it (TakePicks), which
+// every passenger then hears as any change of the driver's. Whoever sits at the
+// wheel owns the radio, whosever car it is (a lent one too).
 //
 // Vanilla (final.reds, 2.50): the car's radio is VehicleObject's
 // IsRadioReceiverActive / GetCurrentRadioIndex (an ERadioStationList index) /
@@ -34,6 +38,10 @@ public class TandemRadio {
   private let m_sentPoint: Bool;
   private let m_pointLooks: Int32;
   private let m_riders: Int32;
+  // Driver: our passengers, and each one's radio (RemoteRadioChanges) as last
+  // looked at: what it said before it got in is no pick for our car.
+  private let m_pickers: array<Uint32>;
+  private let m_pickSeen: array<Int32>;
   // Passenger: the car copy we ride in, its driver, the driver's radio as of
   // RemoteRadioChanges m_applied, retries left, the song asked for.
   private let m_rideCar: EntityID;
@@ -45,6 +53,9 @@ public class TandemRadio {
   // said (QuickSlotsManager.SendRadioEvent, as a passenger may): the car
   // playing another station is its own choice, kept.
   private let m_ownPick: Bool;
+  // When it last picked, until the driver is told what the car plays by then
+  // (0: nothing to tell).
+  private let m_pickAt: Float;
   private let m_requestedTrack: CName;
   private let m_requestedAt: Float;
   // The driver's song whose point ours was set to (or given up on), and
@@ -84,21 +95,103 @@ public class TandemRadio {
     }
     let car: wref<VehicleObject>;
     let inCar = VehicleComponent.GetVehicle(this.m_game, player, car) && IsDefined(car);
-    let owner = inCar ? system.CarOwnerOf(car.GetEntityID()) : 0u;
-    // Our own car, at the wheel: its radio is ours to send.
-    if inCar && owner == 0u && VehicleComponent.IsDriver(this.m_game, player) {
-      this.Drive(car, now, system.Riders());
+    if inCar {
+      this.Aboard(car, now, picked, system);
     } else {
-      this.m_sent = false;
-      this.m_riders = 0;
+      this.OffWheel();
+      this.EndRide();
     }
-    // Another player's car (our copy of it): theirs to play.
-    if inCar && owner != 0u {
-      this.Ride(car, owner, now, picked);
-    } else if EntityID.IsDefined(this.m_rideCar) {
+    this.SilenceCopies(system.CarCopies(), inCar ? car.GetEntityID() : EntityID.FromHash(0ul));
+  }
+
+  // At the wheel: the car's radio is ours to send. Another player there:
+  // theirs to play.
+  private func Aboard(car: wref<VehicleObject>, now: Float, picked: Bool, system: ref<TandemSystem>) -> Void {
+    if VehicleComponent.IsDriver(this.m_game, GetPlayer(this.m_game)) {
+      this.EndRide();
+      this.AtWheel(car, now, system);
+      return;
+    }
+    this.OffWheel();
+    let driver = this.DriverOf(car, system);
+    if driver != 0u {
+      this.Ride(car, driver, now, picked);
+    } else {
+      this.EndRide();
+    }
+  }
+
+  private func EndRide() -> Void {
+    if EntityID.IsDefined(this.m_rideCar) {
       this.Unride();
     }
-    this.SilenceCopies(system.CarCopies());
+  }
+
+  private func AtWheel(car: wref<VehicleObject>, now: Float, system: ref<TandemSystem>) -> Void {
+    let riders = TandemRadio.RidersOf(system, car.GetEntityID());
+    this.TakePicks(car, riders);
+    this.Drive(car, now, ArraySize(riders));
+  }
+
+  private func OffWheel() -> Void {
+    this.m_sent = false;
+    this.m_riders = 0;
+    ArrayClear(this.m_pickers);
+    ArrayClear(this.m_pickSeen);
+  }
+
+  // The remote player whose radio a car we sit in plays: who is at its wheel,
+  // else (nobody there) the one whose car it is here; 0: ours or no player's.
+  private func DriverOf(car: ref<VehicleObject>, system: ref<TandemSystem>) -> Uint32 {
+    let wheel = VehicleComponent.GetDriverMounted(this.m_game, car.GetEntityID());
+    let driver = IsDefined(wheel) ? system.PlayerOfPuppet(wheel.GetEntityID()) : 0u;
+    return driver != 0u ? driver : system.CarOwnerOf(car.GetEntityID());
+  }
+
+  // The remote players who sit in the car we drive: their seat names its owner.
+  public static func RidersOf(system: ref<TandemSystem>, car: EntityID) -> array<Uint32> {
+    let owner = system.CopyOwnerOf(car);
+    if owner == 0u {
+      owner = system.You();
+    }
+    let riders: array<Uint32>;
+    let players = system.PuppetPlayers();
+    for player in players {
+      if TDBID.IsValid(TandemNative.RemoteSeatVehicle(player)) && TandemNative.RemoteSeatOwner(player) == owner {
+        ArrayPush(riders, player);
+      }
+    }
+    return riders;
+  }
+
+  // A passenger's pick since the last look: the car's radio set to it. The
+  // last of several stands.
+  private func TakePicks(car: wref<VehicleObject>, riders: array<Uint32>) -> Void {
+    let seen: array<Int32>;
+    for rider in riders {
+      let changes = TandemNative.RemoteRadioChanges(rider);
+      let known = ArrayFindFirst(this.m_pickers, rider);
+      if known >= 0 && this.m_pickSeen[known] != changes {
+        this.TakePick(car, rider);
+      }
+      ArrayPush(seen, changes);
+    }
+    this.m_pickers = riders;
+    this.m_pickSeen = seen;
+  }
+
+  private func TakePick(car: wref<VehicleObject>, rider: Uint32) -> Void {
+    let on = TandemNative.RemoteRadioOn(rider);
+    let station = on ? TandemNative.RemoteRadioStation(rider) : -1;
+    if on && !TandemRadio.IsVanilla(station) {
+      return;
+    }
+    let isOn = car.IsRadioReceiverActive();
+    if Equals(on, isOn) && (!on || Cast<Int32>(car.GetCurrentRadioIndex()) == station) {
+      return;
+    }
+    this.SetRadio(car, on, station, false);
+    TandemNative.Log(s"radio: our car's radio set to our passenger's pick (player \(rider)): \(TandemRadio.Describe(on, station))");
   }
 
   // ---- the driver ----
@@ -203,6 +296,16 @@ public class TandemRadio {
     let matches = wantOn ? (isOn && isStation == wantStation) : !isOn;
     if picked {
       this.m_ownPick = true;
+      this.m_pickAt = now;
+    }
+    // The pick told to the driver once the car plays it (the wheel's event has
+    // run); a change of the driver's waits for that.
+    if this.m_pickAt > 0.0 {
+      if now - this.m_pickAt < 0.5 {
+        return;
+      }
+      this.m_pickAt = 0.0;
+      this.SayPick(isOn, isStation, matches);
     }
     if changes != this.m_applied {
       this.m_applied = changes;
@@ -248,6 +351,16 @@ public class TandemRadio {
       this.FollowSong(car, driver, wantStation, now);
       this.FollowPoint(car, driver);
     }
+  }
+
+  // Our V's pick as the car plays it here, to the driver's game: ours alone
+  // when it is the driver's already, or a station of a mod (theirs may lack it).
+  private func SayPick(on: Bool, station: Int32, matches: Bool) -> Void {
+    if matches || on && !TandemRadio.IsVanilla(station) {
+      return;
+    }
+    TandemNative.SendVehicleRadio(on, station, n"None", false, -1);
+    TandemNative.Log(s"radio: our pick told to the driver (player \(this.m_rideDriver)): \(TandemRadio.Describe(on, station))");
   }
 
   // The driver's song on our copy of the station, when ours plays another.
@@ -347,6 +460,8 @@ public class TandemRadio {
     this.m_rideCar = none;
     this.m_rideDriver = 0u;
     this.m_applied = -1;
+    this.m_ownPick = false;
+    this.m_pickAt = 0.0;
     this.BlockPocket(false);
   }
 
@@ -388,11 +503,12 @@ public class TandemRadio {
   // ---- the others' cars ----
 
   // A car copy nobody of ours rides in stays silent: the driver's radio is
-  // for those aboard.
-  private func SilenceCopies(copies: array<EntityID>) -> Void {
+  // for those aboard. `ours`: the one our V sits in, at its wheel too (a
+  // partner's lent to us).
+  private func SilenceCopies(copies: array<EntityID>, ours: EntityID) -> Void {
     let entities = GameInstance.GetDynamicEntitySystem();
     for id in copies {
-      if id != this.m_rideCar {
+      if id != ours {
         let car = entities.GetEntity(id) as VehicleObject;
         if IsDefined(car) && car.IsRadioReceiverActive() {
           car.ToggleRadioReceiver(false);

@@ -45,7 +45,7 @@ paste it to your friends.
 The ones who join, once the host is in the world: copy the code, **Co-op**
 → **Join a game** → **Join with K7Q-2M9 (copied)**, then pick your V. You
 arrive beside the host. To stop: pause menu → **Co-op** → **Leave
-session**, then save to keep what your V earned.
+session**. Your own save loads, and your V has what it earned.
 
 ## What you need
 
@@ -356,20 +356,31 @@ The world and the story are the host's save. As a guest:
 - **Your V keeps everything it earned**: XP, level, street cred, skill
   progress, perk points, money, loot, crafting parts, ammo, quest rewards
   (iconics included), items traded with other players, achievements.
+- **Gigs and NCPD work done away from the host are your own.** Your own
+  world's are played there (some 200 m from the host), and they are
+  marked done in your game when you are home. Near the host, the host's
+  are played: one you had begun waits until you are far apart again.
 - **Your own story is untouched.** While you play in the host's story,
   yours waits, and your journal shows the host's; on leaving, your journal
   and quests are back as they were. Quests done with the host are noted in
   your save, so their rewards are not paid twice when your own story gets
   there.
+- **Helping a friend with a quest you have done** pays you its XP and
+  eddies once, not its items.
 - **You give back the host's quest items** (keycards, quest shards and
   props) when you leave, so they cannot unlock your own quests out of
   order.
 - **A vehicle** a host's quest gives while you took part is noted as earned
   (`vehicle_rewards = keep` in `tandem.ini` also puts it in your garage).
 
-On leaving, tandem says "Back in your own world. Your V keeps all it earned
-in NAME's game: save to keep it for good", with the game's quick save key
-as a hint for 30 seconds: **save** to keep it. The pause menu's Exit (to
+When the session ends, however it ends, your own save loads: you are back
+where you stood when you joined. A few seconds later your V has what it
+earned, the game saves, and tandem says "Back in your own world. Your V
+keeps what it earned in co-op: saved". When it says "save to keep it for
+good" instead (your own world could not be saved before the join), save
+your game yourself. To go back: pause menu → Co-op → **Join a game**; when
+your own connection dropped, your place is kept for 3 minutes. The pause menu's
+Exit (to
 the main menu, or Close game) saves your V first; when no save can be made
 (in combat, in a scene), it asks whether to exit without saving.
 
@@ -424,7 +435,10 @@ What is shared, in short:
   out at once. Only when every V is down at
   once does the host's game show the death screen.
 - **Travel**: when one player fast travels, the others are offered to
-  join; you can ride in a partner's car when a seat is free ("Ride with
+  join. **Join NAME** (their row in your phone, their marker on the map)
+  brings you to them, once every 3 minutes, not while either of you is in a
+  fight or wanted; when they are in a guarded place, you arrive at your
+  nearest fast travel point outside; you can ride in a partner's car when a seat is free ("Ride with
   NAME"). Partners may drive your cars (`lend` in `tandem.ini`).
 - **Pointing**: the scanner's tag key (the middle mouse button by default),
   pressed outside the scanner, marks what you look at for your partners;
@@ -452,9 +466,8 @@ Honest and short; what tandem does about each is on the status panel.
   (the station is the driver's); ads on screens.
 - **By design, each player's own**: an emptied container still glows for a
   partner who has not looted it; vendors' stock; apartment decorations.
-- **Open-world activities** (NCPD scanner crimes, hustles) are shared while
-  you play near the host; Phantom Liberty's Dogtown activities and gigs are
-  not.
+- **A guest's own gig is not played together**: as the host comes near, it
+  stops and waits. The host's gigs are.
 - **Other mods**: an item, vehicle or character from a mod the other game
   lacks shows there as a similar vanilla one, and both of you are told;
   mods that add quests need to be the same on every game.
@@ -722,8 +735,8 @@ unaffected.
 
 tandem plays alongside other mods, and never refuses a session for them.
 It sorts the mods of each game by what they add (only on your screen, new
-items, vehicles, characters or looks, gameplay changes) and tells you what
-differs, for example _Judy has mods you don't (3): 2 with new items (shown
+items, vehicles, characters or looks, gameplay changes), tells you at the join
+when they differ, and lists it, for example _Judy has mods you don't (3): 2 with new items (shown
 as similar vanilla ones), 1 changing gameplay_. Only a number for each mod
 and what it adds leave your PC; its name goes only to a partner who opens
 **Co-op → More options → Partners' mods** in the pause menu, and only for the mods they
@@ -732,7 +745,7 @@ do not have.
 - Mods that only change looks, sound or the interface are harmless.
 - A weapon, piece of clothing, car or character from a mod the other
   game lacks shows there as a similar vanilla one (or not at all), and
-  both of you are told. An item from such a mod cannot be traded, dropped
+  the player who sees it is told. An item from such a mod cannot be traded, dropped
   for or given to a player who lacks it: it stays with you.
 - Mods that change gameplay (weapon stats, enemy health, AI, quickhacks,
   time) should be the same on every game, or each player sees a slightly

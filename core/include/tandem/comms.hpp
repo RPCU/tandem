@@ -338,6 +338,16 @@ enum class Tip : std::uint8_t { Keep = 0, Show = 1, Hide = 2, Seen = 3 };
 // `since`: when it showed, or when the calm began.
 Tip TipStep(bool owed, bool shown, bool calm, bool pressed, float now, float since);
 
+// ---- A passenger's waypoint offered to the driver (Follow.reds) ----
+
+// "Follow NAME's waypoint", on the phone's key for kFollowFor s. `taken`: the
+// key, pressed; `stands`: the waypoint is there and its player aboard; `busy`:
+// a call or another offer has the key; `since`: when it was offered. A press
+// on one that no longer stands is no answer to anything.
+inline constexpr float kFollowFor = 15.f;
+enum class Follow : std::uint8_t { Keep = 0, Over = 1, Track = 2 };
+Follow FollowStep(bool taken, bool stands, bool busy, float now, float since);
+
 // A waypoint worth sending again: another kind, or moved more than 1 m.
 bool Moved(const proto::Waypoint &a, const proto::Waypoint &b);
 // ---- The phone's call to a partner, a link's change (Comms.reds acts on

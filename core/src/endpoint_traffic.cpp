@@ -811,7 +811,8 @@ bool Endpoint::OnGuestTraffic(net::PeerId peer, proto::PlayerId player,
           [&](const proto::TrafficSpawn &spawn) {
             // A new one of its own range only; one we have is not said twice.
             if (m_traffic.contains(spawn.id) || proto::TrafficOwner(spawn.id) != player ||
-                !Finite(spawn.position) || !Finite(spawn.orientation))
+                regions::TrafficFull(m_traffic, player) || !Finite(spawn.position) ||
+                !Finite(spawn.orientation))
               return true;
             m_traffic[spawn.id] = spawn;
             m_idFloors[player].NoteTraffic(spawn.id);

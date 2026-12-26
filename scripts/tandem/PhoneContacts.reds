@@ -281,7 +281,7 @@ public class TandemPhoneContacts {
       let trade = this.m_system.Trade();
       done = IsDefined(trade) && trade.AskFromPhone(player);
     } else if action == 3 {
-      done = TandemTravel.RegroupTo(this.m_game, player);
+      done = TandemTravel.ChooseJoin(this.m_game, player);
     } else {
       done = this.DoMore(player, action, name);
     }
