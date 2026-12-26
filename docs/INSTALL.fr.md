@@ -388,8 +388,13 @@ tout le monde et chaque invité revient dans son propre monde.
 
 Le monde et l'histoire sont la sauvegarde de l'hôte. En tant qu'invité :
 
-- **Vous ne pouvez pas sauvegarder pendant une session** (le jeu dit que la
-  sauvegarde est désactivée).
+- **Sauvegarder pendant une session ne sauvegarde que votre V** (sauvegarde
+  rapide ou celle du menu pause) : son niveau, ses compétences, ses
+  avantages, ses objets et son argent, jamais le monde de l'hôte. Votre
+  sauvegarde reste le monde que vous avez quitté en rejoignant ; votre V y
+  revient avec ce qu'il a gagné, au retour chez vous ou, après un plantage, à
+  votre prochain chargement. (Avec `host_world = off`, sauvegarder quitte la
+  session un instant, sauvegarde votre monde, puis la rejoint.)
 - **Votre V garde tout ce qu'il a gagné** : XP, niveau, réputation,
   progression des compétences, points d'avantage, argent, butin, composants
   d'artisanat, munitions, récompenses de quêtes (armes iconiques
@@ -407,10 +412,14 @@ Le monde et l'histoire sont la sauvegarde de l'hôte. En tant qu'invité :
   participiez est noté comme gagné (`vehicle_rewards = keep` dans
   `tandem.ini` le met aussi dans votre garage).
 
-En partant, tandem dit « De retour dans votre monde. Votre V garde tout ce
-qu'il a gagné dans la partie de NOM : sauvegardez pour le garder pour de
-bon », avec la touche de sauvegarde rapide du jeu en indication pendant 30
-secondes : **sauvegardez** pour le garder. Le Quitter du menu pause (vers
+En partant, ou quand la connexion avec l'hôte est perdue, votre propre
+sauvegarde se charge (un écran de chargement, 20 à 30 secondes environ), votre
+V reçoit ce qu'il a gagné et le jeu le sauvegarde : « De retour dans votre
+monde. Votre V garde ce qu'il a gagné en coop : sauvegardé ». Pour y
+retourner : menu pause → Coop → **Rejoindre une partie** ; si votre
+propre connexion a lâché, votre place est gardée 3 minutes. (Avec `host_world = off`, rien n'est
+sauvegardé pour vous : tandem vous demande de le faire, avec la touche de
+sauvegarde rapide du jeu en indication pendant 30 secondes.) Le Quitter du menu pause (vers
 le menu principal, ou fermer le jeu) sauvegarde d'abord votre V ; quand
 aucune sauvegarde n'est possible (en combat, dans une scène), il demande
 s'il faut quitter sans sauvegarder.

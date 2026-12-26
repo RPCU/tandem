@@ -550,11 +550,12 @@ record write` time each side.
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
   `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last
-  session's gains), `HostWorld-Home`; when something is lesser,
+  session's gains), `HostWorld-HomeFrom` with the way back to that host
+  (`SayHome`; `HostWorld-Home` for one with no name); when something is lesser,
   `HostWorld-Held` (once a game run), `HostWorld-Waiting`,
   `HostWorld-SaveNow`, `HostWorld-HomePart` (steps not made) or
   `HostWorld-HomeBooster` (the capacity booster's slot among them: no boost
-  given) in place of `HostWorld-Home`, and the status panel's `v record held`, `v record
+  given) in place of it, and the status panel's `v record held`, `v record
 failed`. No menu, no question.
 - **The host's save holds nothing of a guest.** A guest's save holds two
   numbers of ours more (the stamps), beside the ledger.

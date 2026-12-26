@@ -367,9 +367,13 @@ The world and the story are the host's save. As a guest:
 - **A vehicle** a host's quest gives while you took part is noted as earned
   (`vehicle_rewards = keep` in `tandem.ini` also puts it in your garage).
 
-On leaving, tandem says "Back in your own world. Your V keeps all it earned
-in NAME's game: save to keep it for good", with the game's quick save key
-as a hint for 30 seconds: **save** to keep it. The pause menu's Exit (to
+On leaving, or when the connection to the host is lost, your own save loads
+(a loading screen, about 20 to 30 seconds), your V gets what it earned, and the
+game saves it: "Back in your own world. Your V keeps what it earned in co-op:
+saved". To go back: pause menu → Co-op → **Join a game**; when your
+own connection dropped, your place is kept for 3 minutes. (With `host_world = off` nothing
+is saved for you: tandem asks you to save, with the game's quick save key as a
+hint for 30 seconds.) The pause menu's Exit (to
 the main menu, or Close game) saves your V first; when no save can be made
 (in combat, in a scene), it asks whether to exit without saving.
 
