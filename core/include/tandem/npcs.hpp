@@ -593,9 +593,15 @@ bool FollowsSeat(bool ready, bool dead, bool down, bool seen);
 inline constexpr float kBodySettle = 1.0f;
 inline constexpr float kBodyRetry = 0.25f;
 float BodySettle(float bodyAt, float now); // when to look again, -1: settled
-// One seat a second, game-wide (kSeatEvery), and none into a street car's
+// One seat at a time, game-wide (kSeatEvery), and none into a street car's
 // body that came less than kFreshCar ago: when to look again, -1: seat it.
-inline constexpr float kSeatEvery = 1.0f;
+// One a second let a queue grow without end where our V rides through
+// traffic: 188 riders came in 134 s, 67 never sat, 90 % of the others within
+// 10.8 s, and 29 % of the moving cars within 25 m had nobody inside; four a
+// second keep up (that log's arrivals reckoned: 1 never, 90 % within 1.6 s,
+// 2026-12-26). The rate was one a second for a crash that took three seated in one
+// tick, since answered by the slide guard (engine/npcs.md §13.154).
+inline constexpr float kSeatEvery = 0.25f;
 inline constexpr float kFreshCar = 2.0f;
 inline constexpr float kSeatRetry = 0.5f;
 float SeatGate(bool streetCar, float shownFor, float gateAt, float now);

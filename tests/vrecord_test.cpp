@@ -55,6 +55,16 @@ TEST_CASE("v record: it is given only to the V it was taken from") {
   CHECK(Matches(other, base));
 }
 
+TEST_CASE("v record: a read with no item is no V's, never written as one") {
+  CHECK(ReadsAsV(Base()));
+  CHECK_FALSE(ReadsAsV({}));
+  auto stripped = Base();
+  stripped.items.clear();
+  CHECK_FALSE(ReadsAsV(stripped));
+  // What it would have cost at home.
+  CHECK(Restore(stripped, Base()).items.size() == Base().items.size());
+}
+
 TEST_CASE("v record: a held record says what differs") {
   const auto base = Base();
   CHECK(Mismatch(base, base).empty());
@@ -993,6 +1003,46 @@ TEST_CASE("v record: the save says whose it is, and that it took it") {
   CHECK(Pick(shelf, base, {}) == 1u);
   CHECK(Pick(shelf, base, {.owed = 1000}) == 0u);
   CHECK(Pick(shelf, drifted, {.owed = 1000}) == 0u);
+}
+
+TEST_CASE("v record: a join of the co-op menu comes home to its save whatever its V reads") {
+  // The save the menu loaded has no stamp (it was on disk before the
+  // session was chosen). Its V read for the session half a second after the
+  // load, without what the game or a mod gives it in its first seconds: no
+  // later read was ever that baseline, and the gains waited for good.
+  const auto base = Base();
+  Record record{.session = 1000, .baseline = base, .now = base};
+  record.now.money += 500;
+  record.save = {.seconds = 88520.906, .playthrough = "6af7457fbbc2a37b"};
+  auto settled = base;
+  settled.items[{0x30Dull, 0}] = 1;
+  const SaveSeen same{.seconds = 88520.906, .playthrough = "6af7457fbbc2a37b"};
+  CHECK(Judge(record, settled, {}) == Verdict::Held);
+  CHECK(Judge(record, settled, {}, same) == Verdict::Give);
+  // (The trip home's load does not always know the playthrough.)
+  CHECK(Judge(record, settled, {}, {.seconds = 88520.906}) == Verdict::Give);
+  // Another save of that playthrough, another playthrough, a world whose
+  // save nobody told: as before.
+  CHECK(Judge(record, settled, {}, {.seconds = 88530., .playthrough = same.playthrough}) ==
+        Verdict::Held);
+  CHECK(Judge(record, settled, {}, {.seconds = 88520.906, .playthrough = "0123"}) == Verdict::Held);
+  CHECK(Judge(record, settled, {}, {}) == Verdict::Held);
+  CHECK_FALSE(SameSave({}, {}));
+  // Taken by the save already, or another patch's: never given by it.
+  CHECK(Judge(record, settled, {.took = 1000}, same) == Verdict::Done);
+  auto old = record;
+  old.game = "2.99";
+  CHECK(Judge(old, settled, {}, same) == Verdict::Held);
+  CHECK(Pick({{"vrecord-1000.txt", record}}, settled, {}, same) == 0u);
+
+  // In its file, after the end: 0.4.0 passes over it.
+  const auto text = Write(record);
+  CHECK(text.find("\nend\nmore\nsave 88520.906 6af7457fbbc2a37b\nmore-end\n") != std::string::npos);
+  CHECK(Read(text) == record);
+  record.save.playthrough.clear();
+  CHECK(Read(Write(record)) == record);
+  CHECK_FALSE(Read("tandem-vrecord 4\nsession 1\napplied 0\nledger more\nend\nmore\n"
+                   "save soon\nmore-end\n"));
 }
 
 TEST_CASE("v record: a session begun on gains no save holds goes on with their record") {

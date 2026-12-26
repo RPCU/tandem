@@ -31,6 +31,7 @@
 #include "tandem/play.hpp"
 #include "tandem/recorder.hpp"
 #include "tandem/report.hpp"
+#include "tandem/session_rules.hpp"
 #include "tandem/silent.hpp"
 #include "tandem/trace.hpp"
 #include "tandem/traffic.hpp"
@@ -339,9 +340,9 @@ struct NetThread::Impl {
         codeTries = 0;
       }
       if (!config.joinCode.empty() && !rejoin.Known() && codeTries >= 3) {
-        log::Warn("not joining again: code {} led to no session",
-                  net::DisplayJoinCode(config.joinCode));
-        Publish(SessionStatus::State::Failed, "the join code led to no session");
+        log::Warn("not joining again: code {} led to no session: {}",
+                  net::DisplayJoinCode(config.joinCode), ended);
+        Publish(SessionStatus::State::Failed, std::string(sessionrules::GivenUpByCode(ended)));
         return;
       }
       Publish(SessionStatus::State::Retrying, ended);

@@ -358,7 +358,8 @@ struct TandemWorldOverlay : Red::IScriptable {
          .session = session,
          .loadedForJoin = loadedForJoin,
          .pending = Pending(),
-         .matches = vrecord::Pick(story.VShelf(), story.VLoaded(), story.VStamps()).has_value(),
+         .matches = vrecord::Pick(story.VShelf(), story.VLoaded(), story.VStamps(), story.VSave())
+                        .has_value(),
          .playing = playing,
          .blocked = blocked,
          .saved = static_cast<std::int8_t>(std::clamp(saved, -1, 1)),
@@ -367,7 +368,8 @@ struct TandemWorldOverlay : Red::IScriptable {
       story.HostWorldUsed() = true;
     // The loaded V's own record in hand for the giving (Give reads it).
     if (action == progress::HomeAction::Give) {
-      if (const auto pick = vrecord::Pick(story.VShelf(), story.VLoaded(), story.VStamps())) {
+      if (const auto pick =
+              vrecord::Pick(story.VShelf(), story.VLoaded(), story.VStamps(), story.VSave())) {
         const auto &shelved = story.VShelf()[*pick];
         story.VHand() = {.record = shelved.record, .file = shelved.file};
         story.VLockersCarried() = shelved.record.lockers;
@@ -524,6 +526,8 @@ struct TandemWorldOverlay : Red::IScriptable {
     auto &hand = story.VHand();
     auto stamp = story.VJoinStamp();
     story.VJoinStamp() = 0;
+    // (No join's save to carry the stamp: the one this world was loaded from.)
+    const auto save = stamp == 0 ? story.VSave() : vrecord::SaveSeen{};
     if (stamp == 0)
       stamp = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
                                              std::chrono::system_clock::now().time_since_epoch())
@@ -540,6 +544,7 @@ struct TandemWorldOverlay : Red::IScriptable {
       hand.record.lockers.clear();
       // (But the trades of our V a host may still say again: trade::Keeper.)
       hand.record.trades = story.VTradesCarried();
+      hand.record.save = save;
       log::Info("home: this session's record is {} ({} earlier one(s) wait for their V)", hand.file,
                 vrecord::Waiting(story.VShelf(), hand.file));
     }
@@ -706,7 +711,8 @@ struct TandemWorldOverlay : Red::IScriptable {
   }
   static bool RecordMatches() {
     auto &story = Story::Get();
-    return vrecord::Pick(story.VShelf(), story.VLoaded(), story.VStamps()).has_value();
+    return vrecord::Pick(story.VShelf(), story.VLoaded(), story.VStamps(), story.VSave())
+        .has_value();
   }
   // The held notice, once a game run for each newest record held.
   static bool HeldNews() {
@@ -975,6 +981,10 @@ std::uint64_t PostVRecord() {
   const auto &dir = Runtime::Get().config.vrecordDir;
   if (dir.empty()) {
     Failed(story.VRecordFile(), "no folder for it (tandem.ini's is not known)");
+    return 0;
+  }
+  if (!vrecord::ReadsAsV(story.VRecord().now)) {
+    Failed(story.VRecordFile(), "our V read with no item at all");
     return 0;
   }
   std::string text;

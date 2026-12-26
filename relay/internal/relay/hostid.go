@@ -72,10 +72,8 @@ func (s *Server) hostStateOf(b *hostBinding, now time.Time) byte {
 		if sess == nil {
 			return HostOffline
 		}
-		sess.mu.RLock()
-		full := len(sess.guests) >= s.cfg.MaxGuests
-		sess.mu.RUnlock()
-		if full {
+		// (A guest that is gone makes room: registerGuest.)
+		if len(sess.guests) >= s.cfg.MaxGuests && s.silentFor(s.longestSilent(sess), now) < goneAfter {
 			return HostOnline
 		}
 	}

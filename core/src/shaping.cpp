@@ -104,10 +104,12 @@ struct Shaper::Impl {
   std::atomic<std::uint64_t> passed{}, lost{}, reordered{};
   std::atomic<std::uint64_t> bytesUp{}, bytesDown{};
   std::atomic<bool> outage{}, backOutage{};
+  const std::uint32_t largest;     // LinkShape::largest
   const std::atomic<bool> noCut{}; // the way there is cut only by `outage`
   std::jthread thread;
 
-  Impl(LinkShape shape, std::uint64_t seed) : up(shape, seed), down(shape, seed * 7919 + 1) {}
+  Impl(LinkShape shape, std::uint64_t seed)
+      : up(shape, seed), down(shape, seed * 7919 + 1), largest(shape.largest) {}
 
   ~Impl() {
     thread = {}; // stop and join first: it uses everything below
@@ -142,7 +144,7 @@ struct Shaper::Impl {
       if (!destination(sender, from, to))
         continue;
       bytes += static_cast<std::uint64_t>(size);
-      if (outage.load() || cut.load())
+      if (outage.load() || cut.load() || (largest && static_cast<std::uint32_t>(size) > largest))
         continue;
       if (const auto at = model.Release(now))
         queue.push({*at, order++, from, to,

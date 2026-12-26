@@ -30,7 +30,11 @@ struct LinkShape {
   // is a moment of the link's, not a number of tries: over a line quiet for
   // LinkModel::kBurstOverUs it is past.
   float burst{};
-  bool Active() const { return latencyMs || jitterMs || loss > 0.f || reorder > 0.f; }
+  // A datagram of more UDP payload than this never arrives (0: any does): a
+  // path whose MTU is below the sender's, its "too big" word lost on the way
+  // (a VPN, a mobile line). The same bytes sent again are lost again.
+  std::uint32_t largest{};
+  bool Active() const { return latencyMs || jitterMs || loss > 0.f || reorder > 0.f || largest; }
 };
 
 class LinkModel {

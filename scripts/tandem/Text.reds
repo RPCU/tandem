@@ -542,7 +542,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-pose-data-unread", "a player's pose read from the game's data");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "a third-person animation of a player's scene pose");
     this.Text("Tandem-Degraded-Id-seat-move", "another player getting into a vehicle seat");
-    this.Text("Tandem-Degraded-Id-seat-stuck", "another player stuck in or out of a vehicle seat");
+    this.Text("Tandem-Degraded-Id-seat-stuck", "another player's body stuck, in or out of a seat or after a hit");
     this.Text("Tandem-Degraded-Id-game-key", "this game's key file (it cannot be read or kept: after a crash, this game comes back as a new player)");
     this.Text("Tandem-Degraded-Id-v-lipsync", "a player's mouth moving with their lines");
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "a scene's camera was missing: your own view stays");
@@ -662,7 +662,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelaySilent", "no answer from the server that finds games: check your connection");
     this.Text("Tandem-Reason-RelayToken", "the relay refused our host token");
     this.Text("Tandem-Reason-RelayNoSession", "the host left");
-    this.Text("Tandem-Reason-RelayBusy", "the server that finds games is full: try again later");
+    this.Text("Tandem-Reason-RelayBusy", "the server that finds games is full: try again in a minute");
     this.Text("Tandem-Reason-RelayTaken", "another host holds this session on the relay");
     this.Text("Tandem-Reason-RelayNoCode", "no game has this code: ask your friend for their current one");
     this.Text("Tandem-Reason-RelayThrottled", "too many join attempts: try again in a minute");
@@ -673,7 +673,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayLoop", "the relay's servers disagree (sent on twice)");
     this.Text("Tandem-Reason-RelayIpv6", "the relay sent us to an address we cannot reach (IPv6)");
     this.Text("Tandem-Reason-RelayDraining", "the relay is restarting: try again in a moment");
-    this.Text("Tandem-Reason-RelaySourceBusy", "too many sessions are hosted from your internet connection: end one, then host again");
+    this.Text("Tandem-Reason-RelaySourceBusy", "too many sessions are hosted from your internet connection: end one, or try again in a minute");
     this.Text("Tandem-Player-Unnamed", "Player {1}");
 
     // Names (the co-op menu's prompt; the host's (2), (3)).
@@ -1410,7 +1410,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-pose-data-unread", "la pose d'un joueur lue dans les données du jeu");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "l'animation à la troisième personne d'une pose de scène d'un joueur");
     this.Text("Tandem-Degraded-Id-seat-move", "un autre joueur qui monte sur un siège de véhicule");
-    this.Text("Tandem-Degraded-Id-seat-stuck", "un autre joueur bloqué dans un siège de véhicule, ou en dehors");
+    this.Text("Tandem-Degraded-Id-seat-stuck", "le corps d'un autre joueur bloqué, dans un siège, en dehors ou après un coup");
     this.Text("Tandem-Degraded-Id-game-key", "le fichier de clé de ce jeu (illisible, ou impossible à garder : après un plantage, ce jeu revient comme un nouveau joueur)");
     this.Text("Tandem-Degraded-Id-v-lipsync", "la bouche d'un joueur qui bouge avec ses répliques");
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "la caméra d'une scène manquait : votre propre vue reste");
@@ -1531,7 +1531,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelaySilent", "le serveur qui trouve les parties ne répond pas : vérifiez votre connexion");
     this.Text("Tandem-Reason-RelayToken", "le relais a refusé notre jeton d'hôte");
     this.Text("Tandem-Reason-RelayNoSession", "l'hôte est parti");
-    this.Text("Tandem-Reason-RelayBusy", "le serveur qui trouve les parties est plein : réessayez plus tard");
+    this.Text("Tandem-Reason-RelayBusy", "le serveur qui trouve les parties est plein : réessayez dans une minute");
     this.Text("Tandem-Reason-RelayTaken", "un autre hôte tient cette session sur le relais");
     this.Text("Tandem-Reason-RelayNoCode", "aucune partie n'a ce code : demandez à votre ami son code actuel");
     this.Text("Tandem-Reason-RelayThrottled", "trop de tentatives : réessayez dans une minute");
@@ -1542,7 +1542,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayLoop", "les serveurs du relais se contredisent (renvoyé deux fois)");
     this.Text("Tandem-Reason-RelayIpv6", "le relais nous envoie vers une adresse injoignable (IPv6)");
     this.Text("Tandem-Reason-RelayDraining", "le relais redémarre : réessayez dans un instant");
-    this.Text("Tandem-Reason-RelaySourceBusy", "trop de sessions sont hébergées depuis votre connexion Internet : fermez-en une, puis hébergez de nouveau");
+    this.Text("Tandem-Reason-RelaySourceBusy", "trop de sessions sont hébergées depuis votre connexion Internet : fermez-en une, ou réessayez dans une minute");
     this.Text("Tandem-Player-Unnamed", "Joueur {1}");
     this.Text("Tandem-Name-Title", "Votre nom en coop");
     this.Text("Tandem-Name-Ask", "Le nom que les autres joueurs voient au-dessus de votre V et dans leur liste d'équipe : 1 à 16 caractères (annuler : V pour l'instant)");

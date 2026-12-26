@@ -766,16 +766,16 @@ have times). For a problem that comes back, `observer = on` in
 
 The zip holds exactly:
 
-| File                  | What                                                                                                                                        |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `versions.txt`        | tandem's build; the versions of the game, RED4ext, Codeware, TweakXL, ArchiveXL; fingerprints of tandem's files; the startup check's result |
-| `tandem.log`          | the newest `red4ext/logs/tandem-*.log` (its last 2 MB)                                                                                      |
-| `tandem.previous.log` | the one before it (the run that crashed, when you restarted to make the report)                                                             |
-| `red4ext.log`         | the last 200 lines of the newest `red4ext/logs/red4ext-*.log`                                                                               |
-| `redscript.log`       | the last 200 lines of `r6/logs/redscript_rCURRENT.log`                                                                                      |
-| `tandem.ini`          | your settings, with `relay_token` and `join` removed                                                                                        |
-| `last-session.txt`    | the last session in a few lines: role, how long, how many players, why it ended, ping, resyncs                                              |
-| `stall.log`, `stall.previous.log` | after a freeze: how long each of the game's threads was silent and where it stood; of this run, and of the one before |
+| File                              | What                                                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `versions.txt`                    | tandem's build; the versions of the game, RED4ext, Codeware, TweakXL, ArchiveXL; fingerprints of tandem's files; the startup check's result |
+| `tandem.log`                      | the newest `red4ext/logs/tandem-*.log` (its last 2 MB)                                                                                      |
+| `tandem.previous.log`             | the one before it (the run that crashed, when you restarted to make the report)                                                             |
+| `red4ext.log`                     | the last 200 lines of the newest `red4ext/logs/red4ext-*.log`                                                                               |
+| `redscript.log`                   | the last 200 lines of `r6/logs/redscript_rCURRENT.log`                                                                                      |
+| `tandem.ini`                      | your settings, with `relay_token` and `join` removed                                                                                        |
+| `last-session.txt`                | the last session in a few lines: role, how long, how many players, why it ended, ping, resyncs                                              |
+| `stall.log`, `stall.previous.log` | after a freeze: how long each of the game's threads was silent and where it stood; of this run, and of the one before                       |
 
 Before they go in, every file is cleaned: the game's folder becomes
 `<game>`, the user name in a path becomes `<user>`, IPv4 addresses keep

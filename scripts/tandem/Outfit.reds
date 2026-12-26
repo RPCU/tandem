@@ -101,9 +101,9 @@ public abstract class TandemOutfit {
   // and long nails (morph targets, by Codeware's call on the body's own
   // manager, which keeps them for the parts and garments that come later).
   // Only what it does not wear yet; a region of theirs back to the default
-  // is asked for as None.
-  public static func Shape(puppet: ref<Entity>, player: Uint32) -> Void {
-    let parts = TandemNative.TakeShape(puppet, player);
+  // is asked for as None. `clothes`: what it is about to wear.
+  public static func Shape(puppet: ref<Entity>, player: Uint32, clothes: array<TweakDBID>) -> Void {
+    let parts = TandemNative.TakeShape(puppet, player, TandemOutfit.ChestCovered(clothes));
     if ArraySize(parts) == 0 {
       return;
     }
@@ -120,6 +120,18 @@ public abstract class TandemOutfit {
     } else {
       TandemDegraded.Fallback("face shape", s"player \(player): its body has no morph target manager: the default face (\(said))");
     }
+  }
+
+  // Is a garment over the chest, as the game's own controller of a V's
+  // breasts asks it (research appearance.md §13.519)?
+  public static func ChestCovered(clothes: array<TweakDBID>) -> Bool {
+    for record in clothes {
+      let slot = TandemOutfit.SlotOf(record);
+      if slot == t"AttachmentSlots.Torso" || slot == t"AttachmentSlots.Chest" || slot == t"AttachmentSlots.Outfit" {
+        return true;
+      }
+    }
+    return false;
   }
 
   // Empties the slots these records went in.

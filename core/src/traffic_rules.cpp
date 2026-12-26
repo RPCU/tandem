@@ -48,6 +48,44 @@ bool Paired(bool owns, float apart, bool claimed) {
   return !owns && !claimed && apart >= 0.f && apart <= kPairMetres;
 }
 
+namespace {
+struct Axis {
+  float x, y;
+};
+// A yaw's forward, degrees (0: +Y, counter-clockwise).
+Axis Forward(float yaw) {
+  const float r = yaw * 0.01745329f;
+  return {-std::sin(r), std::cos(r)};
+}
+float Along(Axis a, Axis b) { return a.x * b.x + a.y * b.y; }
+// How far a car's box reaches along `axis` from its middle.
+float Reach(Axis forward, Axis axis) {
+  const Axis right{forward.y, -forward.x};
+  return kHalfLength * std::abs(Along(forward, axis)) + kHalfWidth * std::abs(Along(right, axis));
+}
+// Two cars' boxes seen from above, `between` their middles, overlap (no side
+// of either parts them).
+bool BoxesTouch(Axis between, float yawA, float yawB) {
+  const Axis a = Forward(yawA), b = Forward(yawB);
+  for (const Axis axis : {a, Axis{a.y, -a.x}, b, Axis{b.y, -b.x}})
+    if (std::abs(Along(between, axis)) > Reach(a, axis) + Reach(b, axis))
+      return false;
+  return true;
+}
+} // namespace
+
+bool OwnInTheWay(Standing whose, const proto::Vec3 &ours, float oursYaw, const proto::Vec3 &theirs,
+                 float theirsYaw) {
+  const Axis between{theirs.x - ours.x, theirs.y - ours.y};
+  const float apart = std::hypot(between.x, between.y, theirs.z - ours.z);
+  if (whose == Standing::World)
+    return apart < kOwnMetres;
+  if (apart < kPairMetres)
+    return true;
+  return whose == Standing::OursAlone && apart < kOwnMetres &&
+         BoxesTouch(between, oursYaw, theirsYaw);
+}
+
 bool YieldsSpot(std::uint32_t ours, std::uint32_t theirs, float seconds) {
   return theirs != 0 && theirs < ours && seconds >= kSpotYields;
 }

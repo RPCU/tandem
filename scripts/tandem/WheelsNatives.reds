@@ -291,6 +291,11 @@ public native class TandemPuppetRules extends IScriptable {
   // 2 its body built again, 3 it stands, moved by us. `again`: seconds since it
   // was handed over again (< 0: it was not).
   public static native func FootStep(ours: Bool, since: Float, again: Float, inView: Bool) -> Int32
+  // Our controller gone from a body on its feet, nothing else placing it;
+  // looked at every LostCheck, watched as after a seat once lost for good.
+  public static native func LostController(controlled: Bool, ours: Bool, held: Bool) -> Bool
+  public static native func LostForGood(lostFor: Float) -> Bool
+  public static native func LostCheck() -> Float
   // Seated from afar: hidden until a pose newer than the seat comes.
   public static native func SeatPoseLate(posed: Uint64, seatPosed: Uint64, since: Float) -> Bool
   // Its collider off (players.md, "Two Vs on one spot"): our V within

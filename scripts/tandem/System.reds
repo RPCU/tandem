@@ -82,6 +82,11 @@ public class TandemPuppet {
   // again (0: not).
   public let footAt: Float;
   public let footAgain: Float;
+  // On its feet without our controller, no seat in it, since then
+  // (TandemPuppetDriving.WatchLost; 0: ours is on it); when it is looked at
+  // next.
+  public let lostAt: Float;
+  public let lostCheckAt: Float;
   public let seatFlight: Int32;
   public let seatFlightAt: Float;
   public let settleTries: Int32;
@@ -4312,7 +4317,7 @@ public class TandemSystem extends ScriptableSystem {
       // Theirs (0: what it already wears).
       puppet.bodyOn = true;
       TandemVisibility.Show(this.GetGameInstance(), puppet.player, n"nolook", 0.3);
-      TandemOutfit.Shape(entity, puppet.player);
+      TandemOutfit.Shape(entity, puppet.player, items);
     } else {
       // No keys, or they failed: never their clothes on no body.
       this.StandIn(puppet, entity, "their look has no body");

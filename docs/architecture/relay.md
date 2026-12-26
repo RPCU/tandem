@@ -25,7 +25,7 @@ between a session's host and guests; it never parses game traffic.
   registers with the secret, and keeps it to join again after the code
   expired (a host that crashed and came back has a new secret: the code it
   shows then is needed). The plugin tries a code that led to no session 3
-  times, then stops; once in the session it joins again by the secret
+  times, then stops with why the last try failed; once in the session it joins again by the secret
   alone, so a stale code never spends lookups.
 - **Codes cannot be guessed cheaply**: 2^30 codes, at most one live per
   session (≤ `max-sessions`, 256). Lookups are limited per source (an IPv4
@@ -46,7 +46,11 @@ between a session's host and guests; it never parses game traffic.
   clients forgotten after two minutes. A session takes 5 guests at once
   (`MaxGuests`): the host's 3 players and its 2 spare connections (a player
   coming back while its old channel idles out, one to tell the session is
-  full); the host enforces the 4 players.
+  full); the host enforces the 4 players. A guest not heard for 20 s
+  (`goneAfter`; a living one speaks every 5 s) gives its place to the next
+  when all are taken: a game that left stays registered for the two minutes,
+  and three players back after a lost connection found the session full
+  (`room_test.go`).
 
 ## Open mode
 
@@ -95,7 +99,7 @@ per source and in all, and nothing new is answered to strangers:
   nothing, so its session holds a place until then, but not against a new
   host: one that finds no place (its source's, or the relay's) takes that of
   the host silent the longest, past `HostGone` (30 s; a game sends every
-  10 s at most and gives a silent relay up after 20 s). Before, hosting a
+  5 s at most and gives a silent relay up after 20 s). Before, hosting a
   third time within two minutes was refused
   (`TestAHostGoneGivesItsPlaceToTheNext`).
 - Unchanged: the join-code space and guessing limits, the
@@ -174,7 +178,12 @@ loss costs its own sessions a short hold (below), nobody else's.
     left. Otherwise it answers like `RequestCode` (a new code).
   - each guest registers again with `RejoinGuest` (type 12: secret, the
     channel it had; padded to 64) and gets that channel back when free, so
-    the host's proxy (and ENet) knows it at the same local address.
+    the host's proxy (and ENet) knows it at the same local address. So does
+    a guest whose public address changed (Wi-Fi to cable, a VPN, a router's
+    new mapping), once its old address is silent for 0.75 s (`movedAfter`):
+    its game asks after 1 s without a word from the relay, is not answered
+    while the old address may speak yet, asks again every 0.5 s and stays in
+    the session. If the old address speaks, it gets another channel.
   - meanwhile the session **holds** its relayed players (below), so
     nobody leaves: positions freeze for the gap, then play goes on. Test
     "a relay that restarts within the hold" (`tests/relay_test.cpp`) kills
@@ -541,7 +550,7 @@ tunnels", playit.gg/support/what-is-proxy-protocol).
   and on creating it, **the header alone, as a datagram of its own**,
   then the client's datagrams unchanged. Answers come back on that socket,
   with no header, and go to the flow's client. A flow ends after 60 s
-  with both sides silent, or 90 s with one (our clients send every 10 s at
+  with both sides silent, or 90 s with one (our clients send every 5 s at
   most: flows live). Agents up to 0.15 are reported to put the header in
   front of every datagram instead (FH1-ReImagined/forza-live#11): both are
   read.

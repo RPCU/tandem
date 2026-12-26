@@ -31,7 +31,8 @@ public abstract class VmStubsPuppets {
 
   // The plugin's memory of what each body wears, as puppets::ShapeSteps has
   // it: "shape" is a region and a target.
-  public static func TandemNative_TakeShape(entity: ref<Entity>, player: Uint32) -> array<CName> {
+  public static func TandemNative_TakeShape(entity: ref<Entity>, player: Uint32, chestCovered: Bool) -> array<CName> {
+    TandemVmSetInt("chest covered", chestCovered ? 1 : 0);
     let steps: array<CName>;
     if TandemVmGetInt("shape") > 0 && TandemVmGetInt("shape worn") != TandemVmGetInt("shape") {
       ArrayPush(steps, n"eyes");
@@ -110,11 +111,15 @@ public abstract class VmStubsPuppets {
     return TandemVmGetInt("lookChanges");
   }
 
-  // Their clothes (none here), and what the plugin answers a look asked of
+  // Their clothes (none, or with "tee" a shirt), and what the plugin answers a look asked of
   // their puppet: the keys scheduled, or -2, it wears another look
   // (engine/look.cpp, puppets::RelookStep).
   public static func TandemNative_RemoteItems(player: Uint32) -> array<TweakDBID> {
-    return [];
+    let items: array<TweakDBID>;
+    if TandemVmGetInt("tee") > 0 {
+      ArrayPush(items, t"Items.VmTee");
+    }
+    return items;
   }
 
   public static func TandemNative_ApplyRemoteLook(entity: ref<Entity>, player: Uint32) -> Int32 {
@@ -141,6 +146,19 @@ public abstract class VmStubsPuppets {
 
   public static func TandemNative_WantsController(player: Uint32) -> Bool {
     return true;
+  }
+
+  // core/src/puppet_rules.cpp as is.
+  public static func TandemPuppetRules_LostController(controlled: Bool, ours: Bool, held: Bool) -> Bool {
+    return controlled && !ours && !held;
+  }
+
+  public static func TandemPuppetRules_LostForGood(lostFor: Float) -> Bool {
+    return lostFor >= 3.0;
+  }
+
+  public static func TandemPuppetRules_LostCheck() -> Float {
+    return 0.5;
   }
 
   public static func TandemNative_AttachController(player: Uint32, entity: ref<Entity>) -> Bool {
@@ -256,6 +274,44 @@ public class TandemVmTestPuppets {
     TandemVmAssert(ArrayContains(system.VmTestRebuilds(), 5u), "a new body");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said");
     TandemVmAssert(puppet.footAt == 0.0, "watched no more");
+    TandemVmSetStr("driver", "");
+  }
+
+  // A hit's reaction took our controller off a partner's body, no seat in it
+  // (soak-guest, 2026-12-26: frozen for minutes): seen, handed over again,
+  // then a new body; one whose reaction ends in time is left alone.
+  public static func TestLostToAHitGetsItsBodyBack() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmScene.Player(9104ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(5u, body);
+    puppet.controlled = true;
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmSetInt("attached", 0);
+    TandemVmSetInt("fallbacks", 0);
+    TandemVmSetStr("driver", "3");
+    TandemVmSetTime(10.0);
+    TandemPuppetDriving.WatchLost(system, puppet, entities, false);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmAssert(puppet.lostAt == 10.0, "seen");
+    TandemVmSetStr("driver", "");
+    TandemVmSetTime(12.0);
+    TandemPuppetDriving.WatchLost(system, puppet, entities, false);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmAssert(puppet.lostAt == 0.0 && puppet.footAt == 0.0, "back by itself: nothing done");
+    TandemVmEqualInt(TandemVmGetInt("attached"), 0, "nor handed over");
+    TandemVmSetStr("driver", "3");
+    let t = 20.0;
+    while t < 26.0 {
+      TandemVmSetTime(t);
+      TandemPuppetDriving.WatchLost(system, puppet, entities, false);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+      t += 0.25;
+    }
+    TandemVmEqualInt(TandemVmGetInt("attached"), 1, "handed over again");
+    TandemVmAssert(ArrayContains(system.VmTestRebuilds(), 5u), "refused: a new body");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said once");
     TandemVmSetStr("driver", "");
   }
 
@@ -412,11 +468,13 @@ public class TandemVmTestPuppets {
   // Its player's face goes on with the look, once; a mirror's change of it
   // alone in place; a body that cannot take it keeps the default one, said.
   public static func TestAPartnerHasItsOwnFace() -> Void {
+    VmGarmentRecord.Make(t"Items.VmTee", t"AttachmentSlots.Chest");
     TandemVmSetInt("shape", 1);
     let puppet = TandemVmTestPuppets.Undressed(false);
     TandemVmSetInt("clothesLate", 0);
     let system = TandemVmTestPuppets.DriveAt(10.6);
     TandemVmEqualStr(TandemVmGetStr("morph"), "eyes=h011@1", "their eyes");
+    TandemVmEqualInt(TandemVmGetInt("chest covered"), 0, "a bare chest");
     TandemVmSetStr("morph", "");
     TandemVmSetInt("lookChanges", 2);
     TandemVmSetInt("lookKeys", 0);
@@ -426,11 +484,17 @@ public class TandemVmTestPuppets {
     TandemVmSetInt("lookChanges", 3);
     system.VmTestDrive();
     TandemVmEqualStr(TandemVmGetStr("morph"), "eyes=None@1", "a mirror: the default eyes again");
+    TandemVmSet("GetTransactionSystem", new VmHands());
+    TandemVmSetInt("tee", 1);
+    TandemVmSetInt("lookChanges", 5);
+    system.VmTestDrive();
+    TandemVmEqualInt(TandemVmGetInt("chest covered"), 1, "asked with the clothes it is about to wear");
+    TandemVmSetInt("tee", 0);
     TandemVmAssert(!puppet.undressed, "in sight");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
     TandemVmSetInt("no morphs", 1);
     TandemVmSetInt("shape", 1);
-    TandemVmSetInt("lookChanges", 4);
+    TandemVmSetInt("lookChanges", 6);
     system.VmTestDrive();
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "the default face, said");
     TandemVmSetInt("no morphs", 0);

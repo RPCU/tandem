@@ -1,0 +1,70 @@
+name: Something went wrong while playing
+description: A crash, a freeze, a player or an enemy that looks wrong, a lost item, a lost connection. / Un problème en jouant.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. English or French, as you like / en anglais ou en français, comme vous voulez.
+
+        **This page is public.** Do not post a join code, your `host.key` or a save. The report below has paths, addresses and join codes taken out; players' names stay in it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what happened instead. A picture or a short video helps a lot.
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: When, and where in the game?
+      description: About what time it was (the logs have times), and the mission or place.
+      placeholder: "around 21:40, in Kabuki, on the way to the Riders on the Storm meeting"
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Who saw it?
+      options:
+        - The host only
+        - A guest only
+        - Everybody
+        - I do not know
+    validations:
+      required: true
+  - type: dropdown
+    id: players
+    attributes:
+      label: How many players?
+      options: ["2", "3", "4", "None: I was playing solo"]
+    validations:
+      required: true
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen again?
+      options:
+        - Every time I try
+        - Sometimes
+        - Once so far
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Bug reports (the zips)
+      description: |
+        On **each** player's game: **Co-op → More options → Write a bug report**, best right after the problem or right after starting the game again. Then drop `red4ext/plugins/tandem/reports/tandem-report-….zip` here. What it holds: INSTALL.md, "Reporting a bug".
+      placeholder: Drop the zips here, and say which one is the host's.
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods
+      description: The mods that change gameplay, quests, traffic, NPCs, time or weather, on any player's game. Their names are not in the report.
+      placeholder: "none, or: Dark Future, Wannabe Edgerunner (host only)"
+    validations:
+      required: false

@@ -270,7 +270,7 @@ func TestAHostGoneGivesItsPlaceToTheNext(t *testing.T) {
 			t.Fatalf("session %d: %+v", i, r)
 		}
 	}
-	// Session 0's host still plays (a keepalive every 10 s at most); the
+	// Session 0's host still plays (a word every 5 s at most); the
 	// other's went silent. Within the games' hold (20 s) nothing is taken: it
 	// may come back.
 	later := now.Add(20 * time.Second)
