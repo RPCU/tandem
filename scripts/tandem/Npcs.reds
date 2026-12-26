@@ -3901,6 +3901,11 @@ public class TandemNpcs {
     if !IsDefined(body) || TandemNpcRules.EffectDropped(body.IsDead(), TandemOutcomes.IsRelicMark(event.record), TandemCombat.IsOwnMarker(event.record), TDBID.IsValid(event.record)) {
       return true;
     }
+    let harms = TweakDBInterface.GetStatusEffectRecord(event.record);
+    if IsDefined(harms) && TandemNpcRules.EffectIsHit(harms.GameplayTagsContains(n"Debuff"), harms.GameplayTagsContains(n"CovertQuickhacked")) && TandemOutcomes.IsChild(body) {
+      TandemNative.LogDebug(s"npcs: player \(event.player)'s effect \(TandemNames.Of(event.record)) on \(event.npc) dropped: a child");
+      return true;
+    }
     // Put by another game's NPC, device or vehicle (flags 4, 8, 16).
     if (event.flags & 28) != 0 {
       this.ApplyStrikersEffect(event, body);
