@@ -1420,7 +1420,13 @@ public class TandemVmTestTraffic {
     TandemVmAssert(!TandemVmTestTraffic.PairsWithTheirs(true), "driving by: another car");
   }
 
-  private static func PairsWithTheirs(laned: Bool) -> Bool {
+  // Nor one our V drives remotely past a car of its record: it stays the car
+  // our V took (pair-remote-car, 2026-12-25).
+  public static func TestACarDrivenFromAfarIsNoPair() -> Void {
+    TandemVmAssert(!TandemVmTestTraffic.PairsWithTheirs(false, true), "our V drives it: another car");
+  }
+
+  private static func PairsWithTheirs(laned: Bool, opt remote: Bool) -> Bool {
     VmScene.Reset();
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let system = VmTandemSystem.Register();
@@ -1430,6 +1436,7 @@ public class TandemVmTestTraffic {
     let ours = VmTraffic.Ours(9u, 8861ul, new Vector4(21.0, 0.0, 0.0, 1.0));
     let body = GameInstance.FindEntityByID(GetGameInstance(), ours.body) as VmCar;
     body.vmCrowd = laned;
+    body.vmRemote = remote;
     let theirs = VmTraffic.Car(5u, VmScene.Car(8862ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0)), 32, 1.0);
     theirs.record = t"Vehicle.Test";
     theirs.x = 20.0;

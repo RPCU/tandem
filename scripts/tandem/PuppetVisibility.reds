@@ -481,6 +481,18 @@ public class TandemVisibility {
     return null;
   }
 
+  // One in combat by its state alone: its time stopped, its brain and its
+  // threats off, it does nothing, whatever its arms' state says (three
+  // scenarios of 2026-12-25, a false notice each).
+  public static func OnlyItsState(npc: ref<NPCPuppet>) -> Bool {
+    if !IsDefined(npc) || !TandemVisibility.IsFrozen(npc) {
+      return false;
+    }
+    let ai = npc.GetAIControllerComponent();
+    let tracker = npc.GetTargetTrackerComponent();
+    return !(IsDefined(ai) && ai.IsEnabled()) && !(IsDefined(tracker) && tracker.IsEnabled());
+  }
+
   // Whether one in combat by its state acts too: its time, its arms' state
   // (gamedataNPCUpperBodyState), its brain and its threats.
   public static func Doing(npc: ref<ScriptedPuppet>) -> String {

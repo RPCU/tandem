@@ -957,6 +957,7 @@ public class TandemVmTestNpcShare {
     TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 50 0 0;2 Character.Test at 5 0 0;", "the near one in");
     TandemVmEqualStr(TandemVmGetStr("gone"), "1 0 by 0;", "the one 50 m away out");
     TandemVmEqualStr(npcs.VmTestCounts(), "known 1 proxies 0", "one shared");
+    TandemVmAssert(npcs.WaitsForBudget(EntityID.FromHash(9111ul)) && !npcs.WaitsForBudget(EntityID.FromHash(9113ul)), "the one out is on our screen only");
     TandemVmSetInt("budget", 0);
   }
 

@@ -1570,15 +1570,17 @@ public class TandemNpcs {
     if held.IsDead() || ArrayContains(this.m_lentIds, id) || TandemVisibility.PlaysNow(held) || !NPCPuppet.IsInCombat(held) {
       return;
     }
-    // Its time ran for a scene, as it should: stopped again, no fallback. In
-    // combat with its time stopped, or once more, it is.
+    // Its time ran for a scene, as it should: stopped again, no fallback.
     if TandemVisibility.BackToRest(held as NPCPuppet) {
       return;
     }
     let doing = TandemVisibility.Doing(held);
+    let still = TandemVisibility.OnlyItsState(held as NPCPuppet);
     TandemProxies.Pacify(held);
     TandemProxies.OutOfFight(held);
-    if !ArrayContains(this.m_heldActs, id) {
+    if still {
+      TandemNative.LogDebug(s"npcs: our own \(EntityID.ToDebugString(id)) held back was in combat by its state alone (\(doing)): calm again");
+    } else if !ArrayContains(this.m_heldActs, id) {
       ArrayPush(this.m_heldActs, id);
       TandemDegraded.Fallback("held back acts", s"our own \(TandemNames.Of(held.GetRecordID())) (\(EntityID.ToDebugString(id))) is in combat though held back (\(doing)): put at rest again");
     }
@@ -4428,6 +4430,13 @@ public class TandemNpcs {
       }
       return;
     }
+    // Knocked out before it sat (its seat stays said): it lies where it fell,
+    // never lifted into the car, and takes no other's turn.
+    if proxy.down {
+      this.ShowOnFoot(proxy, npc);
+      proxy.seatRetryAt = now + 0.5;
+      return;
+    }
     if this.SeatHeld(proxy, npc, now) {
       return;
     }
@@ -4636,6 +4645,7 @@ public class TandemNpcs {
       this.m_anims.Sit(proxy.npc, body, now);
     } else if now - proxy.seatSatAt >= 0.3 {
       this.ShowSeatless(proxy, body);
+      TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) seen in its seat");
     }
   }
 
@@ -4728,6 +4738,11 @@ public class TandemNpcs {
     proxy.seatSatAt = TandemNpcRules.ControllerDue(proxy.seenAt, now) ? now : 0.0;
   }
 
+  // Its seat is said and not taken, and it can sit: neither dead nor knocked out.
+  private static func StillToSit(proxy: ref<TandemNpcProxy>) -> Bool {
+    return proxy.seatChanged && !proxy.dead && !proxy.down;
+  }
+
   // The tick's seat (SeatIn chose it): into its vehicle's free seat, as
   // SeatIn found them.
   private func SeatNow(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
@@ -4738,7 +4753,7 @@ public class TandemNpcs {
     let street = TandemStreet.IsStreetSeat(proxy.seatOwner) && IsDefined(traffic);
     let car = TandemTraffic.Body(game, carId);
     let slot = IsDefined(car) ? TandemVehicles.FreeSlot(game, car, proxy.seatSlot, proxy.id) : n"None";
-    if !IsDefined(npc) || !IsDefined(car) || !IsNameValid(slot) || proxy.dead || !proxy.seatChanged {
+    if !IsDefined(npc) || !IsDefined(car) || !IsNameValid(slot) || !TandemNpcs.StillToSit(proxy) {
       return;
     }
     this.m_seatGateAt = now + TandemNpcRules.SeatEvery();
@@ -5541,6 +5556,12 @@ public class TandemNpcs {
     return here == 2 ? "dead" : here == 1 ? "down" : "up";
   }
 
+  // (test, street list) One of ours on our screen only for now, the shared
+  // ones as many as a game can show (SayBudget).
+  public func WaitsForBudget(id: EntityID) -> Bool {
+    return this.m_budgetCut + this.m_budgetWait > 0 && this.NpcOf(id) == 0u;
+  }
+
   // A shared NPC's session id by its entity, dead or alive (one we run, or
   // a proxy), 0: none; and back (Takedowns.reds).
   public func NpcOf(id: EntityID) -> Uint32 {
@@ -5844,8 +5865,22 @@ public class TandemNpcs {
     proxy.id = TandemEntities.Create(spec);
     proxy.ready = false;
     proxy.seenAt = 0.0;
-    // (seen: a seat it still waits for hides it again, WaitUnseen)
+    // (seen: a seat it still waits for hides it again, WaitUnseen; and its
+    // controller let go, which the wait or the seat held: one that left its car
+    // or fought next stood frozen)
+    if proxy.seatWaits || EntityID.IsDefined(proxy.seatedIn) {
+      TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), false);
+    }
     proxy.seatWaits = false;
+    // The old body had the seat: this one is to be seated from its coming, not
+    // once the seat is found lost (it stood by its car meanwhile).
+    if EntityID.IsDefined(proxy.seatedIn) {
+      proxy.seatedIn = EntityID.FromHash(0ul);
+      proxy.seatChanged = true;
+      proxy.seatRetryAt = 0.0;
+      proxy.seatSatAt = 0.0;
+      proxy.seatLostAt = 0.0;
+    }
     proxy.dead = false;
     proxy.deathOwed = false;
     proxy.down = down;

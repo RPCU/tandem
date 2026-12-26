@@ -243,6 +243,26 @@ public func VmTestKnockOut(npc: Uint32) -> Void {
 }
 
 @addMethod(TandemNpcs)
+public func VmTestSeatNow(npc: Uint32, now: Float) -> Void {
+  this.SeatNow(this.FindProxy(npc), now);
+}
+
+// A new body for it, `id` once the game has made it.
+@addMethod(TandemNpcs)
+public func VmTestRebody(npc: Uint32, id: EntityID, now: Float) -> Void {
+  let proxy = this.FindProxy(npc);
+  let rides = VmRides.Get();
+  let i = ArrayFindFirst(rides.vmRiders, proxy.id);
+  if i >= 0 {
+    ArrayErase(rides.vmRiders, i);
+    ArrayErase(rides.vmCars, i);
+  }
+  this.Rebody(proxy, false, "got up on its owner's game");
+  proxy.id = id;
+  proxy.seenAt = now;
+}
+
+@addMethod(TandemNpcs)
 public func VmTestTaken(npc: Uint32) -> Void {
   let event: TandemRegionEvent;
   event.kind = 2;
@@ -501,6 +521,59 @@ public class TandemVmTestRiders {
     npcs.VmTestSeats(100.5);
     npcs.VmTestSeats(101.5);
     TandemVmAssert(!TandemVmTestRiders.Away(2u), "and stays seen, its seat still said");
+    npcs.VmTestSeats(103.0);
+    npcs.VmTestSeats(104.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(1u), "the other has its seat");
+    TandemVmAssert(!npcs.VmTestSeatedIn(2u), "it lies where it fell, never lifted into the car");
+    TandemVmTestRiders.Done();
+  }
+
+  // Knocked out in the tick that chose it for a seat: not seated either.
+  public static func TestKnockedOutAsItsTurnComes() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestKnockOut(1u);
+    npcs.VmTestSeatNow(1u, 101.0);
+    TandemVmAssert(!npcs.VmTestSeatedIn(1u), "not seated");
+    TandemVmTestRiders.Done();
+  }
+
+  // A new body as it waits, and out of its car on its owner's game before it
+  // sat: seen, its controller held no more.
+  public static func TestANewBodyIsHeldNoMore() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    TandemVmAssert(StrEndsWith(TandemVmGetStr("hold"), " true"), "held while it waits");
+    let next = VmScene.Npc(9612ul, t"Character.Test", new Vector4(0.0, 30.0, 0.0, 1.0));
+    next.VmStands();
+    npcs.VmTestRebody(2u, next.GetEntityID(), 100.2);
+    TandemVmSetStr("hold", StrEndsWith(TandemVmGetStr("hold"), " false") ? "let go" : "held");
+    npcs.VmTestSeatEvent(2u, 0u, n"None");
+    npcs.VmTestSeats(100.5);
+    TandemVmAssert(!TandemVisibility.IsAway(next), "seen on foot");
+    TandemVmAssert(NotEquals(TandemVmGetStr("hold"), "held"), "and moves");
+    TandemVmTestRiders.Done();
+  }
+
+  // Beaten in its seat, up again on its owner's game: its new body waits
+  // unseen for the seat from the start, then sits.
+  public static func TestItsNewBodyWaitsForItsSeat() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestSeats(101.0);
+    npcs.VmTestSeats(102.0);
+    npcs.VmTestSeats(102.4);
+    TandemVmAssert(npcs.VmTestSeatedIn(1u) && !TandemVmTestRiders.Away(1u), "seen in its seat");
+    let next = VmScene.Npc(9611ul, t"Character.Test", new Vector4(0.0, 20.0, 0.0, 1.0));
+    next.VmStands();
+    npcs.VmTestRebody(1u, next.GetEntityID(), 110.0);
+    npcs.VmTestSeats(110.0);
+    TandemVmAssert(TandemVisibility.IsAway(next), "unseen from the tick it came");
+    npcs.VmTestSeats(111.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(1u), "seated");
+    npcs.VmTestSeats(112.0);
+    npcs.VmTestSeats(112.4);
+    TandemVmAssert(!TandemVisibility.IsAway(next), "seen, sitting");
     TandemVmTestRiders.Done();
   }
 
