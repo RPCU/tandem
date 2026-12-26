@@ -263,7 +263,8 @@ VehicleNoInteraction`); it lets go past 3 m. **While the car moves**
   once that loading screen has ended and the world has run 1.5 s (30 s at
   most). No ripperdoc on our map: our fast travel point nearest to where V
   lay (its marker, as the fast travel does), "Patched up, back on your
-  feet at POINT"; none found: it waits.
+  feet at POINT"; none found: near where V lies, as where leaving is refused
+  (a V drowned or in a sunken car first looks for a spot beside a partner).
   The partners' party HUD and markers follow the V's new position.
 - **Where a respawn puts you** (2026-11-21; was 1.5 m behind the partner's
   position of the moment, its yaw, wherever that was: in a car, in a wall,

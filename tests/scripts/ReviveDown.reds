@@ -74,6 +74,32 @@ public abstract class VmStubsReviveDown {
     TandemVmSetStr("revive sent", s"\(player) \(step)");
   }
 
+  public static func TandemReviveRules_Moving(car: Bool, sunken: Bool, testNoSpot: Bool, partnerSpeed: Float) -> Bool {
+    return car && !sunken && !testNoSpot && partnerSpeed > 2.0;
+  }
+
+  // "noSpot": 0 wait, 1 near, 2 far.
+  public static func TandemReviveRules_NoSpotOf(moving: Bool, refused: Bool, now: Float, since: Float) -> Int32 {
+    return TandemVmGetInt("noSpot");
+  }
+
+  public static func TandemReviveRules_NoSpotWhy(testNoSpot: Bool, sunken: Bool, moving: Bool, car: Bool) -> Int32 {
+    return 4;
+  }
+
+  public static func TandemReviveRules_Started(since: Float, now: Float) -> Float {
+    return since < 0.0 ? now : since;
+  }
+
+  public static func TandemReviveRules_FarRipperdoc(phases: array<Int32>, distances: array<Float>, test: Bool) -> Int32 {
+    return ArraySize(phases) > 0 ? 0 : -1;
+  }
+
+  // Dry everywhere.
+  public static func AIScriptUtils_GetWaterLevel(gameInstance: GameInstance, position: Vector3, out waterLevel: Float) -> Bool {
+    return false;
+  }
+
   // kReviverStale 40 s.
   public static func TandemReviveRules_ReviverStale(now: Float, since: Float) -> Bool {
     return now - since > 40.0;
@@ -133,6 +159,11 @@ public func VmTestDownedPoses(now: Float) -> String {
   return s"\(ArraySize(this.m_downBodies) > 0 ? "kept" : "none") \(ArraySize(this.m_downBodies) > 0 && this.m_downBodies[0].lies ? "ours" : "theirs")";
 }
 
+@addMethod(TandemRevive)
+public func VmTestNoSpot() -> Bool {
+  return this.NoSpot(GetPlayer(this.m_game), 2u, "Judy", "out of combat", null, false);
+}
+
 // The clock the revive's times are read on, after a tick at `now` (one that
 // does nothing else: our V is dying).
 @addMethod(TandemRevive)
@@ -151,7 +182,24 @@ public func VmTestHolding(player: Uint32) -> Uint32 {
   return player;
 }
 
+// A map with no ripperdoc and no fast travel point (a new V's).
+public class VmBareMap extends MappinSystem {
+  public func GetMappins(target: gamemappinsMappinTargetType, out mappins: array<ref<IMappin>>) -> Void {}
+}
+
 public class TandemVmTestReviveDown {
+  // Out, no spot beside the partner, and nowhere far to get up at: it lay there
+  // until the partner came to ground our world knows.
+  public static func TestNowhereToGetUp() -> Void {
+    let revive = VmRevive.Scene(0);
+    TandemVmSet("GetMappinSystem", new VmBareMap());
+    revive.VmTestState(true, 2, -1000.0, 1u, 100.0);
+    TandemVmSetInt("noSpot", 2);
+    let up = revive.VmTestNoSpot();
+    TandemVmAssert(up, "up all the same");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "revive: respawn near (out of combat): where we lie"), "near where it lies: " + TandemVmGetStr("log"));
+  }
+
   // Somebody's pause menu holds the world, and our tick: the 120 s, a hold and
   // the cooldown stand still with it. A partner's pause of two minutes got a
   // downed V up as it closed.

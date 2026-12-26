@@ -1350,7 +1350,8 @@ public class TandemRevive {
     if noSpot == 1 {
       return this.RespawnNear(player, refused, why);
     }
-    return this.RespawnFar(player, why);
+    // (Nowhere far, a map with neither: near too, never left lying.)
+    return this.RespawnFar(player, why) || this.RespawnNear(player, "", why);
   }
 
   // The respawn's notice (and the lost session forgotten).
@@ -1607,11 +1608,14 @@ public class TandemRevive {
     return IsNameValid(lock) ? s"lock \(NameToString(lock))" : "";
   }
 
-  // Up near where we lie, never far away (leaving refused): at the spot
+  // Up near where we lie, never far away (leaving refused, or "": nowhere to
+  // go): at the spot
   // Drowned kept, else out of our seat beside the car, else where we lie
   // (at the water's surface if under it). A poor spot: said in words.
   private func RespawnNear(player: ref<PlayerPuppet>, refused: String, why: String) -> Bool {
-    TandemNative.Log(s"revive: far respawn refused: fast travel blocked (\(refused))");
+    if StrLen(refused) > 0 {
+      TandemNative.Log(s"revive: far respawn refused: fast travel blocked (\(refused))");
+    }
     if Equals(refused, "ours") {
       let lock = this.m_testLocked ? "a test" : TandemRevive.TravelLock(this.m_game);
       TandemNative.Log(s"revive: our game's fast travel: \(lock)");
@@ -1794,7 +1798,7 @@ public class TandemRevive {
       if !IsDefined(point) {
         if !this.m_farSaidNone {
           this.m_farSaidNone = true;
-          TandemNative.Log(s"revive: no ripperdoc on our map and no fast travel point of ours: we wait (\(why))");
+          TandemNative.Log(s"revive: no ripperdoc on our map and no fast travel point of ours (\(why))");
         }
         return false;
       }
