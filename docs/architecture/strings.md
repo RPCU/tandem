@@ -746,6 +746,11 @@ in either: `TandemText.Said`, above.
 | `Travel-InFight` | You're in a fight: once it's over, join {1} from your phone | Combat en cours : une fois terminé, rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
 | `Travel-InVehicle` | Get out of the vehicle first, then join {1} | Descendez d'abord du véhicule, puis rejoignez {1} | Text.reds, Travel.reds |
 | `Travel-Hunted` | The police are after you: lose them, then join {1} from your phone | La police vous recherche : semez-la, puis rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
+| `Travel-TheyFight` | {1} is in a fight: join them once it's over | Combat en cours pour {1} : vous pourrez y aller une fois terminé | Text.reds, Travel.reds |
+| `Travel-TheyHunted` | The police are after {1}: join them once they are safe | La police recherche {1} : vous pourrez y aller une fois l'alerte passée | Text.reds, Travel.reds |
+| `Travel-Again` | You joined someone a moment ago. You can again in {1} s | Vous venez de rejoindre quelqu'un. De nouveau possible dans {1} s | Text.reds, Travel.reds |
+| `Travel-Nearby` | {1} is in a guarded place: you arrive nearby | {1} se trouve dans un lieu gardé : vous arrivez à proximité | Text.reds, Travel.reds |
+| `Travel-OnFoot` | {1} is in a guarded place: go to them yourself | {1} se trouve dans un lieu gardé : allez-y par vous-même | Text.reds, Travel.reds |
 | `Travel-WaitVehicle` | In {1}'s session: get out of the vehicle to go to them | Dans la session de {1} : descendez du véhicule pour aller à ses côtés | Text.reds, Travel.reds |
 | `Travel-WaitScene` | In {1}'s session: you go to them once this scene lets you go | Dans la session de {1} : vous irez à ses côtés dès la fin de cette scène | Text.reds, Travel.reds |
 

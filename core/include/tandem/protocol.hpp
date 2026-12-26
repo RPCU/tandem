@@ -2013,6 +2013,10 @@ inline constexpr std::uint8_t kPresenceCombat = 4; // in combat
 // Appended 2026-12-24, no version bump: a game without it says nothing of a
 // loading screen and reads nothing of this bit.
 inline constexpr std::uint8_t kPresenceLoading = 8;
+// In a restricted or hostile area, as its own game's zone says (the HUD's):
+// a join a player chooses does not land there (jump.hpp JoinHow). Appended
+// 2026-12-26 with 57, no bump.
+inline constexpr std::uint8_t kPresenceGuarded = 16;
 struct Presence {
   PlayerId player{};
   std::uint32_t revision{};

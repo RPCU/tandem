@@ -3601,11 +3601,12 @@ TEST_CASE("referee: levels, rules, visuals and links carry values their versions
   host.Received(2, proto::Link{.revision = 1, .mode = proto::LinkMode::Listed, .players = {1}},
                 kSecond);
   host.Received(2, proto::Install{.build = "0.2.0"}, kSecond);
+  host.Received(2, proto::Presence{.revision = 1, .flags = proto::kPresenceGuarded}, kSecond);
   CHECK(Rules(host).empty());
   host.Received(2, proto::PlayerLevel{.level = 0}, kSecond);
   host.Received(2, proto::StatusVisuals{.revision = 2, .records = {9, 5}}, kSecond);
   host.Received(2, proto::Link{.revision = 2, .mode = static_cast<proto::LinkMode>(7)}, kSecond);
-  host.Received(2, proto::Presence{.revision = 1, .flags = 0x80}, kSecond);
+  host.Received(2, proto::Presence{.revision = 2, .flags = 0x80}, kSecond);
   CHECK(Rules(host) == std::vector<std::string>(4, "value.range"));
 
   auto guest = Guest();

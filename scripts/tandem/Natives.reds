@@ -700,6 +700,12 @@ public native class TandemNative extends IScriptable {
   // any, 1 along at once, 2 once its loading screen is over, 3 a gate our
   // story keeps closed between: offered.
   public static native func GoesAlong(taken: Bool, grouped: Bool, beside: Float, gateBetween: Bool, gateMayLie: Bool, hostLoads: Bool, locked: Bool) -> Int32
+  // A join our player chooses (core's travel::HowToJoin): 0 beside them,
+  // held 1 they fight, 2 the police are after them, 3 too soon after our last
+  // (`since` seconds, under 0: none), 4 to our point near them (they are
+  // past guards), 5 no such point: on foot. JoinAgainIn: seconds left of 3.
+  public static native func HowToJoin(fights: Bool, hunted: Bool, guarded: Bool, lockedIn: Bool, since: Float, pointToThem: Float, usToThem: Float) -> Int32
+  public static native func JoinAgainIn(since: Float) -> Int32
   public static native func SendRegroupAnswer(to: Uint32, offer: Uint32, accepted: Bool)
   public static native func TakeRegroups() -> array<TandemRegroup>
   public static native func NodeRefHash(node: NodeRef) -> Uint64

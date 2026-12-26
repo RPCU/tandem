@@ -369,7 +369,8 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
   - **Trade**, unless `trade = off`: the trade request, at any distance
     ([`trade.md`](trade.md); `TandemTradeTable.AskFromPhone`);
   - **Join NAME**: fast travel to them, as the world map's regroup action
-    (`TandemTravel.RegroupTo`);
+    (`TandemTravel.ChooseJoin`: not into a fight nor past guards, nor again
+    within 3 minutes, [`travel.md`](travel.md));
   - **Ask NAME to join you**: a regroup offer to them alone (reason 1,
     asked; `TandemTravel.OfferRegroup`);
   - **See through NAME's optics**: their eyes on a camera of ours, our

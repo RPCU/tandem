@@ -37,7 +37,7 @@ person must still see or hear.
   <!-- prettier-ignore -->
   | Message | Channel | Size | Carries |
   | --- | --- | --- | --- |
-  | `Presence` | Event, kept for late joiners | < 16 | a V's health (a byte) and flags (in a menu, photo mode, in combat, behind a loading screen); at once on a loss or a flag, else 5 Hz at most |
+  | `Presence` | Event, kept for late joiners | < 16 | a V's health (a byte) and flags (in a menu, photo mode, in combat, behind a loading screen, in a restricted or hostile area); at once on a loss or a flag, else 5 Hz at most |
   | `Cue` | State (a late one is worthless) | < 32 | where a shot's bullet ended (`Trace`), and where a ricochet of it hit (`Ricochet`); that a melee swing landed, and where; a tech weapon's charge (`Charge`: its step, how charged; on each change and every 0.25 s while it lasts, so a lost end ends by itself 1.2 s later); a V's area ability (`Slam`, `ChainLightning`, `CyberwareExplosion`: below, "Bullet visuals"). `Ricochet` and `Charge` came with protocol 13, the abilities with 55 |
   | `NpcReaction` | State for a twitch, else Event | < 40 | host only: the hit reaction one of its NPCs starts, as the animation feature the game filled |
   | `NpcVoice` | Event (protocol 23) | < 24 | an NPC's owner: a voice line its NPC's script started, said by every proxy's own voice (`npcs.md`, Voices) |

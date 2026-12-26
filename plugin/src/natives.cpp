@@ -2504,6 +2504,19 @@ struct TandemNative : Red::IScriptable {
                                                         .hostLoads = hostLoads,
                                                         .locked = locked}));
   }
+  // A join our player chooses (travel::HowToJoin): 0 beside them, 1 they
+  // fight, 2 hunted, 3 again too soon, 4 to a point near them, 5 on foot.
+  static std::int32_t HowToJoin(bool fights, bool hunted, bool guarded, bool lockedIn, float since,
+                                float pointToThem, float usToThem) {
+    return static_cast<std::int32_t>(travel::HowToJoin({.fights = fights,
+                                                        .hunted = hunted,
+                                                        .guarded = guarded,
+                                                        .lockedIn = lockedIn,
+                                                        .since = since,
+                                                        .pointToThem = pointToThem,
+                                                        .usToThem = usToThem}));
+  }
+  static std::int32_t JoinAgainIn(float since) { return travel::JoinAgainIn(since); }
   // Our answer to player `to`'s offer (offer 0: we come on our own).
   static void SendRegroupAnswer(std::uint32_t to, std::uint32_t offer, bool accepted) {
     Runtime::Get().SubmitRegroupAnswer({.to = to, .offer = offer, .accepted = accepted});
@@ -3134,6 +3147,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(TakenFarStands);
   RTTI_METHOD(TakenFarClear);
   RTTI_METHOD(GoesAlong);
+  RTTI_METHOD(HowToJoin);
+  RTTI_METHOD(JoinAgainIn);
   RTTI_METHOD(SendRegroupAnswer);
   RTTI_METHOD(TakeRegroups);
   RTTI_METHOD(NodeRefHash);
