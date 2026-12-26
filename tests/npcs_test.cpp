@@ -831,11 +831,11 @@ TEST_CASE("npcs: a rider is drawn once its bones say that it sits") {
   using npcs::Draws;
   using npcs::Hips;
   // As measured in game, 2026-12-26.
-  for (const float hips : {0.65f, 0.67f, 0.68f, 0.42f})
+  for (const float hips : {0.65f, 0.67f, 0.68f, 0.42f, 0.04f, 0.08f, 0.16f})
     CHECK(npcs::ReadHips(true, hips) == Hips::Sits);
   for (const float hips : {0.86f, 0.95f, 1.01f})
     CHECK(npcs::ReadHips(true, hips) == Hips::Upright);
-  for (const float hips : {-0.94f, 0.03f, 3.9f, -16384.f})
+  for (const float hips : {-0.94f, 3.9f, -16384.f})
     CHECK(npcs::ReadHips(true, hips) == Hips::Unread);
   CHECK(npcs::ReadHips(false, 0.67f) == Hips::Unread);
   CHECK(npcs::DrawsRider(Hips::Sits, true, false, 0.2f) == Draws::Wait);

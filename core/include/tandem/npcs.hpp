@@ -744,11 +744,12 @@ Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float n
 // 0.65 to 0.68 m sitting, 0.86 to 1.01 upright through the car's roof (28 of
 // 31 in view), told the seat's stance and animations alike. A body the camera
 // has not seen reads as upright, or as nonsense: it is animated while it is
-// looked at. Not judged (`judged` false: a bike's, whose hips were not
+// looked at. In its seat's own workspot, as the engine seats its riders, 0.04
+// to 0.16. Not judged (`judged` false: a bike's, whose hips were not
 // measured; a player's own passenger; a quest's), and one that must be seen
 // (`must`: it fights, or acts in a scene): drawn kSitSettle after it sat.
 enum class Hips : std::uint8_t { Unread = 0, Sits = 1, Upright = 2 };
-inline constexpr float kHipsLow = 0.3f, kHipsUpright = 0.8f, kHipsHigh = 1.2f; // m
+inline constexpr float kHipsLow = -0.3f, kHipsUpright = 0.8f, kHipsHigh = 1.2f; // m
 Hips ReadHips(bool found, float overRoot);
 enum class Draws : std::uint8_t { Wait = 0, Draw = 1, Never = 2 };
 inline constexpr float kSitSettle = 0.3f, kUprightWait = 5.f; // s

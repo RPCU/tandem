@@ -435,7 +435,7 @@ world with it`). A guest's driver who walked to its own crowd car held
   driverless meanwhile. **By its bones** (`npcs::ReadHips`, `DrawsRider`): told
   alike, 28 of 31 riders in view stood in their seat through the roof (two
   games through Watson, 2026-12-26: hips 0.86 to 1.01 m over the body's root,
-  0.65 to 0.68 sitting); their stance and our own flags said they sat. One that
+  0.65 to 0.68 sitting, 0.04 to 0.16 in the seat's workspot); their stance and our own flags said they sat. One that
   does not sit is never drawn, animated for 10 s whether our camera sees it or
   not so that its pose can be read, looked at still, and drawn should it sit
   (`rider upright`, once a session); one drawn that turns upright in view goes

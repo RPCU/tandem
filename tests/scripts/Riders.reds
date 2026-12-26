@@ -41,7 +41,7 @@ public abstract class VmStubsRiders {
   }
 
   public static func TandemNpcRules_ReadHips(found: Bool, overRoot: Float) -> Int32 {
-    return !found || overRoot < 0.3 || overRoot > 1.2 ? 0 : overRoot < 0.8 ? 1 : 2;
+    return !found || overRoot < -0.3 || overRoot > 1.2 ? 0 : overRoot < 0.8 ? 1 : 2;
   }
 
   public static func TandemNpcRules_DrawsRider(hips: Int32, judged: Bool, must: Bool, sat: Float) -> Int32 {
