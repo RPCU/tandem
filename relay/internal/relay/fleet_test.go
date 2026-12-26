@@ -151,6 +151,7 @@ func TestMisconfiguredReplicasCannotLoop(t *testing.T) {
 func TestResolveFloodAcrossReplicasIsLimited(t *testing.T) {
 	now := time.Now()
 	a := replica(t, 2, 0)
+	a.cfg.PowBits = 4
 	// One source: its burst on a is spent by redirects as by lookups.
 	for i := range a.cfg.CodeLookupBurst {
 		if r := mustHandle(t, a, nobody, ResolveCode(codeOn(2, 1)), now); !r.Redirect.IsValid() {
@@ -171,11 +172,11 @@ func TestResolveFloodAcrossReplicasIsLimited(t *testing.T) {
 	}
 	for i := range a.failCap {
 		from := netip.AddrPortFrom(netip.AddrFrom4([4]byte{10, 7, byte(i >> 8), byte(i)}), 1)
-		if r := mustHandle(t, a, from, ResolveCode(codeOn(2, 0)), now); r.Error != ErrNoCode {
+		if r := resolveProved(t, a, from, codeOn(2, 0), now); r.Error != ErrNoCode {
 			t.Fatalf("failure %d: %+v", i, r)
 		}
 	}
-	if r := mustHandle(t, a, guestA, ResolveCode(codeOn(2, 0)), now); r.Error != ErrSlowDown {
+	if r := resolveProved(t, a, guestA, codeOn(2, 0), now); r.Error != ErrSlowDown {
 		t.Fatalf("past a's share: %+v", r)
 	}
 }
