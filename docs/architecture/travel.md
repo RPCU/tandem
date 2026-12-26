@@ -238,6 +238,8 @@ collision N m under it`; each hold a debug line); the end lines give
     A search's guess (`device find`, `device goto KIND M try`: beside a
     billboard or a machine, perhaps in the air) put back is a log line,
     not the fallback (`TandemLanding.GuardGuess`).
+    A put-back while a screen is up over our world waits for it to close
+    (at most 3 s in a session) and is then made (`m_owed`).
     Each put-back is told to the travel watch as a move of ours, except
     under `regroup jump`, which stands in for a quest's teleport
     (`TandemLanding.GuardNotOurs`): told, they explained the jump itself
