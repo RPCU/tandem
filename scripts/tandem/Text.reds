@@ -763,6 +763,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Mods-YouHave", "You have mods {1} doesn't ({2})");
     this.Text("Tandem-Mods-Same", "{1} has the same mods as you");
     this.Text("Tandem-Mods-Differ", "Mods: {1}");
+    this.Text("Tandem-Mods-DifferWhere", "Your mods and {1}'s differ: some things may look or act otherwise here. Which: pause menu, Co-op, More options, Partners' mods");
     this.Text("Tandem-Mods-Category-Items", "{1} with new items (shown as similar vanilla ones)");
     this.Text("Tandem-Mods-Category-Vehicles", "{1} with new vehicles (shown as similar vanilla ones)");
     this.Text("Tandem-Mods-Category-Characters", "{1} with new characters (shown as vanilla ones)");
@@ -1635,6 +1636,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Mods-YouHave", "Vous avez des mods que {1} n'a pas ({2})");
     this.Text("Tandem-Mods-Same", "{1} a les mêmes mods que vous");
     this.Text("Tandem-Mods-Differ", "Mods : {1}");
+    this.Text("Tandem-Mods-DifferWhere", "Vos mods et ceux de {1} diffèrent : certaines choses peuvent paraître ou agir autrement ici. Lesquelles : menu pause, Coop, Autres options, Mods des partenaires");
     this.Text("Tandem-Mods-Category-Items", "{1} avec de nouveaux objets (montrés comme des objets d'origine proches)");
     this.Text("Tandem-Mods-Category-Vehicles", "{1} avec de nouveaux véhicules (montrés comme des véhicules d'origine proches)");
     this.Text("Tandem-Mods-Category-Characters", "{1} avec de nouveaux personnages (montrés comme ceux d'origine)");

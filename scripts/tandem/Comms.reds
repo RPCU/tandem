@@ -1067,12 +1067,17 @@ public class TandemComms {
       return;
     }
     if news == 2 {
+      // Linked by itself (link = auto) as somebody joins: the party list shows
+      // it, and nobody asked. It was the notice said most, beside "Joined".
+      let asked = TandemCommsNative.LinkSetting() != 0 || this.m_offerFrom == player || this.m_holocall.IsCalling(player);
       if this.m_offerFrom == player {
         this.HideOffer();
       }
       this.m_holocall.Answered(player, name, this.m_now);
-      this.Notice("Comms-Linked", name);
-      this.Sound(n"ui_hacking_access_granted");
+      if asked {
+        this.Notice("Comms-Linked", name);
+        this.Sound(n"ui_hacking_access_granted");
+      }
     } else if news == 3 {
       this.m_holocall.Ended(player, this.m_now);
       this.Notice("Comms-LinkBroken", name);
