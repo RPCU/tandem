@@ -12,6 +12,7 @@ bodies=0
 # once N: his body, each part of his head on it once.
 once() {
   local parts line twice
+  expect 'player [0-9]+: one look on its body' 10
   query parts parts
   [ "$parts" != none ] || fail "no partner's body to look at"
   synced

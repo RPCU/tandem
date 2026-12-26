@@ -109,6 +109,8 @@ constexpr Info kCatalogue[] = {
      "a player's face and body shape could not be put on: the default one"},
     {"clothes late", Degraded, Fallback,
      "a player's clothes were not on its new body in time: shown without some of them"},
+    {"look twice", Degraded, Fallback,
+     "a partner's body wears two looks, one over the other: our own V's under theirs"},
     {"arms look", Degraded, Fallback,
      "our V's arm cyberware has no third-person arms here: the plain arms sent"},
     {"johnny look", Degraded, Fallback,

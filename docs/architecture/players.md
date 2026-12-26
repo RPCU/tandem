@@ -290,7 +290,9 @@ mirror, the menus' dolls) and a scene's V are never registered. Code or
 classes not the ones measured, or a hook refused: `own look` off, said. A
 partner then dresses by its look's keys, clothes and `Held` alone. Scenario
 `partner-same-sex`: a dark man of the creator's on our man's game, each part
-of his head once, and once more after a new body. Not yet run in game.
+of his head once, and once more after a new body. Every partner's body is
+counted so a second after it is shown: `player N: one look on its body`, or the
+fallback `look twice` with what is there twice. Not yet run in game.
 
 ## What a puppet's hands hold
 
