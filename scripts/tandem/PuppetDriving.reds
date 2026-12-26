@@ -183,6 +183,8 @@ public abstract class TandemPuppetDriving {
     }
     if driver > 2 ? lostFor >= TandemPuppetDriving.ReactionMost() : TandemPuppetRules.LostForGood(lostFor) {
       puppet.lostAt = 0.0;
+      // (Not ours any more, or OnFoot would hand it back here.)
+      puppet.controlled = false;
       puppet.footAt = now;
       puppet.footAgain = 0.0;
       TandemNative.Log(s"player \(puppet.player): our controller gone from its body\(TandemPuppetDriving.DriverText(driver)): watched until it is back");
@@ -219,6 +221,15 @@ public abstract class TandemPuppetDriving {
       puppet.stance = gamedataNPCStanceState.Invalid;
     }
     let driver = TandemNative.BodyDriver(body);
+    if puppet.controlled && driver > 2 {
+      // Ours was on it since the seat, and a reaction took it (its own car's
+      // touch, police-host-roadblock 2026-12-26): not one a seat left, which
+      // ours never got past. Its end is waited for (WatchLost).
+      puppet.footAt = 0.0;
+      puppet.footAgain = 0.0;
+      puppet.lostCheckAt = 0.0;
+      return;
+    }
     let act = TandemPuppetRules.FootStep(driver == 1, now - puppet.footAt, puppet.footAgain > 0.0 ? now - puppet.footAgain : -1.0, TandemSummons.InView(game, body));
     if act == 1 {
       puppet.footAgain = now;
