@@ -524,3 +524,62 @@ public class TandemVmTestRealLoad {
     TandemVmTestRealLoad.Play(2);
   }
 }
+
+// The whole tick of a guest at a crowded corner, counted section by section
+// on the plugin's own code: what `perf:` can name (tools/scripts-cost.py
+// whole). Not kept in cost.tsv: it needs the plugin's Linux library.
+public class TandemVmTestRealWhole {
+  // `theirs` of the host's people and `cars` of its street round us, the host
+  // beside us: ten seconds to settle, then two counted, a frame each.
+  private static func Corner(theirs: Int32, cars: Int32) -> Void {
+    let host = TandemBench.Partner("Pana", true);
+    let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let still = new Vector4(0.0, 0.0, 0.0, 0.0);
+    TandemBench.PartnerAt(host, new Vector4(10.0, 0.0, 0.0, 1.0), 0.0, still);
+    VmBench.Seconds(3.0);
+    let i = 0;
+    while i < theirs {
+      TandemBench.PartnerNpc(host, t"Character.Test", new Vector4(3.0 * Cast<Float>(i % 25) - 36.0, 6.0 * Cast<Float>(i / 25) - 12.0, 0.0, 1.0), 0.0);
+      if i % 8 == 7 {
+        VmBench.Frames(1);
+      }
+      i += 1;
+    }
+    i = 0;
+    while i < cars {
+      TandemBench.PartnerCar(host, t"Vehicle.v_standard2_archer_hella_player", new Vector4(8.0 * Cast<Float>(i % 10) - 40.0, 20.0 + 5.0 * Cast<Float>(i / 10), 0.0, 1.0), 0.0, still, 1);
+      i += 1;
+    }
+    VmBench.Seconds(10.0);
+    i = 0;
+    while i < 10 {
+      TandemVmCostStep();
+      i += 1;
+    }
+    // (Our tick by hand: what the engine's frame calls is not counted.)
+    let now = EngineTime.ToDouble(GameInstance.GetEngineTime(GetGameInstance()));
+    i = 0;
+    while i < 60 {
+      TandemBench.Frame(33.0);
+      now += 0.033d;
+      TandemVmSetTimeExact(now);
+      system.VmTestTickOnce();
+      TandemVmCostStep();
+      i += 1;
+    }
+  }
+
+  public static func TestCostWholeAlone() -> Void {
+    TandemVmTestRealWhole.Corner(0, 0);
+  }
+
+  public static func TestCostWholeCorner() -> Void {
+    TandemVmTestRealWhole.Corner(110, 10);
+  }
+}
+
+@addMethod(TandemSystem)
+public func VmTestTickOnce() -> Void {
+  this.m_ticks += 1;
+  this.TickOnce();
+}

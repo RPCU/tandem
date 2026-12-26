@@ -26,6 +26,17 @@ public let m_tandemRide: EntityID;
 @addField(PlayerPuppet)
 public let m_tandemRideNow: Float;
 
+// The hint "Scan and quickhack" is on screen; our V has a cyberdeck, and when
+// that was last asked (real time).
+@addField(PlayerPuppet)
+public let m_tandemSeatHint: Bool;
+
+@addField(PlayerPuppet)
+public let m_tandemSeatDeck: Bool;
+
+@addField(PlayerPuppet)
+public let m_tandemSeatDeckAt: Float;
+
 // Since when the look finds nothing while the panel is open (0: it does).
 @addField(HUDManager)
 public let m_tandemLostAt: Float;
@@ -60,7 +71,9 @@ public abstract class TandemSeatHacks {
       } else {
         TandemNative.Log("seat hacks: our V rides with nobody");
       }
+      v.m_tandemSeatDeckAt = 0.0;
     }
+    TandemSeatHacks.Hint(v, TandemSeatHacks.Deck(v, now));
     TandemSeatHacks.LookAgain(v);
   }
 
@@ -68,7 +81,38 @@ public abstract class TandemSeatHacks {
   public static func End(game: GameInstance, worldStays: Bool) -> Void {
     let v = GetPlayer(game);
     if worldStays && IsDefined(v) {
+      TandemSeatHacks.Hint(v, false);
       TandemSeatHacks.LookAgain(v);
+    }
+  }
+
+  // Riding with a partner and able to quickhack: the cyberdeck asked once a
+  // second.
+  private static func Deck(v: ref<PlayerPuppet>, now: Float) -> Bool {
+    if !EntityID.IsDefined(v.m_tandemRide) {
+      return false;
+    }
+    if v.m_tandemSeatDeckAt == 0.0 || now - v.m_tandemSeatDeckAt >= 1.0 {
+      v.m_tandemSeatDeckAt = now;
+      let equipment = GameInstance.GetScriptableSystemsContainer(v.GetGame()).Get(n"EquipmentSystem") as EquipmentSystem;
+      v.m_tandemSeatDeck = IsDefined(equipment) && EquipmentSystem.IsCyberdeckEquipped(v);
+    }
+    return v.m_tandemSeatDeck;
+  }
+
+  // The game's hint bar tells a passenger one thing, how to get out: ours
+  // tells what else the seat is for, under it, as the bar does on foot and at
+  // the wheel; off while the scanner is on, whose own hints say the rest.
+  public static func Hint(v: ref<PlayerPuppet>, can: Bool) -> Void {
+    let shows = can;
+    if can {
+      let psm = v.GetPlayerStateMachineBlackboard();
+      shows = !IsDefined(psm) || psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vision) != 1;
+    }
+    if NotEquals(shows, v.m_tandemSeatHint) {
+      v.m_tandemSeatHint = shows;
+      TandemText.Hint(v.GetGame(), n"TandemSeatHacks", n"VisionHold", shows, shows ? TandemText.Get("Seat-Scan") : "", inkInputHintHoldIndicationType.FromInputConfig);
+      TandemNative.LogDebug(shows ? "seat hacks: the scanner's hint shown" : "seat hacks: the scanner's hint gone");
     }
   }
 
