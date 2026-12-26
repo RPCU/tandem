@@ -435,7 +435,7 @@ tandem puppet]
   nails apps name their appearances as `a0_000_base__nails.app` does.
   Core's `puppets::DrawnArmsKeys`. [2.51-offline]
 
-### 13.518 A V's chosen breast size shows on a bare chest alone (2026-12-26, the 2.50 exe and the archives read; a film of two games)
+### 13.519 A V's chosen breast size shows on a bare chest alone (2026-12-26, the 2.50 exe and the archives read; a film of two games)
 
 - **Seen**: a woman's puppet with the creator's corpo shape (`breast`
   `t0_000_wa_base__full_breast_big`) in `Items.FormalShirt_02_basic_03` and

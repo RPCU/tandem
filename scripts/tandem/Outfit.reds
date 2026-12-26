@@ -123,7 +123,7 @@ public abstract class TandemOutfit {
   }
 
   // Is a garment over the chest, as the game's own controller of a V's
-  // breasts asks it (research appearance.md §13.518)?
+  // breasts asks it (research appearance.md §13.519)?
   public static func ChestCovered(clothes: array<TweakDBID>) -> Bool {
     for record in clothes {
       let slot = TandemOutfit.SlotOf(record);

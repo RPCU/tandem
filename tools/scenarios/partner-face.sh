@@ -26,7 +26,7 @@ face() {
   expect_peer 'shape change: [0-9]+ region' 30
   expect "player [0-9]+: their shape:.* jaw h[0-9]+4" 10
   # Her chosen breast size is a bare chest's: under a shirt and a jacket the
-  # big one came through both (research appearance.md §13.518).
+  # big one came through both (research appearance.md §13.519).
   reject "player [0-9]+: their shape:.* breast"
   pause 2 # settle: the new shape drawn
   shot "partner-face-$who-2"
