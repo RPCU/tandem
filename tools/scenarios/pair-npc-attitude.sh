@@ -25,9 +25,9 @@ pause 2 # settle: its proxy on the partner's game (no line names it there)
 pmark
 cmd npc attitude hostile "$npc"
 expect "npc attitude: our npc $npc .* to player [0-9]+: 2 " 5
-expect_partner "attitudes: proxy $npc to our V 2 \(its owner's word\)" 3
-pcmd npc attitude report
-expect_partner "npc attitude: proxy $npc to our V 2 \(its owner's word 2\)" 10
+# (Its state, asked for: the line of a change is not said when its group's
+# shared anger turned the proxy first, 2026-12-26.)
+await_preport 3 "npc attitude: proxy $npc to our V 2 \(its owner's word 2\)" npc attitude report
 # Our V, close to the fight, is drawn in too, whoever did it (npcs.md, "Whom
 # a provoked gang fights").
 expect 'anger: .* turns on player [0-9]+ too, close to the fight' 10
