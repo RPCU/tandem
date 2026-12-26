@@ -57,7 +57,8 @@ until [ "$(grep -c 'host clock [0-9]* s: ' "$peer_log" || true)" -ge $((updates 
 done
 [ "$(grep -c 'host clock [0-9]* s: ' "$peer_log" || true)" -ge $((updates + 2)) ] || fail "the mock heard no two updates of the host's clock within 40 s"
 during=$(grep -o 'rate [0-9.]*' "$peer_log" | tail -1 | cut -d' ' -f2)
-awk -v b="$before" -v d="$during" 'BEGIN { exit !(d >= 0.9 * b) }' ||
+# (A stop is 0, a slow motion far below half; one sample alone spread 7.0 to 8.1.)
+awk -v b="$before" -v d="$during" 'BEGIN { exit !(d >= 0.5 * b) }' ||
   fail "the host's clock slowed while the popup was open: rate $during, $before before"
 # Still up all that time: only the player's key closes it.
 query popup popup
