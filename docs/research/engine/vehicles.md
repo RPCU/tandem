@@ -2145,3 +2145,20 @@ false)` answered V's own car at 0.52 m, and with line of sight and
 - Seated again, the body left the seat once or twice more within 2 s with no
   bump seen, in its riding pose, up to 114 m off. The forced ragdoll still on
   as it is mounted is the likely reason. [unverified]
+
+### 13.518 A car hitting V on foot: the push grows with the car's speed (2026-12-26, game 2.50, exe read)
+
+- `gameOnCarHitPlayer` (`PlayerPuppet.OnCarHitPlayer`: its `hitDirection`
+  `+0x40`, `seperationImpulse` `+0x50`, `carId` `+0x60`) is made in two places. `0x142b92c80`
+  (from `0x141235090`): the direction from the car to V, no impulse.
+  `0x142af13d0` (from `0x14252ba54`, reached by the grid walk `0x140b3b4d4`):
+  per vehicle an entry of place, reach, forward and a signed speed; past a
+  threshold of that speed, V touched and on the side it moves to, with an
+  impulse from `0x142ae43e4`. [2.5-static]
+- `0x142ae43e4`: a part to the car's side (75 falling to 0 as V's height over
+  the car's front goes 0 to 0.2 m, whatever the speed) and a part along the
+  motion, 0 to 500 as the speed goes 0 to 50 m/s, and no more. [2.5-static]
+- Where the entry's speed comes from (the runtime data's, §13.155, or
+  another) was not followed. [unverified]
+- The script queues `Attacks.CarHitPlayer` whatever the speed, once per 5 s,
+  and gives V the impulse when it is not zero. [2.51-offline]
