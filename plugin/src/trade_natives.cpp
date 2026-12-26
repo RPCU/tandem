@@ -63,11 +63,7 @@ struct Table {
   trade::Keeper keeper;
   // A commit for which we hold nothing: a trade left before it was applied
   // and answered, or none of ours (TradeSettle).
-  struct Waiting {
-    proto::TradeCommit commit;
-    std::uint64_t sinceUs{};
-  };
-  std::deque<Waiting> settling;
+  trade::Waiting settling;
   std::deque<proto::TradeCommit> settled; // ours: applied at the next events
   bool settles{};                         // the last commit was one of those
   std::optional<proto::TradeCommit> last;
@@ -158,9 +154,9 @@ const proto::TradeOffer &Side(std::int32_t side) {
     return seat.Remove();
   case 7: {
     const auto &settling = TheTable().settling;
-    if (settling.empty())
+    if (settling.Empty())
       return none;
-    const auto &commit = settling.front().commit;
+    const auto &commit = settling.First().commit;
     return FirstIsOurs(commit) ? commit.first : commit.second;
   }
   default:
@@ -258,7 +254,7 @@ struct TandemTrade : Red::IScriptable {
     TradeRecordWritten(0, false);
   }
   // A commit for which we hold nothing waits (side 7: what it has us give).
-  static bool TradeSettling() { return !TheTable().settling.empty(); }
+  static bool TradeSettling() { return !TheTable().settling.Empty(); }
   // It is judged (trade::Keeper::Judge). `ready`: our V is the one its
   // record says; `covers`: side 7 is all in its inventory. 0 waits on,
   // 1 ours (its events come next), 2 applied before (answered), 3 not ours,
@@ -267,10 +263,10 @@ struct TandemTrade : Red::IScriptable {
   static std::int32_t TradeSettle(bool ready, bool covers) {
     auto &table = TheTable();
     if (Runtime::Get().You() == proto::kNoPlayer)
-      table.settling.clear(); // (out of that session: said again in the next)
-    if (table.settling.empty())
+      table.settling.Clear(); // (out of that session: said again in the next)
+    if (table.settling.Empty())
       return 0;
-    const auto waiting = table.settling.front();
+    const auto waiting = table.settling.First();
     const auto &commit = waiting.commit;
     const auto you = FirstIsOurs(commit) ? commit.first.player : commit.second.player;
     const bool late = net::NowUs() - waiting.sinceUs >= kSettleWaitUs;
@@ -280,7 +276,7 @@ struct TandemTrade : Red::IScriptable {
     // (One that is ours is never refused for our V being slow to be ready.)
     if (judged.wait && (!late || judged.verdict == Verdict::Apply))
       return 0;
-    table.settling.pop_front();
+    table.settling.DropFirst();
     if (!judged.wait && judged.verdict == Verdict::Apply) {
       table.settled.push_back(commit);
       return 1;
@@ -328,7 +324,7 @@ struct TandemTrade : Red::IScriptable {
     auto &seat = Seat();
     const bool had = seat.Holding() || seat.Is() != trade::Seat::State::None;
     TheTable().keeper.WorldGone();
-    TheTable().settling.clear();
+    TheTable().settling.Clear();
     TradeLink::Get().Send(seat.Abandon());
     return had;
   }
@@ -408,9 +404,7 @@ struct TandemTrade : Red::IScriptable {
       if (const auto *commit = std::get_if<proto::TradeCommit>(&message)) {
         if (!seat.Holding() || seat.Held().id != commit->id) {
           // (Said again each second until it is answered.)
-          if (std::ranges::none_of(table.settling,
-                                   [&](const auto &w) { return w.commit.id == commit->id; }))
-            table.settling.push_back({*commit, net::NowUs()});
+          table.settling.Add(*commit, net::NowUs());
           continue;
         }
         table.last = *commit;

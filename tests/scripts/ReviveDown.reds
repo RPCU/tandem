@@ -49,6 +49,9 @@ public abstract class VmStubsReviveDown {
     if Equals(feature, "pose stream") {
       return TandemVmGetInt("streamOff") == 0;
     }
+    if Equals(feature, "activity marks") {
+      return TandemVmGetInt("marksOff") == 0;
+    }
     if Equals(feature, "slide guard") {
       return false;
     }
@@ -164,6 +167,16 @@ public func VmTestNoSpot() -> Bool {
   return this.NoSpot(GetPlayer(this.m_game), 2u, "Judy", "out of combat", null, false);
 }
 
+// (The game's own death: its state machine and stat pools.)
+@addMethod(TandemRevive)
+public func VmTestEnded(why: String) -> String {
+  this.m_life = 2;
+  this.m_lost = true;
+  this.m_dying = false;
+  this.SessionEnded(why);
+  return this.m_dying ? "dies" : (this.m_lost ? "waits" : "neither");
+}
+
 // The clock the revive's times are read on, after a tick at `now` (one that
 // does nothing else: our V is dying).
 @addMethod(TandemRevive)
@@ -198,6 +211,15 @@ public class TandemVmTestReviveDown {
     let up = revive.VmTestNoSpot();
     TandemVmAssert(up, "up all the same");
     TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "revive: respawn near (out of combat): where we lie"), "near where it lies: " + TandemVmGetStr("log"));
+  }
+
+  // Everyone down, our V waits two minutes for the host's reload. A host that
+  // said goodbye reloads nothing: no reason to lie there.
+  public static func TestTheHostQuitsWithEveryoneDown() -> Void {
+    let revive = VmRevive.Scene(2);
+    TandemVmEqualStr(revive.VmTestEnded("the host is gone"), "waits", "a line lost, a crash: it may be back");
+    TandemVmEqualStr(revive.VmTestEnded("left the session"), "dies", "the host left");
+    TandemVmEqualStr(revive.VmTestEnded("the game closed"), "dies", "the host quit its game");
   }
 
   // Somebody's pause menu holds the world, and our tick: the 120 s, a hold and

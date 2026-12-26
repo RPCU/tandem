@@ -149,7 +149,11 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     time went 3.5 m through the wall; paced by the frame's pair alone, it
     went 3.8 m in once that pair had passed; a car scraping on or rolling
     back is never braked past what its states show; a frozen driver's chord, which no state shows, is
-    owed back as it ends: none taken; a frame the engine moved 2 ms or
+    owed back as it ends: none taken; a pair no frame of ours fell into,
+    stepped over whole, counts as shown too: a scan's end, 0.5 to 17 m/s
+    within 34 ms, was taken for a correction on a passenger at 28 fps, its
+    copy 6.75 m behind and 2.5 s in coming back (`pair-scan-bubble-driver`,
+    2026-12-26; 16.9 m at most over simulated scans at 20 and 28 fps); a frame the engine moved 2 ms or
     more less than its real time owes nothing, its rest goes to the
     correction); the rest (leaving a
     guess, a hitch of the driver's game that froze its car while the clock

@@ -172,6 +172,14 @@ public class TandemSaves {
     }
   }
 
+  // A save the player asked for as a guest (the save keys, Coop.reds), held
+  // and taken as the Exit is.
+  public func TakeSave() -> Void {
+    if TandemProgress.TakeSave() {
+      this.GuestSave(false);
+    }
+  }
+
   // Four times a second, in a session or not (TandemSystem.OnTick).
   public func Tick() -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetEngineTime(this.m_game));
@@ -180,10 +188,7 @@ public class TandemSaves {
     }
     this.m_lastTick = now;
     this.TakeExit();
-    // A save the player asked for as a guest (the save keys, Coop.reds).
-    if TandemProgress.TakeSave() {
-      this.GuestSave(false);
-    }
+    this.TakeSave();
     this.CheckpointTick(now);
     let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
     if TandemSaveRules.OfferEnds(this.m_offering, guest, now, this.m_offerUntil) {
