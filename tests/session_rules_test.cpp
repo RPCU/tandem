@@ -51,8 +51,18 @@ TEST_CASE("session rules: a guest whose line is lost waits for it, two minutes a
   wait.Tried("refused: your tandem speaks protocol 1");
   CHECK_FALSE(wait.Waits(10 * kSecond));
   REQUIRE(wait.Lost("the host is gone", "Panam", 5 * kSecond));
-  wait.Back();
-  CHECK_FALSE(wait.Waits(6 * kSecond));
+  wait.Back(25 * kSecond);
+  CHECK_FALSE(wait.Waits(25 * kSecond));
+  CHECK(wait.Host() == "Panam"); // (the welcome's notice names it)
+  // Gone again 2 s later: the same two minutes. After 10 s together: anew.
+  REQUIRE(wait.Lost("the host is gone", "Panam", 27 * kSecond));
+  CHECK(wait.Left(27 * kSecond) == doctest::Approx(98.f));
+  wait.Back(124 * kSecond);
+  CHECK_FALSE(wait.Lost("the host is gone", "Panam", 126 * kSecond)); // they are over: home
+  REQUIRE(wait.Lost("the host is gone", "Panam", 200 * kSecond));
+  wait.Back(210 * kSecond);
+  REQUIRE(wait.Lost("the host is gone", "Panam", 220 * kSecond));
+  CHECK(wait.Left(220 * kSecond) == doctest::Approx(120.f));
 }
 
 TEST_CASE("session rules: the join's watch") {

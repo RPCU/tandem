@@ -831,7 +831,7 @@ struct NetThread::Impl {
                   rejoin.Joined(*secret, relay ? relay->at : std::string());
                 }
                 wasIn = true;
-                runtime.ComeBackOver(); // back, if we waited (the welcome says it)
+                runtime.CameBack(); // if we waited
                 // Our ids from now on: past any the session's record held
                 // under our player id (an earlier run of our game that
                 // crashed, a player that left: heirs may still run those).

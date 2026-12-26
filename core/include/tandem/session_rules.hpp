@@ -52,21 +52,24 @@ std::uint32_t WatchJoin(std::int32_t role, std::int32_t state, bool arriving, bo
 class ComeBack {
 public:
   static constexpr std::uint64_t kWithinUs = 120'000'000;
+  static constexpr std::uint64_t kHeldUs = 10'000'000;
   static constexpr std::uint64_t kTryEveryUs = 1'000'000; // from one try's end to the next
   // A session we were in ended so, now: true when we wait for it (a line lost
   // or a host's game gone without a word; a goodbye is the host's choice).
   bool Lost(std::string_view why, std::string host, std::uint64_t nowUs);
   // A try ended so: a host that says no in words ends the wait.
   void Tried(std::string_view why);
-  void Back() { *this = {}; }
+  // In the session again. A line that comes and goes: lost again within
+  // kHeldUs, the same two minutes go on.
+  void Back(std::uint64_t nowUs);
   void Over() { *this = {}; }
-  bool Waits(std::uint64_t nowUs) const { return m_untilUs && nowUs < *m_untilUs; }
+  bool Waits(std::uint64_t nowUs) const { return !m_backUs && m_untilUs && nowUs < *m_untilUs; }
   // Seconds left (0: not waiting), and whom for.
   float Left(std::uint64_t nowUs) const;
   const std::string &Host() const { return m_host; }
 
 private:
-  std::optional<std::uint64_t> m_untilUs;
+  std::optional<std::uint64_t> m_untilUs, m_backUs;
   std::string m_host;
 };
 

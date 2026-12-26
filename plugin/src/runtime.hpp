@@ -318,6 +318,7 @@ public:
   // the net thread's tries and the host's welcome move it, a stop ends it.
   bool WaitForHost(std::string_view why, std::string host);
   void ComeBackTried(std::string_view why);
+  void CameBack();
   void ComeBackOver();
   bool WaitingForHost() const;
   float WaitingLeft() const;

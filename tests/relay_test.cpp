@@ -959,6 +959,74 @@ TEST_SUITE("relay") {
     }
   }
 
+  TEST_CASE("a host whose public address changes: its guest is back by the host's ID") {
+    NEEDS_RELAY(relay);
+    std::string error;
+    Router router(NextPort(), *relay);
+    REQUIRE(router.Bound());
+    auto hosting = router.Options();
+    hosting.hostKey = net::HostKey{0x52, static_cast<std::uint8_t>(NextPort()), 9};
+    hosting.hostOpen = true;
+    hosting.direct = false;
+    auto host = Endpoint::Host({"host"}, NextPort(), error, {}, hosting);
+    REQUIRE_MESSAGE(host, error);
+    std::unique_ptr<Endpoint> guest;
+    std::string ended;
+    const auto play = [&](const std::function<bool()> &done, std::chrono::milliseconds limit) {
+      std::vector<Endpoint *> games{host.get()};
+      if (guest)
+        games.push_back(guest.get());
+      return Pump(
+          games,
+          [&](std::size_t i, const std::vector<SessionEvent> &events) {
+            router.Serve();
+            for (const auto &event : events)
+              if (const auto *e = std::get_if<events::Ended>(&event); e && i == 1)
+                ended = e->reason;
+            return done();
+          },
+          limit);
+    };
+    std::string code;
+    REQUIRE(play(
+        [&] {
+          const auto status = host->Relay();
+          code = status ? status->code : "";
+          return !code.empty() && status->hostBound == net::HostPresence::Joinable;
+        },
+        5s));
+    auto configured = *relay;
+    configured.code = code;
+    configured.direct = false;
+    guest = Endpoint::Join({"guest"}, JoinTarget{.relay = configured}, error);
+    REQUIRE_MESSAGE(guest, error);
+    REQUIRE(play([&] { return guest->IsJoined(); }, 5s));
+    net::Rejoin rejoin;
+    REQUIRE(guest->RelaySessionSecret());
+    rejoin.Joined(*guest->RelaySessionSecret(), guest->Relay()->at);
+
+    router.Move();
+    const auto moved = std::chrono::steady_clock::now();
+    REQUIRE(play([&] { return !ended.empty(); }, 12s));
+    CHECK(ended == "the host is gone");
+    // Its tries as the plugin's net thread makes them, a second apart.
+    const auto id = net::HostIdOf(*hosting.hostKey);
+    bool back = false;
+    for (int i = 0; i < 6 && !back; ++i) {
+      CHECK_FALSE(rejoin.Ended(ended));
+      ended.clear();
+      play([] { return false; }, 1s);
+      guest = Endpoint::Join({"guest"}, JoinTarget{.relay = rejoin.Next(configured, id)}, error);
+      REQUIRE_MESSAGE(guest, error);
+      play([&] { return guest->IsJoined() || !ended.empty(); }, 15s);
+      back = guest->IsJoined();
+    }
+    CHECK(back);
+    const std::chrono::duration<double> took = std::chrono::steady_clock::now() - moved;
+    MESSAGE("back in the session ", took.count(), " s after the host moved");
+    CHECK(took.count() < 60.); // within the guest's wait (ComeBack: 120 s)
+  }
+
   TEST_CASE("the replica that held the session stays down: a guest finds the host on another") {
     const char *binary = std::getenv("TANDEM_RELAY_BIN");
     if (!binary) {

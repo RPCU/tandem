@@ -159,6 +159,10 @@ std::int32_t RespawnWhy(bool calm, float now, float calmSince, float downAt) {
   return 0;
 }
 
+float DownAtWaiting(float downAt, float dt, float now) {
+  return std::min(std::max(downAt + dt, now - (kOutFor - kLeftAfterWait)), now);
+}
+
 std::int32_t NearestUp(std::span<const std::int32_t> lives, std::span<const float> distances) {
   std::int32_t nearest = -1;
   float best = -1.0f;

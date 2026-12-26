@@ -208,6 +208,28 @@ public class TandemLanding {
     return Vector4(below, water ? 1.0 : 0.0, 0.0, 0.0);
   }
 
+  // Our V waiting for a lost line, put out of a car at speed or off a bridge:
+  // on the ground under it before it falls deep (landing::SetDown).
+  public static func SetDown(game: GameInstance) -> Void {
+    let player = GetPlayer(game);
+    if !IsDefined(player) {
+      return;
+    }
+    let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    let at = player.GetWorldPosition();
+    let hit: TraceResult;
+    let below = -1.0;
+    if GameInstance.GetSpatialQueriesSystem(game).SyncRaycastByCollisionGroup(at, Vector4(at.X, at.Y, at.Z - 500.0, 1.0), n"Static", hit, true, false) && TraceResult.IsValid(hit) {
+      below = at.Z - hit.position.Z;
+    }
+    if !TandemStory.LandingSetDown(TandemMovement.Flags(psm), VehicleComponent.IsMountedToVehicle(game, player), below) {
+      return;
+    }
+    let to = Vector4(at.X, at.Y, at.Z - below + 0.1, 1.0);
+    TandemNative.Log(s"landing: our V falls as its line is lost: set on the ground \(FloatToStringPrec(below, 1)) m under it");
+    GameInstance.GetTeleportationFacility(game).Teleport(player, to, TandemYawAngles(player.GetWorldYaw()));
+  }
+
   // Our V's health (percent), for the log: a put-back must not hurt.
   public static func Health(game: GameInstance) -> Float {
     let player = GetPlayer(game);

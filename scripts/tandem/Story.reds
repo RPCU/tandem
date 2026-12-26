@@ -2025,6 +2025,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private func WaitTick() -> Void {
     if this.m_waiting && this.m_you == 0u && TandemNative.Waiting() {
       this.m_restrictions.GuestTick(this.Now(), [t"GameplayRestriction.NoCombat", t"GameplayRestriction.NoWorldInteractions", t"BaseStatusEffect.Invulnerable"]);
+      TandemLanding.SetDown(this.GetGameInstance());
       return;
     }
     if this.m_waiting && !TandemNative.Waiting() && this.m_you == 0u && TandemNative.You() == 0u {

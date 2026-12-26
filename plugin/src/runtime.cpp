@@ -243,6 +243,10 @@ void Runtime::ComeBackTried(std::string_view why) {
   std::lock_guard _(m_waitLock);
   m_comeBack.Tried(why);
 }
+void Runtime::CameBack() {
+  std::lock_guard _(m_waitLock);
+  m_comeBack.Back(net::NowUs());
+}
 void Runtime::ComeBackOver() {
   std::lock_guard _(m_waitLock);
   m_comeBack.Over();

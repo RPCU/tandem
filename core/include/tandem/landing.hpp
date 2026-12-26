@@ -135,6 +135,13 @@ bool StoodOnGround(std::uint16_t flags);
 // the spot behind then, and the hold moves to the feet if it must.
 bool ToFeet(float metresAway, bool groundBehind, bool partnerStands);
 
+// Our V waiting for a lost line (session.md, "Coming back by itself") falls,
+// put out of a car at speed or on a bridge: set on the ground `below` metres
+// under it (-1: none traced) before it falls deep. In a seat, swimming, on a
+// ladder: no.
+inline constexpr float kSetDownFrom = 2.f;
+bool SetDown(std::uint16_t flags, bool seated, float below);
+
 class Guard {
 public:
   // Our V just sent to `spot`. `hold`: the spot stands on something.

@@ -196,6 +196,10 @@ float CalmSince(bool calm, float since, float now);
 inline constexpr float kCalmFor = 3.0f;
 inline constexpr float kOutFor = 30.0f;
 std::int32_t RespawnWhy(bool calm, float now, float calmSince, float downAt);
+// Down while we wait for a lost line (session.md): the time stands still,
+// `dt` seconds gone since the last tick; back, at least kLeftAfterWait is left.
+inline constexpr float kLeftAfterWait = 10.0f;
+float DownAtWaiting(float downAt, float dt, float now);
 // The nearest partner that is up and seen (distance < 0: not seen): its
 // index, -1 none.
 std::int32_t NearestUp(std::span<const std::int32_t> lives, std::span<const float> distances);

@@ -89,6 +89,8 @@ public native class TandemReviveRules extends IScriptable {
   public static native func CalmSince(calm: Bool, since: Float, now: Float) -> Float
   // 0 not yet, 1 out of combat, 2 30 s out.
   public static native func RespawnWhy(calm: Bool, now: Float, calmSince: Float, downAt: Float) -> Int32
+  // Down while a lost line is waited for: when we went down, moved on.
+  public static native func DownAtWaiting(downAt: Float, dt: Float, now: Float) -> Float
   // The nearest partner up and seen (distance < 0: not seen): its index, -1 none.
   public static native func NearestUp(lives: array<Int32>, distances: array<Float>) -> Int32
   public static native func SeatFits(valid: Bool, driver: Bool) -> Bool

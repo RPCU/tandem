@@ -619,3 +619,18 @@ TEST_CASE(
   CHECK(above.Step({0.f, 0.f, 48.5f}, nullptr, true, now += 0.03f, kFalling, 2.f) == Act::None);
   CHECK_FALSE(above.Active());
 }
+
+TEST_CASE("a V falling as its line is lost is set on the ground under it") {
+  using movement::Detailed;
+  const auto flags = [](Detailed how, movement::Swim swim = movement::Swim::None) {
+    return movement::Pack({.known = true, .detailed = how, .swim = swim});
+  };
+  CHECK(landing::SetDown(flags(Detailed::Fall), false, 40.f));
+  CHECK(landing::SetDown(flags(Detailed::Jump), false, landing::kSetDownFrom));
+  CHECK_FALSE(landing::SetDown(flags(Detailed::Fall), false, 1.5f));  // lands by itself
+  CHECK_FALSE(landing::SetDown(flags(Detailed::Fall), false, -1.f));  // nothing traced
+  CHECK_FALSE(landing::SetDown(flags(Detailed::Fall), true, 40.f));   // in its car, a jump
+  CHECK_FALSE(landing::SetDown(flags(Detailed::Stand), false, 40.f)); // on what no trace sees
+  CHECK_FALSE(landing::SetDown(flags(Detailed::Ladder), false, 40.f));
+  CHECK_FALSE(landing::SetDown(0, false, 40.f));
+}
