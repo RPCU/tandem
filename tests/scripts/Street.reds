@@ -7,6 +7,9 @@
 
 @addMethod(TandemTraffic)
 public func VmStreetPlaces() -> Void {
+  // (Filled anew before each use; a car gone since is on it until then, and
+  // the bench's check of the bodies' owners would read it as a second one.)
+  ArrayClear(this.m_theirs);
   for car in this.m_cars {
     let body = GameInstance.FindEntityByID(this.m_game, car.body);
     if !car.mine && IsDefined(body) {
@@ -41,14 +44,20 @@ public func VmStreetBodies() -> Void {
   }
 }
 
-// `--every S`: a seat every S seconds, whatever core says.
+// `--every S`: a seat every S seconds at most, whatever core says; the one
+// whose turn it was asks again.
+@addField(TandemNpcs)
+public let vmSeatFrom: Float;
+
 @wrapMethod(TandemNpcs)
 private func SeatNow(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
-  wrappedMethod(proxy, now);
-  if TandemVmGetInt("street") == 1 && this.m_seatGateAt > now {
-    let every = StringToFloat(TandemBench.Env("TANDEM_STREET_EVERY"));
-    this.m_seatGateAt = every > 0.0 ? now + every : this.m_seatGateAt;
+  if TandemVmGetInt("street") == 1 {
+    if now < this.vmSeatFrom {
+      return;
+    }
+    this.vmSeatFrom = now + StringToFloat(TandemBench.Env("TANDEM_STREET_EVERY"));
   }
+  wrappedMethod(proxy, now);
 }
 
 public class TandemVmTestRealReplay {
@@ -64,6 +73,22 @@ public class TandemVmTestRealReplay {
     TandemVmSet("GetMountingFacility", new VmRides());
     let seconds = TandemBench.PartnerStreet(host, path);
     TandemVmAssert(seconds > 0.0, s"\(path) is a street");
+    // Vehicles of our own left standing there ("x y z yaw[ all];…", the case's `# own:`).
+    let own = StrSplit(TandemBench.Env("TANDEM_STREET_OWN"), ";");
+    let n = 0;
+    while n < ArraySize(own) {
+      let at = StrSplit(own[n], " ");
+      if ArraySize(at) >= 4 {
+        let ours = VmTraffic.World(41000ul + Cast<Uint64>(n), new Vector4(StringToFloat(at[0]), StringToFloat(at[1]), StringToFloat(at[2]), 1.0));
+        ours.vmPlayers = true;
+        TandemVmPlace(ours, ours.GetEntityID(), ours.GetWorldPosition(), StringToFloat(at[3]));
+        if ArraySize(at) == 5 {
+          system.m_ownCar = ours.GetEntityID();
+        }
+        system.Traffic().VmTestLive(ours);
+      }
+      n += 1;
+    }
     let player = GetPlayer(GetGameInstance());
     let frames = CeilF(seconds * 30.0);
     let i = 0;

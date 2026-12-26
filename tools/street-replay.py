@@ -18,6 +18,9 @@ script-bench.md); the engine's part, a body made and a seat taken, is the
 living world's (tests/scripts/Street.reds). The two logs it writes are read as
 a real run's are.
 
+A case's `# own: X Y Z YAW[ all];…` line: vehicles our V left standing there
+(`all`: its own one, which every game has).
+
 --every S  one seat every S seconds, whatever core says (1: as until #1409)
 
 Needs the game's script bundle and the plugin's Linux build (tools/bench-lib.sh
@@ -76,17 +79,17 @@ def cut(runs, shows, out, where):
                 # (Shared before it was first listed: from its body's line on the other game.)
                 first, at, flags = announced.get(car, (now, one["at"], "0"))
                 if first < now:
-                    say(first, "C", car, *at, flags)
+                    say(first, "C", car, *at, flags, one["yaw"])
                     say(now, "P", car, *one["at"])
                 else:
-                    say(now, "C", car, *one["at"], flags)
+                    say(now, "C", car, *one["at"], flags, one["yaw"])
             else:
                 say(now, "P", car, *one["at"])
     # Those that came and went between two lists.
     for car, (now, at, flags) in announced.items():
         if car not in seen and now < gone.get(car, 0):
             seen.add(car)
-            say(now, "C", car, *at, flags)
+            say(now, "C", car, *at, flags, 0.0)
     for car in seen & gone.keys():
         say(gone[car], "G", car)
     for now, here, _ in tool.lists(ours):
@@ -123,10 +126,12 @@ def numbers(tool, runs, shows):
 
 
 def play(case, folder, every):
-    env = {**os.environ, "TANDEM_BENCH_LOGS": str(folder), "TANDEM_STREET": str(case), "TANDEM_STREET_EVERY": str(every)}
+    own = re.search(r"^# own: (.*)$", case.read_text(), re.M)
+    env = {**os.environ, "TANDEM_BENCH_LOGS": str(folder), "TANDEM_STREET": str(case), "TANDEM_STREET_EVERY": str(every), "TANDEM_STREET_OWN": own[1] if own else ""}
     done = subprocess.run([ROOT / "tools/scripts-test.sh", "TandemVmTestRealReplay"], env=env, capture_output=True, text=True)
-    if not re.search(r"^ok: 1 passed|1 passed, 0 failed", done.stdout + done.stderr, re.M):
-        sys.stderr.write(done.stdout[-3000:] + done.stderr[-3000:])
+    if done.returncode:
+        said = [line for line in (done.stdout + done.stderr).splitlines() if re.match(r"FAIL|FAILED|\[ERROR|Error|error", line)]
+        sys.stderr.write("\n".join(said[:20]) + "\n")
         sys.exit("street-replay: the replay itself failed (above)")
     return folder / "game.log", folder / "partner.log"
 
@@ -180,7 +185,7 @@ def main():
             rows = [row for row in tool.judge(*logs) if row[1] == "partner" and row[0] == "FAIL"]
             wrong += bool(rows)
             what = "; ".join(f"{name}: {said}" for _, _, name, said in rows)
-            print(f"{case.stem}: {'WRONG: ' + what if rows else 'right'} ({found['riders with a body']} riders, {found.get('empty, % (50 m)', 0):.0f} % of the moving cars near empty, seated in {found.get('to the seat, median s', 0):.1f} s)")
+            print(f"{case.stem}: {'WRONG: ' + what if rows else 'right'} ({found['riders with a body']} riders, {found['never seated']} never seated, {found['empty, % (25 m)']:.0f} % of the moving cars within 25 m empty)")
     return 1 if wrong else 0
 
 

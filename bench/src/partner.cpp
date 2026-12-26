@@ -56,7 +56,7 @@ struct Npc {
 // A street as a real run's logs told it (tools/street-replay.py cut), played by
 // the game that ran it. A line an event, by time: when, a letter, the rest.
 //   V T X Y Z            our V is there (H: the game's own)
-//   C T CAR X Y Z FLAGS  a car is announced; P: it is there; G T CAR: gone
+//   C T CAR X Y Z FLAGS YAW  a car is announced; P: it is there; G T CAR: gone
 //   R T NPC CAR SLOT     somebody sits in it
 struct Street {
   struct Event {
@@ -64,6 +64,7 @@ struct Street {
     char kind{};
     std::uint32_t id{}, car{}, flags{};
     proto::Vec3 place;
+    float yaw{};
     std::string slot;
   };
   struct Way {
@@ -311,7 +312,7 @@ std::optional<Street> ReadStreet(const char *path) {
       (event.kind == 'V' ? street.ours : street.theirs).places.emplace_back(event.at, at);
       break;
     case 'C':
-      words >> event.id >> at.x >> at.y >> at.z >> event.flags;
+      words >> event.id >> at.x >> at.y >> at.z >> event.flags >> event.yaw;
       street.ways[event.id].places.emplace_back(event.at, at);
       break;
     case 'P':
@@ -365,16 +366,18 @@ void PlayStreet(Game &game) {
            .record = RecordId("Vehicle.v_standard2_archer_hella_player"),
            .entity = (event.flags & 1) != 0 ? traffic::SpotId(event.place) : std::uint64_t{0},
            .position = event.place,
-           .orientation = YawOf(0.f),
+           .orientation = YawOf(event.yaw),
            .flags = static_cast<std::uint16_t>(event.flags)});
       if (!endpoint.OwnsTraffic(id)) {
         ++street.refused;
         continue;
       }
       street.cars[event.id] = id;
-      game.cars[id] = {
-          .now = {.id = id, .position = event.place, .orientation = YawOf(0.f), .velocity = {}},
-          .flags = static_cast<std::uint16_t>(event.flags)};
+      game.cars[id] = {.now = {.id = id,
+                               .position = event.place,
+                               .orientation = YawOf(event.yaw),
+                               .velocity = {}},
+                       .flags = static_cast<std::uint16_t>(event.flags)};
     } else if (const auto car = street.cars.find(event.kind == 'R' ? event.car : event.id);
                car == street.cars.end() || !game.cars.contains(car->second)) {
       continue;
