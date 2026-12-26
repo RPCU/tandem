@@ -1,5 +1,6 @@
 # A partner with a man's V on our man's game, in another skin, hair and face: his own look alone, each part of his head and hair on his body once, never our V's under it; the same on the body built again as his look changes
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-26 (#1467)
 # V's template puts our own V's look on a body of our V's sex as it starts
 # (research appearance.md §13.520): both test Vs were alike, and nobody saw it
 # (logs of 2026-12-24: each part twice). Our V must be a man.

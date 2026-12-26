@@ -498,8 +498,9 @@ tandem puppet]
 - **Seen**: a man's puppet on a man's game (four logs, `puppet parts`) had
   each mesh of head, hair, body and arms twice; a woman's on that game its
   head and hair once. [2.51-tested] The arms' second set was the impostor's
-  (§13.503), left out since that evening; the head's and hair's since: not
-  looked at. [unverified]
+  (§13.503), left out since that evening; head, hair and body stayed twice
+  (2026-12-26 19:00), and are there once with the two starts hooked (four
+  bodies, 19:21). [2.51-tested]
 
 ### 13.516 The meshes of a V's head, by component name and class (2026-12-24, every option of both creators read offline, up to four appearances of each `.app`; two puppets' logs)
 
