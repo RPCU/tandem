@@ -583,6 +583,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-activity-not-marked", "an NCPD activity on your map shows your own state, not the host's");
     this.Text("Tandem-Degraded-Id-activity-untracked", "an NCPD activity you tracked was not tracked again: track it from the map");
     this.Text("Tandem-Degraded-Id-own-content-partly-done", "a gig or activity you finished on your own in co-op is done at home, but its map pin or world may still show it open, or its scene play again");
+    this.Text("Tandem-Degraded-Id-helper-pay", "a quest you had done before paid you nothing for your help");
     this.Text("Tandem-Degraded-Id-prop-not-held", "an object another player moved could not be moved here");
     this.Text("Tandem-Degraded-Id-prop-put-back", "an object you knocked over was put back: the other player's game did not move it");
     this.Text("Tandem-Degraded-Id-prop-held-colliding", "an object another player moves may knock into things here");
@@ -712,10 +713,10 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Story-NoReturn", "{1} passed the point of no return: the ending follows. At its credits you go home");
     this.Text("Tandem-Story-NoteAhead", "{1} is further in the story: spoilers ahead. Your own story stays where it is");
     this.Text("Tandem-Story-NoteEnding", "{1} is playing the ending. You can watch; at its credits you go home");
-    this.Text("Tandem-Story-NoteBehind", "{1} is behind you in the story: rewards of quests you have done are not paid again");
+    this.Text("Tandem-Story-NoteBehind", "{1} is behind you in the story: quests you have done pay XP and eddies for your help, once, and no items");
     this.Text("Tandem-Story-OnYourOwn", "Away from {1}, gigs and NCPD work are your own and count in your game. Near {1}, yours wait");
     this.Text("Tandem-Story-OwnGigWaits", "{1} is near: your own gig waits, and goes on once you are far apart again");
-    this.Text("Tandem-Reward-DoneAtHome", "No reward: you have already done this quest in your own world");
+    this.Text("Tandem-Reward-Helped", "You have done this quest before: XP and eddies for your help, no items");
     this.Text("Tandem-Reward-PaidInCoop", "This reward was already yours in co-op: it is not paid twice");
     this.Text("Tandem-Scene-InScene", "{1} is in a scene");
     this.Text("Tandem-Scene-Watch", "Watch the scene");
@@ -1457,6 +1458,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-activity-not-marked", "une activité du NCPD sur votre carte montre votre propre état, pas celui de l'hôte");
     this.Text("Tandem-Degraded-Id-activity-untracked", "une activité du NCPD que vous suiviez n'est plus suivie : suivez-la depuis la carte");
     this.Text("Tandem-Degraded-Id-own-content-partly-done", "un contrat ou une activité terminé seul en coop est fait chez vous, mais son repère ou le monde peut encore le montrer ouvert, ou sa scène se rejouer");
+    this.Text("Tandem-Degraded-Id-helper-pay", "une quête que vous aviez déjà faite n'a rien payé pour votre aide");
     this.Text("Tandem-Degraded-Id-prop-not-held", "un objet qu'un autre joueur a déplacé n'a pas pu l'être ici");
     this.Text("Tandem-Degraded-Id-prop-put-back", "un objet que vous avez renversé a été remis en place : le jeu de l'autre joueur ne l'a pas déplacé");
     this.Text("Tandem-Degraded-Id-prop-held-colliding", "un objet qu'un autre joueur déplace peut heurter ce qu'il croise ici");
@@ -1582,10 +1584,10 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Story-NoReturn", "{1} a passé le point de non-retour : la fin suit. À son générique, vous rentrez chez vous");
     this.Text("Tandem-Story-NoteAhead", "{1} est plus loin dans l'histoire : attention aux spoilers. La vôtre reste où elle en est");
     this.Text("Tandem-Story-NoteEnding", "{1} joue la fin. Vous pouvez regarder ; à son générique, vous rentrez chez vous");
-    this.Text("Tandem-Story-NoteBehind", "{1} est moins loin que vous dans l'histoire : les récompenses des quêtes déjà faites ne sont pas payées deux fois");
+    this.Text("Tandem-Story-NoteBehind", "{1} est moins loin que vous dans l'histoire : les quêtes que vous avez faites paient XP et eddies pour votre aide, une fois, sans objets");
     this.Text("Tandem-Story-OnYourOwn", "Loin de {1}, contrats et missions NCPD sont à vous et comptent dans votre partie. Près de {1}, les vôtres attendent");
     this.Text("Tandem-Story-OwnGigWaits", "{1} est tout près : votre propre contrat attend, et reprendra quand vous vous serez éloignés");
-    this.Text("Tandem-Reward-DoneAtHome", "Pas de récompense : vous avez déjà fait cette quête dans votre monde");
+    this.Text("Tandem-Reward-Helped", "Vous avez déjà fait cette quête : XP et eddies pour votre aide, pas d'objets");
     this.Text("Tandem-Reward-PaidInCoop", "Vous avez déjà eu cette récompense en coop : elle n'est pas versée deux fois");
     this.Text("Tandem-Scene-InScene", "{1} est dans une scène");
     this.Text("Tandem-Scene-Watch", "Regarder la scène");

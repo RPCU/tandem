@@ -193,6 +193,9 @@ constexpr Info kCatalogue[] = {
      "a gig or activity the guest finished apart from the host is done at home without all of "
      "its state (not in the catalogue, its pin would not take done, or its gig's quest phase "
      "still runs: its scene may play again)"},
+    {"helper pay", Degraded, Fallback,
+     "a guest who had done the quest at home got nothing for the help: the copy of the reward "
+     "without its items did not take"},
     {"prop not held", Degraded, Fallback,
      "another game's moving prop has no such body here: ours stays where it is"},
     {"prop put back", Degraded, Fallback,
