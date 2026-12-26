@@ -107,7 +107,8 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   next 6 s later (the HUD's line shows one message). A passing look, over
   before its notice would be read or worth less than it, has no notice
   (`degraded::Notices`; the rest as any fallback: log, status panel, tests):
-  `arms look`, `clothes late`, `face shape`, `game key`, `seat stuck`. **Notices** on a bad
+  `arms look`, `clothes late`, `face shape`, `game key`, `seat stuck`,
+  `rider upright`. **Notices** on a bad
   day (`degraded::Pacer`, its doctest in `tests/degraded_rules_test.cpp`):
   at most 3 such notices within 60 s; past them, everything queued is told
   once as a count (`Degraded-Many`, the entries' `many`), then nothing new
@@ -248,6 +249,7 @@ names of `engine-access.md`.
 | `corpse pose` | degraded | fallback | `Corpses.reds` (the owner: the body's ragdoll not read, unless it lies in the death animation its copies played, `presence::UnreadLiesAsCopies`; a copy: its ragdoll not laid, another rig or none, or given up unlaid after its second try: gone, the session over) | the copy lies as its own ragdoll left it (`regions.md`, "Corpses") |
 | `held back acts` | degraded | fallback | `Npcs.reds` `CheckCalm` (one of our own held back in the world is in combat since it was put out of its fight, `TandemProxies.OutOfFight`, its time running outside a scene, or its brain or threats on; by its state alone, `TandemVisibility.OnlyItsState`, it is calmed with a debug line) | put at rest again; it stays unseen, its shots dropped (`regions.md`) |
 | `held back stays away` | degraded | fallback | `PuppetVisibility.reds` `CheckBack` (one shown again: a part of it still off two seconds later, asked twice) | that NPC may not be hit, or stands still, until it streams in anew |
+| `rider upright` | degraded | fallback | `Npcs.reds` `ShowSitting` (core `npcs::DrawsRider`: its hips read upright, or not at all, 5 s after it sat), once a session | that rider and any like it stay out of sight, their car looks driverless (`traffic.md`, "Occupants") |
 | `downed pose` | degraded | fallback | `Revive.reds` `StandsDown` (a downed partner's puppet that is to lie in a workspot, core `revive::DownedPose`, and has not for 8 s) | its puppet stands (`revive.md`). Lying there because no pose of theirs shows it is the intended way, no fallback |
 | `limb cut unshared` | degraded | fallback | `Outcomes.reds` `SendCut` (the owner's cut is part of a limb, no whole one: vanilla never asks for one) | the copies keep those bodies (`combat.md`, wounds) |
 | `body incomplete` | degraded | fallback | `Body.reds` (no donor, no visible object, no Character extension, no influence obstacle to copy) | the puppet glides, NPCs do not see it, or our NPCs walk through it |

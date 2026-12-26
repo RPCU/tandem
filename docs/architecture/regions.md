@@ -824,6 +824,9 @@ belongs to the world of the player who starts it), and how each point is met.
   back. The hold exists for that case; the quest work must set it before
   the gig's first NPCs spawn. Until it does, a guest's gig is only
   protected by rule 4 (pinned NPCs) and by ownership being sticky.
+  **Still so** (read 2026-12-26): only the test command `region hold` calls
+  `TandemRegions.Hold`. A host within 150 m of a guest's gig stops it, and the
+  guest is told once (`Story-OwnGigWaits`).
 - No hand-over mid-gig means the holder's NPCs stay shared only within
   90 m of the holder's V (`kLose`). A helper that stays in a room the
   holder has left by more than that sees those NPCs go, although its own V

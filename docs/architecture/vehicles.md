@@ -428,6 +428,12 @@ again`): out and in. The driver of the car our V rides in too: its empty
   from 1.5 s on out of our V's view, by 2.5 s in it. "stands on foot, our
   controller on its body" is the line to wait for. Its stance, left a
   vehicle's by its mind, is set right meanwhile. Not yet run in game.
+  **Out at once** (`Dismount`: a car still rolling, a change of seat, a hard way
+  out): out of the seat's workspot first (`TandemVehicles.LeaveSeatSpot`), then
+  its mount let go. By the mount alone the game's controller stayed on the body,
+  with a priority ours has not: three partners of three out of a rolling car stood
+  frozen until built again (`seat stuck`, 2026-12-26; none of eight the engine's
+  way out). That it is the workspot's controller is deduced; not yet run in game.
   **Lost with no seat in it** (`WatchLost`, core `puppets::LostController`): a
   hit's reaction can take the slot from ours too, by its priority; the script
   went on taking the body for ours and refused the engine's offer: a partner

@@ -20,8 +20,8 @@ pass). Exit 1 on a FAIL, 2 when no watch had anything to judge.
 - riders (both logs): of the people one game says sit in its cars and who have a body
   on the other, those not in their seat RIDER seconds later. The body is out
   of sight meanwhile: what is seen is a car nobody drives.
-- empty cars (both, with `street list` in them): moving cars near V with
-  nobody inside, on this game against the one that runs them.
+- empty cars (both, with `street list` in them): moving cars near V that stay
+  without anybody inside while the game that runs them has somebody in them.
 - no body (each, `street list`): a car the session shares near our V that has
   no body in the lists of BODILESS seconds.
 - standing (each, `npcs: proxy N drawn in`): a rider in our view, in its
@@ -48,9 +48,12 @@ FROZEN = 8.0  # a knock-down is some 5
 LOADING = 30.0  # the longest of 48 that ended: 13 s
 RIDER = 5.0
 RIDERS_LEAST, RIDERS_SHARE = 8, 0.25
-NEAR = 50.0
+# Near enough to see who drives. Three runs at one seat a second had 29 to 35 %
+# empty there, the replay of one at four a second 4 % (50 m: 47 to 52, 17).
+NEAR = 25.0
 MOVING = 1.0
 EMPTY_LEAST, EMPTY_SHARE = 10, 0.15
+LISTS_APART = 3.0  # two games' lists of one moment, s
 BODILESS = 10.0
 BODILESS_NEAR = 60.0
 # Hips over the body's root, m: 0.66 sitting, 0.95 to 1.01 upright, by riders
@@ -60,7 +63,7 @@ STANDS, MAYBE_STANDS = 0.91, 0.80
 PLAYER = re.compile(r"(?:puppet|player|puppet for player) (\d{1,4})\b:? (.*)")
 LET_GO = re.compile(r"its body free for the game's controllers|deleting the body|leaving \(")
 CAR = re.compile(
-    r"street list: (\d+) (ours|proxy) (\S+) (?:(no body)(?: at (\S+) (\S+) (\S+))?|(\S+) at (\S+) (\S+) (\S+) .*?wreck (\S+) .*?seats (\S+))"
+    r"street list: (\d+) (ours|proxy) (\S+) (?:(no body)(?: at (\S+) (\S+) (\S+))?|(\S+) at (\S+) (\S+) (\S+) yaw (\S+) .*?wreck (\S+) .*?seats (\S+))"
 )
 HERE = re.compile(r"street list: our V at (\S+) (\S+) (\S+)")
 DRAWN = re.compile(r"npcs: proxy (\d+) drawn in (\S+) of vehicle (\d+) (\S+): hips (-?[\d.]+) m over its root, head (-?[\d.]+) m over its root, in view (\w+)")
@@ -172,14 +175,14 @@ def loading(log):
     return ("ok" if times else "--"), f"{times} loading screen(s), the longest {worst[0]:.0f} s"
 
 
-def riders(runs, shows):
-    """Of those `runs` says sit in its cars, who sat late on `shows`."""
+def waits(runs, shows):
+    """Those `runs` says sit in its cars with a body on `shows`: each one's
+    seconds from that body to its seat (or its end) and whether it sat, by
+    length; how many never sat."""
     told, here, sat, gone = {}, {}, {}, {}
     for now, said in runs.lines:
         if match := re.match(r"npcs: (\d+) sits in \S+ of shared vehicle (\d+)", said):
             told.setdefault(match[1], now)
-    if not told:
-        return "--", "nobody said to sit in a car of theirs"
     for now, said in shows.lines:
         if match := re.match(r"levels: proxy (\d+) ", said):
             here.setdefault(match[1], now)
@@ -187,20 +190,24 @@ def riders(runs, shows):
             sat.setdefault(match[1], now)
         elif match := re.match(r"npcs: proxy (\d+)\b.*(?:gone|leaves its seat|no longer shared|removed|died)", said):
             gone.setdefault(match[1], now)
-    waits = []
+    out = []
     for npc, at in told.items():
         if npc in here:
-            start = max(at, here[npc])
             end = sat.get(npc, gone.get(npc, shows.end))
-            waits.append((max(0.0, end - start), npc in sat))
-    late = [wait for wait, _ in waits if wait > RIDER]
-    never = sum(not done for _, done in waits)
-    waits.sort()
-    middle = waits[len(waits) // 2][0] if waits else 0.0
-    what = f"{len(late)} of {len(waits)} with a body here over {RIDER:.0f} s without their seat ({never} never had it), {middle:.1f} s in the middle, {waits[-1][0] if waits else 0:.0f} s at worst"
-    if len(late) >= RIDERS_LEAST and len(late) >= RIDERS_SHARE * len(waits):
+            out.append((max(0.0, end - max(at, here[npc])), npc in sat))
+    return sorted(out), sum(not done for _, done in out)
+
+
+def riders(runs, shows):
+    """Who sat late on `shows`."""
+    those, never = waits(runs, shows)
+    if not those:
+        return "--", "nobody with a body here said to sit in a car of theirs"
+    late = [wait for wait, _ in those if wait > RIDER]
+    what = f"{len(late)} of {len(those)} with a body here over {RIDER:.0f} s without their seat ({never} never had it), {those[len(those) // 2][0]:.1f} s in the middle, {those[-1][0]:.0f} s at worst"
+    if len(late) >= RIDERS_LEAST and len(late) >= RIDERS_SHARE * len(those):
         return "FAIL", what
-    return ("ok" if len(waits) >= RIDERS_LEAST else "--"), what
+    return ("ok" if len(those) >= RIDERS_LEAST else "--"), what
 
 
 def lists(log):
@@ -218,8 +225,9 @@ def lists(log):
                 "record": match[3],
                 "body": not match[4],
                 "at": tuple(map(float, place)) if place[0] else None,
-                "wreck": match[12] == "1",
-                "seats": match[13],
+                "yaw": float(match[12] or 0),
+                "wreck": match[13] == "1",
+                "seats": match[14],
                 "v": 0.0,
             }
     for i, (now, _, cars) in enumerate(out):
@@ -232,26 +240,31 @@ def lists(log):
     return out
 
 
-def empties(all_lists):
+def empties(shows, runs, near=NEAR):
+    """Moving cars near V on this game that somebody sits in on the one that
+    runs them, list by list: how many, and how many have nobody in them here,
+    in the list before or after as well (a rider of a moment ago is on its way
+    to its seat)."""
     seen = empty = 0
-    for _, here, cars in all_lists:
-        for one in cars.values():
-            if one["body"] and not one["wreck"] and one["v"] >= MOVING and math.dist(one["at"], here) <= NEAR:
+    for i, (now, here, cars) in enumerate(shows):
+        there = min(runs, key=lambda one: abs(one[0] - now), default=None)
+        if not there or abs(there[0] - now) > LISTS_APART:
+            continue
+        for car, one in cars.items():
+            driven = there[2].get(car, {"seats": "0"})["seats"] != "0"
+            if one["body"] and not one["wreck"] and one["v"] >= MOVING and driven and math.dist(one["at"], here) <= near:
                 seen += 1
-                empty += one["seats"] == "0"
+                beside = [shows[j][2].get(car) for j in (i - 1, i + 1) if 0 <= j < len(shows)]
+                empty += one["seats"] == "0" and any(other and other["body"] and other["seats"] == "0" for other in beside)
     return seen, empty
 
 
 def empty_cars(shows, runs):
-    seen, empty = empties(shows)
-    theirs, theirs_empty = empties(runs)
-    what = f"{empty} of {seen} sightings of a moving car within {NEAR:.0f} m empty, {theirs_empty} of {theirs} on the other game"
-    if min(seen, theirs) < EMPTY_LEAST:
+    seen, empty = empties(shows, runs)
+    what = f"{empty} of {seen} sightings of a moving car within {NEAR:.0f} m with nobody in it, driven on the other game"
+    if seen < EMPTY_LEAST:
         return "--", what
-    share = empty / seen
-    if empty >= EMPTY_LEAST and share > EMPTY_SHARE and share > 2 * theirs_empty / max(theirs, 1):
-        return "FAIL", what
-    return "ok", what
+    return ("FAIL" if empty >= EMPTY_LEAST and empty > EMPTY_SHARE * seen else "ok"), what
 
 
 def no_body(all_lists):
@@ -270,6 +283,18 @@ def no_body(all_lists):
             f"{car} {one['record']} for {d:.0f} s from {clock(t)}" for car, (one, d, t) in list(found.items())[:4]
         )
     return ("ok" if len(all_lists) > 1 else "--"), f"{len(all_lists)} car list(s)"
+
+
+def two_there(what, other):
+    """The two cars soak-watch names as one twice are two on the other game
+    as well (its traffic drove two of a record a metre apart,
+    2026-12-26). It names one pair of them all: a run with more than one is
+    judged as it is."""
+    match = re.search(r"\((\d+) (?:proxy|ours) and (\d+) (?:proxy|ours)\).*; 1 car\(s\) so", what)
+    if not match:
+        return False
+    both = [(cars[match[1]]["at"], cars[match[2]]["at"]) for _, _, cars in other if match[1] in cars and match[2] in cars]
+    return any(a and b and math.dist(a, b) < 2 * soak().NEAR for a, b in both)
 
 
 def standing(log):
@@ -307,7 +332,11 @@ def judge(game, partner=None):
             out.append((*empty_cars(streets[who], streets[other]), who, "empty cars"))
         out.append((*no_body(streets[who]), who, "no body"))
         out.append((*standing(log), who, "standing"))
-        out += [(verdict, what, who, name) for verdict, name, what in watch(log.raw) if verdict.strip()]
+        for verdict, name, what in watch(log.raw):
+            if name == "doubles" and verdict == "FAIL" and len(logs) == 2 and two_there(what, streets[logs[1 - i][0]]):
+                verdict, what = "ok", "two of one record side by side, on both games"
+            if verdict.strip():
+                out.append((verdict, what, who, name))
     return [(verdict, who, name, what) for verdict, what, who, name in out]
 
 

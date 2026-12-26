@@ -627,6 +627,24 @@ bool KeepsController(bool movable, bool mounted, bool inWorkspot) {
   return movable && !mounted && !inWorkspot;
 }
 
+Hips ReadHips(bool found, float overRoot) {
+  if (!found || overRoot < kHipsLow || overRoot > kHipsHigh)
+    return Hips::Unread;
+  return overRoot < kHipsUpright ? Hips::Sits : Hips::Upright;
+}
+
+Draws DrawsRider(Hips hips, bool judged, bool must, float sat) {
+  if (sat < kSitSettle)
+    return Draws::Wait;
+  if (must || !judged || hips == Hips::Sits)
+    return Draws::Draw;
+  return sat >= kUprightWait ? Draws::Never : Draws::Wait;
+}
+
+bool HidesRider(Hips before, Hips now, bool judged, bool must) {
+  return judged && !must && before == Hips::Upright && now == Hips::Upright;
+}
+
 Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float now) {
   if (!alive || inSeat || tries >= kSeatTries)
     return {};

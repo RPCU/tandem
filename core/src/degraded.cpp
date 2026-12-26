@@ -448,10 +448,14 @@ constexpr Info kCatalogue[] = {
     {"held back stays away", Degraded, Fallback,
      "one of our own NPCs held back, ours again: a part of it stays switched off (it may not be "
      "hit, or stands still)"},
+    // Npcs.reds ShowSitting (npcs::DrawsRider): the seat's pose did not take.
+    {"rider upright", Degraded, Fallback,
+     "a rider of the other game's traffic stood in its seat instead of sitting: not drawn, its car "
+     "looks driverless"},
 };
 
-constexpr std::string_view kPassingLooks[] = {"arms look", "clothes late", "face shape", "game key",
-                                              "seat stuck"};
+constexpr std::string_view kPassingLooks[] = {"arms look", "clothes late", "face shape",
+                                              "game key",  "seat stuck",   "rider upright"};
 
 std::size_t OrderOf(std::string_view id) {
   for (std::size_t i = 0; i < std::size(kCatalogue); ++i)

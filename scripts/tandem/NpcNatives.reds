@@ -199,4 +199,9 @@ public native class TandemNpcRules extends IScriptable {
   public static native func KeepsController(movable: Bool, mounted: Bool, inWorkspot: Bool) -> Bool
   public static native func SeatCheck() -> Float
   public static native func SeatLost(alive: Bool, inSeat: Bool, tries: Int32, since: Float, now: Float) -> TandemNpcSince
+  // A seated rider by its bones: ReadHips 0 not read, 1 sits, 2 upright;
+  // DrawsRider 0 waits, 1 drawn, 2 kept out of sight.
+  public static native func ReadHips(found: Bool, overRoot: Float) -> Int32
+  public static native func DrawsRider(hips: Int32, judged: Bool, must: Bool, sat: Float) -> Int32
+  public static native func HidesRider(before: Int32, now: Int32, judged: Bool, must: Bool) -> Bool
 }

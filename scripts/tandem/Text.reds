@@ -249,7 +249,7 @@ public class TandemText {
       "", "Session-Ended", "Story-NotRestored", "Story-SceneStarted", "Scene-InScene", "Transit-Leaving",
       "Travel-FastTravelledTo", "Travel-FastTravelled", "Travel-Labelled", "Travel-Scene",
       "Travel-Taken", "Travel-Asks", "Travel-Blocked", "Travel-GetUp", "Revive-Down", "Revive-DownAlone",
-      "Revive-Out", "Revive-AllDown", "Revive-WaitHost", "Activities-AsksSleep", "Activities-AsksWait",
+      "Revive-Out", "Revive-OutAgain", "Revive-AllDown", "Revive-WaitHost", "Activities-AsksSleep", "Activities-AsksWait",
       "Activities-CannotSkip", "Trade-Asks", "Comms-LinkAsked", "Comms-LinkBusy", "Saves-Failed", "Saves-WhenYouCan",
       "Saves-NotRestored", "Mods-Replaced-Item", "Trade-Unknown", "Trade-NoLonger", "Exit-Saving", "Exit-NotSaved",
       "Checkpoint-Saving", "Checkpoint-Failed",
@@ -257,7 +257,7 @@ public class TandemText {
       "Interact-Missing", "Interact-Busy", "Trade-NotNow", "Phone-Unreachable", "Turrets-Busy",
       "Saves-Offer", "Saves-OfferAlone", "Session-HostFailed", "Session-JoinGaveUp", "Session-NoGameHasCode",
       "Turrets-BusyCamera", "Remote-CarBusy", "Remote-CarTheirs", "HostWorld-Held", "HostWorld-Waiting", "HostWorld-SaveNow", "HostWorld-StorageLocked",
-      "HostWorld-HomePart", "HostWorld-HomeBooster",
+      "HostWorld-Home", "HostWorld-HomeFrom", "HostWorld-HomePart", "HostWorld-HomeBooster",
       "Saves-GuestCharacter", "Saves-GuestFailed", "Saves-GuestJoinSaving", "Saves-GuestNoRejoin",
       "Saves-GuestBlocked"
     ];
@@ -390,6 +390,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Party-Menu", "In a menu");
     this.Text("Tandem-Party-Silent", "Waiting for signal...");
     this.Text("Tandem-Party-Loading", "Loading");
+    this.Text("Tandem-Party-Scanning", "Scanning");
+    this.Text("Tandem-Party-Combat", "In combat");
     this.Text("Tandem-Party-Camera", "In a camera");
     this.Text("Tandem-Party-Turret", "At a turret");
     this.Text("Tandem-Party-RemoteCar", "Driving remotely");
@@ -542,6 +544,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-pose-data-unread", "a player's pose read from the game's data");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "a third-person animation of a player's scene pose");
     this.Text("Tandem-Degraded-Id-seat-move", "another player getting into a vehicle seat");
+    this.Text("Tandem-Degraded-Id-rider-upright", "someone in a street car: not shown, the car looks empty");
     this.Text("Tandem-Degraded-Id-seat-stuck", "another player's body stuck, in or out of a seat or after a hit");
     this.Text("Tandem-Degraded-Id-game-key", "this game's key file (it cannot be read or kept: after a crash, this game comes back as a new player)");
     this.Text("Tandem-Degraded-Id-v-lipsync", "a player's mouth moving with their lines");
@@ -656,7 +659,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-NeedsRelay", "a join code needs a relay (relay = host:port in tandem.ini)");
     this.Text("Tandem-Reason-RelayError", "the relay refused us (error {1})");
     this.Text("Tandem-Reason-Ended", "the session ended");
-    this.Text("Tandem-Reason-HostGone", "the host is gone");
+    // (Silent for 5 s: whose line or game it was, nobody can tell.)
+    this.Text("Tandem-Reason-HostGone", "the connection to the host was lost");
     this.Text("Tandem-Reason-Unreachable", "their game did not answer");
     this.Text("Tandem-Reason-Connecting", "connecting");
     this.Text("Tandem-Reason-RelaySilent", "no answer from the server that finds games: check your connection");
@@ -699,7 +703,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Phone-HostOnlyDial", "Only {1} can call this contact: it is theirs alone");
     this.Text("Tandem-Phone-AwayDial", "Too far from {1} to call for them");
     this.Text("Tandem-Dialogue-Suggests", "{1} suggests: {2}");
-    this.Text("Tandem-Dialogue-Suggested", "Suggested: {1}");
+    this.Text("Tandem-Dialogue-Suggested", "You suggest: {1}. {2} chooses");
+    this.Text("Tandem-Dialogue-HostPicks", "{1} chooses the answers here. Pick one to suggest it");
     // A player's mark on the option they suggest (Dialogue.reds).
     this.Text("Tandem-Dialogue-MarkSuggests", "{1} suggests");
     // Story.
@@ -711,6 +716,10 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Story-NoteAhead", "{1} is further in the story: spoilers ahead. Your own story stays where it is");
     this.Text("Tandem-Story-NoteEnding", "{1} is playing the ending. You can watch; at its credits you go home");
     this.Text("Tandem-Story-NoteBehind", "{1} is behind you in the story: rewards of quests you have done are not paid again");
+    this.Text("Tandem-Story-OnYourOwn", "Away from {1}, gigs and NCPD work are your own and count in your game. Near {1}, yours wait");
+    this.Text("Tandem-Story-OwnGigWaits", "{1} is near: your own gig waits, and goes on once you are far apart again");
+    this.Text("Tandem-Reward-DoneAtHome", "No reward: you have already done this quest in your own world");
+    this.Text("Tandem-Reward-PaidInCoop", "This reward was already yours in co-op: it is not paid twice");
     this.Text("Tandem-Scene-InScene", "{1} is in a scene");
     this.Text("Tandem-Scene-Watch", "Watch the scene");
     this.Text("Tandem-Scene-LeaveCamera", "Leave the camera");
@@ -798,12 +807,14 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Revive-Down", "You are down. {1} can revive you");
     this.Text("Tandem-Revive-DownAlone", "You are down");
     this.Text("Tandem-Revive-Out", "You are out. You will get up beside {1}");
+    this.Text("Tandem-Revive-OutAgain", "Down again too soon to be revived. You will get up beside {1} within about 30 seconds");
     this.Text("Tandem-Revive-AllDown", "Everyone is down");
     this.Text("Tandem-Revive-WaitHost", "Everyone is down. Waiting for {1} to load the last checkpoint");
     this.Text("Tandem-Revive-RevivedBy", "{1} revived you");
     this.Text("Tandem-Revive-BackBeside", "Back beside {1}");
     this.Text("Tandem-Revive-PlayerDown", "{1} is down");
     this.Text("Tandem-Revive-PlayerOut", "{1} is out");
+    this.Text("Tandem-Revive-PlayerOutUp", "{1} is out, and will get up without your help");
     this.Text("Tandem-Revive-PlayerUp", "{1} is back up");
     this.Text("Tandem-Revive-Prompt", "Revive");
     this.Text("Tandem-Revive-Reviving", "Reviving {1}");
@@ -1093,11 +1104,12 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Popup-AddressUnreachable", "No game answers at {1}: nobody hosts there now, or a firewall blocks the port");
     this.Text("Tandem-Popup-AddressChecking", "Still waiting for an answer from {1}: try again in a moment");
     this.Text("Tandem-HostWorld-JoinSaving", "Co-op: saving your own world before you join...");
-    this.Text("Tandem-HostWorld-In", "You are in the host's world: its open areas and its story's people. Your own save is untouched");
+    this.Text("Tandem-HostWorld-In", "You are in {1}'s world. What your V earns and loots is yours and goes home with you; your own story waits there");
     this.Text("Tandem-HostWorld-Home", "Back in your own world. Your V keeps what it earned in co-op: saved");
+    this.Text("Tandem-HostWorld-HomeFrom", "Back in your own world. Your V keeps what it earned in co-op: saved. To go back to {1}: pause menu, Co-op, Join a game");
     this.Text("Tandem-HostWorld-HomePart", "Back in your own world. Some of what your V brought from co-op could not be given back");
     this.Text("Tandem-HostWorld-HomeBooster", "Back in your own world. The implant {1} could not be put back as it was in co-op: any cyberware capacity earned there was not given back");
-    this.Text("Tandem-HostWorld-Carried", "You are in the host's world. Your V has what it earned last session: it is saved when you go home");
+    this.Text("Tandem-HostWorld-Carried", "You are in {1}'s world. Your V has what it earned last session: it is saved when you go home");
     this.Text("Tandem-HostWorld-Held", "Your V's co-op gains wait for the save you joined from: load it to get them");
     this.Text("Tandem-HostWorld-Waiting", "Co-op gains from an earlier session are kept: they wait for the save that session was joined from. Load it to get them");
     this.Text("Tandem-Menu-SetAside", "Set aside earlier co-op gains");
@@ -1262,6 +1274,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Party-Menu", "Dans un menu");
     this.Text("Tandem-Party-Silent", "En attente du signal...");
     this.Text("Tandem-Party-Loading", "Chargement");
+    this.Text("Tandem-Party-Scanning", "Scan en cours");
+    this.Text("Tandem-Party-Combat", "En combat");
     this.Text("Tandem-Party-Camera", "Dans une caméra");
     this.Text("Tandem-Party-Turret", "Aux commandes d'une tourelle");
     this.Text("Tandem-Party-RemoteCar", "Conduite à distance");
@@ -1410,6 +1424,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-pose-data-unread", "la pose d'un joueur lue dans les données du jeu");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "l'animation à la troisième personne d'une pose de scène d'un joueur");
     this.Text("Tandem-Degraded-Id-seat-move", "un autre joueur qui monte sur un siège de véhicule");
+    this.Text("Tandem-Degraded-Id-rider-upright", "une personne dans une voiture de la rue : pas montrée, la voiture paraît vide");
     this.Text("Tandem-Degraded-Id-seat-stuck", "le corps d'un autre joueur bloqué, dans un siège, en dehors ou après un coup");
     this.Text("Tandem-Degraded-Id-game-key", "le fichier de clé de ce jeu (illisible, ou impossible à garder : après un plantage, ce jeu revient comme un nouveau joueur)");
     this.Text("Tandem-Degraded-Id-v-lipsync", "la bouche d'un joueur qui bouge avec ses répliques");
@@ -1525,7 +1540,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayError", "le relais nous a refusés (erreur {1})");
     this.Text("Tandem-Reason-Ended", "la session est terminée");
 
-    this.Text("Tandem-Reason-HostGone", "l'hôte est parti");
+    this.Text("Tandem-Reason-HostGone", "la connexion avec l'hôte est perdue");
     this.Text("Tandem-Reason-Unreachable", "leur jeu n'a pas répondu");
     this.Text("Tandem-Reason-Connecting", "connexion");
     this.Text("Tandem-Reason-RelaySilent", "le serveur qui trouve les parties ne répond pas : vérifiez votre connexion");
@@ -1565,7 +1580,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Phone-HostOnlyDial", "Ce contact est réservé à {1} : vous ne pouvez pas l'appeler");
     this.Text("Tandem-Phone-AwayDial", "Trop loin de {1} pour appeler à sa place");
     this.Text("Tandem-Dialogue-Suggests", "{1} suggère : {2}");
-    this.Text("Tandem-Dialogue-Suggested", "Suggéré : {1}");
+    this.Text("Tandem-Dialogue-Suggested", "Vous suggérez : {1}. {2} choisit");
+    this.Text("Tandem-Dialogue-HostPicks", "{1} choisit les réponses ici. Choisissez-en une pour la suggérer");
     this.Text("Tandem-Dialogue-MarkSuggests", "{1} suggère");
     this.Text("Tandem-Story-NotRestored", "Coop : votre histoire n'a pas pu être restaurée à l'identique. Chargez votre dernière sauvegarde");
     this.Text("Tandem-Story-SceneStarted", "{1} a lancé une scène");
@@ -1575,6 +1591,10 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Story-NoteAhead", "{1} est plus loin dans l'histoire : attention aux spoilers. La vôtre reste où elle en est");
     this.Text("Tandem-Story-NoteEnding", "{1} joue la fin. Vous pouvez regarder ; à son générique, vous rentrez chez vous");
     this.Text("Tandem-Story-NoteBehind", "{1} est moins loin que vous dans l'histoire : les récompenses des quêtes déjà faites ne sont pas payées deux fois");
+    this.Text("Tandem-Story-OnYourOwn", "Loin de {1}, contrats et missions NCPD sont à vous et comptent dans votre partie. Près de {1}, les vôtres attendent");
+    this.Text("Tandem-Story-OwnGigWaits", "{1} est tout près : votre propre contrat attend, et reprendra quand vous vous serez éloignés");
+    this.Text("Tandem-Reward-DoneAtHome", "Pas de récompense : vous avez déjà fait cette quête dans votre monde");
+    this.Text("Tandem-Reward-PaidInCoop", "Vous avez déjà eu cette récompense en coop : elle n'est pas versée deux fois");
     this.Text("Tandem-Scene-InScene", "{1} est dans une scène");
     this.Text("Tandem-Scene-Watch", "Regarder la scène");
     this.Text("Tandem-Scene-LeaveCamera", "Quitter la caméra");
@@ -1659,12 +1679,14 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Revive-Down", "Vous êtes à terre. {1} peut vous réanimer");
     this.Text("Tandem-Revive-DownAlone", "Vous êtes à terre");
     this.Text("Tandem-Revive-Out", "Vous êtes hors combat. Vous vous relèverez près de {1}");
+    this.Text("Tandem-Revive-OutAgain", "À terre trop tôt après une réanimation. Vous vous relèverez près de {1} d'ici 30 secondes environ");
     this.Text("Tandem-Revive-AllDown", "Tout le monde est à terre");
     this.Text("Tandem-Revive-WaitHost", "Tout le monde est à terre. En attente du dernier point de contrôle de {1}");
     this.Text("Tandem-Revive-RevivedBy", "Vous revoilà sur pied, grâce à {1}");
     this.Text("Tandem-Revive-BackBeside", "De retour près de {1}");
     this.Text("Tandem-Revive-PlayerDown", "{1} est à terre");
     this.Text("Tandem-Revive-PlayerOut", "{1} est hors combat");
+    this.Text("Tandem-Revive-PlayerOutUp", "{1} est hors combat, et se relèvera sans votre aide");
     this.Text("Tandem-Revive-PlayerUp", "{1} est de nouveau debout");
     this.Text("Tandem-Revive-Prompt", "Réanimer");
     this.Text("Tandem-Revive-Reviving", "Réanimation de {1}");
@@ -1944,11 +1966,12 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Popup-AddressUnreachable", "Aucun jeu ne répond à {1} : personne n'y héberge en ce moment, ou un pare-feu bloque le port");
     this.Text("Tandem-Popup-AddressChecking", "Toujours en attente d'une réponse de {1} : réessayez dans un instant");
     this.Text("Tandem-HostWorld-JoinSaving", "Coop : sauvegarde de votre propre monde avant de rejoindre...");
-    this.Text("Tandem-HostWorld-In", "Vous êtes dans le monde de l'hôte : ses zones ouvertes et les personnages de son histoire. Votre sauvegarde reste intacte");
+    this.Text("Tandem-HostWorld-In", "Vous êtes dans le monde de {1}. Ce que V gagne et ramasse est à vous et vous suit chez vous ; votre histoire vous y attend");
     this.Text("Tandem-HostWorld-Home", "De retour dans votre monde. Votre V garde ce qu'il a gagné en coop : sauvegardé");
+    this.Text("Tandem-HostWorld-HomeFrom", "De retour dans votre monde. Votre V garde ce qu'il a gagné en coop : sauvegardé. Pour retrouver {1} : menu pause, Coop, Rejoindre une partie");
     this.Text("Tandem-HostWorld-HomePart", "De retour dans votre monde. Une partie de ce que votre V rapportait de la coop n'a pas pu lui être rendue");
     this.Text("Tandem-HostWorld-HomeBooster", "De retour dans votre monde. L'implant {1} n'a pas pu être remis dans l'état où il était en coop : la cyber-capacité gagnée là-bas n'a pas été rendue");
-    this.Text("Tandem-HostWorld-Carried", "Vous êtes dans le monde de l'hôte. Votre V a ce qu'il a gagné à la dernière session : ce sera sauvegardé à votre retour");
+    this.Text("Tandem-HostWorld-Carried", "Vous êtes dans le monde de {1}. Votre V a ce qu'il a gagné à la dernière session : ce sera sauvegardé à votre retour chez vous");
     this.Text("Tandem-HostWorld-Held", "Les gains de coop de votre V attendent la sauvegarde d'où vous avez rejoint : chargez-la pour les obtenir");
     this.Text("Tandem-HostWorld-Waiting", "Les gains de coop d'une session précédente sont gardés : ils attendent la sauvegarde d'où cette session a été rejointe. Chargez-la pour les obtenir");
     this.Text("Tandem-Menu-SetAside", "Mettre de côté les anciens gains de coop");

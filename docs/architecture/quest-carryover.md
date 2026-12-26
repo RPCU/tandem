@@ -88,7 +88,10 @@ comes into a guest's inventory in a session, whether shared by the host
 or picked up from a proxy's corpse, it is noted as a session item, in a
 persistent list of the story system, unless it is a second copy that
 co-op takes back out at once. Nothing is noted for a host, a player
-alone, or a guest apart (its own gig's props are its own). Leaving the
+alone, or a guest apart (its own gig's props are its own, and are not sent
+to the host or anyone), but what co-op gives a guest apart is noted all
+the same (until 2026-12-26 it was not: a guest elsewhere in the city as the
+host took a quest item kept it at home). Leaving the
 session (by choice, or because the host vanished: both run
 `GuestLeave`) takes every noted item back out, first thing in the leave
 step and so before saving unlocks (`tools/game.sh cmd story items` says

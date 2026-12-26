@@ -206,6 +206,11 @@ tasks:
       - tools/bench-lib.sh fetch
       - tools/scripts-test.sh {{.CLI_ARGS | default "TandemVmTestReal"}}
 
+  street:replay:
+    desc: "Real streets, cut from runs' logs, played to our scripts on the plugin's own code: empty cars, riders without a seat, cars without a body (minutes, no game)"
+    cmds:
+      - python3 tools/street-replay.py {{.CLI_ARGS}}
+
   hooks:check:
     desc: "Every hook of the plugin in the engine says what it does without a session (`// alone:` above it; -- --list)"
     cmds:

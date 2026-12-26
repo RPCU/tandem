@@ -25,6 +25,8 @@ std::unique_ptr<tandem::Endpoint> OurEndpoint(tandem::Identity identity, bool ho
 void OursGone(tandem::Endpoint *endpoint);
 // Every line the plugin logged, "warning: " and "error: " before theirs.
 std::vector<std::string> &Logged();
+// "[date time] [info    ] [     1] [tandem] " at the bench's time, as the game's log has it.
+std::string LogStamp();
 // The engine's functions asked and not here, and how often.
 std::map<std::string, std::uint32_t> &EngineCalls();
 // Before each native the scripts call: the net thread's pass between two of

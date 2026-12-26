@@ -591,6 +591,13 @@ public abstract class TandemSeats {
     if puppet.seatFlight == 1 && TandemSeats.Seen(system, puppet) == 0 {
       return;
     }
+    // Its seat's workspot first, as the game's own forced way out does
+    // (PutOut): let go of by its mount alone, out of a car still rolling, the
+    // game's controller stayed on the body and refused ours (three such exits
+    // of three; none of eight the engine's way), and it stood frozen until it
+    // was built again (`seat stuck`, 2026-12-26).
+    let inSpot = TandemVehicles.LeaveSeatSpot(system.GetGameInstance(), body, car);
+    TandemNative.LogDebug(s"player \(puppet.player): out of \(NameToString(slot)) at once (in a workspot: \(inSpot))\(TandemPuppetDriving.DriverText(TandemNative.BodyDriver(body)))");
     TandemVehicles.Unseat(system.GetGameInstance(), body, car, slot);
     puppet.seatFlight = 2;
     puppet.seatFlightAt = system.Now();
@@ -622,6 +629,7 @@ public abstract class TandemSeats {
     if !EntityID.IsDefined(at) || !IsDefined(body) {
       return false;
     }
+    TandemVehicles.LeaveSeatSpot(game, body, at);
     TandemVehicles.Unseat(game, body, at, slot);
     return true;
   }

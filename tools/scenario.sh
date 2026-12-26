@@ -2009,8 +2009,10 @@ on_game_thread() {
 # game's registry, then what the game told the mock player.
 # Allowed everywhere: the mock player sends no look unless --look, so its
 # puppet wears the stand-in body ("look not received", and "stand-in look"
-# when no V body is at hand).
-degraded_expected=() degraded_allowed=('look not received' 'stand-in look')
+# when no V body is at hand). "rider upright": any scenario with the other
+# game's traffic in sight, until the seat's pose takes for every rider;
+# pair-riders-seated and run-judge.py count them.
+degraded_expected=() degraded_allowed=('look not received' 'stand-in look' 'rider upright')
 expect_degraded() {
   degraded_expected+=("$1")
   echo "  declared: the game runs without '$1'"
@@ -3597,7 +3599,7 @@ run() {
     fi
     referee_from=$(wc -l <"$peer_log" 2>/dev/null || echo 0)
     scenario_file=$file
-    degraded_expected=() degraded_allowed=('look not received' 'stand-in look')
+    degraded_expected=() degraded_allowed=('look not received' 'stand-in look' 'rider upright')
     story_lost=''
     phase test
     # shellcheck source=/dev/null
