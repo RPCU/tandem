@@ -169,6 +169,9 @@ r6/scripts/tandem
 r6/tweaks/tandem
 ```
 
+Delete all three: the scripts left alone, without `tandem.dll`, may keep the
+game from starting.
+
 The mods that came with tandem (RED4ext, redscript, Codeware, TweakXL) may
 serve your other mods: keep them, or remove them as their own pages explain.
 
@@ -176,8 +179,10 @@ The first one also holds what tandem wrote for you: `tandem.ini`, the hosts
 you joined (`recent.txt`, `campaigns.txt`), your host key (`host.key`), the
 last session's summary and your bug reports. Outside them tandem writes
 nothing but small notes inside the saves made with it (whether a save is a
-co-op campaign, the rewards a guest was already paid). Loading such a save
-without tandem has not been tried: keep a copy of your saves from before.
+co-op campaign, the rewards a guest was already paid). Such a save
+loads without tandem, with the same V, items and stats (tried once,
+2026-12-25, on patch 2.51); keep a copy of your saves from before all the
+same.
 
 ## First start
 
@@ -624,8 +629,31 @@ with them is welcome.
   installed or not loading (on Linux: the launch option above is missing), or
   `tandem.dll` is not at `red4ext/plugins/tandem/tandem.dll` (the zip was
   extracted somewhere else, or into a folder of its own).
+- **A window at launch lists "Missing native function" lines with names that
+  start with `Tandem`**: the scripts are there and `tandem.dll` is not (or
+  RED4ext does not load it): [below](#your-antivirus-took-a-file), or extract
+  the zip again. Until then, deleting `r6/scripts/tandem` gives you your solo
+  game back.
 - **No popup, tandem's log exists**: redscript is not installed
   (`engine/tools/scc.exe` is missing), or `r6/scripts/tandem` is empty.
+
+### Your antivirus took a file
+
+`tandem.dll` and `tandem-report.exe` are not signed, and `tandem.dll` hooks
+the running game as every RED4ext mod does: an antivirus may take one away,
+and Windows may warn about an "unknown publisher". tandem reads and writes
+only the game's folder, its saves and, for a join code, the clipboard; it
+talks only to the players you play or played with and to the relay in
+`tandem.ini`.
+
+1. Check that your zip came from
+   <https://github.com/RPCU/tandem/releases>, and that its SHA-256 is the one
+   in `SHA256SUMS` there (PowerShell: `Get-FileHash tandem-….zip`). If it is
+   not, delete it.
+2. If it is, restore the file in your antivirus's quarantine and allow that
+   file alone; there is no need to turn the antivirus off.
+3. If you would rather not, [uninstall](#uninstall) all three folders: the
+   scripts without the DLL are what stops a game.
 
 ### The Co-op page says "Co-op is off"
 

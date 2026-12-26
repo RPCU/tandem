@@ -189,6 +189,9 @@ r6/scripts/tandem
 r6/tweaks/tandem
 ```
 
+Supprimez les trois : les scripts restés seuls, sans `tandem.dll`, peuvent
+empêcher le jeu de démarrer.
+
 Les mods venus avec tandem (RED4ext, redscript, Codeware, TweakXL) servent
 peut-être à vos autres mods : gardez-les, ou retirez-les comme leurs pages
 l'expliquent.
@@ -198,8 +201,10 @@ les hôtes rejoints (`recent.txt`, `campaigns.txt`), votre clé d'hôte
 (`host.key`), le résumé de la dernière session et vos rapports de bug. En
 dehors, tandem n'écrit rien d'autre que de petites notes dans les
 sauvegardes faites avec lui (si une sauvegarde est une campagne coop, les
-récompenses déjà payées à un invité). Charger une telle sauvegarde sans
-tandem n'a pas été essayé : gardez une copie de vos sauvegardes d'avant.
+récompenses déjà payées à un invité). Une telle sauvegarde se charge sans
+tandem, avec le même V, les mêmes objets et les mêmes statistiques (essayé
+une fois, le 25 décembre 2026, avec la mise à jour 2.51) ; gardez quand même
+une copie de vos sauvegardes d'avant.
 
 ## Premier lancement
 
@@ -620,8 +625,32 @@ bug qui les contient est bienvenu.
   lancement ci-dessus manque), ou `tandem.dll` n'est pas à
   `red4ext/plugins/tandem/tandem.dll` (le zip a été extrait ailleurs, ou
   dans un dossier à lui).
+- **Une fenêtre au lancement liste des lignes « Missing native function » avec
+  des noms qui commencent par `Tandem`** : les scripts sont là et
+  `tandem.dll` n'y est pas (ou RED4ext ne le charge pas) :
+  [ci-dessous](#votre-antivirus-a-retiré-un-fichier), ou extrayez le zip de
+  nouveau. En attendant, supprimer `r6/scripts/tandem` vous rend votre jeu
+  solo.
 - **Pas de fenêtre, le journal de tandem existe** : redscript n'est pas
   installé (`engine/tools/scc.exe` manque), ou `r6/scripts/tandem` est vide.
+
+### Votre antivirus a retiré un fichier
+
+`tandem.dll` et `tandem-report.exe` ne sont pas signés, et `tandem.dll`
+s'accroche au jeu en marche comme tout mod RED4ext : un antivirus peut en
+retirer un, et Windows peut avertir d'un « éditeur inconnu ». tandem ne lit
+et n'écrit que dans le dossier du jeu, ses sauvegardes et, pour un code, le
+presse-papiers ; il ne parle qu'aux joueurs avec qui vous jouez ou avez joué
+et au relais de `tandem.ini`.
+
+1. Vérifiez que votre zip vient de
+   <https://github.com/RPCU/tandem/releases>, et que son SHA-256 est celui de
+   `SHA256SUMS` au même endroit (PowerShell : `Get-FileHash tandem-….zip`).
+   Sinon, supprimez-le.
+2. Si c'est le cas, restaurez le fichier depuis la quarantaine et autorisez
+   ce seul fichier ; inutile de couper l'antivirus.
+3. Si vous préférez ne pas le faire, [désinstallez](#désinstaller) les trois
+   dossiers : ce sont les scripts sans la DLL qui arrêtent un jeu.
 
 ### La page Coop dit « Coop désactivée »
 
