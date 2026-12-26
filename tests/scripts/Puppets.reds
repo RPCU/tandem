@@ -140,7 +140,7 @@ public abstract class VmStubsPuppets {
   }
 
   public static func TandemNative_WantsController(player: Uint32) -> Bool {
-    return true;
+    return TandemVmGetInt("wants none") == 0;
   }
 
   public static func TandemNative_AttachController(player: Uint32, entity: ref<Entity>) -> Bool {

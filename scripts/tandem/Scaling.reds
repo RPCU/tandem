@@ -51,7 +51,6 @@ public class TandemScaling {
   // The owners' word: how many players each of their NPCs is scaled for.
   private let m_words: array<Uint32>;
   private let m_wordCounts: array<Int32>;
-  private let m_lastProxies: Float;
   // For the report: NPCs scaled now, changes since the session's start.
   private let m_changes: Int32;
   private let m_told: Bool;
@@ -213,25 +212,11 @@ public class TandemScaling {
   }
 
   // A proxy, once its body exists and on every pass: the owner's count on it.
-  public func Proxy(npc: Uint32, body: ref<ScriptedPuppet>) -> Void {
-    this.Apply(this.Entry(npc, body.GetEntityID(), null), body, this.WordOf(npc));
-  }
-
-  // Each proxy again once a second (a word that came before its body, a rule
-  // that changed).
-  public func Proxies(npcs: ref<TandemNpcs>, now: Float) -> Void {
-    if now - this.m_lastProxies < 1.0 {
-      return;
-    }
-    this.m_lastProxies = now;
-    for proxy in npcs.Proxies() {
-      if !proxy.dead && proxy.seenAt > 0.0 {
-        let body = npcs.ProxyBody(proxy.id) as ScriptedPuppet;
-        if IsDefined(body) && !body.IsDead() {
-          this.Proxy(proxy.npc, body);
-        }
-      }
-    }
+  // `kept`: the entry it returned for this proxy last (as Own's).
+  public func Proxy(npc: Uint32, body: ref<ScriptedPuppet>, kept: ref<TandemScaled>) -> ref<TandemScaled> {
+    let entry = this.Entry(npc, body.GetEntityID(), kept);
+    this.Apply(entry, body, this.WordOf(npc));
+    return entry;
   }
 
   // ---- both ----
