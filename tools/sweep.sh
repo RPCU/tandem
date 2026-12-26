@@ -39,7 +39,9 @@
 #   --weights FILE a results.txt whose seconds balance the slices (default:
 #                  one per scenario)
 #
-# Order: the two games' ones ("# needs two games") after the others, then
+# Order: the role and keys the game already runs as first (no start for them
+# when the build is the same), the two games' ones ("# needs two games")
+# after the others, then
 # grouped by the scenario's ensure line (role and tandem.ini keys: one
 # restart per group), in a group those that stop the game at their end
 # last, "# runs last" ones after every group.
@@ -142,7 +144,7 @@ needs_main() {
 
 # NAME... in sweep order: "NAME<TAB>GROUP" lines.
 order() {
-  local name f last pair stops group
+  local name f last pair stops group save
   for name in "$@"; do
     f=$(file_of "$name")
     last=0 pair=0 stops=0
@@ -154,9 +156,12 @@ order() {
     # One that spends its game (restarted after it) as one that stops it.
     grep -q '^# spends the game' "$f" && stops=1
     group=$(sed -n 's/^ensure //p' "$f" | head -1)
-    printf '%s\t%s\t%s\t%s\t%s\n' "$last" "$pair" "${group:--}" "$stops" "$name"
-  done | LC_ALL=C sort -t$'\t' -k1,1n -k2,2n -k3,3 -k4,4n -k5,5 |
-    awk -F'\t' '{ print $5 "\t" ($1 == 1 ? "last, " : "") ($2 == 1 ? "two games, " : "") $3 }'
+    # (The saves it starts from, "# save:": those of a group together, so
+    # that each is loaded once.)
+    save=$(sed -nE 's/^# (partner )?save: ([a-z0-9-]+).*/\1\2/p' "$f" | tr '\n' ' ')
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$last" "$pair" "${group:--}" "$stops" "$save" "$name"
+  done | LC_ALL=C sort -t$'\t' -k1,1n -k2,2n -k3,3 -k4,4n -k5,5 -k6,6 |
+    awk -F'\t' '{ print $6 "\t" ($1 == 1 ? "last, " : "") ($2 == 1 ? "two games, " : "") $3 }'
 }
 
 # The fingerprint of what a scenario proves in game (the header's
@@ -519,7 +524,14 @@ sweep_slice() {
     export GAME_DIR=$dir
   fi
   [ -z "$tag" ] || extra=$'\t'$instance
-  for entry in "$@"; do
+  # The group the game already runs as first (--risk has an order of its own).
+  local entries=("$@") runs_as
+  runs_as=$(remote "sed 's/^[^ ]* //' '$dir/red4ext/plugins/tandem/.started' 2>/dev/null" </dev/null || true)
+  if [ -n "$runs_as" ] && [ -z "$risk" ]; then
+    mapfile -t entries < <(printf '%s\n' "$@" | python3 tools/sweep-order.py --running "$runs_as")
+    [ ${#entries[@]} = "$total" ] || entries=("$@")
+  fi
+  for entry in "${entries[@]}"; do
     name=${entry%%$'\t'*}
     i=$((i + 1))
     log=$out/$name.log
@@ -657,6 +669,16 @@ partner_ready() {
 }
 prep_pid=''
 
+# The library's saves (tools/saves.sh) stay in place between scenarios; the
+# instances' own come back at the end, whatever ends the sweep.
+export TANDEM_SAVES_KEEP=1
+own_saves() {
+  local g
+  for g in $(printf '%s\n' "${TANDEM_INSTANCE:-a}" "${games[@]}" "${TANDEM_PARTNER:-}" | sed '/^$/d; /^main$/d' | sort -u); do
+    (unset GAME_DIR && TANDEM_INSTANCE=$g timeout 120 tools/saves.sh back </dev/null) || echo "== $g: its own saves are not all back: tools/saves.sh back"
+  done
+}
+trap own_saves EXIT
 began=$SECONDS
 # (The game machine's clock: the dumps are its files.)
 began_there=$(remote 'date +%s' 2>/dev/null || date +%s)
@@ -766,6 +788,8 @@ ran=$(wc -l <"$results")
 starts=$(cat "$out"/*.log 2>/dev/null | grep -c '^  launched' || true)
 repairs=$(cat "$out"/*.log 2>/dev/null | grep -c '^  harness: ' || true)
 echo "== $passed/$ran passed in $(((SECONDS - began) / 60)) min, $starts game starts, $repairs harness repairs: $results"
+# Why each start was (tools/game.sh ensure says it), the partner's too.
+cat "$out"/*.log 2>/dev/null | sed -nE 's/^  (partner: )?game: starting: (.*)/\1\2/p' | sort | uniq -c | sort -k1,1nr | sed 's/^ */== starts: /'
 # The one number (testing.md, "Where the minutes go"): the tests' own seconds
 # over the machine's (two games at once count both, so over 100 % can be).
 cat "$out"/*.log 2>/dev/null | awk -v wall="$((SECONDS - began))" '/^  time: / { for (i = 2; i < NF; i++) { v = $(i + 1); sub(/,/, "", v); if ($i ~ /^(before|reset|start|join|staging|test|end)$/) t[$i] += v } }

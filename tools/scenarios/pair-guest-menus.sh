@@ -1,5 +1,7 @@
 # Two games: nobody's phone, wheel or map slows or stops anything the other sees (the guest's car with our V aboard and a walker its game runs, then our car with the guest's V aboard); a pause menu, ours or the guest's, stops both games
 # shellcheck shell=bash disable=SC2317,SC2154
+# save: car-road
+# partner save: car-road
 # needs two games
 # time.md, "Menus". Each menu's slow motion is asked as the game asks it
 # (`time menu wheel`: the phone's and the wheels' profile; `map`: its stop),

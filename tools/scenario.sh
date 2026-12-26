@@ -90,6 +90,14 @@
 #   expect_story_lost      the guest's story may not be put back at the
 #                          session's end (leave_checks: any other scenario
 #                          fails on it)
+# The save it starts from ("# save: NAME [fresh]" in its header; the partner's:
+# "# partner save: NAME [fresh]"; tools/saves.sh, saves-library.md): loaded in
+# the running game unless that game plays it already; fresh: loaded again for
+# this scenario (what a load alone forgets: a network once scanned). The test
+# reset still runs, then our V goes to the save's own place. A save that is not
+# in the library here is said ("harness: save NAME is not here: …") and the
+# scenario runs from the instance's own, staged as before. Without the line:
+# the instance's own save, loaded back if another was there.
 # A game this scenario changes past what a test reset puts back ("# spends
 # the game" in its header): restarted by the next ensure; tools/sweep.sh
 # runs it last in its group.
@@ -573,6 +581,7 @@ stalled() {
   ((SECONDS - stall_since >= 45))
 }
 
+# shellcheck disable=SC2329 # (ensure_game, below)
 ensure() {
   local output status=0
   case " $* " in *" host_world=on "*) own_world_ours=0 ;; esac
@@ -1277,6 +1286,7 @@ new_game() {
     fi
     expect "newv: page $page ready" 120
     case $page in
+    start) arg=${START:-} ;; # (expansion: straight to Phantom Liberty)
     difficulty) arg=${DIFFICULTY:-normal} ;;
     lifepath) arg=${LIFEPATH:-nomad} ;;
     body) arg=${BODY:-male} ;;
@@ -3488,6 +3498,68 @@ others_now() {
   done
   return 1
 }
+# The save a scenario starts from (its header, "# save:").
+# save_ready FILE ours|partner: before its reset, that game has the save in its
+# folder and plays it, or will at the start ensure is about to make.
+save_place=''
+save_of() { sed -nE "s/^# ${2:+partner }save: ([a-z][a-z0-9-]*)( fresh)?$/\1\2/p" "$1" | head -1; }
+save_ready() {
+  local file=$1 who=$2 of=$instance folder=$dir play=$game want fresh='' now loaded log role=''
+  if [ "$who" = partner ]; then
+    of=$partner folder=$pdir play=pgame
+    want=$(save_of "$file" partner)
+  else
+    want=$(save_of "$file")
+    save_place=''
+  fi
+  [ -n "$of" ] && [ "$of" != main ] || return 0
+  if [ "${want#* }" = fresh ]; then fresh=1 want=${want% fresh}; fi
+  if [ -n "$want" ] && ! tools/saves.sh have "$want"; then
+    echo "  harness: save $want is not here (tools/saves.sh list): $who runs from the instance's own, staged as before"
+    want='' fresh=''
+  fi
+  # In place now, loaded ("NAME LOG": of the log the game writes now, else
+  # nothing is known of it: its own).
+  read -r now loaded log < <(remote "cd '$folder'; r=../run; n=\$(head -1 \$r/save-now 2>/dev/null || true); read -r l f 2>/dev/null <\$r/save-loaded || true; \
+    [ \"\${f:-}\" = \"\$(ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1)\" ] || l=own; echo \"\${n:-own} \${l:-own}\"") || true
+  now=${now:-own} loaded=${loaded:-own}
+  if [ -n "$want" ] && [ "$who" = ours ]; then
+    save_place=$(tools/saves.sh field "$want" place)
+    [ "$save_place" != none ] || save_place=''
+  fi
+  want=${want:-own}
+  if [ "$now" != "$want" ]; then
+    if [ "$want" = own ]; then
+      TANDEM_INSTANCE=$of GAME_DIR=$folder tools/saves.sh back || fail "the own saves of $of were not put back"
+    else
+      TANDEM_INSTANCE=$of GAME_DIR=$folder tools/saves.sh put "$want" || fail "save $want was not put on $of"
+    fi
+  fi
+  [ "$loaded" != "$want" ] || [ -n "$fresh" ] || return 0
+  $play healthy >/dev/null 2>&1 || return 0 # (its start loads it)
+  # About to start for another role or other keys: that start loads it.
+  if [ "$who" = ours ]; then
+    role=$(ensure_of "$file")
+    [ "$(remote "sed 's/^[^ ]* //' '$dir/red4ext/plugins/tandem/.started' 2>/dev/null" || true)" = "${role// /,}" ] || return 0
+  fi
+  if ! $play load-save 2>&1 | sed "s/^/  harness: $who: /"; then
+    echo "  harness: $who: save $want was not loaded in the running game: stopped, started with it"
+    $play stop >/dev/null 2>&1 || true
+  fi
+}
+# saves_back: both games' own saves in their folders again (what they play
+# stays as it is until their next scenario or start). A sweep does it once, at
+# its end (TANDEM_SAVES_KEEP).
+saves_back() {
+  [ -z "${TANDEM_SAVES_KEEP:-}" ] || return 0
+  local of folder
+  for of in "$instance" "$partner"; do
+    [ -n "$of" ] && [ "$of" != main ] || continue
+    folder=$dir
+    [ "$of" = "$instance" ] || folder=$pdir
+    remote "[ ! -e '$folder/../run/save-now' ]" || TANDEM_INSTANCE=$of GAME_DIR=$folder tools/saves.sh back
+  done
+}
 alone_checked='' scenario_file=''
 alone() {
   local others i
@@ -3519,6 +3591,14 @@ timed() { # PHASE FUNCTION…: each one wrapped, its body unchanged
 }
 timed start ensure
 timed join partner_join
+# Our V at the save's own place, once: after the scenario's first ensure.
+eval "$(declare -f ensure | sed '1s/^ensure /ensure_game /')"
+ensure() {
+  ensure_game "$@"
+  local place=$save_place
+  save_place=''
+  [ -z "$place" ] || at "$place"
+}
 timed staging at pat moved find_spot find_glass at_device take_car pwalk pwalk_aside pfree stands partner_crowd
 
 # spent NAME VERDICT: the run's phases to ~/.cache/tandem/run-times.tsv (when,
@@ -3585,6 +3665,8 @@ run() {
     # (After the last session's end: in the host's world a guest writes
     # its record every 5 s.)
     fresh_vrecord "$file"
+    save_ready "$file" ours
+    if [ -n "$partner" ] && grep -q '^# needs two games' "$file"; then save_ready "$file" partner; fi
     partner_early "$file"
     phase reset
     probe_file='' probe_line=0
@@ -3680,6 +3762,7 @@ list)
     [ "$status" = 3 ] && break
   done
   pkill -x tandem-peer 2>/dev/null || true
+  saves_back || echo "harness: the instances' own saves are not all back (tools/saves.sh back)" >&2
   echo "== $passed/$total passed${failures:+, failed: ${failures[*]}}"
   [ "$tested_ms" = 0 ] || awk -v t="$tested_ms" -v s="$SECONDS" 'BEGIN { if (s < 1) s = 1; printf "== tested: %d s of %d s (%d %%)\n", t / 1000, s, t / 10 / s }'
   [ "$passed" = "$total" ]
