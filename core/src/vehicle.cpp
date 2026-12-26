@@ -585,6 +585,18 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
         break;
       }
     }
+    // Pairs the moment passed with no frame of ours in them: their change of
+    // speed too was shown. A frame of ours as long as a pair stepped over the
+    // one a slow motion ended in (0.5 to 17 m/s within 34 ms): taken for a
+    // correction, the copy fell 6.75 m behind its car (2026-12-26).
+    float passed = 0.f;
+    if (!m_reference.extrapolated)
+      for (std::size_t i = 1; i < m_samples.size() && m_samples[i - 1].timeUs < renderUs; ++i) {
+        const auto &a = m_samples[i - 1], &b = m_samples[i];
+        if (b.timeUs > m_lastRenderUs && !Jumped(a, b))
+          passed =
+              std::max(passed, Length(Minus(b.velocity, a.velocity)) / Seconds(a.timeUs, b.timeUs));
+      }
     const bool impact = !sameKind && accel > kImpactAccel;
     // The frame's step as the engine timed it (the rider's world moves by
     // it on a normal frame): the motion drawn and the speed's change both
@@ -594,8 +606,8 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
     // (m_owed) at the pace they showed it, after their pair has passed (a
     // stop within one gap: 485 m/s2 for one frame, the rest dropped to
     // kCorrectAccel, 3.8 m into the wall and back over 2 s).
-    const float pace = std::max(sameKind ? std::max(ref.accel, m_reference.accel) : accel,
-                                sameKind ? m_owedAccel : 0.f);
+    const float pace = std::max({sameKind ? std::max(ref.accel, m_reference.accel) : accel,
+                                 sameKind ? m_owedAccel : 0.f, passed});
     const float shown = impact ? change : pace * moved;
     {
       // What the bound held back is owed, taken in the frames after at the

@@ -30,6 +30,11 @@ public func VmTestBodiesOf(name: String) -> Int32 {
 }
 
 @addMethod(TandemSystem)
+public func VmTestJoins() -> Int32 {
+  return ArraySize(this.m_joins);
+}
+
+@addMethod(TandemSystem)
 public func VmTestAway() -> Int32 {
   return ArraySize(this.m_away);
 }
@@ -103,6 +108,20 @@ public abstract class VmAway {
 }
 
 public class TandemVmTestRealAwayLoad {
+  // A session that ends before its bodies are ready (V's donors, its first
+  // second): the host's body still to come was made all the same, nobody's.
+  public static func TestAHostThatLeftHasNoBody() -> Void {
+    let pana = VmAway.Partner("Pana", true, 6.0);
+    VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.Seconds(3.0);
+    TandemVmEqualInt(VmBench.System().VmTestJoins(), 1, "the host's body waits");
+    TandemBench.PartnerLeaves(pana, true);
+    VmBench.Seconds(1.0);
+    VmBench.System().VmTestCaptured();
+    VmBench.Seconds(1.0);
+    TandemVmEqualInt(TandemVmGetInt("bodies of Pana"), 0, "the session over: none is made");
+  }
+
   // Away before the load and after it, then back.
   private static func Before(role: Int32) -> Void {
     VmAway.Lost(VmAway.Begin(role));
