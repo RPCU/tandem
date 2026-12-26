@@ -48,7 +48,7 @@ struct CommsEvent {
   };
   Kind kind{};
   proto::PlayerId player{};
-  std::uint32_t id{};  // marks: the sender's id
+  std::uint32_t id{};  // marks: the sender's id; Link: 1 the session it was in is over
   std::int32_t type{}; // MarkKind, TagReason, LinkState, WaypointKind
   // Link: the state before; Answer: who; ShowMark: 1 with no sound
   std::int32_t before{};
