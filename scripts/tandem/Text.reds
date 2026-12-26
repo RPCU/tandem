@@ -1145,6 +1145,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Menu-SetAside", "Set aside earlier co-op gains");
     this.Text("Tandem-Menu-Lobby", "Public sessions");
     this.Text("Tandem-Menu-LobbyRefresh", "Refresh");
+    this.Text("Tandem-Menu-LobbyMore", "More sessions ({1} of {2})");
     this.Text("Tandem-Menu-PublicOn", "Public session: on");
     this.Text("Tandem-Menu-PublicOff", "Public session: off");
     this.Text("Tandem-Lobby-Row", "{1}: {2}");
@@ -2028,6 +2029,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Menu-SetAside", "Mettre de côté les anciens gains de coop");
     this.Text("Tandem-Menu-Lobby", "Sessions publiques");
     this.Text("Tandem-Menu-LobbyRefresh", "Actualiser");
+    this.Text("Tandem-Menu-LobbyMore", "Autres sessions ({1} sur {2})");
     this.Text("Tandem-Menu-PublicOn", "Session publique : oui");
     this.Text("Tandem-Menu-PublicOff", "Session publique : non");
     this.Text("Tandem-Lobby-Row", "{1} : {2}");
