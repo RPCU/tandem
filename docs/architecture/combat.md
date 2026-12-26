@@ -8,7 +8,9 @@
   is computed without being applied (`StatPoolsManager.ApplyDamage` with
   `forReal` false) and sent as `NpcHit`. Instant kills
   (`ProcessInstantKill`, the `Kill` flag) go as lethal hits. The hit
-  marker and damage numbers still show at once. The host lowers the real
+  marker and damage numbers still show at once (none, nor skill XP, on one
+  invulnerable now by its owner's word and here, a boss between two phases:
+  `TandemCombat.ImmuneNow`). The host lowers the real
   NPC's health (`RequestChangingStatPoolValue`, the guest's puppet as
   instigator) or kills it, and sends its health (`NpcHealth`, on every 1 %
   change, kept for late joiners) and its death (`NpcGone` reason 1). The
