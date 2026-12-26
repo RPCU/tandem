@@ -522,13 +522,15 @@ in either: `TandemText.Said`, above.
 | --- | --- | --- | --- |
 | `Revive-Down` | You are down. {1} can revive you | Vous êtes à terre. {1} peut vous réanimer | Revive.reds, Text.reds |
 | `Revive-DownAlone` | You are down | Vous êtes à terre | Revive.reds, Text.reds |
-| `Revive-Out` | You are out. You will get up beside {1} | Vous êtes hors combat. Vous vous relèverez près de {1} | Revive.reds, Text.reds |
+| `Revive-Out` | You are out. You get up beside {1} once their fight is over, in about 30 s at most | Vous êtes hors combat. Vous vous relèverez près de {1} à la fin du combat, dans 30 s environ au plus | Revive.reds, Text.reds |
+| `Revive-OutAgain` | Down again within 5 minutes: no revive this time. You get up beside {1} in about 30 s at most | Encore à terre en moins de 5 minutes : pas de réanimation. Vous vous relèverez près de {1} dans 30 s environ au plus | Revive.reds, Text.reds |
 | `Revive-AllDown` | Everyone is down | Tout le monde est à terre | Revive.reds, Text.reds |
 | `Revive-WaitHost` | Everyone is down. Waiting for {1} to load the last checkpoint | Tout le monde est à terre. En attente du dernier point de contrôle de {1} | Revive.reds, Text.reds |
-| `Revive-RevivedBy` | {1} revived you | Vous revoilà sur pied, grâce à {1} | Revive.reds |
+| `Revive-RevivedBy` | {1} revived you. Fall again within 5 minutes and nobody can revive you | Vous revoilà sur pied, grâce à {1}. Une nouvelle chute dans les 5 minutes sera sans réanimation | Revive.reds |
 | `Revive-BackBeside` | Back beside {1} | De retour près de {1} | Revive.reds |
 | `Revive-PlayerDown` | {1} is down | {1} est à terre | Revive.reds |
 | `Revive-PlayerOut` | {1} is out | {1} est hors combat | Revive.reds |
+| `Revive-PlayerOutUp` | {1} is out: no revive needed, they get up beside a partner | {1} est hors combat : inutile de réanimer, le retour se fera près d'un partenaire | Revive.reds |
 | `Revive-PlayerUp` | {1} is back up | {1} est de nouveau debout | Revive.reds |
 | `Revive-Prompt` | Revive | Réanimer | Revive.reds |
 | `Revive-Reviving` | Reviving {1} | Réanimation de {1} | Revive.reds |

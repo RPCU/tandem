@@ -763,11 +763,13 @@ public class TandemRevive {
     // A guest's V with nobody up (2) never dies on its own: it waits for
     // the host's reload.
     let whys = ["nobody up", "a test", "killed outright", s"down again \(RoundF(this.m_now - this.m_revivedAt)) s after a revive", "revivable"];
-    this.GoDown(player, TandemReviveRules.LifeAfter(fall), whys[fall - 2]);
+    this.GoDown(player, TandemReviveRules.LifeAfter(fall), whys[fall - 2], fall == 5);
     return true;
   }
 
-  private func GoDown(player: ref<PlayerPuppet>, life: Int32, why: String) -> Void {
+  // `again`: down once more within 5 minutes of a revive, so out at once: the
+  // notice says that rule, which nothing on screen did.
+  private func GoDown(player: ref<PlayerPuppet>, life: Int32, why: String, again: Bool) -> Void {
     this.m_life = life;
     this.m_downAt = this.m_now;
     this.m_quietSince = this.m_now;
@@ -802,7 +804,7 @@ public class TandemRevive {
     this.m_nearTo = Vector4(0.0, 0.0, 0.0, 0.0);
     this.NoteCar(player);
     let notice = TandemReviveRules.DownNotice(life, this.UpOthers());
-    let keys = ["Revive-Down", "Revive-DownAlone", "Revive-Out", "Revive-AllDown"];
+    let keys = ["Revive-Down", "Revive-DownAlone", again ? "Revive-OutAgain" : "Revive-Out", "Revive-AllDown"];
     this.Notice(SimpleMessageType.Negative, keys[notice], notice == 3 ? "" : this.UpNames());
   }
 
@@ -2502,8 +2504,8 @@ public class TandemRevive {
     let name = this.NameOf(p);
     TandemNative.Log(s"revive: \(name) is \(life == 0 ? "up" : life == 1 ? "down" : "out")");
     let notice = TandemReviveRules.LifeNotice(was, life);
-    let keys = ["", "Revive-PlayerDown", "Revive-PlayerOut", "Revive-PlayerUp"];
-    if notice != 0 {
+    let keys = ["", "Revive-PlayerDown", this.OutKey(p), "Revive-PlayerUp"];
+    if StrLen(keys[notice]) > 0 {
       this.Notice(notice == 3 ? SimpleMessageType.Neutral : SimpleMessageType.Negative, keys[notice], name);
     }
     if IsDefined(body) {
@@ -2513,6 +2515,18 @@ public class TandemRevive {
         this.Mark(body, life);
       }
     }
+  }
+
+  // A partner out gets up by itself, and nobody can revive it: said, or its
+  // partners ran to it. The host's V may be out by a quest's kill, which ends
+  // in its reload: that it is out, no more. "": nobody is up, and "Everyone is
+  // down" says it all.
+  private func OutKey(p: Uint32) -> String {
+    if this.m_life != 0 && this.UpOthers() == 0 {
+      return "";
+    }
+    let status = TandemNative.SessionStatus();
+    return p == status.host ? "Revive-PlayerOut" : "Revive-PlayerOutUp";
   }
 
   // Vanilla multiplayer's look for an incapacitated player: outlined and

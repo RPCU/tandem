@@ -39,6 +39,16 @@ public abstract class VmStubsRevive {
     return upOthers > 0 ? 2 : 3;
   }
 
+  public static func TandemReviveRules_LifeNotice(was: Int32, life: Int32) -> Int32 {
+    if life == 1 {
+      return 1;
+    }
+    if life == 2 && was != 2 {
+      return 2;
+    }
+    return life == 0 && was != 0 ? 3 : 0;
+  }
+
   // kFights = 1.
   public static func TandemReviveRules_VitalsFlags(inCombat: Bool, life: Int32) -> Int32 {
     return inCombat && life == 0 ? 1 : 0;
@@ -82,11 +92,21 @@ public func VmTestDeath(player: ref<PlayerPuppet>, forceKilled: Bool) -> Bool {
 }
 
 @addMethod(TandemRevive)
+public func VmTestPartner(player: Uint32, life: Int32) -> Void {
+  this.Changed(player, 0, life, null);
+}
+
+@addMethod(TandemRevive)
 public func VmTestLife() -> Int32 {
   return this.m_life;
 }
 
 public abstract class VmRevive {
+  public static func Host(player: Uint32) -> Void {
+    let session = VmSession.Get();
+    session.status.host = player;
+  }
+
   // Our V (player 1) in a session with Judy (2): up or down as `life` says.
   public static func Scene(judyLife: Int32) -> ref<TandemRevive> {
     VmScene.Reset();
@@ -130,6 +150,26 @@ public class TandemVmTestRevive {
     revive.VmTestState(true, 0, 280.0, 1u, 400.0);
     revive.VmTestDeath(player, false);
     TandemVmEqualInt(revive.VmTestLife(), 2, "down again 120 s after a revive: out");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Revive-OutAgain: Down again within 5 minutes: no revive"), "the rule said: " + TandemVmGetStr("notice"));
+  }
+
+  // Judy (2) goes out: that she needs no revive, while somebody is up for her
+  // to get up beside; not of the host's V (a quest's kill ends in its reload),
+  // nor with nobody up ("Everyone is down" says it).
+  public static func TestAPartnerOutNeedsNoRevive() -> Void {
+    let revive = VmRevive.Scene(2);
+    revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
+    VmRevive.Host(1u);
+    revive.VmTestPartner(2u, 2);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Revive-PlayerOutUp: Judy is out: no revive needed, they get up beside a partner", "a guest out");
+    TandemVmSetStr("notice", "");
+    revive.VmTestState(true, 2, -1000.0, 1u, 100.0);
+    revive.VmTestPartner(2u, 2);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "", "nobody up: said already");
+    revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
+    VmRevive.Host(2u);
+    revive.VmTestPartner(2u, 2);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Revive-PlayerOut: Judy is out", "the host out");
   }
 
   // Nobody else up: a guest's V is out (it waits for the host's reload), the
