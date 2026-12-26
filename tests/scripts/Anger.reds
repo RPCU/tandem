@@ -166,6 +166,21 @@ public class VmAnger {
     }
   }
 
+  // Every partner gone from our system, which ticks this anger from now on.
+  public func PartnersLeave() -> ref<TandemSystem> {
+    let system = TandemSystem.Of(GetGameInstance());
+    let attitudes = new TandemAttitudes();
+    attitudes.m_game = GetGameInstance();
+    attitudes.m_anger = this.anger;
+    attitudes.m_holders = [0u, 0u, 0u];
+    system.m_attitudes = attitudes;
+    system.m_you = 1u;
+    ArrayClear(system.m_puppets);
+    this.anger.Forget(2u);
+    this.anger.Forget(3u);
+    return system;
+  }
+
   public func Calm() -> Void {
     for npc in this.gang {
       (npc as VmNpc).vmHighLevel = gamedataNPCHighLevelState.Relaxed;
@@ -190,6 +205,12 @@ public class VmAnger {
     let body = this.bodies[who - 1];
     TandemVmPlace(body, body.GetEntityID(), new Vector4(x, 0.0, 0.0, 1.0), 0.0);
   }
+}
+
+@addMethod(TandemSystem)
+public func VmTickAttitudes(now: Float) -> Void {
+  TandemVmSetTime(now);
+  this.TickAttitudes();
 }
 
 public class TandemVmTestAnger {
@@ -416,6 +437,29 @@ public class TandemVmTestAnger {
     scene.Step(10.0);
     scene.anger.End();
     TandemVmEqualStr(scene.Seen(), "1 2 1;1 2 1;", "our V let go of");
+  }
+
+  // The partner who did it leaves (or our link to them is lost): with no puppet
+  // left our V stayed the gang's enemy for as long as the session went on.
+  public static func TestThePartnerWhoDidItLeaves() -> Void {
+    let scene = VmAnger.Scene();
+    scene.Provoke(2);
+    scene.Step(10.0);
+    TandemVmEqualStr(scene.Seen(), "2 2 1;2 2 1;", "our V drawn in");
+    let system = scene.PartnersLeave();
+    system.VmTickAttitudes(12.0);
+    TandemVmEqualStr(scene.Seen(), "2 2 1;2 2 1;", "the fight goes on");
+    scene.Calm();
+    system.VmTickAttitudes(20.0);
+    system.VmTickAttitudes(30.0);
+    TandemVmEqualStr(scene.Seen(), "1 2 1;1 2 1;", "it calmed: our V let go of");
+    scene = VmAnger.Scene();
+    scene.Provoke(2);
+    scene.Step(10.0);
+    system = scene.PartnersLeave();
+    system.m_you = 0u;
+    system.VmTickAttitudes(12.0);
+    TandemVmEqualStr(scene.Seen(), "1 2 1;1 2 1;", "the session lost: let go of at once");
   }
 
   // What the puppets copy from our V (Attitudes.reds CopyAgents): a quest's
