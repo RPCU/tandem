@@ -459,7 +459,7 @@ bool ProofHolds(std::array<std::uint8_t, 40> &message, std::uint64_t nonce, std:
 // What a code lookup's proof is for (relay.CodeProofKey): the code, zeros.
 RelaySecret CodeProofKey(std::string_view code) {
   RelaySecret key{};
-  std::copy_n(code.begin(), std::min(code.size(), kJoinCodeSize), key.begin());
+  std::ranges::copy(code.substr(0, kJoinCodeSize), key.begin());
   return key;
 }
 
