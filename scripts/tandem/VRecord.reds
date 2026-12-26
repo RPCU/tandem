@@ -138,6 +138,17 @@ public class TandemVRecord {
     return EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
   }
 
+  // Said once our V is beside the host (GuestNotes.reds).
+  private func WorldNote(key: String) -> Void {
+    let notes: ref<TandemGuestNotes> = null;
+    if IsDefined(this.m_story) {
+      notes = this.m_story.GuestNotes();
+    }
+    if IsDefined(notes) {
+      notes.World(key);
+    }
+  }
+
   public func JoinSaved(success: Bool) -> Void {
     this.m_joinSaved = success ? 1 : -1;
   }
@@ -233,10 +244,10 @@ public class TandemVRecord {
         this.m_lastWrite = now;
         if continues {
           TandemNative.Log("home: in the host's world; our V's record goes on from the last session's (in no save yet, saved at home)");
-          TandemCoop.Notice(this.m_game, "HostWorld-Carried");
+          this.WorldNote("HostWorld-Carried");
         } else {
           TandemNative.Log("home: in the host's world; our V's record begins (written beside tandem.ini)");
-          TandemCoop.Notice(this.m_game, "HostWorld-In");
+          this.WorldNote("HostWorld-In");
         }
         // An earlier session's record waits for its own save: kept, never
         // this session's file (vrecord::FileFor).

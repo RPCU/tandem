@@ -991,6 +991,10 @@ public class TandemDialogue {
     TandemStory.SendCursor(this.m_shownHub, 0, 0);
     TandemNative.Log(s"choice: hub shown (\(ArraySize(this.m_pendingTexts)) options)");
     TandemDialogue.SayRepeat("the hub shown", this.m_pendingTexts);
+    let notes = this.m_story.GuestNotes();
+    if IsDefined(notes) {
+      notes.HostPicks();
+    }
   }
 
   // A hub that holds one option twice is two plays of one conversation on
@@ -1189,7 +1193,7 @@ public class TandemDialogue {
     } else if Equals(name, n"ChoiceApply") && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED)
       && this.m_cursor >= 0 && this.m_cursor < count {
       TandemStory.SendCursor(this.m_shownHub, this.m_cursor, 1);
-      this.m_story.Notice("Dialogue-Suggested", this.m_pendingTexts[this.m_cursor]);
+      this.m_story.Notice("Dialogue-Suggested", this.m_pendingTexts[this.m_cursor], this.m_story.NameOf(this.m_story.HostPlayer()));
       TandemNative.Log(s"choice: suggested \(this.m_cursor)");
     }
   }

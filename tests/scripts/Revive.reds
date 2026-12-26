@@ -92,13 +92,13 @@ public func VmTestDeath(player: ref<PlayerPuppet>, forceKilled: Bool) -> Bool {
 }
 
 @addMethod(TandemRevive)
-public func VmTestPartner(player: Uint32, life: Int32) -> Void {
-  this.Changed(player, 0, life, null);
+public func VmTestLife() -> Int32 {
+  return this.m_life;
 }
 
 @addMethod(TandemRevive)
-public func VmTestLife() -> Int32 {
-  return this.m_life;
+public func VmTestChanged(player: Uint32, was: Int32, life: Int32) -> Void {
+  this.Changed(player, was, life, null);
 }
 
 public abstract class VmRevive {
@@ -160,15 +160,15 @@ public class TandemVmTestRevive {
     let revive = VmRevive.Scene(2);
     revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
     VmRevive.Host(1u);
-    revive.VmTestPartner(2u, 2);
-    TandemVmEqualStr(TandemVmGetStr("notice"), "Revive-PlayerOutUp: Judy is out: no revive needed, they get up beside a partner", "a guest out");
+    revive.VmTestChanged(2u, 0, 2);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Revive-PlayerOutUp: Judy is out, and will get up without your help", "a guest out");
     TandemVmSetStr("notice", "");
     revive.VmTestState(true, 2, -1000.0, 1u, 100.0);
-    revive.VmTestPartner(2u, 2);
+    revive.VmTestChanged(2u, 0, 2);
     TandemVmEqualStr(TandemVmGetStr("notice"), "", "nobody up: said already");
     revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
     VmRevive.Host(2u);
-    revive.VmTestPartner(2u, 2);
+    revive.VmTestChanged(2u, 0, 2);
     TandemVmEqualStr(TandemVmGetStr("notice"), "Revive-PlayerOut: Judy is out", "the host out");
   }
 

@@ -95,9 +95,7 @@
   it for 120 s** (since it went down or the last revive stopped: a partner
   who cannot reach it, a scene, away from the keyboard) our V is out and
   gets up beside a partner by the respawn's rules, "You are out" and in how
-  long at most (a second fall within 5 minutes says that rule instead,
-  `Revive-OutAgain`; the revive before it said it too; a partner out is said
-  to need no revive, `OutKey`: 2026-12-26, not run in game) (scenario
+  long at most (scenario
   `revive-giveup`). Until then the game's own warning bar counts
   them, "You are down. Up beside NAME in 112 s" ("a partner" when several
   are up), after "You are down. NAME can revive you" had its 5 s
@@ -109,7 +107,12 @@
   of 16 W (two lines), seen in game 2026-12-24; its French not yet. A revive clears it, and the
   120 s start again when it stops; with nobody up there is nothing to count.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
-  (`HUDProgressBarController`), for two minutes here. **Getting up sooner**
+  (`HUDProgressBarController`), for two minutes here. **Out is explained** (2026-12-26, not
+  run in game): the revive says the 5 minutes, and down again within them
+  says so to its player (`Revive-OutAgain`); the partners are told that it needs
+  no help (`Revive-PlayerOutUp`: its body has no prompt), of the host's V only
+  that it is out (a quest's kill ends in its reload), and nothing when nobody
+  is up ("Everyone is down" says it: `OutKey`). **Getting up sooner**
   (`DownHold.reds`; scenario `revive-hold-up`: passed in
   game 2026-12-24, the longest name in English and French whole in the bar):
   from 20 s after the fall, a partner up and nobody reviving it, our V holds
