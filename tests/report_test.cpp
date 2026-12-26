@@ -81,6 +81,31 @@ TEST_CASE("tandem.ini loses its token and join code, commented out or not") {
                "name = V\n");
 }
 
+TEST_CASE("the host name of a game joined by address is taken out") {
+  const auto names =
+      report::JoinedNames("address = valerie.example.net\r\n"
+                          "; last_address = vik-pc:27450\n"
+                          "relay = relay.example.org:27460\n"
+                          "address = 203.0.113.7\n",
+                          "id:00112233445566778899aabbccddeeff misty.example.net:27450 Misty\n"
+                          "code:K7Q2M9 Judy\n"
+                          "198.51.100.20:27450 Jackie\n");
+  CHECK(names == std::vector<std::string>{"valerie.example.net", "vik-pc", "misty.example.net"});
+  CHECK(report::HideNames("joining Valerie.example.net:27450 (direct)\nof misty.example.net.\n"
+                          "joining vik-pc:27450",
+                          names) == "joining <address>:27450 (direct)\nof <address>.\n"
+                                    "joining <address>:27450");
+  // Not them: a longer name, the relay, a word that is a machine's name too.
+  for (const std::string_view kept :
+       {"my-valerie.example.net", "x.valerie.example.net", "valerie.example.network",
+        "relay.example.org:27460", "vik-pc is a word here", "vik-pc: said"})
+    CHECK(report::HideNames(std::string(kept), names) == kept);
+  CHECK(report::RedactIni("address = vik-pc\n; last_address = misty.example.net:27450\n"
+                          "last_address = 192.168.1.20:27450\n",
+                          {}) == "address = <address>\n; last_address = <address>\n"
+                                 "last_address = 192.168.x.x:27450\n");
+}
+
 TEST_CASE("the end of a text, by lines") {
   CHECK(report::TailLines("a\nb\nc\n", 2) == "b\nc\n");
   CHECK(report::TailLines("a\nb\nc", 2) == "b\nc");
@@ -92,13 +117,18 @@ TEST_CASE("the report holds the newest logs, the ini without secrets, and nothin
   const Game game;
   game.Put("red4ext/logs/tandem-2026-11-18-20-00-00.log", "older session\n");
   game.Put("red4ext/logs/tandem-2026-11-19-21-00-00.log",
-           std::format("loaded from {}\nguest 203.0.113.7 joined\n", game.root.string()));
+           std::format("loaded from {}\nguest 203.0.113.7 joined\n"
+                       "joining misty.example.net:27450\n",
+                       game.root.string()));
   game.Put("red4ext/logs/red4ext-2026-11-19-21-00-00.log", "tandem loaded\n");
   game.Put("red4ext/logs/codeware-2026-11-19.log", "not ours\n");
   game.Put("r6/logs/redscript_rCURRENT.log", "[INFO] compiled\n");
   game.Put("red4ext/plugins/tandem/tandem.ini", "role = off\nrelay_token = abcdef\n");
   game.Put("red4ext/plugins/tandem/last-session.txt", "role: host\n");
-  game.Put("red4ext/plugins/tandem/recent.txt", "203.0.113.7:27450 Jackie\n");
+  game.Put("red4ext/plugins/tandem/recent.txt",
+           "203.0.113.7:27450 Jackie\nmisty.example.net:27450 Misty\n");
+  game.Put("red4ext/plugins/tandem/stall.log", "");
+  game.Put("red4ext/plugins/tandem/stall.prev.log", "stall: the net thread is silent\n");
   game.Put("red4ext/plugins/tandem/recordings/a.tplay", "binary");
   // The older log is older for the file system too.
   std::filesystem::last_write_time(game.root / "red4ext/logs/tandem-2026-11-18-20-00-00.log",
@@ -110,9 +140,10 @@ TEST_CASE("the report holds the newest logs, the ini without secrets, and nothin
       report::Write({.game = game.root, .out = out, .versions = "tandem 0.2.0\n", .stamp = "test"});
   REQUIRE_MESSAGE(!result.zip.empty(), result.error);
   CHECK(result.zip == out / "tandem-report-test.zip");
-  CHECK(result.included ==
-        std::vector<std::string>{"versions.txt", "tandem.log", "tandem.previous.log", "red4ext.log",
-                                 "redscript.log", "tandem.ini", "last-session.txt"});
+  CHECK(result.included == std::vector<std::string>{"versions.txt", "tandem.log",
+                                                    "tandem.previous.log", "red4ext.log",
+                                                    "redscript.log", "tandem.ini",
+                                                    "last-session.txt", "stall.previous.log"});
 
   const auto zip = Slurp(result.zip);
   CHECK(zip.find("guest 203.0.x.x joined") != std::string::npos);
@@ -122,6 +153,9 @@ TEST_CASE("the report holds the newest logs, the ini without secrets, and nothin
   CHECK(zip.find("abcdef") == std::string::npos);
   CHECK(zip.find("203.0.113.7") == std::string::npos);
   CHECK(zip.find("valerie") == std::string::npos);
+  CHECK(zip.find("joining <address>:27450") != std::string::npos);
+  CHECK(zip.find("misty") == std::string::npos);
+  CHECK(zip.find("the net thread is silent") != std::string::npos);
   CHECK(zip.find("not ours") == std::string::npos);
   CHECK(zip.find("Jackie") == std::string::npos);
   CHECK(zip.find("binary") == std::string::npos);

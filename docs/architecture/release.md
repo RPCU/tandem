@@ -84,6 +84,10 @@ Rules the packer enforces (it stops with a message):
   `docs/INSTALL.md` and `docs/INSTALL.fr.md`. The exact build (tandem,
   protocol, the vendored commits) is appended to each, as "This build" and
   "Cette version".
+- **`tandem.dll` and `tandem-report.exe` say what they are** (a version
+  resource, `plugin/version.rc.in`: name, release, licence, where from; until
+  2026-12-26 they had none). They are not signed: an antivirus may still
+  take one, which INSTALL.md answers ("Your antivirus took a file").
 - The zips are the same for the same commit and binaries (sorted, dated by
   the commit).
 
@@ -179,9 +183,9 @@ logs what it found, and keeps it in `Runtime::installation`.
 | Checked                           | How                                                                         | When it fails                                                                                                                                      |
 | --------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | the game is patch 2.51            | the executable's file version is `compat::kGame` (3.0.88.65183, patch 2.51) | older, or another major version: co-op off; newer (same major): the `game version` state, each engine feature behind its own startup check (below) |
-| RED4ext ≥ 1.31.1                  | file version of `red4ext/RED4ext.dll`                                       | co-op off                                                                                                                                          |
-| Codeware ≥ 1.22.0                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                                                                                                                          |
-| TweakXL ≥ 1.13.0                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                                                                                                                          |
+| RED4ext ≥ 1.32.2                  | file version of `red4ext/RED4ext.dll`                                       | co-op off                                                                                                                                          |
+| Codeware ≥ 1.22.3                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                                                                                                                          |
+| TweakXL ≥ 1.13.1                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                                                                                                                          |
 | redscript is installed            | `engine/tools/scc.exe` exists (it has no version to read)                   | a line in the log (no script runs to say more)                                                                                                     |
 | tandem's scripts and tweaks exist | `r6/scripts/tandem`, `r6/tweaks/tandem` hold files                          | co-op off                                                                                                                                          |
 | a version that cannot be read     | a DLL without a version resource                                            | a line in the log                                                                                                                                  |
@@ -277,7 +281,7 @@ explain it (INSTALL.md, with the real message).
   `Endpoint` raises `events::RemoteInstall` with the differences already in
   words (`compat::Differences`); the net thread logs the other game's
   install, shows each difference once as a notice (`ScriptEvent::Notice`),
-  and keeps them for the status panel ("N difference(s)…",
+  and keeps them for the status panel (each in the player's words,
   `TandemNative.CompatWarnings`), `last-session.txt` and the report.
 - **Protocol mismatch.** Before: the guest's log said `refused: protocol
 version 5, the host runs 6`, nothing on the guest's screen (a session
@@ -444,7 +448,12 @@ both the contents and what is kept out).
   after `Users` or `home` in a path → `<user>`; IPv4 addresses keep two
   parts (loopback and 0.0.0.0 stay); `relay_token` and `join` are removed
   from the ini, commented out or not; a join code as a log shows it
-  (`K7Q-2M9`) → `<code>`. IPv6 addresses and host names are not masked.
+  (`K7Q-2M9`) → `<code>`; a host name joined by address (tandem.ini's
+  `address` and `last_address`, `recent.txt`) → `<address>` everywhere
+  (`report::HideNames`; one with no dot only before a port). Players' names,
+  the relay's host name and IPv6 addresses (tandem joins none) stay.
+- **A freeze's `stall.log`** (`plugin/src/stall.hpp`) goes in, and the run
+  before's: a frozen game is killed, then started again to make the report.
 - **`last-session.txt`** (`report::SessionSummary`) is written by the net
   thread when a session ends: role, through the relay or not, start,
   length, most players at once, why it ended, the last ping and loss, the

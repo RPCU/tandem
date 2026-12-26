@@ -682,9 +682,21 @@ public abstract class TandemCombat {
     TandemNative.LogDebug(s"combat: our \(report == 3 ? "device" : report == 4 ? "vehicle" : "npc") \(report == 2 ? attacker : Cast<Uint32>(source))'s hit on proxy \(npc) for \(damage), for its owner");
   }
 
+  // Its owner's game deals this proxy's NPC no damage now (a boss between two
+  // phases: its Invulnerable effect is worn here too, Bosses.reds): the
+  // owner says it cannot die, and our copy is invulnerable. Not one only
+  // immortal: that one loses health.
+  public static func ImmuneNow(game: GameInstance, npc: Uint32, target: wref<GameObject>) -> Bool {
+    let body = target as ScriptedPuppet;
+    let system = TandemCombat.System(game);
+    return IsDefined(body) && IsDefined(system) && IsDefined(system.Npcs()) && system.Npcs().SaidProtected(npc) && TandemOutcomes.Invulnerable(body);
+  }
+
   // A hit on a proxy: what it would take, measured, not applied; sent to
   // the NPC's owner when it is our V's or our NPC's; the game's feedback
-  // for it.
+  // for it. One immune now (ImmuneNow): sent all the same, its owner judges
+  // it, but no damage number, hit marker nor XP here, as vanilla gives none
+  // (InvulnerabilityCheck: DealNoDamage, no damage event).
   public static func DealOnProxy(game: GameInstance, npc: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
     let lost: array<SDamageDealt>;
     StatPoolsManager.ApplyDamage(hitEvent, false, lost);
@@ -697,6 +709,7 @@ public abstract class TandemCombat {
     let instigator = hitEvent.attackData.GetInstigator();
     let outcomes = TandemOutcomes.Of(game);
     let ours = TandemCombat.StrikerOf(game, hitEvent) == 1 && IsDefined(outcomes);
+    let immune = TandemCombat.ImmuneNow(game, npc, hitEvent.target);
     // What goes to the owner; the rest (XP, last blow, feedback) is what
     // this proxy took here.
     let damage = ours ? TandemCombat.ForOwnerToJudge(npc, hitEvent, measured) : measured;
@@ -707,6 +720,10 @@ public abstract class TandemCombat {
     if report == 1 {
       // Sent when its pipeline ends, with the poise it took (Outcomes.reds).
       outcomes.Measured(hitEvent, npc, damage, TandemOutcomes.StrikeFlags(hitEvent, damage, TandemCombat.Health(game, hitEvent.target)), 0u, 0ul);
+      if immune {
+        TandemNative.LogDebug(s"combat: hit on proxy \(npc) for \(damage), for the host (invulnerable now: nothing shown, no XP)");
+        return;
+      }
       let xp = TandemCombat.AwardDamageExperience(game, hitEvent, measured);
       TandemNative.LogDebug(s"combat: hit on proxy \(npc) for \(damage), for the host (skill XP for \(xp)% of its health queued)");
       // It takes the last of the health this proxy has here: a kill, or a
@@ -720,6 +737,9 @@ public abstract class TandemCombat {
       if blow != 0 {
         TandemCombat.System(game).LastOfHealth(npc, measured, health, blow == 2);
       }
+    }
+    if immune {
+      return;
     }
     // The feedback the game gives for a hit (damage numbers, hit marker),
     // as SendDamageEvents would.
@@ -758,11 +778,33 @@ public abstract class TandemCombat {
     }
   }
 
-  // A status effect newly applied (not on spawn) that may go to the NPC's
-  // owner: not a guest's own XP marker, not a breach's daemon (the NPC's
-  // owner runs those from the breach itself, Breach.reds).
-  public static func ForwardsEffect(evt: ref<ApplyStatusEffectEvent>) -> Bool {
-    return evt.isNewApplication && !evt.isAppliedOnSpawn && IsDefined(evt.staticData) && !TandemCombat.IsOwnMarker(evt.staticData.GetID()) && !TandemBreach.IsDaemonEffect(evt.staticData.GetID());
+  // A status effect applied (not on spawn) that may go to the NPC's owner:
+  // not a guest's own XP marker, not a breach's daemon (the NPC's owner runs
+  // those from the breach itself, Breach.reds); one put on again only as
+  // AgainDue says.
+  public static func ForwardsEffect(npcBody: ref<NPCPuppet>, evt: ref<ApplyStatusEffectEvent>) -> Bool {
+    if evt.isAppliedOnSpawn || !IsDefined(evt.staticData) || TandemCombat.IsOwnMarker(evt.staticData.GetID()) || TandemBreach.IsDaemonEffect(evt.staticData.GetID()) {
+      return false;
+    }
+    return TandemCombat.AgainDue(npcBody, evt);
+  }
+
+  // One put on a proxy that wears it already (a second EMP or flash grenade,
+  // a stun on one a partner stunned) starts its time again, on its owner's
+  // NPC too: unsaid, that one was over it at the first one's end. Only what
+  // changes how the NPC behaves (its AIData), twice a second at most (a
+  // burst's every bullet).
+  // job thread safe: it writes the event's own body's two fields
+  private static func AgainDue(npcBody: ref<NPCPuppet>, evt: ref<ApplyStatusEffectEvent>) -> Bool {
+    let effect = evt.staticData.GetID();
+    let now = EngineTime.ToFloat(GameInstance.GetEngineTime(npcBody.GetGame()));
+    let lately = effect == npcBody.tandemEffectSaid && now - npcBody.tandemEffectSaidAt < 0.5;
+    if !evt.isNewApplication && (lately || !IsDefined(evt.staticData.AIData())) {
+      return false;
+    }
+    npcBody.tandemEffectSaid = effect;
+    npcBody.tandemEffectSaidAt = now;
+    return true;
   }
 
   // Our V's status effect on a proxy: to its owner. The Relic's arm attacks
@@ -965,6 +1007,14 @@ public let tandemXpBase: Float;
 
 @addField(NPCPuppet)
 public let tandemXpTaken: Float;
+
+// The last status effect put on this body here that its owner may be told of
+// (TandemCombat.AgainDue), and when (engine time).
+@addField(NPCPuppet)
+public let tandemEffectSaid: TweakDBID;
+
+@addField(NPCPuppet)
+public let tandemEffectSaidAt: Float;
 
 // A boss's weak spots (WeakspotObject: a plate, a heat sink, a mech's
 // vents), each an entity of its own on its NPC. Our fire on a proxy's
@@ -1466,7 +1516,7 @@ protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Boo
   }
   // A breach's daemons are run by the NPC's owner from the breach itself
   // (Breach.reds): never forwarded from a proxy as well.
-  if TandemCombat.ForwardsEffect(evt) {
+  if TandemCombat.ForwardsEffect(this, evt) {
     TandemCombat.ForwardEffect(this, evt);
   }
   return result;

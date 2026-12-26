@@ -26,11 +26,13 @@
 public class TandemShots {
   private let m_game: GameInstance;
   // Host: the shots announced to guests, so their hits on the puppet are
-  // left to that guest (shooter, guest, when): a ring of AnnouncedSlots(),
+  // left to that guest (shooter, guest, when, and when a guided one:
+  // InFlight): one slot per shooter and guest, a ring of AnnouncedSlots(),
   // written by AIWeapon.Fire (job threads), read by the damage pipeline.
   private let m_announcedBy: array<EntityID>;
   private let m_announcedAt: array<Uint32>;
   private let m_announcedTime: array<Float>;
+  private let m_announcedGuided: array<Float>;
   private let m_announcedNext: Int32;
   // Guest: shots waiting for their proxy's weapon to be in its hand.
   private let m_waiting: array<TandemShotAt>;
@@ -69,6 +71,7 @@ public class TandemShots {
   // whatever flight time. Slots (RecentSlots()), written on the tick only.
   private let m_recentBy: array<EntityID>;
   private let m_recentAt: array<Float>;
+  private let m_recentGuided: array<Float>;
   private let m_recentNext: Int32;
   // (probe) Host: our NPCs whose shooting action runs at a puppet with no
   // shot fired yet (since, last seen), and those said (a ring). Slots
@@ -119,8 +122,10 @@ public class TandemShots {
     ArrayResize(this.m_announcedBy, TandemShots.AnnouncedSlots());
     ArrayResize(this.m_announcedAt, TandemShots.AnnouncedSlots());
     ArrayResize(this.m_announcedTime, TandemShots.AnnouncedSlots());
+    ArrayResize(this.m_announcedGuided, TandemShots.AnnouncedSlots());
     ArrayResize(this.m_recentBy, TandemShots.RecentSlots());
     ArrayResize(this.m_recentAt, TandemShots.RecentSlots());
+    ArrayResize(this.m_recentGuided, TandemShots.RecentSlots());
     ArrayResize(this.m_holdBy, TandemShots.HoldSlots());
     ArrayResize(this.m_holdSince, TandemShots.HoldSlots());
     ArrayResize(this.m_holdSeen, TandemShots.HoldSlots());
@@ -146,12 +151,14 @@ public class TandemShots {
       this.m_announcedBy[i] = none;
       this.m_announcedAt[i] = 0u;
       this.m_announcedTime[i] = 0.0;
+      this.m_announcedGuided[i] = -1.0;
       i += 1;
     }
     i = 0;
     while i < ArraySize(this.m_recentBy) {
       this.m_recentBy[i] = none;
       this.m_recentAt[i] = 0.0;
+      this.m_recentGuided[i] = -1.0;
       i += 1;
     }
     i = 0;
@@ -307,18 +314,37 @@ public class TandemShots {
       this.Once(n"announceGuided", s"shots: npc \(npc)'s smart rounds at player \(guest) are guided on their game (the host's AI tracks the target)");
     }
     TandemNative.SendShotAt(guest, npc, attack, ItemID.GetTDBID(weapon.GetItemID()), decided, EnumInt(trigger), factor, flags);
+    this.NoteAnnounced(owner.GetEntityID(), guest, this.Now(), tracked);
+    this.Once(n"announce", s"shots: npc \(npc)'s shots at player \(guest) are fired and decided on their game (first at speed \(factor))");
+  }
+
+  // A shot of that NPC of ours was announced to that guest: its slot's times,
+  // else the ring's next slot.
+  // script logic: a slot table's bookkeeping, no rule of play
+  // job thread safe: it writes one element of fixed slots never resized, and the ring's next index (a scalar)
+  public func NoteAnnounced(id: EntityID, guest: Uint32, now: Float, guided: Bool) -> Void {
     let size = ArraySize(this.m_announcedBy);
-    if size > 0 {
-      let k = this.m_announcedNext;
+    if size == 0 {
+      return;
+    }
+    let k = 0;
+    while k < size && (this.m_announcedBy[k] != id || this.m_announcedAt[k] != guest) {
+      k += 1;
+    }
+    if k == size {
+      k = this.m_announcedNext;
       if k < 0 || k >= size {
         k = 0;
       }
       this.m_announcedNext = (k + 1) % size;
-      this.m_announcedTime[k] = this.Now();
-      this.m_announcedAt[k] = guest;
-      this.m_announcedBy[k] = owner.GetEntityID();
+      this.m_announcedGuided[k] = -1.0;
     }
-    this.Once(n"announce", s"shots: npc \(npc)'s shots at player \(guest) are fired and decided on their game (first at speed \(factor))");
+    this.m_announcedTime[k] = now;
+    if guided {
+      this.m_announcedGuided[k] = now;
+    }
+    this.m_announcedAt[k] = guest;
+    this.m_announcedBy[k] = id;
   }
 
   // (probe) npcs-shoot-puppet 2026-12-21: for 30 s every shot of a ganger
@@ -764,10 +790,11 @@ public class TandemShots {
       return false;
     }
     let id = from.GetEntityID();
+    let blast = TandemShots.IsBlast(hitEvent);
     let now = this.Now();
     let i = 0;
     while i < ArraySize(this.m_announcedBy) {
-      if this.m_announcedBy[i] == id && this.m_announcedAt[i] == guest && TandemShots.Announced(now, this.m_announcedTime[i]) {
+      if this.m_announcedBy[i] == id && this.m_announcedAt[i] == guest && TandemShots.InFlight(now, this.m_announcedTime[i], this.m_announcedGuided[i], blast) {
         this.Once(n"dropped", s"shots: the host's own hit of a shot at player \(guest) is left to their game");
         return true;
       }
@@ -776,14 +803,16 @@ public class TandemShots {
     return false;
   }
 
-  // Whether that NPC of ours fires at another V's puppet now: its shots are
-  // that player's game's to count (Announce), ours for their looks. The
-  // damage pipeline: it only reads.
-  public func HandedAway(id: EntityID) -> Bool {
+  // Whether the hit is of a shot our NPC fired at another V's puppet: that
+  // player's game's to count (Announce), ours for its looks. The damage
+  // pipeline: it only reads.
+  public func HandedAway(hitEvent: ref<gameHitEvent>) -> Bool {
+    let id = hitEvent.attackData.GetInstigator().GetEntityID();
+    let blast = TandemShots.IsBlast(hitEvent);
     let now = this.Now();
     let i = 0;
     while i < ArraySize(this.m_announcedBy) {
-      if this.m_announcedBy[i] == id && this.m_announcedAt[i] != 0u && TandemShots.Announced(now, this.m_announcedTime[i]) {
+      if this.m_announcedBy[i] == id && this.m_announcedAt[i] != 0u && TandemShots.InFlight(now, this.m_announcedTime[i], this.m_announcedGuided[i], blast) {
         return true;
       }
       i += 1;
@@ -795,6 +824,29 @@ public class TandemShots {
   // bubble's speed covers 150 m at 0.25 for the slowest NPC projectiles).
   private static func Announced(now: Float, at: Float) -> Bool {
     return now >= at && now - at <= 3.0;
+  }
+
+  // A hit is of a round fired at `at`, or (`blast`) of a guided one fired at
+  // `guided` (-1: none). A guided one may be a boss's missile
+  // (RainMissileProjectile): it climbs up to 4.25 s, then curves in at
+  // 20 m/s, so it landed up to 3.8 s after Smasher fired it from 26 m; past
+  // the 3 s both games gave the hit to the wrong one, and the V's game took
+  // it for a proxy's own (research combat.md §13.230; boss-late-join
+  // 2026-12-26).
+  public static func InFlight(now: Float, at: Float, guided: Float, blast: Bool) -> Bool {
+    return TandemShots.Announced(now, at) || blast && guided >= 0.0 && now >= guided && now - guided <= 10.0;
+  }
+
+  // A round's blast where it lands (ProjectileGameEffectHelper's explosion
+  // effects), not a bullet's or a beam's hit.
+  // job thread safe: it only reads
+  private static func IsBlast(hitEvent: ref<gameHitEvent>) -> Bool {
+    let definition = hitEvent.attackData.GetAttackDefinition();
+    if !IsDefined(definition) {
+      return false;
+    }
+    let record = definition.GetRecord() as Attack_GameEffect_Record;
+    return IsDefined(record) && Equals(record.EffectName(), n"royce_explosions");
   }
 
   // The guests' reports: the game's own hit reaction on the puppet, from
@@ -1017,7 +1069,7 @@ public class TandemShots {
     ArrayPush(this.m_firedBoost, shot.boost);
     ArrayPush(this.m_firedBoostSeconds, shot.boostSeconds);
     ArrayPush(this.m_firedTime, now);
-    this.NoteRecent(proxy.GetEntityID(), now);
+    this.NoteRecent(proxy.GetEntityID(), now, guided);
     // The attack it fires: the host's, as a slowed one is (Time.reds).
     AIWeapon.SetAttackBasedOnTimeDilation(proxy, weapon, shot.attack);
     if guided {
@@ -1182,7 +1234,8 @@ public class TandemShots {
   }
 
   // A hit on our V from a shot this game fired from a proxy (any shot of a
-  // proxy that fired at us in the last 3 s: a slowed bullet flies long):
+  // proxy that fired at us in the last 3 s: a slowed bullet flies long; 10 s
+  // for a guided one's blast, InFlight):
   // ours to apply, not a proxy's own hit to drop (TandemOutcomes
   // .IsProxyComputed). The damage pipeline: it only reads. A hit names no
   // shot, so a proxy's own shot (its AIWeapon.Fire, brain on or off) is
@@ -1199,10 +1252,11 @@ public class TandemShots {
       return false;
     }
     let id = from.GetEntityID();
+    let blast = TandemShots.IsBlast(hitEvent);
     let now = this.Now();
     let i = 0;
     while i < ArraySize(this.m_recentBy) {
-      if this.m_recentBy[i] == id && TandemShots.Announced(now, this.m_recentAt[i]) {
+      if this.m_recentBy[i] == id && TandemShots.InFlight(now, this.m_recentAt[i], this.m_recentGuided[i], blast) {
         return true;
       }
       i += 1;
@@ -1213,7 +1267,7 @@ public class TandemShots {
   // A proxy fired at us now (the tick): its slot's time, else the ring's
   // next slot (more than RecentSlots() proxies firing at us within 3 s: the
   // first one's later hits read as its own).
-  private func NoteRecent(id: EntityID, now: Float) -> Void {
+  public func NoteRecent(id: EntityID, now: Float, guided: Bool) -> Void {
     let size = ArraySize(this.m_recentBy);
     if size == 0 {
       return;
@@ -1222,6 +1276,10 @@ public class TandemShots {
     if slot < 0 {
       slot = this.m_recentNext % size;
       this.m_recentNext = (slot + 1) % size;
+      this.m_recentGuided[slot] = -1.0;
+    }
+    if guided {
+      this.m_recentGuided[slot] = now;
     }
     this.m_recentAt[slot] = now;
     this.m_recentBy[slot] = id;
@@ -1234,10 +1292,10 @@ public class TandemShots {
   // gun's shot is hitscan, no round (a projectile only under a global time
   // dilation, AIWeapon.SetAttackBasedOnTimeDilation; research §13.230), and
   // a hit names its shooter, never its shot: the shot is the only place
-  // the two are told apart. A proxy's own ranged hit on our V more than 3 s
-  // after any shot handed to us (IsSimulatedHit false) therefore came by a
-  // path that drop does not see; within 3 s such a hit counts as the handed
-  // shot's (the `shot rounds` state, SayRounds).
+  // the two are told apart. A proxy's own ranged hit on our V once no shot
+  // handed to us can still be in flight (IsSimulatedHit false: InFlight)
+  // therefore came by a path that drop does not see; before, such a hit
+  // counts as the handed shot's (the `shot rounds` state, SayRounds).
   public static func OwnHitsUnseen() -> Int32 {
     return 3;
   }

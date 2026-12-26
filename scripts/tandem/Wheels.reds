@@ -962,7 +962,7 @@ public class TandemWheelsSync {
     // nothing: that V's own game tells its hits.)
     let runs = system.NpcRunBy(shooter.GetEntityID());
     let ours = runs == this.m_you;
-    return TandemCombatRules.NpcShotOnCar(runs, TandemWheels.OwnerOf(named), this.m_you, !ours && shots.IsSimulatedHit(hit), ours && shots.HandedAway(shooter.GetEntityID()));
+    return TandemCombatRules.NpcShotOnCar(runs, TandemWheels.OwnerOf(named), this.m_you, !ours && shots.IsSimulatedHit(hit), ours && shots.HandedAway(hit));
   }
 
   // The owner: another player's game hit one of our vehicles.

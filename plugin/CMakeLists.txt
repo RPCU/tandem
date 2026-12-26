@@ -47,6 +47,24 @@ set(_casefix "${CMAKE_BINARY_DIR}/sdk-casefix/RED4ext")
 file(MAKE_DIRECTORY "${_casefix}")
 file(CREATE_LINK "${_sdk}/include/RED4ext/RTTI" "${_casefix}/rtti" SYMBOLIC)
 
+# Each file players get says what it is (version.rc.in). type: 1 a program,
+# 2 a DLL.
+function(tandem_version_resource target file type description)
+  set(RC_FILE "${file}")
+  set(RC_TYPE "${type}")
+  set(RC_DESCRIPTION "${description}")
+  configure_file(version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/${target}.rc" @ONLY)
+  set(rc "${CMAKE_CURRENT_BINARY_DIR}/${target}.rc")
+  set(res "${CMAKE_CURRENT_BINARY_DIR}/${target}.res")
+  # Not CMake's own rule for .rc: llvm-rc then looks for a clang beside
+  # itself to preprocess, which Nix's has not. This one includes nothing.
+  add_custom_command(OUTPUT "${res}" DEPENDS "${rc}"
+    COMMAND "${CMAKE_RC_COMPILER}" /no-preprocess /fo "${res}" "${rc}"
+    COMMENT "Version resource of ${file}")
+  set_source_files_properties("${res}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  target_sources(${target} PRIVATE "${res}")
+endfunction()
+
 add_library(tandem SHARED
   src/main.cpp
   src/config.cpp
@@ -165,6 +183,7 @@ target_compile_definitions(tandem PRIVATE
 target_compile_options(tandem PRIVATE -Wno-microsoft-include -Wno-pragma-pack -Wno-unknown-pragmas
   -Wno-invalid-offsetof)
 set_target_properties(tandem PROPERTIES OUTPUT_NAME "tandem" PREFIX "")
+tandem_version_resource(tandem tandem.dll 2 "tandem: co-op for Cyberpunk 2077 (RED4ext plugin)")
 
 # tandem-report.exe: the bug report zip when the game does not start (the
 # co-op menu writes the same one from inside the game). Installed next to
@@ -172,6 +191,7 @@ set_target_properties(tandem PROPERTIES OUTPUT_NAME "tandem" PREFIX "")
 add_executable(tandem-report report/main.cpp src/installed.cpp)
 target_link_libraries(tandem-report PRIVATE tandem_core version)
 target_compile_definitions(tandem-report PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+tandem_version_resource(tandem-report tandem-report.exe 1 "tandem: writes a bug report zip, sends nothing")
 
 # tandem_reader.dll: a test tool, never packaged (tools/no-tandem-check.sh):
 # one native that writes a log line, for a game without tandem.

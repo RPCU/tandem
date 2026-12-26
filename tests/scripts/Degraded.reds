@@ -79,7 +79,7 @@ public class TandemVmTestDegraded {
     VmDegraded.News(0u, "vehicle move", true, false, true, false);
     TandemVmSetStr("problem", "a startup check");
     TandemDegradedSay.Tick(GetGameInstance(), system);
-    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Degraded-Fallback: Co-op fell back: "), "a fallback");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Degraded-Fallback: Co-op hiccup: "), "a fallback");
     TandemVmEqualStr(system.vmLeft, "", "no leave");
     let other = new VmDegradedSystem();
     TandemVmSet("degradedNews", new VmDegraded());

@@ -56,6 +56,9 @@ shotpair pair-driver-jumps-out-guest-1s
 query rolled1 car player "$pid"
 awk -v a="${rolled0}" -v b="${rolled1}" 'BEGIN { if (split(a, p, " ") < 3 || split(b, q, " ") < 3) exit 1; exit !(sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) > 3) }' ||
   fail "the car stood on the other game after the exit (our copy: ${rolled0} -> ${rolled1})"
+# Never handed back to MoveBody at the exit: the passenger's car would stand
+# a frame (vehicles.md, "The ride's frame").
+reject 'ride early: engine frame [0-9]+: .*handed back to MoveBody'
 pause 2 # settle: the measurement: 3 s after the exit
 # The same place on both games while it rolls (the 45 m of 2026-12-23
 # 17:39 fails it): a state's delay at 10 m/s is a metre or two.
