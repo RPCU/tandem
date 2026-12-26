@@ -48,7 +48,14 @@ mark
 cmd time speed
 expect "time: our world's speed measured" 5
 expect 'time: world speed (0\.9[0-9]|1\.0)[0-9]* over the test' 5
-pause 22 # settle: the popup held open across two of the host clock's 10 s updates (the time is the test)
+# (The first update after now still measures from before the popup, its opening
+# hitch in it: 81 game s in 11.5 s, 2026-12-26. The second is the test.)
+updates=$(grep -c 'host clock [0-9]* s: ' "$peer_log" || true)
+start=$SECONDS
+until [ "$(grep -c 'host clock [0-9]* s: ' "$peer_log" || true)" -ge $((updates + 2)) ] || ((SECONDS - start >= 40)); do
+  pause 1 # settle: the popup held open across two of the host clock's 10 s updates (the time is the test)
+done
+[ "$(grep -c 'host clock [0-9]* s: ' "$peer_log" || true)" -ge $((updates + 2)) ] || fail "the mock heard no two updates of the host's clock within 40 s"
 during=$(grep -o 'rate [0-9.]*' "$peer_log" | tail -1 | cut -d' ' -f2)
 awk -v b="$before" -v d="$during" 'BEGIN { exit !(d >= 0.9 * b) }' ||
   fail "the host's clock slowed while the popup was open: rate $during, $before before"
