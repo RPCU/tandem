@@ -676,6 +676,13 @@ helps:
   the mod's failure: `FAILED`, never made again. A landing over 3 m
   lower than asked is elsewhere too (a V under the map); `at SPOT lower`,
   `pat SPOT lower`: where the ground's height is not known.
+- **Fewer game starts**: `ensure` says why it starts a game (`game: starting:
+  the role: host -> join`), the sweep counts the reasons at its end (`==
+  starts: 3 the role: host -> join`) and begins with the role and keys the
+  game already runs as. 32 % of the game time of 2026-12-24 to 26 was starts
+  (297, median 105 s), over half of them for another role or other keys. One
+  list in one sweep: the rerun of 12-25, cut in blocks of 12 with the games
+  stopped between, took 42 starts for 18 groups.
 - The partner of a two-game scenario leaves, is reset and goes to the test
   field while our game resets (`partner_early`), so its join arrives at once;
   anything not done there is done as before in `partner_join`.
