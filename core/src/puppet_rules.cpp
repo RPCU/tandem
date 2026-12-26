@@ -225,6 +225,10 @@ FootAct FootStep(bool ours, float since, float again, bool inView) {
   return FootAct::Rebuild;
 }
 
+bool LostController(bool controlled, bool ours, bool held) { return controlled && !ours && !held; }
+
+bool LostForGood(float lostFor) { return lostFor >= kLostFor; }
+
 bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
   return seatPosed != 0 && posed <= seatPosed + kSeatPoseUs && since < kSeatPoseWait;
 }

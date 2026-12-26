@@ -93,7 +93,8 @@ public abstract class TandemPuppetDriving {
     if TandemPuppetRules.ReattachDue(puppet.controlled, puppet.reattachAt, system.Now()) && !GameInstance.GetMountingFacility(system.GetGameInstance()).IsMountedToAnything(puppet.id) {
       TandemPuppetDriving.Attach(puppet, entities);
     }
-    if TandemPuppetRules.ControllerDue(mirror, puppet.controlled, TandemNative.WantsController(puppet.player), puppet.seatMoveUntil > 0.0 || TandemSeats.Seen(system, puppet) != 0 || TandemSeats.InBetween(system, puppet)) {
+    TandemPuppetDriving.WatchLost(system, puppet, entities, mirror);
+    if TandemPuppetRules.ControllerDue(mirror, puppet.controlled && puppet.lostAt <= 0.0, TandemNative.WantsController(puppet.player), puppet.seatMoveUntil > 0.0 || TandemSeats.Seen(system, puppet) != 0 || TandemSeats.InBetween(system, puppet)) {
       TandemPuppetDriving.Attach(puppet, entities);
     }
     TandemPuppetDriving.KeepBody(system, puppet, entities, mirror);
@@ -124,6 +125,7 @@ public abstract class TandemPuppetDriving {
     let handed = TandemNative.AttachController(puppet.player, body);
     let driver = TandemNative.BodyDriver(body);
     puppet.controlled = handed && driver == 1;
+    puppet.lostAt = 0.0;
     if puppet.reattachAt > 0.0 {
       puppet.reattachAt = 0.0;
       TandemNative.Log(s"player \(puppet.player): on foot again, movement controller back (\(puppet.controlled))\(TandemPuppetDriving.DriverText(driver))");
@@ -133,6 +135,38 @@ public abstract class TandemPuppetDriving {
   // (the log) Whose controller a body has, when not ours.
   public static func DriverText(driver: Int32) -> String {
     return driver == 1 ? "" : driver == 0 ? ", none on its body" : s", the game's own on its body (type \(driver - 2))";
+  }
+
+  // Our controller taken from its body by the game's own (a hit's reaction),
+  // no seat in it (core puppets::LostController): the engine's offer is taken
+  // again (ControllerDue), and lost for good, the body is watched as one out of
+  // a seat is (OnFoot, which waits for it to be up).
+  public static func WatchLost(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>, mirror: Bool) -> Void {
+    let now = system.Now();
+    if mirror || puppet.footAt > 0.0 || now < puppet.lostCheckAt {
+      return;
+    }
+    puppet.lostCheckAt = now + TandemPuppetRules.LostCheck();
+    let body = entities.GetEntity(puppet.id) as ScriptedPuppet;
+    if !IsDefined(body) || !TandemPuppetRules.LostController(puppet.controlled, TandemNative.BodyDriver(body) == 1, TandemPuppetDriving.Placed(system, puppet, body)) {
+      puppet.lostAt = 0.0;
+      return;
+    }
+    if puppet.lostAt <= 0.0 {
+      puppet.lostAt = now;
+    } else if TandemPuppetRules.LostForGood(now - puppet.lostAt) {
+      puppet.lostAt = 0.0;
+      puppet.footAt = now;
+      puppet.footAgain = 0.0;
+      TandemNative.Log(s"player \(puppet.player): our controller gone from its body\(TandemPuppetDriving.DriverText(TandemNative.BodyDriver(body))): watched until it is back");
+    }
+  }
+
+  // Something else than our controller places its body: a seat, a workspot, an
+  // activity.
+  private static func Placed(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<ScriptedPuppet>) -> Bool {
+    let game = system.GetGameInstance();
+    return TandemSeats.Wants(puppet) != 0 || GameInstance.GetMountingFacility(game).IsMountedToAnything(puppet.id) || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(body) || IsDefined(system.m_activities) && system.m_activities.Busy(puppet.player);
   }
 
   // Out of its seat and on foot: watched until our controller is seen on its
@@ -166,7 +200,7 @@ public abstract class TandemPuppetDriving {
       TandemPuppetDriving.Attach(puppet, entities);
     } else if act == 2 {
       puppet.footAt = 0.0;
-      TandemDegraded.Fallback("seat stuck", s"player \(puppet.player): out of its seat, its body frozen on foot\(TandemPuppetDriving.DriverText(driver)): its body built again");
+      TandemDegraded.Fallback("seat stuck", s"player \(puppet.player): on foot, its body frozen\(TandemPuppetDriving.DriverText(driver)): its body built again");
       system.AskRebuild(puppet.player);
     } else if act == 3 {
       puppet.footAt = 0.0;

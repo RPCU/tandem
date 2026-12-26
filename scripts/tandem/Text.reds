@@ -542,7 +542,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-pose-data-unread", "a player's pose read from the game's data");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "a third-person animation of a player's scene pose");
     this.Text("Tandem-Degraded-Id-seat-move", "another player getting into a vehicle seat");
-    this.Text("Tandem-Degraded-Id-seat-stuck", "another player stuck in or out of a vehicle seat");
+    this.Text("Tandem-Degraded-Id-seat-stuck", "another player's body stuck, in or out of a seat or after a hit");
     this.Text("Tandem-Degraded-Id-game-key", "this game's key file (it cannot be read or kept: after a crash, this game comes back as a new player)");
     this.Text("Tandem-Degraded-Id-v-lipsync", "a player's mouth moving with their lines");
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "a scene's camera was missing: your own view stays");
@@ -1410,7 +1410,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-pose-data-unread", "la pose d'un joueur lue dans les données du jeu");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "l'animation à la troisième personne d'une pose de scène d'un joueur");
     this.Text("Tandem-Degraded-Id-seat-move", "un autre joueur qui monte sur un siège de véhicule");
-    this.Text("Tandem-Degraded-Id-seat-stuck", "un autre joueur bloqué dans un siège de véhicule, ou en dehors");
+    this.Text("Tandem-Degraded-Id-seat-stuck", "le corps d'un autre joueur bloqué, dans un siège, en dehors ou après un coup");
     this.Text("Tandem-Degraded-Id-game-key", "le fichier de clé de ce jeu (illisible, ou impossible à garder : après un plantage, ce jeu revient comme un nouveau joueur)");
     this.Text("Tandem-Degraded-Id-v-lipsync", "la bouche d'un joueur qui bouge avec ses répliques");
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "la caméra d'une scène manquait : votre propre vue reste");

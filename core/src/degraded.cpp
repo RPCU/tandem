@@ -424,8 +424,8 @@ constexpr Info kCatalogue[] = {
     {"tick twice", Degraded, Fallback,
      "co-op's tick ran twice in every frame: everything it does ran twice"},
     {"seat stuck", Degraded, Fallback,
-     "the engine would not put a player's puppet in its seat, or not take it out: its body was "
-     "built again"},
+     "the engine would not put a player's puppet in its seat, or not take it out, or kept its body "
+     "from our controller: its body was built again"},
     // A guest's clock (net_thread.cpp, Endpoint::ClockUnsure).
     {"host clock", Degraded, State,
      "the host's time is a late welcome's, no ping answered yet: what each game shows of the "

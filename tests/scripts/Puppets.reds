@@ -148,6 +148,19 @@ public abstract class VmStubsPuppets {
     return true;
   }
 
+  // core/src/puppet_rules.cpp as is.
+  public static func TandemPuppetRules_LostController(controlled: Bool, ours: Bool, held: Bool) -> Bool {
+    return controlled && !ours && !held;
+  }
+
+  public static func TandemPuppetRules_LostForGood(lostFor: Float) -> Bool {
+    return lostFor >= 3.0;
+  }
+
+  public static func TandemPuppetRules_LostCheck() -> Float {
+    return 0.5;
+  }
+
   public static func TandemNative_AttachController(player: Uint32, entity: ref<Entity>) -> Bool {
     TandemVmSetInt("attached", TandemVmGetInt("attached") + 1);
     return true;
@@ -261,6 +274,44 @@ public class TandemVmTestPuppets {
     TandemVmAssert(ArrayContains(system.VmTestRebuilds(), 5u), "a new body");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said");
     TandemVmAssert(puppet.footAt == 0.0, "watched no more");
+    TandemVmSetStr("driver", "");
+  }
+
+  // A hit's reaction took our controller off a partner's body, no seat in it
+  // (soak-guest, 2026-12-26: frozen for minutes): seen, handed over again,
+  // then a new body; one whose reaction ends in time is left alone.
+  public static func TestLostToAHitGetsItsBodyBack() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmScene.Player(9104ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(5u, body);
+    puppet.controlled = true;
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmSetInt("attached", 0);
+    TandemVmSetInt("fallbacks", 0);
+    TandemVmSetStr("driver", "3");
+    TandemVmSetTime(10.0);
+    TandemPuppetDriving.WatchLost(system, puppet, entities, false);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmAssert(puppet.lostAt == 10.0, "seen");
+    TandemVmSetStr("driver", "");
+    TandemVmSetTime(12.0);
+    TandemPuppetDriving.WatchLost(system, puppet, entities, false);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmAssert(puppet.lostAt == 0.0 && puppet.footAt == 0.0, "back by itself: nothing done");
+    TandemVmEqualInt(TandemVmGetInt("attached"), 0, "nor handed over");
+    TandemVmSetStr("driver", "3");
+    let t = 20.0;
+    while t < 26.0 {
+      TandemVmSetTime(t);
+      TandemPuppetDriving.WatchLost(system, puppet, entities, false);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+      t += 0.25;
+    }
+    TandemVmEqualInt(TandemVmGetInt("attached"), 1, "handed over again");
+    TandemVmAssert(ArrayContains(system.VmTestRebuilds(), 5u), "refused: a new body");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said once");
     TandemVmSetStr("driver", "");
   }
 
