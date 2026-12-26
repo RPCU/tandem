@@ -5403,6 +5403,12 @@ public class TandemNpcs {
     return TandemWheels.BodyLeaving(id);
   }
 
+  // Its owner says it cannot die now (NpcHealth: immortal or invulnerable).
+  public func SaidProtected(npc: Uint32) -> Bool {
+    let proxy = this.FindProxy(npc);
+    return IsDefined(proxy) && proxy.protect;
+  }
+
   public func AnyProxy(npc: Uint32) -> EntityID {
     let proxy = this.FindProxy(npc);
     return IsDefined(proxy) ? proxy.id : EntityID();
