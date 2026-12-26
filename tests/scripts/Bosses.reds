@@ -641,6 +641,40 @@ public class TandemVmTestBossBar {
     TandemVmEqualStr(VmBosses.Notices(player), "shown", "no notice it would not hear");
   }
 
+  // Two at once, the bar hidden while it showed the second: put up again for
+  // that one, not the first of our list; for the first once the second no
+  // longer fights.
+  public static func TestTwoBossesTheBarStaysOnTheOneShown() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let bosses = VmBosses.Bosses();
+    let first = VmScene.Npc(3211ul, t"Character.Boss", new Vector4(0.0, 30.0, 0.0, 1.0));
+    let second = VmScene.Npc(3212ul, t"Character.Boss2", new Vector4(0.0, 40.0, 0.0, 1.0));
+    let both: array<ref<VmNpc>> = [first, second];
+    for npc in both {
+      npc.vmBoss = true;
+      npc.vmHighLevel = gamedataNPCHighLevelState.Combat;
+      npc.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
+    }
+    VmBosses.Body(bosses, first, 31u, false);
+    let last = VmBosses.Body(bosses, second, 32u, false);
+    bosses.VmTestSample();
+    TandemVmSetInt("reshown", 0);
+    TandemVmSetInt("hudHolds", 1);
+    TandemVmSetInt("hudTookBarDown", 1);
+    TandemVmSet("hudShows", second);
+    bosses.VmTestSample();
+    TandemVmEqualInt(TandemVmGetInt("reshown"), 1, "put up once");
+    TandemVmAssert(TandemVmGet("hudShows") == second, "for the one it showed");
+    last.barSaid = false;
+    second.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
+    bosses.VmTestSample();
+    TandemVmAssert(TandemVmGet("hudShows") == first, "the second out of the fight: the first's");
+    TandemVmSetInt("hudTookBarDown", 0);
+    TandemVmSetInt("hudHolds", 0);
+    TandemVmSet("hudShows", null);
+  }
+
   // A boss whose bar we asked ends it when it dies, or once it is gone from
   // the world, as vanilla on a boss's death; never twice.
   public static func TestBarEndsOnDeathOrGone() -> Void {
@@ -740,7 +774,14 @@ public static func BarShown() -> Bool {
 @replaceMethod(TandemBosses)
 public static func Reshow(npc: ref<NPCPuppet>) -> Bool {
   TandemVmSetInt("reshown", TandemVmGetInt("reshown") + 1);
+  TandemVmSet("hudShows", npc);
   return true;
+}
+
+// The boss the HUD's bar shows, or showed as it was hidden ("hudShows").
+@replaceMethod(TandemBosses)
+public static func BarBoss() -> ref<NPCPuppet> {
+  return TandemVmGet("hudShows") as NPCPuppet;
 }
 
 // Whether the HUD's bar holds a boss we did not ask ("hudHolds").
