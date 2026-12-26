@@ -122,6 +122,15 @@ are none…", "one of our NPCs at no place…" (`tests/endpoint_test.cpp`), "a
 message whose numbers are none…" (`tests/protocol_test.cpp`), "a state no
 body can be in…" (`tests/interpolation_test.cpp`).
 
+**A kind no game has** (`proto::KeepKnown`, same place and count): the game's
+enums a message carries (an attack's type, a stimulus, an NPC's states, a
+journal entry's, a pin's…) go to the engine as they are, which looks tables up
+by them. One past the enum's last value drops the message, or its entry in a
+list; a hand-over loses its state of mind, never its NPC. The last values are
+`tandem/finite.hpp`'s, held against the SDK's as the plugin is built
+(`plugin/src/enums_check.cpp`): a game update that adds one stops the build.
+Test: "a message of a kind no game has…" (`tests/protocol_test.cpp`).
+
 **Names** (`core/include/tandem/names.hpp`, [`presence.md`](presence.md),
 Names): the host sanitizes the name each `Hello` brings (controls and
 comment signs dropped, 16 characters at most, nothing left is `V`) and

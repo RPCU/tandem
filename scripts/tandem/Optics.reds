@@ -115,6 +115,15 @@ public class TandemOptics {
     return IsDefined(optics) ? optics.m_body : EntityID.FromHash(0ul);
   }
 
+  // The world goes, a save loaded mid-look too (Stop does not run then): the
+  // hold and the camera go with it, the audio listener is the game's, not the
+  // world's (whether a load resets it is not measured): given back.
+  public func WorldGoes() -> Void {
+    if this.m_held {
+      GameInstance.GetAudioSystem(this.m_game).SetBDCameraListenerOverride(false);
+    }
+  }
+
   // test reset: our own eyes, at once.
   public static func LeaveForReset(game: GameInstance) -> Void {
     let optics = TandemOptics.Of(game);

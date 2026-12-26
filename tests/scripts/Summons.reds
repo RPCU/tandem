@@ -57,8 +57,25 @@ public abstract class VmStubsSummons {
     TandemVmSetInt("vehicleSpeed", RoundF(Vector4.Length(velocity)));
   }
 
+  // ("theirs": player 2 has a car out, parked beside our V.)
   public static func TandemNative_RemoteOwnCarVehicle(player: Uint32) -> TweakDBID {
-    return TDBID.None();
+    return TandemVmGetInt("theirs") == 1 && player == 2u ? t"Vehicle.v_standard2_archer_hella_player" : TDBID.None();
+  }
+
+  public static func TandemNative_RemoteOwnCarChanges(player: Uint32) -> Int32 {
+    return 1;
+  }
+
+  public static func TandemNative_RemoteOwnCarFlags(player: Uint32) -> Int32 {
+    return 0;
+  }
+
+  public static func TandemNative_RemoteOwnCarPosition(player: Uint32) -> Vector4 {
+    return new Vector4(0.0, 12.0, 0.0, 1.0);
+  }
+
+  public static func TandemNative_RemoteOwnCarOrientation(player: Uint32) -> Quaternion {
+    return new Quaternion(0.0, 0.0, 0.0, 1.0);
   }
 }
 
@@ -181,4 +198,48 @@ public class TandemVmTestSummons {
     summons.Tick(5.0, 1u, system);
     TandemVmEqualStr(TandemVmGetStr("ownCar"), "1@40 0@30 2@30", "AlreadySummoned at rest: arrived at once");
   }
+
+  // A partner's summoned car our game never makes a body of (its record is
+  // there, its asset is not): asked for later each time, the one before taken
+  // back. Every 5 s, for as long as it stood there, one more was asked for.
+  public static func TestACarThatNeverComes() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    system.Puppet(2u, VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(3.0, 5.0, 0.0, 1.0)));
+    let summons = new TandemSummons();
+    summons.Start(GetGameInstance());
+    TandemVmSetInt("theirs", 1);
+    TandemVmSetInt("copies asked", 0);
+    TandemVmSetInt("copies back", 0);
+    let now = 1.0;
+    while now < 601.0 {
+      summons.Tick(now, 1u, system);
+      now += 0.5;
+    }
+    TandemVmSetInt("theirs", 0);
+    TandemVmAssert(TandemVmGetInt("copies asked") >= 5, "asked for again");
+    TandemVmAssert(TandemVmGetInt("copies asked") <= 16, s"not 120 times in ten minutes: \(TandemVmGetInt("copies asked"))");
+    TandemVmEqualInt(TandemVmGetInt("copies back"), TandemVmGetInt("copies asked") - 1, "each one before taken back");
+    TandemVmEqualInt(ArraySize(system.m_parked), 1, "one parked copy known");
+  }
+}
+
+// ("theirs") No body ever comes of a copy asked for: counted.
+@wrapMethod(TandemVehicles)
+public static func SpawnCopy(record: TweakDBID, position: Vector4, orientation: Quaternion) -> EntityID {
+  if TandemVmGetInt("theirs") == 0 {
+    return wrappedMethod(record, position, orientation);
+  }
+  TandemVmSetInt("copies asked", TandemVmGetInt("copies asked") + 1);
+  return EntityID.FromHash(990000ul + Cast<Uint64>(TandemVmGetInt("copies asked")));
+}
+
+@wrapMethod(TandemEntities)
+public static func Delete(id: EntityID) -> Void {
+  if TandemVmGetInt("theirs") == 1 {
+    TandemVmSetInt("copies back", TandemVmGetInt("copies back") + 1);
+    return;
+  }
+  wrappedMethod(id);
 }

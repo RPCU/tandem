@@ -125,7 +125,13 @@ recommendation below as built, and no text chat (6).
    (world label, world map tooltip "The map pin NAME placed" / "The place
    NAME tracks"). A partner can track it on the world map like any mappin
    and get the game's GPS route to it; a tracked marker of tandem's is
-   never sent back as our own. **With nothing tracked by hand, the tracked
+   never sent back as our own. **A passenger navigates** (`Follow.reds`,
+   2026-12-26, not run in game; `pair-follow-waypoint`): our V at the wheel, a
+   partner aboard with a waypoint placed by hand, the hint bar offers "Follow
+   NAME's waypoint" on the phone's key for 15 s, once per waypoint; a press
+   tracks the marker as the map does (`TandemStory.TrackPin`; not offered with
+   the feature `activity marks` off), and the route moves with it, however it
+   came to be tracked. Without the press nothing is tracked. **With nothing tracked by hand, the tracked
    objective is the waypoint** (`WaypointKind::Objective`, protocol 9):
    `JournalManager.GetTrackedEntry` as a `JournalQuestObjectiveBase`, its
    quest mappins' positions
@@ -369,7 +375,8 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
   - **Trade**, unless `trade = off`: the trade request, at any distance
     ([`trade.md`](trade.md); `TandemTradeTable.AskFromPhone`);
   - **Join NAME**: fast travel to them, as the world map's regroup action
-    (`TandemTravel.RegroupTo`);
+    (`TandemTravel.ChooseJoin`: not into a fight nor past guards, nor again
+    within 3 minutes, [`travel.md`](travel.md));
   - **Ask NAME to join you**: a regroup offer to them alone (reason 1,
     asked; `TandemTravel.OfferRegroup`);
   - **See through NAME's optics**: their eyes on a camera of ours, our

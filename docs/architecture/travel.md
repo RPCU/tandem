@@ -49,7 +49,7 @@ workspot`). Teleported from the seat, V landed still in its workspot
   (`pair-regroup-seated`, 2026-12-23); being taken along seated goes the
   same way (`pair-along-seated`, not run). The regroup action: a player's marker
   on the world map, held like a fast travel point ("Join NAME"), joins them
-  the same way; so does the player's "Join NAME" row in the game's phone,
+  the same way, within the limits of a chosen join (below); so does the player's "Join NAME" row in the game's phone,
   and its "Ask NAME to join you" is an offer of reason 1 (asked) to that
   player alone ([`comms.md`](comms.md), "The phone"; scenario
   `phone-regroup`, not run in game yet). API for the story work:
@@ -70,6 +70,23 @@ workspot`). Teleported from the seat, V landed still in its workspot
   work; the black screen above is fixed in the scripts, to run again
   (scenarios `travel`, `regroup`; `tools/game.sh cmd travel`,
   `regroup [PLAYER]`, `regroup accept|decline|offer`).
+- **A join of the player's own choice** (`TandemTravel.ChooseJoin`; the user,
+  2026-12-26: it was a free way into any fight and past any guard; the rule is
+  core's `travel::HowToJoin`, `jump.hpp`; not run in game; scenario
+  `pair-join-limits`): the phone's row, the map's marker, "NAME asks you to
+  join them" (reason 1) accepted. Held, and said why, an offer staying up:
+  while they are **in a fight** (their presence's combat flag) or **hunted**
+  (their stars); **within 3 minutes** of our last (`JoinAgainIn`; forgotten at
+  each welcome, a load and a respawn). **Past guards** (`kPresenceGuarded`:
+  their own game's zone is restricted or hostile) it goes to our fast travel
+  point nearest to them, "NAME is in a guarded place: you arrive nearby", with
+  no last metres and no offer to the others (`JoinNear`); no point within 1 km
+  of them that brings us 100 m nearer: "go to them yourself". Where a quest
+  holds the host in its area (`kStoryNoFastTravel`) nobody can walk in after
+  it: beside it, guarded or not, once the fight is over. Never limited, for
+  nobody chose them or they are needed (`RegroupTo`, reasons 0, 2 and 3): a
+  session's arrival, the story's offers and what it takes along, a watch that
+  ended far off, a fast travel's offer, a respawn.
 - **Taken somewhere else** (`Travel.reds` `WatchJump`, 2026-11-21, not yet
   run in game; scenario `regroup-jump`): the host's V moved more than 50 m
   in a moment (beyond 100 m a second of the world's time) with nothing to

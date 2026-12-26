@@ -119,6 +119,7 @@ public class TandemRevive {
   private let m_downKeys: ref<TandemDownKeys>;
   // The game's prompts, not drawn while our V is down (DownPrompts.reds).
   private let m_downPrompts: ref<TandemDownPrompts>;
+  private let m_downPing: ref<TandemDownPing>;
   // The seconds of it the screen says, and one (CountDown; 0: nothing).
   private let m_downSaid: Int32;
   private let m_reviverStarts: array<Float>;
@@ -263,6 +264,7 @@ public class TandemRevive {
     this.m_lossesSeen = TandemNative.SessionLosses();
     this.m_livesSeen = -1;
     this.m_downHold = new TandemDownHold();
+    this.m_downPing = new TandemDownPing();
   }
 
   // Another V is up: ours goes down instead of dying.
@@ -322,6 +324,7 @@ public class TandemRevive {
   // leaves the session.
   public func Stop() -> Void {
     this.StopCount();
+    this.EndDownPing();
     this.HidePrompt();
     this.HideBar(false);
     let player = GetPlayer(this.m_game);
@@ -525,6 +528,7 @@ public class TandemRevive {
     }
     this.Kneel(player, this.m_holding != 0u);
     this.HoldPrompts();
+    this.DownPing();
     this.DownedPoses(others);
   }
 
@@ -550,6 +554,19 @@ public class TandemRevive {
       this.m_downPrompts = new TandemDownPrompts();
     }
     this.m_downPrompts.Tick(this.m_game, this.HearsNoKeys());
+  }
+
+  // Down or out, a partner up to tell: a tap of the phone's key pings.
+  private func DownPing() -> Void {
+    let travel = TandemTravel.Of(this.m_game);
+    let taken = IsDefined(travel) && travel.KeyTaken();
+    this.m_downPing.Tick(this.m_game, this.HearsNoKeys() && !taken && this.UpOthers() > 0 && TandemCommsNative.PingsOn());
+  }
+
+  private func EndDownPing() -> Void {
+    if IsDefined(this.m_downPing) {
+      this.m_downPing.End();
+    }
   }
 
   // Our V kneels at a revive it holds, as the game crouches V (its
@@ -684,22 +701,36 @@ public class TandemRevive {
     // Our Vitals said again: a session joined anew (after a lost one) knows
     // nothing of our V's life (it took a downed V for one up).
     this.m_sent = false;
+    // The time between two sessions of one world is no pause of ours (Follow):
+    // the 5 minutes after a revive ran.
+    this.m_tickAt = 0.0;
   }
 
   // The session ended under us (the host quit, crashed or was cut off; we
   // were cut off). Whoever we were reviving is gone with it. Down or out
   // ourselves: nobody is left to stand our V up, it dies (as when the last
   // V up leaves), unless everyone was down and we wait for the host's
-  // reload (Lost).
-  public func SessionEnded() -> Void {
+  // reload (Lost); a host that said goodbye reloads nothing.
+  // `reason`: the session's last word (its log line).
+  public func SessionEnded(opt reason: String) -> Void {
     this.StopCount();
     this.CancelHold("the session ended");
     this.HidePrompt();
     this.HideBar(false);
     this.ClearRevivers();
+    if this.m_lost && TandemRevive.SaidGoodbye(reason) {
+      TandemNative.Log(s"revive: the host said goodbye (\(reason)): no reload of its to wait for");
+      this.m_lost = false;
+    }
     if !this.m_lost {
       this.DieIfDown("the session ended");
     }
+  }
+
+  // The host left on purpose (net_thread.cpp's two words as it does), not a
+  // line lost or a crash ("the host is gone"), from which it may be back.
+  public static func SaidGoodbye(reason: String) -> Bool {
+    return Equals(reason, "left the session") || Equals(reason, "the game closed");
   }
 
   // ---- our V's protection ----
@@ -774,6 +805,7 @@ public class TandemRevive {
       this.SendOurs(player);
       this.Unprotect(player);
       this.m_dying = true;
+      this.EndDownPing();
       this.StopCount();
       TandemNative.Log(this.UpOthers() == 0 ? "revive: our V died with nobody up: the session is lost" : "revive: our V (the host's) was killed outright: it dies the game's way (death screen, reload)");
       return false;
@@ -1350,12 +1382,17 @@ public class TandemRevive {
     if noSpot == 1 {
       return this.RespawnNear(player, refused, why);
     }
-    return this.RespawnFar(player, why);
+    // (Nowhere far, a map with neither: near too, never left lying.)
+    return this.RespawnFar(player, why) || this.RespawnNear(player, "", why);
   }
 
   // The respawn's notice (and the lost session forgotten).
   private func Back(player: ref<PlayerPuppet>, partner: Uint32, key: String) -> Void {
     this.m_lost = false;
+    let travel = TandemTravel.Of(this.m_game);
+    if IsDefined(travel) {
+      travel.ForgetChosen(); // up again: no wait for the next chosen join
+    }
     this.Notice(SimpleMessageType.Neutral, key, this.NameOf(partner));
   }
 
@@ -1607,11 +1644,14 @@ public class TandemRevive {
     return IsNameValid(lock) ? s"lock \(NameToString(lock))" : "";
   }
 
-  // Up near where we lie, never far away (leaving refused): at the spot
+  // Up near where we lie, never far away (leaving refused, or "": nowhere to
+  // go): at the spot
   // Drowned kept, else out of our seat beside the car, else where we lie
   // (at the water's surface if under it). A poor spot: said in words.
   private func RespawnNear(player: ref<PlayerPuppet>, refused: String, why: String) -> Bool {
-    TandemNative.Log(s"revive: far respawn refused: fast travel blocked (\(refused))");
+    if StrLen(refused) > 0 {
+      TandemNative.Log(s"revive: far respawn refused: fast travel blocked (\(refused))");
+    }
     if Equals(refused, "ours") {
       let lock = this.m_testLocked ? "a test" : TandemRevive.TravelLock(this.m_game);
       TandemNative.Log(s"revive: our game's fast travel: \(lock)");
@@ -1794,7 +1834,7 @@ public class TandemRevive {
       if !IsDefined(point) {
         if !this.m_farSaidNone {
           this.m_farSaidNone = true;
-          TandemNative.Log(s"revive: no ripperdoc on our map and no fast travel point of ours: we wait (\(why))");
+          TandemNative.Log(s"revive: no ripperdoc on our map and no fast travel point of ours (\(why))");
         }
         return false;
       }
@@ -2200,6 +2240,7 @@ public class TandemRevive {
       GameObjectEffectHelper.StartEffectEvent(player, n"dying", false, null);
     }
     this.m_dying = true;
+    this.EndDownPing();
     this.m_life = 2;
     this.SendOurs(player);
     this.Vulnerable(player);

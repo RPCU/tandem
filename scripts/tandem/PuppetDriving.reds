@@ -39,6 +39,7 @@ public abstract class TandemPuppetDriving {
       }
     }
     TandemDressing.Drive(system, puppet);
+    TandemDressing.CheckHead(system, puppet);
     // A grenade's copy waiting in its left hand (Throws.reds LaunchGrenade):
     // its hands wait for it to be thrown.
     let throws = TandemThrows.Of(system.GetGameInstance());

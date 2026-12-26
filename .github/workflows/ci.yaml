@@ -403,13 +403,14 @@ jobs:
         if: steps.inputs.outputs.proven != 'true'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
-      # The harness's awk is gawk (devenv's), the runner's mawk.
-      - name: Install gawk
+      # The harness's awk is gawk (devenv's), the runner's mawk; the game
+      # machine's shell, which the rehearsal's runs in, is zsh.
+      - name: Install gawk and zsh
         timeout-minutes: 5
         if: steps.inputs.outputs.proven != 'true'
         uses: ./.github/actions/toolchain
         with:
-          packages: gawk
+          packages: gawk zsh
 
       - name: Scenarios on stand-in games
         id: scenarios
