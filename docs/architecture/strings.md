@@ -449,6 +449,7 @@ in either: `TandemText.Said`, above.
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `List-Or` |  or  |  ou  | Text.reds |
+| `List-And` |  and  |  et  | Coop.reds |
 
 ### Players elsewhere
 
@@ -607,6 +608,8 @@ in either: `TandemText.Said`, above.
 | `Activities-AgreeWait` | Agree to wait until {1} | Accepter d'attendre jusqu'à {1} | Activities.reds |
 | `Activities-WaitingFor` | Waiting for {1}... | En attente de {1}... | Activities.reds |
 | `Activities-Photo` | {1} is in photo mode | {1} est en mode photo | Activities.reds |
+| `Exit-HostTitle` | End the session? | Terminer la session ? | Coop.reds |
+| `Exit-HostAsk` | You are hosting: the session ends for {1} too. They keep what they earned. Exit? | Vous hébergez la partie : la session se termine aussi pour {1}, sans rien perdre de ce qui a été gagné. Quitter ? | Coop.reds |
 | `Activities-Back` | {1} is back | {1} est de retour | Activities.reds |
 | `Activities-CantNow` | {1} can't skip time right now | {1} ne peut pas passer le temps pour l'instant | Activities.reds |
 | `Activities-Declined` | {1} declined | {1} a refusé | Activities.reds |

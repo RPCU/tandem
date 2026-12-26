@@ -175,6 +175,26 @@ public class TandemCoop {
     return true;
   }
 
+  // The other players in a session we host, each sent home by our exit: "A",
+  // "A and B" ("": nobody, or we do not host).
+  public static func GuestNames() -> String {
+    let names: array<String>;
+    if TandemNative.IsHost() {
+      for player in TandemNative.SessionPlayers() {
+        if !player.you {
+          ArrayPush(names, StrLen(player.name) > 0 ? player.name : TandemText.Unnamed(player.id));
+        }
+      }
+    }
+    let text = "";
+    let i = 0;
+    while i < ArraySize(names) {
+      text += (i == 0 ? "" : (i == ArraySize(names) - 1 ? TandemText.Get("List-And") : ", ")) + names[i];
+      i += 1;
+    }
+    return text;
+  }
+
   public static func HostName() -> String {
     for player in TandemNative.SessionPlayers() {
       if player.host {
@@ -2677,6 +2697,11 @@ private let m_tandemExitIndex: Int32;
 @addField(PauseMenuGameController)
 private let m_tandemExitTarget: ref<ListItemController>;
 
+// The host's question, its guests still here: the exit it asked for (1 the
+// main menu, 2 the desktop; 0: the question is the save's).
+@addField(PauseMenuGameController)
+private let m_tandemExitHost: Int32;
+
 // The re-run's pass through to the game's own Exit.
 @addField(PauseMenuGameController)
 private let m_tandemExitPass: Bool;
@@ -2813,6 +2838,15 @@ private func TandemHoldExit(action: PauseMenuAction, index: Int32, target: ref<L
     if !system.InSession() {
       return false;
     }
+    let guests = TandemCoop.GuestNames();
+    if StrLen(guests) > 0 {
+      this.PlaySound(n"Button", n"OnPress");
+      TandemNative.Log(s"exit: \(TandemSaves.ExitName(exit)): the session would end for \(guests): asking");
+      this.m_tandemExitHost = exit;
+      this.m_tandemExitToken = GenericMessageNotification.Show(this, TandemText.Get("Exit-HostTitle"), TandemText.F("Exit-HostAsk", guests), GenericMessageNotificationType.YesNo);
+      this.m_tandemExitToken.RegisterListener(this, n"OnTandemExitAnswer");
+      return true;
+    }
     TandemNative.Log(s"exit: \(TandemSaves.ExitName(exit)): the session ends first");
     TandemProgress.AskExit(exit);
     this.m_menuEventDispatcher.SpawnEvent(n"OnClosePauseMenu");
@@ -2835,19 +2869,27 @@ private func TandemHoldExit(action: PauseMenuAction, index: Int32, target: ref<L
   return true;
 }
 
-// The answer: Yes exits without the save (the game's own Exit, re-run),
-// anything else stays in the game.
+// The answer: Yes exits without the save (the game's own Exit, re-run), or
+// ends a host's session and exits; anything else stays in the game.
 @addMethod(PauseMenuGameController)
 protected cb func OnTandemExitAnswer(data: ref<inkGameNotificationData>) -> Bool {
   this.m_tandemExitToken = null;
   let close = data as GenericMessageNotificationCloseData;
   let target = this.m_tandemExitTarget;
   this.m_tandemExitTarget = null;
-  if !IsDefined(close) || NotEquals(close.result, GenericMessageNotificationResult.Yes) || !IsDefined(target) {
+  let hostExit = this.m_tandemExitHost;
+  this.m_tandemExitHost = 0;
+  if !IsDefined(close) || NotEquals(close.result, GenericMessageNotificationResult.Yes) || (!IsDefined(target) && hostExit == 0) {
     TandemNative.Log("exit: the player stays");
     if IsDefined(this.m_tandem) {
       this.m_tandem.swallowBack = 2;
     }
+    return true;
+  }
+  if hostExit != 0 {
+    TandemNative.Log(s"exit: \(TandemSaves.ExitName(hostExit)): the host leaves its guests: the session ends first");
+    TandemProgress.AskExit(hostExit);
+    this.m_menuEventDispatcher.SpawnEvent(n"OnClosePauseMenu");
     return true;
   }
   TandemNative.Log("exit: the player exits without the save");
