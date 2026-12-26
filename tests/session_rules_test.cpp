@@ -20,6 +20,13 @@ TEST_CASE("session rules: the refusals no retry changes") {
   CHECK_FALSE(JoinRefused(""));
 }
 
+TEST_CASE("session rules: a lost line is told from a host that ended the session") {
+  CHECK(EndOf("") == End::WeLeft);
+  CHECK(EndOf("the host is gone") == End::Lost);
+  CHECK(EndOf("lost the relay") == End::Lost);
+  CHECK(EndOf("Rook stopped") == End::HostEnded);
+}
+
 TEST_CASE("session rules: a join by code given up says why its last try failed") {
   for (const auto *why : {"the relay did not answer", "could not reach the host",
                           "too many join attempts: try again in a minute"}) {

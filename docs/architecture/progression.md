@@ -551,7 +551,13 @@ record write` time each side.
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
   `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last
   session's gains), once our V is beside the host (`strings.md`, "A guest's notes"), `HostWorld-HomeFrom` with the way back to that host
-  (`SayHome`; `HostWorld-Home` for one with no name); when something is lesser,
+  (`SayHome`; `HostWorld-Home` for one with no name), or why it ended
+  (`HostWorld-HomeLost`, `HostWorld-HomeEnded`: `sessionrules::EndOf`, kept by
+  the plugin across the load), then the evening's sum (`Evening-Sum`,
+  `Evening.reds`: level, street cred, eddies, unique items, story quests done,
+  the V after the giving against the V its save loaded; nothing when nothing
+  grew, nothing with `host_world = off`, whose V loads no save; 2026-12-26, not
+  run in game); when something is lesser,
   `HostWorld-Held` (once a game run), `HostWorld-Waiting`,
   `HostWorld-SaveNow`, `HostWorld-HomePart` (steps not made) or
   `HostWorld-HomeBooster` (the capacity booster's slot among them: no boost

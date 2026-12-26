@@ -130,7 +130,8 @@ public class TandemText {
       "your game has no Phantom Liberty: tandem needs the expansion on every player's game",
       "the host's game has no Phantom Liberty: tandem needs the expansion on every player's game",
       "our public address changed: registering anew on the relay",
-      "the session is full (its host takes fewer players)"
+      "the session is full (its host takes fewer players)",
+      "left the session", "the game closed"
     ];
     let keys = [
       "Reason-Full", "Reason-HostGone", "Reason-Unreachable", "Reason-Connecting",
@@ -150,7 +151,8 @@ public class TandemText {
       "Reason-NoExpansion",
       "Reason-HostNoExpansion",
       "Reason-RelayMoved",
-      "Reason-FullHost"
+      "Reason-FullHost",
+      "Reason-HostLeft", "Reason-HostClosed"
     ];
 
     let i = 0;
@@ -258,7 +260,8 @@ public class TandemText {
       "Interact-Missing", "Interact-Busy", "Trade-NotNow", "Phone-Unreachable", "Turrets-Busy",
       "Saves-Offer", "Saves-OfferAlone", "Session-HostFailed", "Session-JoinGaveUp", "Session-NoGameHasCode",
       "Turrets-BusyCamera", "Remote-CarBusy", "Remote-CarTheirs", "HostWorld-Held", "HostWorld-Waiting", "HostWorld-SaveNow", "HostWorld-StorageLocked",
-      "HostWorld-Home", "HostWorld-HomeFrom", "HostWorld-HomePart", "HostWorld-HomeBooster",
+      "HostWorld-Home", "HostWorld-HomeFrom", "HostWorld-HomeLost", "HostWorld-HomeEnded", "Evening-Sum",
+      "HostWorld-HomePart", "HostWorld-HomeBooster",
       "Saves-GuestCharacter", "Saves-GuestFailed", "Saves-GuestJoinSaving", "Saves-GuestNoRejoin",
       "Saves-GuestBlocked"
     ];
@@ -663,6 +666,9 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Ended", "the session ended");
     // (Silent for 5 s: whose line or game it was, nobody can tell.)
     this.Text("Tandem-Reason-HostGone", "the connection to the host was lost");
+    // (A host's goodbye, net_thread.cpp: read by its guests.)
+    this.Text("Tandem-Reason-HostLeft", "the host left");
+    this.Text("Tandem-Reason-HostClosed", "the host's game closed");
     this.Text("Tandem-Reason-Unreachable", "their game did not answer");
     this.Text("Tandem-Reason-Connecting", "connecting");
     this.Text("Tandem-Reason-RelaySilent", "no answer from the server that finds games: check your connection");
@@ -1121,6 +1127,15 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-HostWorld-In", "You are in {1}'s world. What your V earns and loots is yours and goes home with you; your own story waits there");
     this.Text("Tandem-HostWorld-Home", "Back in your own world. Your V keeps what it earned in co-op: saved");
     this.Text("Tandem-HostWorld-HomeFrom", "Back in your own world. Your V keeps what it earned in co-op: saved. To go back to {1}: pause menu, Co-op, Join a game");
+    this.Text("Tandem-HostWorld-HomeLost", "The connection to {1} was lost. You are back in your own world, and your V keeps what it earned: saved. To go back: pause menu, Co-op, Join a game");
+    this.Text("Tandem-HostWorld-HomeEnded", "{1} ended the session. You are back in your own world, and your V keeps what it earned: saved");
+    // What the evening gave (Evening.reds).
+    this.Text("Tandem-Evening-Sum", "Your time with {1}: {2}");
+    this.Text("Tandem-Evening-Level", "level {1} > {2}");
+    this.Text("Tandem-Evening-Cred", "street cred {1} > {2}");
+    this.Text("Tandem-Evening-Money", "+{1} eddies");
+    this.Text("Tandem-Evening-Items", "new items: {1}");
+    this.Text("Tandem-Evening-Quests", "quests done: {1}");
     this.Text("Tandem-HostWorld-HomePart", "Back in your own world. Some of what your V brought from co-op could not be given back");
     this.Text("Tandem-HostWorld-HomeBooster", "Back in your own world. The implant {1} could not be put back as it was in co-op: any cyberware capacity earned there was not given back");
     this.Text("Tandem-HostWorld-Carried", "You are in {1}'s world. Your V has what it earned last session: it is saved when you go home");
@@ -1556,6 +1571,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Ended", "la session est terminée");
 
     this.Text("Tandem-Reason-HostGone", "la connexion avec l'hôte est perdue");
+    this.Text("Tandem-Reason-HostLeft", "l'hôte est parti");
+    this.Text("Tandem-Reason-HostClosed", "le jeu de l'hôte s'est fermé");
     this.Text("Tandem-Reason-Unreachable", "leur jeu n'a pas répondu");
     this.Text("Tandem-Reason-Connecting", "connexion");
     this.Text("Tandem-Reason-RelaySilent", "le serveur qui trouve les parties ne répond pas : vérifiez votre connexion");
@@ -1993,6 +2010,14 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-HostWorld-In", "Vous êtes dans le monde de {1}. Ce que V gagne et ramasse est à vous et vous suit chez vous ; votre histoire vous y attend");
     this.Text("Tandem-HostWorld-Home", "De retour dans votre monde. Votre V garde ce qu'il a gagné en coop : sauvegardé");
     this.Text("Tandem-HostWorld-HomeFrom", "De retour dans votre monde. Votre V garde ce qu'il a gagné en coop : sauvegardé. Pour retrouver {1} : menu pause, Coop, Rejoindre une partie");
+    this.Text("Tandem-HostWorld-HomeLost", "La connexion avec {1} est perdue. Vous êtes de retour dans votre monde, et votre V garde ce qu'il a gagné : sauvegardé. Pour y retourner : menu pause, Coop, Rejoindre une partie");
+    this.Text("Tandem-HostWorld-HomeEnded", "{1} a mis fin à la session. Vous êtes de retour dans votre monde, et votre V garde ce qu'il a gagné : sauvegardé");
+    this.Text("Tandem-Evening-Sum", "Votre moment avec {1} : {2}");
+    this.Text("Tandem-Evening-Level", "niveau {1} > {2}");
+    this.Text("Tandem-Evening-Cred", "réputation {1} > {2}");
+    this.Text("Tandem-Evening-Money", "+{1} eddies");
+    this.Text("Tandem-Evening-Items", "nouveaux objets : {1}");
+    this.Text("Tandem-Evening-Quests", "quêtes terminées : {1}");
     this.Text("Tandem-HostWorld-HomePart", "De retour dans votre monde. Une partie de ce que votre V rapportait de la coop n'a pas pu lui être rendue");
     this.Text("Tandem-HostWorld-HomeBooster", "De retour dans votre monde. L'implant {1} n'a pas pu être remis dans l'état où il était en coop : la cyber-capacité gagnée là-bas n'a pas été rendue");
     this.Text("Tandem-HostWorld-Carried", "Vous êtes dans le monde de {1}. Votre V a ce qu'il a gagné à la dernière session : ce sera sauvegardé à votre retour chez vous");
