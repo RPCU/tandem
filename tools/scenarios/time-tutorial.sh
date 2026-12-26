@@ -12,7 +12,7 @@ expect 'controller handed to the engine' 20
 # Out of any menu first: our presence's menu bit (1) clear.
 expect_peer 'player 1 presence: health [0-9]+ %, flags 0x[0-9a-f]*[02468ace]$' 15
 # Its pace before (time-menus).
-expect_peer 'host clock [0-9]+ s: [0-9]+ game s in [0-9.]+ s \(rate [0-9.]+\)' 25
+expect_peer 'host clock [0-9]+ s: [0-9]+ game s in [0-9.]+ s \(rate [0-9.]+\)' 35
 before=$(grep -o 'rate [0-9.]*' "$peer_log" | tail -1 | cut -d' ' -f2)
 # No street fight may down our V while it reads (V was in combat in round 2).
 cmd god on

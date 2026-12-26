@@ -40,6 +40,8 @@ public class TandemLanding {
   // host never offered a regroup (regroup-jump 2026-12-22, its first
   // put-back in the command's own frame).
   private let m_notOurs: Bool;
+  // The spot is a test's guess, perhaps in the air (GuardGuess).
+  private let m_guess: Bool;
   // Our V's health at the first put-back (the log's: a put-back must not
   // hurt).
   private let m_health: Float;
@@ -65,6 +67,23 @@ public class TandemLanding {
     if IsDefined(system) {
       system.Landing().NotOurs();
     }
+  }
+
+  // As Guard, for a spot a test's search guesses at a device's height, on
+  // our V's side of it: a billboard over a street, a machine behind a
+  // tower's wall (devices-billboard, pair-device-distract-streamed
+  // 2026-12-25: 43 and 82 m over the street). Our V put back from there is
+  // the search's miss, said in the log, no fallback of the mod's.
+  public static func GuardGuess(game: GameInstance, to: Vector4, why: String) -> Void {
+    TandemLanding.Guard(game, to, why, true, 0u);
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
+    if IsDefined(system) {
+      system.Landing().Guessed();
+    }
+  }
+
+  public func Guessed() -> Void {
+    this.m_guess = true;
   }
 
   public func NotOurs() -> Void {
@@ -102,6 +121,7 @@ public class TandemLanding {
     this.m_why = why;
     this.m_active = true;
     this.m_notOurs = false;
+    this.m_guess = false;
     this.m_health = -1.0;
     this.m_below = -2.0;
     this.m_water = false;
@@ -223,6 +243,10 @@ public class TandemLanding {
       return;
     }
     if act == 6 {
+      if this.m_guess {
+        TandemNative.Log(s"landing: \(this.m_why) guessed a spot with no ground (\(this.Traced())): put back at \(FloatToStringPrec(to.X, 1)) \(FloatToStringPrec(to.Y, 1)) \(FloatToStringPrec(to.Z, 1))");
+        return;
+      }
       let place = TandemStory.LandingReturned() == 1 ? "where it stood before the teleport" : "beside its partner";
       TandemDegraded.Fallback("landing returned", s"no ground under the spot of \(this.m_why) in 60 s (\(this.Traced()); our V at \(FloatToStringPrec(at.Z, 1))): put back \(place), at \(FloatToStringPrec(to.X, 1)) \(FloatToStringPrec(to.Y, 1)) \(FloatToStringPrec(to.Z, 1)), and held there (health \(FloatToStringPrec(this.m_health, 1)) % then, \(FloatToStringPrec(TandemLanding.Health(game), 1)) % now)");
       return;

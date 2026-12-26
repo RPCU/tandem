@@ -65,6 +65,9 @@ public class TandemBossBody {
   public let pendingSince: Float;
   public let wordHealth: Float;
   public let fellBack: Bool;
+  // Its weak spots are not the owner's count yet: entities of their own,
+  // attached after the body (Oda's mask 1 s later, soak-guest 2026-12-25).
+  public let spotsLate: Bool;
   // Both: its bar on our HUD (BossCombatNotifier said), and whom it fought:
   // seconds of its combat target per player (owner), hits our V took near it.
   public let barSaid: Bool;
@@ -185,6 +188,8 @@ public class TandemBosses {
           this.Owner(body);
         } else if body.pending {
           this.Wear(body, npcs);
+        } else if body.spotsLate {
+          this.LateSpots(body);
         }
       }
     }
@@ -319,6 +324,7 @@ public class TandemBosses {
     this.m_goneDead = false;
     ArrayClear(fresh.worn);
     fresh.wornOnce = false;
+    fresh.spotsLate = false;
     ArrayPush(kept, fresh);
     let spots = TandemWeakSpots.Of(entity);
     TandemNative.Log(s"bosses: \(own ? "our boss" : "proxy") \(npc) \(TandemNames.Of(fresh.record)) (\(kind), type \(EnumInt(entity.GetNPCType())), \(ArraySize(spots)) weak spots) \(own ? "shared" : "here"), health \(FloatToStringPrec(TandemBosses.Health(this.m_game, entity), 1))%");
@@ -522,14 +528,32 @@ public class TandemBosses {
     }
   }
 
+  // The owner's word on its weak spots again, until they are all here.
+  private func LateSpots(body: ref<TandemBossBody>) -> Void {
+    let proxy = this.Entity(body);
+    if !IsDefined(proxy) || proxy.IsDead() {
+      return;
+    }
+    let broke = this.Spots(body, proxy, TandemFight.BossSpots(body.npc));
+    if broke > 0 {
+      TandemNative.Log(s"bosses: proxy \(body.npc): \(broke) weak spot(s) lowered to its owner's, attached after its body");
+    }
+  }
+
+  // How long after its body a proxy's weak spots may still attach.
+  private static func SpotsWait() -> Float = 5.0
+
   // Its weak spots no higher than the owner's: a broken one broken the way
   // the bosses' own components break theirs.
   private func Spots(body: ref<TandemBossBody>, proxy: ref<NPCPuppet>, spots: array<Int32>) -> Int32 {
     let ours = TandemWeakSpots.Of(proxy);
+    body.spotsLate = false;
     if ArraySize(spots) == 0 {
       return 0;
     }
-    if ArraySize(ours) != ArraySize(spots) && !body.fellBack {
+    if ArraySize(ours) != ArraySize(spots) && this.m_now - body.seenAt < TandemBosses.SpotsWait() {
+      body.spotsLate = true;
+    } else if ArraySize(ours) != ArraySize(spots) && !body.fellBack {
       body.fellBack = true;
       TandemDegraded.Fallback("boss state", s"npc \(body.npc): \(ArraySize(ours)) weak spots here, \(ArraySize(spots)) on its owner's: the ones past the shorter list are its own");
     }
@@ -644,13 +668,37 @@ public class TandemBosses {
     return false;
   }
 
+  // The hidden bar was last another boss's, whose turn puts it up again: of
+  // two in one fight the first of our list took it from the one our V was
+  // hitting, until its next hit (vanilla shows the boss last hit or met).
+  private func AnothersBar(npc: ref<NPCPuppet>) -> Bool {
+    let shown = TandemBosses.BarBoss();
+    if !IsDefined(shown) || shown == npc || shown.IsDead() {
+      return false;
+    }
+    for body in this.m_bodies {
+      if body.barSaid && !body.dead && body.id == shown.GetEntityID() {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Vanilla's bar takes itself down when the boss leaves our V's threats
   // (BossHealthBarGameController's OnThreatRemoved, RemoveBoss): a boss
   // fighting another V only. Still ours to show: asked again (cerberus,
   // royce and the PL miniboss hid on the host, their bar asked, while they
   // fought the partner, 2026-11-29).
   private func KeepBar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, keep: Bool) -> Void {
-    if !keep || TandemBosses.BarShown() {
+    if !keep || TandemBosses.BarShown() || this.AnothersBar(npc) {
+      return;
+    }
+    // Held and hidden: vanilla's AddBoss returns at once for the boss it
+    // already shows, so asking again never brings it back (its fold ended
+    // after the bar was put up again: a partner fought Smasher and the
+    // Animals' boss with no bar, asked every 0.5 s, 2026-12-25).
+    if TandemBosses.BarHolds(npc) && TandemBosses.Reshow(npc) {
+      TandemNative.LogDebug(s"bosses: boss bar for \(body.own ? "our boss" : "proxy") \(body.npc) held but hidden by the game: unfolded again");
       return;
     }
     let notice = new BossCombatNotifier();
@@ -1006,6 +1054,40 @@ public class TandemBosses {
       let bar = controller as BossHealthBarGameController;
       if IsDefined(bar) {
         return bar.TandemHolds(npc);
+      }
+    }
+    return false;
+  }
+
+  // The boss the game's bar shows, or showed as it was hidden.
+  public static func BarBoss() -> ref<NPCPuppet> {
+    let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
+    if !IsDefined(layer) {
+      return null;
+    }
+    let controllers = layer.GetGameControllers();
+    for controller in controllers {
+      let bar = controller as BossHealthBarGameController;
+      if IsDefined(bar) {
+        return bar.TandemShows();
+      }
+    }
+    return null;
+  }
+
+  // The bar that holds this boss, hidden, put up again (KeepBar). False: no
+  // bar on our HUD.
+  public static func Reshow(npc: ref<NPCPuppet>) -> Bool {
+    let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
+    if !IsDefined(layer) {
+      return false;
+    }
+    let controllers = layer.GetGameControllers();
+    for controller in controllers {
+      let bar = controller as BossHealthBarGameController;
+      if IsDefined(bar) {
+        bar.TandemReshow(npc);
+        return true;
       }
     }
     return false;
@@ -1370,4 +1452,17 @@ protected func Check(context: ScriptExecutionContext) -> AIbehaviorConditionOutc
 @addMethod(BossHealthBarGameController)
 public func TandemHolds(npc: ref<NPCPuppet>) -> Bool {
   return IsDefined(npc) && (this.m_boss == npc || ArrayContains(this.m_bossPuppets, npc));
+}
+
+@addMethod(BossHealthBarGameController)
+public func TandemShows() -> ref<NPCPuppet> {
+  return this.m_boss;
+}
+
+// Its bar put up as for a boss just met: with no boss shown, vanilla's own
+// ShowBossHealthBar stops the fold, shows the root and unfolds it.
+@addMethod(BossHealthBarGameController)
+public func TandemReshow(npc: ref<NPCPuppet>) -> Void {
+  this.UnregisterPreviousBoss();
+  this.ShowBossHealthBar(npc, true);
 }

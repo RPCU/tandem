@@ -5,6 +5,9 @@ ensure join
 host_world - --mode idle --body female --traffic 4 --npc Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
 expect 'in the session as player' 30
 expect 'npcs: proxy [0-9]+ seated in seat_front_left' 30
+# Out of sight until it sits, a third of a second on: a hit before is dropped,
+# as nobody could aim at it (0.27 s after its seat, 2026-12-25).
+expect 'npcs: proxy 50002 seen in its seat' 10
 # Our lethal hit on the street driver (the mock's NPC 50002): the host says
 # it dead and no reaction (its NPC would play the seat's death, which sends
 # none), so our proxy plays the seat's own death, slumped (not in combat).

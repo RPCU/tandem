@@ -139,9 +139,12 @@ sign. It forgets what a guest's story did to the old world
 the others' poses held for theirs) and every puppet slot, hold and snap of
 the old world's bodies (`Runtime::ForgetPuppetsAnew`: no script lets go of
 them), and the net thread tells the scripts the welcome again (`InSession`,
-a `PlayerJoined` for each player present, a guest's story from its record:
+a `PlayerJoined` for each player present, a `PlayerAway` for one whose place
+alone is kept, a guest's story from its record:
 `Endpoint::StoryNow`; a host's, only the others' flags and gates from it),
-as at a join; a host shows no "joined" for them (`sessionrules::JoinNews`)
+as at a join (a player lost or back behind the loading screen is told twice,
+by its own word and so: one notice, one body, `AwaitBody`; on the script bench
+`AwayLoad.reds`; scenario `vanish-load`, not run); a host shows no "joined" for them (`sessionrules::JoinNews`)
 (2026-12-14, read offline, not run: `session-load-host`,
 `session-load-guest`). Before it, our street vehicles still in the
 session's record (the old world's bodies) are said gone (`TrafficGone`

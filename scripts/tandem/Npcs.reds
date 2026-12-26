@@ -363,6 +363,8 @@ public class TandemNpcs {
   private let m_lendable: array<EntityID>;
   private let m_lentIds: array<EntityID>;
   private let m_lentProxies: array<Uint32>;
+  // Of the lendable, our own vendors: lent for a talk under way only.
+  private let m_talkVendors: array<EntityID>;
   private let m_lendAt: Float;
   // Who stands in for our own copies of the placed (StandIns.reds).
   private let m_stands: ref<TandemStandIns>;
@@ -1072,6 +1074,7 @@ public class TandemNpcs {
     ArrayClear(this.m_lendable);
     ArrayClear(this.m_lentIds);
     ArrayClear(this.m_lentProxies);
+    ArrayClear(this.m_talkVendors);
     if this.m_kept {
       this.m_kept = false;
       TandemDegraded.Over("own crowd kept");
@@ -1508,13 +1511,14 @@ public class TandemNpcs {
     }
     // A side character a scene holds (its talk choice is on this body): our
     // V may talk to it later (LendNear), so it is faded, never hidden for good.
-    let lendable = this.NoteLendable(npc);
+    // A vendor in the middle of its talk with our V too (NoteTalkVendor).
+    let lendable = this.NoteLendable(npc) || this.NoteTalkVendor(npc);
     // One our V's own conversation holds near it now is lent at once, never
     // held back first: pacified and faded for the moment before LendNear
     // lent her, Misty's talk choice, up on our board as the scene began,
     // was gone 27 s on (pair-listen-vendor, 2026-12-06; research story.md
     // §13.240).
-    if lendable && this.LendsNow(npc) {
+    if lendable && this.LendsNow(npc, true) {
       ArrayPush(this.m_hiddenIds, id);
       this.m_hidden += 1;
       this.LendOut(npc, false);
@@ -1566,15 +1570,17 @@ public class TandemNpcs {
     if held.IsDead() || ArrayContains(this.m_lentIds, id) || TandemVisibility.PlaysNow(held) || !NPCPuppet.IsInCombat(held) {
       return;
     }
-    // Its time ran for a scene, as it should: stopped again, no fallback. In
-    // combat with its time stopped, or once more, it is.
+    // Its time ran for a scene, as it should: stopped again, no fallback.
     if TandemVisibility.BackToRest(held as NPCPuppet) {
       return;
     }
     let doing = TandemVisibility.Doing(held);
+    let still = TandemVisibility.OnlyItsState(held as NPCPuppet);
     TandemProxies.Pacify(held);
     TandemProxies.OutOfFight(held);
-    if !ArrayContains(this.m_heldActs, id) {
+    if still {
+      TandemNative.LogDebug(s"npcs: our own \(EntityID.ToDebugString(id)) held back was in combat by its state alone (\(doing)): calm again");
+    } else if !ArrayContains(this.m_heldActs, id) {
       ArrayPush(this.m_heldActs, id);
       TandemDegraded.Fallback("held back acts", s"our own \(TandemNames.Of(held.GetRecordID())) (\(EntityID.ToDebugString(id))) is in combat though held back (\(doing)): put at rest again");
     }
@@ -1799,6 +1805,9 @@ public class TandemNpcs {
       let inScene = IsDefined(scenes) && scenes.IsEntityInScene(id);
       let lent = ArrayFindFirst(this.m_lentIds, id);
       let verdict = TandemNpcRules.Lend(lent >= 0, inScene, metres, held, this.OwnerTalks(lent >= 0 ? this.m_lentProxies[lent] : this.StandInNpc(body)));
+      if ArrayContains(this.m_talkVendors, id) {
+        verdict = this.TalkVendorVerdict(verdict, lent, held);
+      }
       if verdict == 1 {
         this.LendOut(body, true);
       } else if verdict == 2 {
@@ -1838,6 +1847,37 @@ public class TandemNpcs {
       ArrayPush(this.m_lendable, id);
     }
     return lendable;
+  }
+
+  // Our own vendor, held back while our V is in a talk with it (we join
+  // beside Viktor, or its owner walks in on our talk): lent as a side
+  // character is, for that talk alone. Its choices, its shop's with them, are
+  // on this body: held back at once, none came up, our V stayed in the scene
+  // and no trade prompt shows beside a scene (Vendors.reds Prompt), so its
+  // shop was out of reach until our V walked off (vendor-guest, 2026-12-25).
+  // Its owner's V may be in a talk with it too (we join a host at Viktor's from
+  // our own talk with him): noted all the same, lent once that talk is over
+  // (LendNear) if ours still holds our V.
+  private func NoteTalkVendor(npc: ref<ScriptedPuppet>) -> Bool {
+    let id = npc.GetEntityID();
+    let held = PlayerPuppet.GetSceneTier(GetPlayer(this.m_game)) >= 2;
+    let vendorIds = TandemVendors.IdsOf(npc);
+    if npc.IsCrowd() || ArraySize(vendorIds) == 0 || !held || !this.LendsNow(npc, false) {
+      return false;
+    }
+    ArrayPush(this.m_lendable, id);
+    ArrayPush(this.m_talkVendors, id);
+    return true;
+  }
+
+  // (LendNear) such a vendor: lent only while a scene holds our V, back as it
+  // ends or once its owner's is dead; its proxy trades with our V from then.
+  private func TalkVendorVerdict(verdict: Int32, lent: Int32, held: Bool) -> Int32 {
+    if lent < 0 {
+      return held ? verdict : 0;
+    }
+    let proxy = this.FindProxy(this.m_lentProxies[lent]);
+    return !held || (IsDefined(proxy) && proxy.dead) ? 2 : verdict;
   }
 
   // One our scene holds near our V: lent (LendNear), or lent at once
@@ -1880,7 +1920,7 @@ public class TandemNpcs {
 
   // One our V's own scene holds within reach now (npcs::Lend, as LendNear
   // would answer at its next pass).
-  private func LendsNow(body: ref<ScriptedPuppet>) -> Bool {
+  private func LendsNow(body: ref<ScriptedPuppet>, owners: Bool) -> Bool {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return false;
@@ -1888,7 +1928,7 @@ public class TandemNpcs {
     let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
     let inScene = IsDefined(scenes) && scenes.IsEntityInScene(body.GetEntityID());
     let metres = Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition());
-    return TandemNpcRules.Lend(false, inScene, metres, PlayerPuppet.GetSceneTier(player) >= 2, this.OwnerTalks(this.StandInNpc(body))) == 1;
+    return TandemNpcRules.Lend(false, inScene, metres, PlayerPuppet.GetSceneTier(player) >= 2, owners && this.OwnerTalks(this.StandInNpc(body))) == 1;
   }
 
   // A partner's copy stands in for one of ours, where ours is.
@@ -3139,7 +3179,7 @@ public class TandemNpcs {
   private func KnockedOut(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, player: ref<PlayerPuppet>) -> Void {
     if !known.down && ScriptedPuppet.IsUnconscious(npc) {
       known.down = true;
-      this.m_ledger.NoteFell(npc);
+      this.m_ledger.NoteFell(npc, known.placed);
       let by = this.KillerOf(npc, known, player);
       TandemNative.SendNpcGone(known.npc, 3, by, 0);
       TandemNative.Log(s"npcs: \(known.npc) knocked out (by player \(by))");
@@ -3197,7 +3237,7 @@ public class TandemNpcs {
   // One we ran died: said once, its body watched, the assist paid, its loot.
   private func Died(known: ref<TandemNpcKnown>, body: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Void {
     known.dead = true;
-    this.m_ledger.NoteFell(body);
+    this.m_ledger.NoteFell(body, known.placed);
     let killer = this.KillerOf(body, known, player);
     // No pool where ours spreads none (a takedown's, ours or a guest's:
     // TandemTakedowns.Apply; a quest's): its copies follow (kGoneNoPool).
@@ -4393,6 +4433,13 @@ public class TandemNpcs {
       }
       return;
     }
+    // Knocked out before it sat (its seat stays said): it lies where it fell,
+    // never lifted into the car, and takes no other's turn.
+    if proxy.down {
+      this.ShowOnFoot(proxy, npc);
+      proxy.seatRetryAt = now + 0.5;
+      return;
+    }
     if this.SeatHeld(proxy, npc, now) {
       return;
     }
@@ -4428,6 +4475,12 @@ public class TandemNpcs {
     let inSeat = mounted && this.SeatBody(proxy.seatOwner) == proxy.seatedIn;
     if inSeat {
       proxy.seatTries = 0;
+      if this.SaidSeatFree(proxy, car) {
+        proxy.seatChanged = true;
+        proxy.seatRetryAt = 0.0;
+        TandemNative.Log(s"npcs: proxy \(proxy.npc) sits in \(NameToString(proxy.seatedSlot)), its own seat \(NameToString(proxy.seatSlot)) free now: moved there");
+        return;
+      }
     }
     let lost = TandemNpcRules.SeatLost(!proxy.dead && !proxy.down, inSeat, proxy.seatTries, proxy.seatLostAt, now);
     proxy.seatLostAt = lost.since;
@@ -4438,6 +4491,15 @@ public class TandemNpcs {
       proxy.seatRetryAt = 0.0;
       TandemNative.Log(s"consistency: proxy \(proxy.npc) was out of its seat \(NameToString(proxy.seatedSlot)) of player \(proxy.seatOwner)'s vehicle (\(mounted ? "its body there replaced" : "not mounted")): seated again (\(proxy.seatTries))");
     }
+  }
+
+  // It sits in another seat than its owner says (FreeSlot: that one was
+  // taken), which is free now.
+  private func SaidSeatFree(proxy: ref<TandemNpcProxy>, car: ref<VehicleObject>) -> Bool {
+    if proxy.dead || proxy.down || Equals(proxy.seatedSlot, proxy.seatSlot) || !IsNameValid(proxy.seatSlot) {
+      return false;
+    }
+    return Equals(TandemVehicles.FreeSlot(this.m_game, car, proxy.seatSlot, proxy.id), proxy.seatSlot);
   }
 
   // The body of the vehicle a seat's owner names here: a player's car copy,
@@ -4601,6 +4663,7 @@ public class TandemNpcs {
       this.m_anims.Sit(proxy.npc, body, now);
     } else if now - proxy.seatSatAt >= 0.3 {
       this.ShowSeatless(proxy, body);
+      TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) seen in its seat");
     }
   }
 
@@ -4693,6 +4756,11 @@ public class TandemNpcs {
     proxy.seatSatAt = TandemNpcRules.ControllerDue(proxy.seenAt, now) ? now : 0.0;
   }
 
+  // Its seat is said and not taken, and it can sit: neither dead nor knocked out.
+  private static func StillToSit(proxy: ref<TandemNpcProxy>) -> Bool {
+    return proxy.seatChanged && !proxy.dead && !proxy.down;
+  }
+
   // The tick's seat (SeatIn chose it): into its vehicle's free seat, as
   // SeatIn found them.
   private func SeatNow(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
@@ -4703,7 +4771,7 @@ public class TandemNpcs {
     let street = TandemStreet.IsStreetSeat(proxy.seatOwner) && IsDefined(traffic);
     let car = TandemTraffic.Body(game, carId);
     let slot = IsDefined(car) ? TandemVehicles.FreeSlot(game, car, proxy.seatSlot, proxy.id) : n"None";
-    if !IsDefined(npc) || !IsDefined(car) || !IsNameValid(slot) || proxy.dead || !proxy.seatChanged {
+    if !IsDefined(npc) || !IsDefined(car) || !IsNameValid(slot) || !TandemNpcs.StillToSit(proxy) {
       return;
     }
     this.m_seatGateAt = now + TandemNpcRules.SeatEvery();
@@ -5157,7 +5225,7 @@ public class TandemNpcs {
   // One of ours handed over falls: our own world's body of it (Ledger.reds).
   private func NoteFell(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>) -> Void {
     if proxy.native && IsDefined(body) {
-      this.m_ledger.NoteFell(body);
+      this.m_ledger.NoteFell(body, TandemRegions.PlacedOf(proxy.npc));
     }
   }
 
@@ -5506,6 +5574,12 @@ public class TandemNpcs {
     return here == 2 ? "dead" : here == 1 ? "down" : "up";
   }
 
+  // (test, street list) One of ours on our screen only for now, the shared
+  // ones as many as a game can show (SayBudget).
+  public func WaitsForBudget(id: EntityID) -> Bool {
+    return this.m_budgetCut + this.m_budgetWait > 0 && this.NpcOf(id) == 0u;
+  }
+
   // A shared NPC's session id by its entity, dead or alive (one we run, or
   // a proxy), 0: none; and back (Takedowns.reds).
   public func NpcOf(id: EntityID) -> Uint32 {
@@ -5772,6 +5846,24 @@ public class TandemNpcs {
     npc.QueueEvent(CreateForceRagdollEvent(n"tandem_knocked_out"));
   }
 
+  // The body a new one replaces: out of its seat first, as Remove's. Its
+  // deletion waits, and one of the game's own is only hidden: still in the
+  // seat, it sent a driver's new body to another one, for good.
+  private func LeaveOldBody(proxy: ref<TandemNpcProxy>, old: ref<GameObject>) -> Void {
+    let seated = EntityID.IsDefined(proxy.seatedIn) && IsDefined(old);
+    if seated {
+      TandemVehicles.Unseat(this.m_game, old, proxy.seatedIn, proxy.seatedSlot);
+    }
+    if seated && !proxy.native {
+      let leaving = new TandemNpcLeaving();
+      leaving.id = proxy.id;
+      leaving.at = this.m_now;
+      ArrayPush(this.m_leaving, leaving);
+    } else {
+      this.Dispose(proxy);
+    }
+  }
+
   // A new body for a proxy whose own cannot show its owner's outcome (a kill
   // we showed first that its owner did not make, or made a knock-out; a
   // body down here that stands there): spawned where the old one lay,
@@ -5804,13 +5896,27 @@ public class TandemNpcs {
     // 2026-12-05). The old body's workspot and hold go with it.
     this.m_anims.WatchRecord(proxy.record);
     this.m_anims.NewBody(proxy.npc);
-    this.Dispose(proxy);
+    this.LeaveOldBody(proxy, old);
     proxy.native = false;
     proxy.id = TandemEntities.Create(spec);
     proxy.ready = false;
     proxy.seenAt = 0.0;
-    // (seen: a seat it still waits for hides it again, WaitUnseen)
+    // (seen: a seat it still waits for hides it again, WaitUnseen; and its
+    // controller let go, which the wait or the seat held: one that left its car
+    // or fought next stood frozen)
+    if proxy.seatWaits || EntityID.IsDefined(proxy.seatedIn) {
+      TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), false);
+    }
     proxy.seatWaits = false;
+    // The old body had the seat: this one is to be seated from its coming, not
+    // once the seat is found lost (it stood by its car meanwhile).
+    if EntityID.IsDefined(proxy.seatedIn) {
+      proxy.seatedIn = EntityID.FromHash(0ul);
+      proxy.seatChanged = true;
+      proxy.seatRetryAt = 0.0;
+      proxy.seatSatAt = 0.0;
+      proxy.seatLostAt = 0.0;
+    }
     proxy.dead = false;
     proxy.deathOwed = false;
     proxy.down = down;

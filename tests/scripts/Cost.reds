@@ -165,6 +165,47 @@ public class TandemVmCost {
     }
   }
 
+  // `count` out of our V's way, a third of them riders waiting for a seat, 30
+  // meshes each, hidden for 40 s: 4 s of frames at 60 fps, each a step.
+  private static func Hidden(count: Int32) -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("a hiding", 0);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let names: array<String>;
+    let i = 0;
+    while i < 30 {
+      ArrayPush(names, s"mesh\(i)");
+      i += 1;
+    }
+    let visibility = new TandemVisibility();
+    visibility.Start(GetGameInstance());
+    i = 0;
+    while i < count {
+      let body = new VmMeshedPuppet();
+      TandemVmPlace(body, EntityID.FromHash(51000ul + Cast<Uint64>(i)), new Vector4(Cast<Float>(i), 5.0, 0.0, 1.0), 0.0);
+      body.VmWear(names, false);
+      TandemVmSetInt(s"frozen:\(51000 + i)", 1);
+      visibility.VmTestAway(body, i % 3 == 0);
+      i += 1;
+    }
+    let frame = 0;
+    while frame < 2650 {
+      visibility.VmTestAgain(1.0 + Cast<Float>(frame) / 60.0);
+      if frame >= 2400 {
+        TandemVmCostStep();
+      }
+      frame += 1;
+    }
+  }
+
+  public static func TestCostHidden75() -> Void {
+    TandemVmCost.Hidden(75);
+  }
+
+  public static func TestCostHidden150() -> Void {
+    TandemVmCost.Hidden(150);
+  }
+
   // The host's street: 100 world cars within 110 m, parked or driving, a
   // partner's V on foot 20 m off; 30 rounds of the share (ten a second), the
   // checks once a second.

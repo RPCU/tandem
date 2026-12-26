@@ -67,6 +67,14 @@ public abstract class VmStubsSession {
     return IsDefined(session) ? session.status : none;
   }
 
+  // What the net thread told our scripts (VmSession.Say), taken once.
+  public static func TandemNative_TakeEvents() -> array<TandemEvent> {
+    let session = VmSession.Get();
+    let said = session.events;
+    ArrayClear(session.events);
+    return said;
+  }
+
   public static func TandemStreaming_TakeStreamed(kind: Int32) -> array<TandemStreamed> {
     let none: array<TandemStreamed>;
     return none;
@@ -117,6 +125,18 @@ public class VmSession {
   public let atPlayers: array<Uint32>;
   public let atPositions: array<Vector4>;
   public let status: TandemStatus;
+  public let events: array<TandemEvent>;
+
+  // A word of the net thread's (runtime.hpp, ScriptEvent): 1 joined, 2 left,
+  // 4 in the session, 7 away, 8 back.
+  public static func Say(kind: Int32, player: Uint32, name: String) -> Void {
+    let event: TandemEvent;
+    event.kind = kind;
+    event.player = player;
+    event.name = name;
+    event.body = 1;
+    ArrayPush(VmSession.Get().events, event);
+  }
 
   // Another player's V's place (TandemNative.RemotePosition).
   public static func At(player: Uint32, position: Vector4) -> Void {
@@ -235,7 +255,33 @@ public func VmTestCheckPuppets(seconds: Float) -> Int32 {
   return ArraySize(this.m_joins);
 }
 
+// What the session told, heard: the bodies waited for.
+@addMethod(TandemSystem)
+public func VmTestHear() -> Int32 {
+  this.HandleEvents();
+  return ArraySize(this.m_joins);
+}
+
 public class TandemVmTestAwayPlayer {
+  // Behind a loading screen the session's words wait for the new scripts, and
+  // the session is told again after them: Rook lost or back meanwhile is told
+  // twice, and is away once, said once, and has one body to come.
+  public static func TestToldTwiceAtALoad() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    let system = VmTandemSystem.Register();
+    system.m_you = 1u;
+    VmSession.Say(7, 2u, "Rook");
+    VmSession.Say(7, 2u, "Rook");
+    TandemVmEqualInt(system.VmTestHear(), 0, "away: no body to come");
+    TandemVmEqualInt(ArraySize(system.m_away), 1, "away once");
+    TandemVmEqualInt(TandemVmGetInt("notices"), 1, "said once");
+    VmSession.Say(8, 2u, "Rook");
+    VmSession.Say(1, 2u, "Rook");
+    TandemVmEqualInt(system.VmTestHear(), 1, "back: one body to come");
+    TandemVmEqualInt(ArraySize(system.m_away), 0, "nobody away");
+  }
+
   // A player away (its place kept, session.md) has no body here: the check of
   // puppets makes it none (inherited-cars-go 2026-12-24: a puppet of nobody
   // stood by our V from 2 s on, and our cars were handed to it). Back, or one

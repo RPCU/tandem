@@ -94,7 +94,9 @@ spot scaling`. The factor follows `enemy_scaling_health`, the host's.
   screen and its share goes to the owner (`WeakSpotHit`); the owner's
   break (its own V's fire, a hack, a phase) reaches every proxy as the
   weak spot's health in `BossState`, the game's own way of breaking one
-  (`DestroyWeakspot`, `Kill`).
+  (`DestroyWeakspot`, `Kill`). A proxy's weak spots attach after its body
+  (Oda's mask 1 s, 2026-12-25): the word waits for them up to 5 s
+  (`LateSpots`), then the `boss state` fallback.
 - **One boss bar, the game's own, on both games.** Vanilla shows it for a
   boss whose threats hold the local player; each game queues the game's
   own `BossCombatNotifier` on its V for a boss in combat within 100 m of
@@ -111,7 +113,12 @@ spot scaling`. The factor follows `enemy_scaling_health`, the host's.
   up after its death, boss-oda 2026-12-01), or held at its last sample
   alive (vanilla drops a dead boss from its bar before our death notice
   reads it, and a `combatEnded` notifier leaves a live hostile boss on it:
-  boss-late-join 2026-12-05). Its dividers are the record's, its health the pool's
+  boss-late-join 2026-12-05). A bar still wanted and hidden is asked again
+  every 0.5 s; one the HUD holds for that boss though hidden is unfolded again
+  (`TandemReshow`), vanilla's `AddBoss` doing nothing for the boss it already
+  shows (the partner had no bar against Smasher and the Animals' boss,
+  2026-12-25; run in no game since), of several at once the one it last
+  showed (`AnothersBar`). Its dividers are the record's, its health the pool's
   share (which scaling keeps), `Chimera.HideBossHealthBar` (mirrored)
   hides it on both. A boss the game gives no bar (vanilla's `AddBoss` takes
   rarity Boss or MaxTac only) gets none asked (`no boss bar in the game`):

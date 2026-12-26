@@ -56,6 +56,37 @@ public class TandemAbsentBody {
   // Shown again: those, looked at a second later, and tried once more.
   public let wasOn: array<wref<IComponent>>;
   public let again: Bool;
+  // Out of the way still (NoteAbsent), and its turns among those just hidden.
+  public let away: Bool;
+  public let turns: Int32;
+}
+
+// Whose turn it is in a list looked through over and over: each once a
+// second, `most` a second at most.
+public class TandemTurns {
+  public let next: Int32;
+  private let m_at: Float;
+
+  // How many of `count` have their turn now. Time that stood still is made up
+  // for by 1/30 s at most, so a tick has at most 1 + most / 30, rounded down.
+  // script logic: a pace, held to its bounds by the script tests (the DLL stays as it is).
+  public func Due(now: Float, count: Int32, most: Int32) -> Int32 {
+    if count == 0 || now < this.m_at {
+      return 0;
+    }
+    let each = 1.0 / Cast<Float>(Min(count, most));
+    this.m_at = MaxF(this.m_at, now - 0.033);
+    let due = 1 + FloorF((now - this.m_at) / each);
+    this.m_at += Cast<Float>(due) * each;
+    return Min(due, count);
+  }
+
+  // One left the list: those after it moved up, none misses its turn.
+  public func Erased(i: Int32) -> Void {
+    if i < this.next {
+      this.next -= 1;
+    }
+  }
 }
 
 // A hit on one out of the way ends here: it takes nothing, and nothing after
@@ -88,10 +119,13 @@ public class TandemVisibility {
   private let m_game: GameInstance;
   private let m_now: Float;
   private let m_hidden: array<ref<TandemHiddenPuppet>>;
-  // The NPC bodies Absent holds, hidden again in turn.
+  // The NPC bodies Absent holds: looked at in turn (LookAfter), hidden again
+  // in turn; those just hidden, and when each is hidden again (HideNew).
   private let m_absent: array<ref<TandemAbsentBody>>;
-  private let m_absentNext: Int32;
-  private let m_absentAt: Float;
+  private let m_looks: ref<TandemTurns>;
+  private let m_hides: ref<TandemTurns>;
+  private let m_new: array<ref<TandemAbsentBody>>;
+  private let m_newAt: array<Float>;
   // (test) The one of "absent near", its shots, and "absent probe": what is
   // still to be switched off, in turn, and when next.
   private let m_testIds: array<EntityID>;
@@ -163,8 +197,10 @@ public class TandemVisibility {
     this.m_game = game;
     ArrayClear(this.m_hidden);
     ArrayClear(this.m_absent);
-    this.m_absentNext = 0;
-    this.m_absentAt = 0.0;
+    ArrayClear(this.m_new);
+    ArrayClear(this.m_newAt);
+    this.m_looks = new TandemTurns();
+    this.m_hides = new TandemTurns();
   }
 
   // An NPC's body that stays in the world though nobody is to meet it (ours
@@ -353,7 +389,7 @@ public class TandemVisibility {
     let i = ArraySize(this.m_absent) - 1;
     while i >= 0 {
       if this.m_absent[i].body == npc {
-        ArrayErase(this.m_absent, i);
+        this.Drop(i);
       }
       i -= 1;
     }
@@ -443,6 +479,18 @@ public class TandemVisibility {
       }
     }
     return null;
+  }
+
+  // One in combat by its state alone: its time stopped, its brain and its
+  // threats off, it does nothing, whatever its arms' state says (three
+  // scenarios of 2026-12-25, a false notice each).
+  public static func OnlyItsState(npc: ref<NPCPuppet>) -> Bool {
+    if !IsDefined(npc) || !TandemVisibility.IsFrozen(npc) {
+      return false;
+    }
+    let ai = npc.GetAIControllerComponent();
+    let tracker = npc.GetTargetTrackerComponent();
+    return !(IsDefined(ai) && ai.IsEnabled()) && !(IsDefined(tracker) && tracker.IsEnabled());
   }
 
   // Whether one in combat by its state acts too: its time, its arms' state
@@ -612,11 +660,12 @@ public class TandemVisibility {
         if this.m_absent[i].body == body {
           was = this.m_absent[i];
         }
-        ArrayErase(this.m_absent, i);
+        this.Drop(i);
       }
       i -= 1;
     }
     if IsDefined(was) {
+      was.away = gone;
       this.PutBack(was, body);
       if !gone {
         ArrayPush(this.m_back, was);
@@ -630,6 +679,9 @@ public class TandemVisibility {
         was.id = id;
         was.body = body;
         was.at = body.GetWorldPosition();
+        was.away = true;
+        ArrayPush(this.m_new, was);
+        ArrayPush(this.m_newAt, this.m_now + 1.0);
       }
       was.moves = moves;
       was.shown = false;
@@ -981,40 +1033,109 @@ public class TandemVisibility {
     TandemNative.Log(s"visibility: test: at \(at.X) \(at.Y) \(at.Z), \(bestAt) m off, state \(EnumInt(best.GetHighLevelStateFromBlackboard())), \(shots) shot(s) since, health \(health)\(best.HasIndividualTimeDilation(n"tandemAbsent") ? ", its time stopped" : "")\(this.InScene(best.GetEntityID()) ? ", in a scene" : ""), our V's view \(viewed == best ? "finds it" : "does not find it")\(hit), \(TandemVisibility.StillOn(best))");
   }
 
-  // A mesh put on or streamed in later is drawn: each absent body hidden
-  // again in turn, one at a time (ten a second at most, each once a second at
-  // most), so that many cost what a few do. One gone from the world is
-  // dropped: its id may come back as another body.
-  // script logic: one body's turn, each thing read from the engine and set.
-  private func HideAbsentAgain(now: Float) -> Void {
-    let count = ArraySize(this.m_absent);
-    if count == 0 || now < this.m_absentAt {
-      return;
-    }
-    this.m_absentAt = now + MaxF(0.1, 1.0 / Cast<Float>(count));
-    if this.m_absentNext >= count {
-      this.m_absentNext = 0;
-    }
-    let absent = this.m_absent[this.m_absentNext];
+  private func Drop(i: Int32) -> Void {
+    ArrayErase(this.m_absent, i);
+    this.m_looks.Erased(i);
+    this.m_hides.Erased(i);
+  }
+
+  // Its body while it is this one's still. (Not one waiting to be deleted: its
+  // scene may be detaching it, and TandemHiding has it from there.)
+  private func Here(absent: ref<TandemAbsentBody>) -> ref<GameObject> {
     let body = GameInstance.FindEntityByID(this.m_game, absent.id) as GameObject;
+    return IsDefined(body) && absent.body == body && !TandemWheels.BodyLeaving(absent.id) ? body : null;
+  }
+
+  // What must not wait (a scene that needs one, its time) and what is dear (its
+  // meshes: each of its parts and of what it wears) each have a round of their
+  // own: in one, a body each tenth of a second, a scene was without its NPC for
+  // as many tenths as bodies were hidden, riders waiting for a seat with them.
+  private func HideAbsentAgain(now: Float) -> Void {
+    this.LookAfter(now);
+    this.HideInTurn(now);
+  }
+
+  // Ours out of the way, each once a second up to 200 bodies (7 a tick at
+  // most): its part in a scene, its time, its place. The others' (`moves`) have
+  // none of these: passed over.
+  private func LookAfter(now: Float) -> Void {
+    let due = this.m_looks.Due(now, ArraySize(this.m_absent), 200);
+    while due > 0 && ArraySize(this.m_absent) > 0 {
+      due -= 1;
+      if this.m_looks.next >= ArraySize(this.m_absent) {
+        this.m_looks.next = 0;
+      }
+      let absent = this.m_absent[this.m_looks.next];
+      // (First: one that leaves its place in the list for its end moves the
+      // turn back to the one after it.)
+      this.m_looks.next += 1;
+      if !absent.moves {
+        this.LookAt(absent, now);
+      }
+    }
+  }
+
+  private func LookAt(absent: ref<TandemAbsentBody>, now: Float) -> Void {
+    let body = this.Here(absent);
     let npc = body as NPCPuppet;
-    // (Not one waiting to be deleted: its scene may be detaching it, and
-    // TandemHiding has it from there.)
-    let there = IsDefined(body) && absent.body == body && !TandemWheels.BodyLeaving(absent.id);
-    if there && IsDefined(npc) && this.PlaysAPart(absent, npc, now) {
-      this.m_absentNext += 1;
+    if !IsDefined(body) || IsDefined(npc) && this.PlaysAPart(absent, npc, now) {
       return;
     }
-    if there {
-      TandemElsewhere.HideBody(this.m_game, body, true);
-      if absent.frozen && IsDefined(npc) {
-        this.KeepStill(absent, npc);
-      }
-      this.PutBack(absent, body);
-      this.m_absentNext += 1;
-    } else {
-      ArrayErase(this.m_absent, this.m_absentNext);
+    if absent.frozen && IsDefined(npc) {
+      this.KeepStill(absent, npc);
     }
+    this.PutBack(absent, body);
+  }
+
+  // A mesh put on or streamed in later is drawn: each hidden again in turn,
+  // once a second up to 30 bodies, 30 a second past that, one a tick at most.
+  // One just hidden goes first. One gone from the world is dropped: its id may
+  // come back as another body.
+  private func HideInTurn(now: Float) -> Void {
+    // (The turn it takes is made up for on the next tick: Due.)
+    if this.HideNew(now) {
+      return;
+    }
+    let due = this.m_hides.Due(now, ArraySize(this.m_absent), 30);
+    while due > 0 && ArraySize(this.m_absent) > 0 {
+      due -= 1;
+      if this.m_hides.next >= ArraySize(this.m_absent) {
+        this.m_hides.next = 0;
+      }
+      let absent = this.m_absent[this.m_hides.next];
+      let body = this.Here(absent);
+      if !IsDefined(body) {
+        this.Drop(this.m_hides.next);
+      } else {
+        this.m_hides.next += 1;
+        if !absent.shown {
+          TandemElsewhere.HideBody(this.m_game, body, true);
+        }
+      }
+    }
+  }
+
+  // Its clothes and its weapon come in the first seconds: hidden again 1, 2
+  // and 3 s after it was, however many others are. One a tick. (All wait as
+  // long: the first in the list is the first due.)
+  private func HideNew(now: Float) -> Bool {
+    if ArraySize(this.m_new) == 0 || now < this.m_newAt[0] {
+      return false;
+    }
+    let absent = this.m_new[0];
+    ArrayErase(this.m_new, 0);
+    ArrayErase(this.m_newAt, 0);
+    let body = this.Here(absent);
+    if !absent.away || absent.shown || !IsDefined(body) {
+      return false;
+    }
+    TandemElsewhere.HideBody(this.m_game, body, true);
+    absent.turns += 1;
+    if absent.turns < 3 {
+      ArrayPush(this.m_new, absent);
+      ArrayPush(this.m_newAt, now + 1.0);
+    }
+    return true;
   }
 
   public func Find(player: Uint32) -> ref<TandemHiddenPuppet> {

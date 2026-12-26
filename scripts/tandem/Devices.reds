@@ -3012,8 +3012,9 @@ public class TandemDevices extends ScriptableSystem {
   }
 
   // (test) Our V `beside` m (1.5 when 0 or less) from `object`, on our side
-  // of it, at its height (device goto, device find): where it goes.
-  private func GoBeside(object: ref<GameObject>, beside: Float) -> Vector4 {
+  // of it, at its height (device goto, device find): where it goes. `guess`:
+  // a search's (find_spot), which tries another place when nothing is there.
+  private func GoBeside(object: ref<GameObject>, beside: Float, guess: Bool) -> Vector4 {
     let game = this.GetGameInstance();
     let player = GetPlayer(game);
     let metres = beside > 0.0 ? beside : 1.5;
@@ -3025,7 +3026,11 @@ public class TandemDevices extends ScriptableSystem {
     to.W = 1.0;
     TandemTravel.ExpectMove(game, to);
     GameInstance.GetTeleportationFacility(game).Teleport(player, to, player.GetWorldOrientation().ToEulerAngles());
-    TandemLanding.Guard(game, to, "a test's device goto", true, 0u);
+    if guess {
+      TandemLanding.GuardGuess(game, to, "a test's device search");
+    } else {
+      TandemLanding.Guard(game, to, "a test's device goto", true, 0u);
+    }
     return to;
   }
 
@@ -3079,7 +3084,7 @@ public class TandemDevices extends ScriptableSystem {
     }
     TandemNative.Log(s"devices: find \(kind) within \(reach) m: \(ArraySize(seen)) devices, \(found) of the kind, nearest \(nearest)");
     if beside > 0.0 && IsDefined(best) {
-      let to = this.GoBeside(best, beside);
+      let to = this.GoBeside(best, beside, true);
       TandemNative.Log(s"devices: find: at \(beside) m from \(TandemNative.EntityHex(best.GetEntityID())): (\(to.X), \(to.Y), \(to.Z))");
     }
   }
@@ -3155,9 +3160,9 @@ public class TandemDevices extends ScriptableSystem {
     }
     if Equals(verb, "goto") {
       // Beside it (1.5 m, or the metres given: goto KIND M), on our side
-      // of it, at its height.
+      // of it, at its height; "goto KIND M try": a search's guess.
       let object = GameInstance.FindEntityByID(this.GetGameInstance(), device.entity) as GameObject;
-      let to = this.GoBeside(object, ArraySize(words) > 3 ? StringToFloat(words[3]) : 1.5);
+      let to = this.GoBeside(object, ArraySize(words) > 3 ? StringToFloat(words[3]) : 1.5, ArraySize(words) > 4 && Equals(words[4], "try"));
       TandemNative.Log(s"devices: at \(what) \(TandemDevices.Name(device)): (\(to.X), \(to.Y), \(to.Z)), \(TandemDevices.Describe(status, flags, value))");
       return;
     }

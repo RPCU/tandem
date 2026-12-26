@@ -142,6 +142,23 @@ public abstract class TandemArms {
     return hands;
   }
 
+  // What the body has of the item's, for the fallback's line: "none of its
+  // parts on the body" (the engine put no mesh there), or each with why it is
+  // not seen. (A woman's monowire and launcher showed no hand on a man's
+  // game, 2026-12-25, and nothing said which.)
+  public static func ItemParts(body: ref<GameObject>) -> String {
+    let components = body.GetComponents();
+    let wires = TandemArms.HasWires(components);
+    let parts = "";
+    for component in components {
+      let name = NameToString(component.GetName());
+      if TandemArms.Kind(name, wires) >= 2 {
+        parts += (Equals(parts, "") ? "" : ", ") + name + (TandemArms.Shows(component) ? "" : component.IsEnabled() ? " masked" : " off");
+      }
+    }
+    return Equals(parts, "") ? "none of its parts on the body" : "its parts: " + parts;
+  }
+
   // The hands an arm cyberware brings: both, the launcher its left alone.
   public static func HandsOf(drawn: TweakDBID) -> Int32 {
     return TandemArms.IsLauncher(drawn) ? 1 : 2;
@@ -313,7 +330,7 @@ public abstract class TandemArms {
       puppet.armsDrawnAt = system.Now();
     } else if !puppet.armsMissing && system.Now() - puppet.armsDrawnAt >= 5.0 {
       puppet.armsMissing = true;
-      TandemDegraded.Fallback("arms look", s"player \(puppet.player): \(TandemNames.Of(drawn)) in its hand shows \(hands) of its \(need) hands: its own arms stay");
+      TandemDegraded.Fallback("arms look", s"player \(puppet.player): \(TandemNames.Of(drawn)) in its hand shows \(hands) of its \(need) hands: its own arms stay (\(TandemArms.ItemParts(body)))");
     }
   }
 

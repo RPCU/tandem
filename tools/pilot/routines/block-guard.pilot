@@ -4,8 +4,15 @@
 # strikes 6 s after its spawn, sooner than its combat target is reported;
 # a 12 s hold begun after that report met its first blow unguarded and
 # no other in time, 2026-12-21).
-limit 45
+# Ready before the enemy is there: the first look waits until the game takes
+# input, 7 s that night, and the trooper's only blow landed 1.3 s before the
+# block (pair-arms, 2026-12-25). The scenario spawns it at READY.
+limit 75
 needs veh == 0
+sim npc hostile 0 12
+stick right 0 0 0.1
+say READY
+until hostile > 0 timeout 20
 optional act target attacker 40
 optional act look target 33
 optional face target tolerance 6 timeout 4

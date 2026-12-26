@@ -178,6 +178,11 @@ public func VmTestWear(body: ref<TandemBossBody>) -> Void {
 }
 
 @addMethod(TandemBosses)
+public func VmTestLateSpots(body: ref<TandemBossBody>) -> Void {
+  this.LateSpots(body);
+}
+
+@addMethod(TandemBosses)
 public func VmTestSample() -> Void {
   this.Sample();
 }
@@ -458,10 +463,62 @@ public class TandemVmTestBossProxy {
     let body = VmBosses.Body(bosses, proxy, 14u, false);
     body.pending = true;
     body.wordHealth = -1.0;
+    body.seenAt = 0.0;
+    bosses.VmTestNow(5.0);
     bosses.VmTestWear(body);
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "one fallback for the body");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "boss state: npc 14: 0 weak spots here, 2 on its owner's: the ones past the shorter list are its own", "the weak spots'");
     TandemVmEqualInt(TandemVmGetInt("logs"), 0, "nothing worn: nothing logged");
+  }
+
+  // Oda's mask attached 1 s after his body (soak-guest 2026-12-25): the
+  // word said before it waits for it, a broken one broken here then.
+  public static func TestLateWeakSpotTakesTheWord() -> Void {
+    VmScene.Reset();
+    let proxy = VmScene.Npc(2004ul, t"Character.Boss", new Vector4(0.0, 10.0, 0.0, 1.0));
+    let word = new VmBossWord();
+    word.spots = [40];
+    TandemVmSet("word", word);
+    let bosses = VmBosses.Bosses();
+    let body = VmBosses.Body(bosses, proxy, 15u, false);
+    body.seenAt = 20.0;
+    body.pending = true;
+    body.wordHealth = -1.0;
+    bosses.VmTestNow(20.0);
+    bosses.VmTestWear(body);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "its body is just here: no fallback yet");
+    TandemVmAssert(body.spotsLate, "its weak spot waited for");
+
+    let spot = new WeakspotObject();
+    TandemVmPlace(spot, EntityID.FromHash(2005ul), new Vector4(0.0, 10.0, 1.5, 1.0), 0.0);
+    VmScene.Pools().Set(spot.GetEntityID(), gamedataStatPoolType.WeakspotHealth, 100.0);
+    proxy.vmSpots = new VmWeakspots();
+    ArrayPush(proxy.vmSpots.vmSpots, spot);
+    bosses.VmTestNow(21.0);
+    bosses.VmTestLateSpots(body);
+    TandemVmEqualInt(Cast<Int32>(TandemWeakSpots.Health(GetGameInstance(), spot)), 40, "attached: at its owner's health");
+    TandemVmAssert(!body.spotsLate, "all here: no longer waited for");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "and no fallback");
+  }
+
+  // Never there: the fallback, once its wait is over.
+  public static func TestWeakSpotThatNeverComesFallsBack() -> Void {
+    VmScene.Reset();
+    let proxy = VmScene.Npc(2006ul, t"Character.Boss", new Vector4(0.0, 10.0, 0.0, 1.0));
+    let word = new VmBossWord();
+    word.spots = [40];
+    TandemVmSet("word", word);
+    let bosses = VmBosses.Bosses();
+    let body = VmBosses.Body(bosses, proxy, 16u, false);
+    body.seenAt = 20.0;
+    body.spotsLate = true;
+    bosses.VmTestNow(24.9);
+    bosses.VmTestLateSpots(body);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "4.9 s after its body: waited for");
+    bosses.VmTestNow(25.1);
+    bosses.VmTestLateSpots(body);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "5 s: said");
+    TandemVmAssert(!body.spotsLate, "and waited for no more");
   }
 }
 
@@ -559,6 +616,65 @@ public class TandemVmTestBossBar {
     TandemVmEqualStr(VmBosses.Notices(player), "shown shown", "up again: not asked");
   }
 
+  // Held by the HUD's bar and hidden: vanilla's AddBoss does nothing for it,
+  // so the notice alone was sent for ever (boss-smasher, boss-animals,
+  // 2026-12-25). Unfolded again instead.
+  public static func TestAHeldBarHiddenIsPutUpAgain() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let proxy = VmScene.Npc(3202ul, t"Character.Boss", new Vector4(0.0, 30.0, 0.0, 1.0));
+    proxy.vmBoss = true;
+    proxy.vmHighLevel = gamedataNPCHighLevelState.Combat;
+    proxy.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
+    let bosses = VmBosses.Bosses();
+    VmBosses.Body(bosses, proxy, 22u, false);
+    bosses.VmTestSample();
+    TandemVmSetInt("reshown", 0);
+    TandemVmSetInt("hudHolds", 1);
+    bosses.VmTestSample();
+    TandemVmEqualInt(TandemVmGetInt("reshown"), 0, "up: left alone");
+    TandemVmSetInt("hudTookBarDown", 1);
+    bosses.VmTestSample();
+    TandemVmSetInt("hudTookBarDown", 0);
+    TandemVmSetInt("hudHolds", 0);
+    TandemVmEqualInt(TandemVmGetInt("reshown"), 1, "held and hidden: put up again");
+    TandemVmEqualStr(VmBosses.Notices(player), "shown", "no notice it would not hear");
+  }
+
+  // Two at once, the bar hidden while it showed the second: put up again for
+  // that one, not the first of our list; for the first once the second no
+  // longer fights.
+  public static func TestTwoBossesTheBarStaysOnTheOneShown() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let bosses = VmBosses.Bosses();
+    let first = VmScene.Npc(3211ul, t"Character.Boss", new Vector4(0.0, 30.0, 0.0, 1.0));
+    let second = VmScene.Npc(3212ul, t"Character.Boss2", new Vector4(0.0, 40.0, 0.0, 1.0));
+    let both: array<ref<VmNpc>> = [first, second];
+    for npc in both {
+      npc.vmBoss = true;
+      npc.vmHighLevel = gamedataNPCHighLevelState.Combat;
+      npc.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
+    }
+    VmBosses.Body(bosses, first, 31u, false);
+    let last = VmBosses.Body(bosses, second, 32u, false);
+    bosses.VmTestSample();
+    TandemVmSetInt("reshown", 0);
+    TandemVmSetInt("hudHolds", 1);
+    TandemVmSetInt("hudTookBarDown", 1);
+    TandemVmSet("hudShows", second);
+    bosses.VmTestSample();
+    TandemVmEqualInt(TandemVmGetInt("reshown"), 1, "put up once");
+    TandemVmAssert(TandemVmGet("hudShows") == second, "for the one it showed");
+    last.barSaid = false;
+    second.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
+    bosses.VmTestSample();
+    TandemVmAssert(TandemVmGet("hudShows") == first, "the second out of the fight: the first's");
+    TandemVmSetInt("hudTookBarDown", 0);
+    TandemVmSetInt("hudHolds", 0);
+    TandemVmSet("hudShows", null);
+  }
+
   // A boss whose bar we asked ends it when it dies, or once it is gone from
   // the world, as vanilla on a boss's death; never twice.
   public static func TestBarEndsOnDeathOrGone() -> Void {
@@ -653,6 +769,19 @@ public class TandemVmTestBossBar {
 @replaceMethod(TandemBosses)
 public static func BarShown() -> Bool {
   return TandemVmGetInt("hudTookBarDown") == 0;
+}
+
+@replaceMethod(TandemBosses)
+public static func Reshow(npc: ref<NPCPuppet>) -> Bool {
+  TandemVmSetInt("reshown", TandemVmGetInt("reshown") + 1);
+  TandemVmSet("hudShows", npc);
+  return true;
+}
+
+// The boss the HUD's bar shows, or showed as it was hidden ("hudShows").
+@replaceMethod(TandemBosses)
+public static func BarBoss() -> ref<NPCPuppet> {
+  return TandemVmGet("hudShows") as NPCPuppet;
 }
 
 // Whether the HUD's bar holds a boss we did not ask ("hudHolds").

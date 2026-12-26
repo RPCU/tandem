@@ -235,6 +235,9 @@ collision N m under it`; each hold a debug line); the end lines give
     the test reset to its field, `ledger goto` (V fell under the street,
     ledger-guest 2026-12-21), `vendor goto`, `device goto`/`find`,
     `npc seek`, `strand dogtown X Y Z`, `regroup jump`, `revive hold`.
+    A search's guess (`device find`, `device goto KIND M try`: beside a
+    billboard or a machine, perhaps in the air) put back is a log line,
+    not the fallback (`TandemLanding.GuardGuess`).
     Each put-back is told to the travel watch as a move of ours, except
     under `regroup jump`, which stands in for a quest's teleport
     (`TandemLanding.GuardNotOurs`): told, they explained the jump itself

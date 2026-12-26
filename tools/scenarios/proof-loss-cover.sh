@@ -9,6 +9,10 @@
 # runs; this machine's firewall lets the games reach it) and SHAPE_FLAGS.
 shape_port=${SHAPE_PORT:-27450}
 shape_flags=${SHAPE_FLAGS:---latency 80 --jitter 30 --loss 8 --burst 3 --reorder 2 --outage-every 40 --outage-for 3}
+# A prop the walk pushes while the link is out: our game's word cannot come
+# in the 2 s the partner waits, so its bin is put back, then told anew
+# (2026-12-25: a touch 0.3 s into the 3 s outage). Meant, on such a link.
+allow_fallback 'prop put back'
 ensure host
 anya_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 here_ip=$(ip -4 -o route get "$anya_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
