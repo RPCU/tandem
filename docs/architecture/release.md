@@ -136,8 +136,8 @@ pass finds no major open issue). Then, in order, `R` the release
 1. **The notes and the number.** On a branch: `project(tandem VERSION R)`
    in `CMakeLists.txt` if it changes; `docs/release-notes/R.md` brought up
    to date (features in the players' words, known limits, requirements;
-   its "Draft" line removed); README's Status paragraph says a release
-   exists. Pull request, merged into `main`: `C` is that merge.
+   its "Draft" line removed); README's Play section
+   names and links the release. Pull request, merged into `main`: `C` is that merge.
 2. **CI green on `C`**: `gh run list -R RPCU/tandem --branch main -L 5`,
    every workflow of `C` (CI, Image, Nix build, linting) passed; here,
    `task relay:test k8s:check` and `task check`'s cheap checks.
