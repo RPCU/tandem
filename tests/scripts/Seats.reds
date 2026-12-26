@@ -955,10 +955,11 @@ public abstract class VmStubsSeatGap {
     return Equals(slot, n"tandemRemote");
   }
 
-  // Where a partner's vehicle is: not said yet, the asking counted.
+  // Where a partner's vehicle is: not said yet (unless "placeSaid"), the
+  // asking counted.
   public static func TandemNative_RemoteVehiclePosition(player: Uint32) -> Vector4 {
     TandemVmSetInt("placeAsked", TandemVmGetInt("placeAsked") + 1);
-    return Vector4(0.0, 0.0, 0.0, 0.0);
+    return Vector4(0.0, 0.0, 0.0, Cast<Float>(TandemVmGetInt("placeSaid")));
   }
 
   public static func TandemNative_RemoteVehicleOrientation(player: Uint32) -> Quaternion {

@@ -15,9 +15,13 @@
 //   redscript.log       r6/logs/redscript_rCURRENT.log, its last 200 lines
 //   tandem.ini          without relay_token and join
 //   last-session.txt    the last session's summary (plugin: session_summary)
+//   stall.log           what a freeze left (plugin: stall.hpp): each thread's
+//                       silence, its stack as module+offset; this run's
+//   stall.previous.log  and the last one's, where the game that froze is
 // Every text is passed through `Redact`: the game's folder becomes <game>,
 // a user folder's name <user>, an IPv4 address keeps its first half, a join
-// code as the log shows it (K7Q-2M9) <code>.
+// code as the log shows it (K7Q-2M9) <code>, the host name of a game joined by
+// address (tandem.ini, recent.txt, which stays out) <address>.
 
 #include <cstdint>
 #include <filesystem>
@@ -29,6 +33,12 @@ namespace tandem::report {
 // The game's folder, user names in paths, IPv4 addresses and join codes
 // taken out.
 std::string Redact(std::string text, const std::filesystem::path &game);
+// The host names in tandem.ini (address, last_address, commented out or not)
+// and in recent.txt: somebody's home. No IPv4 address: Redact masks those.
+std::vector<std::string> JoinedNames(std::string_view ini, std::string_view recent);
+// `names` in a text become <address>, whole (any case); one with no dot (a
+// machine of the network: it may be any word) only before a port.
+std::string HideNames(std::string text, const std::vector<std::string> &names);
 // tandem.ini without its secrets (relay_token, join), then redacted.
 std::string RedactIni(std::string_view ini, const std::filesystem::path &game);
 // The last `lines` lines of a text (all of it when shorter).
