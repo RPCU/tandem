@@ -17,6 +17,7 @@
 // before 0.4.1 (stamped when the net thread sent it, slerped, on at full
 // speed, faded, snapped past 5 m), and as now.
 
+#include "tandem/interpolation.hpp"
 #include "tandem/netcode.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/vehicle.hpp"
