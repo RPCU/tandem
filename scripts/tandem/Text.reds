@@ -352,7 +352,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Session-NeedsExpansion", "Co-op is off: tandem needs Phantom Liberty on every player's game");
     this.Text("Tandem-Popup-Report", "Bug report");
     this.Text("Tandem-Report-Failed", "The report could not be written. tandem's log in red4ext/logs says why.");
-    this.Text("Tandem-Report-Written", "Written in the game's folder:\n{1}\n\nIt holds tandem's log, the end of the redscript and RED4ext logs, the versions of the game and the mods tandem needs, tandem.ini without its relay token and join code, and the last session's summary. Attach it to your bug report.");
+    this.Text("Tandem-Report-Written", "Written in the game's folder:\n{1}\n\nIt holds tandem's logs, versions and settings, with names in paths, addresses and join codes taken out (INSTALL.md lists it all). Attach it to a new issue at github.com/RPCU/tandem/issues.");
     // Its status panel.
     this.Text("Tandem-Status-HostAtLoad", "Your game opens to friends when it loads");
     this.Text("Tandem-Status-HostFailed", "Could not host: {1}");
@@ -1226,7 +1226,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Session-NeedsExpansion", "Coop désactivée : tandem demande Phantom Liberty dans le jeu de chaque joueur");
     this.Text("Tandem-Popup-Report", "Rapport de bug");
     this.Text("Tandem-Report-Failed", "Le rapport n'a pas pu être écrit. Le journal de tandem dans red4ext/logs dit pourquoi.");
-    this.Text("Tandem-Report-Written", "Écrit dans le dossier du jeu :\n{1}\n\nIl contient le journal de tandem, la fin des journaux de redscript et de RED4ext, les versions du jeu et des mods dont tandem a besoin, tandem.ini sans son jeton de relais ni son code d'invitation, et le résumé de la dernière session. Joignez-le à votre rapport de bug.");
+    this.Text("Tandem-Report-Written", "Écrit dans le dossier du jeu :\n{1}\n\nIl contient les journaux, les versions et les réglages de tandem, sans les noms dans les chemins, les adresses ni les codes (INSTALL.fr.md en donne la liste). Joignez-le à un nouveau ticket sur github.com/RPCU/tandem/issues.");
     this.Text("Tandem-Status-HostAtLoad", "Votre partie s'ouvre à vos amis dès son chargement");
     this.Text("Tandem-Status-HostFailed", "Hébergement impossible : {1}");
     this.Text("Tandem-Status-Hosting", "Hébergement sur le port {1}");

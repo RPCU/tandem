@@ -710,12 +710,15 @@ The zip holds exactly:
 | `redscript.log`       | the last 200 lines of `r6/logs/redscript_rCURRENT.log`                                                                                      |
 | `tandem.ini`          | your settings, with `relay_token` and `join` removed                                                                                        |
 | `last-session.txt`    | the last session in a few lines: role, how long, how many players, why it ended, ping, resyncs                                              |
+| `stall.log`, `stall.previous.log` | after a freeze: how long each of the game's threads was silent and where it stood; of this run, and of the one before |
 
 Before they go in, every file is cleaned: the game's folder becomes
-`<game>`, the user name in a path becomes `<user>`, and IPv4 addresses keep
-only their first half (`203.0.x.x`). What stays and you may want to know
-about: the players' names as typed in `tandem.ini`, the relay's host name,
-and, in the two log tails of RED4ext and redscript, the file names of your
+`<game>`, the user name in a path becomes `<user>`, IPv4 addresses keep
+only their first half (`203.0.x.x`), a host name you joined by address
+becomes `<address>`, and a join code is cut or removed. What stays and you
+may want to know about: the players' names, yours and your partners', the
+relay's host name, and, in the two log tails of RED4ext and redscript, the
+file names of your
 other mods. The number of your other mods and a fingerprint of their names
 are included; the list itself is not. Saves, screenshots, recordings and
 the list of recent hosts are never included.
