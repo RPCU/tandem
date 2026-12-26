@@ -255,7 +255,7 @@ char ReadNear(const std::uint8_t *at, const float nearAt[3], float out[3]) {
 } // namespace
 
 bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float i, float j, float k,
-                 float r, float seconds) {
+                 float r, float seconds, float worldRate) {
   const auto *base = BodyOf(entity);
   if (!base)
     return false;
@@ -287,7 +287,8 @@ bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float 
       float real = 0.f;
       if (!EngineStep(real, Runtime::Get().EngineFrame()))
         real = 0.f;
-      seconds = moves::MoveSeconds(seconds, std::sqrt(dx * dx + dy * dy + dz * dz), real);
+      seconds =
+          moves::MoveSeconds(seconds, std::sqrt(dx * dx + dy * dy + dz * dz), real, worldRate);
     }
   }
   LeaveTraffic(entity, base);

@@ -103,7 +103,14 @@ float MoveStep(float step);
 // The cap stays under the engine's 100 m/s by what our read of where the
 // body is may differ from the engine's own.
 inline constexpr float kMoveSpeedCap = 95.0f;
-float MoveSeconds(float seconds, float distance, float realStep);
+// `rate`: how fast the world of the game that runs the car goes (1: real
+// time; 0: not known). Slowed as ours is, the car reads at its own speed over
+// our world's step. In a world less slowed than ours it read `rate` over ours
+// too fast (5 times, unslowed against 0.2) and pushed our V as hard
+// (gameOnCarHitPlayer's push grows with it, research §13.518): then over that
+// world's own step.
+inline constexpr float kRateSlack = 0.9f; // a rate said in 255 steps
+float MoveSeconds(float seconds, float distance, float realStep, float rate = 0.f);
 // Why it is teleported: 0 its first placement, 1 the path off, 2 it does not
 // follow, 3 not held yet, 4 too far.
 std::int32_t SnapReason(bool first, bool kinematic, bool teleportOnly, bool hold, bool held);

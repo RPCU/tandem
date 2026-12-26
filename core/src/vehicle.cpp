@@ -494,6 +494,20 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
   return ref;
 }
 
+float VehicleTrack::WorldRateAt(std::uint64_t renderUs) const {
+  std::uint8_t rate = 0;
+  for (std::size_t i = 0; i < m_samples.size(); ++i) {
+    const bool next = i + 1 < m_samples.size();
+    if (next && m_samples[i + 1].timeUs < renderUs)
+      continue;
+    rate = m_samples[i].worldRate;
+    if (next && m_samples[i].timeUs < renderUs)
+      rate = std::max(rate, m_samples[i + 1].worldRate);
+    break;
+  }
+  return proto::UnpackRate(rate);
+}
+
 VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
   if (m_asBefore)
     return AtBefore(renderUs);
@@ -700,6 +714,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
   view.velocity = m_drawnVelocity;
   view.orientation = m_drawnOrientation;
   view.extrapolated = ref.extrapolated;
+  view.worldRate = WorldRateAt(renderUs);
   m_trace.offsetM = Length(Minus(m_drawnPosition, ref.position));
   return view;
 }

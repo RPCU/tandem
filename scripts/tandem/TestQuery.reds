@@ -76,6 +76,7 @@
 //                         TRAFFIC", SORT camera, turret, vehicle, device or
 //                         other, where the view is, the shared vehicle it
 //                         drives (0: none); none: in its body
+//   car speed N           the speed the engine reads of it here (m/s)
 //   car player N          our copy of player N's car (driven, or the last it
 //                         left parked): X Y Z
 //   traffic ID position   our body of shared vehicle ID (ours or its proxy):
@@ -425,6 +426,14 @@ public class TandemTestQuery {
       if IsDefined(body) {
         let at = body.GetWorldPosition();
         value = s"\(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2))";
+      }
+    } else if Equals(what, "car") && Equals(arg, "speed") && count > 4 {
+      // The speed the engine reads of player N's car here (m/s): what a hit
+      // on our V goes by.
+      let wheels = system.Wheels();
+      let body: ref<VehicleObject> = IsDefined(wheels) ? wheels.BodyOf(TandemWheels.CarOf(Cast<Uint32>(StringToUint64(words[4]))), system) as VehicleObject : null;
+      if IsDefined(body) {
+        value = FloatToStringPrec(Vector4.Length(body.GetLinearVelocity()), 2);
       }
     } else if Equals(what, "traffic") && count > 4 && Equals(words[4], "position") {
       let traffic = TandemTraffic.Of(game);

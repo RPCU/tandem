@@ -442,6 +442,10 @@ public abstract class VmStubsTraffic {
     return new Vector4(Cast<Float>(x), 0.0, 0.0, x != 0 ? 1.0 : 0.0);
   }
 
+  public static func TandemStreet_WorldRate(id: Uint32) -> Float {
+    return 0.0;
+  }
+
   public static func TandemStreet_Orientation(id: Uint32) -> Quaternion {
     return new Quaternion(0.0, 0.0, 0.0, 1.0);
   }

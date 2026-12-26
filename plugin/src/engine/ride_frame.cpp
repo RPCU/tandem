@@ -376,7 +376,7 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     return;
   }
   if (!MoveVehicle(entity, to[0], to[1], to[2], toQ[0], toQ[1], toQ[2], toQ[3],
-                   moves::MoveStep(step))) {
+                   moves::MoveStep(step), view.worldRate)) {
     // Each said while rare; a run of them every 300th (the counts say all).
     static std::atomic<std::uint64_t> refusals{0};
     if (const auto n = refusals.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -852,6 +852,13 @@ bool EngineStep(float &seconds, std::uint64_t engineFrame) {
     return false;
   seconds = g_engineStep.load(std::memory_order_relaxed);
   return std::isfinite(seconds) && seconds >= 0.f;
+}
+
+std::uint8_t WorldRate(std::uint64_t engineFrame) {
+  float real = 0.f;
+  if (!EngineStep(real, engineFrame) || !(real > 0.f))
+    return 0;
+  return proto::PackRate(g_worldStep.load(std::memory_order_relaxed) / real);
 }
 
 void LastFrameDetails(float &step, float &dilation) {

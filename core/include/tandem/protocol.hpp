@@ -176,8 +176,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // the V's creation), .drawnArms and .drawn (its arm cyberware as it is
 // drawn, in its own skin and style); Hello.seat (whose place a return takes); the host time a
 // one-shot with an age limit was made at (PlayerHit, PlayerHack, NpcHack,
-// NpcAction, VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs). A
-// game of 56 cannot read them.
+// NpcAction, VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs);
+// VehicleState's, VehicleMotion's and TrafficStates' worldRate (how fast the
+// world of the game that runs the car goes). A game of 56 cannot read them.
 inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -460,6 +461,17 @@ struct Seat {
   friend bool operator==(const Seat &, const Seat &) = default;
 };
 
+// How fast a game's world runs against real time: 255 as fast, less in its
+// slow motion (a scan's 0.03: 8); 0: not known. Who is hit by a car of that
+// game reads its speed by it (moves::MoveSeconds).
+constexpr std::uint8_t PackRate(float rate) {
+  if (!(rate > 0.f))
+    return 0;
+  const float scaled = (rate < 1.f ? rate : 1.f) * 255.f + 0.5f;
+  return scaled < 1.f ? std::uint8_t{1} : static_cast<std::uint8_t>(scaled);
+}
+constexpr float UnpackRate(std::uint8_t rate) { return static_cast<float>(rate) / 255.f; }
+
 // The car a player drives, sent by the driver's game (State channel, 30 Hz).
 // Other games teleport their copy of it to the interpolated transform. Also
 // sent for a vehicle the player's game moves while the player does not
@@ -471,6 +483,7 @@ struct VehicleState {
   Vec3 position;
   Quat orientation;
   Vec3 velocity;
+  std::uint8_t worldRate{}; // how fast its game's world runs (PackRate)
   friend bool operator==(const VehicleState &, const VehicleState &) = default;
 };
 
@@ -1886,6 +1899,7 @@ struct TrafficStates { // State channel, ~10 Hz: the vehicles that move
   std::uint32_t seq{};
   std::uint64_t timeUs{};
   std::vector<TrafficEntry> cars;
+  std::uint8_t worldRate{}; // how fast its owner's world runs (PackRate)
   friend bool operator==(const TrafficStates &, const TrafficStates &) = default;
 };
 
@@ -3051,6 +3065,7 @@ struct VehicleMotion {
   Vec3 position;
   std::array<std::uint8_t, kPoseFrameRotationBytes> orientation{};
   std::array<std::int16_t, 3> velocity{}; // cm/s
+  std::uint8_t worldRate{};               // VehicleState's; the state before's too
   VehicleBefore before;                   // 2 bytes, 17 more when there is one
   friend bool operator==(const VehicleMotion &, const VehicleMotion &) = default;
 };

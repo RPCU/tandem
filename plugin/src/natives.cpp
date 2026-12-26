@@ -1251,6 +1251,12 @@ struct TandemNative : Red::IScriptable {
     return {q.i, q.j, q.k, q.r};
   }
 
+  // How fast its driver's world ran at the moment drawn (moves::MoveSeconds);
+  // 0 when not known.
+  static float RemoteVehicleWorldRate(std::uint32_t player) {
+    return Runtime::Get().VehicleOf(player).worldRate;
+  }
+
   // The speed its newest state says (its car's, not the copy's: a copy may
   // stand or wait while its car rolls); -1 when there is none.
   static float RemoteVehicleSpeed(std::uint32_t player) {
@@ -3128,6 +3134,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteSeatOwner);
   RTTI_METHOD(RemoteVehiclePosition);
   RTTI_METHOD(RemoteVehicleOrientation);
+  RTTI_METHOD(RemoteVehicleWorldRate);
   RTTI_METHOD(RemoteVehicleSpeed);
   RTTI_METHOD(SendTransit);
   RTTI_METHOD(RemoteTransitChanges);

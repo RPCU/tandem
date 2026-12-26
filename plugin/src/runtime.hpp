@@ -681,6 +681,9 @@ public:
   void PushTrafficStates(const proto::TrafficStates &states);
   void ForgetTraffic(proto::TrafficId id);
   // Where to draw a shared vehicle now (game thread).
+  // How fast the world of the game that runs it goes, by its newest state (0:
+  // not known).
+  float TrafficWorldRate(proto::TrafficId id);
   sync::VehicleView TrafficOf(proto::TrafficId id);
   // Its lamps, horn and doors (proto::kTrafficLamps) as its owner showed them
   // at the moment it is drawn at (game thread; 0 when nothing says).

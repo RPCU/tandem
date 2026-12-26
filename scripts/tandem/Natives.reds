@@ -629,6 +629,7 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteVehicleOrientation(player: Uint32) -> Quaternion
   // The speed its newest state says (m/s; its car's, not the copy's); -1
   // when there is none.
+  public static native func RemoteVehicleWorldRate(player: Uint32) -> Float
   public static native func RemoteVehicleSpeed(player: Uint32) -> Float
   // Rides (Transit.reds): kind 0 none, 1 metro, 2 ride, 3 scene, 4 along; flags 1
   // skipping, 2 seats for partners; stations are ENcartStations (0 unknown).

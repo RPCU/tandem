@@ -57,6 +57,11 @@ void LastFrameDetails(float &step, float &dilation);
 // §13.452). Any thread.
 bool EngineStep(float &seconds, std::uint64_t engineFrame);
 
+// How fast our world runs this frame against real time (its step over the
+// engine's undilated one), packed for the wire (proto::PackRate); 0: not
+// read, or no world time passed. Any thread.
+std::uint8_t WorldRate(std::uint64_t engineFrame);
+
 // The startup check (access.cpp): the registrar's address; on when found.
 // And the engine time (FrameInfo.details, read in that update): on with it.
 void CheckRideFrame();

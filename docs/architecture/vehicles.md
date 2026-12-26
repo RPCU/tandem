@@ -315,7 +315,9 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
   - **A pause** (no world time passed): nothing is moved; over 8 m off
     afterwards, a teleport. **Slow motion** of our own: the step is the
     world's time, as the physics' own; a partner's car moves by real time,
-    so the engine reads it 1/dilation times as fast, and a move it would
+    so the engine read it 1/dilation times as fast until the states said how
+    fast its world runs (`worldRate`, `vehicle-combat.md`; still so when that is
+    not known), and a move it would
     read at 100 m/s or more puts the body at rest there (research
     §13.155): past 20 m/s at 0.2, every frame. The step is lengthened to
     keep the move at 95 m/s (`moves::MoveSeconds`, in `MoveVehicle`, from

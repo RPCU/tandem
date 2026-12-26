@@ -269,6 +269,7 @@ struct TandemStreet : Red::IScriptable {
     const auto q = Runtime::Get().TrafficOf(id).orientation;
     return {q.i, q.j, q.k, q.r};
   }
+  static float WorldRate(std::uint32_t id) { return Runtime::Get().TrafficWorldRate(id); }
   static Red::Vector4 Velocity(std::uint32_t id) {
     const auto view = Runtime::Get().TrafficOf(id);
     return {view.velocity.x, view.velocity.y, view.velocity.z, 0.f};
@@ -777,6 +778,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStreet, "TandemStreet", {
   RTTI_METHOD(TakeEvents);
   RTTI_METHOD(Position);
   RTTI_METHOD(Orientation);
+  RTTI_METHOD(WorldRate);
   RTTI_METHOD(Velocity);
   RTTI_METHOD(LampsOf);
   RTTI_METHOD(ReadLamps);

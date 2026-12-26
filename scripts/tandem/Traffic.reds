@@ -2358,6 +2358,9 @@ public class TandemTraffic {
     if !IsDefined(system) {
       return;
     }
+    // (A car's own world matters only while ours is slowed.)
+    let times = GameInstance.GetTimeSystem(this.m_game);
+    let slowed = IsDefined(times) && times.IsTimeDilationActive();
     for car in this.m_cars {
       if !car.mine && !car.claimed {
         let body = TandemTraffic.Body(this.m_game, car.body);
@@ -2414,6 +2417,7 @@ public class TandemTraffic {
             if !IsDefined(car.move) {
               car.move = new TandemMoved();
             }
+            car.move.worldRate = slowed ? TandemStreet.WorldRate(car.id) : 0.0;
             system.Moves().MoveBody(car.move, body, at, TandemStreet.Orientation(car.id));
           } else {
             system.Moves().SettleBody(car.move, body);

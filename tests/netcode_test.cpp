@@ -391,7 +391,8 @@ TEST_CASE("a V's and a car's state carry the one sent before them, read back wit
                                 .timeUs = test::kEpoch,
                                 .position = {10.f, 0.f, 0.f},
                                 .orientation = sync::FromYaw(1.f),
-                                .velocity = {20.f, 0.f, 0.f}};
+                                .velocity = {20.f, 0.f, 0.f},
+                                .worldRate = 51};
   auto next = car;
   next.seq = 4;
   next.timeUs += 33'333;
@@ -401,6 +402,8 @@ TEST_CASE("a V's and a car's state carry the one sent before them, read back wit
   CHECK(carBack->seq == 3);
   CHECK(std::abs(carBack->position.x - 10.f) < 0.001f);
   CHECK(std::abs(sync::YawOf(carBack->orientation) - 1.f) < 0.002f);
+  CHECK(carBack->worldRate == 51);
+  CHECK(netcode::Whole(netcode::Compact(next)).worldRate == 51);
 }
 
 TEST_CASE("relevance: poses and states by the distance to the nearest V") {

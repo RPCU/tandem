@@ -68,7 +68,8 @@ TEST_CASE("every message survives encoding") {
                           .timeUs = 5'000'000,
                           .position = {1.f, 2.f, 3.f},
                           .orientation = {0.f, 0.f, 0.38f, 0.92f},
-                          .velocity = {10.f, 0.f, 0.f}});
+                          .velocity = {10.f, 0.f, 0.f},
+                          .worldRate = 8});
   RoundTrips(
       NpcSpawn{.npc = 7, .record = 0x2a1b, .appearance = 0x33, .position = {1, 2, 3}, .yaw = 0.5f});
   RoundTrips(
@@ -232,16 +233,18 @@ TEST_CASE("every message survives encoding") {
                            .timeUs = 1'800'000'000'000'000,
                            .position = {1, 2, 3},
                            .orientation = {1, 2, 3, 4, 5},
-                           .velocity = {2000, 0, -5}});
+                           .velocity = {2000, 0, -5},
+                           .worldRate = 255});
   RoundTrips(VehicleMotion{.player = 2,
                            .seq = 9,
                            .timeUs = 1'800'000'000'000'000,
+                           .worldRate = 8,
                            .before = {.timeBack = 333,
                                       .offset = {-600, 0, 2},
                                       .orientation = {5, 4, 3, 2, 1},
                                       .velocity = {1990, 0, -5}}});
-  CHECK(Encode(VehicleMotion{}).size() == 39);
-  CHECK(Encode(VehicleMotion{.before = {.timeBack = 1}}).size() == 39 + 17);
+  CHECK(Encode(VehicleMotion{}).size() == 40);
+  CHECK(Encode(VehicleMotion{.before = {.timeBack = 1}}).size() == 40 + 17);
   CHECK(ChannelOf(PlayerMotion{}) == Channel::State);
   CHECK(ChannelOf(VehicleMotion{}) == Channel::State);
   RoundTrips(NpcMotion{.seq = 5,

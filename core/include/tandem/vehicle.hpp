@@ -33,6 +33,7 @@ struct VehicleView {
   proto::Quat orientation;
   proto::Vec3 velocity;
   bool extrapolated{};
+  float worldRate{}; // how fast its driver's world ran then (0: not known)
 };
 
 // May a partner take the wheel of `owner`'s car? Its owner's word
@@ -222,6 +223,9 @@ public:
   std::optional<proto::Vec3> SaidVelocity() const {
     return m_samples.empty() ? std::nullopt : std::optional(m_samples.back().velocity);
   }
+  // How fast its game's world ran at a moment (proto::UnpackRate): between two
+  // states the faster of theirs; 0 when neither knows.
+  float WorldRateAt(std::uint64_t renderUs) const;
   // (tests) Drawn as before 0.4.1: the orientation slerped between the two
   // states, on at full speed 500 ms past the newest, a correction faded
   // exponentially (Fade): a drive measured both ways
