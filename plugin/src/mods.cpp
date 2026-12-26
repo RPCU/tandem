@@ -14,6 +14,7 @@
 
 #include <format>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace tandem::plugin {
@@ -48,7 +49,19 @@ bool ModRecords::Known(mods::Kind kind, std::uint64_t record) {
     return true;
   default: {
     auto *tweaks = RED4ext::TweakDB::Get();
-    return !tweaks || tweaks->GetRecord(RED4ext::TweakDBID(record));
+    if (!tweaks)
+      return true;
+    const auto found = tweaks->GetRecord(RED4ext::TweakDBID(record));
+    if (!found)
+      return false;
+    auto *type = found->GetType();
+    auto *rtti = RED4ext::CRTTISystem::Get();
+    if (!type || !rtti)
+      return true;
+    return mods::KindFits(kind, [&](std::string_view name) {
+      const auto *cls = rtti->GetClass(RED4ext::CName(name.data()));
+      return !cls || type->IsA(cls); // (a class this game version lacks says nothing)
+    });
   }
   }
 }

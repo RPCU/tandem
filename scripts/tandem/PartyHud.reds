@@ -905,8 +905,9 @@ public class TandemPartyHud {
 
   // What a partner who is up and about does, that a body out of sight does
   // not say: its scanner slows time (proto::kTimeScanning, 8; everyone near
-  // is slowed with it, and is told whose it was once a session only), or it
-  // is in combat (proto::kPresenceCombat, 4: someone hostile has seen it).
+  // is slowed with it, and is told whose it was once a session only), it is
+  // in combat (proto::kPresenceCombat, 4: someone hostile has seen it), or an
+  // enemy is noticing it (proto::kPresenceNoticed, 16).
   public static func DoingText(status: Int32, flags: Int32, abilities: Int32, opt english: Bool) -> String {
     if status != 0 {
       return "";
@@ -914,7 +915,10 @@ public class TandemPartyHud {
     if (abilities & 8) != 0 {
       return TandemText.T(english, "Party-Scanning");
     }
-    return (flags & 4) != 0 ? TandemText.T(english, "Party-Combat") : "";
+    if (flags & 4) != 0 {
+      return TandemText.T(english, "Party-Combat");
+    }
+    return (flags & 16) != 0 ? TandemText.T(english, "Party-Noticed") : "";
   }
 
   // On a change (scenarios read it).

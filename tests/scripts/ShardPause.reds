@@ -229,4 +229,24 @@ public class TandemVmTestShardPause {
     TandemPause.Frame(GetGameInstance());
     TandemVmEqualInt(system.vmLeft, 1, "once");
   }
+
+  // Our Save, a guest's, while a partner is paused: made then, not when they
+  // come back.
+  public static func TestOurSaveWhileAPartnerIsPaused() -> Void {
+    let handler = TandemVmTestShardPause.Begin(1);
+    let system = TandemVmGet("system:TandemSystem") as VmPauseSystem;
+    system.m_you = 2u;
+    system.m_pause = system.vmPause;
+    system.m_saves = new TandemSaves();
+    system.m_saves.VmTestStart(system);
+    TandemVmSetInt("partnerPaused", 5);
+    TandemVmSetInt("pausedChanges", 1);
+    TandemVmTestShardPause.Frame(handler);
+    TandemVmTestShardPause.Frame(handler);
+    TandemPause.Frame(GetGameInstance());
+    TandemVmAssert(!StrContains(TandemVmGetStr("logAll"), "save: asked as a guest"), "none asked: nothing");
+    TandemVmSetInt("saveAsked", 1);
+    TandemPause.Frame(GetGameInstance());
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "save: asked as a guest"), "taken under their pause");
+  }
 }

@@ -155,6 +155,14 @@ inline constexpr std::size_t kKindCount = 9;
 // "weapon", "clothing"... (the log, Text.reds keys "Mods-Kind-<name>").
 std::string_view KindName(Kind kind);
 
+// The game's classes a TweakDB record of that kind may have, any one of them or
+// a class of theirs; none: not a TweakDB record. A record of another kind (a
+// character named as a car) is as one this game lacks: never handed to an
+// engine that spawns, wears or applies it as what it is not.
+std::span<const std::string_view> ClassesOf(Kind kind);
+// `isA`: whether the record is of the class.
+bool KindFits(Kind kind, const std::function<bool(std::string_view)> &isA);
+
 enum class Outcome : std::uint8_t {
   Same,    // this game has it
   Similar, // a vanilla record of the same type (the hint)
