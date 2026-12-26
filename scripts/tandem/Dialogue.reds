@@ -512,6 +512,16 @@ public class TandemDialogue {
     return this.m_holds;
   }
 
+  // (test) That hub, as the choice widget draws it now, every option with it
+  // (`test query choices`): false when it does not.
+  public func DrawnHub(out hub: ListChoiceHubData) -> Bool {
+    if !this.m_holds || !IsDefined(this.m_widget) || !this.m_widget.TandemHeldDrawn(this.m_held.id, -1) {
+      return false;
+    }
+    hub = this.m_held;
+    return true;
+  }
+
   // On the tick: again when the widget is a new one (the HUD built again),
   // lost our hub, lacks an option of it (the game spawns one per update) or
   // has another cursor than ours.

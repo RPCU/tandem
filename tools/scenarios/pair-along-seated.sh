@@ -113,7 +113,7 @@ pmark
 read -r fx fy fz _ <<<"$far"
 cmd regroup jump "$fx" "$fy" "$fz"
 expect 'travel: our V was taken [0-9]+ m with no travel of ours' 10
-expect 'travel: offered everyone to join us \(offer [0-9]+, reason 3\)' 10
+expect 'travel: (offered everyone to join us|our V taken far, behind its loading screen: offered to everyone) \(offer [0-9]+, reason 3\)' 10
 expect_partner 'travel: the host was taken from beside us: going along' 10
 expect_partner 'coop notice: .*\[Travel-GetUp\]' 10
 expect_partner 'travel: the join of .+ waits for our V to get up \(in a workspot\)' 5

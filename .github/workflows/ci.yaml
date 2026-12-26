@@ -600,6 +600,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           tests/tools_try.sh
+          tests/tools_sweep_class.sh
           tests/tools_without_tandem.sh
 
       # task scenarios:check

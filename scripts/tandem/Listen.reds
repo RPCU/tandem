@@ -715,7 +715,10 @@ public class TandemListen {
   // (test) test query choices: the game's choice board as it is now
   // (UIInteractions.DialogChoiceHubs; TestQuery.reds): its options, its
   // hubs, how many options stand there a second time, and each hub's id
-  // and count, * on the active one.
+  // and count, * on the active one. A hub of ours is on the choice widget
+  // alone (Dialogue.reds HoldsHub: the game takes a hub it did not make off
+  // the board a frame later, pair-listen-host 2026-12-25): counted where the
+  // widget draws it, "held" beside it.
   public static func Choices(game: GameInstance) -> Void {
     let defs = GetAllBlackboardDefs().UIInteractions;
     let board = GameInstance.GetBlackboardSystem(game).Get(defs);
@@ -725,7 +728,15 @@ public class TandemListen {
     let repeated = 0;
     let seen: array<String>;
     let value = "";
-    for hub in hubs.choiceHubs {
+    let shown = hubs.choiceHubs;
+    let story = TandemStorySystem.Get(game);
+    let dialogue = IsDefined(story) ? story.Dialogue() : null;
+    let ours: ListChoiceHubData;
+    let offBoard = IsDefined(dialogue) && dialogue.DrawnHub(ours) && !TandemListen.OnBoard(shown, ours.id);
+    if offBoard {
+      ArrayPush(shown, ours);
+    }
+    for hub in shown {
       let count = ArraySize(hub.choices);
       options += count;
       for choice in hub.choices {
@@ -735,10 +746,19 @@ public class TandemListen {
           ArrayPush(seen, choice.localizedName);
         }
       }
-      value += s"\(StrLen(value) > 0 ? " | " : "")\(hub.id) \(count)\(hub.id == active ? "*" : "")";
+      value += s"\(StrLen(value) > 0 ? " | " : "")\(hub.id) \(count)\(hub.id == active ? "*" : "")\(offBoard && hub.id == ours.id ? " held" : "")";
     }
-    let total = ArraySize(hubs.choiceHubs);
+    let total = ArraySize(shown);
     TandemNative.Log(s"test query: choices = \(options) option(s) in \(total) hub(s), \(repeated) repeated\(StrLen(value) > 0 ? s": \(value)" : "")");
+  }
+
+  private static func OnBoard(hubs: array<ListChoiceHubData>, id: Int32) -> Bool {
+    for hub in hubs {
+      if hub.id == id {
+        return true;
+      }
+    }
+    return false;
   }
 
   // (test) test query subtitles: the game's subtitle board as it is now

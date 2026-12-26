@@ -86,6 +86,14 @@ public class VmListenStory extends TandemStorySystem {
 
 // The subtitles the listener shows and hides.
 public class VmListenDialogue extends TandemDialogue {
+  // Our hub as the choice widget draws it (none: no option in it).
+  public let vmDrawn: ListChoiceHubData;
+
+  public func DrawnHub(out hub: ListChoiceHubData) -> Bool {
+    hub = this.vmDrawn;
+    return ArraySize(this.vmDrawn.choices) > 0;
+  }
+
   public let vmShown: array<String>;
   public let vmHidden: array<Uint64>;
 
@@ -226,5 +234,35 @@ public class TandemVmTestListen {
 
     listen.OnEvent(TandemVmTestListen.Event(72, 0, 0ul, 0.0, ""));
     TandemVmSetInt("voice tone", 0);
+  }
+
+  // The host's hub, off the board and drawn by the choice widget
+  // (pair-listen-host, 2026-12-25: "0 option(s)" with five on the screen):
+  // counted once, on the board too or not.
+  public static func TestChoicesCountsOurHeldHub() -> Void {
+    VmScene.Reset();
+    let story = new VmListenStory();
+    story.vmDialogue = new VmListenDialogue();
+    TandemVmSet("system:TandemStorySystem", story);
+    let game = GetGameInstance();
+    let hubs: DialogChoiceHubs;
+    let defs = GetAllBlackboardDefs().UIInteractions;
+    GameInstance.GetBlackboardSystem(game).Get(defs).SetVariant(defs.DialogChoiceHubs, ToVariant(hubs), true);
+    TandemListen.Choices(game);
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "choices = 0 option(s) in 0 hub(s), 0 repeated"), "none");
+    let first: ListChoiceData;
+    first.localizedName = "How's biz?";
+    let second: ListChoiceData;
+    second.localizedName = "Later.";
+    story.vmDialogue.vmDrawn.id = 7700020;
+    ArrayPush(story.vmDialogue.vmDrawn.choices, first);
+    ArrayPush(story.vmDialogue.vmDrawn.choices, second);
+    TandemListen.Choices(game);
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "choices = 2 option(s) in 1 hub(s), 0 repeated: 7700020 2"), "ours, drawn");
+    ArrayPush(hubs.choiceHubs, story.vmDialogue.vmDrawn);
+    GameInstance.GetBlackboardSystem(game).Get(defs).SetVariant(defs.DialogChoiceHubs, ToVariant(hubs), true);
+    TandemVmSetStr("log", "");
+    TandemListen.Choices(game);
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "choices = 2 option(s) in 1 hub(s), 0 repeated: 7700020 2"), "once, on the board too");
   }
 }

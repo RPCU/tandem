@@ -363,6 +363,8 @@ public class TandemNpcs {
   private let m_lendable: array<EntityID>;
   private let m_lentIds: array<EntityID>;
   private let m_lentProxies: array<Uint32>;
+  // Of the lendable, our own vendors: lent for a talk under way only.
+  private let m_talkVendors: array<EntityID>;
   private let m_lendAt: Float;
   // Who stands in for our own copies of the placed (StandIns.reds).
   private let m_stands: ref<TandemStandIns>;
@@ -1072,6 +1074,7 @@ public class TandemNpcs {
     ArrayClear(this.m_lendable);
     ArrayClear(this.m_lentIds);
     ArrayClear(this.m_lentProxies);
+    ArrayClear(this.m_talkVendors);
     if this.m_kept {
       this.m_kept = false;
       TandemDegraded.Over("own crowd kept");
@@ -1508,7 +1511,8 @@ public class TandemNpcs {
     }
     // A side character a scene holds (its talk choice is on this body): our
     // V may talk to it later (LendNear), so it is faded, never hidden for good.
-    let lendable = this.NoteLendable(npc);
+    // A vendor in the middle of its talk with our V too (NoteTalkVendor).
+    let lendable = this.NoteLendable(npc) || this.NoteTalkVendor(npc);
     // One our V's own conversation holds near it now is lent at once, never
     // held back first: pacified and faded for the moment before LendNear
     // lent her, Misty's talk choice, up on our board as the scene began,
@@ -1799,6 +1803,9 @@ public class TandemNpcs {
       let inScene = IsDefined(scenes) && scenes.IsEntityInScene(id);
       let lent = ArrayFindFirst(this.m_lentIds, id);
       let verdict = TandemNpcRules.Lend(lent >= 0, inScene, metres, held, this.OwnerTalks(lent >= 0 ? this.m_lentProxies[lent] : this.StandInNpc(body)));
+      if ArrayContains(this.m_talkVendors, id) {
+        verdict = this.TalkVendorVerdict(verdict, lent, held);
+      }
       if verdict == 1 {
         this.LendOut(body, true);
       } else if verdict == 2 {
@@ -1838,6 +1845,34 @@ public class TandemNpcs {
       ArrayPush(this.m_lendable, id);
     }
     return lendable;
+  }
+
+  // Our own vendor, held back while our V is in a talk with it (we join
+  // beside Viktor, or its owner walks in on our talk): lent as a side
+  // character is, for that talk alone. Its choices, its shop's with them, are
+  // on this body: held back at once, none came up, our V stayed in the scene
+  // and no trade prompt shows beside a scene (Vendors.reds Prompt), so its
+  // shop was out of reach until our V walked off (vendor-guest, 2026-12-25).
+  private func NoteTalkVendor(npc: ref<ScriptedPuppet>) -> Bool {
+    let id = npc.GetEntityID();
+    let held = PlayerPuppet.GetSceneTier(GetPlayer(this.m_game)) >= 2;
+    let vendorIds = TandemVendors.IdsOf(npc);
+    if npc.IsCrowd() || ArraySize(vendorIds) == 0 || !held || !this.LendsNow(npc) {
+      return false;
+    }
+    ArrayPush(this.m_lendable, id);
+    ArrayPush(this.m_talkVendors, id);
+    return true;
+  }
+
+  // (LendNear) such a vendor: lent only while a scene holds our V, back as it
+  // ends or once its owner's is dead; its proxy trades with our V from then.
+  private func TalkVendorVerdict(verdict: Int32, lent: Int32, held: Bool) -> Int32 {
+    if lent < 0 {
+      return held ? verdict : 0;
+    }
+    let proxy = this.FindProxy(this.m_lentProxies[lent]);
+    return !held || (IsDefined(proxy) && proxy.dead) ? 2 : verdict;
   }
 
   // One our scene holds near our V: lent (LendNear), or lent at once

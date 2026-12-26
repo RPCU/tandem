@@ -20,7 +20,7 @@ reject 'travel: our V was taken'
 # no ground: 300 m up on purpose, clear of the streets
 cmd regroup jump -915 1879.5 336.3
 expect 'travel: our V was taken [0-9]+ m with no travel of ours' 10
-expect 'travel: offered everyone to join us \(offer [0-9]+, reason 3\)' 10
+expect 'travel: (offered everyone to join us|our V taken far, behind its loading screen: offered to everyone) \(offer [0-9]+, reason 3\)' 10
 expect_peer 'player 1 offers to join them \(offer [0-9]+, reason 3' 10
 expect_peer 'offer [0-9]+ of player 1: declined' 5
 settled=$(settled_lines)
