@@ -919,6 +919,51 @@ TEST_CASE("a guest's numbers that are none reach neither the host's game nor ano
   CHECK(host->Players().size() == 3); // it stays: a game's own fault is no reason to end it
 }
 
+TEST_CASE("a guest that announces without end fills nothing past a resync's set") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  // A raw connection, to send what no game of ours would.
+  auto raw = net::Session::Connect("127.0.0.1", port, error);
+  REQUIRE_MESSAGE(raw, error);
+  proto::PlayerId you = proto::kNoPlayer;
+  net::PeerId peer{};
+  const auto run = [&](auto done) {
+    const auto deadline = std::chrono::steady_clock::now() + test::Patience(5s);
+    while (!done() && std::chrono::steady_clock::now() < deadline) {
+      for (const auto &event : raw->Poll(1ms)) {
+        if (event.kind == net::Event::Kind::Connected)
+          raw->Send(event.peer, proto::Hello{.name = "raw"});
+        if (event.kind != net::Event::Kind::Received)
+          continue;
+        if (const auto *welcome = std::get_if<proto::Welcome>(&*event.message)) {
+          you = welcome->you;
+          peer = event.peer;
+        }
+      }
+      host->Update(1ms);
+    }
+    return done();
+  };
+  REQUIRE(run([&] { return you != proto::kNoPlayer; }));
+  const auto npc = [&](std::uint32_t counter) { return regions::MakeNpcId(you, counter); };
+  // 30 of each past the most.
+  constexpr std::uint32_t kNpcs = proto::kMaxNpcSet + 30, kCars = proto::kMaxTrafficSet + 30;
+  for (std::uint32_t i = 1; i <= kNpcs; ++i)
+    raw->Send(peer, proto::NpcSpawn{.npc = npc(i), .record = 9});
+  for (std::uint32_t i = 1; i <= kCars; ++i)
+    raw->Send(peer, proto::TrafficSpawn{.id = proto::MakeTrafficId(you, i), .record = 8});
+  REQUIRE(run([&] { return host->SharedTraffic().size() >= proto::kMaxTrafficSet; }));
+  // One goes: there is room again.
+  raw->Send(peer, proto::NpcGone{.npc = npc(1)});
+  raw->Send(peer, proto::NpcSpawn{.npc = npc(kNpcs + 1), .record = 9});
+  CHECK(run([&] { return host->SharedNpcs().contains(npc(kNpcs + 1)); }));
+  CHECK(host->SharedNpcs().size() == proto::kMaxNpcSet);
+  CHECK(host->SharedTraffic().size() == proto::kMaxTrafficSet);
+  CHECK(host->Players().size() == 2); // it stays, its other words heard
+}
+
 TEST_CASE("one of our NPCs at no place does not move the others") {
   const auto port = NextPort();
   std::string error;

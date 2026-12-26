@@ -143,6 +143,12 @@ its old run gave and its heirs still ran (the host took neither spawn); a
 seed from the host's clock in milliseconds (before protocol 50) wrapped
 onto those ids in a session past 2^24 ms (4.7 h).
 
+The host's record takes at most what a resync's set carries of one
+announcer (`regions::NpcsFull`, `TrafficFull`: 1024 NPCs, its bodies apart,
+and 512 vehicles; a game shares 125 and 96): past it a new one is left out,
+so that a changed game fills no memory. Test: "a guest that announces without
+end…" (`tests/endpoint_test.cpp`).
+
 **The owner** is the announcer (`regions::Announcer(id)`) until the host
 says otherwise with `NpcOwner{npc, owner}`. Every endpoint keeps the map;
 `Endpoint::NpcOwner(npc)` answers for scripts and routing. A request about
