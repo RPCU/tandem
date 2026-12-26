@@ -227,7 +227,7 @@ open to anyone: there is nothing to set up. Good to know:
 - It is a free service with no guarantee. A host without a host token can
   have only a few sessions open at once from one address, and each guest's
   traffic is capped (above what tandem needs).
-- The game's traffic is **not encrypted** (not planned for 0.4.0: no
+- The game's traffic is **not encrypted** (not planned: no
   account, password or payment crosses it): whoever runs a relay can read
   it (positions, names, the story's state), and sees the players' IP
   addresses. Play through a relay run by people you trust.

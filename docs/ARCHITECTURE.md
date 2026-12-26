@@ -293,7 +293,8 @@ in game, `[broken-on-2.5]` must not be used.
 ## Roadmap
 
 Each milestone ends with something visible in game. Milestones 0 to 8
-shipped in 0.2.0; each feature's last in-game result is its row in
+shipped in 0.2.0, 9 is that release, 10 and 11 shipped in 0.3.0; 0.5.0
+(protocol 57, patch 2.51) is prepared, not published (`release.md`); each feature's last in-game result is its row in
 [`architecture/coverage.md`](architecture/coverage.md), what is left in
 each subsystem its topic file's open problems.
 

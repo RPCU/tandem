@@ -7,10 +7,12 @@ tandem is a RED4ext plugin (C++, a Windows DLL cross-compiled on Linux)
 with redscript and TweakXL records, a mock second player and tests that
 run on Linux, and a small Go UDP relay for players behind NAT.
 
-**Status: release 0.4.0 is out**, for patch 2.51
+**Status: release 0.5.0 is out**, for patch 2.51
+([download](https://github.com/RPCU/tandem/releases/tag/0.5.0), [its notes](docs/release-notes/0.5.0.md): the ride
+in a partner's car repaired; every player updates from 0.4.0); before it, 0.4.0
 ([download](https://github.com/RPCU/tandem/releases/tag/0.4.0), [its notes](docs/release-notes/0.4.0.md): the story to the
 credits, a V's gains kept however a session ends, public sessions; every
-player updates from 0.3.x); before it, [0.3.0](https://github.com/RPCU/tandem/releases/tag/0.3.0) ([its notes](docs/release-notes/0.3.0.md): one zip
+player updates from 0.3.x), and [0.3.0](https://github.com/RPCU/tandem/releases/tag/0.3.0) ([its notes](docs/release-notes/0.3.0.md): one zip
 installs tandem and the mods it needs); for patch 2.50, [0.2.1](https://github.com/RPCU/tandem/releases/tag/0.2.1) ([its notes](docs/release-notes/0.2.1.md);
 the first, [0.2.0](https://github.com/RPCU/tandem/releases/tag/0.2.0): [its notes](docs/release-notes/0.2.0.md)). Two to four players share the
 host's story, one set of enemies and bosses, the street's traffic, the
@@ -19,7 +21,11 @@ one machine and against the mock player. See the
 [roadmap](docs/ARCHITECTURE.md#roadmap) for what each milestone has
 verified.
 
-tandem is not made, endorsed or supported by CD PROJEKT RED.
+This is an unofficial fan work and is not approved/endorsed by CD PROJEKT
+RED.
+
+tandem is free, all of it. If you enjoy it, you can support it on
+[Ko-fi](https://ko-fi.com/banhcanh2006).
 
 ## Build (Linux)
 
