@@ -431,3 +431,43 @@ public class TandemVmTestImmuneBoss {
     TandemVmEqualInt(ArraySize(TandemVmQueued(ours)) - before, shown, what);
   }
 }
+
+public class VmActingEffect extends StatusEffect_Record {
+  public let vmId: TweakDBID;
+  public let vmActs: ref<StatusEffectAIData_Record>;
+
+  public func GetID() -> TweakDBID {
+    return this.vmId;
+  }
+
+  public func AIData() -> wref<StatusEffectAIData_Record> {
+    return this.vmActs;
+  }
+}
+
+// What of our effects on a proxy its owner is told (TandemCombat
+// .ForwardsEffect).
+public class TandemVmTestEffectsAgain {
+  private static func Told(body: ref<NPCPuppet>, effect: TweakDBID, acts: Bool, fresh: Bool, now: Float) -> Bool {
+    TandemVmSetTime(now);
+    let record = new VmActingEffect();
+    record.vmId = effect;
+    record.vmActs = acts ? new StatusEffectAIData_Record() : null;
+    let evt = new ApplyStatusEffectEvent();
+    evt.staticData = record;
+    evt.isNewApplication = fresh;
+    return TandemCombat.ForwardsEffect(body, evt);
+  }
+
+  public static func TestSecondStun() -> Void {
+    VmScene.Reset();
+    let body = VmScene.Npc(9701ul, t"Character.Test", new Vector4(2.0, 0.0, 0.0, 1.0));
+    let stun = t"BaseStatusEffect.VmStun";
+    TandemVmAssert(TandemVmTestEffectsAgain.Told(body, stun, true, true, 10.0), "the first");
+    TandemVmAssert(!TandemVmTestEffectsAgain.Told(body, stun, true, false, 10.2), "a burst's next bullet");
+    TandemVmAssert(TandemVmTestEffectsAgain.Told(body, stun, true, false, 13.0), "a second grenade: its time starts again");
+    TandemVmAssert(!TandemVmTestEffectsAgain.Told(body, stun, true, false, 13.4), "and its burst");
+    TandemVmAssert(!TandemVmTestEffectsAgain.Told(body, t"BaseStatusEffect.VmMark", false, false, 20.0), "a mark that changes nothing it does");
+    TandemVmAssert(TandemVmTestEffectsAgain.Told(body, stun, true, true, 20.1), "a new one");
+  }
+}
