@@ -37,6 +37,11 @@ public abstract class TandemOutfit {
     return shown;
   }
 
+  // Our game's own nudity setting: 1 shown, 2 hidden.
+  public static func Nudity(game: GameInstance) -> Int32 {
+    return GameInstance.GetCharacterCustomizationSystem(game).IsNudityAllowed() ? 1 : 2;
+  }
+
   // What a puppet wears in our game: the clothes its player's game shows,
   // and, when our own game is censored (no nudity), the basic underwear
   // wherever they leave the body bare, as our game does for our own V
@@ -44,7 +49,7 @@ public abstract class TandemOutfit {
   // more than theirs shows; less only where ours would never show it (a
   // shower in theirs, uncensored, without underwear).
   public static func Modest(game: GameInstance, records: array<TweakDBID>) -> array<TweakDBID> {
-    if GameInstance.GetCharacterCustomizationSystem(game).IsNudityAllowed() {
+    if TandemOutfit.Nudity(game) == 1 {
       return records;
     }
     let top = false;
