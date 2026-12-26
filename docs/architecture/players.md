@@ -306,11 +306,15 @@ body's own list of components, named as its own are. The puppet's own arms
 there, twice 0.25 s apart, looked at again each second, and on again as soon
 as those are not seen or the hand holds something else (`TandemArms.Drive`,
 `puppets::ArmsStep`); no hands of the item's in 5 s: its own stay (fallback
-`arms look`, which names the item's parts on the body, or none). Open: on a
-man's game a woman's drawn monowire and launcher showed no hand (mock player,
-`arms-host`, `combat-throw-launcher`, `fpp-pose-wheelchair`, 2026-12-25);
-`pair-arms` has two men. The item's entity has no mesh of its own, the engine
-adds them, so a real woman partner may show it too. The item is told it is out (`TandemArms.Unfold`), which is not
+`arms look`, which names the item's parts on the body, or none). The engine
+puts those meshes on from our own V's customization, and none on a body of the
+other sex (research `appearance.md` §13.517): for those `TandemArms.Other`
+asks for them (`TandemNative.DrawArms`, `puppets::DrawnArmsKeys`: the plain
+style in the partner's own skin and nails, read from its look) and takes them
+off as they are put away (`arms-woman`, run 2026-12-26: her hands there, her own then left on; since mended, to run again). Open: a partner of our
+V's own sex has its drawn arms in our V's skin and style, the engine's way; a
+mod's skin on the other sex has none (fallback). The item is told it is out
+(`TandemArms.Unfold`), which is not
 enough for the mantis blades: their own graph keeps them folded on a puppet
 (`pair-arms` 13:10), so the plugin puts their bones where the rig's
 reference pose has them, out, as that graph hands its pose over

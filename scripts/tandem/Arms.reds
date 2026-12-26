@@ -79,8 +79,8 @@ public abstract class TandemArms {
   // own are ("a0_..."): switched off with them, a partner with its blades
   // drawn had empty sleeves (pair-arms, 2026-12-24). The names of every arms
   // entity of 2.51's archives: research appearance.md §13.499.
-  // `wires`: a monowire is drawn whose file holds each hand twice, with its
-  // cable and without (HasWires): the ones without are its hands then.
+  // `wires`: a monowire is drawn whose hands are the ones without a cable
+  // (BareHands), named as a holstered one's.
   // script logic: names of the game's own files sorted, no rule of ours; a
   // script so that a round takes it without a new DLL.
   public static func Kind(name: String, wires: Bool) -> Int32 {
@@ -90,7 +90,7 @@ public abstract class TandemArms {
     if wires && StrBeginsWith(name, "a0_002_wa__monowire_whip_") && StrEndsWith(name, "_cableless") {
       return 2;
     }
-    let plain = StrBeginsWith(name, "a0_000_") || StrContains(name, "personal_link") || Equals(name, "right_arm") || Equals(name, "left_arm") || !StrBeginsWith(name, "a0_");
+    let plain = StrBeginsWith(name, "a0_000_") || StrBeginsWith(name, "a0_001_") || Equals(name, "right_arm") || Equals(name, "left_arm") || !StrBeginsWith(name, "a0_");
     if plain || StrContains(name, "holstered") || StrContains(name, "photo_mode") || StrContains(name, "photomode") || StrContains(name, "cableless") {
       return 1;
     }
@@ -119,21 +119,28 @@ public abstract class TandemArms {
     return component.IsEnabled() && (!IsDefined(mesh) || mesh.chunkMask != 0ul);
   }
 
-  // The drawn monowire of a woman's V, or of a styled one (Kind).
-  private static func HasWires(components: array<ref<IComponent>>) -> Bool {
+  // The drawn monowire of a woman's V, or of a styled one: its file has the
+  // hands without a cable alone (`…_whip_l_cableless`), as the holstered one
+  // has; a man's plain one has `a0_002_ma__monowire_whip_l`. Taken for her own,
+  // hers was "not there" though on her body (arms-woman, 2026-12-26).
+  private static func HasWires(body: ref<GameObject>, components: array<ref<IComponent>>) -> Bool {
+    return TandemArms.Number(TandemArms.Drawn(body)) == 3 && TandemArms.BareHands(components);
+  }
+
+  public static func BareHands(components: array<ref<IComponent>>) -> Bool {
     for component in components {
-      if Equals(component.GetName(), n"a0_002_wa__monowire_whip_l") {
-        return true;
+      if Equals(NameToString(component.GetName()), "a0_002_ma__monowire_whip_l") {
+        return false;
       }
     }
-    return false;
+    return true;
   }
 
   // How many hands of the item's the body shows.
   public static func ItemHands(body: ref<GameObject>) -> Int32 {
     let hands = 0;
     let components = body.GetComponents();
-    let wires = TandemArms.HasWires(components);
+    let wires = TandemArms.HasWires(body, components);
     for component in components {
       if TandemArms.Kind(NameToString(component.GetName()), wires) == 2 && TandemArms.Shows(component) {
         hands += 1;
@@ -148,7 +155,7 @@ public abstract class TandemArms {
   // game, 2026-12-25, and nothing said which.)
   public static func ItemParts(body: ref<GameObject>) -> String {
     let components = body.GetComponents();
-    let wires = TandemArms.HasWires(components);
+    let wires = TandemArms.HasWires(body, components);
     let parts = "";
     for component in components {
       let name = NameToString(component.GetName());
@@ -206,6 +213,7 @@ public abstract class TandemArms {
       return;
     }
     let drawn = TandemArms.Drawn(body);
+    TandemArms.Other(puppet, body as ScriptedPuppet, drawn);
     TandemArms.See(system, puppet, body, drawn);
     let step = TandemPuppetRules.ArmsStep(puppet.armsSeen >= 2, puppet.armsHidden, puppet.armsCheckAt, system.Now());
     if step == 0 {
@@ -216,6 +224,48 @@ public abstract class TandemArms {
     TandemArms.Say(puppet, drawn, hide, parts);
     puppet.armsHidden = hide;
     puppet.armsCheckAt = system.Now() + (hide ? 1.0 : 0.25);
+  }
+
+  // A body of the other sex than our V's: the engine puts the drawn arms on a
+  // body from our own V's customization, and does nothing for the other sex
+  // (research appearance.md §13.517; a woman's monowire and launcher on a
+  // man's game, 2026-12-25). Theirs are asked for as they are drawn, and
+  // taken off as they are put away.
+  private static func Other(puppet: ref<TandemPuppet>, body: ref<ScriptedPuppet>, drawn: TweakDBID) -> Void {
+    let wanted = TandemArms.Number(drawn);
+    let player = GetPlayer(body.GetGame());
+    if wanted == puppet.armsPut || !puppet.bodyOn || !IsDefined(player) || Equals(body.GetResolvedGenderName(), player.GetResolvedGenderName()) {
+      return;
+    }
+    let keys = TandemNative.DrawArms(body, puppet.player, wanted, Equals(body.GetResolvedGenderName(), n"Male"));
+    if keys == -2 {
+      return;
+    }
+    puppet.armsPut = wanted;
+    TandemNative.Log(s"arms: player \(puppet.player)'s \(TDBID.IsValid(drawn) ? TandemNames.Of(drawn) : "drawn arms") \(wanted == 0 ? "off its body" : "on its body") (the other sex than our V's): \(keys) keys");
+  }
+
+  // Which of the game's four arm cyberware (core's puppets::DrawnArms).
+  public static func Number(drawn: TweakDBID) -> Int32 {
+    if !TDBID.IsValid(drawn) {
+      return 0;
+    }
+    let item = TweakDBInterface.GetItemRecord(drawn);
+    if !IsDefined(item) || !IsDefined(item.ItemType()) {
+      return 0;
+    }
+    switch item.ItemType().Type() {
+      case gamedataItemType.Cyb_MantisBlades:
+        return 1;
+      case gamedataItemType.Cyb_StrongArms:
+        return 2;
+      case gamedataItemType.Cyb_NanoWires:
+        return 3;
+      case gamedataItemType.Cyb_Launcher:
+        return 4;
+      default:
+        return 0;
+    }
   }
 
   private static func Say(puppet: ref<TandemPuppet>, drawn: TweakDBID, hide: Bool, parts: String) -> Void {
@@ -345,7 +395,7 @@ public abstract class TandemArms {
         let shown = [0, 0, 0, 0];
         let names = "";
         let components = body.GetComponents();
-        let wires = TandemArms.HasWires(components);
+        let wires = TandemArms.HasWires(body, components);
         for component in components {
           let name = NameToString(component.GetName());
           let kind = TandemArms.Kind(name, wires);
@@ -373,7 +423,7 @@ public abstract class TandemArms {
     let names = "";
     let count = 0;
     let components = body.GetComponents();
-    let wires = TandemArms.HasWires(components);
+    let wires = TandemArms.HasWires(body, components);
     for component in components {
       let name = component.GetName();
       if component.IsEnabled() && TandemArms.Kind(NameToString(name), wires) == 1 {

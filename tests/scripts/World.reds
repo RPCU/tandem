@@ -448,8 +448,10 @@ public class VmNpc extends NPCPuppet {
     return false;
   }
 
+  public let vmWoman: Bool;
+
   public func GetResolvedGenderName() -> CName {
-    return n"Male";
+    return this.vmWoman ? n"Female" : n"Male";
   }
 
   // Its puppet state: a board of the scene's (HighLevel 0 until set).
@@ -471,6 +473,10 @@ public class VmPlayer extends PlayerPuppet {
   public let vmAttitude: ref<VmAttitude>;
   public let vmInvisible: Bool;
   public let vmSenseType: gamedataSenseObjectType;
+
+  public func GetResolvedGenderName() -> CName {
+    return n"Male";
+  }
 
   public func IsInvisible() -> Bool {
     return this.vmInvisible;
