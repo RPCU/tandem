@@ -246,6 +246,38 @@ TEST_CASE("a record this game has is itself; one it lacks, a vanilla one like it
   CHECK(mods::NameOf(kHandgun) == "Items.Preset_Lexington_Default");
 }
 
+TEST_CASE("a record of another kind is as one this game lacks") {
+  using mods::Kind;
+  // A character named as a car, an item as an NPC, an effect as a weapon.
+  const auto of = [](std::string_view cls) {
+    return [cls](std::string_view asked) { return asked == cls; };
+  };
+  CHECK(mods::KindFits(Kind::Vehicle, of("gamedataVehicle_Record")));
+  CHECK_FALSE(mods::KindFits(Kind::Vehicle, of("gamedataCharacter_Record")));
+  CHECK(mods::KindFits(Kind::Npc, of("gamedataCharacter_Record")));
+  CHECK_FALSE(mods::KindFits(Kind::Npc, of("gamedataVehicle_Record")));
+  CHECK(mods::KindFits(Kind::Weapon, of("gamedataItem_Record")));
+  CHECK_FALSE(mods::KindFits(Kind::Clothing, of("gamedataStatusEffect_Record")));
+  CHECK_FALSE(mods::KindFits(Kind::Effect, of("gamedataItem_Record")));
+  // What a quest gives: an item, eddies and the like, a car.
+  CHECK(mods::KindFits(Kind::Item, of("gamedataRewardBase_Record")));
+  CHECK(mods::KindFits(Kind::Item, of("gamedataVehicle_Record")));
+  CHECK_FALSE(mods::KindFits(Kind::Item, of("gamedataCharacter_Record")));
+  // No TweakDB record: not judged by a class.
+  CHECK(mods::KindFits(Kind::LookPiece, of("")));
+  CHECK(mods::KindFits(Kind::Radio, of("")));
+
+  // So a car that is a character here is shown as a vanilla car.
+  const auto known = [&](Kind kind, std::uint64_t record) {
+    return mods::KindFits(
+        kind, of(record == 0x77 ? "gamedataCharacter_Record" : "gamedataVehicle_Record"));
+  };
+  const auto shown = mods::Resolve(Kind::Vehicle, 0x77, {}, known);
+  CHECK(shown.outcome == mods::Outcome::Default);
+  CHECK(shown.record != 0x77);
+  CHECK(mods::Resolve(Kind::Npc, 0x77, {}, known).record == 0x77);
+}
+
 TEST_CASE("every replacement is told: grouped per player and kind, never silent") {
   const std::set<std::uint64_t> here = {kHandgun, kKatana};
   mods::Resolver resolver([&](mods::Kind, std::uint64_t record) { return here.contains(record); });

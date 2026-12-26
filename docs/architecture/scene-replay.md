@@ -489,6 +489,7 @@ him, no scene running) only the first point applies.
 | the camera body does not spawn | nothing is activated: the guest keeps its own eyes (logged once if the body has no camera component) | in game |
 | a fade-out with no fade-in heard | held at its colour 10 s after its end, then let go: a guest never stays dark | `scene_test` (replay) |
 | a prop's grip does not take (the root component is not what places the item, or it was undone more than 3 times, or read off 4 ticks running with ours in place) | logged (`did not take`, `another item in the hand` when the item is not the one set), `scene grip` registered; the item keeps its own grip | in game |
+| a prop's item is in the hand but not read there yet (put in that very tick: no place in the world) | nothing is set from it: read again on the next ticks (`GripWaits`), eight at most, then `scene grip`. Until 2026-12-26 its own grip was set as the host's and kept for the whole hold (soak-guest: 13 cm off for 2.5 s) | script test `SceneGrip` |
 | scene replay off on one side | a guest with it off ignores the scene messages; a host with it off announces nothing. Both keep today's behaviour | by construction |
 
 Digests: only what lasts and changes rarely is hashed (which scene, which

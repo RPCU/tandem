@@ -23,7 +23,7 @@ namespace tandem::plugin::engine {
 // it, for the log.
 std::string InstallOwnLook(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 void RemoveOwnLook(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
-// At the first frame (access.hpp): the controllers' classes. Feature "own
+// At the first frame (access.hpp): the two classes read. Feature "own
 // look"; off: a partner of our V's sex wears ours under theirs, and its drawn
 // arms are ours.
 void CheckOwnLook();

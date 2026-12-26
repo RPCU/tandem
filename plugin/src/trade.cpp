@@ -15,8 +15,10 @@ TradeLink &TradeLink::Get() {
 
 void TradeLink::PushInbound(proto::Message message) {
   std::lock_guard _(m_lock);
-  // A commit is never dropped: it is the one message that must be applied.
-  if (m_inbound.size() < kMaxQueued || std::holds_alternative<proto::TradeCommit>(message))
+  // A commit goes past the others' cap: it is the one message that must be
+  // applied (and past its own, the host says it again each second).
+  const bool commit = std::holds_alternative<proto::TradeCommit>(message);
+  if (m_inbound.size() < (commit ? 2 * kMaxQueued : kMaxQueued))
     m_inbound.push_back(std::move(message));
 }
 

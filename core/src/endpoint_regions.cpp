@@ -1032,7 +1032,9 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
                 out.push_back(events::HostNpcSpawn{spawn});
               return true;
             }
-            if (regions::Announcer(spawn.npc) != player)
+            // (Its bodies count too: one killed as it is announced stays in that record.)
+            if (regions::Announcer(spawn.npc) != player || regions::NpcsFull(m_npcs, player) ||
+                regions::NpcsFull(m_corpseOwner, player))
               return true;
             m_corpseOwner.erase(spawn.npc);
             m_corpseWitnesses.erase(spawn.npc);

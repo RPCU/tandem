@@ -613,7 +613,9 @@ struct Pause {
 // The radio of the car a player drives, sent by the driver's game when it
 // changes and when a passenger gets in (Event channel; the host keeps the
 // latest of each player for late joiners). Everyone riding in that car hears
-// it: a passenger's game sets its copy of the car to this. On foot each V
+// it: a passenger's game sets its copy of the car to this. A passenger sends
+// one for what it picked on the radio wheel (no song): the driver's game sets
+// its car to it and says its own, which everyone aboard follows. On foot each V
 // hears only its own pocket radio, which is never sent.
 // `station` is the game's ERadioStationList index (0..13), -1 for none;
 // `track` the current song's CName hash (0: unknown). The game exposes no
@@ -2020,6 +2022,9 @@ inline constexpr std::uint8_t kPresenceCombat = 4; // in combat
 // Appended 2026-12-24, no version bump: a game without it says nothing of a
 // loading screen and reads nothing of this bit.
 inline constexpr std::uint8_t kPresenceLoading = 8;
+// An enemy is noticing it, by its own stealth meter, and has not found it yet
+// (presence::Noticed). Added to 57 before its release.
+inline constexpr std::uint8_t kPresenceNoticed = 16;
 struct Presence {
   PlayerId player{};
   std::uint32_t revision{};

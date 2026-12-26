@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# rsync -t FILES HOST:DIR/ : copied into the fake game machine's folder.
+args=()
+for a in "$@"; do case $a in -*) ;; *) args+=("$a") ;; esac done
+to=${args[-1]#*:}
+unset 'args[-1]'
+case $to in /*) ;; *) to=$FAKEGAME_ROOT/remote/$to ;; esac
+mkdir -p "$to" && cp -p "${args[@]}" "$to"

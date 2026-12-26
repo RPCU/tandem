@@ -1703,7 +1703,7 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = m.Fits();
         } else if constexpr (std::is_same_v<M, p::Presence>) {
           inRange = (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat |
-                                 p::kPresenceLoading)) == 0;
+                                 p::kPresenceLoading | p::kPresenceNoticed)) == 0;
         } else if constexpr (std::is_same_v<M, p::StatusVisuals>) {
           // The whole set, sorted, each record once, bounded (StatusSet).
           inRange = m.records.size() <= p::kMaxStatusVisuals &&

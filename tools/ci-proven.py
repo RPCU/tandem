@@ -34,7 +34,7 @@ UNREAD = {
     "go": r"(?!relay/|tools/pilot/)",
     # tests/tools_scenario.sh runs tools/ (it copies scripts, tweaks and dist
     # too, but only hashes them).
-    "harness": r"(?!tools/|tests/tools_)",
+    "harness": r"(?!tools/|tests/tools_|tests/harness/)",
     # deploy/kubernetes, rendered and validated; nothing else.
     "kubernetes": r"(?!deploy/)",
     # The Linux build and its tests read core, peer, tests, vendor, relay

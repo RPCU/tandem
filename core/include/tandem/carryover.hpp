@@ -95,7 +95,8 @@ struct Own {
 enum class Pay : std::uint8_t {
   Yes,
   AlreadyPaid, // this ledger has it: a resend, a rejoin, another host
-  DoneAlone,   // the guest finished that quest in its own story already
+  Helper,      // the guest finished that quest in its own story already: its
+               // XP and eddies for the help, never its items, once
 };
 
 class Ledger {
@@ -108,7 +109,7 @@ public:
   void NoteCompleted(std::uint32_t quest);
 
   // The host pays `reward` for `quest` (0: no quest known). Decides, and on
-  // Yes records it: asking twice pays once, whoever the host is.
+  // Yes and Helper records it: asking twice pays once, whoever the host is.
   Pay PayReward(std::uint32_t quest, std::uint64_t reward);
   // The guest's own story is about to pay `reward` for `quest`: false when
   // co-op already paid it.
@@ -164,12 +165,15 @@ public:
   void Unpack(std::span<const std::uint64_t> words);
   friend bool operator==(const Ledger &a, const Ledger &b) {
     return a.m_entries == b.m_entries && a.m_paid == b.m_paid && a.m_vehicles == b.m_vehicles &&
-           a.m_own == b.m_own && a.m_hostNames == b.m_hostNames;
+           a.m_own == b.m_own && a.m_hostNames == b.m_hostNames && a.m_helped == b.m_helped;
   }
 
 private:
   std::map<std::uint32_t, Entry> m_entries;
   std::set<std::pair<std::uint32_t, std::uint64_t>> m_paid; // quest (or own key), reward
+  // Paid as a helper's, apart from m_paid: a gig of our own done apart has
+  // its rewards there under the same quest.
+  std::set<std::pair<std::uint32_t, std::uint64_t>> m_helped;
   std::map<std::uint64_t, std::int32_t> m_sessionItems;
   std::map<std::uint64_t, Vehicle> m_vehicles;
   std::map<std::uint32_t, Own> m_own;

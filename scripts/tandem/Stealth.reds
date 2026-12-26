@@ -327,6 +327,7 @@ public class TandemStealth {
         let level = TandemNative.NpcAwareness(proxy.npc);
         if (TandemNative.NpcDetected(proxy.npc) & ours) != 0 {
           level = 1.0;
+          TandemAssists.Fights(body);
         }
         body.SetDetectionPercentage(level * 100.0);
         this.Indicator(proxy.npc, body, level > 0.0);
