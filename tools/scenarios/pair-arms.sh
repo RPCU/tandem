@@ -144,6 +144,12 @@ arm_look() {
   if [ "$arm" = launcher ]; then
     # Drawn only while its button is held: the pilot holds it 12 s, then
     # puts it away unfired (launcher.pilot).
+    # Turned 30 degrees off our V: a launcher drawn with a friendly under the
+    # crosshair goes to the game's own Safe state (left arm 1), which puts it
+    # away 2 s later, a companion in single player too (LeftHandCyberwareSafe,
+    # final.reds; put away after 2.2 s three times, 2026-12-26).
+    # LAUNCHER_AT_US=1: facing us, to see just that.
+    [ -n "${LAUNCHER_AT_US:-}" ] || pat "$(awk '{ print $1, $2, $3, $4 + 30 }' <<<"$front")"
     pause 3 # settle: our copy's new body standing before the launcher comes out; no line says when it is dressed
     pcmd test arms launcher ready
     look_says partner 'test arms: launcher filled \([0-9]+ round\(s\) before\), on the button Items.ProjectileLauncher, 0 choice hub\(s\), zone [0-9]+; in the inventory true .*restricted false' 5 || true
@@ -166,6 +172,8 @@ arm_look() {
   arms_show "^$record own 0 hands [1-9]" 4
   [ "$arm" != mantis ] || blades_out
   [ "$arm" != launcher ] || launcher_aimed
+  # Charging as its button is held (left arm 5), not Safe (1).
+  [ "$arm" != launcher ] || look_says partner "hands: our V holds $record .*, left arm 5;" 2 || true
   query in_hand arms
   # shellcheck disable=SC2154 # (set by query)
   [[ $in_hand != "$record "* ]] || drawn_arms=$((drawn_arms + 1))
