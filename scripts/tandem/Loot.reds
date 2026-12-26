@@ -159,7 +159,7 @@ public class TandemLoot extends ScriptableSystem {
   // Important items co-op gave our V, and those still on their way in.
   private let m_given: array<TweakDBID>;
   private let m_giving: array<TweakDBID>;
-  // The unique ones our V has had this game run, by their own ids: one of
+  // The unique ones our V has had in this world, by their own ids: one of
   // them coming in again is our V's, back (TakeAdded). Its pack is read once
   // a session.
   private let m_had: array<ItemID>;
