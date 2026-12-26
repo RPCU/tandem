@@ -124,12 +124,12 @@ public static func SeatSpot(game: GameInstance, child: ref<GameObject>, car: ref
 }
 
 @wrapMethod(TandemVehicles)
-public static func LeaveSeatSpot(game: GameInstance, child: ref<GameObject>, parentID: EntityID) -> Void {
+public static func LeaveSeatSpot(game: GameInstance, child: ref<GameObject>, parentID: EntityID) -> Bool {
   if TandemVmGetInt("riders") == 0 {
-    wrappedMethod(game, child, parentID);
-    return;
+    return wrappedMethod(game, child, parentID);
   }
   TandemVmSetInt("spots", TandemVmGetInt("spots") - 1);
+  return true;
 }
 
 // Each body's vehicle and seat.
