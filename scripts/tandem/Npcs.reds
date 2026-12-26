@@ -5830,8 +5830,22 @@ public class TandemNpcs {
     proxy.id = TandemEntities.Create(spec);
     proxy.ready = false;
     proxy.seenAt = 0.0;
-    // (seen: a seat it still waits for hides it again, WaitUnseen)
+    // (seen: a seat it still waits for hides it again, WaitUnseen; and its
+    // controller let go, which the wait or the seat held: one that left its car
+    // or fought next stood frozen)
+    if proxy.seatWaits || EntityID.IsDefined(proxy.seatedIn) {
+      TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), false);
+    }
     proxy.seatWaits = false;
+    // The old body had the seat: this one is to be seated from its coming, not
+    // once the seat is found lost (it stood by its car meanwhile).
+    if EntityID.IsDefined(proxy.seatedIn) {
+      proxy.seatedIn = EntityID.FromHash(0ul);
+      proxy.seatChanged = true;
+      proxy.seatRetryAt = 0.0;
+      proxy.seatSatAt = 0.0;
+      proxy.seatLostAt = 0.0;
+    }
     proxy.dead = false;
     proxy.deathOwed = false;
     proxy.down = down;
