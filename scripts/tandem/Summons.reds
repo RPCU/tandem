@@ -47,8 +47,10 @@ public class TandemSummoned {
   public let placeUntil: Float;
   // Where its owner's stream was drawn when it last said (W 0: none).
   public let mark: Vector4;
-  // A copy could not be spawned: said once.
+  // A copy could not be spawned, or never came: said once.
   public let unseen: Bool;
+  // How many asked for in a row never came (Awaits).
+  public let tries: Int32;
 }
 
 // The copy of a partner's car its garage no longer has out (another car
@@ -646,10 +648,7 @@ public class TandemSummons {
       at.W = 1.0;
     }
     let body = TandemTraffic.Body(game, entry.body);
-    if !IsDefined(body) && EntityID.IsDefined(entry.body) && entry.spawnedAt > 0.0 && this.m_now - entry.spawnedAt < 5.0 && this.m_now >= entry.spawnedAt {
-      // Its copy is on its way: asked again each tick until it came, one
-      // car's copies were spawned thirty times a second (garage-summon,
-      // 2026-11-28).
+    if this.Awaits(entry, IsDefined(body), system) {
       return;
     }
     if !IsDefined(body) {
@@ -714,6 +713,33 @@ public class TandemSummons {
     if this.m_now < entry.placeUntil {
       system.Moves().MoveBody(system.Moves().MoverOf(entry.body), body, said, facing);
     }
+  }
+
+  // Its copy is on its way: asked again each tick until it came, one car's
+  // copies were spawned thirty times a second (garage-summon, 2026-11-28).
+  // One that never comes (an asset our game lacks) is taken back and asked for
+  // later each time (traffic::RespawnWait), as a street car's body is: one more
+  // every 5 s was, for as long as the car stood there.
+  private func Awaits(entry: ref<TandemSummoned>, here: Bool, system: ref<TandemSystem>) -> Bool {
+    if here {
+      entry.spawnedAt = 0.0;
+      entry.tries = 0;
+      return false;
+    }
+    if !EntityID.IsDefined(entry.body) || entry.spawnedAt <= 0.0 || this.m_now < entry.spawnedAt {
+      return false;
+    }
+    if this.m_now - entry.spawnedAt < MaxF(5.0, TandemTrafficRules.RespawnWait(entry.tries)) {
+      return true;
+    }
+    entry.tries += 1;
+    system.ForgetParked(entry.body);
+    TandemEntities.Delete(entry.body);
+    if !entry.unseen {
+      entry.unseen = true;
+      TandemDegraded.Fallback("summoned car unseen", s"player \(entry.player)'s summoned \(TandemNames.Of(entry.record)): its copy did not come");
+    }
+    return false;
   }
 
   // A summoned car's arrival, the game's way (VehicleComponent.HonkAndFlash

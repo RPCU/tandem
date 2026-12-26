@@ -67,6 +67,9 @@ def prepare():
     done = SHARED / "ready"
     if done.exists():
         return
+    lacks = [name for name in ("zsh", "gawk", "bash", os.environ.get("CC", "cc")) if not shutil.which(name)]
+    if lacks:
+        sys.exit(f"stage.py: this machine has no {', no '.join(lacks)}: nothing can be rehearsed here")
     shutil.rmtree(SHARED, ignore_errors=True)
     programs = SHARED / "bin"
     programs.mkdir(parents=True)

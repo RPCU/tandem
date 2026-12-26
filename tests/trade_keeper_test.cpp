@@ -1041,3 +1041,22 @@ TEST_CASE("trade keeper: an agreement taken back is no agreement; the other line
   CHECK_FALSE(gone.keeper.Agreeing());
   CHECK(gone.keeper.Written(3, true, gone.seat, gone.lines).send.empty());
 }
+
+TEST_CASE("commits nothing is held for wait in order, each once, a bounded number of them") {
+  trade::Waiting waiting;
+  CHECK(waiting.Empty());
+  CHECK(waiting.Add({.id = 7}, 100));
+  CHECK_FALSE(waiting.Add({.id = 7}, 200)); // said again
+  for (proto::TradeId id = 100; id < 1100; ++id)
+    waiting.Add({.id = id}, 300);
+  std::size_t count = 0;
+  for (; !waiting.Empty(); waiting.DropFirst(), ++count)
+    if (count == 0) {
+      CHECK(waiting.First().commit.id == 7);
+      CHECK(waiting.First().sinceUs == 100);
+    }
+  CHECK(count == trade::Waiting::kMost);
+  CHECK(waiting.Add({.id = 5000}, 400)); // room again
+  waiting.Clear();
+  CHECK(waiting.Empty());
+}

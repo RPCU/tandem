@@ -234,6 +234,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Party-Loading` | Loading | Chargement | PartyHud.reds |
 | `Party-Scanning` | Scanning | Scan en cours | PartyHud.reds |
 | `Party-Combat` | In combat | En combat | PartyHud.reds |
+| `Party-Noticed` | Being noticed | Attire l'attention | PartyHud.reds |
 | `Party-Silent` | Waiting for signal... | En attente du signal... | PartyHud.reds |
 | `Party-Cyberspace` | Cyberspace | Cyberespace | PartyHud.reds |
 | `Party-Braindance` | Braindance | Danse sensorielle | PartyHud.reds |
@@ -301,6 +302,8 @@ into the others as `{1}` or `{2}`.
 | `Degraded-Id-record-substituted` | something from another player's mods is shown otherwise here | un élément des mods d'un autre joueur est affiché autrement ici | Degraded.reds |
 | `Degraded-Id-look-not-received` | a player sent no look: a stand-in body | un joueur n'a envoyé aucune apparence : corps de substitution | Degraded.reds |
 | `Degraded-Id-stand-in-look` | a player's look could not be applied: a stand-in body | l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution | Degraded.reds |
+| `Degraded-Id-look-twice` | a partner's own look alone (parts of your V's are under it) | l'apparence d'un partenaire seule (des parties de celle de votre V sont dessous) | Degraded.reds |
+| `Degraded-Id-own-look` | a partner's own look (one of your V's sex may show your V's hair and face with theirs) | l'apparence propre d'un partenaire (celle de votre V peut se mêler à la sienne s'il est du même sexe) | Degraded.reds |
 | `Degraded-Id-look-shape` | the shape of your face sent to the others | l'envoi de la forme de votre visage aux autres | Degraded.reds |
 | `Degraded-Id-face-shape` | a player's own face could not be shown: a default one | le visage d'un joueur n'a pas pu être montré : un visage par défaut | Degraded.reds |
 | `Degraded-Id-clothes-late` | a player's clothes came late: seen without some of them for a moment | les vêtements d'un joueur ont tardé : vu un moment sans certains d'entre eux | Degraded.reds |
@@ -693,7 +696,7 @@ in either: `TandemText.Said`, above.
 | `Comms-Danger` | Danger | Danger | Comms.reds |
 | `Comms-Target` | Target | Cible | Comms.reds |
 | `Comms-Here` | Here | Ici | Comms.reds |
-| `Tip-Ping` | Mark what you look at for your partners | Signaler à vos partenaires ce que vous regardez | Tips.reds |
+| `Tip-Ping` | Mark what you look at for your partners | Signaler à vos partenaires ce que vous regardez | Tips.reds, DownPing.reds |
 | `Comms-PingOf` | {1}: {2} | {1} : {2} | Comms.reds |
 | `Comms-Answered` | {1} ({2} is on it) | {1} ({2} s'en occupe) | Comms.reds |
 | `Comms-AnsweredByYou` | {1} (you are on it) | {1} (vous vous en occupez) | Comms.reds |
@@ -748,6 +751,11 @@ in either: `TandemText.Said`, above.
 | `Travel-InFight` | You're in a fight: once it's over, join {1} from your phone | Combat en cours : une fois terminé, rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
 | `Travel-InVehicle` | Get out of the vehicle first, then join {1} | Descendez d'abord du véhicule, puis rejoignez {1} | Text.reds, Travel.reds |
 | `Travel-Hunted` | The police are after you: lose them, then join {1} from your phone | La police vous recherche : semez-la, puis rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
+| `Travel-TheyFight` | {1} is in a fight: join them once it's over | Combat en cours pour {1} : vous pourrez y aller une fois terminé | Text.reds, Travel.reds |
+| `Travel-TheyHunted` | The police are after {1}: join them once they are safe | La police recherche {1} : vous pourrez y aller une fois l'alerte passée | Text.reds, Travel.reds |
+| `Travel-Again` | You joined someone a moment ago. You can again in {1} s | Vous venez de rejoindre quelqu'un. De nouveau possible dans {1} s | Text.reds, Travel.reds |
+| `Travel-Nearby` | {1} is in a guarded place: you arrive nearby | {1} se trouve dans un lieu gardé : vous arrivez à proximité | Text.reds, Travel.reds |
+| `Travel-OnFoot` | {1} is in a guarded place: go to them yourself | {1} se trouve dans un lieu gardé : allez-y par vous-même | Text.reds, Travel.reds |
 | `Travel-WaitVehicle` | In {1}'s session: get out of the vehicle to go to them | Dans la session de {1} : descendez du véhicule pour aller à ses côtés | Text.reds, Travel.reds |
 | `Travel-WaitScene` | In {1}'s session: you go to them once this scene lets you go | Dans la session de {1} : vous irez à ses côtés dès la fin de cette scène | Text.reds, Travel.reds |
 
