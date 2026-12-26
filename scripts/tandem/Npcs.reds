@@ -4472,6 +4472,12 @@ public class TandemNpcs {
     let inSeat = mounted && this.SeatBody(proxy.seatOwner) == proxy.seatedIn;
     if inSeat {
       proxy.seatTries = 0;
+      if this.SaidSeatFree(proxy, car) {
+        proxy.seatChanged = true;
+        proxy.seatRetryAt = 0.0;
+        TandemNative.Log(s"npcs: proxy \(proxy.npc) sits in \(NameToString(proxy.seatedSlot)), its own seat \(NameToString(proxy.seatSlot)) free now: moved there");
+        return;
+      }
     }
     let lost = TandemNpcRules.SeatLost(!proxy.dead && !proxy.down, inSeat, proxy.seatTries, proxy.seatLostAt, now);
     proxy.seatLostAt = lost.since;
@@ -4482,6 +4488,15 @@ public class TandemNpcs {
       proxy.seatRetryAt = 0.0;
       TandemNative.Log(s"consistency: proxy \(proxy.npc) was out of its seat \(NameToString(proxy.seatedSlot)) of player \(proxy.seatOwner)'s vehicle (\(mounted ? "its body there replaced" : "not mounted")): seated again (\(proxy.seatTries))");
     }
+  }
+
+  // It sits in another seat than its owner says (FreeSlot: that one was
+  // taken), which is free now.
+  private func SaidSeatFree(proxy: ref<TandemNpcProxy>, car: ref<VehicleObject>) -> Bool {
+    if proxy.dead || proxy.down || Equals(proxy.seatedSlot, proxy.seatSlot) || !IsNameValid(proxy.seatSlot) {
+      return false;
+    }
+    return Equals(TandemVehicles.FreeSlot(this.m_game, car, proxy.seatSlot, proxy.id), proxy.seatSlot);
   }
 
   // The body of the vehicle a seat's owner names here: a player's car copy,
@@ -5828,6 +5843,24 @@ public class TandemNpcs {
     npc.QueueEvent(CreateForceRagdollEvent(n"tandem_knocked_out"));
   }
 
+  // The body a new one replaces: out of its seat first, as Remove's. Its
+  // deletion waits, and one of the game's own is only hidden: still in the
+  // seat, it sent a driver's new body to another one, for good.
+  private func LeaveOldBody(proxy: ref<TandemNpcProxy>, old: ref<GameObject>) -> Void {
+    let seated = EntityID.IsDefined(proxy.seatedIn) && IsDefined(old);
+    if seated {
+      TandemVehicles.Unseat(this.m_game, old, proxy.seatedIn, proxy.seatedSlot);
+    }
+    if seated && !proxy.native {
+      let leaving = new TandemNpcLeaving();
+      leaving.id = proxy.id;
+      leaving.at = this.m_now;
+      ArrayPush(this.m_leaving, leaving);
+    } else {
+      this.Dispose(proxy);
+    }
+  }
+
   // A new body for a proxy whose own cannot show its owner's outcome (a kill
   // we showed first that its owner did not make, or made a knock-out; a
   // body down here that stands there): spawned where the old one lay,
@@ -5860,7 +5893,7 @@ public class TandemNpcs {
     // 2026-12-05). The old body's workspot and hold go with it.
     this.m_anims.WatchRecord(proxy.record);
     this.m_anims.NewBody(proxy.npc);
-    this.Dispose(proxy);
+    this.LeaveOldBody(proxy, old);
     proxy.native = false;
     proxy.id = TandemEntities.Create(spec);
     proxy.ready = false;
