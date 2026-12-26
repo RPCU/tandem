@@ -4527,12 +4527,25 @@ public class TandemNpcs {
     }
     let lost = TandemNpcRules.SeatLost(!proxy.dead && !proxy.down, inSeat, proxy.seatTries, proxy.seatLostAt, now);
     proxy.seatLostAt = lost.since;
+    this.HideSlipped(proxy, now);
     if lost.due {
       proxy.seatLostAt = 0.0;
       proxy.seatTries += 1;
       proxy.seatChanged = true;
       proxy.seatRetryAt = 0.0;
       TandemNative.Log(s"consistency: proxy \(proxy.npc) was out of its seat \(NameToString(proxy.seatedSlot)) of player \(proxy.seatOwner)'s vehicle (\(mounted ? "its body there replaced" : "not mounted")): seated again (\(proxy.seatTries))");
+    }
+  }
+
+  // Out of its seat here with no word of its owner's: out of sight at once, not
+  // once it is seated again (a frightened driver stood in the road by its car
+  // for up to 3 s, pair-riders-seated 2026-12-26). Drawn again as it sits.
+  private func HideSlipped(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
+    let body = proxy.seatLostAt <= 0.0 || proxy.seatWaits || !TandemStreet.IsStreetSeat(proxy.seatOwner) || this.MustBeSeen(proxy) ? null : this.ProxyBody(proxy.id) as ScriptedPuppet;
+    if IsDefined(body) && !TandemLedger.QuestNpc(body) {
+      proxy.seatWaits = true;
+      proxy.seatSatAt = now;
+      TandemVisibility.Absent(this.m_game, body, true, false, true);
     }
   }
 
@@ -4697,7 +4710,7 @@ public class TandemNpcs {
   // may stand in its seat through the roof all the same, 2026-12-26: such a one
   // is never drawn.)
   private func ShowSitting(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
-    if !proxy.seatWaits || proxy.seatChanged || !EntityID.IsDefined(proxy.seatedIn) || !TandemNpcRules.ControllerDue(proxy.seenAt, now) {
+    if !TandemNpcs.SitsUndrawn(proxy) || !TandemNpcRules.ControllerDue(proxy.seenAt, now) {
       return;
     }
     let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
@@ -4733,6 +4746,11 @@ public class TandemNpcs {
       this.m_uprightSaid = true;
       TandemDegraded.Fallback("rider upright", s"proxy \(proxy.npc) (\(TandemNames.Of(proxy.record))) does not sit in \(NameToString(proxy.seatedSlot)) of player \(proxy.seatOwner)'s vehicle: out of sight, as any other like it");
     }
+  }
+
+  // In its seat, not slipped out of it, and not drawn yet.
+  private static func SitsUndrawn(proxy: ref<TandemNpcProxy>) -> Bool {
+    return proxy.seatWaits && !proxy.seatChanged && proxy.seatLostAt <= 0.0 && EntityID.IsDefined(proxy.seatedIn);
   }
 
   // Its mount has landed: its seat's workspot, which gives the pose.

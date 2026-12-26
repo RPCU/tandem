@@ -468,7 +468,8 @@ entered`, and still seated when it can be; a street car's rider out of sight
   nothing answers: a seated proxy is looked at every 0.5 s, and one out of
   its seat of the body its car has here for a second (the mount undone or
   never taken, the copy's body replaced) is seated again through the same
-  gates, five times in a row at most (`npcs::SeatLost`, `Npcs.reds`
+  gates, a street rider out of sight from the first look (`HideSlipped`), five
+  times in a row at most (`npcs::SeatLost`, `Npcs.reds`
   `CheckSeated`: "was out of its seat … seated again"). Two riders seated in
   a street car's copy were out of its seats 4 s on with nothing said, the
   copy empty while its owner's car had both (proof-seated, 2026-12-05).

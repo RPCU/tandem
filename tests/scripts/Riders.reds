@@ -523,6 +523,33 @@ public class TandemVmTestRiders {
     TandemVmTestRiders.Done();
   }
 
+  // Out of its seat on our copy alone (a fright, 2026-12-26): out of sight at the
+  // first look, seated again, drawn again.
+  public static func TestOneThatSlipsOutIsUnseenUntilItSitsAgain() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    let t = 100.0;
+    while t < 104.0 {
+      npcs.VmTestSeats(t);
+      t += 0.25;
+    }
+    TandemVmAssert(!TandemVmTestRiders.Away(1u), "drawn");
+    let rides = VmRides.Get();
+    let i = ArrayFindFirst(rides.vmRiders, EntityID.FromHash(9601ul));
+    ArrayErase(rides.vmRiders, i);
+    ArrayErase(rides.vmCars, i);
+    npcs.VmTestSeats(t);
+    npcs.VmTestSeats(t + 0.5);
+    TandemVmAssert(TandemVmTestRiders.Away(1u), "out of its seat: out of sight");
+    t += 0.75;
+    while t < 109.0 {
+      npcs.VmTestSeats(t);
+      t += 0.25;
+    }
+    TandemVmAssert(npcs.VmTestSeatedIn(1u) && !TandemVmTestRiders.Away(1u), "seated again, drawn");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
+    TandemVmTestRiders.Done();
+  }
+
   // One our V looks at before one nearer behind its back.
   public static func TestInViewFirst() -> Void {
     let npcs = TandemVmTestRiders.Begin(-15.0, 30.0);
