@@ -241,6 +241,31 @@ bool GigDone(std::int32_t kind, std::int32_t state, bool apart) {
   return apart && gig && state == 3;
 }
 
+bool GigMoved(std::int32_t kind, std::int32_t objectiveState, bool apart) {
+  return GigDone(kind, objectiveState, apart);
+}
+
+void GigHold::Moved(std::uint32_t quest, const proto::Vec3 &at, double now) {
+  if (quest == 0)
+    return;
+  m_quest = quest;
+  m_at = at;
+  m_movedAt = now;
+  m_overAt = -1.0;
+}
+
+bool GigHold::Update(const proto::Vec3 &at, bool active, bool hostScene, double now) {
+  if (m_quest == 0)
+    return false;
+  if (!active && m_overAt < 0.0)
+    m_overAt = now;
+  const float dx = at.x - m_at.x, dy = at.y - m_at.y, dz = at.z - m_at.z;
+  const bool gone = !(dx * dx + dy * dy + dz * dz <= kGigReach * kGigReach);
+  if (gone || hostScene || now - m_movedAt > kGigQuiet || (!active && now - m_overAt > kGigTail))
+    Clear();
+  return m_quest != 0;
+}
+
 void Tally::Reward(std::uint64_t reward, float at) {
   if (reward != 0 && std::isfinite(at))
     m_rewards.emplace_back(reward, at);

@@ -726,7 +726,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Story-NoteAhead", "{1} is further in the story: spoilers ahead. Your own story stays where it is");
     this.Text("Tandem-Story-NoteEnding", "{1} is playing the ending. You can watch; at its credits you go home");
     this.Text("Tandem-Story-NoteBehind", "{1} is behind you in the story: quests you have done pay XP and eddies for your help, once, and no items");
-    this.Text("Tandem-Story-OnYourOwn", "Away from {1}, gigs and NCPD work are your own and count in your game. Near {1}, yours wait");
+    this.Text("Tandem-Story-OnYourOwn", "Away from {1}, gigs and NCPD work are your own and count in your game. A gig under way goes on if {1} joins you");
     this.Text("Tandem-Story-OwnGigWaits", "{1} is near: your own gig waits, and goes on once you are far apart again");
     this.Text("Tandem-Reward-Helped", "You have done this quest before: XP and eddies for your help, no items");
     this.Text("Tandem-Reward-PaidInCoop", "This reward was already yours in co-op: it is not paid twice");
@@ -1628,7 +1628,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Story-NoteAhead", "{1} est plus loin dans l'histoire : attention aux spoilers. La vôtre reste où elle en est");
     this.Text("Tandem-Story-NoteEnding", "{1} joue la fin. Vous pouvez regarder ; à son générique, vous rentrez chez vous");
     this.Text("Tandem-Story-NoteBehind", "{1} est moins loin que vous dans l'histoire : les quêtes que vous avez faites paient XP et eddies pour votre aide, une fois, sans objets");
-    this.Text("Tandem-Story-OnYourOwn", "Loin de {1}, contrats et missions NCPD sont à vous et comptent dans votre partie. Près de {1}, les vôtres attendent");
+    this.Text("Tandem-Story-OnYourOwn", "Loin de {1}, contrats et missions NCPD sont à vous et comptent dans votre partie. Un contrat en cours continue si {1} vous rejoint");
     this.Text("Tandem-Story-OwnGigWaits", "{1} est tout près : votre propre contrat attend, et reprendra quand vous vous serez éloignés");
     this.Text("Tandem-Reward-Helped", "Vous avez déjà fait cette quête : XP et eddies pour votre aide, pas d'objets");
     this.Text("Tandem-Reward-PaidInCoop", "Vous avez déjà eu cette récompense en coop : elle n'est pas versée deux fois");

@@ -271,6 +271,13 @@ public native class TandemStory extends IScriptable {
   // at home; the catalogue by a pin's journal id.
   public static native func OwnWatch(ours: Bool, markers: array<Uint32>, phases: array<Int32>) -> array<Uint32>;
   public static native func OwnGigDone(kind: Int32, state: Int32, apart: Bool) -> Bool;
+  // A gig of ours under way where our V stands: an objective of it done (its
+  // quest's kind, the objective's state); the quest noted there; which one it
+  // is (0: none); whether our game holds the region for it.
+  public static native func OwnGigMoved(kind: Int32, state: Int32, apart: Bool) -> Bool;
+  public static native func OwnGigAt(questHash: Uint32, x: Float, y: Float, z: Float, now: Float) -> Void;
+  public static native func OwnGigUnderWay() -> Uint32;
+  public static native func OwnGigHolds(x: Float, y: Float, z: Float, active: Bool, hostScene: Bool, now: Float) -> Bool;
   public static native func OwnRewardSeen(reward: TweakDBID) -> Void;
   public static native func OwnJournalSeen(hash: Uint32) -> Void;
   public static native func OwnJournalTake() -> array<Uint32>;

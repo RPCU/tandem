@@ -402,9 +402,9 @@ off`, sauvegarder quitte la session un instant, sauvegarde votre propre
   comprises), objets échangés avec les autres joueurs, succès.
 - **Les contrats et missions NCPD faits loin de l'hôte sont à vous.** Ceux
   de votre propre monde s'y jouent (à quelque 200 m de l'hôte), et ils sont
-  marqués terminés dans votre partie à votre retour. Près de l'hôte, ce
-  sont les siens qui se jouent : un contrat que vous aviez commencé attend
-  que vous vous soyez éloignés.
+  marqués terminés dans votre partie à votre retour. Un contrat en
+  cours continue quand l'hôte vous rejoint ; un contrat seulement accepté
+  attend près de l'hôte, où ce sont les siens qui se jouent.
 - **Votre propre histoire n'est pas touchée.** Pendant que vous jouez dans
   l'histoire de l'hôte, la vôtre attend, et votre journal montre celui de
   l'hôte ; en partant, votre journal et vos quêtes reviennent comme ils
@@ -527,8 +527,9 @@ d'état.
 - **Voulu, propre à chaque joueur** : un conteneur vidé brille encore pour
   un partenaire qui ne l'a pas fouillé ; le stock des vendeurs ; la
   décoration des appartements.
-- **Le contrat d'un invité ne se joue pas ensemble** : quand l'hôte
-  s'approche, il s'arrête et attend. Ceux de l'hôte se jouent ensemble.
+- **Le contrat d'un invité ne récompense que l'invité** : l'hôte qui le
+  rejoint se bat avec lui, pour le butin et l'XP des combats. Ceux de l'hôte
+  récompensent tout le monde.
 - **Les autres mods** : un objet, un véhicule ou un personnage d'un mod
   absent de l'autre jeu s'y affiche comme un équivalent du jeu de base, et
   vous êtes tous deux prévenus ; les mods qui ajoutent des quêtes doivent

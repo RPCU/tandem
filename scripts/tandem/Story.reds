@@ -994,6 +994,12 @@ public class TandemStorySystem extends ScriptableSystem {
     return this.m_journal;
   }
 
+  // The host plays a scene our V would share (Restrictions.reds: 40 m).
+  public func HostSceneNear() -> Bool {
+    let distance = this.DistanceToHost();
+    return distance >= 0.0 && distance <= 40.0 && (this.StoryFlagsOf(this.m_host) & 16) != 0;
+  }
+
   // How far our V is from the host's (a guest; -1: the host is not drawn).
   public func DistanceToHost() -> Float {
     let at = TandemNative.RemotePosition(this.m_host);
@@ -1405,7 +1411,7 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   // The gameJournalQuest above an entry (itself when it is one).
-  private func QuestOf(entry: wref<JournalEntry>) -> wref<JournalEntry> {
+  public func QuestOf(entry: wref<JournalEntry>) -> wref<JournalEntry> {
     let current = entry;
     let depth = 0;
     while IsDefined(current) && depth < 16 {

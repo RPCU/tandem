@@ -75,6 +75,20 @@ public abstract class VmStubsOwnContent {
     return ArraySize(ids);
   }
 
+  // own::GigHold (tests/owncontent_test.cpp): the gig the test has under way
+  // ("own gig"), held while the test says so ("own gig holds").
+  public static func TandemStory_OwnGigUnderWay() -> Uint32 {
+    return Cast<Uint32>(TandemVmGetInt("own gig"));
+  }
+
+  public static func TandemStory_OwnGigHolds(x: Float, y: Float, z: Float, active: Bool, hostScene: Bool, now: Float) -> Bool {
+    return TandemVmGetInt("own gig holds") == 1;
+  }
+
+  public static func TandemRegions_Hold(held: Bool) -> Void {
+    TandemVmSetStr("region held", TandemVmGetStr("region held") + (held ? "on " : "off "));
+  }
+
   // own::HomeHolds.
   public static func TandemStory_OwnHomeHolds(sinceApplied: Float, distance: Float) -> Bool {
     if sinceApplied >= 0.0 && sinceApplied <= 120.0 {
@@ -126,6 +140,32 @@ public func VmApplied(key: Uint32, at: Float) -> Void {
 }
 
 public class TandemVmTestOwnContent {
+  // A gig of ours under way: the region held once, let go once, and let go
+  // with the session.
+  public static func TestAGigUnderWayHoldsTheRegion() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetStr("region held", "");
+    let own = new TandemOwnContent();
+    own.Start(GetGameInstance(), new VmOwnStory());
+    own.StoryTick(1.0, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("region held"), "", "no gig: nothing said");
+    TandemVmSetInt("own gig", 7);
+    TandemVmSetInt("own gig holds", 1);
+    own.StoryTick(2.0, false, true, true);
+    own.StoryTick(3.0, false, true, false);
+    TandemVmEqualStr(TandemVmGetStr("region held"), "on ", "held, once, the host near or not");
+    TandemVmSetInt("own gig holds", 0);
+    own.StoryTick(4.0, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("region held"), "on off ", "over");
+    TandemVmSetInt("own gig holds", 1);
+    own.StoryTick(5.0, false, true, true);
+    own.Leave(6.0);
+    TandemVmEqualStr(TandemVmGetStr("region held"), "on off on off ", "let go with the session");
+    TandemVmSetInt("own gig", 0);
+    TandemVmSetInt("own gig holds", 0);
+  }
+
   // What our own game completed while ours led is noted once, as an
   // activity (no journal quest known), and the ledger persisted.
   public static func TestWatchNotesOurOwn() -> Void {

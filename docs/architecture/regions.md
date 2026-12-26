@@ -824,9 +824,21 @@ belongs to the world of the player who starts it), and how each point is met.
   back. The hold exists for that case; the quest work must set it before
   the gig's first NPCs spawn. Until it does, a guest's gig is only
   protected by rule 4 (pinned NPCs) and by ownership being sticky.
-  **Still so** (read 2026-12-26): only the test command `region hold` calls
-  `TandemRegions.Hold`. A host within 150 m of a guest's gig stops it, and the
-  guest is told once (`Story-OwnGigWaits`).
+  **The guest's game sets it** (`OwnContent.reds` `HoldForGig`, core
+  `own::GigHold`, 2026-12-26, not run in game; scenario `gig-hold`): from an
+  objective of its own gig done while apart (its place reached, a target
+  down; the call that offers a gig is none, the V may be anywhere), until 20 s
+  after its quest ends, its V 150 m from where it last moved, 15 min with
+  nothing of it moved, or a scene of the host's within 40 m of it. Until then
+  only the test command `region hold` did, and a host within 150 m stopped
+  the gig. A gig only accepted still waits near the host
+  (`Story-OwnGigWaits`).
+- **What the hold does not do**: the host's own copy of that gig is not held
+  back. Its game never freezes a quest: it saves, and a save made with a
+  phase's signals held would lose them. The host's V walking into the place
+  can start its own copy, as in solo; its placed NPCs give way to the
+  holder's while the hold lasts and come back after, that copy still to be
+  played. The host is not paid the guest's gig.
 - No hand-over mid-gig means the holder's NPCs stay shared only within
   90 m of the holder's V (`kLose`). A helper that stays in a room the
   holder has left by more than that sees those NPCs go, although its own V

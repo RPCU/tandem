@@ -294,6 +294,7 @@ carry::Ledger &TheLedger() {
 struct OwnContent {
   own::Watch watch;
   own::Tally tally;
+  own::GigHold hold;
   // Rewards the host's game sent us, or a partner's race, about to be given
   // (their RewardEvent is not our own world's), with when.
   std::vector<std::pair<std::uint64_t, float>> hostGave;
@@ -984,6 +985,18 @@ struct TandemStory : Red::IScriptable {
   static bool OwnGigDone(std::int32_t kind, std::int32_t state, bool apart) {
     return own::GigDone(kind, state, apart);
   }
+  // A gig of ours under way where our V stands (own::GigHold): an objective
+  // of it done; its quest's hash (0: none); whether our game holds the region.
+  static bool OwnGigMoved(std::int32_t kind, std::int32_t state, bool apart) {
+    return own::GigMoved(kind, state, apart);
+  }
+  static void OwnGigAt(std::uint32_t quest, float x, float y, float z, float now) {
+    TheOwn().hold.Moved(quest, {x, y, z}, now);
+  }
+  static std::uint32_t OwnGigUnderWay() { return TheOwn().hold.Quest(); }
+  static bool OwnGigHolds(float x, float y, float z, bool active, bool hostScene, float now) {
+    return TheOwn().hold.Update({x, y, z}, active, hostScene, now);
+  }
   // Any thread (the reward and journal hooks): queued for the tick.
   static void OwnRewardSeen(Red::TweakDBID reward) {
     auto &own = TheOwn();
@@ -1055,6 +1068,7 @@ struct TandemStory : Red::IScriptable {
   }
   // The session is over: nothing of it is matched any more.
   static void OwnClear() {
+    TheOwn().hold.Clear();
     auto &own = TheOwn();
     own.watch.Reset();
     own.tally.Clear();
@@ -3074,6 +3088,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(CarryReport);
   RTTI_METHOD(OwnWatch);
   RTTI_METHOD(OwnGigDone);
+  RTTI_METHOD(OwnGigMoved);
+  RTTI_METHOD(OwnGigAt);
+  RTTI_METHOD(OwnGigUnderWay);
+  RTTI_METHOD(OwnGigHolds);
   RTTI_METHOD(OwnRewardSeen);
   RTTI_METHOD(OwnJournalSeen);
   RTTI_METHOD(OwnJournalTake);

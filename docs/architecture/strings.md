@@ -497,7 +497,7 @@ in either: `TandemText.Said`, above.
 | --- | --- | --- | --- |
 | `Story-NotRestored` | Co-op: your story could not be restored exactly. Load your last save | Coop : votre histoire n'a pas pu être restaurée à l'identique. Chargez votre dernière sauvegarde | Story.reds, Text.reds |
 | `Story-SceneStarted` | {1} started a scene | {1} a lancé une scène | Story.reds, Text.reds |
-| `Story-OnYourOwn` | Away from {1}, gigs and NCPD work are your own and count in your game. Near {1}, yours wait | Loin de {1}, contrats et missions NCPD sont à vous et comptent dans votre partie. Près de {1}, les vôtres attendent | GuestNotes.reds |
+| `Story-OnYourOwn` | Away from {1}, gigs and NCPD work are your own and count in your game. A gig under way goes on if {1} joins you | Loin de {1}, contrats et missions NCPD sont à vous et comptent dans votre partie. Un contrat en cours continue si {1} vous rejoint | GuestNotes.reds |
 | `Story-OwnGigWaits` | {1} is near: your own gig waits, and goes on once you are far apart again | {1} est tout près : votre propre contrat attend, et reprendra quand vous vous serez éloignés | GuestNotes.reds |
 | `Reward-Helped` | You have done this quest before: XP and eddies for your help, no items | Vous avez déjà fait cette quête : XP et eddies pour votre aide, pas d'objets | Story.reds |
 | `Reward-PaidInCoop` | This reward was already yours in co-op: it is not paid twice | Vous avez déjà eu cette récompense en coop : elle n'est pas versée deux fois | Story.reds |

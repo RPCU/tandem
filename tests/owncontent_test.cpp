@@ -390,3 +390,42 @@ TEST_CASE("the phases running when the gigs are told confirm them at once") {
   CHECK(again.roots.empty());
   CHECK(again.confirmed.empty());
 }
+
+TEST_CASE("a gig of ours under way holds the region until it is over, left or forgotten") {
+  own::GigHold hold;
+  const proto::Vec3 here{100.f, 200.f, 10.f}, yard{160.f, 260.f, 10.f}, far{400.f, 200.f, 10.f};
+  CHECK_FALSE(hold.Update(here, true, false, 0.0)); // none under way
+  hold.Moved(7, here, 10.0);
+  CHECK(hold.Quest() == 7);
+  CHECK(hold.Update(yard, true, false, 60.0)); // the host may come: it goes on
+  hold.Moved(7, yard, 300.0);                  // each objective done moves it with us
+  CHECK(hold.Update({230.f, 300.f, 10.f}, true, false, 301.0));
+  // Its quest over: its last nodes run, then the host's world leads again.
+  CHECK(hold.Update(yard, false, false, 310.0));
+  CHECK(hold.Update(yard, false, false, 329.0));
+  CHECK_FALSE(hold.Update(yard, false, false, 331.0));
+  CHECK(hold.Quest() == 0);
+  // Left behind half done.
+  hold.Moved(7, here, 400.0);
+  CHECK_FALSE(hold.Update(far, true, false, 401.0));
+  CHECK_FALSE(hold.Update(here, true, false, 402.0)); // back: not before it moves again
+  // Nothing of it moved for long: the pair is doing something else.
+  hold.Moved(7, here, 500.0);
+  CHECK(hold.Update(here, true, false, 500.0 + own::kGigQuiet - 1.0));
+  CHECK_FALSE(hold.Update(here, true, false, 501.0 + own::kGigQuiet));
+  // The host's story near us comes first.
+  hold.Moved(7, here, 2000.0);
+  CHECK_FALSE(hold.Update(here, true, true, 2001.0));
+  // Another gig's step takes its place.
+  hold.Moved(7, here, 3000.0);
+  hold.Moved(8, yard, 3010.0);
+  CHECK(hold.Quest() == 8);
+}
+
+TEST_CASE("only a gig's objective done while apart is one under way") {
+  CHECK(own::GigMoved(3, 3, true));        // a street story's, succeeded
+  CHECK(own::GigMoved(4, 3, true));        // a cyberpsycho's
+  CHECK_FALSE(own::GigMoved(3, 2, true));  // only offered: active
+  CHECK_FALSE(own::GigMoved(3, 3, false)); // near the host: the host's
+  CHECK_FALSE(own::GigMoved(0, 3, true));  // the story's
+}
