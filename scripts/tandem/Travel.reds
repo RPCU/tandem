@@ -107,6 +107,9 @@ public class TandemTravel {
   private let m_joinYaw: Float;
   // The offer on screen, and the phone key while it is.
   private let m_offer: ref<TandemTravelOffer>;
+  // An offer that came under a full screen of ours (a shop, the map, the hub
+  // menu): shown once that closes (ShowOnceFree), its 15 s from then.
+  private let m_offerHeld: ref<TandemTravelOffer>;
   // A guest: when our V was last beside the host (TakenAlong), and the
   // host's offer we follow without a question, on the next tick.
   private let m_besideHostAt: Float;
@@ -199,6 +202,7 @@ public class TandemTravel {
     this.m_alongSay = 0u;
     this.m_jumpedAt = 0.0;
     this.m_asked = 0u;
+    this.m_offerHeld = null;
     TandemNative.TakenFarClear();
     this.m_arrival = 0u;
     this.m_arriving = false;
@@ -360,6 +364,7 @@ public class TandemTravel {
       this.Hide();
     }
     this.TellNoAnswer();
+    this.ShowOnceFree();
     if !this.ArrivalHeld() {
       this.TryArrival();
     }
@@ -1032,6 +1037,36 @@ public class TandemTravel {
     if this.TakenOn(offer) || this.TakenAlong(e, offer) {
       return;
     }
+    if TandemScreens.Up(this.m_game) {
+      this.m_offerHeld = offer;
+      TandemNative.Log(s"travel: offer \(e.offer) of \(name) waits for our screen to close");
+      return;
+    }
+    this.Show(offer);
+  }
+
+  // How long an offer under a screen of ours is worth showing.
+  public static func OfferKeptSeconds() -> Float {
+    return 120.0;
+  }
+
+  // The screen over our world is closed: the offer it hid, unless its maker is
+  // gone or beside us, we are on our way, or it is two minutes old. It ran out
+  // unseen under a shop's screen, and nothing said that they had left.
+  private func ShowOnceFree() -> Void {
+    let offer = this.m_offerHeld;
+    if !IsDefined(offer) || TandemScreens.Up(this.m_game) {
+      return;
+    }
+    this.m_offerHeld = null;
+    let local = GetPlayer(this.m_game);
+    let at = TandemNative.RemotePosition(offer.player);
+    let near = !IsDefined(local) || at.W == 0.0 || Vector4.Distance(local.GetWorldPosition(), at) < TandemTravel.TogetherMetres();
+    if near || this.m_trip || this.m_now - offer.shownAt > TandemTravel.OfferKeptSeconds() {
+      TandemNative.Log(s"travel: offer \(offer.offer) not shown after our screen: past, or together already");
+      return;
+    }
+    offer.shownAt = this.m_now;
     this.Show(offer);
   }
 
@@ -1122,6 +1157,7 @@ public class TandemTravel {
   // The game's own on-screen message, and an input hint on the phone key.
   private func Show(offer: ref<TandemTravelOffer>) -> Void {
     this.Hide();
+    this.m_offerHeld = null;
     this.m_offer = offer;
     let name = this.NameOf(offer.player);
     let key: String;

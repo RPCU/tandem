@@ -16,7 +16,9 @@
   lapses after 15 s, and the sender is told of an answer (`RegroupAnswer`:
   "NAME is on the way" / "NAME stays where they are"); one who asked a player
   from the phone and heard nothing 2 s past that is told so (`TellNoAnswer`,
-  "NAME didn't answer"). Not shown to a
+  "NAME didn't answer"). One that comes under a full screen of ours (a shop,
+  the map) is shown once that closes, its 15 s from then, for two minutes
+  (`ShowOnceFree`; 2026-12-26, not run in game). Not shown to a
   player already within 60 m. Joining goes the game's way: our own fast
   travel to the same point when we know it (`PerformFastTravelRequest`: its
   loading screen and streaming); else vanilla's steps to that point's
