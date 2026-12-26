@@ -30,6 +30,8 @@ public class TandemPuppet {
   // stand-in), and the clothes it was given.
   public let appearanceChanges: Int32;
   public let worn: array<TweakDBID>;
+  // When its head is counted, once a body (TandemDressing.CheckHead; 0: done).
+  public let headAt: Float;
   // The held items received for this player that the puppet holds.
   public let heldChanges: Int32;
   // What its hands were last asked to hold, and when they are looked at
@@ -540,6 +542,9 @@ public class TandemSystem extends ScriptableSystem {
   public func OnDetach() -> Void {
     TandemWheels.ForgetDisposals();
     this.Leftovers().Forget();
+    if IsDefined(this.m_optics) {
+      this.m_optics.WorldGoes();
+    }
     // A join's save asked in this world: its word is that world's.
     if IsDefined(this.m_joinSave) {
       this.m_joinSave.Stop();
@@ -1217,6 +1222,7 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_saves) {
       this.m_saves.Chosen();
     }
+    TandemSessionRules.NoteEnd("");
     this.EndSession(true);
     TandemNative.Leave();
     TandemCoop.Notice(this.GetGameInstance(), notice);
@@ -1274,10 +1280,12 @@ public class TandemSystem extends ScriptableSystem {
     return IsDefined(this.m_saves) && this.m_saves.ExitOwes();
   }
 
-  // The pause menu's Exit, asked while our tick stands still (Pause.reds).
-  public func TakeExit() -> Void {
+  // The pause menu's Exit, or a guest's Save, asked while our tick stands still
+  // (Pause.reds).
+  public func TakeAsked() -> Void {
     if IsDefined(this.m_saves) {
       this.m_saves.TakeExit();
+      this.m_saves.TakeSave();
     }
   }
 
@@ -3009,8 +3017,8 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.Log(s"\(line)\(wheel), \(ArraySize(this.m_parked)) parked copies");
   }
 
-  // For Radio.reds: whose copy a car is (0: ours or the world's), the remote
-  // players sitting in our car, and every car copy we made (driven or parked).
+  // For Radio.reds: whose copy a car is (0: ours or the world's), and every car
+  // copy we made (driven or parked).
   public func CarOwnerOf(id: EntityID) -> Uint32 {
     return this.CarOwner(id);
   }
@@ -3018,18 +3026,6 @@ public class TandemSystem extends ScriptableSystem {
   // Whose car a copy is, driven or parked (0: ours, the world's, no one's).
   public func CopyOwnerOf(id: EntityID) -> Uint32 {
     return this.CopyOwner(id);
-  }
-
-  public func Riders() -> Int32 {
-    let riders = 0;
-    if this.m_you != 0u {
-      for puppet in this.m_puppets {
-        if TDBID.IsValid(TandemNative.RemoteSeatVehicle(puppet.player)) && TandemNative.RemoteSeatOwner(puppet.player) == this.m_you {
-          riders += 1;
-        }
-      }
-    }
-    return riders;
   }
 
   // The copy of the vehicle a remote player is in (none: no copy here).
@@ -3284,6 +3280,10 @@ public class TandemSystem extends ScriptableSystem {
           break;
         case 4:
           this.m_you = event.player;
+          TandemSessionRules.NoteEnd("");
+          if IsDefined(this.m_travel) {
+            this.m_travel.ForgetChosen();
+          }
           if IsDefined(this.m_revive) {
             this.m_revive.InSession();
           }
@@ -3310,10 +3310,16 @@ public class TandemSystem extends ScriptableSystem {
         case 3:
           TandemNative.Log(s"session ended: \(event.name)");
           if this.m_you != 0u {
+            TandemSessionRules.NoteEnd(event.name);
+          }
+          if this.m_you != 0u {
             TandemText.NoticeReason(this.GetGameInstance(), "Session-Ended", event.name);
           }
           this.m_you = 0u;
           ArrayClear(this.m_away);
+          // Nor a body of theirs still to be made: nobody's now.
+          ArrayClear(this.m_joins);
+          ArrayClear(this.m_rebuild);
           // Guest: the devices the session changed, back as our own save
           // had them (Devices.reds); the world stays.
           let ended = TandemDevices.Get(this.GetGameInstance());
@@ -3344,7 +3350,7 @@ public class TandemSystem extends ScriptableSystem {
             this.m_stealth.End();
           }
           if IsDefined(this.m_revive) {
-            this.m_revive.SessionEnded();
+            this.m_revive.SessionEnded(event.name);
           }
           if IsDefined(this.m_elsewhere) {
             this.m_elsewhere.End();

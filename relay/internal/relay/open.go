@@ -110,16 +110,22 @@ func powHolds(mac [ChallengeMACSize]byte, secret [SecretSize]byte, nonce uint64,
 	return zeros >= int(difficulty)
 }
 
-// proofHolds checks a RegisterHostOpen: our challenge to this address, not
-// stale, as hard as we ask, solved for this secret, and not used before.
-// Under s.mu.
-func (s *Server) proofHolds(from netip.AddrPort, d datagram, now time.Time) bool {
+// challengeMet: our challenge to this address, not stale, as hard as we ask,
+// solved for this secret (a code lookup's: its code, CodeProofKey).
+func (s *Server) challengeMet(from netip.AddrPort, d datagram, now time.Time) bool {
 	age := now.Unix() - int64(d.stamp)
 	if age < -5 || age > int64(s.cfg.ChallengeTTL/time.Second) || int(d.bits) < s.cfg.PowBits {
 		return false
 	}
 	mac := s.challengeMAC(from, d.stamp, d.bits)
-	if subtle.ConstantTimeCompare(mac[:], d.mac[:]) != 1 || !powHolds(d.mac, d.secret, d.powNonce, d.bits) {
+	return subtle.ConstantTimeCompare(mac[:], d.mac[:]) == 1 && powHolds(d.mac, d.secret, d.powNonce, d.bits)
+}
+
+// proofHolds checks a RegisterHostOpen: its challenge met, and not used
+// before (a code lookup's may be: it asks for the same code again, no more).
+// Under s.mu.
+func (s *Server) proofHolds(from netip.AddrPort, d datagram, now time.Time) bool {
+	if !s.challengeMet(from, d, now) {
 		return false
 	}
 	if _, used := s.usedChallenges[d.mac]; used || len(s.usedChallenges) >= 1<<16 {

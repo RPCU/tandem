@@ -922,7 +922,8 @@ struct TandemStory : Red::IScriptable {
   // The host's quest reached its end with us.
   static void CarryCompleted(std::uint32_t quest) { TheLedger().NoteCompleted(quest); }
   // Guest: the host's reward for our V. 0 pay it (recorded now), 1 paid
-  // already in co-op, 2 we finished that quest alone before.
+  // already in co-op, 2 we finished that quest alone before: its XP and eddies
+  // (recorded now), never its items.
   static std::int32_t CarryPay(std::uint32_t quest, Red::TweakDBID reward) {
     return static_cast<std::int32_t>(TheLedger().PayReward(quest, reward.value));
   }

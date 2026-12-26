@@ -439,7 +439,7 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
   for (auto &event : polled) {
     if (m_tracer)
       m_tracer->Net(event);
-    if (event.message && !proto::KeepFinite(*event.message)) {
+    if (event.message && !(proto::KeepFinite(*event.message) && proto::KeepKnown(*event.message))) {
       ++m_notFinite;
       continue;
     }
@@ -1067,7 +1067,7 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               out.push_back(events::RemoteVehicle{netcode::Whole(wire)});
             },
             [&](const proto::VehicleRadio &radio) {
-              // A guest only speaks for the car it drives.
+              // The car it drives, or its pick in one it rides in.
               auto relayed = radio;
               relayed.player = player;
               if (!Keep(m_radios, relayed))
@@ -3290,7 +3290,9 @@ void Endpoint::SetLocalAppearance(proto::Appearance appearance) {
   // others would only redress the puppet.
   if (m_localAppearance && m_localAppearance->body == appearance.body &&
       m_localAppearance->look == appearance.look && m_localAppearance->items == appearance.items &&
-      m_localAppearance->shape == appearance.shape)
+      m_localAppearance->shape == appearance.shape &&
+      m_localAppearance->drawnArms == appearance.drawnArms &&
+      m_localAppearance->drawn == appearance.drawn && m_localAppearance->voice == appearance.voice)
     return;
   appearance.revision = ++m_appearanceRevision;
   m_localAppearance = std::move(appearance);

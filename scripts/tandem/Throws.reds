@@ -588,6 +588,19 @@ public class TandemThrows {
     if i < 0 {
       return;
     }
+    // One that ended while its velocity was measured (point blank) is said
+    // first: its end alone found no copy, which then lay 15 s, its fuse held.
+    let m = ArrayFindFirst(this.m_measuringObject, object);
+    if m >= 0 {
+      let copy = this.m_measuring[m];
+      let dt = TandemClock.Between(copy.sinceExact, TandemClock.RealSeconds(this.m_game));
+      if dt >= 0.01 {
+        copy.velocity = (at - copy.origin) / dt;
+      }
+      this.SendOurs(copy);
+      ArrayErase(this.m_measuring, m);
+      ArrayErase(this.m_measuringObject, m);
+    }
     if how == 1 {
       // A knife stuck: said once, it stays ours until picked up.
       if this.m_ourStuck[i] {

@@ -373,6 +373,12 @@ write` follows `net pass` when a line was written.
   each pair where the last one left off (`TestCostAttitudes`, 120 people:
   201,668 to 46,032). An NPC's visibility stat is read only while it sees a puppet; the devices
   get 960 looks a second, not 32 a frame, whatever the frame rate.
+- **A flood of lines** (`tandem/log_budget.hpp`, `plugin/src/log.cpp`): most
+  lines say what another game did, one each. Of one kind (its format; a
+  script's by its first 32 characters, digits aside) 1000 are written in
+  10 s, the rest counted and said (`log: N line(s) like "…" left out`), so a
+  game that says a thing without end fills no disk. Not at `log = debug`, nor
+  errors. Tests: `tests/log_budget_test.cpp`.
 - **Log levels** (`tandem.ini` `log = warn | info | debug`, default info):
   per-puppet, per-proxy, per-hit and per-shot lines (thousands a minute in
   a fight with streaming crowds: six lines per proxy spawned, a health line

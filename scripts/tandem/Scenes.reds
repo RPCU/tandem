@@ -64,7 +64,7 @@ public class TandemSceneHeld {
   public func GripAnew() -> Void {
     this.gripSet = false;
     this.gripChecked = false;
-    this.gripTries = 3;
+    this.gripTries = 8;
     this.gripSets = 3;
     this.gripChecks = 4;
   }
@@ -894,7 +894,7 @@ public class TandemScenes {
     let hand = WorldTransform();
     let root = this.GripRoot(item);
     if !IsDefined(slots) || !IsDefined(root) || !slots.GetSlotTransform(held.left ? n"LeftHand" : n"RightHand", hand) {
-      held.gripTries -= 1;
+      this.GripWaits(held, -1.0);
       return;
     }
     let world = root.GetLocalToWorld();
@@ -905,6 +905,9 @@ public class TandemScenes {
     if !grip.on {
       held.gripSet = true;
       held.gripChecked = true;
+      return;
+    }
+    if this.GripWaits(held, grip.off) {
       return;
     }
     let itemId = item.GetEntityID();
@@ -918,6 +921,22 @@ public class TandemScenes {
     held.gripAt = Vector4(grip.x, grip.y, grip.z, 1.0);
     held.gripTurn = Quaternion(grip.i, grip.j, grip.k, grip.r);
     TandemNative.Log(s"scene: prop \(held.prop) set to the host's grip (\(grip.off) m off before)");
+  }
+
+  // Nothing set yet, and the item not read at the hand (`off` below 0: it was
+  // put there this tick, its place in the world not worked out): no place to
+  // set it from. Read again on the next ticks; set all the same, as until
+  // 2026-12-26, it was the item's own grip, which then counted as the host's
+  // not taken, for as long as it was held (soak-guest: 13 cm off).
+  public func GripWaits(held: ref<TandemSceneHeld>, off: Float) -> Bool {
+    if held.gripSet || off >= 0.0 {
+      return false;
+    }
+    held.gripTries -= 1;
+    if held.gripTries <= 0 {
+      TandemDegraded.Fallback("scene grip", s"prop \(held.prop) was never read at the hand it was put in: the item's own grip shows");
+    }
+    return true;
   }
 
   // A grip set, checked (core scene::GripCheck): true to set it again.

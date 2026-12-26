@@ -1038,39 +1038,39 @@ those players, and one lookup budget between them.
 
 Flags of `tandem-relay serve`, with their defaults:
 
-| Flag                        | Default                                | What                                                                                                                                         |
-| --------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--udp`                     | `:27460`                               | UDP address players reach                                                                                                                    |
-| `--front`                   | none (`TANDEM_RELAY_FRONT`)            | UDP address of the fleet's entrance (redirects only; needs `--peers`)                                                                        |
-| `--peers`                   | none (`TANDEM_RELAY_PEERS`)            | every replica's public `ip:port`, in shard order                                                                                             |
-| `--shard`                   | `0` (`TANDEM_RELAY_SHARD`)             | this replica's index in `--peers`, or a name ending in it                                                                                    |
-| `--readers`                 | CPUs, at most 8                        | sockets reading the UDP port at once (`SO_REUSEPORT`, Linux)                                                                                 |
-| `--drain-timeout`           | `60s`                                  | on SIGTERM, how long running sessions may go on before the relay exits                                                                       |
-| `--proxy-protocol`          | off (`TANDEM_RELAY_PROXY_PROTOCOL=on`) | behind a tunnel sending PROXY v2 headers (playit.gg): each client's address from them                                                        |
-| `--trusted-proxies`         | `127.0.0.1/32,::1/128`                 | with `--proxy-protocol`, the only senders taken (CIDRs)                                                                                      |
-| `--http`                    | `:8080`                                | HTTP address for `/healthz`, `/readyz`, `/metrics` and `/debug/vars`                                                                         |
-| `--host-tokens`             | `/etc/tandem-relay/host-tokens`        | the token file                                                                                                                               |
-| `--max-sessions`            | `256`                                  | sessions open at once; the next host is refused                                                                                              |
-| `--idle`                    | `2m`                                   | a client silent this long is forgotten (a session ends with its host)                                                                        |
-| `--code-ttl`                | `10m`                                  | how long a join code lives (the host's game renews it)                                                                                       |
-| `--code-lookup-burst`       | `5`                                    | join-code lookups one source may make at once; then one per 6 s                                                                              |
-| `--max-code-failures`       | `120`                                  | failed lookups per minute from everyone together, for the whole fleet; past it every lookup waits for the next                               |
-| `--region-name`             | none (`TANDEM_RELAY_REGION_NAME`)      | the region's label in the lobby list (at most 12 printable characters)                                                                       |
-| `--list-burst`              | `8`                                    | lobby list pages one source may ask for at once; then one per `--list-interval` (`1s`)                                                       |
-| `--max-lists`               | `1200`                                 | lobby list pages per minute from everyone together, for the whole fleet                                                                      |
-| `--allow-any-host`          | off                                    | no token check, no proof of work, no open limits: local testing only                                                                         |
-| `--require-token`           | off (`TANDEM_RELAY_REQUIRE_TOKEN=on`)  | only hosts with a token (no open mode)                                                                                                       |
-| `--pow-bits`                | `17`                                   | open mode: the proof of work asked of a host, in bits (each one doubles its cost)                                                            |
-| `--max-open-sessions`       | `192`                                  | open mode: sessions opened with no token, at once                                                                                            |
-| `--max-sessions-per-source` | `2`                                    | open mode: sessions one IPv4 address or IPv6 /64 hosts with no token                                                                         |
-| `--open-kbps`               | `128`                                  | open mode: kbit/s per guest link and direction                                                                                               |
-| `--open-burst-kb`           | `32`                                   | open mode: kB per guest link and direction at once                                                                                           |
-| `--expect-public-clients`   | on                                     | warn when client addresses look rewritten on the way ([NATed](#when-the-relay-says-the-addresses-look-nated)); `=false` on a LAN or in tests |
-| `--internal-cidrs`          | none (`TANDEM_RELAY_INTERNAL_CIDRS`)   | prefixes counted as internal besides the private, loopback, link-local and 100.64.0.0/10 ones                                                |
+| Flag                        | Default                                | What                                                                                                                                                                   |
+| --------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--udp`                     | `:27460`                               | UDP address players reach                                                                                                                                              |
+| `--front`                   | none (`TANDEM_RELAY_FRONT`)            | UDP address of the fleet's entrance (redirects only; needs `--peers`)                                                                                                  |
+| `--peers`                   | none (`TANDEM_RELAY_PEERS`)            | every replica's public `ip:port`, in shard order                                                                                                                       |
+| `--shard`                   | `0` (`TANDEM_RELAY_SHARD`)             | this replica's index in `--peers`, or a name ending in it                                                                                                              |
+| `--readers`                 | CPUs, at most 8                        | sockets reading the UDP port at once (`SO_REUSEPORT`, Linux)                                                                                                           |
+| `--drain-timeout`           | `60s`                                  | on SIGTERM, how long running sessions may go on before the relay exits                                                                                                 |
+| `--proxy-protocol`          | off (`TANDEM_RELAY_PROXY_PROTOCOL=on`) | behind a tunnel sending PROXY v2 headers (playit.gg): each client's address from them                                                                                  |
+| `--trusted-proxies`         | `127.0.0.1/32,::1/128`                 | with `--proxy-protocol`, the only senders taken (CIDRs)                                                                                                                |
+| `--http`                    | `:8080`                                | HTTP address for `/healthz`, `/readyz`, `/metrics` and `/debug/vars`                                                                                                   |
+| `--host-tokens`             | `/etc/tandem-relay/host-tokens`        | the token file                                                                                                                                                         |
+| `--max-sessions`            | `256`                                  | sessions open at once; the next host is refused                                                                                                                        |
+| `--idle`                    | `2m`                                   | a client silent this long is forgotten (a session ends with its host)                                                                                                  |
+| `--code-ttl`                | `10m`                                  | how long a join code lives (the host's game renews it)                                                                                                                 |
+| `--code-lookup-burst`       | `5`                                    | join-code lookups one source may make at once; then one per 6 s                                                                                                        |
+| `--max-code-failures`       | `120`                                  | failed lookups per minute from everyone together, for the whole fleet; the second half of it for lookups with a proof of work, past it every lookup waits for the next |
+| `--region-name`             | none (`TANDEM_RELAY_REGION_NAME`)      | the region's label in the lobby list (at most 12 printable characters)                                                                                                 |
+| `--list-burst`              | `8`                                    | lobby list pages one source may ask for at once; then one per `--list-interval` (`1s`)                                                                                 |
+| `--max-lists`               | `1200`                                 | lobby list pages per minute from everyone together, for the whole fleet                                                                                                |
+| `--allow-any-host`          | off                                    | no token check, no proof of work, no open limits: local testing only                                                                                                   |
+| `--require-token`           | off (`TANDEM_RELAY_REQUIRE_TOKEN=on`)  | only hosts with a token (no open mode)                                                                                                                                 |
+| `--pow-bits`                | `17`                                   | open mode: the proof of work asked of a host, in bits (each one doubles its cost)                                                                                      |
+| `--max-open-sessions`       | `192`                                  | open mode: sessions opened with no token, at once                                                                                                                      |
+| `--max-sessions-per-source` | `2`                                    | open mode: sessions one IPv4 address or IPv6 /64 hosts with no token                                                                                                   |
+| `--open-kbps`               | `512`                                  | open mode: kbit/s per guest link and direction                                                                                                                         |
+| `--open-burst-kb`           | `128`                                  | open mode: kB per guest link and direction at once                                                                                                                     |
+| `--expect-public-clients`   | on                                     | warn when client addresses look rewritten on the way ([NATed](#when-the-relay-says-the-addresses-look-nated)); `=false` on a LAN or in tests                           |
+| `--internal-cidrs`          | none (`TANDEM_RELAY_INTERNAL_CIDRS`)   | prefixes counted as internal besides the private, loopback, link-local and 100.64.0.0/10 ones                                                                          |
 
 Fixed in the code (`relay/internal/relay/relay.go`, `DefaultConfig`):
 
-- 3 guests per session (a session is 4 players);
+- 5 guests per session (a session is 4 players; the host turns the rest away);
 - each client: 2000 datagrams and 4 MiB per second, the rest is dropped
   (`rate_limited`);
 - a source is an IPv4 address or an IPv6 /64; at most 4096 sources are
@@ -1081,14 +1081,16 @@ What these protect against:
 - **Reflection and amplification**: an address that is not registered
   never gets an answer to data, only to a registration, a code lookup or
   a page of the lobby list, which must be padded to 64 bytes while the
-  answer is 24 bytes at most (a redirect to an IPv6 replica); a lobby page
+  answer is smaller (40 bytes at most); a lobby page
   fits in the request that asked for it.
 - **Listing private sessions**: none is; a session is listed only while
   its host says it is public.
 - **Guessing join codes**: a code is 6 characters of base32 (2^30), valid
   ten minutes, at most one per session. With every limit above saturated,
-  one hit takes weeks on average. The price: a flood of wrong codes can
-  delay honest joins by up to a minute.
+  one hit takes weeks on average. While wrong codes pour in, guests are
+  asked for a small proof of work and get in all the same, unless they come
+  from tens of thousands of addresses
+  ([how](architecture/relay.md)).
 - **Open hosting**: no token, no session.
 
 Bandwidth is the players': the relay forwards what a session sends, to each
@@ -1111,7 +1113,7 @@ metered server.
   | `tandem_relay_draining`                    | gauge   | 1 while shutting down (no new session)                                                                                                                     |
   | `tandem_relay_source_nat_suspected`        | gauge   | 1 while client addresses look rewritten on the way ([NATed](#when-the-relay-says-the-addresses-look-nated))                                                |
   | `tandem_relay_open_sessions`               | gauge   | sessions opened with no token (open mode)                                                                                                                  |
-  | `tandem_relay_challenges_total`            | counter | open mode: proof-of-work challenges sent                                                                                                                   |
+  | `tandem_relay_challenges_total`            | counter | proof-of-work challenges sent (open mode's hosts; guests while wrong codes pour in)                                                                        |
   | `tandem_relay_challenges_replayed_total`   | counter | open mode: proofs refused as used before                                                                                                                   |
   | `tandem_relay_proxy_flows`                 | gauge   | behind a proxy: its sockets whose client a PROXY header named                                                                                              |
   | `tandem_relay_forwarded_packets_total`     | counter | datagrams forwarded                                                                                                                                        |
@@ -1119,14 +1121,15 @@ metered server.
   | `tandem_relay_dropped_total{reason}`       | counter | drops: `malformed`, `bad_token`, `unknown_client`, `rate_limited`, `bandwidth` (open mode), `no_channel`; behind a proxy `untrusted_proxy`, `proxy_header` |
   | `tandem_relay_codes_issued_total`          | counter | join codes issued                                                                                                                                          |
   | `tandem_relay_codes_reclaimed_total`       | counter | codes given back to their host after a restart                                                                                                             |
-  | `tandem_relay_code_lookups_total{result}`  | counter | code lookups: `found`, `unknown`, `limited`, `redirected` (to the owner)                                                                                   |
+  | `tandem_relay_code_lookups_total{result}`  | counter | code lookups: `found`, `unknown`, `limited`, `redirected` (to the owner), `challenged` (asked for a proof first: wrong codes pour in)                      |
   | `tandem_relay_refused_total{reason}`       | counter | registrations refused: `no_session`, `session_full`, `too_many_sessions`, `session_taken`, `draining`, `source_busy`                                       |
   | `tandem_relay_redirects_total{kind}`       | counter | registrations redirected: `host` (a new session), `guest` (a secret)                                                                                       |
   | `tandem_relay_listed_sessions`             | gauge   | sessions in the lobby list (public, a live code)                                                                                                           |
   | `tandem_relay_session_lists_total{result}` | counter | lobby list requests: `page`, `limited`, `redirected`                                                                                                       |
 
   Worth an alert: `bad_token` rising (someone trying to host without a
-  token, or a typo in a friend's `tandem.ini`); `unknown` or `limited`
+  token, or a typo in a friend's `tandem.ini`); `unknown`, `limited` or
+  `challenged`
   lookups rising steadily (someone guessing codes); `rate_limited` on a
   normal evening (a limit too low, or a misbehaving client);
   `tandem_relay_sessions` near `--max-sessions`.

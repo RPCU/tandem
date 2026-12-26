@@ -101,6 +101,16 @@ TEST_CASE("referee: a region of a V's shape has one target, never none") {
   CHECK(Rules(referee) == std::vector<std::string>(2, "value.range"));
 }
 
+TEST_CASE("referee: drawn arms are of an arm cyberware the V wears") {
+  auto referee = Host();
+  referee.Received(2, proto::Appearance{.revision = 1, .drawnArms = 1, .drawn = {{1, 2}}}, kSecond);
+  referee.Received(2, proto::Appearance{.revision = 2, .drawnArms = 4}, kSecond); // not read
+  CHECK(Rules(referee).empty());
+  referee.Received(2, proto::Appearance{.revision = 3, .drawn = {{1, 2}}}, kSecond);
+  referee.Received(2, proto::Appearance{.revision = 4, .drawnArms = 5}, kSecond);
+  CHECK(Rules(referee) == std::vector<std::string>(2, "value.range"));
+}
+
 TEST_CASE("referee: every owner sends its NPCs' motion, numbered and within its rate") {
   auto host = Host();
   // A guest's NPCs go compact too (protocol 21), several messages a tick.
@@ -3601,11 +3611,14 @@ TEST_CASE("referee: levels, rules, visuals and links carry values their versions
   host.Received(2, proto::Link{.revision = 1, .mode = proto::LinkMode::Listed, .players = {1}},
                 kSecond);
   host.Received(2, proto::Install{.build = "0.2.0"}, kSecond);
+  host.Received(
+      2, proto::Presence{.revision = 1, .flags = proto::kPresenceNoticed | proto::kPresenceGuarded},
+      kSecond);
   CHECK(Rules(host).empty());
   host.Received(2, proto::PlayerLevel{.level = 0}, kSecond);
   host.Received(2, proto::StatusVisuals{.revision = 2, .records = {9, 5}}, kSecond);
   host.Received(2, proto::Link{.revision = 2, .mode = static_cast<proto::LinkMode>(7)}, kSecond);
-  host.Received(2, proto::Presence{.revision = 1, .flags = 0x80}, kSecond);
+  host.Received(2, proto::Presence{.revision = 2, .flags = 0x80}, kSecond);
   CHECK(Rules(host) == std::vector<std::string>(4, "value.range"));
 
   auto guest = Guest();

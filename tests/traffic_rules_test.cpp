@@ -95,6 +95,22 @@ TEST_CASE(
   CHECK_FALSE(traffic::LaneBlocked(at, forward, right, 17.5f, none));
   const std::vector<proto::Vec3> two{{5.0f, 5.0f, 0.0f}, {-1.0f, 3.0f, 1.0f}};
   CHECK(traffic::LaneBlocked(at, forward, right, 17.5f, two));
+  // Handed over: 16777289 and 16777284 (pair-traffic-drivers, 2026-12-26), as
+  // they stood when the first joined the lane 6.9 m on, in the second.
+  const float yaw = 20.25f * 3.14159265f / 180.0f;
+  const proto::Vec3 way{-std::sin(yaw), std::cos(yaw), 0.0f},
+      side{std::cos(yaw), std::sin(yaw), 0.0f};
+  const std::vector<proto::Vec3> queued{{-1058.55f, 1841.26f, 34.14f}};
+  const proto::Vec3 stood{-1054.89f, 1834.39f, 32.72f};
+  CHECK_FALSE(traffic::JoinsNow(0.0f, stood, way, side, queued));
+  CHECK(traffic::JoinsNow(8.0f, stood, way, side, queued)); // on the move: at once
+  CHECK(traffic::JoinsNow(0.0f, stood, way, side, none));
+  const std::vector<proto::Vec3> far{{-1062.2f, 1854.6f, 34.0f}}; // 21 m ahead
+  CHECK(traffic::JoinsNow(0.0f, stood, way, side, far));
+  CHECK_FALSE(traffic::JoinOff(32));
+  CHECK_FALSE(traffic::JoinOff(33));
+  CHECK(traffic::JoinOff(4));
+  CHECK(traffic::JoinOff(128 | 32));
   CHECK(traffic::YieldStep(true, false, 0.0f, 5.0f) == Yield::Blocked);
   CHECK(traffic::YieldStep(true, true, 4.0f, 5.0f) == Yield::Blocked);
   CHECK(traffic::YieldStep(false, false, 0.0f, 5.0f) == Yield::Keep);

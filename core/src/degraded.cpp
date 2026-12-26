@@ -23,6 +23,8 @@ constexpr Info kCatalogue[] = {
     {"look keys", Degraded, State, "our own look is not read or sent"},
     {"look shape", Degraded, State,
      "the shape of our own face and body is not read or sent: the default one is seen"},
+    {"own look", Degraded, State,
+     "a partner of our own V's sex wears our V's hair, face and body under its own"},
     {"third-person mark", Degraded, State, "a puppet's clothes may stay first-person ones"},
     {"quest prefabs", Degraded, State, "a guest does not see the host's quest interiors"},
     {"workspots", Degraded, State, "an NPC's workspot is not read: it is not shown working"},
@@ -107,6 +109,8 @@ constexpr Info kCatalogue[] = {
      "a player's face and body shape could not be put on: the default one"},
     {"clothes late", Degraded, Fallback,
      "a player's clothes were not on its new body in time: shown without some of them"},
+    {"look twice", Degraded, Fallback,
+     "a partner's body wears two looks, one over the other: our own V's under theirs"},
     {"arms look", Degraded, Fallback,
      "our V's arm cyberware has no third-person arms here: the plain arms sent"},
     {"johnny look", Degraded, Fallback,
@@ -193,6 +197,9 @@ constexpr Info kCatalogue[] = {
      "a gig or activity the guest finished apart from the host is done at home without all of "
      "its state (not in the catalogue, its pin would not take done, or its gig's quest phase "
      "still runs: its scene may play again)"},
+    {"helper pay", Degraded, Fallback,
+     "a guest who had done the quest at home got nothing for the help: the copy of the reward "
+     "without its items did not take"},
     {"prop not held", Degraded, Fallback,
      "another game's moving prop has no such body here: ours stays where it is"},
     {"prop put back", Degraded, Fallback,

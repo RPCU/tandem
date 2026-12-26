@@ -63,4 +63,36 @@ struct AlongAsk {
 };
 inline constexpr float kBesideSeconds = 8.f;
 Along GoesAlong(const AlongAsk &ask);
+
+// A join of another player that ours chooses: the phone's row, their marker
+// on the map, "asks you to join them" accepted (the user, 2026-12-26: it was a
+// free way into any fight and past any guard). Not asked for the others: a
+// session's arrival, the story's offers and what it takes along, a partner's
+// fast travel offer, a respawn. What holds our own V (a fight, a vehicle, the
+// police) is story::JoinHeldBy, asked first.
+enum class JoinHow : std::int32_t {
+  Beside = 0, // to them
+  Fights = 1, // held: they are in a fight
+  Hunted = 2, // held: the police are after them
+  Again = 3,  // held: too soon after our last (JoinAgainIn)
+  Nearby = 4, // to our fast travel point nearest to them: they are past guards
+  OnFoot = 5, // held: past guards, and no point of ours brings us nearer
+};
+struct JoinAsk {
+  bool fights{};         // their presence's combat flag
+  bool hunted{};         // their stars, one or more
+  bool guarded{};        // their presence's zone (kPresenceGuarded)
+  bool lockedIn{};       // a quest holds them where they are (kStoryNoFastTravel)
+  float since{-1.f};     // seconds since our last chosen join (under 0: none)
+  float pointToThem{-1}; // from our fast travel point nearest to them (under 0: none)
+  float usToThem{};      // from our V to them
+};
+inline constexpr float kJoinAgainS = 180.f;
+// A point farther from them than this is not "nearby", and one that does not
+// bring us this much nearer is no way to them.
+inline constexpr float kNearbyM = 1000.f;
+inline constexpr float kNearerM = 100.f;
+JoinHow HowToJoin(const JoinAsk &ask);
+// Whole seconds until the next (0: now).
+std::int32_t JoinAgainIn(float since);
 } // namespace tandem::travel
