@@ -6,6 +6,11 @@ public abstract class VmStubsLedger {
     return TandemVmGetInt("deaths");
   }
 
+  // (The one that fell, by its member id.)
+  public static func TandemRegions_DiedBy(entity: EntityID) -> Uint32 {
+    return Cast<Uint32>(TandemVmGetInt(s"died:\(EntityID.GetHash(entity))"));
+  }
+
   // core/src/npcs.cpp as is.
   public static func TandemNpcRules_MayBury(dead: Bool, unconscious: Bool, defeated: Bool, known: Bool, inCombat: Bool) -> Bool {
     return !dead && !unconscious && !defeated && (!known || !inCombat);
@@ -48,7 +53,14 @@ public func VmTestLedger() -> Void {
 
 @addMethod(TandemNpcs)
 public func VmTestFell(npc: ref<NPCPuppet>) -> Void {
-  this.m_ledger.NoteFell(npc);
+  this.m_ledger.NoteFell(npc, npc.GetEntityID());
+}
+
+// The ledger's once a second.
+@addMethod(TandemNpcs)
+public func VmTestForgetFallen(now: Float) -> Void {
+  this.m_ledger.m_last = now;
+  this.m_ledger.ForgetFallen(now);
 }
 
 @addMethod(TandemNpcs)
@@ -132,6 +144,50 @@ public class TandemVmTestLedger {
     TandemVmRemove(fell);
     npcs.VmTestLedgerAt(200.0);
     TandemVmAssert(!npcs.VmTestBuries(first), "waited for anew");
+    TandemVmSetInt("a hiding", 0);
+  }
+
+  // Its death forgotten (the host's save load): alive again, it is waited for
+  // no more, nor kept out for another's death since; a death that stands
+  // keeps it, one whose word is on its way too.
+  public static func TestOneWhoseDeathIsForgotten() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("note held", 0);
+    TandemVmSetInt("a hiding", 1);
+    npcs.VmTestLedgerAt(100.0);
+    let fell = TandemVmTestLedger.Ganger(9962ul, 62.0);
+    npcs.VmTestFell(fell);
+    npcs.VmTestForgetFallen(101.0);
+    TandemVmSetInt("deaths", 1);
+    let other = TandemVmTestLedger.Ganger(9963ul, 60.0);
+    TandemVmAssert(!npcs.VmTestBuries(other), "its word on its way: the other lives on");
+    TandemVmSetInt("died:9962", 1);
+    npcs.VmTestForgetFallen(102.0);
+    npcs.VmTestForgetFallen(120.0);
+    TandemVmAssert(!npcs.VmTestBuries(other), "its death stands: the other lives on");
+    TandemVmSetInt("died:9962", 0);
+    npcs.VmTestForgetFallen(121.0);
+    TandemVmAssert(npcs.VmTestBuries(other), "forgotten, then a death nobody saw: whoever is looked at first");
+    TandemVmAssert(!npcs.VmTestBuries(fell), "the one that fell before lives");
+    TandemVmSetInt("a hiding", 0);
+  }
+
+  // Up again and fallen again before its first death was let go: known by the
+  // second.
+  public static func TestOneThatFellTwice() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    npcs.VmTestLedgerAt(100.0);
+    let fell = TandemVmTestLedger.Ganger(9964ul, 62.0);
+    npcs.VmTestFell(fell);
+    TandemVmSetInt("died:9964", 1);
+    npcs.VmTestForgetFallen(101.0);
+    TandemVmSetInt("died:9964", 0);
+    npcs.VmTestFell(fell);
+    npcs.VmTestForgetFallen(102.0);
+    TandemVmSetInt("deaths", 1);
+    let other = TandemVmTestLedger.Ganger(9965ul, 60.0);
+    TandemVmAssert(!npcs.VmTestBuries(other), "the second death's word on its way: it is that one");
     TandemVmSetInt("a hiding", 0);
   }
 

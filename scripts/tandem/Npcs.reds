@@ -3139,7 +3139,7 @@ public class TandemNpcs {
   private func KnockedOut(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, player: ref<PlayerPuppet>) -> Void {
     if !known.down && ScriptedPuppet.IsUnconscious(npc) {
       known.down = true;
-      this.m_ledger.NoteFell(npc);
+      this.m_ledger.NoteFell(npc, known.placed);
       let by = this.KillerOf(npc, known, player);
       TandemNative.SendNpcGone(known.npc, 3, by, 0);
       TandemNative.Log(s"npcs: \(known.npc) knocked out (by player \(by))");
@@ -3197,7 +3197,7 @@ public class TandemNpcs {
   // One we ran died: said once, its body watched, the assist paid, its loot.
   private func Died(known: ref<TandemNpcKnown>, body: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Void {
     known.dead = true;
-    this.m_ledger.NoteFell(body);
+    this.m_ledger.NoteFell(body, known.placed);
     let killer = this.KillerOf(body, known, player);
     // No pool where ours spreads none (a takedown's, ours or a guest's:
     // TandemTakedowns.Apply; a quest's): its copies follow (kGoneNoPool).
@@ -5157,7 +5157,7 @@ public class TandemNpcs {
   // One of ours handed over falls: our own world's body of it (Ledger.reds).
   private func NoteFell(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>) -> Void {
     if proxy.native && IsDefined(body) {
-      this.m_ledger.NoteFell(body);
+      this.m_ledger.NoteFell(body, TandemRegions.PlacedOf(proxy.npc));
     }
   }
 

@@ -1025,7 +1025,8 @@ map and comes by an hour later. Built and tested without the game.
   3): as many of our own copies of the entry are kept out as members died
   (`ledger::Deaths::OfEntry`, `TandemRegions.EntryDeaths`,
   `TandemLedger.Buries`): those that fell in our own world by their entity
-  ids, which the game posts them anew under (`NoteFell`; research
+  ids, which the game posts them anew under (`NoteFell`, let go with their
+  deaths, `ForgetFallen`; research
   `engine/npcs.md` §13.7), another's death or one whose id is not back 3 s
   after its entry was: whichever of ours comes first; less those who
   lie here themselves (`TandemNpcs.LyingOf`: without them, one of a group
