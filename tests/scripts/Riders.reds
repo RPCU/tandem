@@ -243,6 +243,11 @@ public func VmTestKnockOut(npc: Uint32) -> Void {
 }
 
 @addMethod(TandemNpcs)
+public func VmTestSeatNow(npc: Uint32, now: Float) -> Void {
+  this.SeatNow(this.FindProxy(npc), now);
+}
+
+@addMethod(TandemNpcs)
 public func VmTestTaken(npc: Uint32) -> Void {
   let event: TandemRegionEvent;
   event.kind = 2;
@@ -501,6 +506,20 @@ public class TandemVmTestRiders {
     npcs.VmTestSeats(100.5);
     npcs.VmTestSeats(101.5);
     TandemVmAssert(!TandemVmTestRiders.Away(2u), "and stays seen, its seat still said");
+    npcs.VmTestSeats(103.0);
+    npcs.VmTestSeats(104.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(1u), "the other has its seat");
+    TandemVmAssert(!npcs.VmTestSeatedIn(2u), "it lies where it fell, never lifted into the car");
+    TandemVmTestRiders.Done();
+  }
+
+  // Knocked out in the tick that chose it for a seat: not seated either.
+  public static func TestKnockedOutAsItsTurnComes() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestKnockOut(1u);
+    npcs.VmTestSeatNow(1u, 101.0);
+    TandemVmAssert(!npcs.VmTestSeatedIn(1u), "not seated");
     TandemVmTestRiders.Done();
   }
 

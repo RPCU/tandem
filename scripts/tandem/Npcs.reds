@@ -4395,6 +4395,13 @@ public class TandemNpcs {
       }
       return;
     }
+    // Knocked out before it sat (its seat stays said): it lies where it fell,
+    // never lifted into the car, and takes no other's turn.
+    if proxy.down {
+      this.ShowOnFoot(proxy, npc);
+      proxy.seatRetryAt = now + 0.5;
+      return;
+    }
     if this.SeatHeld(proxy, npc, now) {
       return;
     }
@@ -4696,6 +4703,11 @@ public class TandemNpcs {
     proxy.seatSatAt = TandemNpcRules.ControllerDue(proxy.seenAt, now) ? now : 0.0;
   }
 
+  // Its seat is said and not taken, and it can sit: neither dead nor knocked out.
+  private static func StillToSit(proxy: ref<TandemNpcProxy>) -> Bool {
+    return proxy.seatChanged && !proxy.dead && !proxy.down;
+  }
+
   // The tick's seat (SeatIn chose it): into its vehicle's free seat, as
   // SeatIn found them.
   private func SeatNow(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
@@ -4706,7 +4718,7 @@ public class TandemNpcs {
     let street = TandemStreet.IsStreetSeat(proxy.seatOwner) && IsDefined(traffic);
     let car = TandemTraffic.Body(game, carId);
     let slot = IsDefined(car) ? TandemVehicles.FreeSlot(game, car, proxy.seatSlot, proxy.id) : n"None";
-    if !IsDefined(npc) || !IsDefined(car) || !IsNameValid(slot) || proxy.dead || !proxy.seatChanged {
+    if !IsDefined(npc) || !IsDefined(car) || !IsNameValid(slot) || !TandemNpcs.StillToSit(proxy) {
       return;
     }
     this.m_seatGateAt = now + TandemNpcRules.SeatEvery();
