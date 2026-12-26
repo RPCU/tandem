@@ -1505,6 +1505,89 @@ public class TandemVmTestNpcCheck {
     TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
   }
 
+  // Ours, handed over with no body here (our V jumped 97 m, below a long
+  // move: pair-shared-anger-handover, 2026-12-26: 7 absent for 2.4 s, then
+  // 7 fallbacks): its proxy comes with the next check that has it in the
+  // session's record, once, no fallback.
+  public static func TestHandedOverBlind() -> Void {
+    let npcs = TandemVmTestNpcCheck.Blind();
+    npcs.VmTestCheck(1.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "not in the record yet: waits");
+    VmShared.Add(5u, 88.0);
+    npcs.VmTestCheck(2.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 88;", "the next check: its proxy");
+    npcs.VmTestCheck(3.0);
+    npcs.VmTestCheck(6.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 88;", "once");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
+  }
+
+  // Out of our range: none, until our V is within it; no fallback.
+  public static func TestHandedOverBlindFar() -> Void {
+    let npcs = TandemVmTestNpcCheck.Blind();
+    VmShared.Add(5u, 256.5);
+    npcs.VmTestCheck(1.0);
+    npcs.VmTestCheck(9.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "far: none");
+    VmScene.Player(1ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    npcs.VmTestCheck(10.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 256.5;", "within range: at once");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
+  }
+
+  // Its proxy spawned by the session's own word first: no second one. That
+  // one lost later is a fallback again.
+  public static func TestHandedOverBlindOwedOnce() -> Void {
+    let npcs = TandemVmTestNpcCheck.Blind();
+    let proxy = npcs.VmTestProxy(5u, EntityID.FromHash(9501ul));
+    proxy.seenAt = 0.6;
+    VmShared.Add(5u, 88.0);
+    npcs.VmTestCheck(1.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "it has one: none made");
+    npcs.VmTestCheck(3.0);
+    npcs.VmTestCheck(5.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 88;", "its body lost: spawned again");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "proxy respawned: proxy 5 lost its body (ours)", "a fallback: it was really lost");
+  }
+
+  // Nobody shares it for 5 s (its taker refused it): owed no more.
+  public static func TestHandedOverBlindForgotten() -> Void {
+    let npcs = TandemVmTestNpcCheck.Blind();
+    npcs.VmTestCheck(7.0);
+    VmShared.Add(5u, 88.0);
+    npcs.VmTestCheck(8.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "as any other missing: 2 s first");
+  }
+
+  // Handed over in place, its body the game's own: the engine takes it back
+  // once our V is gone (pair-input-check, 2026-12-26). One of ours follows,
+  // no fallback.
+  public static func TestTheGamesOwnBodyTakenBack() -> Void {
+    let npcs = TandemVmTestNpcCheck.Blind();
+    let proxy = npcs.VmTestProxy(5u, EntityID.FromHash(9501ul));
+    proxy.native = true;
+    proxy.seenAt = 0.6;
+    VmShared.Add(5u, 88.0);
+    npcs.VmTestCheck(1.0);
+    npcs.VmTestCheck(3.0);
+    npcs.VmTestCheck(5.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 88;", "one of ours");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
+  }
+
+  // Ours, npc 5, its body gone from our world, handed to player 4.
+  private static func Blind() -> ref<TandemNpcs> {
+    VmScene.Reset();
+    VmTandemSystem.Register();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestHandedIn(5u, EntityID.FromHash(9500ul), t"Character.Test");
+    npcs.VmTestGive(5u, 4u);
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 0", "no body: no proxy yet");
+    return npcs;
+  }
+
   // Ours, npc 5 at the wheel of street car `car` (body 9300, gone with
   // it), handed to player 2 at 0.5 s.
   private static func Carried(car: Uint32) -> ref<TandemNpcs> {

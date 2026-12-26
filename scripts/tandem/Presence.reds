@@ -413,7 +413,7 @@ public class TandemPresenceSync {
     let defs = GetAllBlackboardDefs().PlayerStateMachine;
     let weapon = GameObject.GetActiveWeapon(player);
     let held = IsDefined(weapon) ? ItemID.GetTDBID(weapon.GetItemID()) : TDBID.None();
-    let states = [psm.GetInt(defs.MeleeWeapon), psm.GetInt(defs.RightWeapon), psm.GetInt(defs.UpperBody), psm.GetInt(defs.Combat), psm.GetInt(defs.Zones)];
+    let states = [psm.GetInt(defs.MeleeWeapon), psm.GetInt(defs.RightWeapon), psm.GetInt(defs.UpperBody), psm.GetInt(defs.Combat), psm.GetInt(defs.Zones), psm.GetInt(defs.LeftHandCyberware)];
     let world = EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
     let melee = states[0];
     let ranged = states[1];
@@ -438,7 +438,7 @@ public class TandemPresenceSync {
     if same {
       return;
     }
-    TandemNative.LogDebug(s"hands: our V holds \(TDBID.IsValid(held) ? TandemNames.Of(held) : "none") (was \(TDBID.IsValid(this.m_hands) ? TandemNames.Of(this.m_hands) : "none")): melee \(melee), ranged \(ranged), upper body \(states[2]), combat \(states[3]), zone \(states[4]); since the draw \(TandemPresenceSync.Since(now, this.m_drawnAt)) s (world \(TandemPresenceSync.Since(world, this.m_drawnWorld))), an attack \(TandemPresenceSync.Since(now, this.m_attackAt)) s (world \(TandemPresenceSync.Since(world, this.m_attackWorld))), a block \(TandemPresenceSync.Since(now, this.m_blockAt)) s (world \(TandemPresenceSync.Since(world, this.m_blockWorld)))");
+    TandemNative.LogDebug(s"hands: our V holds \(TDBID.IsValid(held) ? TandemNames.Of(held) : "none") (was \(TDBID.IsValid(this.m_hands) ? TandemNames.Of(this.m_hands) : "none")): melee \(melee), ranged \(ranged), upper body \(states[2]), combat \(states[3]), zone \(states[4]), left arm \(states[5]); since the draw \(TandemPresenceSync.Since(now, this.m_drawnAt)) s (world \(TandemPresenceSync.Since(world, this.m_drawnWorld))), an attack \(TandemPresenceSync.Since(now, this.m_attackAt)) s (world \(TandemPresenceSync.Since(world, this.m_attackWorld))), a block \(TandemPresenceSync.Since(now, this.m_blockAt)) s (world \(TandemPresenceSync.Since(world, this.m_blockWorld)))");
     this.m_hands = held;
     this.m_handsStates = states;
   }
