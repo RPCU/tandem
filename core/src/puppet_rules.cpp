@@ -145,6 +145,57 @@ std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::Appeara
   return keys;
 }
 
+DrawnArms DrawnArmsOf(std::string_view armsGroup) {
+  return armsGroup == "holstered_mantis"     ? DrawnArms::Mantis
+         : armsGroup == "holstered_strong"   ? DrawnArms::Strong
+         : armsGroup == "holstered_nanowire" ? DrawnArms::Nanowire
+         : armsGroup == "holstered_launcher" ? DrawnArms::Launcher
+                                             : DrawnArms::None;
+}
+
+std::string_view DrawnGroup(DrawnArms arms) {
+  switch (arms) {
+  case DrawnArms::Mantis:
+    return "unholstered_mantis";
+  case DrawnArms::Strong:
+    return "unholstered_strong";
+  case DrawnArms::Nanowire:
+    return "unholstered_nanowire";
+  case DrawnArms::Launcher:
+    return "unholstered_launcher";
+  case DrawnArms::None:
+    break;
+  }
+  return {};
+}
+
+std::vector<proto::AppearanceKey>
+DrawnArmsToWear(const proto::Appearance &appearance, bool male, DrawnArms arms,
+                const std::function<bool(std::uint64_t resource)> &has) {
+  std::vector<proto::AppearanceKey> keys;
+  if (arms == DrawnArms::None)
+    return keys;
+  const bool said =
+      appearance.drawnArms == static_cast<std::uint8_t>(arms) && !appearance.drawn.empty();
+  bool lacks = !said;
+  if (said)
+    for (const auto &key : appearance.drawn) {
+      // (The nails of a hand: the monowire's group names the plain ones, or
+      // the first-person ones, which a look in third person has already.)
+      if (key.resource == Body("a0_000_fpp__nails.app") ||
+          std::ranges::contains(appearance.look, key) || std::ranges::contains(keys, key))
+        continue;
+      if (has(key.resource))
+        keys.push_back(key);
+      else
+        lacks = true;
+    }
+  if (!lacks)
+    return keys;
+  auto plain = DrawnArmsKeys(appearance.look, male, arms);
+  return plain.empty() ? keys : plain;
+}
+
 bool Reseats(bool dressed, bool seatChanged) { return dressed && seatChanged; }
 
 bool YieldsSeat(bool yielded, bool driverSeat, bool claimed) {

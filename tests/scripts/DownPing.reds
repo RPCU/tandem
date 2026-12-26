@@ -29,12 +29,7 @@ public func VmTestEndDownPing() -> Bool {
   return this.m_downPing.VmTestOn();
 }
 
-public abstract class VmStubsDownPing {
-  // As core/src/revive.cpp Held.
-  public static func TandemReviveRules_Held(life: Int32, release: Bool) -> Bool {
-    return life != 0 && !release;
-  }
-}
+// (TandemReviveRules_Held: ReviveDown.reds.)
 
 public class TandemVmTestDownPing {
   // A tap marks; the hold that gets V up does not, nor its release.

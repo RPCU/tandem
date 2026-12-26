@@ -73,6 +73,10 @@ public abstract class VmStubsArmsSent {
 // What the plugin is asked to put on a body (VmStubsArmsDrawn answers
 // "drawAnswer").
 public abstract class VmStubsArmsDrawn {
+  public static func TandemNative_HasOwnLook(entity: ref<Entity>) -> Bool {
+    return TandemVmGetInt("arms loud") == 0;
+  }
+
   public static func TandemNative_DrawArms(entity: ref<Entity>, player: Uint32, arms: Int32, male: Bool) -> Int32 {
     TandemVmSetStr("drawn", TandemVmGetStr("drawn") + s"\(arms)\(male ? "m" : "f") ");
     return TandemVmGetInt("drawAnswer");
@@ -119,10 +123,10 @@ public class TandemVmTestArms {
     TandemVmSetInt("monowire", 0);
   }
 
-  // The engine puts drawn arms on a body of our own V's sex alone: a woman's
-  // on a man's game are asked for by us, once, and taken off again
-  // (arms-host, combat-throw-launcher, 2026-12-25).
-  public static func TestAWomansDrawnArmsAreAskedFor() -> Void {
+  // The engine's own drawn arms are our V's, on a body of our V's sex alone:
+  // a partner's are asked for by us, once, and taken off again (arms-host,
+  // combat-throw-launcher, 2026-12-25), of either sex.
+  public static func TestAPartnersDrawnArmsAreAskedFor() -> Void {
     VmScene.Reset();
     VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let her = VmScene.Npc(5001ul, t"Character.TandemPuppetWa", new Vector4(0.0, 5.0, 0.0, 1.0));
@@ -146,8 +150,17 @@ public class TandemVmTestArms {
     let him = VmScene.Npc(5002ul, t"Character.TandemPuppetMa", new Vector4(0.0, 6.0, 0.0, 1.0));
     let same = new TandemPuppet();
     same.bodyOn = true;
+    TandemVmSetStr("drawn", "");
+    TandemVmSetInt("arms loud", 1);
     TandemArms.VmTestOther(same, him, t"Items.ProjectileLauncher");
-    TandemVmEqualStr(TandemVmGetStr("drawn"), "1f 0f 0f ", "our own V's sex: the engine's work");
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "", "it took our V's look: left to the engine");
+    TandemVmSetInt("arms loud", 0);
+    TandemVmSetInt("drawAnswer", 3);
+    TandemArms.VmTestOther(same, him, t"Items.ProjectileLauncher");
+    TandemArms.VmTestOther(same, him, t"Items.ProjectileLauncher");
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "4m ", "our own V's sex: his, asked once");
+    TandemArms.VmTestOther(same, him, TDBID.None());
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "4m 0m ", "put away");
   }
 
   // The meshes the engine puts on a partner's body for the cyberware in its
