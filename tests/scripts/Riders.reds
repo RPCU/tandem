@@ -136,9 +136,24 @@ public static func LeaveSeatSpot(game: GameInstance, child: ref<GameObject>, par
 public class VmRides extends VmMounting {
   public let vmRiders: array<EntityID>;
   public let vmCars: array<EntityID>;
+  public let vmSlots: array<CName>;
 
   public final func IsMountedToAnything(child: EntityID) -> Bool {
     return ArrayContains(this.vmRiders, child);
+  }
+
+  // How many of a car's riders sit in `slot` (none: in any), but for `child`.
+  public static func Taken(car: EntityID, slot: CName, child: EntityID) -> Int32 {
+    let rides = VmRides.Get();
+    let taken = 0;
+    let i = 0;
+    while i < ArraySize(rides.vmCars) {
+      if rides.vmCars[i] == car && rides.vmRiders[i] != child && (Equals(slot, n"None") || Equals(rides.vmSlots[i], slot)) {
+        taken += 1;
+      }
+      i += 1;
+    }
+    return taken;
   }
 
   public static func Get() -> ref<VmRides> {
@@ -157,6 +172,9 @@ public static func FreeSlot(game: GameInstance, vehicle: ref<VehicleObject>, wan
   if TandemVmGetInt("riders") == 0 {
     return wrappedMethod(game, vehicle, wanted, child);
   }
+  if TandemVmGetInt("street") == 1 {
+    return IsDefined(vehicle) && VmRides.Taken(vehicle.GetEntityID(), wanted, child) == 0 ? wanted : n"None";
+  }
   let taken = IsDefined(vehicle) && ArrayContains(VmRides.Get().vmCars, vehicle.GetEntityID()) && !VmRides.In(child, vehicle.GetEntityID());
   if taken && TandemVmGetInt("a back seat") == 1 {
     return n"seat_back_left";
@@ -172,6 +190,7 @@ public static func Seat(game: GameInstance, child: ref<GameObject>, parent: ref<
   }
   ArrayPush(VmRides.Get().vmRiders, child.GetEntityID());
   ArrayPush(VmRides.Get().vmCars, parent.GetEntityID());
+  ArrayPush(VmRides.Get().vmSlots, slot);
 }
 
 @wrapMethod(TandemVehicles)
@@ -185,6 +204,7 @@ public static func Unseat(game: GameInstance, child: ref<GameObject>, parentID: 
   if i >= 0 {
     ArrayErase(rides.vmRiders, i);
     ArrayErase(rides.vmCars, i);
+    ArrayErase(rides.vmSlots, i);
   }
 }
 

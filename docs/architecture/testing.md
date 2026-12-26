@@ -1722,6 +1722,43 @@ the pure ones answer as core does.
   2^32 is dynamic: neither measured in game. Not in CI: it needs the
   game's bundle.
 
+### A recorded street
+
+`task street:replay` (`tools/street-replay.py`; three minutes, a line a case):
+the street a real run saw, played to our game outside the game. A case
+(`tests/data/streets/*.street`) is cut from the two logs of a run with `street
+list` in them (`cut RUNS.log SHOWS.log OUT "WHERE FROM"`): each car as it was
+announced, its places, its end, who sat in it, where our V was. A real
+endpoint says it to the whole of our scripts on the plugin's own natives (the
+bench, [script-bench.md](script-bench.md)); the two logs it leaves are read by
+the judge of a run (`tools/run-judge.py`).
+
+- **Caught**: on 5c14c8ea7 (2026-12-26, before #1405 and #1409), built whole,
+  both cases are wrong: 73 of 188 riders never seated and 43 % of the moving cars
+  within 25 m empty; two cars without a body for 36 s. On 201c8a0b0, after
+  them, both are right.
+- **Believed how far**: `compare RUNS.log SHOWS.log CASE` puts the replay beside its
+  run. All six runs of `pair-traffic-drivers` that day, five at one seat a second
+  (`--every 1`), one at four (played after the replay had said its numbers):
+
+<!-- prettier-ignore -->
+| | One a second, in game | replayed | Four a second, in game | replayed |
+| --- | --- | --- | --- | --- |
+| riders never seated | 28 to 42 % | 39 % | 4 of 186 | 11 of 188 |
+| to the seat: median, 90 % | 2.1 to 3.2 s, 6.7 to 10.8 s | 5.1 s, 12.3 s | 1.2 s, 1.8 s | 1.2 s, 2.0 s |
+| moving cars within 25 m empty | 14 to 34 % | 43 % | 6 % | 4 % |
+
+When the queue grows it is harsher than the game by some seconds; when it
+does not, the two agree. One drive, one place, one time of day.
+
+- **What the living world makes up**: a body comes 0.23 s after it is asked for, a
+  seat is taken at once and kept, every car is one record, the frames are 30 a
+  second, no ground, no crowd of our own.
+- **Not seen**: how anybody is drawn (the riders standing in their seats,
+  2026-12-26, were mounted), an engine that refuses a seat, a slow frame.
+- It needs the game's script bundle and CI's bench library; without them it says
+  so and exits 3. So it is not in CI.
+
 ### Replay-proven
 
 A scenario that passed in game with its golden traces recorded need not run
@@ -1947,11 +1984,11 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   every log this machine keeps (a minute). On the 989 kept runs of 2026-12-26
   (396 with both logs; most of them failures, as a pass kept no log): 53 with a
   finding. Red on the real faults: the street's empty cars and late riders
-  (`pair-traffic-drivers`, three passes), the partner frozen on foot
+  (`pair-traffic-drivers`, five drives), the partner frozen on foot
   (`soak-guest` 14:19, and five older boss runs), the loading screen that never
   ended (16:06). Quiet on the 339 other partners' bodies, 71 other rider
-  counts and 49 other loading screens. Not shown: green in game with the riders'
-  mend (#1409), and `standing` on a real log (its line is not in the mod yet).
+  counts and 49 other loading screens. With the riders' mend (#1409) the same drive is right
+  (17:23). Not shown: `standing` red on a real log (its line came with #1423).
   Not every finding was looked at, and of the older boss runs the cause is
   not proven. It reads what the mod says: a fault no line tells (a body drawn
   wrong, a sound) it does not see, and "--" means nothing to judge by.
