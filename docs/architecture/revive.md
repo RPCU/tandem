@@ -335,7 +335,8 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   within **2 m**; moving away or being interrupted cancels; the revived V
   gets up with 40 % health. (3) **Cooldown, per player: 5 minutes.** A V
   that goes down again within 5 minutes of being revived cannot be
-  revived: it is out. (4) A V that is out while another is up **respawns
+  revived: it is out. (A pause menu holds these minutes; the time between
+  two sessions of one world counts.) (4) A V that is out while another is up **respawns
   beside the living partner** once out of combat (or after a short timer
   if the fight drags on), with no death screen, no reload and no death
   penalty; until then it watches from where it lies. (5) The session is

@@ -63,6 +63,10 @@ public abstract class VmStubsRevive {
     TandemVmSetStr("vitals", s"\(life) \(flags)");
   }
 
+  public static func TandemReviveRules_Held(life: Int32, release: Bool) -> Bool {
+    return life != 0 && !release;
+  }
+
   // The other players in the session (VmSession.Join).
   public static func TandemNative_OtherPlayers() -> array<Uint32> {
     let out: array<Uint32>;
@@ -89,6 +93,11 @@ public func VmTestState(protect: Bool, life: Int32, revivedAt: Float, you: Uint3
 @addMethod(TandemRevive)
 public func VmTestDeath(player: ref<PlayerPuppet>, forceKilled: Bool) -> Bool {
   return this.OnDeath(player, forceKilled);
+}
+
+@addMethod(TandemRevive)
+public func VmTestRevivedNow() -> Void {
+  this.m_revivedAt = this.m_now;
 }
 
 @addMethod(TandemRevive)
@@ -151,6 +160,30 @@ public class TandemVmTestRevive {
     revive.VmTestDeath(player, false);
     TandemVmEqualInt(revive.VmTestLife(), 2, "down again 120 s after a revive: out");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Revive-OutAgain: Down again within 5 minutes: no revive"), "the rule said: " + TandemVmGetStr("notice"));
+  }
+
+  // The 5 minutes stand still under a pause menu, but not between two
+  // sessions of one world: rejoined 10 minutes later, our V can be revived.
+  public static func TestTheFiveMinutesRunBetweenSessions() -> Void {
+    let revive = VmRevive.Scene(0);
+    let player = GetPlayer(GetGameInstance());
+    revive.VmTestClock(100.0);
+    revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
+    revive.VmTestRevivedNow();
+    revive.VmTestClock(700.0);
+    revive.VmTestDeath(player, false);
+    TandemVmEqualInt(revive.VmTestLife(), 2, "a menu held the game for 10 minutes: out");
+
+    revive = VmRevive.Scene(0);
+    player = GetPlayer(GetGameInstance());
+    revive.VmTestClock(100.0);
+    revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
+    revive.VmTestRevivedNow();
+    revive.SessionEnded();
+    revive.InSession();
+    revive.VmTestClock(700.0);
+    revive.VmTestDeath(player, false);
+    TandemVmEqualInt(revive.VmTestLife(), 1, "rejoined 10 minutes later: down, revivable");
   }
 
   // Judy (2) goes out: that she needs no revive, while somebody is up for her
