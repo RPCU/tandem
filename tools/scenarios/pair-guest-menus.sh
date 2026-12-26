@@ -85,12 +85,12 @@ mkdir -p "$out"
 # ahead left the car in a wall, the second menu measured one that stood
 # (2026-12-24, twice).
 {
-  echo 'limit 90'
+  echo 'limit 150'
   echo 'needs veh == 1'
   echo 'until autoavail == 1 timeout 15'
   echo 'act autodrive on'
   echo 'until auto == 1 timeout 5'
-  echo 'until speed > 8 timeout 30'
+  echo 'until speed > 8 timeout 80' # (AutoDrive waits for a light, for somebody in the road)
   echo 'wait 24'
   echo 'optional act autodrive off'
   echo 'trigger lt 1 3'
@@ -101,7 +101,7 @@ mkdir -p "$out"
 menus_drive() {
   $1 pilot run "$out/menus-drive.pilot" >"$2" 2>&1 &
   driver=$!
-  for _ in $(seq 1 160); do
+  for _ in $(seq 1 380); do
     ! grep -q 'ok: until speed > 8' "$2" || return 0
     kill -0 "$driver" 2>/dev/null || break
     sleep 0.25
