@@ -287,6 +287,11 @@ tasks:
     cmds:
       - tools/scenario.sh {{.CLI_ARGS}}
 
+  rehearse:
+    desc: "A scenario's own steps on games that are programs, seconds a run: it passes when all goes well and fails when the games do (-- NAME... | --changed REV)"
+    cmds:
+      - python3 tests/harness/rehearse.py {{.CLI_ARGS}}
+
   run:judge:
     desc: "What a player saw go wrong in a run's logs, whatever it tested (task run:judge -- GAME.log [PARTNER.log] | --kept)"
     cmds:

@@ -427,6 +427,22 @@ jobs:
           tail -1 "$RUNNER_TEMP/box/output.txt" >>"$GITHUB_STEP_SUMMARY"
           exit "$status"
 
+      # The scenarios a branch changes, on games that are programs (testing.md,
+      # "A scenario rehearsed"): with no kept logs here, lines as short as the
+      # waits take. At most a dozen: the rest by task rehearse.
+      - name: Changed scenarios rehearsed
+        if: steps.inputs.outputs.proven != 'true'
+        timeout-minutes: 15
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -o pipefail
+          # (Since the push before; a branch's first: its last commit.)
+          git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=HEAD~1
+          mapfile -t names < <(git diff --name-only --diff-filter=AMR "$BEFORE" HEAD -- 'tools/scenarios/*.sh' | xargs -rn1 basename -s .sh | head -12)
+          [ ${#names[@]} != 0 ] || names=(smoke drive glass-guest)
+          python3 tests/harness/rehearse.py -j 4 "${names[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+
       # What the stand-in games said and the runs kept (no real game's).
       - uses: actions/upload-artifact@v7
         if: failure()
