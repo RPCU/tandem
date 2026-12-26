@@ -250,7 +250,7 @@ public class VmShotsLately extends TandemShots {
     return this.vmHanded;
   }
 
-  public func HandedAway(id: EntityID) -> Bool {
+  public func HandedAway(hitEvent: ref<gameHitEvent>) -> Bool {
     return this.vmAway;
   }
 }

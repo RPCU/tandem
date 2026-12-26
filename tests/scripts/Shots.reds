@@ -43,6 +43,7 @@ public class TandemVmTestShots {
     TandemVmSetTime(36.6);
     TandemVmAssert(shots.IsSimulatedHit(atV), "a missile's blast 3.5 s on is the shot's, no proxy's own");
     TandemVmAssert(shots.SimulatedByGuest(atV), "and the owner's own copy of it is left to that V's game");
+    TandemVmAssert(shots.HandedAway(atV) && !shots.HandedAway(TandemVmTestShots.Blast(ganger, v)), "so is its blast on that V's car");
     TandemVmAssert(!shots.IsSimulatedHit(TandemVmTestShots.Blast(ganger, v)), "a plain shot's 3 s are over");
     TandemVmAssert(!shots.SimulatedByGuest(TandemVmTestShots.Blast(ganger, v)), "on both games");
     TandemVmAssert(!shots.SimulatedByGuest(TandemVmTestShots.Blast(boss, third)), "the blast that caught a third V is the owner's");

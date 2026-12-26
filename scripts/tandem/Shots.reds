@@ -803,14 +803,16 @@ public class TandemShots {
     return false;
   }
 
-  // Whether that NPC of ours fires at another V's puppet now: its shots are
-  // that player's game's to count (Announce), ours for their looks. The
-  // damage pipeline: it only reads.
-  public func HandedAway(id: EntityID) -> Bool {
+  // Whether the hit is of a shot our NPC fired at another V's puppet: that
+  // player's game's to count (Announce), ours for its looks. The damage
+  // pipeline: it only reads.
+  public func HandedAway(hitEvent: ref<gameHitEvent>) -> Bool {
+    let id = hitEvent.attackData.GetInstigator().GetEntityID();
+    let blast = TandemShots.IsBlast(hitEvent);
     let now = this.Now();
     let i = 0;
     while i < ArraySize(this.m_announcedBy) {
-      if this.m_announcedBy[i] == id && this.m_announcedAt[i] != 0u && TandemShots.Announced(now, this.m_announcedTime[i]) {
+      if this.m_announcedBy[i] == id && this.m_announcedAt[i] != 0u && TandemShots.InFlight(now, this.m_announcedTime[i], this.m_announcedGuided[i], blast) {
         return true;
       }
       i += 1;
