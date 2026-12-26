@@ -2023,6 +2023,11 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   ended (16:06). Quiet on the 339 other partners' bodies, 71 other rider
   counts and 49 other loading screens. With the riders' mend (#1409) the same drive is right
   (17:23). Not shown: `standing` red on a real log (its line came with #1423).
+  Added that evening, each red on its real log: two unlike cars standing in one
+  another (17:33, mended by #1446), a scene's prop off its hand (`soak-guest`,
+  three runs; #1461), a copy killed in its seat that is a ragdoll there (18:32,
+  18:33; #1464). `coming back` (a guest whose line is lost) has only made-up
+  logs: its lines come with that change.
   Not every finding was looked at, and of the older boss runs the cause is
   not proven. It reads what the mod says: a fault no line tells (a body drawn
   wrong, a sound) it does not see, and "--" means nothing to judge by.

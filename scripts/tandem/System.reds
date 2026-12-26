@@ -30,6 +30,8 @@ public class TandemPuppet {
   // stand-in), and the clothes it was given.
   public let appearanceChanges: Int32;
   public let worn: array<TweakDBID>;
+  // When its head is counted, once a body (TandemDressing.CheckHead; 0: done).
+  public let headAt: Float;
   // The held items received for this player that the puppet holds.
   public let heldChanges: Int32;
   // What its hands were last asked to hold, and when they are looked at
@@ -3277,6 +3279,9 @@ public class TandemSystem extends ScriptableSystem {
         case 4:
           this.m_you = event.player;
           TandemSessionRules.NoteEnd("");
+          if IsDefined(this.m_travel) {
+            this.m_travel.ForgetChosen();
+          }
           if IsDefined(this.m_revive) {
             this.m_revive.InSession();
           }
