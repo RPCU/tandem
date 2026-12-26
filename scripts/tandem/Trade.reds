@@ -63,6 +63,10 @@ public class TandemTradeTable {
   // asked the game for it.
   private let m_screen: wref<FullscreenVendorGameController>;
   private let m_dirty: Bool;
+  // The body the last table's screen was asked on, and such a screen that came
+  // up once its trade was over (Late).
+  private let m_tableOn: EntityID;
+  private let m_late: wref<FullscreenVendorGameController>;
   private let m_opening: Bool;
   private let m_openAt: Float;
   // Items we took whose stats are stamped again once the game's own
@@ -146,6 +150,7 @@ public class TandemTradeTable {
       }
     }
     this.SaveLock(this.HeldOut());
+    this.CloseLate();
     // (One we asked for since the last trade began after it, whenever it ends.)
     if now < this.m_saveFrom && this.m_saveStep == 0 {
       this.m_savedSince = false;
@@ -574,6 +579,7 @@ public class TandemTradeTable {
     // at the end of this file).
     let storage = new StorageUserData();
     storage.storageObject = puppet;
+    this.m_tableOn = puppet.GetEntityID();
     this.m_opening = true;
     this.m_openAt = this.m_now;
     let local = GetPlayer(this.m_game);
@@ -641,6 +647,33 @@ public class TandemTradeTable {
     }
     let puppet = this.m_system.PuppetOf(this.m_with);
     return IsDefined(puppet) && puppet.GetEntityID() == object.GetEntityID();
+  }
+
+  // `object` is a partner's body and no table (any more): the trade ended
+  // while its screen was up, or before the game drew it (a fight as they
+  // accept). A storage on that body would take our items for good, or hand out
+  // what the body wears.
+  public func WasTable(object: wref<GameObject>) -> Bool {
+    if !IsDefined(object) || this.IsTable(object) {
+      return false;
+    }
+    let id = object.GetEntityID();
+    return (EntityID.IsDefined(this.m_tableOn) && id == this.m_tableOn) || (IsDefined(this.m_system) && this.m_system.PlayerOfPuppet(id) != 0u);
+  }
+
+  // That screen came up all the same: closed on the next tick (its own set-up
+  // runs on after OnSetUserData).
+  public func Late(screen: ref<FullscreenVendorGameController>) -> Void {
+    this.m_late = screen;
+    TandemNative.Log("trade: the table's screen came up after the trade was over: closed");
+  }
+
+  public func CloseLate() -> Void {
+    let screen = this.m_late;
+    this.m_late = null;
+    if IsDefined(screen) {
+      screen.TandemTradeClose();
+    }
   }
 
   // The screen we asked for is on its way up (it must not stop time).
@@ -1671,6 +1704,10 @@ public final func GetStorageItems() -> array<ref<gameItemData>> {
   if IsDefined(table) && table.IsTable(this.m_VendorObject) {
     return table.Shown();
   }
+  if IsDefined(table) && table.WasTable(this.m_VendorObject) {
+    let none: array<ref<gameItemData>>;
+    return none;
+  }
   return wrappedMethod();
 }
 
@@ -1687,6 +1724,10 @@ public final func TransferItem(source: wref<GameObject>, target: wref<GameObject
   let table = TandemTradeTable.Of(game);
   if IsDefined(table) && table.IsTable(this.m_VendorObject) {
     table.Move(source, itemData, amount);
+    return;
+  }
+  if IsDefined(table) && table.WasTable(this.m_VendorObject) {
+    TandemNative.Log("trade: a move on the table's screen refused: the trade is over: nothing moves");
     return;
   }
   if TandemWorldOverlay.StorageLocked() {
@@ -1707,11 +1748,11 @@ protected cb func OnSetUserData(userData: ref<IScriptable>) -> Bool {
   if IsDefined(table) && IsDefined(this.m_storageUserData) && table.IsTable(this.m_storageUserData.storageObject) {
     table.Bind(this);
     this.TandemTradeRefresh();
-  } else {
-    if IsDefined(this.m_storageUserData) && TandemWorldOverlay.StorageLocked() {
-      // Our own stash or a car's trunk: looked at, nothing moved (TransferItem).
-      TandemText.NoticeAs(GetGameInstance(), SimpleMessageType.Neutral, 6.0, "HostWorld-StorageLocked");
-    }
+  } else if IsDefined(table) && IsDefined(this.m_storageUserData) && table.WasTable(this.m_storageUserData.storageObject) {
+    table.Late(this);
+  } else if IsDefined(this.m_storageUserData) && TandemWorldOverlay.StorageLocked() {
+    // Our own stash or a car's trunk: looked at, nothing moved (TransferItem).
+    TandemText.NoticeAs(GetGameInstance(), SimpleMessageType.Neutral, 6.0, "HostWorld-StorageLocked");
   }
   return result;
 }
