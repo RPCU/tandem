@@ -1464,6 +1464,45 @@ trace-replay`): a change to core that alters what a recorded session
    machine (a record id is its name's CRC-32 and length): `record-names.py
 tweakdb` does for the mock's, the simulator's and the scenarios'.
 
+### The engine outside the game
+
+`tools/engine.sh` (`task engine -- …`, `tools/engine/`): the 2.51 exe mapped
+into a Linux process (no Wine, no game running), its own type system, script
+loader and script VM called as they are; its Windows calls are answered by
+`win32.cpp`. For what redscript-vm can only be told (script-bench.md).
+
+- `vm call NAME [TYPE:VALUE…] [--in CLASS] [--scripts DIR]`: a script
+  function or a native, the game's or one of DIR's: `vm call RoundF
+Float:2.6`. `vm list WORD`: their names.
+- `vm test`: §13.453 reproduced, then what the VM does with a call's result, a
+  bare local, a null reference… (research `engine/re.md` §13.480).
+- Our script tests in the game's VM (307 of 312 on 2026-12-24) are not here:
+  with the tests written since, its loader faults (a null lock, cause not
+  found; not a class of the game they are made from). Their prototype is the
+  branch `engine-vm` (#1226).
+- `fall --test`, `fall --late MS`, `street X Y Z [--late MS]`
+  (`physx.py`, `street.py`): a V's capsule (0.35 m, 1.80 m, a step of 0.35)
+  in the game's own PhysX (3.4.3), on a floor or on the world's collision there
+  (`tools/archive/ground.py`), the ground as late as asked; `street` then
+  walks it 4 m each way. A ground up to some 0.37 s late lifts V back on it
+  (65 to 70 cm fallen), a later one lets it through for good, at 30, 60 and
+  120 fps. At -1082.18 2031.48 V stands at 13.174 (`spots-ground.tsv`: 13.17).
+  Reads the game's `PhysX3*_x64.dll` and `PxFoundation_x64.dll` from
+  `.cache/re/v2.51/dll/`; `street` also what `task re:ground` does. Not in
+  it: what the game wraps around PhysX (its own locomotion, its gravity, a V
+  held while its place loads), entities' collision, vehicles.
+- **Natives of plugins** (Codeware's, ours, other mods'): `stubs.py` declares
+  them from the bundle as the loader is about to check it (242 classes, 2,302
+  methods); an answer is given by name, else it is the type's empty value.
+- **Reads, and never copies into the repository**: `.cache/re/v2.51/`
+  (`Cyberpunk2077.exe`, `cyberpunk2077_addresses.json`, from the game:
+  tools/re/README.md), `~/.cache/tandem/redscript-base` (the game's bundle, the
+  mods' scripts) and the redscript tools `task scripts:check` builds; writes
+  `~/.cache/tandem/engine`. Without them it says so and exits 3. Not in CI.
+- **Cannot show**: threads (one runs), the engine's objects (an entity here
+  is zeros with an empty class's methods), our plugin's C++, what Codeware
+  changes in the VM (its own `New` and `Cast` opcodes), timing. Only 2.51.
+
 ### What the game runs caught
 
 The in-game sweeps b29 to b33 and the test loop of 2026-12-05 (PRs #382 to

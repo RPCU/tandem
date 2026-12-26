@@ -329,7 +329,7 @@ found through this table, each number once.
 | 13.451 | The engine moves what it drives kinematically in PreBuckets (group 3: `vehicleMoveSystem/Update`, `TransformAnimator/OnTick`; the group registrar 4259268103, the systems registered in groups 3 and 11 on 2.50 and 2.51), before the buckets place what rides it; our script tick moves a copy in PostBuckets, after V is placed in it | `vehicles.md` |
 | 13.452 | A frame's undilated step: `FrameInfo.details->deltaTime` in PreBuckets equals the world's step in normal time, the real time in slow motion (`timeDilation` beside it), 66 ms in a freeze as the world's | `time.md` |
 | 13.463 | A handle field written from two threads: the engine's store is not atomic, both writers release the old value; `TargetShootComponent.m_weaponRecord`, rewritten for each shot of a different gun: measured in game, a gun's TweakDB record loses a reference about every two minutes of four gangers' fire; leading cause of the record destroyed on 2026-12-23, not shown to have caused it | `re.md` |
-| 13.453 | A struct temporary given to a native's `script_ref` (`EntityID.ToHash(npc.GetEntityID())`) reads another value: one constant for 39 NPCs in game; a local is read right (AsRef takes the frame's last lvalue address over the temporary's buffer) | `re.md` |
+| 13.453 | A struct temporary given to a native's `script_ref` (`EntityID.ToHash(npc.GetEntityID())`) reads another value: a struct's own method, one constant for 39 NPCs in game: RedLib frees the temporary self before the method's body reads it; an ordinary `script_ref` parameter reads right (`tools/scripts-temporaries.py` refuses both: a declaration does not tell them apart) | `re.md` |
 | 13.454 | A seated puppet's own graph puts its WeaponRight bone 0.42 m off its hand (the slot follows the bone, the item its slot; on foot 0.08 m); V's shadow arms rest on the door in a seat's combat while its own arms aim | `animation.md` |
 | 13.460 | The pictures a phone contact can show: any `UIIcon` record; the phone's atlases have no picture of V, the wardrobe's person outline is one | `ui.md` |
 | 13.464 | Which sounds have a place (`eventsmetadata.json`, `maxAttenuation`): no `ui_*` a mark uses, the quickhacks' own 50 m | `presence.md` |
@@ -356,6 +356,7 @@ found through this table, each number once.
 | 13.519 | A V's chosen breast size and genitals show on a bare body alone: the controller, the slots and tags it asks, and what a puppet's follows | `appearance.md` |
 | 13.515 | A bump throws an NPC off its bike by script (`HandleBikeCollisionReaction`): a ragdoll at 0.30 s, out of the seat at 0.40 s, from 6.5 m/s (a player's 13); a partner's puppet on a copy too | `vehicles.md` |
 | 13.518 | A car hitting V on foot (`gameOnCarHitPlayer`): two makers, the push 0 to 500 as the car's speed goes 0 to 50 m/s | `vehicles.md` |
+| 13.480 | What the script VM does, asked of the exe itself outside the game: how it is started in a Linux process, and what comes of a call's result, a bare local, a null reference, numbers, texts and arrays past their end | `re.md` |
 
 ## Top traps (one line each)
 

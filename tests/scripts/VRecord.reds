@@ -582,6 +582,22 @@ public class TandemVmTestVRecord {
   }
 
   // All given: nothing left out is said.
+  // Home with all of it: the way back to that host (what ended the session
+  // was said a tenth of a second before the loading screen).
+  public static func TestHomeSaysTheWayBack() -> Void {
+    VmScene.Reset();
+    let recent: array<TandemHost>;
+    VmCoop.Get().recent = recent;
+    TandemVRecord.SayHome(GetGameInstance());
+    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-Home: Back in your own world. Your V keeps what it earned in co-op: saved", "a host with no name");
+    let host: TandemHost;
+    host.name = "Rook";
+    ArrayPush(recent, host);
+    VmCoop.Get().recent = recent;
+    TandemVRecord.SayHome(GetGameInstance());
+    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-HomeFrom: Back in your own world. Your V keeps what it earned in co-op: saved. To go back to Rook: pause menu, Co-op, Join a game", "the last host joined");
+  }
+
   public static func TestAllGivenSaysNothingLeft() -> Void {
     TandemVmTestVRecord.Scene();
     let record = new TandemVRecord();
