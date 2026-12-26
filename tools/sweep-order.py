@@ -10,6 +10,11 @@
   scenario that stops or spends its game) or in the sweep ("last, ") stays so.
 
   tools/sweep-order.py [--since YYYY-MM-DD] [--why] [RESULTS...]
+  tools/sweep-order.py --running ROLE[,KEY=VALUE...]
+
+--running: the order kept, but the group the game already runs as (its
+.started) comes first of its part (one game, two games, last): a sweep begun
+after another needs no start for it.
 
 The past: every results.txt of every worktree's .cache/sweeps since --since
 (21 days), or the files named. A scenario never run counts as one that fails
@@ -50,12 +55,25 @@ def past(paths):
     return runs
 
 
+def running_first(lines, running):
+    parts = collections.OrderedDict()
+    for line in lines:
+        group = line.rstrip("\n").partition("\t")[2].split("\t")[0]
+        part, role = re.match(r"((?:last, )?(?:two games, )?)(.*)", group).groups()
+        parts.setdefault(part, []).append((",".join(role.split()) != running, line))
+    return [line for entries in parts.values() for _, line in sorted(entries, key=lambda entry: entry[0])]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--since", type=datetime.date.fromisoformat, default=datetime.date.today() - datetime.timedelta(days=21))
     parser.add_argument("--why", action="store_true")
+    parser.add_argument("--running")
     parser.add_argument("results", nargs="*")
     args = parser.parse_args()
+    if args.running is not None:
+        sys.stdout.writelines(running_first(sys.stdin, args.running))
+        return
     since = datetime.datetime.combine(args.since, datetime.time()).timestamp()
     runs = past(args.results or results_files(since))
 
@@ -67,13 +85,19 @@ def main():
         count, _, total = runs.get(name, (0, 0, 0))
         return total / count if count else 90.0
 
-    def stops(name):
+    def text_of(name):
         try:
             with open(f"tools/scenarios/{name}.sh") as file:
-                text = file.read()
+                return file.read()
         except OSError:
-            return False
-        return bool(re.search(r"^[^#\n]*\$game stop|^# spends the game", text, re.M))
+            return ""
+
+    def stops(name):
+        return bool(re.search(r"^[^#\n]*\$game stop|^# spends the game", text_of(name), re.M))
+
+    # (Those of one save together: each loaded once, tools/saves.sh.)
+    def saves(name):
+        return re.findall(r"^# (?:partner )?save: .*", text_of(name), re.M)
 
     groups = collections.defaultdict(list)
     for line in sys.stdin:
@@ -88,7 +112,7 @@ def main():
         key=lambda item: (item[0][0], item[0][1], -sum(map(chance, item[1])) / (START + sum(map(seconds, item[1]))), item[0][2]),
     )
     for (_, _, group), names in order:
-        for name in sorted(names, key=lambda n: (stops(n), -chance(n) / seconds(n), n)):
+        for name in sorted(names, key=lambda n: (stops(n), saves(n), -chance(n) / seconds(n), n)):
             why = ""
             if args.why:
                 count, failed, _ = runs.get(name, (0, 0, 0))

@@ -20,4 +20,16 @@ want='pair-new often some pair-steady steady other-role final '
   echo "tools_sweep_order: $got(want $want)"
   exit 1
 }
+# The role the game runs as first, in its part of the sweep; the rest as it was.
+got=$(printf '%s\t%s\n' one host two 'host link=ask' three join four 'two games, host' five 'two games, join' six 'last, join' |
+  python3 tools/sweep-order.py --running join | cut -f1 | tr '\n' ' ')
+[ "$got" = 'three one two five four six ' ] || {
+  echo "tools_sweep_order: --running join: $got"
+  exit 1
+}
+got=$(printf '%s\t%s\n' one host two 'host link=ask' three join | python3 tools/sweep-order.py --running host,link=ask | cut -f1 | tr '\n' ' ')
+[ "$got" = 'two one three ' ] || {
+  echo "tools_sweep_order: --running host,link=ask: $got"
+  exit 1
+}
 echo "tools_sweep_order: passed"

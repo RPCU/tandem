@@ -108,6 +108,17 @@ game() { # NAME: a game's side: its commands taken, their lines said
       line '[script] arrival: beside player 1 already'
       echo "[$(date '+%F %T.%3N')] [info    ] [   320] [tandem] joined (player 2, Rook)" >>"$box/$ours/game/red4ext/logs/tandem-2026-01-01-00-00-00.log"
       ;;
+    # The save in place, loaded in the running game (tools/game.sh load-save):
+    # how many the menu finds; Continue loads one.
+    'exit menu anyway')
+      line "[script] campaign: reading the metadata of $(find "$box/$me/compatdata" -name sav.dat | wc -l) save(s)"
+      line '[script] coop: main menu closed'
+      ;;
+    'coop continue')
+      line '[script] system attached'
+      line 'session: starting as host on UDP 1'
+      line '[script] playing'
+      ;;
     'coop leave')
       players=none
       line '[script] story: off'
@@ -133,6 +144,20 @@ for me in "$ours" "$theirs"; do
   game "$me" &
   games+=($!)
 done
+# Each game's own saves, and a library of two (tools/saves.sh).
+own_saves=()
+for me in "$ours" "$theirs"; do
+  own_saves+=("$box/$me/compatdata/pfx/drive_c/users/steamuser/Saved Games/CD Projekt Red/Cyberpunk 2077")
+  mkdir -p "${own_saves[-1]}/AutoSave-0" "${own_saves[-1]}/AutoSave-1"
+  echo "own of $me" | tee "${own_saves[-1]}/AutoSave-0/sav.dat" >"${own_saves[-1]}/AutoSave-1/sav.dat"
+done
+export TANDEM_SAVES=$box/library TANDEM_SAVE_MANIFESTS=$box/manifests
+mkdir -p "$box/manifests" "$box/library/spot/QuickSave-0" "$box/library/rich/QuickSave-0"
+for name in spot rich; do
+  echo "$name" >"$box/library/$name/QuickSave-0/sav.dat"
+  printf 'place = %s\nsha256 = %s\n' "$([ "$name" = spot ] && echo '70 80 9' || echo none)" \
+    "$(sha256sum "$box/library/$name/QuickSave-0/sav.dat" | cut -d' ' -f1)" >"$box/manifests/$name.save"
+done
 port_a=$("$box/tree/tools/instance.sh" port "$ours") port_c=$("$box/tree/tools/instance.sh" port "$theirs")
 # (Two names with one port: the partner's is 100 above, as scenario.sh has it.)
 [ "$port_c" != "$port_a" ] || port_c=$((port_a + 100))
@@ -148,6 +173,23 @@ at "10 20 30"
 staged
 stands ours "10 20 30 0"
 pause 1.5
+S
+# From a save of the library: loaded in the running game, V at its place; one
+# that is not here; the partner's own.
+sc save-loads - '# save: spot' <<'S'
+ensure host
+stands ours "70 80 9 0"
+staged
+S
+sc save-absent - '# save: nowhere' <<'S'
+ensure host
+staged
+S
+sc save-of-partner - '# needs two games
+# partner save: rich' <<'S'
+ensure host
+partner_join
+staged
 S
 sc falls-once - <<'S'
 ensure host
@@ -370,6 +412,15 @@ check() { # NAME WANT-REGEX... : the run's output has each
   echo "ok: $name"
 }
 check passes '^  PASS \([0-9]+ s\): its subject is not counted' '^  game: running this build as host' '^  time: before [0-9]+, reset [1-9][0-9]*, start [0-9]+, join 0, staging [0-9]+, test [1-4], end [0-9]+ s' '^== tested: [1-3] s of [0-9]+ s'
+own_state() { (cd "$box" && find "${own_saves[@]}" -type f -exec sha256sum {} + | sort -k2); }
+own_before=$(own_state)
+check save-absent 'harness: save nowhere is not here' '^  PASS \('
+check save-loads '^  harness: ours: save loaded in the running game: spot$' '^  at 70 80 9' '^  PASS \('
+[ "$(own_state)" = "$own_before" ] || { echo "tools_scenario: a game's own saves are not as they were" && own_state && exit 1; }
+# (The library's still plays: the next one without it has its own loaded back.)
+check passes '^  harness: ours: save loaded in the running game: own$' '^  PASS \('
+check save-of-partner '^  harness: partner: save loaded in the running game: rich$' '^  PASS \('
+[ "$(own_state)" = "$own_before" ] || { echo "tools_scenario: the partner's own saves are not as they were" && own_state && exit 1; }
 echo 1 >"$box/$ours.falls"
 check falls-once 'ours V not at 10 20 30, settled at 510.00' '^  at 10 20 30' '^  PASS \('
 echo 9 >"$box/$ours.falls"
@@ -475,7 +526,7 @@ check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the pa
 echo '55.00 20.00 30.00' >"$box/$theirs.car"
 check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
 rm "$box/$theirs.car"
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL12 PASS11 STAGING9 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL12 PASS15 STAGING9 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
