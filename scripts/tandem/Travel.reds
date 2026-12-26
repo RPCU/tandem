@@ -148,6 +148,12 @@ public class TandemTravel {
   // What the arrival waits for, said as it changes (pair-aggro's partner
   // waited 90 s for an unsaid reason, 2026-11-29).
   private let m_arrivalWhy: String;
+  // The same said to the player, once an arrival (TellArrivalWait).
+  private let m_arrivalTold: Bool;
+  // The player we asked to join us (the phone's row), since when: with no
+  // answer once their offer has lapsed, we are told (TellNoAnswer).
+  private let m_asked: Uint32;
+  private let m_askedAt: Float;
   // Our world stands still in the session, as System.WatchStill says it
   // ("": it runs).
   private let m_stillWhy: String;
@@ -192,6 +198,7 @@ public class TandemTravel {
     this.m_alongLater = null;
     this.m_alongSay = 0u;
     this.m_jumpedAt = 0.0;
+    this.m_asked = 0u;
     TandemNative.TakenFarClear();
     this.m_arrival = 0u;
     this.m_arriving = false;
@@ -295,6 +302,11 @@ public class TandemTravel {
     if player == 0u {
       this.m_offeredAt = this.m_now;
     }
+    // (Together already, it is not shown to them: no answer to wait for.)
+    if player != 0u && reason == 1 && Vector4.Distance(at, TandemNative.RemotePosition(player)) >= TandemTravel.TogetherMetres() {
+      this.m_asked = player;
+      this.m_askedAt = this.m_now;
+    }
     let whom = player == 0u ? "everyone" : this.NameOf(player);
     TandemNative.Log(s"travel: offered \(whom) to join us (offer \(offer), reason \(reason))");
     return offer;
@@ -347,6 +359,7 @@ public class TandemTravel {
       TandemNative.Log(s"travel: offer \(this.m_offer.offer) of \(this.NameOf(this.m_offer.player)) lapsed");
       this.Hide();
     }
+    this.TellNoAnswer();
     if !this.ArrivalHeld() {
       this.TryArrival();
     }
@@ -397,6 +410,7 @@ public class TandemTravel {
   public func ArriveBeside(host: Uint32) -> Void {
     this.m_arrival = host;
     this.m_arrivalSince = 0.0;
+    this.m_arrivalTold = false;
     TandemNative.Log(s"arrival: to \(this.NameOf(host)) once our V is free to go");
   }
 
@@ -474,6 +488,36 @@ public class TandemTravel {
     return "";
   }
 
+  // The arrival waits for our V: the player is told what for, once it has
+  // lasted 3 s (a save made in a car, a stool, a scene of our own): nothing on
+  // screen said that a join was waiting, for up to 90 s.
+  private func TellArrivalWait(wait: String, name: String) -> Void {
+    if this.m_arrivalTold || this.m_now - this.m_arrivalSince < 3.0 {
+      return;
+    }
+    let key = TandemTravel.ArrivalWaitKey(wait);
+    if StrLen(key) == 0 {
+      return;
+    }
+    this.m_arrivalTold = true;
+    this.Notice(key, 8.0, name);
+  }
+
+  // What the player reads for a wait they can end, or that ends by itself
+  // ("": nothing to say).
+  public static func ArrivalWaitKey(wait: String) -> String {
+    switch wait {
+      case "in a vehicle":
+        return "Travel-WaitVehicle";
+      case "in a workspot":
+        return "Travel-GetUp";
+      case "in a scene":
+        return "Travel-WaitScene";
+      default:
+        return "";
+    }
+  }
+
   private func SayArrivalWait(wait: String) -> Void {
     if NotEquals(wait, this.m_arrivalWhy) {
       this.m_arrivalWhy = wait;
@@ -515,10 +559,12 @@ public class TandemTravel {
     let wait = this.ArrivalWait(local, host, at);
     this.SayArrivalWait(wait);
     if StrLen(wait) > 0 {
+      this.TellArrivalWait(wait, name);
       if this.m_now - this.m_arrivalSince > TandemTravel.ArrivalSeconds() {
         this.m_arrival = 0u;
         TandemNative.Log(s"arrival: given up (\(wait)): \(name)'s marker and Join \(name) bring us there");
-        TandemText.Notice(this.m_game, "Session-JoinedOf", name);
+        // (Not beside them: how to get there.)
+        this.Notice("Session-JoinedApart", 8.0, name);
       }
       return;
     }
@@ -1018,8 +1064,25 @@ public class TandemTravel {
     TandemNative.Log(s"travel: offer \(offer.offer) of \(name) not shown: on our way somewhere");
   }
 
+  // Asked to join us, they let it lapse: said, or we wait for nobody. (An
+  // offer to everyone is news on their screens, no question of ours.)
+  private func TellNoAnswer() -> Void {
+    if this.m_asked == 0u || this.m_now - this.m_askedAt < TandemTravel.OfferSeconds() + 2.0 {
+      return;
+    }
+    let player = this.m_asked;
+    this.m_asked = 0u;
+    if StrLen(TandemNative.PlayerName(player)) > 0 {
+      TandemNative.Log(s"travel: \(this.NameOf(player)) did not answer our offer");
+      this.Notice("Phone-NoAnswer", 4.0, this.NameOf(player));
+    }
+  }
+
   private func Answered(e: TandemRegroup) -> Void {
     this.m_partner = e.player;
+    if e.player == this.m_asked {
+      this.m_asked = 0u;
+    }
     let name = this.NameOf(e.player);
     // Their answer may be their pick on our call ("Join NAME"): the call is
     // over here too (as their regroup offer and trade picks, #163); left, it
@@ -1127,6 +1190,12 @@ public class TandemTravel {
       return false;
     }
     let offer = this.m_offer;
+    // Held by a fight, a vehicle, the police: said why, and the offer stays
+    // for the rest of its time (out of the car, the key joins). Answered no
+    // here, their screen said that we stay where we are.
+    if this.JoinHeld(offer.player) {
+      return false;
+    }
     this.Hide();
     TandemNative.Log(s"travel: joining \(this.NameOf(offer.player)) (offer \(offer.offer))");
     // Where they are now, if they moved on since.
@@ -1155,6 +1224,39 @@ public class TandemTravel {
 
   // ---- getting there ----
 
+  // The game's own locks hold a join too (combat, a vehicle, the police, a
+  // call; a quest's of our game's), but our own story's while it waits in the
+  // session: no quest of ours runs to lift them (story::JoinHeldBy). True:
+  // held, and the player told by what.
+  private func JoinHeld(player: Uint32) -> Bool {
+    let travel = this.FastTravel();
+    if !IsDefined(travel) {
+      return false;
+    }
+    let lock = travel.TandemJoinLock();
+    if !IsNameValid(lock) {
+      return false;
+    }
+    let name = this.NameOf(player);
+    this.Notice(TandemTravel.HeldKey(lock), 5.0, name);
+    TandemNative.Log(s"travel: cannot join \(name): fast travel is locked here (\(travel.TandemLocks()))");
+    return true;
+  }
+
+  // What the player reads for a lock (its {1}: whom they were to join).
+  public static func HeldKey(lock: CName) -> String {
+    switch lock {
+      case n"InCombat":
+        return "Travel-InFight";
+      case n"InVehicle":
+        return "Travel-InVehicle";
+      case n"PreventionSystem":
+        return "Travel-Hunted";
+      default:
+        return "Travel-Blocked";
+    }
+  }
+
   // `along`: taken along (TakenAlong), every move hidden.
   private func Join(player: Uint32, offer: Uint32, at: Vector4, yaw: Float, point: TweakDBID, marker: Uint64, along: Bool) -> Bool {
     let local = GetPlayer(this.m_game);
@@ -1163,12 +1265,7 @@ public class TandemTravel {
       return false;
     }
     let name = this.NameOf(player);
-    // The game's own locks hold for us too (combat, a vehicle, the police, a
-    // call; a quest's of our game's), but our own story's while it waits in
-    // the session: no quest of ours runs to lift them (story::JoinHeldBy).
-    if IsNameValid(travel.TandemJoinLock()) {
-      this.Notice("Travel-Blocked", 4.0);
-      TandemNative.Log(s"travel: cannot join \(name): fast travel is locked here (\(travel.TandemLocks()))");
+    if this.JoinHeld(player) {
       return false;
     }
     if !travel.IsFastTravelEnabled() {
@@ -1640,7 +1737,8 @@ private final func RefreshInputHints() -> Void {
   if this.HasSelectedMappin() {
     name = TandemMarkers.NameOf(this.selectedMappin.GetMappin());
   }
-  let ours = NotEquals(name, "") && this.GetFastTravelSystem().IsFastTravelEnabled();
+  // As the join itself has it: a guest's own story's locks do not hold it.
+  let ours = NotEquals(name, "") && !IsNameValid(this.GetFastTravelSystem().TandemJoinLock());
   // Solo: no marker of ours, no hint to show or take back.
   if !ours && !TandemNative.IsStarted() {
     return;
