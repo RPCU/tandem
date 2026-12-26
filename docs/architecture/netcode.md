@@ -365,10 +365,10 @@ write` follows `net pass` when a line was written.
   (`TandemLevels.RowOf`, `TandemNpcProxy.scaled`), one walk does both, the
   check takes the next frame, and `Follow` asks nothing for a proxy on foot
   that no seat concerns (`TestCostProxies`: worst frame 1,399,929 to
-  178,881, mean 94,200 to 46,108). With no time bubble, no NPC's place nor
+  178,881, mean 94,200 to 46,450). With no time bubble, no NPC's place nor
   factor is asked (`TestCostTime`: 37,125 to 876 a frame, on every game).
   The street: another game's twin sought among its cars alone
-  (`TestCostStreet`: 334,392 to 260,177 a round, worst 542,951 to 267,149).
+  (`TestCostStreet`: 334,392 to 262,708 a round, worst 542,951 to 269,680).
   An NPC's visibility stat is read only while it sees a puppet; the devices
   get 960 looks a second, not 32 a frame, whatever the frame rate.
 - **Log levels** (`tandem.ini` `log = warn | info | debug`, default info):

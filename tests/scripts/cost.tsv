@@ -80,11 +80,11 @@ TestCostNpcs75	npc sweep	489
 TestCostNpcs75	npc look	240
 TestCostNpcs75	npc unlisted	28
 TestCostNpcs75	npc holdback	8
-TestCostProxies	mean	46108
+TestCostProxies	mean	46450
 TestCostProxies	worst	178881
 TestCostProxies	npc follow	41027
 TestCostProxies	npc proxies	2840
-TestCostProxies	npc check	2232
+TestCostProxies	npc check	2574
 TestCostProxies	sample	8
 TestCostStandIns	mean	688534
 TestCostStandIns	worst	921055
@@ -105,9 +105,9 @@ TestCostStandIns	npc attitudes	14171
 TestCostStandIns	npc look	3637
 TestCostStandIns	npc sweep	3427
 TestCostStandIns	npc unlisted	343
-TestCostStreet	mean	260177
-TestCostStreet	worst	267149
-TestCostStreet	sample	260177
+TestCostStreet	mean	262708
+TestCostStreet	worst	269680
+TestCostStreet	sample	262708
 TestCostTime	mean	876
 TestCostTime	worst	1302
 TestCostTime	time	876

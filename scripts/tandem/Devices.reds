@@ -842,6 +842,20 @@ public class TandemDevices extends ScriptableSystem {
     }
   }
 
+  // How many devices this frame looks at: 960 a second, 32 a frame at most,
+  // as many at 30 frames a second as at 60 or 120, where a frame has less
+  // room for them.
+  private func LooksDue(now: Float) -> Int32 {
+    // steps: looks are counted, a coarse clock's come out even over a second
+    let passed = now - this.m_lookedAt;
+    this.m_lookedAt = now;
+    // steps: as above
+    this.m_looksDue = passed < 0.0 ? 32.0 : MinF(this.m_looksDue + passed * 960.0, 32.0);
+    let looks = FloorF(this.m_looksDue);
+    this.m_looksDue -= Cast<Float>(looks);
+    return looks;
+  }
+
   // What an action just touched, then a share of the ones around us.
   private func LookAround(now: Float) -> Void {
     if this.m_dirty {
@@ -861,15 +875,7 @@ public class TandemDevices extends ScriptableSystem {
       }
     }
     let count = ArraySize(this.m_devices);
-    // 960 looks a second, 32 a frame at most: as many at 30 frames a second
-    // as at 60 or 120, where a frame has less room for them.
-    // steps: looks are counted, a coarse clock's come out even over a second
-    let passed = now - this.m_lookedAt;
-    this.m_lookedAt = now;
-    // steps: as above
-    this.m_looksDue = passed < 0.0 ? 32.0 : MinF(this.m_looksDue + passed * 960.0, 32.0);
-    let budget = Min(count, FloorF(this.m_looksDue));
-    this.m_looksDue -= Cast<Float>(FloorF(this.m_looksDue));
+    let budget = Min(count, this.LooksDue(now));
     if this.m_cursor >= count {
       this.m_cursor = 0;
     }

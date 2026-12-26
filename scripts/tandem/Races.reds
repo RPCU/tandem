@@ -181,6 +181,11 @@ public class TandemRaces {
     return IsDefined(races) && races.SharesRacers();
   }
 
+  // Racer, `any` as AnyRacers said for this walk.
+  public static func RacerOf(any: Bool, game: GameInstance, vehicle: ref<VehicleObject>) -> Bool {
+    return any && TandemRaces.Racer(game, vehicle);
+  }
+
   public static func Racer(game: GameInstance, vehicle: ref<VehicleObject>) -> Bool {
     let races = TandemRaces.Of(game);
     return IsDefined(races) && IsDefined(vehicle) && races.SharesRacers() && GameInstance.GetRacingSystem(game).IsAIVehicleRegistered(vehicle);

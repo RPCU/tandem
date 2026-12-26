@@ -4932,9 +4932,10 @@ public class TandemNpcs {
     return true;
   }
 
-  // Shared, neither a proxy nor ours here, nor waiting for its vehicle.
-  private func MissingHere(npc: TandemSyncNpc) -> Bool {
-    return !IsDefined(this.FindProxy(npc.npc)) && !IsDefined(this.FindNpc(npc.npc)) && !this.Carried(npc);
+  // Shared, neither a proxy (`found`: the one its check has) nor ours here,
+  // nor waiting for its vehicle.
+  private func MissingHere(npc: TandemSyncNpc, found: ref<TandemNpcProxy>) -> Bool {
+    return !IsDefined(found) && !IsDefined(this.FindProxy(npc.npc)) && !IsDefined(this.FindNpc(npc.npc)) && !this.Carried(npc);
   }
 
   private func ForgetCarried(i: Int32) -> Void {
@@ -4955,6 +4956,16 @@ public class TandemNpcs {
       }
       i -= 1;
     }
+  }
+
+  // The proxy of `npc` by the list of their ids made as this check began
+  // (null: none then).
+  private func ProxyIn(ids: array<Uint32>, npc: Uint32) -> ref<TandemNpcProxy> {
+    let at = ArrayFindFirst(ids, npc);
+    if at < 0 {
+      return null;
+    }
+    return this.m_proxies[at];
   }
 
   // Our proxies against the session's record of what the host shares (the
@@ -4981,18 +4992,14 @@ public class TandemNpcs {
       // through, held by a seat it left: 130 to 440 m off on a rider's game,
       // 2026-11-23) is put back there, out of the player's sight when it can
       // be: at most 20 s in sight.
-      let at = ArrayFindFirst(ids, npc.npc);
-      let far: ref<TandemNpcProxy>;
-      if at >= 0 {
-        far = this.m_proxies[at];
-      }
+      let far = this.ProxyIn(ids, npc.npc);
       let farBody = IsDefined(far) && TandemNpcRules.Movable(far.ready, far.dead, far.down, far.seatWaits, EntityID.IsDefined(far.seatedIn)) ? this.ProxyBody(far.id) as GameObject : null;
       if IsDefined(farBody) {
         this.CheckStray(npc, far, farBody, now);
       }
       // One beyond 250 m of our V waits there, unshown; within again, it
       // is spawned as its put-off spawn would have been (npcs::MissingFor).
-      if !IsDefined(far) && this.MissingHere(npc) {
+      if this.MissingHere(npc, far) {
         let first = this.MissingSince(npc.npc, now);
         let v = GetPlayer(this.m_game);
         let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
