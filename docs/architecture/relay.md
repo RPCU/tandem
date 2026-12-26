@@ -176,8 +176,10 @@ loss costs its own sessions a short hold (below), nobody else's.
     channel it had; padded to 64) and gets that channel back when free, so
     the host's proxy (and ENet) knows it at the same local address. So does
     a guest whose public address changed (Wi-Fi to cable, a VPN, a router's
-    new mapping), its old address silent for 0.75 s (`movedAfter`): its game
-    asks after 1 s without a word from the relay, and stays in the session.
+    new mapping), once its old address is silent for 0.75 s (`movedAfter`):
+    its game asks after 1 s without a word from the relay, is not answered
+    while the old address may speak yet, asks again every 0.5 s and stays in
+    the session. If the old address speaks, it gets another channel.
   - meanwhile the session **holds** its relayed players (below), so
     nobody leaves: positions freeze for the gap, then play goes on. Test
     "a relay that restarts within the hold" (`tests/relay_test.cpp`) kills

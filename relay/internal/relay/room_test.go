@@ -82,8 +82,14 @@ func TestAGuestKeepsItsChannelOverANewAddress(t *testing.T) {
 	s.handle(guestA, Data(0, []byte("before")), now)
 
 	moved := netip.MustParseAddrPort("192.0.2.40:6100")
-	// Its game asks once it has heard nothing for a second.
-	now = now.Add(time.Second)
+	// Its game asks once it has heard nothing for a second: of a host that
+	// only pings, half of that may have passed before the move. No answer
+	// yet; it asks again.
+	now = now.Add(movedAfter - 200*time.Millisecond)
+	if out, ok := s.handle(moved, RejoinGuest(secret, ch), now); ok {
+		t.Fatalf("answered %v while the old address may speak yet", out)
+	}
+	now = now.Add(500 * time.Millisecond)
 	s.handle(guestB, Data(0, []byte("here")), now)
 	if r := mustHandle(t, s, moved, RejoinGuest(secret, ch), now); r.Channel != ch {
 		t.Fatalf("got channel %d, had %d", r.Channel, ch)
@@ -100,8 +106,17 @@ func TestAGuestKeepsItsChannelOverANewAddress(t *testing.T) {
 	}
 	// One that speaks keeps its channel, whoever asks for it; so does one of
 	// a session whose secret the asker does not have.
-	if r := mustHandle(t, s, nobody, RejoinGuest(secret, other), now); r.Channel == other {
-		t.Fatal("a living guest's channel was given away")
+	for i := range 3 {
+		s.handle(guestB, Data(0, []byte("here")), now)
+		out, ok := s.handle(nobody, RejoinGuest(secret, other), now)
+		if i < 2 && ok {
+			t.Fatalf("asking %d: answered", i)
+		} else if i == 2 {
+			if r := mustReply(t, out, ok); !r.Registered || r.Channel == other {
+				t.Fatalf("a living guest's channel asked for: %+v", r)
+			}
+		}
+		now = now.Add(500 * time.Millisecond)
 	}
 	if r := mustHandle(t, s, nobody, RejoinGuest([SecretSize]byte{4}, ch), now); r.Error != ErrNoSession {
 		t.Fatalf("another secret: %+v", r)

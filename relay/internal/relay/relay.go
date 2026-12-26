@@ -243,6 +243,10 @@ type client struct {
 	flags      byte
 	introduced time.Time
 
+	// Under Server.mu: when its channel was first asked for from another
+	// address (registerGuest).
+	wanted time.Time
+
 	// A guest of an open session: its link's bandwidth, each way (under mu).
 	up, down bucket
 }
@@ -253,10 +257,12 @@ type client struct {
 // its place until IdleTimeout, unless another needs it.
 const goneAfter = 20 * time.Second
 
-// Silent this long, a guest may have moved: its channel goes to the address
-// that asks for it with the secret. A relayed guest speaks several times a
-// second (its ENet pings every 0.5 s), and asks once it heard nothing for
-// 1 s (RelayTimes::probeMs).
+// A guest's channel asked for with the secret from another address: its
+// player moved if the address that has it is silent this long, before the
+// first asking or after it (registerGuest). A relayed guest speaks several
+// times a second (its ENet pings every 0.5 s); its game asks once it heard
+// nothing for 1 s (RelayTimes::probeMs), so perhaps 0.5 s after the move,
+// then every 0.5 s.
 const movedAfter = 750 * time.Millisecond
 
 type session struct {
@@ -615,7 +621,7 @@ func (s *Server) control(out []byte, from, who netip.AddrPort, d datagram, size 
 	case typeRegisterHost, typeRegisterHostKeep, typeRegisterHostOpen, typeRegisterHostOpenKeep:
 		return s.registerHost(out, from, who, d, now), true
 	case typeRegisterGuest, typeRejoinGuest:
-		return s.registerGuest(out, from, who, d, now), true
+		return s.registerGuest(out, from, who, d, now)
 	case typeRequestCode, typeReclaimCode:
 		return s.requestCode(out, from, d, size, now)
 	case typeResolveCode:
@@ -1053,22 +1059,32 @@ func (s *Server) bindKept(sess *session, now time.Time) {
 
 // registerGuest: a RejoinGuest gets the channel it asks for when it is free
 // (a guest back on a relay that restarted keeps its place at the host).
-func (s *Server) registerGuest(out []byte, from, who netip.AddrPort, d datagram, now time.Time) []byte {
+func (s *Server) registerGuest(out []byte, from, who netip.AddrPort, d datagram, now time.Time) ([]byte, bool) {
 	sess := s.sessions[d.secret]
 	if sess == nil {
 		s.Metrics.refused(refusedNoSession)
-		return appendError(out, ErrNoSession)
+		return appendError(out, ErrNoSession), true
 	}
 	if c := s.clients.get(from); c != nil && c.session == sess && c.channel != 0 {
 		c.lastSeen.Store(s.mono(now)) // a retry
-		return appendRegistered(out, c.channel)
+		return appendRegistered(out, c.channel), true
 	}
 	if d.kind == typeRejoinGuest {
 		// Asked for from another address, its own silent since: the player's
 		// address changed, and the host goes on hearing the same guest.
-		if old := sess.guests[d.channel]; old != nil && s.silentFor(old, now) >= movedAfter {
-			s.log.Info("guest moved", "guest", from, "channel", d.channel, "host", sess.host.addr)
-			s.forget(old.addr)
+		// One that spoke a moment ago may have just moved: no answer until
+		// movedAfter has passed since the first asking (the game asks
+		// again), and another channel if it spoke meanwhile.
+		if old := sess.guests[d.channel]; old != nil {
+			if s.silentFor(old, now) >= movedAfter {
+				s.log.Info("guest moved", "guest", from, "channel", d.channel, "host", sess.host.addr)
+				s.forget(old.addr)
+			} else if since := now.Sub(old.wanted); since < movedAfter || since > goneAfter {
+				if since > goneAfter {
+					old.wanted = now
+				}
+				return out, false
+			}
 		}
 	}
 	if len(sess.guests) >= s.cfg.MaxGuests {
@@ -1076,7 +1092,7 @@ func (s *Server) registerGuest(out []byte, from, who netip.AddrPort, d datagram,
 		gone := s.longestSilent(sess)
 		if gone == nil || s.silentFor(gone, now) < goneAfter {
 			s.Metrics.refused(refusedFull)
-			return appendError(out, ErrSessionFull)
+			return appendError(out, ErrSessionFull), true
 		}
 		s.forget(gone.addr)
 	}
@@ -1099,7 +1115,7 @@ func (s *Server) registerGuest(out []byte, from, who netip.AddrPort, d datagram,
 	sess.mu.Unlock()
 	s.clients.put(guest)
 	s.log.Info("guest joined", "guest", from, "channel", channel, "host", sess.host.addr)
-	return appendRegistered(out, channel)
+	return appendRegistered(out, channel), true
 }
 
 // forward hands a datagram to the other side of its session, rewritten in
