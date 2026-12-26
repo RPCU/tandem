@@ -149,8 +149,10 @@ The first one also holds what tandem wrote for you: `tandem.ini`, the hosts
 you joined (`recent.txt`, `campaigns.txt`), your host key (`host.key`), the
 last session's summary and your bug reports. Outside them tandem writes
 nothing but small notes inside the saves made with it (whether a save is a
-co-op campaign, the rewards a guest was already paid). Loading such a save
-without tandem has not been tried: keep a copy of your saves from before.
+co-op campaign, the rewards a guest was already paid). Such a save
+loads without tandem, with the same V, items and stats (tried once,
+2026-12-25, on patch 2.51); keep a copy of your saves from before all the
+same.
 
 ## First start
 

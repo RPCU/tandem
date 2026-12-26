@@ -166,8 +166,10 @@ les hôtes rejoints (`recent.txt`, `campaigns.txt`), votre clé d'hôte
 (`host.key`), le résumé de la dernière session et vos rapports de bug. En
 dehors, tandem n'écrit rien d'autre que de petites notes dans les
 sauvegardes faites avec lui (si une sauvegarde est une campagne coop, les
-récompenses déjà payées à un invité). Charger une telle sauvegarde sans
-tandem n'a pas été essayé : gardez une copie de vos sauvegardes d'avant.
+récompenses déjà payées à un invité). Une telle sauvegarde se charge sans
+tandem, avec le même V, les mêmes objets et les mêmes statistiques (essayé
+une fois, le 25 décembre 2026, avec la mise à jour 2.51) ; gardez quand même
+une copie de vos sauvegardes d'avant.
 
 ## Premier lancement
 
