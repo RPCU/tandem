@@ -361,6 +361,11 @@ copy; `scripts/tandem/SeatHacks.reds`):
   within 100 m, and another target looked at takes its place at once. The
   view is never turned.
 
+- **It is said**: the game's hint bar tells a passenger only how to get out
+  (seen, 2026-12-24), so ours adds "Scan and quickhack" with the player's
+  binding (`VisionHold`) while our V rides so with a cyberdeck, off while it
+  scans (`TandemSeatHacks.Hint`; not run in game).
+
 A target dead or gone from this game during the upload loses the hack and
 its RAM, as on foot. The tick says which vehicle we ride
 (`PlayerPuppet.m_tandemRide`, never saved), the hooks read it; nothing is
