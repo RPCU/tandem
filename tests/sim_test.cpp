@@ -1102,6 +1102,31 @@ TEST_CASE("sim look: the saved body keys, male by default") {
   CHECK(look.hints.size() == look.items.size());
   CHECK(look == sim::RandomLook(proto::Body::Male, 7, keys));
   CHECK_FALSE(picked.empty());
+  // A brand's drawn arms, in the skin of its V: four, none without a skin.
+  const auto arms = [](proto::Body body, std::string_view name) {
+    proto::Appearance v{.body = body};
+    for (const auto &part : sim::StockLook(body))
+      v.look.push_back(sim::KeyOf(part));
+    v.drawnArms = sim::ArmsOf(name);
+    return sim::BrandArms(v);
+  };
+  for (const auto body : {proto::Body::Male, proto::Body::Female})
+    for (const std::string_view name : {"mantis", "gorilla", "monowire", "launcher"}) {
+      CAPTURE(name);
+      const auto keys = arms(body, name);
+      CHECK(keys.size() == (name == "monowire" ? 1 : name == "gorilla" ? 2 : 3));
+    }
+  CHECK(arms(proto::Body::Male, "mantis")[0] != arms(proto::Body::Female, "mantis")[0]);
+  CHECK(arms(proto::Body::Male, "").empty());
+  CHECK(sim::LookKeysOf("creator", proto::Body::Male).size() ==
+        sim::StockLook(proto::Body::Male).size());
+  // Another skin: head, torso and arms, and the drawn arms with them.
+  proto::Appearance dark{.body = proto::Body::Male, .drawnArms = 1};
+  for (const auto &part : sim::StockLook(proto::Body::Male))
+    dark.look.push_back(sim::KeyOf(part));
+  CHECK(sim::Reskin(dark.look, "no_such_skin") == 0);
+  CHECK(sim::Reskin(dark.look, "05_bl_espresso") == 3);
+  CHECK(sim::BrandArms(dark)[0] != arms(proto::Body::Male, "mantis")[0]);
   // Another jacket: one piece differs. Another outfit: every one does.
   const auto differ = [&](const proto::Appearance &other) {
     REQUIRE(other.items.size() == look.items.size());

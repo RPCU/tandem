@@ -432,7 +432,10 @@ What is shared, in short:
   out at once. Only when every V is down at
   once does the host's game show the death screen.
 - **Travel**: when one player fast travels, the others are offered to
-  join; you can ride in a partner's car when a seat is free ("Ride with
+  join. **Join NAME** (their row in your phone, their marker on the map)
+  brings you to them, once every 3 minutes, not while either of you is in a
+  fight or wanted; when they are in a guarded place, you arrive at your
+  nearest fast travel point outside; you can ride in a partner's car when a seat is free ("Ride with
   NAME"). Partners may drive your cars (`lend` in `tandem.ini`).
 - **Pointing**: the scanner's tag key (the middle mouse button by default),
   pressed outside the scanner, marks what you look at for your partners;
