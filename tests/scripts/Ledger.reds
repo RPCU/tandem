@@ -12,9 +12,18 @@ public abstract class VmStubsLedger {
   }
 
   // core/src/npcs.cpp as is.
-  // (Nothing changes hands: 0.)
+  // (Nothing changes hands, 0, unless a test sets "lends".)
   public static func TandemNpcRules_Lend(lent: Bool, inScene: Bool, metres: Float, held: Bool, ownerTalks: Bool) -> Int32 {
-    return 0;
+    if TandemVmGetInt("lends") == 0 {
+      return 0;
+    }
+    if !lent {
+      return !ownerTalks && inScene && metres >= 0.0 && metres <= 6.0 ? 1 : 0;
+    }
+    if held && metres >= 0.0 {
+      return 0;
+    }
+    return ownerTalks || metres < 0.0 || metres > 10.0 ? 2 : 0;
   }
 
   public static func TandemNpcRules_Lendable(inScene: Bool, crowd: Bool, vendor: Bool) -> Bool {
@@ -501,6 +510,62 @@ public class TandemVmTestLedger {
     TandemVmSetInt("a hiding", 0);
   }
 
+  private static func Seen() -> ref<TandemVisibility> {
+    return (TandemVmGet("system:TandemSystem") as VmTandemSystem).Visibility();
+  }
+
+  private static func Vendor(npcs: ref<TandemNpcs>, tier: Int32) -> ref<VmNpc> {
+    TandemVmSetInt("a hiding", 1);
+    TandemVmSetInt("lends", 1);
+    TandemVmSetInt("vendors all", 1);
+    TandemVmSetInt("note held", 0);
+    TandemVmSet("scenes", new VmScenes());
+    VmTandemSystem.Register().Visibility().Start(GetGameInstance());
+    VmScene.StateMachine().SetInt(GetAllBlackboardDefs().PlayerStateMachine.HighLevel, tier);
+    let own = TandemVmTestLedger.Ganger(9951ul, 1.5);
+    npcs.VmTestProxy(78u, TandemVmTestLedger.Ganger(9952ul, 1.5).GetEntityID()).record = t"Character.Test";
+    return own;
+  }
+
+  // Our V in the middle of a talk with our own vendor as its owner's comes
+  // (a join beside Viktor): ours stays, its choices and its shop with it,
+  // the proxy out of the way; the other way round once the talk is over.
+  public static func TestAVendorOurVTalksWithStays() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    let own = TandemVmTestLedger.Vendor(npcs, 2);
+    let visibility = TandemVmTestLedger.Seen();
+    let proxy = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9952ul)) as NPCPuppet;
+    npcs.VmTestSuppress(own);
+    npcs.VmTestLendNear();
+    TandemVmAssert(!visibility.IsAbsent(own), "ours goes on talking");
+    TandemVmAssert(visibility.IsAbsent(proxy), "its owner's is out of the way");
+    VmScene.StateMachine().SetInt(GetAllBlackboardDefs().PlayerStateMachine.HighLevel, 1);
+    npcs.VmTestLendNear();
+    TandemVmAssert(visibility.IsAbsent(own), "the talk over: ours is held back");
+    TandemVmAssert(!visibility.IsAbsent(proxy), "its owner's trades with us");
+    npcs.VmTestLendNear();
+    TandemVmAssert(visibility.IsAbsent(own), "and stays so, near as our V is");
+  }
+
+  // Its owner's dies during the talk: that body is shown.
+  public static func TestATalkingVendorDiesAtItsOwners() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    let own = TandemVmTestLedger.Vendor(npcs, 2);
+    let visibility = TandemVmTestLedger.Seen();
+    npcs.VmTestSuppress(own);
+    npcs.VmTestProxyDies(78u);
+    npcs.VmTestLendNear();
+    TandemVmAssert(visibility.IsAbsent(own), "ours is held back");
+  }
+
+  // No talk: a vendor in its own scene beside our V is held back at once.
+  public static func TestAVendorNobodyTalksWithIsHeldBack() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    let own = TandemVmTestLedger.Vendor(npcs, 1);
+    npcs.VmTestSuppress(own);
+    TandemVmAssert(TandemVmTestLedger.Seen().IsAbsent(own), "held back");
+  }
+
   // One already held back for its twin is not the one kept out for a death
   // elsewhere: the one that stands here is.
   public static func TestNotOneHeldBack() -> Void {
@@ -527,6 +592,32 @@ public class TandemVmTestLedger {
     npcs.VmTestBuries(again);
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "our copy is kept out of our world"), "the new body kept out");
   }
+}
+
+// A vendor as a test says it (what the game's market knows is the game's).
+@wrapMethod(TandemVendors)
+public static func IdsOf(body: ref<ScriptedPuppet>) -> array<EntityID> {
+  if TandemVmGetInt("vendors all") == 0 {
+    return wrappedMethod(body);
+  }
+  let ids: array<EntityID>;
+  ArrayPush(ids, body.GetEntityID());
+  return ids;
+}
+
+@addMethod(TandemNpcs)
+public func VmTestSuppress(npc: ref<NPCPuppet>) -> Void {
+  this.Suppress(npc);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestLendNear() -> Void {
+  this.LendNear();
+}
+
+@addMethod(TandemNpcs)
+public func VmTestProxyDies(npc: Uint32) -> Void {
+  this.FindProxy(npc).dead = true;
 }
 
 @addMethod(TandemNpcs)
