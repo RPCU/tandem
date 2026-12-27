@@ -587,7 +587,7 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   by hits there ragdolled at their death (told) and were read.
   [2.5-verified] (logs)
 
-### 13.564 Why a far body never ragdolls again, and why a laid one never slept (2026-12-27, capstone of the 2.51 exe 3.0.88.65183, pair-corpse-far's and pair-corpse-pose's logs of 2bbf702a0; the mend not run)
+### 13.564 Why a far body never ragdolls again, and why a laid one never slept (2026-12-27, capstone of the 2.51 exe 3.0.88.65183, pair-corpse-far's and pair-corpse-pose's logs of 2bbf702a0)
 
 - **`entRagdollComponent`'s event handlers** (registered by its type,
   `0x14179FEA0`): the activation request (`0x1417A28A0`) and the animated one
@@ -623,7 +623,9 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   the next body (109: 0.37 m a second after each lay, 0.70 m at the end).
   [2.51-offline] the wake, [2.51-tested] the slide
 - Used: `WriteRagdoll` writes code 0x0D for each actor after slot 53;
-  `TandemCorpses.Restart`. [to-see]
+  `TandemCorpses.Restart`. [2.51-tested] both (`pair-corpse-pose`, `pair-corpse-far`,
+  2026-12-27): a laid copy stays, and wakes to a shove (0.06 m, as an unlaid
+  body) and a blast (0.49 m); a body started anew was read 1 s later, 80 m off.
 
 ### 13.315 An NPC's blood pool (2026-12-11, read in final.reds of 2.51, not run)
 
