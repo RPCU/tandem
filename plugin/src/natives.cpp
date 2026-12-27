@@ -979,6 +979,7 @@ struct TandemNative : Red::IScriptable {
   static std::int32_t
   SubmitAppearance(Red::Handle<Red::game::ui::ICharacterCustomizationState> state, bool male,
                    bool voiceMale, Red::CString arms, Red::CString element,
+                   std::int32_t firstColour, std::int32_t secondColour,
                    Red::DynArray<Red::TweakDBID> items, Red::DynArray<TandemRecordHint> hints) {
     proto::Appearance appearance;
     appearance.body = male ? proto::Body::Male : proto::Body::Female;
@@ -998,6 +999,8 @@ struct TandemNative : Red::IScriptable {
     appearance.drawn = engine::CollectDrawn(
         state, male,
         {std::string(puppets::DrawnGroup(drawn)), puppets::ElementGroup(drawn, element.c_str())});
+    if (drawn != puppets::DrawnArms::None)
+      appearance.armColours = puppets::ArmColoursOf(firstColour, secondColour);
     // Our own look's pieces are on our disk: the check of a partner's.
     ModRecords::Get().CheckDepot(appearance.look);
     const auto keys = static_cast<std::int32_t>(appearance.look.size());
@@ -1095,6 +1098,24 @@ struct TandemNative : Red::IScriptable {
     return engine::ScheduleParts(entity, engine::Parts::Feet,
                                  puppets::SplitFeet(appearance->look, shod).feet);
   }
+
+  // Whose colours the scene's styled arms are in (puppets::SceneArmColours):
+  // 0 as they are, 1 a partner's to put on (ArmColour), 2 our own V's again.
+  // Game thread (TandemArmColours alone).
+  static std::int32_t ArmColoursStep(bool ours, bool gameSet, Red::DynArray<std::uint32_t> there) {
+    std::vector<puppets::SceneArmColours::Partner> partners;
+    for (const auto player : there) {
+      std::uint32_t changes = 0;
+      const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+      partners.push_back({player, appearance ? appearance->armColours : 0});
+    }
+    return static_cast<std::int32_t>(s_armColours.Next(ours, gameSet, partners));
+  }
+  static std::int32_t ArmColour(bool second) {
+    return static_cast<std::int32_t>((s_armColours.On() >> (second ? 0 : 24)) & 0xFFFFFF);
+  }
+  static std::uint32_t ArmColoursWhose() { return s_armColours.Whose(); }
+  inline static puppets::SceneArmColours s_armColours;
 
   // What this puppet's morph target manager is still to be asked for its
   // player's shape (engine::TakeShapeSteps): a region then its target, each
@@ -3196,6 +3217,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteItems);
   RTTI_METHOD(ApplyRemoteLook);
   RTTI_METHOD(DrawArms);
+  RTTI_METHOD(ArmColoursStep);
+  RTTI_METHOD(ArmColour);
+  RTTI_METHOD(ArmColoursWhose);
   RTTI_METHOD(TakeShape);
   RTTI_METHOD(HasOwnLook);
   RTTI_METHOD(WearFeet);

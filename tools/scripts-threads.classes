@@ -33,6 +33,7 @@ CerberusDetectionCombat < AIbehaviorconditionScript < AIBehaviorScriptBase < ISc
 CerberusDetectionOpticalCamo < AIbehaviorconditionScript < AIBehaviorScriptBase < IScriptable
 CerberusRangedKillTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 ConsumeAction < BaseItemAction < BaseScriptableAction < DeviceAction < Event < IScriptable
+CyberwareCustomizationSystem < NativeCyberwareCustomizationSystem < ScriptableSystem < IScriptableSystem < IScriptable
 DamageSystem < IDamageSystem < IReplicatedGameSystem < IGameSystem < IScriptable
 DeathDecisions < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 DeathDecisionsWithResurrection < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable

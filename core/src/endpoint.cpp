@@ -3307,7 +3307,9 @@ void Endpoint::SetLocalAppearance(proto::Appearance appearance) {
       m_localAppearance->look == appearance.look && m_localAppearance->items == appearance.items &&
       m_localAppearance->shape == appearance.shape &&
       m_localAppearance->drawnArms == appearance.drawnArms &&
-      m_localAppearance->drawn == appearance.drawn && m_localAppearance->voice == appearance.voice)
+      m_localAppearance->drawn == appearance.drawn &&
+      m_localAppearance->armColours == appearance.armColours &&
+      m_localAppearance->voice == appearance.voice)
     return;
   appearance.revision = ++m_appearanceRevision;
   m_localAppearance = std::move(appearance);

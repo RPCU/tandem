@@ -604,7 +604,7 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
       (appearance->look.size() > kMaxAppearanceKeys ||
        appearance->items.size() > kMaxAppearanceItems ||
        appearance->shape.size() > kMaxShapeParts || appearance->drawnArms > kMaxDrawnArms ||
-       appearance->drawn.size() > kMaxDrawnKeys ||
+       appearance->drawn.size() > kMaxDrawnKeys || !ArmColoursFit(appearance->armColours) ||
        appearance->hints.size() > appearance->items.size()))
     return std::nullopt;
   if (const auto *npcs = std::get_if<NpcStates>(&message);

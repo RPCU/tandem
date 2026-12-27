@@ -39,6 +39,8 @@ CerberusDetectionCombat.Check 44bc9a03948d 2.51
 CerberusDetectionOpticalCamo.Check 58a709fff03a 2.51
 CerberusRangedKillTask.Activate c7c31bb6bbbe 2.51
 ConsumeAction.ProcessPermanentFood f107dc79657d 2.51
+CyberwareCustomizationSystem.OnSaveAndApplyCyberwareCustomizationColorRequest 8c9a80c534aa 2.51
+CyberwareCustomizationSystem.RestoreCyberwareCustomization 3fadedf57317 2.51
 DamageSystem.CalculateSourceModifiers 107b142cc24a 2.51
 DamageSystem.CalculateTargetModifiers 9bfd524c3763 2.51
 DamageSystem.CheckForQuickExit 91c55995755d 2.51

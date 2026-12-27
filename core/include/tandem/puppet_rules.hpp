@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -123,6 +124,34 @@ DrawnArmsToWear(const proto::Appearance &appearance, bool male, DrawnArms arms,
 // the look names no skin the game has them in.
 std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::AppearanceKey> &look,
                                                 bool male, DrawnArms arms);
+// The two colours of a glamdoc's style (0xRRGGBB, linear; -1: no style) as
+// Appearance.armColours has them.
+std::uint64_t ArmColoursOf(int first, int second);
+// Whose colours the scene's one pair is (research appearance.md §13.462): the
+// renderer has no other, and only the plates of a style read it. Our own V's
+// while it has a style; else the first partner there who has one, for as long
+// as they are there with it; else our own V's again. Nothing is asked of the
+// engine while no partner's are on and none are wanted: alone, or with no
+// styled arms about, the game's own are never touched.
+class SceneArmColours {
+public:
+  struct Partner {
+    proto::PlayerId player{};
+    std::uint64_t colours{}; // Appearance.armColours
+  };
+  enum class Step : std::uint8_t { Keep = 0, Theirs = 1, Ours = 2 };
+  // `ours`: our V has a style; `gameSet`: the game handed its own over since
+  // the last step (ours are on again); `there`: the partners with a body here,
+  // in the order they came.
+  Step Next(bool ours, bool gameSet, std::span<const Partner> there);
+  // What is on of a partner's (0: our own V's are), and whose.
+  std::uint64_t On() const { return m_on; }
+  proto::PlayerId Whose() const { return m_whose; }
+
+private:
+  std::uint64_t m_on{};
+  proto::PlayerId m_whose{};
+};
 // Its seat: changed (once dressed), then tried until it sits, checked while
 // seated when due.
 // A woman's look has both pairs of her feet, those of a foot in a shoe
