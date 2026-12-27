@@ -18,6 +18,22 @@ public abstract class VmStubsStory {
     return you != 0u && playing;
   }
 
+  // What the net thread made of the trades our save keeps.
+  public static func TandemTrade_LeftOverSeq() -> Uint32 {
+    return Cast<Uint32>(TandemVmGetInt("tradesLeftSeq"));
+  }
+
+  public static func TandemTrade_LeftOver() -> array<Uint64> {
+    let words: array<Uint64>;
+    let i = 0;
+    while i < TandemVmGetInt("tradesLeft") {
+      ArrayPush(words, Cast<Uint64>(i));
+      i += 1;
+    }
+    TandemVmSetInt("tradesLeftTaken", TandemVmGetInt("tradesLeftTaken") + 1);
+    return words;
+  }
+
   // 0 Johnny, 1 V again, 2 a braindance, 3 no fast travel, 4 free again.
   public static func TandemStory_HostFlagNews(before: Int32, flags: Int32) -> array<Int32> {
     let news: array<Int32>;
@@ -108,6 +124,12 @@ public func VmTestBeginTicks() -> Void {
   this.Schedule();
 }
 
+@addMethod(TandemStorySystem)
+public func VmTestTradesLeft() -> Int32 {
+  this.KeepTradesLeft();
+  return ArraySize(this.m_tradesLeft);
+}
+
 public class TandemVmTestLiveStoryTick {
   // The story's ticks in the next second, `begins` new chains begun in the
   // first of them: ten a second, by whole frames. (One story a test: its
@@ -143,6 +165,23 @@ public class TandemVmTestLiveStoryTick {
 }
 
 public class TandemVmTestStory {
+  // The trades a guest has yet to answer go into our save's field as the
+  // session's change, and leave it once answered; taken only then.
+  public static func TestTradesLeftFollowTheSession() -> Void {
+    TandemVmSetInt("tradesLeftSeq", 0);
+    TandemVmSetInt("tradesLeft", 3);
+    TandemVmSetInt("tradesLeftTaken", 0);
+    let story = new TandemStorySystem();
+    TandemVmEqualInt(story.VmTestTradesLeft(), 0, "nothing said: the save's own stay");
+    TandemVmSetInt("tradesLeftSeq", 1);
+    TandemVmEqualInt(story.VmTestTradesLeft(), 3, "kept");
+    TandemVmEqualInt(story.VmTestTradesLeft(), 3, "still");
+    TandemVmEqualInt(TandemVmGetInt("tradesLeftTaken"), 1, "taken once");
+    TandemVmSetInt("tradesLeft", 0);
+    TandemVmSetInt("tradesLeftSeq", 2);
+    TandemVmEqualInt(story.VmTestTradesLeft(), 0, "answered: gone");
+  }
+
   // A player's tier and flags go with it, and every one with the session:
   // the next session's player 1 is not the last one's (a cutscene watched
   // from the old host's word, spectate-missing).

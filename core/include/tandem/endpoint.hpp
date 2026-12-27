@@ -974,6 +974,11 @@ public:
   bool SendTrade(proto::Message message);
   // Host: the table (who is trading, what was committed).
   const trade::Table &Trades() const { return m_trades; }
+  // Host: the commits a side has yet to answer, as our save keeps them
+  // (trade::PackedUnsettled), and those of the save, for a guest that comes
+  // back another evening (trade.md, "Another evening").
+  std::vector<std::uint64_t> TradesLeftOver() const;
+  void KeepTrades(const std::vector<std::uint64_t> &words);
   // The level the host scales its NPCs to (none: not said yet), and the
   // host's level for each NPC it shares.
   const std::optional<proto::SessionLevel> &SessionLevel() const { return m_sessionLevel; }

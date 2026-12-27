@@ -1,6 +1,9 @@
 #include "tandem/trade.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <span>
 #include <utility>
 
 namespace tandem::trade {
@@ -324,13 +327,13 @@ std::vector<Out> Table::Drop(proto::PlayerId player, proto::TradeReason reason,
       if (!deal.applied[side] && !name.empty()) {
         deal.away[side] = true;
         deal.name[side] = name;
-        // (Its id may be another player's soon.)
-        deal.party[side] = proto::kNoPlayer;
       } else {
         deal.applied[side] = true;
         if (deal.applied[1 - side])
           finished.push_back(id);
       }
+      // (Its id may be another player's soon: the other side's, back.)
+      deal.party[side] = proto::kNoPlayer;
       continue;
     }
     out.push_back(Say(deal, 1 - side, proto::TradeVerb::Close, reason));
@@ -358,6 +361,9 @@ std::vector<Out> Table::Back(proto::PlayerId player, const std::string &name, st
       deal.away[side] = false;
       deal.party[side] = player;
       deal.offers[side].player = player;
+      // (Nor another's who had that id: each side finds itself by it.)
+      if (deal.offers[1 - side].player == player)
+        deal.offers[1 - side].player = proto::kNoPlayer;
       deal.sinceUs = deal.resentUs = nowUs;
       out.push_back({player, proto::TradeCommit{
                                  .id = id, .first = deal.offers[0], .second = deal.offers[1]}});
@@ -365,6 +371,142 @@ std::vector<Out> Table::Back(proto::PlayerId player, const std::string &name, st
     }
   }
   return out;
+}
+
+std::vector<Unsettled>
+Table::LeftOver(proto::PlayerId host,
+                const std::function<std::string(proto::PlayerId)> &nameOf) const {
+  std::vector<std::pair<std::uint64_t, Unsettled>> found;
+  for (const auto &[id, deal] : m_deals) {
+    if (deal.state != State::Committed || (deal.applied[0] && deal.applied[1]))
+      continue;
+    Unsettled left{.commit = {.id = id, .first = deal.offers[0], .second = deal.offers[1]}};
+    bool known = true;
+    for (const int side : {0, 1}) {
+      auto &offer = side == 0 ? left.commit.first : left.commit.second;
+      const bool hosts = offer.player == host;
+      if (!hosts)
+        offer.player = proto::kNoPlayer;
+      left.applied[side] = deal.applied[side];
+      if (deal.applied[side])
+        continue;
+      if (!hosts)
+        left.name[side] =
+            deal.party[side] == proto::kNoPlayer ? deal.name[side] : nameOf(deal.party[side]);
+      known = known && !left.name[side].empty();
+    }
+    if (known)
+      found.emplace_back(deal.sinceUs, std::move(left));
+  }
+  std::ranges::stable_sort(found, {}, &std::pair<std::uint64_t, Unsettled>::first);
+  std::vector<Unsettled> list;
+  const auto from = found.size() > kUnsettledSaved ? found.size() - kUnsettledSaved : 0;
+  for (auto i = from; i < found.size(); ++i)
+    list.push_back(std::move(found[i].second));
+  return list;
+}
+
+void Table::Keep(const std::vector<Unsettled> &list) {
+  // (Older than any of this session: their place in the list is their time.)
+  std::uint64_t order = 0;
+  for (const auto &left : list) {
+    const auto id = left.commit.id;
+    ++order;
+    if (m_deals.contains(id) || IsOver(id) || (left.applied[0] && left.applied[1]))
+      continue;
+    Deal deal{.id = id, .state = State::Committed, .sinceUs = order, .resentUs = order};
+    deal.offers[0] = left.commit.first;
+    deal.offers[1] = left.commit.second;
+    for (const int side : {0, 1}) {
+      deal.confirmed[side] = true;
+      deal.applied[side] = left.applied[side];
+      deal.away[side] = !left.applied[side];
+      deal.name[side] = left.name[side];
+    }
+    m_deals.emplace(id, std::move(deal));
+  }
+  CapUnsettled();
+}
+
+namespace {
+// The first word: what these are, and of which protocol.
+constexpr std::uint64_t kUnsettledMark = 0x54524C46ull << 32 | proto::kProtocolVersion;
+
+void PutBytes(std::vector<std::uint64_t> &words, std::span<const std::byte> bytes) {
+  words.push_back(bytes.size());
+  for (std::size_t i = 0; i < bytes.size(); i += 8) {
+    std::uint64_t word = 0;
+    for (std::size_t j = 0; j < 8 && i + j < bytes.size(); ++j)
+      word |= std::to_integer<std::uint64_t>(bytes[i + j]) << (8 * j);
+    words.push_back(word);
+  }
+}
+
+std::optional<std::vector<std::byte>> TakeBytes(std::span<const std::uint64_t> &words) {
+  if (words.empty() || words[0] > (words.size() - 1) * 8)
+    return std::nullopt;
+  std::vector<std::byte> bytes(static_cast<std::size_t>(words[0]));
+  for (std::size_t i = 0; i < bytes.size(); ++i)
+    bytes[i] = static_cast<std::byte>(words[1 + i / 8] >> (8 * (i % 8)) & 0xFF);
+  words = words.subspan(1 + (bytes.size() + 7) / 8);
+  return bytes;
+}
+} // namespace
+
+std::vector<std::uint64_t> PackedUnsettled(const std::vector<Unsettled> &list,
+                                           proto::PlayerId host) {
+  std::vector<std::uint64_t> words;
+  if (list.empty())
+    return words;
+  words.push_back(kUnsettledMark);
+  for (const auto &left : list) {
+    words.push_back(std::uint64_t{left.applied[0]} | std::uint64_t{left.applied[1]} << 1 |
+                    std::uint64_t{left.commit.first.player == host} << 2 |
+                    std::uint64_t{left.commit.second.player == host} << 3);
+    for (const auto &name : left.name)
+      PutBytes(words, std::as_bytes(std::span(name)));
+    PutBytes(words, proto::Encode(proto::Message(left.commit)));
+  }
+  return words;
+}
+
+std::vector<Unsettled> UnpackedUnsettled(const std::vector<std::uint64_t> &words,
+                                         proto::PlayerId host) {
+  std::vector<Unsettled> list;
+  if (words.empty() || words[0] != kUnsettledMark)
+    return list;
+  std::span<const std::uint64_t> rest(words);
+  rest = rest.subspan(1);
+  while (!rest.empty() && list.size() < kUnsettledSaved) {
+    const auto flags = rest[0];
+    rest = rest.subspan(1);
+    Unsettled left;
+    for (auto &name : left.name) {
+      const auto bytes = TakeBytes(rest);
+      if (!bytes)
+        return list;
+      for (const auto b : *bytes)
+        name.push_back(static_cast<char>(b));
+    }
+    const auto bytes = TakeBytes(rest);
+    if (!bytes)
+      return list;
+    const auto message = proto::Decode(*bytes);
+    const auto *commit = message ? std::get_if<proto::TradeCommit>(&*message) : nullptr;
+    if (!commit)
+      return list;
+    left.commit = *commit;
+    left.commit.first.player = flags >> 2 & 1 ? host : proto::kNoPlayer;
+    left.commit.second.player = flags >> 3 & 1 ? host : proto::kNoPlayer;
+    bool whole = Valid(left.commit.first) && Valid(left.commit.second);
+    for (const int side : {0, 1}) {
+      left.applied[side] = (flags >> side & 1) != 0;
+      whole = whole && (left.applied[side] || !left.name[side].empty());
+    }
+    if (whole)
+      list.push_back(std::move(left));
+  }
+  return list;
 }
 
 std::vector<Out> Table::Tick(std::uint64_t nowUs) {

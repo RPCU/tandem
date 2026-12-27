@@ -81,6 +81,12 @@ public native class TandemTrade extends IScriptable {
   // What happened since the last call. Nothing follows a commit (kind 8)
   // or a give-back (kind 9) in the same call: their sides are read first.
   public static native func TradeTakeEvents() -> array<TandemTradeEvent>
+  // Host: the trades decided that a guest's game has yet to answer, as our
+  // save keeps them (trade.md, "Another evening"): the save's, told at each
+  // load; the session's, taken when their number moves.
+  public static native func LeftOverLoaded(words: array<Uint64>) -> Void
+  public static native func LeftOverSeq() -> Uint32
+  public static native func LeftOver() -> array<Uint64>
   // 0 not trading, 1 we asked, 2 we are asked, 3 at the table.
   public static native func TradeState() -> Int32
   public static native func TradeWith() -> Uint32

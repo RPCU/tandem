@@ -182,6 +182,12 @@ public class TandemStorySystem extends ScriptableSystem {
   // done with once this save holds its gains (trade.md, "Settled at the
   // return").
   private persistent let m_vTrades: array<Uint64>;
+  // The trades our session as a host decided that a guest's game has yet to
+  // answer (it ended in that moment): said again when it comes back, another
+  // evening too (core trade::PackedUnsettled; trade.md, "Another evening").
+  // In the save that holds our own side of them.
+  private persistent let m_tradesLeft: array<Uint64>;
+  private let m_tradesLeftSeq: Uint32;
   // Items a security locker of this save still holds that our V took back
   // in a co-op session and no longer has (sold, dropped, traded: vrecord::
   // LockerKept): taken out of that locker once it is in our world
@@ -297,6 +303,8 @@ public class TandemStorySystem extends ScriptableSystem {
   public func Begin() -> Void {
     TandemWorldOverlay.SaveStamps(this.m_vOwed, this.m_vTook);
     TandemWorldOverlay.SaveTrades(this.m_vTrades);
+    TandemTrade.LeftOverLoaded(this.m_tradesLeft);
+    this.m_tradesLeftSeq = TandemTrade.LeftOverSeq();
     this.WorldAnew();
     // A world loaded: its gigs done apart (its ledger's, made to stand here)
     // to the quest node hook, in or out of co-op, the world before's
@@ -660,6 +668,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.WaitTick();
     let solo = this.Solo();
     this.RecordStory();
+    this.KeepTradesLeft();
     // The host's world and our V's record (HostWorld.reds, VRecord.reds):
     // in a session or not (the record is given after a load).
     this.HostWorldTick();
@@ -755,6 +764,16 @@ public class TandemStorySystem extends ScriptableSystem {
   public func KeepTrades() -> Void {
     this.m_vTrades = TandemWorldOverlay.RecordTrades();
     TandemWorldOverlay.SaveTrades(this.m_vTrades);
+  }
+
+  // Hosting: the trades a guest has yet to answer, into our save's field.
+  private func KeepTradesLeft() -> Void {
+    let seq = TandemTrade.LeftOverSeq();
+    if seq != this.m_tradesLeftSeq {
+      this.m_tradesLeftSeq = seq;
+      this.m_tradesLeft = TandemTrade.LeftOver();
+      TandemNative.Log(ArraySize(this.m_tradesLeft) > 0 ? "trade: a guest has yet to answer a trade: kept with our save for its return" : "trade: every trade answered: none kept with our save");
+    }
   }
 
   public func RecordOwed() -> Uint64 {
