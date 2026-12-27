@@ -45,7 +45,8 @@ bool SameBuild(std::string_view a, std::string_view b);
 // plugin on 2.51, and before 1.32.2 no redscript mod (ours included) when
 // REDmod or mod.io is used. Codeware 1.22.3 and TweakXL 1.13.1: the
 // releases the zip ships (sensor components' initialisation, TweakDBID
-// string registration fixed on 2.51).
+// string registration fixed on 2.51). Codeware's fourth part counts:
+// 1.22.3 was published more than once under one name (TooOld).
 inline constexpr Version kGame{3, 0, 88, 65183};
 inline constexpr std::string_view kGamePatch = "2.51";
 struct Requirement {
@@ -56,10 +57,16 @@ struct Requirement {
 };
 inline constexpr Requirement kRequirements[] = {
     {"RED4ext", "red4ext/RED4ext.dll", {1, 32, 2, 0}, true},
-    {"Codeware", "red4ext/plugins/Codeware/Codeware.dll", {1, 22, 3, 0}, true},
+    {"Codeware", "red4ext/plugins/Codeware/Codeware.dll", {1, 22, 3, 1604}, true},
     {"TweakXL", "red4ext/plugins/TweakXL/TweakXL.dll", {1, 13, 1, 0}, true},
     {"ArchiveXL", "red4ext/plugins/ArchiveXL/ArchiveXL.dll", {1, 29, 0, 0}, false},
 };
+// `version` of that mod will not do: under the minimum, or one of Codeware
+// 1.22.3's first builds (2026-12-19 and 20), which hang the game as a body we
+// deleted goes (cp2077-codeware#80); the zip's has the fix. The fourth part is
+// the low 16 bits of the build's date, so an earlier build may have the
+// higher number: 1.22.3 is the zip's build or none.
+bool TooOld(const Requirement &need, const Version &version);
 // redscript has no version to read in the game's folder: its compiler.
 // 0.5.32: the one the zip ships and Codeware 1.22 needs (it does not compile
 // on 1.0); our scripts compile on 1.0.5 too (scripts:check).

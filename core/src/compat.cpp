@@ -97,6 +97,14 @@ bool SameBuild(std::string_view a, std::string_view b) {
   return bare && ReleaseOf(a) == ReleaseOf(b);
 }
 
+bool TooOld(const Requirement &need, const Version &version) {
+  const auto &least = need.minimum;
+  if (version < least)
+    return true;
+  return need.name == "Codeware" && version.a == least.a && version.b == least.b &&
+         version.c == least.c && version.d != least.d;
+}
+
 Startup Check(const Facts &facts) {
   Startup out;
   if (!facts.game)
@@ -134,7 +142,7 @@ Startup Check(const Facts &facts) {
                                            need.name, Format(need.minimum)));
       continue;
     }
-    if (*found->version < need.minimum && need.needed)
+    if (TooOld(need, *found->version) && need.needed)
       out.problems.push_back(
           std::format("{} {} is too old: tandem needs {} or newer. Co-op is off.", need.name,
                       Format(*found->version), Format(need.minimum)));
@@ -210,7 +218,7 @@ bool ScriptsCanCompile(const Facts &facts) {
       return true;
     const auto found = std::ranges::find(facts.mods, need.name, &Found::name);
     return found != facts.mods.end() && found->present &&
-           (!found->version || !(*found->version < need.minimum));
+           (!found->version || !TooOld(need, *found->version));
   });
 }
 
