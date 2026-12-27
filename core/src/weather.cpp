@@ -24,6 +24,8 @@ Sky Said(Sky sky) {
   return sky;
 }
 
+proto::World AsOf(proto::World said, float) { return said; }
+
 Follow FollowHost(const Seen &seen) {
   if (!seen.same) {
     if (seen.first || seen.hostChanged)

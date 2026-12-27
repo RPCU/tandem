@@ -7,6 +7,8 @@
 // world.md §13.341); a guest takes the host's two values, and its own
 // weather system carries on from them.
 
+#include "tandem/protocol.hpp"
+
 #include <cstdint>
 
 namespace tandem::weather {
@@ -38,6 +40,10 @@ float BlendSeconds(float blend, bool gameHours);
 // What the host says of its sky: its change, or none when it is over or its
 // numbers are no change's.
 Sky Said(Sky sky);
+// The host's word `seconds` after it was said: its change has gone on since,
+// to its end at most (then no change is left to lay). A world that stood
+// still as it was said is left as it is.
+proto::World AsOf(proto::World said, float seconds);
 
 // What a guest does about its sky (World.reds Follow). Lay: the host's put
 // here as it stands, in the middle of its change if it is in one. SetBack:

@@ -91,3 +91,21 @@ TEST_CASE("weather: what the host says of its change") {
   CHECK(weather::Said({.to = 5, .from = 7, .blend = 1e9f, .progress = 0.5f}).blend ==
         proto::kMaxWeatherBlend);
 }
+
+TEST_CASE("weather: a word of the host's is laid as of now, never past the change's end") {
+  // The load of pair-weather (2026-12-27): a word 7 s old of a change of 90 s,
+  // laid as if it were of now, left the partner's fog 8 points behind.
+  const proto::World said{
+      .weather = 5, .weatherFrom = 7, .weatherBlend = 90.f, .weatherProgress = 0.4f};
+  CHECK(weather::AsOf(said, 7.2f).weatherProgress == doctest::Approx(0.48f));
+  CHECK(weather::AsOf(said, 0.f) == said);
+  CHECK(weather::AsOf(said, -3.f) == said);
+  // Over meanwhile: the state itself, with no change to lay.
+  const auto over = weather::AsOf(said, 200.f);
+  CHECK((over.weather == 5 && over.weatherFrom == 0 && over.weatherProgress == 1.f));
+  // No change, or a world that stands still: as said.
+  CHECK(weather::AsOf({.weather = 5}, 60.f) == proto::World{.weather = 5});
+  auto paused = said;
+  paused.timePaused = true;
+  CHECK(weather::AsOf(paused, 30.f) == paused);
+}
