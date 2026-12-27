@@ -1,9 +1,11 @@
-# As a guest in the host's world, an NCPD activity our own game finished apart: home far from it, its people are sent away within seconds, and nobody stands there when our V comes by
+# As a guest in the host's world, an NCPD activity our own game finished apart: at home its people are sent away once our V is far from them, also when it loaded beside them and walks off, and nobody stands there when it comes back
 # shellcheck shell=bash disable=SC2317,SC2154
 # spends the game: the record applied at home changed our V (own-hustle-home).
 # docs/architecture/quest-carryover.md, "A guest's own content at home". The
-# activity is our nearest open one; we join from a spot 500 m or more from it,
-# so that our own save (the join's) loads with its people out of our world.
+# activity is our nearest open one. A test game writes no save at the join, so
+# home is the instance's newest save, wherever that stands: loaded within 300 m
+# of the activity, its people are out and wait (said, a still); our V is then
+# taken 500 m or more off, as a player who walks away.
 ensure join host_world=on
 allow_fallback "host entry"
 mark
@@ -40,20 +42,40 @@ expect 'session ended' 60
 expect 'home: our V.s gains given' 180
 expect 'own: activity .* stands at home: ' 90
 expect 'own: the people of activity .*: [1-9][0-9]* community' 10
-# Far from them: at the first look or the next.
-expect 'own: [1-9][0-9]* community\(ies\) and spawner\(s\) of activities done in co-op sent away, 0 still to see to' 15
+cmd story activity "$marker"
+line=$(await "openworld: activity $marker phase 0 at [0-9.]+ m" 10) || fail "no word of how far our V is from the activity"
+off=$(grep -oE 'at [0-9.]+ m' <<<"$line" | awk '{ print int($2) }')
+note "home: our V loaded $off m from the activity"
+people_now() {
+  mark
+  cmd story own people
+  expect 'own: people: said' 10
+  since | grep -aoE 'own: people of .*' | while read -r line; do note "$1: $line"; done
+}
+# (mark moves on: what was sent before it is asked for from here.)
+home_file=$mark_file home_line=$mark_line
+within=15 # the first look at them, or the next
+if ((off < 300)); then
+  people_now "beside them"
+  shot own-hustle-gone-before
+  at "$far"
+  within=60 # and the time they take to stream out
+  people_now "away from them"
+fi
+mark_file=$home_file mark_line=$home_line
+expect 'own: [1-9][0-9]* community\(ies\) and spawner\(s\) of activities done in co-op sent away, 0 still to see to' "$within"
 sent=$(since | grep -aoE 'own: [0-9]+ community.* sent away' | awk '{ n += $2 } END { print n + 0 }')
 happened "$sent" "communities and spawners sent away"
 # There: nobody comes out.
 mark
 at "$px $py $pz" lower
 pause 10 # settle: past the seconds its people take to stream in
-cmd story own people
-expect 'own: people: said' 10
-since | grep -aoE 'own: people of .*' | while read -r line; do note "$line"; done
+people_now "back there"
 reject 'own: people of [^ ]+: (on,|[1-9][0-9]* of [0-9]+ entries on)'
 reject 'own: people of .*[ ,][1-9][0-9]* out'
+reject "own: people of .*not in our world's record"
 shot own-hustle-gone
+mark_file=$home_file mark_line=$home_line # the whole of home
 reject 'watchdog: game thread silent'
 mark
 cmd test reload
