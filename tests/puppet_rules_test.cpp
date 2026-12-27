@@ -939,3 +939,16 @@ TEST_CASE("puppets: our V seated in no vehicle is brought back to its feet, step
   CHECK(puppets::LostSeatStep(4, true, 9.f, 0) == 0); // getting in or out
   CHECK(puppets::LostSeatStep(4, true, 10.f, 0) == 1);
 }
+
+TEST_CASE("a look's piece is worn only once it is known to be an appearance") {
+  using puppets::Piece;
+  CHECK(puppets::PieceStep(false, false, false, 0.f) == Piece::Wait);
+  CHECK(puppets::PieceStep(false, false, false, puppets::kPieceLoads - 0.1f) == Piece::Wait);
+  CHECK(puppets::PieceStep(true, false, true, 0.1f) == Piece::Wear);
+  CHECK(puppets::PieceStep(true, false, true, 60.f) == Piece::Wear);
+  // A mesh, an entity, a scene: any other file of the game.
+  CHECK(puppets::PieceStep(true, false, false, 0.1f) == Piece::LeaveOff);
+  // No such file: the engine's own to skip, as before.
+  CHECK(puppets::PieceStep(false, true, false, 0.1f) == Piece::Wear);
+  CHECK(puppets::PieceStep(false, false, false, puppets::kPieceLoads) == Piece::LeaveOff);
+}

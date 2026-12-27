@@ -139,6 +139,7 @@ add_library(tandem SHARED
   src/engine/riders.cpp
   src/engine/nodeprops.cpp
   src/engine/look.cpp
+  src/engine/lookkind.cpp
   src/engine/ownlook.cpp
   src/engine/trace.cpp
   src/engine/boundary.cpp

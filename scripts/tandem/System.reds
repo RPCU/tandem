@@ -4028,6 +4028,11 @@ public class TandemSystem extends ScriptableSystem {
     }
     let lesser = Equals(why, "no look received") ? "look not received" : "stand-in look";
     let keys = TandemNative.ApplyStandInLook(entity, puppet.body);
+    if keys == -3 {
+      puppet.lookRetryAt = 0.0; // still loading: the next tick
+      TandemVisibility.Hide(game, puppet.player, n"nolook", 0.0);
+      return -1;
+    }
     let from = "the last look of that body seen";
     if keys < 0 {
       let localMale = Equals(GetPlayer(game).GetResolvedGenderName(), n"Male");
@@ -4436,6 +4441,12 @@ public class TandemSystem extends ScriptableSystem {
     }
     let had = puppet.bodyOn;
     let keys = TandemNative.ApplyRemoteLook(entity, puppet.player);
+    if keys == -3 {
+      // Its pieces still load (their class is read first, puppets::PieceStep):
+      // the change is not taken, so it is asked for again on the next tick.
+      puppet.appearanceChanges = -1;
+      return;
+    }
     if keys == -2 {
       // Another look than the one this body wears (their hair after a
       // mirror, an arm after a ripperdoc, their own after a stand-in's): the

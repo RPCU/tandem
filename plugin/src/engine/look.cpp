@@ -6,6 +6,7 @@
 #include "access.hpp"
 #include "guarded.hpp"
 #include "look.hpp"
+#include "lookkind.hpp"
 
 #include "tandem/puppet_rules.hpp"
 
@@ -23,6 +24,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <shared_mutex>
 #include <string>
 #include <string_view>
@@ -229,6 +231,28 @@ std::uint64_t HashOf(const std::vector<proto::AppearanceKey> &keys) {
   return hash;
 }
 
+// The keys whose resource is an appearance (lookkind.hpp); nothing while one
+// still loads: asked again.
+std::optional<std::vector<proto::AppearanceKey>>
+Wearable(const std::vector<proto::AppearanceKey> &keys) {
+  std::vector<proto::AppearanceKey> out;
+  bool waits = false; // (every one asked for at once)
+  for (const auto &key : keys) {
+    const auto piece = PieceOf(key.resource);
+    waits = waits || piece == puppets::Piece::Wait;
+    if (piece == puppets::Piece::Wear)
+      out.push_back(key);
+  }
+  if (waits)
+    return std::nullopt;
+  return out;
+}
+
+void Release(const std::vector<proto::AppearanceKey> &keys) {
+  for (const auto &key : keys)
+    ReleasePiece(key.resource);
+}
+
 std::uint64_t HashOf(const RED4ext::DynArray<AppearanceKey> &keys) {
   std::uint64_t hash = kHashSeed;
   for (const auto &key : keys)
@@ -347,6 +371,8 @@ bool ReadShape(const std::uint8_t *state, const std::array<GroupAsked, 6> &asked
 bool CheckLooks() {
   g_schedule = Find<ScheduleChange>(feature::kLooks, "the appearance changer's schedule",
                                     kScheduleAppearanceChange);
+  if (!CheckLookPieces())
+    g_schedule = nullptr; // (said) never a look whose pieces are not known
   if (g_schedule)
     FeatureOn(feature::kLooks);
   bool keys = true;
@@ -391,8 +417,14 @@ CollectDrawn(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationSta
 }
 
 std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
-                          const std::vector<proto::AppearanceKey> &keys) {
-  if (!entity || keys.empty())
+                          const std::vector<proto::AppearanceKey> &asked) {
+  if (!entity || asked.empty() || !FeatureIsOn(feature::kLooks))
+    return -1;
+  const auto wearable = Wearable(asked);
+  if (!wearable)
+    return puppets::kLookLoading;
+  const auto &keys = *wearable;
+  if (keys.empty())
     return -1;
   auto pending = std::make_shared<PendingChange>();
   for (const auto &key : keys) {
@@ -401,12 +433,20 @@ std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
     k.definition = RED4ext::CName(key.definition);
     pending->keys.EmplaceBack(k);
   }
-  return Wear(entity, HashOf(keys), std::move(pending));
+  const auto scheduled = Wear(entity, HashOf(keys), std::move(pending));
+  Release(keys);
+  return scheduled;
 }
 
 std::int32_t ScheduleParts(const RED4ext::Handle<RED4ext::ent::Entity> &entity, Parts which,
-                           const std::vector<proto::AppearanceKey> &keys) {
-  if (!entity)
+                           const std::vector<proto::AppearanceKey> &asked) {
+  if (!entity || !FeatureIsOn(feature::kLooks))
+    return -1;
+  const auto wearable = Wearable(asked);
+  if (!wearable)
+    return kPartsBusy;
+  const auto &keys = *wearable;
+  if (keys.empty() && !asked.empty())
     return -1;
   const std::pair id{entity->entityID.hash, which};
   const auto worn = g_parts.find(id);
@@ -431,6 +471,7 @@ std::int32_t ScheduleParts(const RED4ext::Handle<RED4ext::ent::Entity> &entity, 
   const auto scheduled = Schedule(entity, pending);
   if (scheduled >= 0)
     g_parts[id] = {keys, std::move(pending)};
+  Release(keys);
   return scheduled;
 }
 

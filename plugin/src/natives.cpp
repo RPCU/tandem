@@ -16,6 +16,7 @@
 #include "engine/guards.hpp"
 #include "engine/hooks.hpp"
 #include "engine/look.hpp"
+#include "engine/lookkind.hpp"
 #include "engine/ownlook.hpp"
 #include "engine/physics.hpp"
 #include "engine/pose.hpp"
@@ -1032,6 +1033,7 @@ struct TandemNative : Red::IScriptable {
   // -2 (puppets::kLookWearsAnother): the puppet wears another look (theirs
   // before a mirror or a ripperdoc, a stand-in's) and the engine would add
   // this one to it: nothing scheduled, its body is to be built again.
+  // -3 (puppets::kLookLoading): its pieces still load: asked again next tick.
   static std::int32_t ApplyRemoteLook(Red::Handle<Red::ent::Entity> entity, std::uint32_t player) {
     std::uint32_t changes = 0;
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
@@ -1044,7 +1046,13 @@ struct TandemNative : Red::IScriptable {
         keys.push_back(key);
     if (keys.empty())
       return -1;
-    return engine::ScheduleLook(entity, keys);
+    const auto scheduled = engine::ScheduleLook(entity, keys);
+    // One that is no appearance: told as a mod's piece we lack is (once for
+    // this player, with how many).
+    for (const auto &key : keys)
+      if (engine::LeftOff(key.resource))
+        ModRecords::Get().Note(mods::Kind::LookPiece, key.resource, 0, player);
+    return scheduled;
   }
 
   // Whether this body took nothing of our V's look as it started, its drawn
