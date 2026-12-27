@@ -1708,17 +1708,18 @@ const GarmentLayout &GarmentsOf() {
 
 // Whether a garment of this body goes down to its wrists, and the farthest
 // one. One whose mesh still loads is none yet.
-bool InSleeves(const RED4ext::ent::Entity &body, sleeves::Garment &widest) {
+bool InSleeves(const RED4ext::ent::Entity &body, bool male, sleeves::Garment &widest) {
   const auto &layout = GarmentsOf();
-  bool covers = false;
+  std::vector<sleeves::Garment> worn;
   for (const auto &component : body.components) {
     if (!component || !component->isEnabled || !component->GetType()->IsA(layout.garment))
       continue;
     const auto at = reinterpret_cast<std::uintptr_t>(component.GetPtr());
     const auto path = *reinterpret_cast<const std::uint64_t *>(at + layout.mesh);
+    const std::string_view name(component->name.ToString());
     // Not drawn, whole; and an arm is no sleeve of itself.
     if (path == 0 || *reinterpret_cast<const std::uint64_t *>(at + layout.mask) == 0 ||
-        std::string_view(component->name.ToString()).starts_with("a0_"))
+        name.starts_with("a0_"))
       continue;
     auto known = g_garments.find(path);
     if (known == g_garments.end()) {
@@ -1729,21 +1730,20 @@ bool InSleeves(const RED4ext::ent::Entity &body, sleeves::Garment &widest) {
           reinterpret_cast<std::uintptr_t>(mesh.GetPtr()) + kMeshBox);
       known = g_garments
                   .emplace(path, sleeves::Garment{.side = std::max(-box->Min.X, box->Max.X),
-                                                  .top = box->Max.Z})
+                                                  .top = box->Max.Z,
+                                                  .inner = name.starts_with("t1_")})
                   .first;
     }
-    if (sleeves::Covers(known->second)) {
-      covers = true;
-      if (known->second.side > widest.side)
-        widest = known->second;
-    }
+    worn.push_back(known->second);
+    if (sleeves::Covers(known->second, male) && known->second.side > widest.side)
+      widest = known->second;
   }
-  return covers;
+  return sleeves::Covered(worn, male);
 }
 } // namespace
 
 bool SlimForearms(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity,
-                  const RED4ext::Handle<RED4ext::ent::Entity> &body) {
+                  const RED4ext::Handle<RED4ext::ent::Entity> &body, bool male) {
   static auto *animatedClass = RED4ext::CRTTISystem::Get()->GetClass("entAnimatedComponent");
   SleeveSlot *slot = nullptr;
   for (auto &candidate : g_sleeves)
@@ -1792,7 +1792,7 @@ bool SlimForearms(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Enti
     g_sleeveCount.fetch_add(1);
   }
   sleeves::Garment widest{};
-  const bool covered = InSleeves(*body.GetPtr(), widest);
+  const bool covered = InSleeves(*body.GetPtr(), male, widest);
   if (slot->covered.exchange(covered, std::memory_order_acq_rel) != covered)
     log::Info("pose stream: player {}'s forearms {}", player,
               covered ? std::format("small, under a sleeve {:.2f} m to the side", widest.side)

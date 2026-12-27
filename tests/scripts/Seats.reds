@@ -970,7 +970,7 @@ public abstract class VmStubsSeatGap {
   public static func TandemNative_PoseBind(player: Uint32, entity: ref<Entity>) -> Void {}
 
   // Whose mantis blades were let go.
-  public static func TandemNative_PoseSleeves(player: Uint32, entity: ref<Entity>, body: ref<Entity>) -> Bool {
+  public static func TandemNative_PoseSleeves(player: Uint32, entity: ref<Entity>, body: ref<Entity>, male: Bool) -> Bool {
     return true;
   }
 

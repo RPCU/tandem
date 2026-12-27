@@ -975,8 +975,8 @@ struct TandemNative : Red::IScriptable {
     return engine::HoldBladesOut(player, entity);
   }
   static bool PoseSleeves(std::uint32_t player, Red::Handle<Red::ent::Entity> entity,
-                          Red::Handle<Red::ent::Entity> body) {
-    return engine::SlimForearms(player, entity, body);
+                          Red::Handle<Red::ent::Entity> body, bool male) {
+    return engine::SlimForearms(player, entity, body, male);
   }
   static void PoseLauncher(bool drawn) { engine::PoseLauncher(drawn); }
   // Our V on a holocall, every frame of it (pose::HoldsCall): whether it goes

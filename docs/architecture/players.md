@@ -367,8 +367,9 @@ player N's own arms hidden, RECORD drawn in its hand: K parts (names)`, `…
 shown again: …`; `test query arms` counts what shows. Gorilla arms are
 thicker than an arm and came through a long coat below the elbow; that skin is
 one piece with the thumb's base, so it is not left out: while a garment goes
-from the shoulder down to the wrist (`sleeves::Covers`, by its mesh's measure
-in the bind pose: the game's tag `LongSleeve` is on a coat to the elbow too),
+from the shoulder down to the wrist (`sleeves::Covered`, by its mesh's measure
+in the bind pose, a man's and a woman's bar: the game's tag `LongSleeve` is on a
+coat to the elbow too; a coat with sleeves decides over the shirt under it),
 the forearms' own bones, on which no garment hangs, are drawn small as the
 arms' graph hands its pose over (`sleeves::kForearms`, `SlimForearms`;
 research appearance.md §13.531). Looked at once a second. Line: `pose stream:

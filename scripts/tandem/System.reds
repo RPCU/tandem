@@ -4746,7 +4746,7 @@ public class TandemSystem extends ScriptableSystem {
     puppet.armsBlades = false;
     TandemNative.PoseBlades(puppet.player, null);
     puppet.armsSleeves = false;
-    TandemNative.PoseSleeves(puppet.player, null, null);
+    TandemNative.PoseSleeves(puppet.player, null, null, false);
     TandemNative.UnregisterPuppet(puppet.player);
     TandemNative.SeatMoving(puppet.player, false);
     TandemMarkers.Hide(game, puppet.player);

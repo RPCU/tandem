@@ -59,7 +59,7 @@ bool HoldBladesOut(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Ent
 // drawn small enough for it (tandem/sleeves.hpp). True: found on it. Null
 // entity: let go.
 bool SlimForearms(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity,
-                  const RED4ext::Handle<RED4ext::ent::Entity> &body);
+                  const RED4ext::Handle<RED4ext::ent::Entity> &body, bool male);
 // Log counters and checks since the last report.
 void PoseStreamReport();
 // (test) a seated puppet's hips: 0 its player's, 1 their height only.

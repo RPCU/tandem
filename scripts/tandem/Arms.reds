@@ -421,7 +421,7 @@ public abstract class TandemArms {
       return;
     }
     let item = GameInstance.GetTransactionSystem(body.GetGame()).GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
-    puppet.armsSleeves = TandemNative.PoseSleeves(puppet.player, item, body) || TandemNative.PoseSleeves(puppet.player, body, body);
+    puppet.armsSleeves = TandemNative.PoseSleeves(puppet.player, item, body, puppet.body == 2) || TandemNative.PoseSleeves(puppet.player, body, body, puppet.body == 2);
     if !puppet.armsSleeves && puppet.armsSeen == 3 {
       TandemDegraded.Fallback("arms look", s"player \(puppet.player): the forearms of its \(TandemNames.Of(drawn)) were not found: they may come through a sleeve");
     }
@@ -499,7 +499,7 @@ public abstract class TandemArms {
       }
       if puppet.armsSleeves {
         puppet.armsSleeves = false;
-        TandemNative.PoseSleeves(puppet.player, null, null);
+        TandemNative.PoseSleeves(puppet.player, null, null, false);
       }
     }
     if !TDBID.IsValid(drawn) || system.Now() < puppet.armsCheckAt {
