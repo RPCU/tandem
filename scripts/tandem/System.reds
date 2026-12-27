@@ -56,6 +56,9 @@ public class TandemPuppet {
   public let armsMissing: Bool;
   // The drawn arms we put on its body ourselves (TandemArms.Other; 0 none).
   public let armsPut: Int32;
+  // The holstered monowire's hands its look has, by the parts themselves:
+  // a drawn one's may have their very names (TandemArms.KindOn).
+  public let armsOwn: array<wref<IComponent>>;
   // TandemArms.Reach as its hands were first seen.
   public let armsReach: Float;
   // Its mantis blades' bones are held out (TandemArms.Blades).
@@ -3149,7 +3152,7 @@ public class TandemSystem extends ScriptableSystem {
     // which the game keeps in play (the mirror reads it, final.reds 378326).
     let state = GameInstance.GetCharacterCustomizationSystem(game).GetState();
     let voiceMale = IsDefined(state) ? state.IsBrainGenderMale() : male;
-    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, shown, TandemMods.ItemHints(shown));
+    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, TandemArms.Element(player), shown, TandemMods.ItemHints(shown));
     this.m_sentItems = shown;
     this.m_sentArms = arms;
     this.m_sentStyle = style;
