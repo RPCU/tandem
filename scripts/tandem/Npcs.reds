@@ -3289,7 +3289,6 @@ public class TandemNpcs {
     TandemNative.SendNpcGone(known.npc, 1, killer, flags);
     TandemCorpses.Watch(this.m_game, known.npc, known.id);
     this.m_anims.Forget(known.npc);
-    this.m_scaling.Forget(known.npc);
     TandemNative.Log(s"npcs: \(known.npc) died (killer: player \(killer))\(flags != 0 ? "; no blood pool" : "")");
     if IsDefined(this.m_bosses) {
       this.m_bosses.DeathTold(known.npc);
@@ -3303,6 +3302,9 @@ public class TandemNpcs {
       this.PayAssist(player, known.id);
       TandemAssists.Fell(this.m_game, body as NPCPuppet, known.npc, killer, false);
     }
+    // (After the pay: the game's reward grows with its health, which the
+    // killer was paid for as we had scaled it.)
+    this.m_scaling.Forget(known.npc);
     // Its quest and important items reach the guests' corpses (Loot.reds).
     TandemLoot.HostCorpse(this.m_game, known.id, known.npc);
   }

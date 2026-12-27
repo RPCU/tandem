@@ -168,7 +168,8 @@ curve / constant / none); what a scaled NPC drops.
   last one who did (`TandemAssists.Kills`, research `combat.md` §13.563).
 - **Who took part** is paid the kill's level XP and street cred too (a
   bounty's eddies stay the killer's), whole, worked out from that enemy's level, by its own game, once per NPC (the user, 2026-12-26; core
-  `combat::TookPartIn`, `Assists.reds`): its V within 100 m, in the same
+  `combat::TookPartIn`, `Assists.reds`; paid before the body's scaling for the
+  players goes, as its killer is: the reward grows with its health): its V within 100 m, in the same
   world, and one of: its own hits took 10 % of the enemy's health (5 % of a
   boss's), the last within 120 s; a harmful effect or quickhack of its own on
   it within 60 s (no ping); it sits in the car of who brought it down; it
