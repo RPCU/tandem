@@ -1733,7 +1733,9 @@ public final func TransferItem(source: wref<GameObject>, target: wref<GameObject
     TandemNative.Log("trade: a move on the table's screen refused: the trade is over: nothing moves");
     return;
   }
-  if TandemWorldOverlay.StorageLocked() {
+  // (TripHome: the session over, our own save not loaded yet: a thing put in
+  // between would be in neither.)
+  if TandemWorldOverlay.StorageLocked() || TandemWorldOverlay.TripHome() {
     TandemStorageMove(this, source, target, itemData, amount);
     return;
   }
@@ -1777,7 +1779,7 @@ protected cb func OnSetUserData(userData: ref<IScriptable>) -> Bool {
     this.TandemTradeRefresh();
   } else if IsDefined(table) && IsDefined(this.m_storageUserData) && table.WasTable(this.m_storageUserData.storageObject) {
     table.Late(this);
-  } else if IsDefined(this.m_storageUserData) && TandemWorldOverlay.StorageLocked() {
+  } else if IsDefined(this.m_storageUserData) && (TandemWorldOverlay.StorageLocked() || TandemWorldOverlay.TripHome()) {
     // Our own stash or a car's trunk in the host's world (Stored.reds).
     TandemText.NoticeAs(GetGameInstance(), SimpleMessageType.Neutral, 8.0, TandemWorldOverlay.Overlay() ? "HostWorld-Storage" : "HostWorld-StorageLocked");
   }

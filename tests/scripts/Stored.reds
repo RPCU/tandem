@@ -26,15 +26,20 @@ public class TandemVmTestStored {
     return null;
   }
 
-  // The screen's move, as Trade.reds asks and makes it. How many moved.
-  private static func Move(record: ref<TandemVRecord>, player: ref<GameObject>, id: ItemID, amount: Int32, taking: Bool) -> Int32 {
+  // The screen's move, as Trade.reds asks and makes it, the item by the id it
+  // has in the pack (an id made anew is another item). How many moved.
+  private static func Move(record: ref<TandemVRecord>, player: ref<GameObject>, like: ItemID, amount: Int32, taking: Bool) -> Int32 {
     let items = GameInstance.GetTransactionSystem(GetGameInstance());
-    let may = record.StoreMove(TandemVmTestStored.Data(player, id), amount, taking);
+    let item = TandemVmTestStored.Data(player, like);
+    let id = item.GetID();
+    let held = items.GetItemQuantity(player, id);
+    let may = record.StoreMove(item, amount, taking);
     if may > 0 && taking {
       items.GiveItem(player, id, may);
     } else if may > 0 {
       items.RemoveItem(player, id, may);
     }
+    TandemVmEqualInt(items.GetItemQuantity(player, id), taking ? held + may : held - may, "the pack after the move");
     return may;
   }
 
@@ -77,6 +82,39 @@ public class TandemVmTestStored {
     TandemVmEqualInt(TandemVmTestStored.Move(record, player, junk, 1, true), 0, "and no more");
     let snap = TandemVmTestStored.Snap(record);
     TandemVmAssert(StrContains(snap, "1 item Items.VmJunk 2 x5; ") && !StrContains(snap, "Items.VmJunk 2 x3"), "all five on our V, counted once");
+  }
+
+  // The game makes a move a moment after it was asked: counted then, never
+  // lost.
+  public static func TestALateMoveIsCounted() -> Void {
+    let player = TandemVmTestStored.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    let junk = ItemID.FromTDBID(t"Items.VmJunk");
+    record.StoreMove(TandemVmTestStored.Data(player, junk), 3, false);
+    record.StoreMoved(junk, null);
+    items.RemoveItem(player, junk, 3);
+    let snap = TandemVmTestStored.Snap(record);
+    TandemVmAssert(StrContains(snap, "Items.VmJunk 2 x2; ") && StrContains(snap, "Items.VmJunk 2 x3; "), "two held, three stored");
+    snap = TandemVmTestStored.Snap(record);
+    TandemVmAssert(StrContains(snap, "Items.VmJunk 2 x3; "), "counted once");
+  }
+
+  // A copy of the stored gun (the partner's: one record and seed) comes into
+  // the pack: each keeps a name of its own in the record, the stored one its
+  // own (its state is kept under it).
+  public static func TestTheStoredOneKeepsItsName() -> Void {
+    let player = TandemVmTestStored.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmTestStored.Snap(record);
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    let gun = ItemID.CreateFromSeedWithOffset(t"Items.VmGun", 7u, 0);
+    TandemVmTestStored.Move(record, player, gun, 1, false);
+    items.GiveItem(player, gun, 1);
+    let snap = TandemVmTestStored.Snap(record);
+    TandemVmAssert(StrFindFirst(snap, "Items.VmGun 8 x1; ") > 0 && StrFindFirst(snap, "Items.VmGun 8 x1; ") < StrFindFirst(snap, "Items.VmGun 7 x1; "), "the one in the pack takes the next name, the stored one keeps its own: " + snap);
   }
 
   // Outside the host's world while the record is in force (the join's save,

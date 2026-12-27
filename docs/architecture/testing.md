@@ -2039,7 +2039,7 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   18:33; #1464). `coming back` (a guest whose line is lost) has only made-up
   logs: its lines come with that change.
   `riders` counts from their car's body there on (debug line `street: vehicle N's
-  body is here`; an older log: from when it was asked for), and no longer than
+body is here`; an older log: from when it was asked for), and no longer than
   they and their car are shared (`npcs: proxy N gone, not seen in a seat`): 8 of
   14 and 8 of 18 late in two runs of 2026-12-27 were cars not there yet, 1 and 2
   now; `pair-scan-bubble` 16:13 stays red.

@@ -13,13 +13,15 @@ public class TandemStored {
   private let m_ids: array<ItemID>;
   private let m_counts: array<Int32>;
   private let m_data: array<wref<gameItemData>>;
-  // Moves asked of the game, read back on the next tick from what our V
-  // holds: how many it held before the first, how many may have gone in and
-  // come out.
+  // Moves asked of the game, read back from what our V holds: how many it
+  // held, how many may still go in and come out, how many more looks. One not
+  // made at once is looked for again (3 s): a move the game makes later, not
+  // counted, would be an item lost at home.
   private let m_asked: array<ItemID>;
   private let m_before: array<Int32>;
   private let m_in: array<Int32>;
   private let m_out: array<Int32>;
+  private let m_looks: array<Int32>;
 
   public static func New(game: GameInstance) -> ref<TandemStored> {
     let stored = new TandemStored();
@@ -48,6 +50,7 @@ public class TandemStored {
       ArrayPush(this.m_before, this.Held(id));
       ArrayPush(this.m_in, 0);
       ArrayPush(this.m_out, 0);
+      ArrayPush(this.m_looks, 0);
       at = ArraySize(this.m_asked) - 1;
     }
     if taking {
@@ -55,6 +58,7 @@ public class TandemStored {
     } else {
       this.m_in[at] += amount;
     }
+    this.m_looks[at] = 30;
   }
 
   // The game's data of a stored item, for its state (a unique one).
@@ -65,22 +69,33 @@ public class TandemStored {
     }
   }
 
-  // What the moves asked since came to.
+  // What the moves asked came to, as far as they are made.
   public func Settle() -> Void {
-    let i = 0;
-    while i < ArraySize(this.m_asked) {
+    let i = ArraySize(this.m_asked) - 1;
+    while i >= 0 {
       let id = this.m_asked[i];
-      let gone = Max(-this.m_out[i], Min(this.m_in[i], this.m_before[i] - this.Held(id)));
+      let held = this.Held(id);
+      let gone = Max(-this.m_out[i], Min(this.m_in[i], this.m_before[i] - held));
       if gone != 0 {
         this.Count(id, gone);
+        this.m_before[i] -= gone;
+        if gone > 0 {
+          this.m_in[i] -= gone;
+        } else {
+          this.m_out[i] += gone;
+        }
         TandemNative.Log(s"v record: \(Abs(gone)) of \(TandemNames.Of(ItemID.GetTDBID(id))) \(gone > 0 ? "stored: still our V's in its record" : "taken back from the storage"), \(this.CountOf(id)) there");
       }
-      i += 1;
+      this.m_looks[i] -= 1;
+      if this.m_in[i] + this.m_out[i] == 0 || this.m_looks[i] <= 0 {
+        ArrayErase(this.m_asked, i);
+        ArrayErase(this.m_before, i);
+        ArrayErase(this.m_in, i);
+        ArrayErase(this.m_out, i);
+        ArrayErase(this.m_looks, i);
+      }
+      i -= 1;
     }
-    ArrayClear(this.m_asked);
-    ArrayClear(this.m_before);
-    ArrayClear(this.m_in);
-    ArrayClear(this.m_out);
   }
 
   private func Count(id: ItemID, more: Int32) -> Void {

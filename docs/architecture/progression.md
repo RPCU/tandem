@@ -594,7 +594,9 @@ failed`. No menu, no question.
   however the session ends. **Only what it put in comes out again**, counted
   by the item's own id: what the storage held before is our save's and would
   be there twice (`HostWorld-StorageBefore`). A move is read back from what
-  V holds before and after it, now and at the next tick, never assumed. Every
+  V holds before and after it, at once and for 3 s more, never assumed. From
+  the session's end until our own save loads nothing moves (`TripHome`): what
+  went in there would be in neither. Every
   move of the screen ends in `VendorDataManager.TransferItem` (a click, the
   quantity picker, the equipped-item confirmation), the call a trade's table
   already takes over. Refused whole outside the host's world while the

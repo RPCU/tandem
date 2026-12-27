@@ -160,7 +160,11 @@ public class TandemVRecord {
       return 0;
     }
     if !taking && Equals(ItemID.GetStructure(item.GetID()), gamedataItemStructure.Unique) {
-      // (Its own state as it goes: read a few items a tick otherwise.)
+      // Its own state as it goes, under its name (picked up a moment ago, it
+      // has none yet): read a few items a tick otherwise.
+      if TandemVRecord.HasState(item.GetID()) && !ArrayContains(this.m_namedIds, item.GetID()) {
+        this.NameItem(item.GetID());
+      }
       this.ReadData(1, item);
     }
     this.Stored().Asked(item.GetID(), may, taking);
@@ -185,8 +189,7 @@ public class TandemVRecord {
       let record = ItemID.GetTDBID(id);
       let count = stored.CountAt(i) - this.TakeOut(record, ItemID.GetRngSeed(id), stored.CountAt(i));
       if count > 0 {
-        let seed = TandemVRecord.HasState(id) ? this.NameItem(id) : ItemID.GetRngSeed(id);
-        TandemWorldOverlay.SnapItem(1, record, seed, count);
+        TandemWorldOverlay.SnapItem(1, record, this.SeedOf(id), count);
         if Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) && IsDefined(stored.DataAt(i)) {
           ArrayPush(this.m_dataItems, stored.DataAt(i));
         }
@@ -589,6 +592,24 @@ public class TandemVRecord {
           ArrayPush(news, id);
         }
       }
+    }
+    // What our V stored keeps its name (Stored.reds): a copy of it that came
+    // into the pack since (the partner's, one seed) must not take it, with
+    // the stored one's state.
+    let stored = this.Stored();
+    stored.Settle();
+    let s = 0;
+    while s < stored.Size() {
+      let id = stored.IdAt(s);
+      let at = ArrayFindFirst(this.m_namedIds, id);
+      if at >= 0 && !ArrayContains(ids, id) {
+        ArrayPush(ids, id);
+        ArrayPush(seeds, this.m_namedSeeds[at]);
+        ArrayPush(this.m_namedKeys, TandemVRecord.NameKey(ItemID.GetTDBID(id), this.m_namedSeeds[at]));
+      } else if at < 0 && TandemVRecord.HasState(id) {
+        ArrayPush(news, id);
+      }
+      s += 1;
     }
     this.m_namedIds = ids;
     this.m_namedSeeds = seeds;
