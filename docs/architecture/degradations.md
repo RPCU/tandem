@@ -267,7 +267,6 @@ names of `engine-access.md`.
 | `scene camera missing` | degraded | fallback | `Scenes.reds`, `Spectate.reds` | our own eyes stay |
 | `scene prop not held` | degraded | fallback | `Scenes.reds` `PlaceProps` (the hand's slot refused the item: not in its `placementSlots`) | the prop not shown in that hand |
 | `carried by placement` | degraded | fallback | `Spectate.reds` (the copy has no free trunk body slot: an AV, a bike, the Basilisk, most cars; or our mount did not hold) | our V placed at the car's seat slot four times a second |
-| `combat let go` | degraded | fallback | `Hunted.reds` | our V was in combat for 10 s with nobody found who hunts it, and was let out by the game's own switch (`stealth.md`, "Out of combat") |
 | `revive ended by hand` | degraded | fallback | `Revive.reds` `CheckUp` | the death effects ended by hand |
 | `race watched` | degraded | fallback | `Races.reds` `Place` | not in the race car in time: we watch |
 | `v slowed as entity` | degraded | fallback | `Time.reds` `SlowV` | our V slowed as an entity |

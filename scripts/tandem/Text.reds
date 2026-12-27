@@ -560,7 +560,6 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "a scene's camera was missing: your own view stays");
     this.Text("Tandem-Degraded-Id-scene-prop-not-held", "a prop of a scene would not go in its holder's hand: it is not shown there");
     this.Text("Tandem-Degraded-Id-carried-by-placement", "your V is carried in a vehicle by repeated placement");
-    this.Text("Tandem-Degraded-Id-combat-let-go", "your V was stuck in combat with nobody hunting it, and was let out");
     this.Text("Tandem-Degraded-Id-revive-ended-by-hand", "a revive's death effects were ended by hand");
     this.Text("Tandem-Degraded-Id-race-watched", "you could not get into the race car: you watch");
     this.Text("Tandem-Degraded-Id-v-slowed-as-entity", "your V is slowed another way than intended");
@@ -1482,7 +1481,6 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "la caméra d'une scène manquait : votre propre vue reste");
     this.Text("Tandem-Degraded-Id-scene-prop-not-held", "un accessoire d'une scène n'a pas pu aller dans la main de qui le tient : il n'y est pas montré");
     this.Text("Tandem-Degraded-Id-carried-by-placement", "votre V est transporté dans un véhicule par placements répétés");
-    this.Text("Tandem-Degraded-Id-combat-let-go", "le combat de votre V que plus personne ne traquait, terminé par tandem");
     this.Text("Tandem-Degraded-Id-revive-ended-by-hand", "les effets de mort d'une réanimation ont été retirés manuellement");
     this.Text("Tandem-Degraded-Id-race-watched", "impossible de monter dans la voiture de course : vous regardez");
     this.Text("Tandem-Degraded-Id-v-slowed-as-entity", "votre V est ralenti autrement que prévu");

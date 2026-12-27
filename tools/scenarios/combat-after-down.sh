@@ -26,6 +26,6 @@ cmd npc hostile
 expect 'stealth: combat state 1' 30
 cmd npc hostile clear
 expect 'stealth: combat state 2' 15
-reject 'combat: our V in combat, nobody within'
+reject 'combat: our V in combat by the engine.s count, nobody known'
 reject 'our V dies: death screen'
 reject 'watchdog: game thread silent'

@@ -873,24 +873,40 @@ TEST_CASE("an enemy a partner brought down pays who took part, once") {
   }
 }
 
-TEST_CASE("our V is out of a combat nobody holds it in") {
+TEST_CASE("our V's combat: the engine's count, and what decides once it is lost") {
   using namespace combat;
   using enum combat::HuntWord;
-  // The engine counts: its word, however long the fight; ten seconds of
-  // nobody found are a count that is wrong.
-  for (const bool tracked : {false, true})
-    for (const float quiet : {0.f, 60.f})
-      CHECK(HuntWordOf(tracked, true, false, quiet) == Keep);
-  CHECK(HuntWordOf(false, false, false, 60.f) == Keep);
-  CHECK(HuntWordOf(true, false, false, kHuntQuiet - 0.5f) == Keep);
-  CHECK(HuntWordOf(true, false, false, kHuntQuiet) == Out);
-  // It counts no more (a V that went down): in and out by who is found.
-  CHECK(HuntWordOf(false, true, true, 0.f) == In);
-  CHECK(HuntWordOf(true, true, true, 0.f) == Keep);
-  CHECK(HuntWordOf(true, false, true, kHuntQuietLost - 0.5f) == Keep);
-  CHECK(HuntWordOf(true, false, true, kHuntQuietLost) == Out);
-  CHECK(HuntWordOf(false, false, true, 60.f) == Keep);
+  // The engine counts: never in, never out, whoever is seen and however long.
+  for (const bool held : {false, true})
+    for (const bool others : {false, true})
+      for (const bool found : {false, true})
+        for (const float quiet : {0.f, 2.f, 10.f, 60.f}) {
+          const auto word =
+              HuntWordOf({.held = held, .others = others, .found = found, .quietFor = quiet});
+          CHECK(word != In);
+          CHECK(word != Out);
+          // Odd: in combat, and nobody known for ten seconds.
+          CHECK((word == Odd) == (held && !others && !found && quiet >= kHuntQuiet));
+        }
+  // Lost: in and out by who is found, and by the others' word.
+  Hunt lost{.countLost = true};
+  lost.found = true;
+  CHECK(HuntWordOf(lost) == In);
+  lost.held = true;
+  CHECK(HuntWordOf(lost) == Keep);
+  lost.found = false;
+  lost.quietFor = kHuntQuietLost - 0.5f;
+  CHECK(HuntWordOf(lost) == Keep);
+  lost.quietFor = kHuntQuietLost;
+  CHECK(HuntWordOf(lost) == Out);
+  // pair-arms, 2026-12-27: the host's NPC holds our V, nobody of ours does.
+  lost.others = true;
+  lost.quietFor = 60.f;
+  CHECK(HuntWordOf(lost) == Keep);
   // No time read: nothing.
-  CHECK(HuntWordOf(true, false, true, std::nanf("")) == Keep);
-  CHECK(HuntWordOf(true, false, false, -1.f) == Keep);
+  lost.others = false;
+  lost.quietFor = std::nanf("");
+  CHECK(HuntWordOf(lost) == Keep);
+  lost.countLost = false;
+  CHECK(HuntWordOf(lost) == Keep);
 }

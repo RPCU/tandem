@@ -1,6 +1,7 @@
-// scripts/tandem/Hunted.reds outside the game: our V in combat with nobody who
-// hunts it, let out; a V whose count the engine dropped (it went down) in and
-// out by who is found around it. The engine's own switch is the game's
+// scripts/tandem/Hunted.reds outside the game: the engine's count of who hunts
+// our V left alone while it is kept, whatever is seen around; a V whose count
+// was lost (a death it was not kept through) in and out by who is found around
+// it and by the host's word. The engine's own switch is the game's
 // PlayerCombatController; who holds our V in its tracker is the test's word
 // ("hunts <id>"), and whose brain runs ("asleep <id>").
 
@@ -56,11 +57,17 @@ public abstract class VmStubsHunted {
   }
 
   // combat::HuntWordOf as core has it.
-  public static func TandemCombatRules_HuntWord(tracked: Bool, hunted: Bool, countLost: Bool, quietFor: Float) -> Int32 {
-    if hunted {
-      return countLost && !tracked ? 1 : 0;
+  public static func TandemCombatRules_HuntWord(held: Bool, others: Bool, found: Bool, countLost: Bool, quietFor: Float) -> Int32 {
+    let word = 0;
+    if found {
+      word = countLost && !held ? 1 : 0;
+    } else if held && !others && quietFor >= (countLost ? 2.0 : 10.0) {
+      word = countLost ? 2 : 3;
     }
-    return tracked && quietFor >= (countLost ? 2.0 : 10.0) ? 2 : 0;
+    if word == 3 {
+      TandemVmSetInt("odd", TandemVmGetInt("odd") + 1);
+    }
+    return word;
   }
 }
 
@@ -72,6 +79,7 @@ public class TandemVmTestHunted {
     TandemVmSetStr("fallback", "");
     TandemVmSetInt("hunts 901", 0);
     TandemVmSetInt("asleep 901", 0);
+    TandemVmSetInt("odd", 0);
     let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     player.VmControl();
     VmScene.Npc(901ul, t"Character.Test", new Vector4(10.0, 0.0, 0.0, 1.0));
@@ -88,61 +96,87 @@ public class TandemVmTestHunted {
     return now;
   }
 
-  // soak-guest, 2026-12-27: told "started", went down, never told "stopped":
-  // out of combat 10 s after its last hunter is gone, in the session and
-  // after it.
-  public static func TestAStuckVIsLetOut() -> Void {
-    let player = TandemVmTestHunted.Start(false);
+  // A guest in a fight with a host's NPC: our V's blow starts the engine's
+  // count (its proxy's tracker takes our V as hostile), the host's word comes
+  // 0.5 s later, and nobody of this game hunts it (pair-arms, 2026-12-27).
+  private static func Fight(player: ref<VmPlayer>, now: Float) -> Float {
     TandemVmSetInt("hunts 901", 1);
-    let now = TandemVmTestHunted.Run(100.0, 1.0, 2u);
+    TandemVmSetInt("asleep 901", 1);
     player.VmEngineSays(true);
-    now = TandemVmTestHunted.Run(now, 30.0, 2u);
-    TandemVmAssert(player.VmInCombat(), "hunted: in combat however long");
-    TandemVmSetInt("hunts 901", 0);
+    let later = TandemVmTestHunted.Run(now, 0.5, 2u);
+    TandemVmAssert(player.VmInCombat(), "before the host's word");
+    player.TandemSetHostTracked(true);
+    return later;
+  }
+
+  public static func TestAGuestsFightWithAHostsNpc() -> Void {
+    let player = TandemVmTestHunted.Start(false);
+    let now = TandemVmTestHunted.Fight(player, TandemVmTestHunted.Run(100.0, 1.0, 2u));
+    let until = now + 30.0;
+    while now < until {
+      now = TandemVmTestHunted.Run(now, 1.0, 2u);
+      TandemVmAssert(player.VmInCombat() && player.tandemLocalTracked, "in combat all along");
+    }
+    TandemVmEqualInt(TandemVmGetInt("odd"), 0, "and nothing said");
+    // Its end, the proxy's tracker holding on for a while.
+    player.TandemSetHostTracked(false);
     now = TandemVmTestHunted.Run(now, 5.0, 2u);
-    TandemVmAssert(player.VmInCombat(), "a hunter out of the search a moment: nothing yet");
-    now = TandemVmTestHunted.Run(now, 7.0, 0u);
-    TandemVmAssert(!player.VmInCombat(), "nobody left who hunts it, the session over: let out");
-    TandemVmAssert(!player.tandemLocalTracked, "nothing of this game holds it");
-    TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "combat let go: "), "said as a fallback");
-    // And its next fight is still one.
-    TandemVmSetInt("hunts 901", 1);
-    now = TandemVmTestHunted.Run(now, 1.0, 0u);
-    TandemVmAssert(player.VmInCombat(), "hunted again: in combat");
-    TandemVmSetInt("hunts 901", 0);
-    now = TandemVmTestHunted.Run(now, 3.5, 0u);
-    TandemVmAssert(!player.VmInCombat(), "and out of it");
+    TandemVmAssert(player.VmInCombat(), "the engine's count is left alone");
+    player.VmEngineSays(false);
+    TandemVmAssert(!player.VmInCombat(), "until it says so");
+    now = TandemVmTestHunted.Run(now, 20.0, 2u);
+    TandemVmEqualInt(TandemVmGetInt("odd"), 0, "a normal end says nothing");
+    TandemVmAssert(!player.tandemCountLost, "and the next fight is the engine's again");
   }
 
-  // In combat already as the session begins: ten seconds from there.
-  public static func TestASessionBegunInAFight() -> Void {
-    let player = TandemVmTestHunted.Start(false);
-    player.VmEngineSays(true);
-    TandemVmTestHunted.Run(100.0, 9.0, 2u);
-    TandemVmAssert(player.VmInCombat(), "not let out by the first look");
-  }
-
-  // The same while another game's NPC hunts it: that word holds.
-  public static func TestTheHostsWordHolds() -> Void {
+  // A hunter of each game: the one's end leaves the other's.
+  public static func TestALocalHunterAndTheHosts() -> Void {
     let player = TandemVmTestHunted.Start(false);
     let now = TandemVmTestHunted.Run(100.0, 1.0, 2u);
+    TandemVmSetInt("hunts 901", 1);
     player.VmEngineSays(true);
     player.TandemSetHostTracked(true);
     now = TandemVmTestHunted.Run(now, 15.0, 2u);
-    TandemVmAssert(player.VmInCombat(), "the host's NPCs hunt it");
     player.TandemSetHostTracked(false);
-    TandemVmAssert(!player.VmInCombat(), "they let go: out at once, nothing of ours holds it");
+    now = TandemVmTestHunted.Run(now, 15.0, 2u);
+    TandemVmAssert(player.VmInCombat(), "ours hunts on");
+    player.TandemSetHostTracked(true);
+    player.VmEngineSays(false);
+    now = TandemVmTestHunted.Run(now, 15.0, 2u);
+    TandemVmAssert(player.VmInCombat(), "the host's hunts on");
+    player.TandemSetHostTracked(false);
+    TandemVmAssert(!player.VmInCombat(), "neither: out");
+    TandemVmEqualInt(TandemVmGetInt("odd"), 0, "nothing odd");
   }
 
-  // A proxy, or an NPC held back, only keeps what it last knew.
-  public static func TestASleepingBodyHuntsNobody() -> Void {
+  // The session ends in the middle of the fight (TandemStealth.End takes the
+  // host's word back): the engine's count is still left alone.
+  public static func TestASessionEndsInAFight() -> Void {
     let player = TandemVmTestHunted.Start(false);
-    TandemVmSetInt("hunts 901", 1);
-    TandemVmSetInt("asleep 901", 1);
+    let now = TandemVmTestHunted.Fight(player, TandemVmTestHunted.Run(100.0, 1.0, 2u));
+    now = TandemVmTestHunted.Run(now, 12.0, 2u);
+    player.TandemSetHostTracked(false);
+    now = TandemVmTestHunted.Run(now, 5.0, 0u);
+    TandemVmAssert(player.VmInCombat(), "the proxy's tracker, until the engine drops it");
+    player.VmEngineSays(false);
+    TandemVmAssert(!player.VmInCombat(), "out");
+  }
+
+  // In combat and nobody known who hunts it, the count kept: said in the log
+  // once a fight, our V left as it is.
+  public static func TestAnOddCombatIsOnlySaid() -> Void {
+    let player = TandemVmTestHunted.Start(false);
     let now = TandemVmTestHunted.Run(100.0, 1.0, 2u);
     player.VmEngineSays(true);
-    TandemVmTestHunted.Run(now, 12.0, 2u);
-    TandemVmAssert(!player.VmInCombat(), "its brain off: it hunts nobody");
+    now = TandemVmTestHunted.Run(now, 9.0, 2u);
+    TandemVmEqualInt(TandemVmGetInt("odd"), 0, "ten seconds first");
+    now = TandemVmTestHunted.Run(now, 60.0, 2u);
+    TandemVmAssert(player.VmInCombat(), "left as it is");
+    TandemVmAssert(player.tandemHuntSaid && !player.tandemCountLost, "said, the count trusted");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no notice");
+    player.VmEngineSays(false);
+    TandemVmTestHunted.Run(now, 1.0, 2u);
+    TandemVmAssert(!player.tandemHuntSaid, "the next fight may say it again");
   }
 
   // The engine's count kept: its word alone, never ours.
@@ -174,6 +208,41 @@ public class TandemVmTestHunted {
     TandemVmTestHunted.Run(now, 2.0, 1u);
     TandemVmAssert(!player.VmInCombat(), "nobody any more: out");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "", "the feature's own entry says it");
+  }
+
+  // The count lost, and the host's NPC hunts our V: that is somebody. No
+  // flicker, and no word before its end.
+  public static func TestALostCountTakesTheHostsWord() -> Void {
+    let player = TandemVmTestHunted.Start(true);
+    let now = TandemVmTestHunted.Run(100.0, 1.0, 2u);
+    player.TandemCountEnds();
+    now = TandemVmTestHunted.Fight(player, now);
+    now = TandemVmTestHunted.Run(now, 30.0, 2u);
+    TandemVmAssert(player.VmInCombat() && player.tandemLocalTracked, "nobody lets it out");
+    player.TandemSetHostTracked(false);
+    TandemVmTestHunted.Run(now, 3.0, 2u);
+    TandemVmAssert(!player.VmInCombat(), "the host's NPC gone: out, the sleeping proxy no hunter");
+  }
+
+  // Stuck as in soak-guest, on a guest whose count was lost: out.
+  public static func TestAStuckGuestWithALostCount() -> Void {
+    let player = TandemVmTestHunted.Start(true);
+    let now = TandemVmTestHunted.Run(100.0, 1.0, 2u);
+    player.VmEngineSays(true);
+    player.TandemCountEnds();
+    TandemVmTestHunted.Run(now, 3.0, 2u);
+    TandemVmAssert(!player.VmInCombat(), "let out");
+  }
+
+  // Another body (a load): its count is new.
+  public static func TestALoadEndsALostCount() -> Void {
+    let player = TandemVmTestHunted.Start(true);
+    TandemVmTestHunted.Run(100.0, 1.0, 2u);
+    player.TandemCountEnds();
+    let again = TandemVmTestHunted.Start(false);
+    TandemVmTestHunted.Run(200.0, 1.0, 2u);
+    again.TandemCountEnds();
+    TandemVmAssert(player.tandemCountLost && !again.tandemCountLost, "the new body's is kept");
   }
 
   // A V no session was with is the game's own.

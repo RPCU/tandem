@@ -8,15 +8,17 @@
 // game: joins, trades and fast travel refused, 16 scenarios on end
 // (soak-guest, 2026-12-27); one that went down out of it entered no combat of
 // its own game again. So the plugin keeps the count through a down
-// (`hunter count`, engine/guards.cpp), and below is the net, in a session and
-// after it, for a V a session was with:
+// (`hunter count`, engine/guards.cpp), and the engine's word stands. Below, for
+// a V a session was with:
 //
 // - a count that was lost all the same (the feature off, a death before the
-//   session): who hunts our V is looked for around it, both ways;
-// - our V in combat and nobody found who hunts it for 10 s: let out by the
-//   game's own switch, said as a fallback, and looked for from then on.
+//   session): who hunts our V is looked for around it, both ways, until a load
+//   gives it a new body;
+// - the count kept, our V in combat for 10 s and nobody known who hunts it: a
+//   line in the log, once a fight, and nothing else.
 //
-// What another game's NPCs hold is their owners' word (Stealth.reds).
+// What another game's NPCs hold is their owners' word (Stealth.reds): while it
+// says our V is hunted, it is.
 
 // The plugin keeps our V's count through a death / the count is lost.
 @addField(PlayerPuppet)
@@ -35,6 +37,10 @@ public let tandemHuntLooked: Float;
 
 @addField(PlayerPuppet)
 public let tandemHuntSeen: Float;
+
+// The odd combat was said, this fight.
+@addField(PlayerPuppet)
+public let tandemHuntSaid: Bool;
 
 // Our V dies (PlayerPuppet.OnDeath, Revive.reds): the engine stops counting who
 // hunts it, unless the plugin keeps the count.
@@ -61,19 +67,26 @@ public abstract class TandemHunted {
       kept = player.GetEntityID();
     }
     player.tandemCountKept = TandemNative.KeepHunterCount(kept);
-    let tracked = player.tandemLocalTracked || player.IsInCombat() && !player.tandemHostTracked;
-    if !tracked && !player.tandemCountLost {
-      player.tandemHuntSeen = now;
-      return;
-    }
-    let hunter = TandemHunted.By(player);
-    if IsDefined(hunter) {
+    let held = player.tandemLocalTracked || player.IsInCombat() && !player.tandemHostTracked;
+    player.tandemHuntSaid = player.tandemHuntSaid && held;
+    TandemHunted.Ask(player, now, held, player.tandemHostTracked);
+  }
+
+  // The rule asked, with who is found around our V; while the engine counts,
+  // for the log's sake alone.
+  // script logic: what it saw to combat::HuntWordOf, and that word's call
+  private static func Ask(player: ref<PlayerPuppet>, now: Float, held: Bool, others: Bool) -> Void {
+    let hunter = player.tandemCountLost || held && !others && !player.tandemHuntSaid ? TandemHunted.By(player) : null;
+    if !held || others || IsDefined(hunter) {
       player.tandemHuntSeen = now;
     }
     let quiet = now - player.tandemHuntSeen;
-    let word = TandemCombatRules.HuntWord(tracked, IsDefined(hunter), player.tandemCountLost, quiet);
-    if word != 0 {
-      TandemHunted.Say(player, hunter, word, quiet);
+    let word = TandemCombatRules.HuntWord(held, others, IsDefined(hunter), player.tandemCountLost, quiet);
+    if word == 1 || word == 2 {
+      TandemHunted.Say(player, hunter);
+    } else if word == 3 && !player.tandemHuntSaid {
+      player.tandemHuntSaid = true;
+      TandemNative.Log(s"combat: our V in combat by the engine's count, nobody known to hunt it for \(quiet) s (within \(TandemHunted.Reach()) m, or by another game's word): left as it is");
     }
   }
 
@@ -87,17 +100,14 @@ public abstract class TandemHunted {
     return now - player.tandemHuntLooked >= 0.5 || now < player.tandemHuntLooked;
   }
 
-  // The rule's word to the game's switch.
-  private static func Say(player: ref<PlayerPuppet>, hunter: ref<GameObject>, word: Int32, quiet: Float) -> Void {
-    player.TandemSetLocalTracked(word == 1);
-    if word == 1 {
+  // The rule's word to the game's switch, the count lost: in for `hunter`, or
+  // out.
+  private static func Say(player: ref<PlayerPuppet>, hunter: ref<GameObject>) -> Void {
+    player.TandemSetLocalTracked(IsDefined(hunter));
+    if IsDefined(hunter) {
       TandemNative.Log(s"combat: \(EntityID.ToDebugStringDecimal(hunter.GetEntityID())) hunts our V, which the engine no longer says: in combat");
-    } else if player.tandemCountLost {
-      TandemNative.Log("combat: nobody hunts our V, which the engine no longer says: out of combat");
     } else {
-      player.tandemCountLost = true;
-      TandemNative.Log(s"combat: our V in combat, nobody within \(TandemHunted.Reach()) m hunting it for \(quiet) s: let out");
-      TandemDegraded.Fallback("combat let go", s"in combat with nobody hunting it for \(quiet) s");
+      TandemNative.Log("combat: nobody hunts our V, which the engine no longer says: out of combat");
     }
   }
 
