@@ -792,6 +792,7 @@ read):
 | `health low` | the lowest our V's health went since the last `health`, read every tick: a hit's dip that regeneration fills within a second (a 10-physical hit is ~1 point through armour) |
 | `item RECORD` | its count in our inventory, every stack (`TransactionSystem`) |
 | `money` | our eddies |
+| `xp`, `cred` | all the level XP, or street cred, our V ever earned |
 | `fact NAME` | the quest fact's value (`QuestsSystem`, 0: never set) |
 | `journal PATH [CLASS]` | the entry's state (`JournalManager`: `Inactive`, `Active`, `Succeeded`…) |
 | `position` | our V's X Y Z |
