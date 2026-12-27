@@ -764,6 +764,34 @@ public class TandemVmTestTraffic {
     TandemVmEqualStr(TandemVmGetStr("street"), "states 7001", "known since: kept, not announced again (its flags said with its spawn)");
   }
 
+  // A car of the traffic's lanes has no parking spot, though it comes with
+  // its driver not in it yet ("no driver", the parked flag): the traffic puts
+  // the next of its record at the same place, and one handed to a partner
+  // was taken for that next one and put into it from 53 m off (2026-12-27).
+  public static func TestALaneCarHasNoSpot() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let lane = VmTraffic.World(8231ul, new Vector4(20.0, 60.0, 0.0, 1.0));
+    lane.vmCrowd = true;
+    traffic.VmTestLive(lane);
+    // (Its traffic slot not there yet, or lost.)
+    let slotless = VmTraffic.World(8232ul, new Vector4(30.0, 60.0, 0.0, 1.0));
+    slotless.vmCrowdSpawned = true;
+    traffic.VmTestLive(slotless);
+    traffic.VmTestLive(VmTraffic.Parked(8233ul, new Vector4(40.0, 60.0, 0.0, 1.0)));
+    traffic.VmTestLive(VmTraffic.World(8234ul, new Vector4(50.0, 60.0, 0.0, 1.0)));
+    traffic.VmTestShare(system);
+    for car in traffic.VmTestCars() {
+      TandemVmAssert((car.flags & 1) != 0, "no driver in it");
+      let parked = car.body == EntityID.FromHash(8233ul) || car.body == EntityID.FromHash(8234ul);
+      TandemVmAssert(Equals(EntityID.IsDefined(car.spot), parked), parked ? "a parked car, the crowd's or not: its spot" : "a lane car: none");
+    }
+    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 4, "all four told");
+  }
+
   // Another game runs our area: nothing new announced; a crowd car of ours
   // parked there is held back (overlap_despawn not remove: left in our
   // world), counted once.

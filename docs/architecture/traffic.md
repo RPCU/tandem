@@ -360,7 +360,9 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
 vehicle N …: our own copy of it streamed in`), unless someone sat in it,
   or it is one we run and is hurt (ours goes then: `Doubled`): both stood there before, in 0.4.0 too
   (the simulated block, sim.md, 2026-12-24; scenario `pair-parked-late`). A
-  parked car is announced with its spot as its entity (`traffic::SpotId` in
+  parked car (never one the traffic spawned for its lanes, `OfTheLanes`: it
+  puts the next of its record at the same place, and the two were taken for
+  one car) is announced with its spot as its entity (`traffic::SpotId` in
   `TrafficSpawn::entity`, 0 before; a game of 0.4.0 finds no such entity
   and does as before): once it was driven off or rammed away, another
   game's own copy at that spot is still known for it (`AtSpot`,
