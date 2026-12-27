@@ -384,6 +384,7 @@ public class TandemSystem extends ScriptableSystem {
   public let m_hostileStands: Bool;
   // "test reset" (TestReset.reds): one known state before each scenario.
   private let m_testReset: ref<TandemTestReset>;
+  private let m_testScreens: ref<TandemTestScreens>;
   // (test) What a partner's puppet wears, watched (OutfitTest.reds).
   public let m_clothesWatch: ref<TandemClothesWatch>;
   public let m_dressWatch: ref<TandemDressWatch>;
@@ -1546,6 +1547,14 @@ public class TandemSystem extends ScriptableSystem {
   // (test) The running test reset, watched every frame too (TandemPause.Frame).
   public func TestReset() -> ref<TandemTestReset> {
     return this.m_testReset;
+  }
+
+  // (test) What the reset closes (TestScreens.reds).
+  public func TestScreens() -> ref<TandemTestScreens> {
+    if !IsDefined(this.m_testScreens) {
+      this.m_testScreens = new TandemTestScreens();
+    }
+    return this.m_testScreens;
   }
 
   public func Stealth() -> ref<TandemStealth> {

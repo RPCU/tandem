@@ -70,6 +70,7 @@ public class TandemTestReset {
     if this.Dead() {
       return;
     }
+    system.TestScreens().Begin(game, now);
     // No session running on a choice made in game (the trip home ends a
     // join, solo since): tandem.ini's role again, as a new start has it.
     if !TandemNative.IsStarted() {
@@ -98,6 +99,7 @@ public class TandemTestReset {
     if this.Dead() {
       return;
     }
+    system.TestScreens().Begin(game, now);
     let player = GetPlayer(game);
     let seated = IsDefined(player) && GameInstance.GetMountingFacility(game).IsMountedToAnything(player.GetEntityID());
     let working = IsDefined(player) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player);
@@ -182,7 +184,6 @@ public class TandemTestReset {
     TandemNoticeLine.Clear();
     TandemTestReset.RecordAgain();
     TandemTestReset.WorldAgain(system.GetGameInstance());
-    TandemTestReset.CloseTutorial(system.GetGameInstance());
     // Our V's god mode off and its health full, as a session's reset has
     // them: a partner game kept an earlier scenario's 0 health points (its
     // "god on" kept it standing), so pair-combat-target's and
@@ -286,6 +287,13 @@ public class TandemTestReset {
       return "the world's time stopped";
     }
     return "";
+  }
+
+  // WorldStill, or a game screen that would take the next keys.
+  private func Covered() -> String {
+    let still = TandemTestReset.WorldStill(this.m_game);
+    let open = this.m_system.TestScreens().Open();
+    return Equals(still, "") && NotEquals(open, "") ? s"a game screen open (\(open))" : still;
   }
 
   // The game's own tutorial popup left open (gunner-turret, 2026-12-25: the
@@ -549,7 +557,6 @@ public class TandemTestReset {
         traffic.ClearTest();
       }
     }
-    TandemTestReset.CloseTutorial(this.m_game);
     TandemBladeTest.ArmsReset(player);
     let corpses = TandemCorpses.Of(this.m_game);
     if IsDefined(corpses) {
@@ -658,6 +665,13 @@ public class TandemTestReset {
     if this.m_step == 0 {
       return;
     }
+    let screens = this.m_system.TestScreens();
+    screens.Tick(this.m_game, now);
+    // No game screen over the world (8 s at most: then the reset fails, by
+    // its name).
+    if this.m_step == 3 && !screens.Shut(now) && now - this.m_since < 8.0 {
+      return;
+    }
     if this.m_step == 3 {
       let waiting = TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving();
       let unwell = TandemTestReset.Unwell(this.m_game, GetPlayer(this.m_game));
@@ -675,7 +689,7 @@ public class TandemTestReset {
           unwell = s"still in a conversation after leaving it: \(talk)";
         }
         if Equals(unwell, "") {
-          unwell = TandemTestReset.WorldStill(this.m_game);
+          unwell = this.Covered();
         }
         if NotEquals(unwell, "") {
           // Dead, down or not healed: the harness restarts this game.
@@ -763,7 +777,7 @@ public class TandemTestReset {
     let least = this.m_wasNear ? 0.5 : 3.0;
     // (and our vehicles' gated deletions done: Entities.reds)
     let settled = now - this.m_since >= least && now - this.m_stillSince >= 1.5 && near && TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving() == 0;
-    if !settled && now - this.m_since < 20.0 {
+    if !settled && now - this.m_since < 20.0 || !screens.Shut(now) && now - this.m_since < 8.0 {
       return;
     }
     this.Finish(player, near && settled, at);
@@ -814,7 +828,10 @@ public class TandemTestReset {
     if IsDefined(police) && police.IsChasingPlayer() {
       ArrayPush(this.m_left, s"police heat \(police.GetHeatStageAsInt())");
     }
-    let still = TandemTestReset.WorldStill(this.m_game);
+    let still = this.Covered();
+    if this.m_system.TestScreens().Unanswered() {
+      ArrayPush(this.m_left, "the game's popups said nothing");
+    }
     let phone = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_ComDevice);
     if IsDefined(phone) && (phone.GetBool(GetAllBlackboardDefs().UI_ComDevice.isDisplayingMessage) || phone.GetBool(GetAllBlackboardDefs().UI_ComDevice.ContactsActive)) {
       ArrayPush(this.m_left, "the phone open");
