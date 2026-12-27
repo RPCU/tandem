@@ -479,9 +479,12 @@ Ce qui est partagé, en bref :
   carte. Les pings et les marques du scanner arrivent chez vos partenaires.
   Vos partenaires sont dans les contacts de votre téléphone : appelez-les.
   Pour ne plus partager vos analyses avec l'un d'eux, choisissez son nom
-  puis **Raccrocher** ; **Appeler** les partage de nouveau. Le jeu ferme le
-  téléphone en combat et pendant les scènes : raccrochez avant ou après. Le
-  lien avec un partenaire qui part s'arrête de lui-même.
+  puis **Raccrocher** ; **Appeler** les partage de nouveau. Avec un
+  cyberterminal (cyberdeck), analysez le V d'un partenaire : le panneau de piratage propose
+  la même chose que le téléphone (échanger, rejoindre, faire venir, voir à
+  travers ses optiques, appeler), sans coût et sans lui faire de mal. Le jeu
+  ferme le téléphone en combat et pendant les scènes ; le panneau propose
+  encore l'appel en combat. Le lien avec un partenaire qui part s'arrête de lui-même.
 - **À terre, pas mort** : un V qui mourrait pendant qu'un partenaire est
   debout tombe à terre ; un partenaire le réanime en maintenant la touche
   d'interaction sur lui pendant 10 secondes. Si personne ne vient en

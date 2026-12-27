@@ -523,6 +523,43 @@ close`, `phone pick TEXT` (a row of the open list by its text, chosen as
   keeps our order, `PhoneReject`'s binding while no call is up, the
   ringtone stopping with the request.
 
+## The quickhack panel on a partner
+
+"Allow all interaction from the call as quickhack when targeting partners,
+since we can't do the regular quickhack on them anyway" (the user,
+2026-12-27). Built that day, not run in game (`PartnerPanel.reds`; scenario
+`comms-partner-panel`, its picture in French with `PANEL_LANGUAGE=fr-fr`).
+
+- **Before**: a scan of a partner showed no panel. `ScriptedPuppet
+.IsQuickHackAble` wants an aggressive body, and a puppet has the reaction
+  preset `NoReaction` and no hostility; one the reaction system once counted
+  as aggressive would have listed the deck's programs (its record is a story
+  companion's).
+- **Now** `IsQuickHackAble` says yes of a partner's V our V may scan, and
+  `SendQuickhackCommands` sends the panel the phone's list
+  (`TandemPhoneContacts.Actions`, `Label`, `About`) in place of the game's:
+  Trade, Join NAME, Ask NAME to join you, See through NAME's optics, and the
+  call. No program in the deck is needed, and none is listed. Each entry shows
+  an icon the game's own prompts use (`ChoiceCaptionParts`), costs nothing and
+  has no action behind it: nothing is uploaded, nothing reaches their body.
+  "Mark target" stays last while linked.
+- **Hang up goes last**, as on the call: the panel opens with its first entry
+  chosen, and a press ended the link (decision 2). Not linked, Call is first.
+- **A pick** puts the scanner off first, by the game's own way
+  (`PlayerPuppet.DisableScanningFromInput`: the panel and the slowed time go
+  with it), then runs the phone's own act on a tick
+  (`QueueFromPanel`, `Do`): the rules and the words of a refusal are the phone's
+  (the limits of a join, trade, optics, consent).
+- **In a fight**, when the game closes the phone, the call alone: Call,
+  Answer, Cancel, or Hang up after "Mark target".
+- **None** on a partner who is down or out (revive comes first), in a scene
+  that bars quickhacks, nor on an NPC or a companion. On foot, in a seat and
+  through a partner's optics alike: it is the body scanned that builds the list.
+- **Without a cyberdeck** the game opens no quickhack panel at all
+  (`QuickhackModule.BaseOpenCheck`): the phone offers the same.
+- Test command: `tools/game.sh cmd phone panel [NAME]` (what it would list now,
+  in English); `test query scan` names a partner as its target.
+
 ## Protocol
 
 Four messages, appended after `ShotHit` (no version bump; the `presence`

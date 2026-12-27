@@ -179,7 +179,8 @@ public abstract class TandemSeatHacks {
     if IsDefined(object) {
       let npc = system.NpcOf(id);
       let metres = FloatToStringPrec(Vector4.Distance(object.GetWorldPosition(), v.GetWorldPosition()), 1);
-      target = npc != 0u ? s"npc \(npc) \(metres) m" : s"\(NameToString(object.GetClassName())) \(EntityID.GetHash(id)) \(metres) m";
+      let player = system.PlayerOfPuppet(id);
+      target = player != 0u ? s"player \(player) \(metres) m" : npc != 0u ? s"npc \(npc) \(metres) m" : s"\(NameToString(object.GetClassName())) \(EntityID.GetHash(id)) \(metres) m";
       if id == v.m_tandemRide {
         target += " (our ride)";
       }
