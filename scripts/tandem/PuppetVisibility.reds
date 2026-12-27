@@ -126,6 +126,11 @@ public class TandemVisibility {
   private let m_hides: ref<TandemTurns>;
   private let m_new: array<ref<TandemAbsentBody>>;
   private let m_newAt: array<Float>;
+  // Those just shown again, their meshes shown once more in turn (ShowNew):
+  // when next, and how often it was done.
+  private let m_shown: array<EntityID>;
+  private let m_shownAt: array<Float>;
+  private let m_shownTurns: array<Int32>;
   // (test) The one of "absent near", its shots, and "absent probe": what is
   // still to be switched off, in turn, and when next.
   private let m_testIds: array<EntityID>;
@@ -199,6 +204,9 @@ public class TandemVisibility {
     ArrayClear(this.m_absent);
     ArrayClear(this.m_new);
     ArrayClear(this.m_newAt);
+    ArrayClear(this.m_shown);
+    ArrayClear(this.m_shownAt);
+    ArrayClear(this.m_shownTurns);
     this.m_looks = new TandemTurns();
     this.m_hides = new TandemTurns();
   }
@@ -672,6 +680,9 @@ public class TandemVisibility {
         ArrayPush(this.m_backAt, this.m_now + 1.0);
       }
     }
+    if !gone {
+      this.NoteShown(id);
+    }
     if gone {
       // (Asked again for the same body: the place it stood at first.)
       if !IsDefined(was) {
@@ -1053,6 +1064,7 @@ public class TandemVisibility {
   private func HideAbsentAgain(now: Float) -> Void {
     this.LookAfter(now);
     this.HideInTurn(now);
+    this.ShowNew(now);
   }
 
   // Ours out of the way, each once a second up to 200 bodies (7 a tick at
@@ -1136,6 +1148,45 @@ public class TandemVisibility {
       ArrayPush(this.m_newAt, now + 1.0);
     }
     return true;
+  }
+
+  private func NoteShown(id: EntityID) -> Void {
+    let i = ArrayFindFirst(this.m_shown, id);
+    if i >= 0 {
+      this.m_shownAt[i] = this.m_now + 1.0;
+      this.m_shownTurns[i] = 0;
+      return;
+    }
+    ArrayPush(this.m_shown, id);
+    ArrayPush(this.m_shownAt, this.m_now + 1.0);
+    ArrayPush(this.m_shownTurns, 0);
+  }
+
+  // Shown while it was still loading, a body's meshes stayed hidden, with nothing
+  // to read it by: the rider of a street bike, and a car's driver, shown some 0.6 s
+  // after they were seated, were seen by nobody until their meshes were shown once
+  // more (street-rider-probe, 2026-12-27). So shown again 1, 2, 4 and 8 s after it was, one a tick. Not one
+  // out of the way again, nor one on its way out of the world.
+  private func ShowNew(now: Float) -> Void {
+    let i = 0;
+    while i < ArraySize(this.m_shown) && now < this.m_shownAt[i] {
+      i += 1;
+    }
+    if i >= ArraySize(this.m_shown) {
+      return;
+    }
+    let id = this.m_shown[i];
+    let body = GameInstance.FindEntityByID(this.m_game, id) as GameObject;
+    let turns = this.m_shownTurns[i] + 1;
+    if !IsDefined(body) || turns > 4 || this.IsAbsent(body) || TandemWheels.BodyLeaving(id) {
+      ArrayErase(this.m_shown, i);
+      ArrayErase(this.m_shownAt, i);
+      ArrayErase(this.m_shownTurns, i);
+      return;
+    }
+    TandemElsewhere.HideBody(this.m_game, body, false);
+    this.m_shownTurns[i] = turns;
+    this.m_shownAt[i] = now + (turns == 1 ? 1.0 : turns == 2 ? 2.0 : 4.0);
   }
 
   public func Find(player: Uint32) -> ref<TandemHiddenPuppet> {

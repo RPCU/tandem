@@ -586,6 +586,33 @@ public class TandemVmTestLedger {
     TandemVmSetInt("a hiding", 0);
   }
 
+  // One shown while it was still loading stayed unseen (a street bike's rider,
+  // 2026-12-27): its meshes are shown again 1, 2, 4 and 8 s later, then no more;
+  // not those of one out of the way again meanwhile.
+  public static func TestOneShownIsShownAgain() -> Void {
+    let visibility = TandemVmTestLedger.Hidden();
+    let rider = TandemVmTestLedger.Ganger(9986ul, 60.0);
+    let away = TandemVmTestLedger.Ganger(9987ul, 60.0);
+    TandemVmSetInt("shown:9986", 0);
+    TandemVmSetInt("shown:9987", 0);
+    for body in [rider, away] {
+      visibility.VmTestAway(body, true);
+      visibility.VmTestAbsent(body, false);
+    }
+    TandemVmTestLedger.Frames(visibility, 0.5);
+    TandemVmEqualInt(TandemVmGetInt("shown:9986"), 0, "not yet (Unseen showed it)");
+    TandemVmTestLedger.Frames(visibility, 0.7);
+    TandemVmEqualInt(TandemVmGetInt("shown:9986"), 1, "again a second later");
+    visibility.VmTestAway(away, true);
+    let seen = TandemVmGetInt("shown:9987");
+    TandemVmTestLedger.Frames(visibility, 7.5);
+    TandemVmEqualInt(TandemVmGetInt("shown:9986"), 4, "and at 2, 4 and 8 s");
+    TandemVmTestLedger.Frames(visibility, 10.0);
+    TandemVmEqualInt(TandemVmGetInt("shown:9986"), 4, "then no more");
+    TandemVmEqualInt(TandemVmGetInt("shown:9987"), seen, "the one out of the way again: not shown");
+    TandemVmSetInt("a hiding", 0);
+  }
+
   // The longest any waits for its turn, in frames, once all are hidden: ours
   // for a scene, all for their meshes; what one frame does at most.
   public static func TestTheLongestWaitOf75() -> Void {
@@ -854,6 +881,9 @@ public static func HideBody(game: GameInstance, body: ref<GameObject>, hide: Boo
   } else if hide {
     TandemVmSetInt("absent hides", TandemVmGetInt("absent hides") + 1);
     VmWaits.Turn(s"hidden:\(EntityID.GetHash(body.GetEntityID()))");
+  } else {
+    let key = s"shown:\(EntityID.GetHash(body.GetEntityID()))";
+    TandemVmSetInt(key, TandemVmGetInt(key) + 1);
   }
 }
 
