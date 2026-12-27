@@ -123,6 +123,8 @@ struct Game {
   std::uint32_t tradeCounter{};
   // Announced to it so far (a body recreated is announced again).
   std::int32_t npcSpawns{}, carSpawns{};
+  // A host: the gig each guest said is under way (proto::OwnGig), its last word.
+  std::map<proto::PlayerId, std::uint32_t> gigs;
   std::unique_ptr<Street> street;
 };
 
@@ -230,6 +232,9 @@ void Answer(Game &game, const SessionEvent &event) {
           ++game.npcSpawns;
         } else if constexpr (std::is_same_v<E, events::TrafficSpawned>) {
           ++game.carSpawns;
+        } else if constexpr (std::is_same_v<E, events::Story>) {
+          if (const auto *gig = std::get_if<proto::OwnGig>(&e.message))
+            game.gigs[gig->player] = gig->quest;
         } else if constexpr (std::is_same_v<E, events::TrafficGive>) {
           const auto it = game.cars.find(e.id);
           if (it == game.cars.end() || game.refusesHandovers) {
@@ -837,6 +842,18 @@ struct TandemBench : Red::IScriptable {
     auto *game = Of(number);
     return !game ? 0 : cars ? game->carSpawns : game->npcSpawns;
   }
+  // The gig player `of` said to it (0: none), and whether it leaves `of` its region.
+  static std::uint32_t PartnerGigOf(std::uint32_t number, std::uint32_t of) {
+    const auto *game = Of(number);
+    if (!game)
+      return 0;
+    const auto it = game->gigs.find(static_cast<proto::PlayerId>(of));
+    return it == game->gigs.end() ? 0 : it->second;
+  }
+  static bool PartnerHolds(std::uint32_t number, std::uint32_t of) {
+    const auto *game = Of(number);
+    return game && game->endpoint->RegionHolders().contains(static_cast<proto::PlayerId>(of));
+  }
   static std::uint32_t PartnerSeesOwner(std::uint32_t number, std::uint32_t car) {
     auto *game = Of(number);
     return game ? game->endpoint->TrafficOwnerOf(car) : 0;
@@ -897,6 +914,8 @@ RTTI_DEFINE_CLASS(bench::TandemBench, "TandemBench", {
   RTTI_METHOD(PartnerTrades);
   RTTI_METHOD(PartnerSeesCarsOf);
   RTTI_METHOD(PartnerHeard);
+  RTTI_METHOD(PartnerGigOf);
+  RTTI_METHOD(PartnerHolds);
   RTTI_METHOD(PartnerSeesOwner);
   RTTI_METHOD(Findings);
   RTTI_METHOD(EngineAsked);

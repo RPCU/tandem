@@ -1506,8 +1506,21 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // ---- guest ----
 
+  // What we say to the host only as it changes, and it forgot with our line.
+  private func SayAgain() -> Void {
+    if IsDefined(this.m_gigNotes) {
+      this.m_gigNotes.SayAgain();
+    }
+    if IsDefined(this.m_own) {
+      this.m_own.SayAgain();
+    }
+  }
+
   private func GuestJoin() -> Void {
-    this.m_waiting = false;
+    if this.m_waiting {
+      this.m_waiting = false;
+      this.SayAgain();
+    }
     let game = this.GetGameInstance();
     TandemNative.Log("story: joining the host's story");
     // Told once a session, not once a world: a host met before that passed
@@ -1548,7 +1561,9 @@ public class TandemStorySystem extends ScriptableSystem {
         TandemNative.Log("story: own quests not frozen (tandem.ini quest_freeze = on, or a layout mismatch): the host's journal and texts are not mirrored; calls, lines, hubs and rewards are");
       }
     }
+    // (Our flags by the next check: a host joined again has none of ours.)
     TandemStory.SendState(PlayerPuppet.GetSceneTier(player), 0);
+    this.m_ourFlags = 0;
   }
 
   private func GuestTick() -> Void {

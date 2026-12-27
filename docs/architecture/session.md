@@ -139,6 +139,9 @@ after each try. No loading screen, no code, no choice of a V.
 - `Leave::Tick` and `Home::Tick` hear "in a session" for as long as it waits
   (`Saves.reds` `Guest`, `Story.reds` `HostWorldTick`): neither saves the
   host's world nor begins another record.
+- What our game says to the host only as it changes, and the host forgot with
+  our line, is said again (`TandemStorySystem.SayAgain`: our own gig and its
+  hold of the region; our story flags at every welcome).
 - Only in the host's world: with `host_world` off, or no join's save, our own
   world is home at once, the player's saves are the game's and the join tries
   again every 5 s. A save the player loads ends the wait the same way.

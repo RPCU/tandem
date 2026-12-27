@@ -176,6 +176,12 @@ public class TandemOwnContent {
     return this.m_gigTest ? this.m_gigTestDone : this.m_story.HostDid(questHash);
   }
 
+  // Back after a lost line (Story.reds GuestJoin): the host let go of our hold
+  // as the line went. Asked for again at the next tick, if the gig goes on.
+  public func SayAgain() -> Void {
+    this.m_holding = false;
+  }
+
   private func Hold(on: Bool) -> Void {
     if NotEquals(on, this.m_holding) {
       this.m_holding = on;

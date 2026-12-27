@@ -120,4 +120,25 @@ public class TandemVmTestRealComeBack {
     TandemVmAssert(TandemNative.You() != 0u, "in the session again");
     TandemVmAssert(IsDefined(system), "one system");
   }
+
+  // A gig of ours the host has done goes on beside it: it said so before the
+  // line went, and says so again, with its hold of the region, once back.
+  public static func TestOurGigIsSaidAgain() -> Void {
+    let host = TandemVmTestRealComeBack.Host();
+    VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.Seconds(12.0);
+    VmCommand.Give("story own gig theirs");
+    VmBench.Seconds(3.0);
+    let you = TandemNative.You();
+    TandemVmEqualInt(Cast<Int32>(TandemBench.PartnerGigOf(host, you)), 1, "the host knows of our gig");
+    TandemVmAssert(TandemBench.PartnerHolds(host, you), "and leaves us its region");
+    TandemBench.PartnerLeaves(host, false);
+    VmBench.Seconds(8.0);
+    host = TandemVmTestRealComeBack.Host();
+    VmBench.Seconds(12.0);
+    TandemVmTestRealComeBack.In("back");
+    you = TandemNative.You();
+    TandemVmEqualInt(Cast<Int32>(TandemBench.PartnerGigOf(host, you)), 1, "back: the host knows of our gig again");
+    TandemVmAssert(TandemBench.PartnerHolds(host, you), "back: and leaves us its region again");
+  }
 }

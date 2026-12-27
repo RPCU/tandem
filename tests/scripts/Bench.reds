@@ -42,6 +42,10 @@ public native class TandemBench extends IScriptable {
   public static native func PartnerSeesCarsOf(number: Uint32, of: Uint32) -> Int32
   // Announced to it so far: its NPCs, or cars.
   public static native func PartnerHeard(number: Uint32, cars: Bool) -> Int32
+  // A host: the gig player `of` said it does (0: none), and whether it leaves
+  // `of` its region.
+  public static native func PartnerGigOf(number: Uint32, of: Uint32) -> Uint32
+  public static native func PartnerHolds(number: Uint32, of: Uint32) -> Bool
   public static native func PartnerSeesOwner(number: Uint32, car: Uint32) -> Uint32
   public static native func Findings() -> array<String>
   // The engine's functions the plugin asked for and the bench has not.
