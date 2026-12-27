@@ -4338,9 +4338,9 @@ public class TandemNpcs {
       return;
     }
     // A street seat to take: none of ours before it (put on once it is out of it,
-    // or gets none: FollowSeat). On a body that is then mounted, ours can leave it
-    // kilometres off its car, seen by nobody for as long as it sits: 9 of the 59
-    // riders near our V that had it, none of 9 without (pair-near-cars, 2026-12-27).
+    // or gets none: FollowSeat), as for one seated before it is ready. (Not what
+    // leaves a mounted body kilometres off its car, as first thought: 34 of 38 such
+    // had none of ours, pair-near-cars 2026-12-27. OutOfSeat finds those.)
     if TandemNpcs.StillToSit(proxy) && TandemStreet.IsStreetSeat(proxy.seatOwner) && !this.MustBeSeen(proxy) {
       proxy.ready = true;
       proxy.reattachAt = 0.0;
@@ -4610,7 +4610,7 @@ public class TandemNpcs {
   }
 
   // How a proxy seated here is not in its seat ("": it is). Mounted, its body may
-  // still be kilometres off its car (Attach); a seat is some 5 m from its
+  // still be kilometres off its car (cause unknown; traffic.md); a seat is some 5 m from its
   // vehicle's root at most.
   private func OutOfSeat(proxy: ref<TandemNpcProxy>, car: ref<VehicleObject>) -> String {
     if !IsDefined(car) || !VehicleComponent.IsMountedToProvidedVehicle(this.m_game, proxy.id, car) {
