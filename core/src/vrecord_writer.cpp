@@ -4,6 +4,7 @@
 
 #include <format>
 #include <fstream>
+#include <sstream>
 #include <system_error>
 #include <utility>
 
@@ -56,6 +57,17 @@ FileOps RealFiles() {
   return ops;
 }
 
+FileOps RecordFiles() {
+  auto ops = RealFiles();
+  ops.reads = [](const std::filesystem::path &path) {
+    std::ifstream in(path, std::ios::binary);
+    std::ostringstream text;
+    text << in.rdbuf();
+    return static_cast<bool>(in) && Read(text.view()).has_value();
+  };
+  return ops;
+}
+
 WriteResult WriteFile(const std::filesystem::path &path, const std::string &text,
                       const FileOps &ops) {
   const auto start = NowUs();
@@ -70,7 +82,11 @@ WriteResult WriteFile(const std::filesystem::path &path, const std::string &text
     case WriteStep::KeepLastGood:
       // (The first write has nothing to keep. One not kept leaves the file
       // as it stands, still whole: the write goes on, said.)
-      if (ops.exists(path) && !ops.copy(path, copy, error))
+      if (!ops.exists(path))
+        break;
+      if (ops.reads && !ops.reads(path))
+        result.notKept = "the file does not read any more: the copy before it stays";
+      else if (!ops.copy(path, copy, error))
         result.notKept = error.empty() ? std::string("not copied") : error;
       break;
     case WriteStep::WriteAside:

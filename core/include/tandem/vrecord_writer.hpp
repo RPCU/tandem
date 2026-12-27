@@ -43,9 +43,14 @@ struct FileOps {
                      std::string &error)>
       rename; // over what is there
   std::function<void(const std::filesystem::path &)> remove;
+  // Whether the file reads: one that does not is never kept as the last good
+  // copy, over one that did. (None given: every file does.)
+  std::function<bool(const std::filesystem::path &)> reads;
 };
 // The disk's (std::filesystem, an ofstream flushed).
 FileOps RealFiles();
+// The same, for V's records: `reads` is the record's (vrecord::Read).
+FileOps RecordFiles();
 
 struct WriteResult {
   std::uint64_t seq = 0; // the post it answers (Writer::Post)

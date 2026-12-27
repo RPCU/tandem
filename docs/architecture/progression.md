@@ -478,7 +478,9 @@ until a save of the game holds it.**
   to `.new` then renamed over the file, the write before copied to `.bak`
   first, in the order of `vrecord::kWriteSteps`: killed at any moment, the
   disk holds the write before or the new one whole (`vrecord_test.cpp`, a
-  kill between or inside any two steps of two writes in a row). A failed
+  kill between or inside any two steps of two writes in a row). A file that
+  no longer reads (spoilt from outside) is not copied: the `.bak` before it
+  stays (`vrecord::RecordFiles`). A failed
   step is logged with its reason and is `v record unwritten` until a write
   is made; the first write of each file is said ("our V's record … written").
   The writes are made off the game thread (`vrecord::Writer`,
