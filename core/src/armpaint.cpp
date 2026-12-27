@@ -82,6 +82,15 @@ std::size_t Level(std::size_t width, std::size_t height, std::size_t levels) {
   return level;
 }
 
+std::uint32_t Mean(std::span<const std::uint8_t> rgba) {
+  std::array<std::uint64_t, 3> sum{};
+  for (std::size_t i = 0; i + 3 < rgba.size(); i += 4)
+    for (std::size_t c = 0; c < 3; ++c)
+      sum[c] += rgba[i + c];
+  const auto pixels = std::max<std::uint64_t>(1, rgba.size() / 4);
+  return static_cast<std::uint32_t>(sum[0] / pixels << 16 | sum[1] / pixels << 8 | sum[2] / pixels);
+}
+
 std::optional<Painted> Paint(const Picture &base, const Picture &mask, std::uint32_t first,
                              std::uint32_t second) {
   auto plate = blocks::Decode(base.format, base.width, base.height, base.data);

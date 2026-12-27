@@ -70,10 +70,14 @@ struct Making {
   struct Image {
     std::vector<std::uint8_t> png;
     std::size_t width{}, height{};
+    std::uint32_t mean{}; // of what was made
+    std::size_t read{};   // bytes of the arm's own picture that are not nought
     std::atomic_bool done{false};
   };
   std::shared_ptr<Image> image = std::make_shared<Image>();
   RED4ext::Handle<RED4ext::CResource> made; // the DynamicTexture
+  std::uint64_t madeUs{}, givenUs{};
+  int given{};
   bool ready{};
   std::string failed;
 };
@@ -82,6 +86,12 @@ std::map<PictureKey, Making> g_pictures;
 // the game thread, once that is done.
 std::vector<Making> g_leaving;
 constexpr std::uint64_t kPatienceUs = 20'000'000;
+// The engine takes an image at any time and uploads it the next frame, also
+// when the texture is not on the video card yet: then it is lost, and the
+// plates are black (arms-colours 14:54, 2026-12-27, given in the same tick). So
+// it is given a moment later, and once more.
+constexpr std::uint64_t kSettleUs = 150'000;
+constexpr int kTimesGiven = 2;
 
 std::optional<blocks::Format> FormatOf(std::uint32_t compression) {
   switch (compression) { // ETextureCompression
@@ -205,6 +215,9 @@ PictureStep Go(const PictureKey &key, Making &making) {
                             static_cast<std::uint32_t>(colours & 0xFFFFFF));
         if (painted) {
           image->png = armpaint::Png(*painted);
+          image->mean = armpaint::Mean(painted->rgba);
+          image->read = static_cast<std::size_t>(
+              std::ranges::count_if(base.data, [](std::uint8_t byte) { return byte != 0; }));
           image->width = painted->width;
           image->height = painted->height;
         }
@@ -232,15 +245,24 @@ PictureStep Go(const PictureKey &key, Making &making) {
       making.failed = "the engine made no texture";
       return PictureStep::Failed;
     }
+    making.madeUs = net::NowUs();
   }
-  const auto step = Give(making);
+  const auto now = net::NowUs();
+  if (now - std::max(making.madeUs, making.givenUs) < kSettleUs)
+    return PictureStep::Wait;
+  auto step = making.given < kTimesGiven ? Give(making) : PictureStep::Ready;
+  if (step == PictureStep::Ready && making.given < kTimesGiven) {
+    ++making.given;
+    making.givenUs = now;
+    step = PictureStep::Wait;
+  }
   if (step == PictureStep::Ready) {
     making.ready = true;
     log::Info("arm tint: a picture of {}x{} in {:06x} and {:06x}, {:.0f} ms after it was wanted "
-              "({} kept)",
+              "(its mean {:06x}, {} bytes read, {} kept)",
               making.image->width, making.image->height, key.colours >> 24 & 0xFFFFFF,
               key.colours & 0xFFFFFF, static_cast<double>(net::NowUs() - making.sinceUs) / 1000.0,
-              g_pictures.size());
+              making.image->mean, making.image->read, g_pictures.size());
     making.image = {};
   } else if (step == PictureStep::Failed) {
     making.failed = "the engine did not take the image";

@@ -89,6 +89,8 @@ TEST_CASE("armpaint: each colour where the mask has it, the rest as it was") {
   const auto grey = At(painted->rgba, 12, 9, 1);
   CHECK(std::abs(grey[0] - 132) <= 1);
   CHECK(std::abs(grey[1] - 130) <= 1);
+  CHECK(armpaint::Mean(std::array<std::uint8_t, 8>{0, 10, 255, 255, 100, 20, 255, 0}) == 0x320FFF);
+  CHECK(armpaint::Mean({}) == 0);
   // A linear colour is written as sRGB: 0x37 of 0xFF in light is 0x80 there.
   const auto half = armpaint::Paint({blocks::Format::Bc1, 4, 4, true, Flat({kWhite})},
                                     {blocks::Format::Bc1, 4, 4, true, Flat({kRed})}, 0x373737, 0);

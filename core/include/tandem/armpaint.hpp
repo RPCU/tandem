@@ -32,6 +32,8 @@ struct Painted {
   std::size_t width{}, height{};
   std::vector<std::uint8_t> rgba; // sRGB
 };
+// A picture's middle colour, 0xRRGGBB: for the log, and to tell an empty one.
+std::uint32_t Mean(std::span<const std::uint8_t> rgba);
 // `base` with `first` and `second` (0xRRGGBB, linear) where `mask` has them,
 // at the base's size. None: one of the two cannot be read.
 std::optional<Painted> Paint(const Picture &base, const Picture &mask, std::uint32_t first,

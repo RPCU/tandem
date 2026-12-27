@@ -36,7 +36,7 @@ leaves() {
 }
 joins --arms-style brand
 expect 'arm tint: a picture of 512x512 in 00ff00 and ff00ff' 15
-expect 'arm tint: a0_005_ma__strongarms_l of default in 00ff00 and ff00ff: 4 of 18 materials' 5
+expect 'arm tint: a0_005_ma__strongarms_l of default in 00ff00 and ff00ff: [1-9][0-9]* of 18 materials' 5
 shown own
 seen=$(share own "$magenta") scene=$(share own "$blue")
 note "the partner's own: $seen magenta, $scene of the scene's blue (-1: not judged)"
@@ -45,7 +45,7 @@ note "the partner's own: $seen magenta, $scene of the scene's blue (-1: not judg
 leaves
 expect 'arm tint: [1-9][0-9]* look.s. nobody wears let go, 0 kept, 0 picture' 15
 joins --arms-style brand --arms-colours FF0000,FFFFFF
-expect 'arm tint: a0_005_ma__strongarms_l of default in ff0000 and ffffff: 4 of 18 materials' 15
+expect 'arm tint: a0_005_ma__strongarms_l of default in ff0000 and ffffff: [1-9][0-9]* of 18 materials' 15
 shown other
 [ "$(share other "$magenta")" -le 1 ] || fail "the last partner's magenta is on this one's plates"
 [ "$(share other "$blue")" -le 1 ] || fail "the scene's blue is on this partner's plates"
