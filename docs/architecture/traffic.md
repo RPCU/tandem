@@ -181,6 +181,11 @@ copy cannot fly`): inherited it goes for everyone, else back to its
   body within 2.5 m of another, had none of it. So it joins once no car we
   know and no V stands within `kJoinReach` (16 m) ahead in its lane, asked twice a
   second; a wreck, an abandoned or a taken one never does. Not run in game.
+  **The engine puts a joining car on in one frame only out of our camera's
+  sight** (engine facts §13.561), moving ones too: our V never sees it, a
+  partner may (within 80 m in 16 of 82). So it is told gliding there at 3 m/s
+  over its own speed (`traffic::GlideOff`, `TandemTraffic.Told`), and never at the
+  150 m/s the engine reads for that frame. Not run in game.
 - **Coming into sight** (not yet run in game). A link that forms sends
   the newly linked game every vehicle of the owner's at once, and a car
   newly shared near a V comes as its owner announces it: a proxy whose
