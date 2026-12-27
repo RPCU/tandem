@@ -105,6 +105,15 @@ public func VmTestDamaged(target: ref<GameObject>) -> Bool {
   return this.TandemActed();
 }
 
+@addMethod(TandemOutcomes)
+public static func VmTestHurts(from: ref<GameObject>, target: ref<GameObject>, type: gamedataAttackType, record: ref<Attack_Record>, hack: Bool) -> Bool {
+  let hit = TandemVmTestPartnerFire.Hit(target, from, type, 50.0, 0u, record);
+  if hack {
+    hit.attackData.AddFlag(hitFlag.QuickHack, n"test");
+  }
+  return TandemOutcomes.HurtsPartner(GetGameInstance(), hit);
+}
+
 public class TandemVmTestPartnerFire {
   // Our V (player 1), a partner's puppet (player 2) and a friend of the
   // game's, all friends of ours; a Hard session, one hit at most 60 %.
@@ -243,4 +252,61 @@ public class TandemVmTestPartnerFire {
     TandemVmAssert(!police.VmTestDamaged(partner), "a partner");
     TandemVmAssert(police.VmTestDamaged(friend), "anyone else: our act");
   }
+
+  // Chain lightning struck an enemy beside a partner: its next is another
+  // enemy, never the partner, however near; and an arc of it that crosses
+  // them on its way does nothing.
+  public static func TestTheChainSkipsThem() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    let threats: array<wref<Entity>> = [partner, friend];
+    let left = TandemPartnerFire.NoPartners(GetGameInstance(), threats);
+    TandemVmEqualInt(ArraySize(left), 1, "one left to pick");
+    TandemVmAssert(left[0] == friend, "not the partner");
+    let chain = new TriggerAttackOnNearbyEnemiesEffector();
+    let arc = new VmAttackRecord();
+    arc.vmId = t"Attacks.ChainLightning";
+    chain.m_owner = player;
+    chain.m_attackRecord = arc;
+    chain.m_targetMaxDistance = 10.0;
+    chain.m_targetHowManyEnemies = 3;
+    let struck = TandemVmTestPartnerFire.Hit(friend, player, gamedataAttackType.Ranged, 50.0, 0u, TandemVmTestPartnerFire.Record());
+    let next: array<ref<ScriptedPuppet>>;
+    let only: array<wref<Entity>> = [partner];
+    chain.GetClosestEnemies(struck, only, next);
+    TandemVmEqualInt(ArraySize(next), 0, "nobody but the partner: nowhere to jump");
+    TandemVmAssert(!TandemOutcomes.VmTestHurts(player, partner, gamedataAttackType.Direct, arc, false), "an arc in passing");
+    TandemVmAssert(TandemOutcomes.VmTestHurts(player, partner, gamedataAttackType.Ranged, TandemVmTestPartnerFire.Record(), false), "our V's own shot: as ever");
+  }
+
+  // A quickhack that spread to a partner takes nothing of theirs; a blast,
+  // whoever set it off, still reaches them.
+  public static func TestNoHackSpreads() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    let record = TandemVmTestPartnerFire.Record();
+    TandemVmAssert(!TandemOutcomes.VmTestHurts(player, partner, gamedataAttackType.Hack, record, false), "a hack");
+    TandemVmAssert(!TandemOutcomes.VmTestHurts(player, partner, gamedataAttackType.Direct, record, true), "what a hack deals");
+    TandemVmAssert(TandemOutcomes.VmTestHurts(player, partner, gamedataAttackType.Explosion, record, true), "a hacked barrel's blast");
+    // Those an area hack looks for around it: not the partner, then or after.
+    let around: array<ref<NPCPuppet>> = [partner as NPCPuppet, friend as NPCPuppet];
+    let all = TandemPartnerFire.Around(friend, around);
+    TandemVmEqualInt(ArraySize(all), 2, "any other search: both");
+    friend.tandemPicking = true;
+    let picked = TandemPartnerFire.Around(friend, around);
+    friend.tandemPicking = false;
+    TandemVmEqualInt(ArraySize(picked), 1, "the partner left out");
+    TandemVmAssert(picked[0] == friend, "the other one kept");
+    new SpreadAreaEffector().VmTestActs(friend);
+    TandemVmAssert(!friend.tandemPicking, "and the search over");
+  }
+}
+
+@addMethod(SpreadAreaEffector)
+public func VmTestActs(owner: ref<GameObject>) -> Void {
+  this.ActionOn(owner);
 }
