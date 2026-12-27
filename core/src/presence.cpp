@@ -605,10 +605,22 @@ bool Near(const std::array<float, 3> &p, const std::array<float, 3> &q) {
   const float dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
   return dx * dx + dy * dy + dz * dz < kBodyMatchM * kBodyMatchM;
 }
+
+// How many ordered pairs of the copy's bodies hold each other as the owner's
+// bodies `keep` names do.
+int HeldPairs(const Frames &owner, const Frames &copy, std::span<const std::size_t> keep) {
+  int held = 0;
+  for (std::size_t a = 0; a < keep.size(); ++a)
+    for (std::size_t b = 0; b < keep.size(); ++b)
+      if (a != b && Near(copy[a][b], owner[keep[a]][keep[b]]))
+        ++held;
+  return held;
+}
 } // namespace
 
 std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> owner,
-                                                    std::span<const BodyPose> copy) {
+                                                    std::span<const BodyPose> copy,
+                                                    std::span<const std::size_t> cut) {
   const auto n = owner.size(), m = copy.size();
   if (m == 0 || m > n || n - m > kMaxMissingBodies)
     return std::nullopt;
@@ -629,11 +641,7 @@ std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> ow
     for (std::size_t i = 0, a = 0; i < n; ++i)
       if (!dropped[i])
         keep[a++] = i;
-    int held = 0;
-    for (std::size_t a = 0; a < m; ++a)
-      for (std::size_t b = 0; b < m; ++b)
-        if (a != b && Near(theirs[a][b], ours[keep[a]][keep[b]]))
-          ++held;
+    const int held = HeldPairs(ours, theirs, keep);
     if (held > best) {
       second = best;
       best = held;
@@ -642,8 +650,36 @@ std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> ow
       second = held;
     }
   } while (std::next_permutation(dropped.begin(), dropped.end()));
-  if (best <= second || best + 2 < static_cast<int>(m))
+  if (best + 2 < static_cast<int>(m))
     return std::nullopt;
-  return bestKeep;
+  if (best > second)
+    return bestKeep;
+  // A tie: the known cut's drop, when it is one of the best.
+  if (cut.size() != n - m || std::ranges::any_of(cut, [&](std::size_t i) { return i >= n; }))
+    return std::nullopt;
+  keep.clear();
+  for (std::size_t i = 0; i < n; ++i)
+    if (!std::ranges::contains(cut, i))
+      keep.push_back(i);
+  if (keep.size() != m || HeldPairs(ours, theirs, keep) != best)
+    return std::nullopt;
+  return keep;
+}
+
+std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs) {
+  // By limb; the other limbs' bodies no log has shown yet.
+  static const std::vector<std::size_t> kTaken[] = {{16, 20}, {}, {}, {19}, {}, {}};
+  std::vector<std::size_t> out;
+  if (bodies != kHumanBodies || limbs >> std::size(kTaken))
+    return out;
+  for (std::size_t limb = 0; limb < std::size(kTaken); ++limb) {
+    if (!(limbs >> limb & 1))
+      continue;
+    if (kTaken[limb].empty())
+      return {};
+    out.insert(out.end(), kTaken[limb].begin(), kTaken[limb].end());
+  }
+  std::ranges::sort(out);
+  return out;
 }
 } // namespace tandem::presence
