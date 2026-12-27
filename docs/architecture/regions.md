@@ -471,8 +471,9 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   matched to a told one by its joints (core `presence::MatchBodies`: up to
   4 missing, the drop under which the most pairs hold where the owner's
   do, unique; a tie, which one stretched joint makes, settled by the limbs
-  its owner cut off it, `presence::CutBodies`: the left arm takes bodies 16
-  and 20 of the 22, the right leg 19, the others not read yet), those laid
+  its owner cut off it, `presence::CutBodies`: of the 22 bodies the left arm takes 16
+  and 20, the right 17 and 21, the left leg 7 and 18, the right 8 and 19, or
+  19 alone when cut coarsely, the head none), those laid
   and measured; a refusal writes both games' bodies to the log at debug
   (`corpse: refused`); one not matched, with more
   bodies than told, another rig's or none keeps its own fall's

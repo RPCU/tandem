@@ -1,5 +1,6 @@
 # As host with the mock player: five gangers killed and thrown, each loses another limb on its ragdoll: which of its bodies each cut takes, told and in the log (presence::CutBodies)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-27 (instance a)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20

@@ -516,12 +516,14 @@ std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> ow
                                                     std::span<const std::size_t> cut = {});
 
 // The bodies of a whole human ragdoll (kHumanBodies) that cut limbs take, in
-// order; `limbs`: bit 1 << a limb's index (proto::NpcWound::part: left arm 0,
-// right arm 1, left leg 2, right leg 3, head 4, body 5). Read off the owners'
-// corpses in the logs: the left arm's forearm and hand (9 corpses), the right
-// leg's foot (1). Empty for another rig, or with a limb no log has shown.
+// order, when they are `missing` in all; `limbs`: bit 1 << a limb's index
+// (proto::NpcWound::part: left arm 0, right arm 1, left leg 2, right leg 3,
+// head 4, body 5). Read off the owners' corpses in the logs: an arm's forearm
+// and hand, a leg's shin and foot; a coarse cut of the right leg took the foot
+// alone (2026-12-26); a head's none (scenario corpse-limbs, 2026-12-27). Empty
+// for another rig, another count, or the body, which no log has shown.
 inline constexpr std::size_t kHumanBodies = 22;
-std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs);
+std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs, std::size_t missing);
 
 // ---- a body its owner cannot read (Corpses.reds; regions.md §5) ----
 
