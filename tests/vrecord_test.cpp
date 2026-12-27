@@ -726,6 +726,33 @@ TEST_CASE("v record: a part taken off, an item sold, a slot not yet fillable") {
   CHECK(Restore(sold, home).parts.empty());
 }
 
+TEST_CASE("home: our V is not read in the frames after its pack changed") {
+  using namespace progress;
+  Leave leave(LeaveMode::Home);
+  CHECK(leave.Tick({.now = 0.0, .session = true}) == LeaveAction::None);
+  // A shard picked up as the host quit: gone from the pack, its effect not on
+  // our V yet. Read then, it was in neither, and lost.
+  CHECK(leave.Tick({.now = 1.0, .settling = true}) == LeaveAction::None);
+  CHECK(leave.Tick({.now = 1.25, .settling = true}) == LeaveAction::None);
+  CHECK(leave.Tick({.now = 1.5}) == LeaveAction::Load);
+  // A pack that never rests is waited for no longer than that.
+  Leave busy(LeaveMode::Home);
+  busy.Tick({.now = 0.0, .session = true});
+  CHECK(busy.Tick({.now = 1.0, .settling = true}) == LeaveAction::None);
+  CHECK(busy.Tick({.now = 1.0 + kLeavePackBy, .settling = true}) == LeaveAction::Load);
+  // Back in the session meanwhile (the link came back): nothing under way.
+  Leave back(LeaveMode::Home);
+  back.Tick({.now = 0.0, .session = true});
+  back.Tick({.now = 1.0, .settling = true});
+  CHECK(back.Tick({.now = 1.2, .session = true}) == LeaveAction::None);
+  CHECK(back.Tick({.now = 9.0, .settling = true}) == LeaveAction::None);
+  // The 5 s write waits for it too, 2 s at most.
+  CHECK_FALSE(WritesNow(4.9, 100.0));
+  CHECK(WritesNow(5.0, 0.6));
+  CHECK_FALSE(WritesNow(5.0, 0.1));
+  CHECK(WritesNow(7.0, 0.1));
+}
+
 TEST_CASE("leave, home: no save of the host's world, our own save loaded at once") {
   Leave leave(LeaveMode::Home);
   LeaveInput in{.now = 0, .session = true};

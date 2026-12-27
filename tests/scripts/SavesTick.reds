@@ -57,7 +57,7 @@ public abstract class VmStubsSavesTick {
     return !(now - at < Cast<Float>(minutes) * 60.0);
   }
 
-  public static func TandemProgress_LeaveTick(now: Float, session: Bool, chosen: Bool, left: Int32, blocked: Bool, saved: Int32, save: Bool) -> Int32 {
+  public static func TandemProgress_LeaveTick(now: Float, session: Bool, chosen: Bool, left: Int32, blocked: Bool, saved: Int32, save: Bool, settling: Bool) -> Int32 {
     TandemVmSetStr("leaveTick", s"\(session) \(chosen) \(left) \(blocked) \(saved) \(save)");
     return TandemVmGetInt("leaveAction");
   }

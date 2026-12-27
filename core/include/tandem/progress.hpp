@@ -149,8 +149,21 @@ struct LeaveInput {
   std::uint32_t left{}; // kLeft*
   bool blocked{};       // the game's own save locks are on
   std::int8_t saved{};  // since Save: 0 no word yet, 1 written, -1 failed
+  bool settling{};      // our V's pack changed a moment ago (kPackSettle)
 };
 
+// What the game uses as it comes into the pack, or as the player uses it,
+// leaves the pack some frames before its effect is on our V (a carry shard, a
+// capacity or skill shard, a permanent food, a money shard, junk a perk takes
+// apart): read in between, our V has neither. So its record is not read for
+// this long after the pack last changed: at the way home, waited for
+// kLeavePackBy at most; the 5 s write, put off kPackWriteBy at most.
+inline constexpr double kPackSettle = 0.5;
+inline constexpr double kLeavePackBy = 1.5;
+inline constexpr double kPackWriteBy = 2.0;
+// Whether the 5 s write is made now: `since` the last one, `sinceMoved` the
+// pack's last change.
+bool WritesNow(double since, double sinceMoved);
 inline constexpr double kLeaveSettle = 2.0;   // out of a session this long before a verdict
 inline constexpr double kLeaveCleanBy = 20.0; // still not clean then: Dirty
 inline constexpr double kLeaveSaveBy = 120.0; // the game still locked then: GaveUp
@@ -183,6 +196,7 @@ private:
   LeaveMode m_mode;
   LeaveStep m_step{LeaveStep::Solo};
   double m_since{};
+  double m_packSince{-1.0}; // Home: waiting for the pack since then
   bool m_chosen{};
   bool m_save{};
   bool m_owed{};

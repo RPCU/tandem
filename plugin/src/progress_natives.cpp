@@ -383,7 +383,7 @@ struct TandemProgress : Red::IScriptable {
   // save: a save is wanted whatever `leave` says, and no load (the pause
   // menu's Exit, a checkpoint).
   static std::int32_t LeaveTick(float now, bool session, bool chosen, std::int32_t left,
-                                bool blocked, std::int32_t saved, bool save) {
+                                bool blocked, std::int32_t saved, bool save, bool settling) {
     auto &leave = TheLeave();
     // The host's world applied this session: home by our own save, never a
     // save of this world (progression.md, "The trip home").
@@ -396,7 +396,8 @@ struct TandemProgress : Red::IScriptable {
                                     .save = save,
                                     .left = static_cast<std::uint32_t>(left),
                                     .blocked = blocked,
-                                    .saved = static_cast<std::int8_t>(std::clamp(saved, -1, 1))});
+                                    .saved = static_cast<std::int8_t>(std::clamp(saved, -1, 1)),
+                                    .settling = settling});
     // Home: the V's record on disk before our save loads or the game exits.
     if (home && (action == progress::LeaveAction::Load || action == progress::LeaveAction::Saved)) {
       if (WriteVRecordFileNow(std::chrono::milliseconds{3000}))
@@ -422,6 +423,14 @@ struct TandemProgress : Red::IScriptable {
                 progress::NameOf(leave.Step()), progress::NameOf(leave.Mode()),
                 left != 0 ? ", left: " : "", progress::LeftNames(static_cast<std::uint32_t>(left)));
     return static_cast<std::int32_t>(action);
+  }
+  // The V's record: whether its 5 s write is made now, and whether the pack
+  // changed too lately to be read (progress::kPackSettle).
+  static bool RecordWritesNow(float since, float sinceMoved) {
+    return progress::WritesNow(since, sinceMoved);
+  }
+  static bool PackSettling(float sinceMoved) {
+    return static_cast<double>(sinceMoved) < progress::kPackSettle;
   }
   // Our save lock, and the step (progress::LeaveStep: 0 solo, 1 session,
   // 2 cleaning, 3 waiting, 4 saving, 5 loading, 6 dirty).
@@ -639,6 +648,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemProgress, "TandemProgress", {
   RTTI_METHOD(VendorReach);
   RTTI_METHOD(LeaveMode);
   RTTI_METHOD(LeaveTick);
+  RTTI_METHOD(RecordWritesNow);
+  RTTI_METHOD(PackSettling);
   RTTI_METHOD(LeaveLocked);
   RTTI_METHOD(LeaveStep);
   RTTI_METHOD(LeaveReset);

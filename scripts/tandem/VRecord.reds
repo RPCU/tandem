@@ -326,7 +326,7 @@ public class TandemVRecord {
     // In the host's world: the record, every 5 s; its unique items' own
     // state, 24 a tick.
     if guest && TandemWorldOverlay.Overlay() {
-      if now - this.m_lastWrite >= 5.0 && !this.m_testStill {
+      if TandemProgress.RecordWritesNow(now - this.m_lastWrite, this.Used().SinceMoved(this.m_game)) && !this.m_testStill {
         this.m_lastWrite = now;
         this.Snapshot(1);
         TandemWorldOverlay.RecordWrite();
@@ -355,6 +355,12 @@ public class TandemVRecord {
       return false;
     }
     return this.WriteWhole();
+  }
+
+  // (Saves.reds, the way home) Read now, our V could lack what it just used.
+  public func PackSettling() -> Bool {
+    this.Used().Take(GetPlayer(this.m_game));
+    return TandemProgress.PackSettling(this.Used().SinceMoved(this.m_game));
   }
 
   // The way out of a session whose record is in force (Saves.reds: Leave's

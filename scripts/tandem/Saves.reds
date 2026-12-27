@@ -231,7 +231,7 @@ public class TandemSaves {
     }
     this.m_left = left;
     let wanted = this.m_exit != 0 || this.m_checkpoint;
-    let action = TandemProgress.LeaveTick(now, guest, this.m_chosen, left, blocked, this.m_asked ? this.m_saved : 0, wanted);
+    let action = TandemProgress.LeaveTick(now, guest, this.m_chosen, left, blocked, this.m_asked ? this.m_saved : 0, wanted, !guest && this.PackSettling());
     this.m_locked = TandemProgress.LeaveLocked();
     switch action {
       case 1:
@@ -346,6 +346,15 @@ public class TandemSaves {
     let money = IsDefined(player) ? GameInstance.GetTransactionSystem(this.m_game).GetItemQuantity(player, MarketSystem.Money()) : -1;
     TandemNative.Log(s"save: guest: our V is saved (its record written whole, money \(money)); the host's world is not, the join's save stays our world's");
     TandemText.NoticeAs(this.m_game, SimpleMessageType.Neutral, 8.0, "Saves-GuestCharacter");
+  }
+
+  // Our V's pack changed a moment ago: what it used may be in neither the
+  // pack nor its effect (UsedForGood.reds, Settling).
+  private func PackSettling() -> Bool {
+    let story = TandemStorySystem.Get(this.m_game);
+    let world = IsDefined(story) ? story.HostWorld() : null;
+    let record = IsDefined(world) ? world.Record() : null;
+    return IsDefined(record) && record.PackSettling();
   }
 
   // Home (the host's world applied): our V's record as it leaves, written
