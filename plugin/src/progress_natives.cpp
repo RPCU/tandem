@@ -383,7 +383,8 @@ struct TandemProgress : Red::IScriptable {
   // save: a save is wanted whatever `leave` says, and no load (the pause
   // menu's Exit, a checkpoint).
   static std::int32_t LeaveTick(float now, bool session, bool chosen, std::int32_t left,
-                                bool blocked, std::int32_t saved, bool save, bool settling) {
+                                bool blocked, std::int32_t saved, bool save, bool settling,
+                                bool joining, bool hosting) {
     auto &leave = TheLeave();
     // The host's world applied this session: home by our own save, never a
     // save of this world (progression.md, "The trip home").
@@ -397,7 +398,9 @@ struct TandemProgress : Red::IScriptable {
                                     .left = static_cast<std::uint32_t>(left),
                                     .blocked = blocked,
                                     .saved = static_cast<std::int8_t>(std::clamp(saved, -1, 1)),
-                                    .settling = settling});
+                                    .settling = settling,
+                                    .joining = joining,
+                                    .hosting = hosting});
     // Home: the V's record on disk before our save loads or the game exits.
     if (home && (action == progress::LeaveAction::Load || action == progress::LeaveAction::Saved)) {
       if (WriteVRecordFileNow(std::chrono::milliseconds{3000}))
@@ -439,6 +442,7 @@ struct TandemProgress : Red::IScriptable {
   // A world loaded: what the old one left is gone with it.
   static void LeaveReset() {
     TheLeave().Reset();
+    Story::Get().HostWorldUsed() = false;
     TheRejoin().reset();
     g_exit.store(0);
     g_save.store(false);
@@ -512,10 +516,10 @@ struct TandemSaveRules : Red::IScriptable {
   static std::int32_t LeftOverBits(std::int32_t story, bool followsHost, std::int32_t puppets,
                                    std::int32_t leaving, std::int32_t npcs, std::int32_t levels,
                                    std::int32_t scaling, bool borrowed, bool quiet, bool leftDown,
-                                   bool down) {
-    return static_cast<std::int32_t>(progress::LeftOver(static_cast<std::uint32_t>(story),
-                                                        followsHost, puppets, leaving, npcs, levels,
-                                                        scaling, borrowed, quiet, leftDown, down));
+                                   bool down, bool hosting, std::int32_t leavingBefore) {
+    return static_cast<std::int32_t>(progress::LeftOver(
+        static_cast<std::uint32_t>(story), followsHost, puppets, leaving, npcs, levels, scaling,
+        borrowed, quiet, leftDown, down, hosting, leavingBefore));
   }
   // Why our V cannot be saved (progress::Blocker: 0 it can, 1 dirty, 2
   // down, 3 other, 4 combat, 5 a scene); `locks`: the game's save locks'

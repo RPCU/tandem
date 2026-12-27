@@ -964,6 +964,21 @@ glue in `tests/scripts/SavesTick.reds`):
    load their last save, and only a load (or another session's clean end)
    lifts it. A save must never hold co-op state.
 
+   A session begun before that verdict (left and hosting at once, both in
+   one opening of the pause menu):
+   - we host: only what the session before left counts (its leaving
+     puppets, the story's and difficulty's bits, a V left down); the new
+     one's puppets, shared NPCs and crowd do not (`progress::LeftOver`,
+     `hosting`; they locked saving for good, 2026-12-27). No offer to save,
+     and `reload` saves without the load;
+   - we join another: its hold of our quests counts, so no verdict (and no
+     unlock) until it is in, or given up: the 20 s begin then;
+   - our world is still the host's (`TripHome`): nothing begins in it.
+     `TandemSystem.AfterHome` leaves, our own save loads, and the session
+     chosen begins in that world. Begun at once, the way home was forgotten
+     and saving unlocked in the host's world. A session begun again in it
+     all the same (a checkpoint's join) keeps its record and its way home.
+
 3. **Clean**: saving unlocks. `tandem.ini` `leave` decides what follows:
    - `stay` (the default): nothing more is done for the player. The guest
      goes on in place, in its own world; the game's next autosave, or the

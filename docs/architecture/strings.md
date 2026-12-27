@@ -361,6 +361,7 @@ into the others as `{1}` or `{2}`.
 | `Session-JoinedOf` | Joined {1}'s session | Vous avez rejoint la session de {1} | Coop.reds |
 | `Session-JoinedApart` | Joined {1}'s session. To go to them: your phone, {1}, Join | Session de {1} rejointe. Pour aller à ses côtés : votre téléphone, {1}, Rejoindre | Travel.reds |
 | `Session-Joined` | Joined the co-op session | Vous avez rejoint la session coop | Coop.reds |
+| `Session-HomeFirst` | Your own save loads first, then the session you chose starts | Votre sauvegarde se charge d'abord, puis la session choisie commence | System.reds |
 | `Session-YouLeft` | You left the co-op session | Vous avez quitté la session coop | System.reds |
 | `Session-PlayerJoined` | {1} joined the session | {1} a rejoint la session | System.reds |
 | `Session-PlayerLeft` | {1} left the session | {1} a quitté la session | System.reds |

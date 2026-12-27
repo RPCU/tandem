@@ -43,6 +43,22 @@ TEST_CASE("saving: what a session left adds its bits to the story's") {
         (kLeftStory | kLeftDifficulty | kLeftBodies | kLeftLevels | kLeftWorld | kLeftDown));
 }
 
+// The tester's log of 2026-12-27: out of a session as a guest, hosting 0.3 s
+// later, a player and our own NPCs shared with it were counted as left behind.
+TEST_CASE("saving: hosting already, only what the session before left counts") {
+  using namespace progress;
+  const auto hosting = [](std::uint32_t story, std::int32_t leaving, std::int32_t before) {
+    return LeftOver(story, false, 1, leaving, 12, 3, 2, true, true, false, true, true, before);
+  };
+  CHECK(hosting(0, 0, 0) == 0);
+  CHECK(hosting(0, 2, 0) == 0); // the new session's own guest leaves
+  // A body of the session before is still there, or its story, or its difficulty.
+  CHECK(hosting(0, 2, 1) == kLeftBodies);
+  CHECK(hosting(kLeftStory, 0, 0) == kLeftStory);
+  CHECK(LeftOver(0, true, 1, 0, 1, 0, 0, false, false, true, false, true, 0) ==
+        (kLeftDifficulty | kLeftDown));
+}
+
 TEST_CASE(
     "saving: why a save cannot be made: our world, our V down, the pilot, then the game's locks") {
   using V = std::vector<std::string_view>;

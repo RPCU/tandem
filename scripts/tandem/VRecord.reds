@@ -113,11 +113,19 @@ public class TandemVRecord {
     this.m_loadBaseline = false;
     this.m_used = TandemUsedForGood.New();
     this.ForgetLockers();
-    // A world was loaded: the host's world went with the old one; a record
-    // not applied waits for its V (once this world plays).
-    TandemWorldOverlay.HomeLoaded(this.Now());
-    if TandemWorldOverlay.RecordLoad() {
-      TandemNative.Log("home: a co-op record of our V waits on disk: given once this world plays, if it is that V");
+    // A session begun again in a world that is still the host's (a
+    // checkpoint's join): its record stays in hand, its way home stays by our
+    // own save. (A world loaded clears that first: LeaveReset, or this
+    // system's first start in it.)
+    if IsDefined(story) && !story.FirstInWorld() && TandemWorldOverlay.TripHome() {
+      TandemNative.Log("home: this world is still a host's: our V's record goes on, home by our own save");
+    } else {
+      // A world was loaded: the host's world went with the old one; a record
+      // not applied waits for its V (once this world plays).
+      TandemWorldOverlay.HomeLoaded(this.Now());
+      if TandemWorldOverlay.RecordLoad() {
+        TandemNative.Log("home: a co-op record of our V waits on disk: given once this world plays, if it is that V");
+      }
     }
     if !this.m_listening {
       GameInstance.GetSystemRequestsHandler().RegisterToCallback(n"OnSavingComplete", this, n"OnSaved");
@@ -251,7 +259,7 @@ public class TandemVRecord {
     // world (progress::OwnSaveOnDisk).
     let handler = GameInstance.GetSystemRequestsHandler();
     let checkpoint = IsDefined(handler) && handler.HasLastCheckpoint();
-    let loadedForJoin = TandemSaveRules.OwnSaveOnDisk(TandemWorldOverlay.SavesOn(), this.m_joinSaved, heldEarly, this.m_loadedInSession, checkpoint);
+    let loadedForJoin = TandemWorldOverlay.TripHome() || TandemSaveRules.OwnSaveOnDisk(TandemWorldOverlay.SavesOn(), this.m_joinSaved, heldEarly, this.m_loadedInSession, checkpoint);
     // Settling after a load: our V as loaded, read once it plays and again
     // each second until core gives or holds the record (a V read on its
     // first frames differs from the one that plays on: progress::Home,

@@ -238,12 +238,12 @@ public class TandemSaves {
     }
     this.m_left = left;
     let wanted = this.m_exit != 0 || this.m_checkpoint;
-    let action = TandemProgress.LeaveTick(now, guest, this.m_chosen, left, blocked, this.m_asked ? this.m_saved : 0, wanted, !guest && this.PackSettling());
+    let action = TandemProgress.LeaveTick(now, guest, this.m_chosen, left, blocked, this.m_asked ? this.m_saved : 0, wanted, !guest && this.PackSettling(), this.m_system.Joining(), this.m_system.Hosting());
     this.m_locked = TandemProgress.LeaveLocked();
     switch action {
       case 1:
         TandemNative.Log(s"save: back from co-op: our own world is back, saving unlocked (leave = \(TandemSaves.ModeName())\(wanted ? ", a save wanted" : ""))");
-        if TandemSaveRules.OffersSave(wanted, TandemProgress.LeaveMode()) {
+        if TandemSaveRules.OffersSave(wanted, TandemProgress.LeaveMode()) && !this.m_system.InSession() {
           this.Offer(now);
         }
         break;
@@ -261,6 +261,7 @@ public class TandemSaves {
         this.RecordOnLeave();
         TandemNative.Log(TandemWorldOverlay.TripHome() ? "save: home: loading our own save (the host's world is never saved)" : "save: back from co-op: saved; loading that save");
         GameInstance.GetSystemRequestsHandler().LoadLastCheckpoint(true);
+        this.m_system.HomeLoads();
         break;
       case 5:
         this.m_asked = false;

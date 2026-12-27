@@ -1082,7 +1082,23 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_world) {
       borrowed = this.m_world.Borrowed();
     }
-    return TandemSaveRules.LeftOverBits(story, this.FollowsHost(), ArraySize(this.m_puppets), ArraySize(this.m_leaving), npcs, levels, scaling, borrowed, quiet, this.m_leftDown, this.ReviveDown());
+    let before = 0;
+    for leaving in this.m_leaving {
+      if leaving.ended {
+        before += 1;
+      }
+    }
+    return TandemSaveRules.LeftOverBits(story, this.FollowsHost(), ArraySize(this.m_puppets), ArraySize(this.m_leaving), npcs, levels, scaling, borrowed, quiet, this.m_leftDown, this.ReviveDown(), this.Hosting(), before);
+  }
+
+  // A session of ours runs, begun since the one whose leave Saves.reds follows.
+  public func Hosting() -> Bool {
+    return this.m_inGame && TandemNative.IsHost();
+  }
+
+  // A session is being joined and has not let us in (or never will).
+  public func Joining() -> Bool {
+    return this.m_inGame && !TandemNative.IsHost() && this.You() == 0u;
   }
 
   // ---- the co-op menu, in game (Coop.reds) ----
@@ -1095,9 +1111,69 @@ public class TandemSystem extends ScriptableSystem {
     return this.m_inGame;
   }
 
+  // The session chosen while our world is still the host's (a guest of an
+  // applied world who hosts or joins another at once, from its session or as
+  // it leaves): chosen as our own save is asked to load, begun in that world,
+  // as one chosen in the main menu. Begun in this one, a save of the host's
+  // world, or the V's gains of the next session in no record.
+  // 0 none, 1 host, 2 join an address, 3 a code, 4 a host's ID.
+  private let m_afterHome: Int32;
+  private let m_afterTarget: String;
+  private let m_afterPort: Int32;
+
+  private func AfterHome(kind: Int32, target: String, port: Int32) -> Bool {
+    if !TandemWorldOverlay.TripHome() {
+      return false;
+    }
+    let parsed = TandemNative.ParseAddress(target);
+    if kind == 2 && StrLen(parsed.address) == 0 {
+      return false;
+    }
+    TandemNative.Log("save: home first: the session chosen begins in our own world, once our save has loaded");
+    let step = TandemProgress.LeaveStep();
+    this.CoopLeaveSaying("Session-HomeFirst");
+    this.m_afterHome = kind;
+    this.m_afterTarget = target;
+    this.m_afterPort = port;
+    if step != 1 {
+      // The load is on its way already, or no leave step was to ask for it.
+      if step != 5 {
+        GameInstance.GetSystemRequestsHandler().LoadLastCheckpoint(true);
+      }
+      this.HomeLoads();
+    }
+    return true;
+  }
+
+  // Our own save is asked to load (Saves.reds): the session chosen meanwhile,
+  // begun by the world it loads (OnPlayerAttach).
+  public func HomeLoads() -> Void {
+    let kind = this.m_afterHome;
+    this.m_afterHome = 0;
+    let chosen = true;
+    if kind == 1 {
+      TandemNative.StartHost(this.m_afterPort);
+    } else if kind == 2 {
+      let target = TandemNative.ParseAddress(this.m_afterTarget);
+      TandemNative.Join(target.address, target.port);
+    } else if kind == 3 {
+      chosen = TandemNative.JoinByCode(this.m_afterTarget);
+    } else if kind == 4 {
+      chosen = TandemNative.JoinByHost(this.m_afterTarget);
+    }
+    if !chosen {
+      TandemCoop.Notice(this.GetGameInstance(), "Popup-NeedsRelay");
+    } else if kind > 1 {
+      TandemNative.ChooseArrival();
+    }
+  }
+
   // Host this game now (port 0: tandem.ini's), out of any session it was in.
   public func CoopHost(port: Int32) -> Bool {
     this.PendingJoin().Drop();
+    if this.AfterHome(1, "", port) {
+      return true;
+    }
     this.EndSession(true);
     TandemNative.StartHost(port);
     this.m_copyCode = true;
@@ -1111,6 +1187,9 @@ public class TandemSystem extends ScriptableSystem {
   // Once in, our V goes beside the host, no prompt (Travel.reds Arrive).
   public func CoopJoin(address: String) -> Bool {
     this.PendingJoin().Drop();
+    if this.AfterHome(TandemCoop.IsCode(address) ? 3 : 2, address, 0) {
+      return true;
+    }
     if this.SaveBeforeJoin(1, address) {
       return true;
     }
@@ -1138,6 +1217,9 @@ public class TandemSystem extends ScriptableSystem {
   // (Coop.reds: its Join list says it is joinable). False: no relay.
   public func CoopJoinHost(id: String) -> Bool {
     this.PendingJoin().Drop();
+    if this.AfterHome(4, id, 0) {
+      return true;
+    }
     if this.SaveBeforeJoin(2, id) {
       return true;
     }

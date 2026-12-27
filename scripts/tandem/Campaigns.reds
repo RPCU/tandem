@@ -48,6 +48,12 @@ public abstract class TandemCampaigns {
   // This world is a co-op campaign from now on (the pause menu's Host this
   // game; the main menu's hosts at the load): saved with it.
   public static func MarkCampaign(system: ref<TandemSystem>) -> Void {
+    // Hosting once our own save has loaded (AfterHome): that world, not the
+    // host's we still stand in.
+    if TandemWorldOverlay.TripHome() {
+      TandemCampaignNative.TestNext();
+      return;
+    }
     system.SetCampaign(true);
     TandemCampaignNative.Mark(true);
   }

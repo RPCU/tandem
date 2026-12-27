@@ -148,6 +148,8 @@ LeaveAction Leave::Tick(const LeaveInput &input) {
     if (input.now - m_since < kLeaveSettle)
       return LeaveAction::None;
     if (input.left != 0) {
+      if (input.joining) // its time begins once the join is in, or given up
+        m_since = input.now;
       if (input.now - m_since < kLeaveCleanBy)
         return LeaveAction::None;
       m_step = LeaveStep::Dirty;
@@ -185,7 +187,7 @@ LeaveAction Leave::Tick(const LeaveInput &input) {
     if (input.saved > 0) {
       m_owed = false;
       // Never a load before an exit or a rejoin: the save is all they need.
-      if (m_mode == LeaveMode::Reload && m_chosen && !m_save) {
+      if (m_mode == LeaveMode::Reload && m_chosen && !m_save && !input.hosting) {
         m_step = LeaveStep::Loading;
         return LeaveAction::Load;
       }
@@ -364,7 +366,13 @@ bool SavingLocked(bool pilot, bool leftDown, bool down, bool inGame, std::uint32
 
 std::uint32_t LeftOver(std::uint32_t story, bool followsHost, std::int32_t puppets,
                        std::int32_t leaving, std::int32_t npcs, std::int32_t levels,
-                       std::int32_t scaling, bool borrowed, bool quiet, bool leftDown, bool down) {
+                       std::int32_t scaling, bool borrowed, bool quiet, bool leftDown, bool down,
+                       bool hosting, std::int32_t leavingBefore) {
+  if (hosting) {
+    puppets = npcs = levels = scaling = 0;
+    leaving = leavingBefore;
+    borrowed = quiet = down = false;
+  }
   std::uint32_t left = story;
   if (followsHost)
     left += kLeftDifficulty;
