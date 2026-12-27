@@ -89,8 +89,7 @@ bool Leave::Locked() const {
 }
 
 bool WritesNow(double since, double sinceMoved, double sinceGain) {
-  if (sinceGain < since && since >= kGainWriteEvery && sinceMoved >= kPackSettle)
-    return true;
+  (void)sinceGain; // as it was
   return since >= 5.0 && (sinceMoved >= kPackSettle || since >= 5.0 + kPackWriteBy);
 }
 
