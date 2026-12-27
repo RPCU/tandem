@@ -1702,9 +1702,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = m.Fits();
         } else if constexpr (std::is_same_v<M, p::Presence>) {
-          inRange =
-              (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat |
-                           p::kPresenceLoading | p::kPresenceNoticed | p::kPresenceGuarded)) == 0;
+          inRange = (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat |
+                                 p::kPresenceLoading | p::kPresenceNoticed | p::kPresenceGuarded |
+                                 p::kPresenceRecord)) == 0;
         } else if constexpr (std::is_same_v<M, p::StatusVisuals>) {
           // The whole set, sorted, each record once, bounded (StatusSet).
           inRange = m.records.size() <= p::kMaxStatusVisuals &&

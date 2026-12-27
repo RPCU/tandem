@@ -174,6 +174,7 @@ public class TandemPresenceSync {
   private let m_corpses: ref<TandemCorpses>;
   private let m_status: ref<TandemStatusVisuals>;
   private let m_hitsTaken: ref<TandemHitsTaken>;
+  private let m_records: ref<TandemRecordMusic>;
 
   public static func Of(game: GameInstance) -> ref<TandemPresenceSync> {
     let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
@@ -195,6 +196,8 @@ public class TandemPresenceSync {
     this.m_status.Start(game);
     this.m_hitsTaken = new TandemHitsTaken();
     this.m_hitsTaken.Start(game);
+    this.m_records = new TandemRecordMusic();
+    this.m_records.Start(game);
     this.m_listener = new TandemPresenceListener();
     this.m_listener.sync = this;
     let boards = GameInstance.GetBlackboardSystem(game);
@@ -233,6 +236,7 @@ public class TandemPresenceSync {
     this.m_corpses = null;
     this.m_status = null;
     this.m_hitsTaken = null;
+    this.m_records = null;
   }
 
   // The session ended: nothing of it is heard or shown any more.
@@ -255,6 +259,9 @@ public class TandemPresenceSync {
     }
     if IsDefined(this.m_hitsTaken) {
       this.m_hitsTaken.End();
+    }
+    if IsDefined(this.m_records) {
+      this.m_records.End();
     }
     if IsDefined(this.m_reactions) {
       this.m_reactions.End();
@@ -420,7 +427,7 @@ public class TandemPresenceSync {
   // proto::kPresence*: 1 in a menu (or reading a tutorial popup that stops
   // the game: TandemSystem.PopupPauses), 2 in photo mode, 4 in combat, 16 an
   // enemy is noticing our V, 32 in a restricted or hostile area (the zone our
-  // HUD shows).
+  // HUD shows), 64 its home's record player plays (RecordMusic.reds).
   private func SendOurs() -> Void {
     if !TandemNative.IsStarted() {
       return;
@@ -445,6 +452,9 @@ public class TandemPresenceSync {
     }
     if this.NoticedNow() {
       flags += 16;
+    }
+    if IsDefined(this.m_records) {
+      flags = flags | this.m_records.Flag();
     }
     if TandemPresence.Send(this.m_health, flags) {
       this.Once(n"sent", s"presence: our V's health \(Cast<Int32>(this.m_health * 100.0)) % and flags \(flags) sent (then on change)");
@@ -700,6 +710,9 @@ public class TandemPresenceSync {
     }
     if IsDefined(this.m_corpses) {
       this.m_corpses.Tick(system);
+    }
+    if IsDefined(this.m_records) && you != 0u {
+      this.m_records.Tick(now, system);
     }
     if IsDefined(this.m_status) && you != 0u {
       this.m_status.SendOurs(now);
@@ -1302,7 +1315,8 @@ public class TandemPresenceSync {
 
   public func Command(command: String, system: ref<TandemSystem>) -> Void {
     if StrBeginsWith(command, "pretend ") {
-      // (test) presence pretend 4 (in a fight) | 32 (past guards) | off.
+      // (test) presence pretend 4 (in a fight) | 32 (past guards) | 64 (its
+      // record player plays) | off.
       this.Pretend(Equals(command, "pretend off") ? -1 : StringToInt(StrAfterFirst(command, " ")));
     } else if Equals(command, "report") {
       this.Report(system);

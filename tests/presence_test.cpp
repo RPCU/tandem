@@ -383,6 +383,32 @@ TEST_SUITE("presence") {
     CHECK_FALSE(presence::Noticed(true, 0.f));
   }
 
+  TEST_CASE("a home's record is said from that home, and played where its partner stands") {
+    const proto::Vec3 glen{-1520.f, -980.f, 86.f}, street{-1520.f, -980.f, 20.f};
+    CHECK(presence::PlaysRecord(1, glen));
+    CHECK_FALSE(presence::PlaysRecord(0, glen));
+    CHECK_FALSE(presence::PlaysRecord(1, street)); // a save made as it played
+    CHECK_FALSE(presence::RecordNear(false, true, 31.f));
+    CHECK(presence::RecordNear(false, true, 30.f));
+    CHECK(presence::RecordNear(true, true, 39.f));
+    CHECK_FALSE(presence::RecordNear(true, true, 41.f));
+    CHECK_FALSE(presence::RecordNear(true, false, 1.f));
+    CHECK_FALSE(presence::RecordNear(false, true, -1.f)); // no body here
+    using presence::RecordMusic;
+    RecordMusic now;
+    now = presence::RecordStep(now, false, true);
+    CHECK(now == RecordMusic{.theirs = true});
+    // Our V starts its own, then stops it: silence until theirs ends.
+    now = presence::RecordStep(now, true, true);
+    CHECK(now == RecordMusic{.hushed = true});
+    now = presence::RecordStep(now, false, true);
+    CHECK(now == RecordMusic{.hushed = true});
+    now = presence::RecordStep(now, false, false);
+    CHECK(now == RecordMusic{});
+    CHECK(presence::RecordStep(now, true, false) == RecordMusic{}); // ours alone
+    CHECK(presence::RecordStep(now, false, true) == RecordMusic{.theirs = true});
+  }
+
   TEST_CASE("our loading screen is said once it lasts, and unsaid when it goes") {
     constexpr std::uint64_t kMs = 1'000;
     presence::LoadingMark mark;

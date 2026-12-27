@@ -4,8 +4,8 @@
 # Where: CAT_AT (a fixture or "X Y Z [YAW]", default h10, V's apartment).
 # Needs a host save whose V has adopted the cat (mq000): without one there
 # is no cat and the scenario says so and stops. A partner whose own save
-# has the cat sees two (activities.md, "open: two cats in H10"): the
-# spawned comparison then lists its own cat, a known difference.
+# has the cat sees ours alone, its own held back (activities.md, "Two cats
+# in H10").
 # To look at (the two screenshots): one cat, where ours is, on both screens.
 ensure host
 at "${CAT_AT:-h10}"
