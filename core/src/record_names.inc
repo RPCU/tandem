@@ -195,6 +195,7 @@
 {0x18fb4fc0ecull, "Items.ProjectileLauncher"},
 {0x18fb77ba38ull, "Attitudes.TandemRelation"},
 {0x18ffbc3f7bull, "Items.Jacket_20_basic_01"},
+{0x1911cc7de5ull, "Attacks.IncendiaryGrenade"},
 {0x19222dae4dull, "BaseStatusEffect.Crippled"},
 {0x192896d9f8ull, "Items.GrenadeFlashRegular"},
 {0x1929576d01ull, "BaseStatusEffect.Defeated"},
