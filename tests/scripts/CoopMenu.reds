@@ -899,7 +899,7 @@ public class TandemVmTestCoopSettings {
   // screen (8 at most).
   public static func TestHostsPage() -> Void {
     TandemVmTestCoopSettings.Defaults();
-    let menu = VmCoopMenu.Menu(TandemCoopPage.Screen, false);
+    let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, false);
     menu.Build(0, false);
     TandemVmEqualStr(VmCoopMenu.Keys(menu), " Enemy health: x1.6 Enemy damage: x1.0 Detection: x1.2 Level gap: 8 Friendly fire: off Friends may join: any time Menu-Screen Menu-Back", "the host's rows, then Name and screen");
     TandemVmAssert(ArraySize(menu.items) <= 8, "the page fits the screen");
@@ -920,7 +920,7 @@ public class TandemVmTestCoopSettings {
     TandemVmTestCoopSettings.Defaults();
     TandemVmSetStr("setting:enemy_scaling_health", "0.65");
     TandemVmSetStr("setting:level_gap", "10");
-    let menu = VmCoopMenu.Menu(TandemCoopPage.Screen, false);
+    let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, false);
     menu.Build(0, false);
     menu.page = TandemCoopPage.Screen;
     menu.Build(0, false);
@@ -945,7 +945,7 @@ public class TandemVmTestCoopSettings {
   // own navigation has put the cursor since; the page puts it back there.
   public static func TestStepKeepsItsRow() -> Void {
     TandemVmTestCoopSettings.Defaults();
-    let menu = VmCoopMenu.Menu(TandemCoopPage.Screen, false);
+    let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, false);
     menu.Build(0, false);
     menu.TakeStep(1, "level_gap");
     TandemVmEqualInt(TandemVmGetInt("settingsWritten"), 1, "that row's setting, once");

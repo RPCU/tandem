@@ -23,6 +23,8 @@ constexpr Info kCatalogue[] = {
     {"look keys", Degraded, State, "our own look is not read or sent"},
     {"look shape", Degraded, State,
      "the shape of our own face and body is not read or sent: the default one is seen"},
+    {"own look", Degraded, State,
+     "a partner of our own V's sex wears our V's hair, face and body under its own"},
     {"third-person mark", Degraded, State, "a puppet's clothes may stay first-person ones"},
     {"quest prefabs", Degraded, State, "a guest does not see the host's quest interiors"},
     {"workspots", Degraded, State, "an NPC's workspot is not read: it is not shown working"},
@@ -107,6 +109,8 @@ constexpr Info kCatalogue[] = {
      "a player's face and body shape could not be put on: the default one"},
     {"clothes late", Degraded, Fallback,
      "a player's clothes were not on its new body in time: shown without some of them"},
+    {"look twice", Degraded, Fallback,
+     "a partner's body wears two looks, one over the other: our own V's under theirs"},
     {"arms look", Degraded, Fallback,
      "our V's arm cyberware has no third-person arms here: the plain arms sent"},
     {"johnny look", Degraded, Fallback,
@@ -254,7 +258,7 @@ constexpr Info kCatalogue[] = {
      "a force on a body held kinematic (another game's car, a prop another game moves) is not "
      "stopped: the physics step can crash"},
     // The installed scripts' natives differ from this DLL's (scripts_check.cpp):
-    // a stale r6/scripts/tandem beside a new DLL.
+    // stale scripts beside a new DLL.
     {"scripts natives", Degraded, State,
      "the installed scripts declare natives this DLL does not register as they say: another "
      "release's scripts; install the same release's files again"},

@@ -115,7 +115,11 @@
   says so to its player (`Revive-OutAgain`); the partners are told that it needs
   no help (`Revive-PlayerOutUp`: its body has no prompt), of the host's V only
   that it is out (a quest's kill ends in its reload), and nothing when nobody
-  is up ("Everyone is down" says it: `OutKey`). **Getting up sooner**
+  is up ("Everyone is down" says it: `OutKey`). **Marking what it sees** (`DownPing.reds`,
+  2026-12-26, not run in game; `revive-ping`): down or out with a partner up,
+  a tap of the phone's key pings what our V looks at, as the ping key does
+  standing (`comms.md`, decision 1), the hint bar says so; off with pings off
+  or a call or regroup offer on the key. **Getting up sooner**
   (`DownHold.reds`; scenario `revive-hold-up`: passed in
   game 2026-12-24, the longest name in English and French whole in the bar):
   from 20 s after the fall, a partner up and nobody reviving it, our V holds
@@ -263,7 +267,8 @@ VehicleNoInteraction`); it lets go past 3 m. **While the car moves**
   once that loading screen has ended and the world has run 1.5 s (30 s at
   most). No ripperdoc on our map: our fast travel point nearest to where V
   lay (its marker, as the fast travel does), "Patched up, back on your
-  feet at POINT"; none found: it waits.
+  feet at POINT"; none found: near where V lies, as where leaving is refused
+  (a V drowned or in a sunken car first looks for a spot beside a partner).
   The partners' party HUD and markers follow the V's new position.
 - **Where a respawn puts you** (2026-11-21; was 1.5 m behind the partner's
   position of the moment, its yaw, wherever that was: in a car, in a wall,
@@ -335,7 +340,8 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   within **2 m**; moving away or being interrupted cancels; the revived V
   gets up with 40 % health. (3) **Cooldown, per player: 5 minutes.** A V
   that goes down again within 5 minutes of being revived cannot be
-  revived: it is out. (4) A V that is out while another is up **respawns
+  revived: it is out. (A pause menu holds these minutes; the time between
+  two sessions of one world counts.) (4) A V that is out while another is up **respawns
   beside the living partner** once out of combat (or after a short timer
   if the fight drags on), with no death screen, no reload and no death
   penalty; until then it watches from where it lies. (5) The session is

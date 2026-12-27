@@ -110,6 +110,7 @@ public:
 
   // The host pays `reward` for `quest` (0: no quest known). Decides, and on
   // Yes and Helper records it: asking twice pays once, whoever the host is.
+  // Past kMaxPaid: AlreadyPaid (what cannot be kept is not paid).
   Pay PayReward(std::uint32_t quest, std::uint64_t reward);
   // The guest's own story is about to pay `reward` for `quest`: false when
   // co-op already paid it.
@@ -180,6 +181,10 @@ private:
   std::map<std::uint32_t, std::string> m_hostNames; // by HostHash
 };
 inline constexpr std::size_t kMaxHostNames = 32, kMaxHostNameBytes = 64;
+// What a host's word adds to the ledger, and so to the guest's save, each kept
+// for good: far past what the game has of each, and an end to a host that says
+// any number of them. What a save holds already is always read back.
+inline constexpr std::size_t kMaxEntries = 4096, kMaxPaid = 8192, kMaxVehicles = 1024;
 
 // The host's name as an entry keeps it (FNV-1a, 32 bits): "done with NAME"
 // is told by comparing with the name of a host in a later session.

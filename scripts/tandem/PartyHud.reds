@@ -121,6 +121,25 @@ public func TandemWake() -> Void {
 }
 
 public class TandemPartyEntry {
+  // Each of its texts as last given to its widget (Say).
+  public let said: array<String>;
+
+  // A text of ours on its widget, once until it changes: the HUD's tick says
+  // them all each frame. `slot`: this text's own.
+  public func Say(widget: wref<inkText>, slot: Int32, text: String) -> Bool {
+    if ArraySize(this.said) <= slot {
+      ArrayResize(this.said, slot + 1);
+    }
+    if Equals(this.said[slot], text) {
+      return false;
+    }
+    this.said[slot] = text;
+    if IsDefined(widget) {
+      widget.SetText(text);
+    }
+    return true;
+  }
+
   public let player: Uint32;
   public let root: ref<inkVerticalPanel>;
   public let name: ref<inkText>;
@@ -308,6 +327,29 @@ public class TandemPartyHud {
     // Where the marker is (Markers.reds): the plate takes its label's place.
     this.m_slot = n"roleMappin";
     this.m_path = "-";
+    TandemPartyHud.Sweep(this.Window());
+  }
+
+  // Every widget of ours but the curtains (which sweep their own) that a
+  // system of the world before left on the HUD's window: a save loaded in a
+  // session ends none of them (research re.md §13.349), and two lists, or
+  // "NAME paused the game", would stay drawn.
+  public static func Sweep(window: wref<inkCompoundWidget>) -> Void {
+    if !IsDefined(window) {
+      return;
+    }
+    let swept = 0;
+    for name in [n"tandem_party", n"tandem_nameplates", n"tandem_paused_by", n"tandem_race"] {
+      let tries = 0;
+      while tries < 4 && IsDefined(window.GetWidgetByPathName(name)) {
+        window.RemoveChildByName(name);
+        tries += 1;
+      }
+      swept += tries;
+    }
+    if swept > 0 {
+      TandemNative.Log(s"hud: \(swept) widget(s) left on the HUD layer by the world before, taken off");
+    }
   }
 
   public func Stop() -> Void {
@@ -1753,7 +1795,7 @@ public class TandemPartyHud {
       entry.root.SetVisible(linked);
       entry.root.SetMargin(inkMargin(0.0, 0.0, 0.0, this.m_compact ? 12.0 : 28.0));
       let left = IsDefined(revive) ? revive.HoldLeft(player) : -1.0;
-      entry.name.SetText(TandemPartyHud.NameOf(player));
+      entry.Say(entry.name, 0, TandemPartyHud.NameOf(player));
       entry.bar.SetSize(Vector2(TandemPartyHud.BarWidth() * ClampF(health, 0.0, 1.0), 10.0));
       let text = TandemPartyHud.StateText(status, place, left);
       let stage = this.Wanted(entry, player, now);
@@ -1765,10 +1807,10 @@ public class TandemPartyHud {
         text = TandemPartyHud.DoingText(status, flags, abilities);
       }
       this.SayDoing(entry, TandemPartyHud.DoingText(status, flags, abilities, true));
-      entry.state.SetText(text);
+      entry.Say(entry.state, 1, text);
       let timed = status == 1 && left >= 0.0;
       entry.state.SetVisible(!timed && StrLen(text) > 0);
-      entry.time.SetText(timed ? text : "");
+      entry.Say(entry.time, 2, timed ? text : "");
       entry.time.SetVisible(timed);
 
       // Where they are: the body here, hidden or not (a V elsewhere has
@@ -1862,7 +1904,7 @@ public class TandemPartyHud {
       entry.plateFar.SetVisible(opacity > 0.0);
       entry.plateSign.SetVisible(signOn);
       if signOn {
-        entry.plateSign.SetText(TandemPartyHud.StateText(status, place, left));
+        entry.Say(entry.plateSign, 3, TandemPartyHud.StateText(status, place, left));
       }
       if NotEquals(signOn, entry.signOn) {
         entry.signOn = signOn;
@@ -1884,7 +1926,7 @@ public class TandemPartyHud {
           entry.plate.SetScale(Vector2(scale * this.m_scale, scale * this.m_scale));
         }
         entry.plate.SetOpacity(opacity);
-        entry.plateName.SetText(TandemPartyHud.NameOf(player));
+        entry.Say(entry.plateName, 4, TandemPartyHud.NameOf(player));
         entry.plateIcon.SetTintColor(TandemMarkers.TintOf(player));
         if metres != entry.plateMetres {
           entry.plateMetres = metres;

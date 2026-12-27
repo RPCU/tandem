@@ -5,8 +5,8 @@
 #
 # - its name is tandem-<release>+<commit>.zip, the release CMakeLists.txt's
 #   at that commit, and the commit is in this checkout;
-# - it holds exactly the game's layout (red4ext/plugins/tandem, r6/scripts/
-#   tandem, r6/tweaks/tandem) and the files a player needs, nothing a
+# - it holds exactly the game's layout (red4ext/plugins/tandem, its scripts/,
+#   r6/tweaks/tandem) and the files a player needs, nothing a
 #   developer leaves behind (symbols, logs, tandem.ini, recordings...);
 # - the mods it installs beside tandem (tools/package.py, deps.md) are all
 #   there (RED4ext, Codeware, TweakXL, redscript) and only in their folders;
@@ -92,7 +92,7 @@ fi
 
 # What must be there, and nothing else.
 plugin=red4ext/plugins/tandem
-scripts=r6/scripts/tandem
+scripts=red4ext/plugins/tandem/scripts/tandem
 tweaks=r6/tweaks/tandem
 mapfile -t all_names < <(zip_names "$zip" | sort)
 # tandem's own files, and the mods' beside them.
@@ -100,7 +100,8 @@ names=()
 mod_names=()
 for name in "${all_names[@]}"; do
   case $name in
-  "$plugin"/* | "$scripts"/* | "$tweaks"/*) names+=("$name") ;;
+  # (r6/scripts/tandem: where 0.4.0 had them. Never again: compat.hpp, ScriptsFolder.)
+  "$plugin"/* | "$tweaks"/* | r6/scripts/tandem/*) names+=("$name") ;;
   *) mod_names+=("$name") ;;
   esac
 done

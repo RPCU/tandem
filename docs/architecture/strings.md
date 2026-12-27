@@ -302,6 +302,8 @@ into the others as `{1}` or `{2}`.
 | `Degraded-Id-record-substituted` | something from another player's mods is shown otherwise here | un élément des mods d'un autre joueur est affiché autrement ici | Degraded.reds |
 | `Degraded-Id-look-not-received` | a player sent no look: a stand-in body | un joueur n'a envoyé aucune apparence : corps de substitution | Degraded.reds |
 | `Degraded-Id-stand-in-look` | a player's look could not be applied: a stand-in body | l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution | Degraded.reds |
+| `Degraded-Id-look-twice` | a partner's own look alone (parts of your V's are under it) | l'apparence d'un partenaire seule (des parties de celle de votre V sont dessous) | Degraded.reds |
+| `Degraded-Id-own-look` | a partner's own look (one of your V's sex may show your V's hair and face with theirs) | l'apparence propre d'un partenaire (celle de votre V peut se mêler à la sienne s'il est du même sexe) | Degraded.reds |
 | `Degraded-Id-look-shape` | the shape of your face sent to the others | l'envoi de la forme de votre visage aux autres | Degraded.reds |
 | `Degraded-Id-face-shape` | a player's own face could not be shown: a default one | le visage d'un joueur n'a pas pu être montré : un visage par défaut | Degraded.reds |
 | `Degraded-Id-clothes-late` | a player's clothes came late: seen without some of them for a moment | les vêtements d'un joueur ont tardé : vu un moment sans certains d'entre eux | Degraded.reds |
@@ -396,7 +398,7 @@ mods by category), a startup warning, the core feature sentences that
 | `Said-GameVersion` | This tandem is made for Cyberpunk 2077 patch {1}; your game is version {2}. Co-op is off. Update your game, or install the tandem release made for it. | Ce tandem est fait pour le patch {1} de Cyberpunk 2077 ; votre jeu est en version {2}. La coop est désactivée. Mettez votre jeu à jour, ou installez la version de tandem faite pour lui. | Text.reds |
 | `Said-ModMissing` | {1} is not installed: tandem needs it, {2} or newer. Co-op is off. Close the game and extract the whole tandem zip into the game's folder again: {1} is in it. | {1} n'est pas installé : tandem en a besoin, en version {2} ou plus récente. La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu : {1} est dedans. | Text.reds |
 | `Said-ModOld` | {1} is too old: tandem needs {2} or newer. Co-op is off. Close the game and extract the whole tandem zip into the game's folder again: the right {1} is in it. | {1} est trop ancien : tandem a besoin de la version {2} ou plus récente. La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu : le bon {1} est dedans. | Text.reds |
-| `Said-ScriptsMissing` | Some of tandem's files are missing (r6/scripts/tandem). Co-op is off. Close the game and extract the whole tandem zip into the game's folder again. | Des fichiers de tandem sont absents (r6/scripts/tandem). La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu. | Text.reds |
+| `Said-ScriptsMissing` | Some of tandem's files are missing (red4ext/plugins/tandem/scripts). Co-op is off. Close the game and extract the whole tandem zip into the game's folder again. | Des fichiers de tandem sont absents (red4ext/plugins/tandem/scripts). La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu. | Text.reds |
 | `Said-TweaksMissing` | Some of tandem's files are missing (r6/tweaks/tandem). Co-op is off. Close the game and extract the whole tandem zip into the game's folder again. | Des fichiers de tandem sont absents (r6/tweaks/tandem). La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu. | Text.reds |
 | `Said-ExpansionDisabled` | Phantom Liberty is owned but not installed or not enabled in this game. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Install and enable it. Co-op is off. | Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). Installez-le et activez-le. La coop est désactivée. | Text.reds |
 | `Said-ExpansionMissing` | This game does not have the Phantom Liberty expansion. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Co-op is off. | Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). La coop est désactivée. | Text.reds |
@@ -694,7 +696,8 @@ in either: `TandemText.Said`, above.
 | `Comms-Danger` | Danger | Danger | Comms.reds |
 | `Comms-Target` | Target | Cible | Comms.reds |
 | `Comms-Here` | Here | Ici | Comms.reds |
-| `Tip-Ping` | Mark what you look at for your partners | Signaler à vos partenaires ce que vous regardez | Tips.reds |
+| `Tip-Ping` | Mark what you look at for your partners | Signaler à vos partenaires ce que vous regardez | Tips.reds, DownPing.reds |
+| `Seat-Scan` | Scan and quickhack | Scanner et pirater | SeatHacks.reds |
 | `Comms-PingOf` | {1}: {2} | {1} : {2} | Comms.reds |
 | `Comms-Answered` | {1} ({2} is on it) | {1} ({2} s'en occupe) | Comms.reds |
 | `Comms-AnsweredByYou` | {1} (you are on it) | {1} (vous vous en occupez) | Comms.reds |
@@ -749,6 +752,11 @@ in either: `TandemText.Said`, above.
 | `Travel-InFight` | You're in a fight: once it's over, join {1} from your phone | Combat en cours : une fois terminé, rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
 | `Travel-InVehicle` | Get out of the vehicle first, then join {1} | Descendez d'abord du véhicule, puis rejoignez {1} | Text.reds, Travel.reds |
 | `Travel-Hunted` | The police are after you: lose them, then join {1} from your phone | La police vous recherche : semez-la, puis rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
+| `Travel-TheyFight` | {1} is in a fight: join them once it's over | Combat en cours pour {1} : vous pourrez y aller une fois terminé | Text.reds, Travel.reds |
+| `Travel-TheyHunted` | The police are after {1}: join them once they are safe | La police recherche {1} : vous pourrez y aller une fois l'alerte passée | Text.reds, Travel.reds |
+| `Travel-Again` | You joined someone a moment ago. You can again in {1} s | Vous venez de rejoindre quelqu'un. De nouveau possible dans {1} s | Text.reds, Travel.reds |
+| `Travel-Nearby` | {1} is in a guarded place: you arrive nearby | {1} se trouve dans un lieu gardé : vous arrivez à proximité | Text.reds, Travel.reds |
+| `Travel-OnFoot` | {1} is in a guarded place: go to them yourself | {1} se trouve dans un lieu gardé : allez-y par vous-même | Text.reds, Travel.reds |
 | `Travel-WaitVehicle` | In {1}'s session: get out of the vehicle to go to them | Dans la session de {1} : descendez du véhicule pour aller à ses côtés | Text.reds, Travel.reds |
 | `Travel-WaitScene` | In {1}'s session: you go to them once this scene lets you go | Dans la session de {1} : vous irez à ses côtés dès la fin de cette scène | Text.reds, Travel.reds |
 

@@ -27,7 +27,7 @@ inline constexpr std::uint8_t kLastMappin = 150;     // gamedataMappinVariant
 inline constexpr std::uint8_t kLastJournalState = 4; // gameJournalEntryState
 inline constexpr std::uint8_t kLastCallPhase = 3;    // questPhoneCallPhase
 inline constexpr std::uint8_t kLastCallVisuals = 1;  // questPhoneCallVisuals
-inline constexpr std::uint8_t kLastLineType = 12;    // scnDialogLineType
+inline constexpr std::uint8_t kLastLineType = 13;    // scnDialogLineType
 // (EHitReactionZone, EHitShapeType, EAIDismembermentBodyPart: the scripts' own)
 inline constexpr std::uint8_t kLastZone = 10;
 inline constexpr std::int8_t kLastShape = 3, kLastPart = 5;

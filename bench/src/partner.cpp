@@ -56,7 +56,8 @@ struct Npc {
 // A street as a real run's logs told it (tools/street-replay.py cut), played by
 // the game that ran it. A line an event, by time: when, a letter, the rest.
 //   V T X Y Z            our V is there (H: the game's own)
-//   C T CAR X Y Z FLAGS YAW  a car is announced; P: it is there; G T CAR: gone
+//   C T CAR X Y Z FLAGS YAW[ RECORD]  a car is announced; P: it is there; G T CAR: gone
+//   M T CAR              it is handed to us, standing or as it goes
 //   R T NPC CAR SLOT     somebody sits in it
 struct Street {
   struct Event {
@@ -313,6 +314,10 @@ std::optional<Street> ReadStreet(const char *path) {
       break;
     case 'C':
       words >> event.id >> at.x >> at.y >> at.z >> event.flags >> event.yaw;
+      if (!(words >> event.slot)) { // (its record's name, or none)
+        event.slot = "Vehicle.v_standard2_archer_hella_player";
+        words.clear();
+      }
       street.ways[event.id].places.emplace_back(event.at, at);
       break;
     case 'P':
@@ -320,6 +325,7 @@ std::optional<Street> ReadStreet(const char *path) {
       street.ways[event.id].places.emplace_back(event.at, at);
       break;
     case 'G':
+    case 'M':
       words >> event.id;
       break;
     case 'R':
@@ -331,7 +337,7 @@ std::optional<Street> ReadStreet(const char *path) {
     if (!words)
       return std::nullopt;
     street.seconds = std::max(street.seconds, event.at);
-    if (event.kind == 'C' || event.kind == 'G' || event.kind == 'R')
+    if (event.kind == 'C' || event.kind == 'G' || event.kind == 'M' || event.kind == 'R')
       street.events.push_back(std::move(event));
   }
   std::ranges::stable_sort(street.events, {}, &Street::Event::at);
@@ -363,7 +369,7 @@ void PlayStreet(Game &game) {
       const auto id = proto::MakeTrafficId(endpoint.You(), ++game.carCounter);
       endpoint.SendTrafficSpawn(
           {.id = id,
-           .record = RecordId("Vehicle.v_standard2_archer_hella_player"),
+           .record = RecordId(event.slot),
            .entity = (event.flags & 1) != 0 ? traffic::SpotId(event.place) : std::uint64_t{0},
            .position = event.place,
            .orientation = YawOf(event.yaw),
@@ -381,15 +387,26 @@ void PlayStreet(Game &game) {
     } else if (const auto car = street.cars.find(event.kind == 'R' ? event.car : event.id);
                car == street.cars.end() || !game.cars.contains(car->second)) {
       continue;
-    } else if (event.kind == 'G') {
+    } else if (event.kind == 'G' || event.kind == 'M') {
       std::vector<proto::NpcId> aboard;
       for (const auto &[id, npc] : game.npcs)
         if (npc.car == car->second)
           aboard.push_back(id);
       for (const auto id : aboard)
         TakeOff(game, id);
+      const auto was = game.cars[car->second];
+      const auto &last = was.now;
       game.cars.erase(car->second);
-      endpoint.SendTrafficGone({.id = car->second});
+      if (event.kind == 'M' && The().ours)
+        endpoint.GiveTraffic({.id = car->second,
+                              .to = The().ours->You(),
+                              .position = last.position,
+                              .orientation = last.orientation,
+                              .velocity = last.velocity,
+                              .health = 1.f,
+                              .flags = was.flags});
+      else
+        endpoint.SendTrafficGone({.id = car->second});
       street.cars.erase(car);
     } else {
       const auto id = regions::MakeNpcId(endpoint.You(), ++game.npcCounter);

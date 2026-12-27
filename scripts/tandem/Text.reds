@@ -250,7 +250,8 @@ public class TandemText {
     let asks = [
       "", "Session-Ended", "Story-NotRestored", "Story-SceneStarted", "Scene-InScene", "Transit-Leaving",
       "Travel-FastTravelledTo", "Travel-FastTravelled", "Travel-Labelled", "Travel-Scene",
-      "Travel-InFight", "Travel-InVehicle", "Travel-Hunted", "Travel-WaitVehicle", "Travel-WaitScene",
+      "Travel-InFight", "Travel-InVehicle", "Travel-Hunted", "Travel-TheyFight", "Travel-TheyHunted",
+      "Travel-Again", "Travel-Nearby", "Travel-OnFoot", "Travel-WaitVehicle", "Travel-WaitScene",
       "Travel-Taken", "Travel-Asks", "Travel-Blocked", "Travel-GetUp", "Revive-Down", "Revive-DownAlone",
       "Revive-Out", "Revive-OutAgain", "Revive-AllDown", "Revive-WaitHost", "Activities-AsksSleep", "Activities-AsksWait",
       "Activities-CannotSkip", "Trade-Asks", "Comms-LinkAsked", "Comms-LinkBusy", "Saves-Failed", "Saves-WhenYouCan",
@@ -462,6 +463,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-looks", "the other players' looks (stand-in bodies instead)");
     this.Text("Tandem-Degraded-Id-look-keys", "your own look sent to the others");
     this.Text("Tandem-Degraded-Id-look-shape", "the shape of your face sent to the others");
+    this.Text("Tandem-Degraded-Id-own-look", "a partner's own look (one of your V's sex may show your V's hair and face with theirs)");
     this.Text("Tandem-Degraded-Id-third-person-mark", "third-person clothes on other players");
     this.Text("Tandem-Degraded-Id-quest-prefabs", "the host's quest interiors");
     this.Text("Tandem-Degraded-Id-workspots", "NPCs shown at their work spots");
@@ -525,6 +527,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-record-substituted", "something from another player's mods is shown otherwise here");
     this.Text("Tandem-Degraded-Id-trade-unheld", "a trade took items that were not held for it");
     this.Text("Tandem-Degraded-Id-look-not-received", "a player sent no look: a stand-in body");
+    this.Text("Tandem-Degraded-Id-look-twice", "a partner's own look alone (parts of your V's are under it)");
     this.Text("Tandem-Degraded-Id-arms-look", "a V's arm cyberware as the others see it (its plain or holstered arms are shown)");
     this.Text("Tandem-Degraded-Id-stand-in-look", "a player's look could not be applied: a stand-in body");
     this.Text("Tandem-Degraded-Id-face-shape", "a player's own face could not be shown: a default one");
@@ -655,7 +658,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Said-GameVersion", "This tandem is made for Cyberpunk 2077 patch {1}; your game is version {2}. Co-op is off. Update your game, or install the tandem release made for it.");
     this.Text("Tandem-Said-ModMissing", "{1} is not installed: tandem needs it, {2} or newer. Co-op is off. Close the game and extract the whole tandem zip into the game's folder again: {1} is in it.");
     this.Text("Tandem-Said-ModOld", "{1} is too old: tandem needs {2} or newer. Co-op is off. Close the game and extract the whole tandem zip into the game's folder again: the right {1} is in it.");
-    this.Text("Tandem-Said-ScriptsMissing", "Some of tandem's files are missing (r6/scripts/tandem). Co-op is off. Close the game and extract the whole tandem zip into the game's folder again.");
+    this.Text("Tandem-Said-ScriptsMissing", "Some of tandem's files are missing (red4ext/plugins/tandem/scripts). Co-op is off. Close the game and extract the whole tandem zip into the game's folder again.");
     this.Text("Tandem-Said-TweaksMissing", "Some of tandem's files are missing (r6/tweaks/tandem). Co-op is off. Close the game and extract the whole tandem zip into the game's folder again.");
     this.Text("Tandem-Said-ExpansionDisabled", "Phantom Liberty is owned but not installed or not enabled in this game. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Install and enable it. Co-op is off.");
     this.Text("Tandem-Said-ExpansionMissing", "This game does not have the Phantom Liberty expansion. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Co-op is off.");
@@ -1014,6 +1017,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Comms-AnsweredByYou", "{1} (you are on it)");
     this.Text("Tandem-Comms-YourPing", "Your ping");
     this.Text("Tandem-Tip-Ping", "Mark what you look at for your partners");
+    this.Text("Tandem-Seat-Scan", "Scan and quickhack");
     this.Text("Tandem-Comms-TheirPing", "{1}'s ping");
     this.Text("Tandem-Comms-YourTarget", "Your team target");
     this.Text("Tandem-Comms-TheirTarget", "{1}'s target: focus it");
@@ -1094,6 +1098,12 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-InFight", "You're in a fight: once it's over, join {1} from your phone");
     this.Text("Tandem-Travel-InVehicle", "Get out of the vehicle first, then join {1}");
     this.Text("Tandem-Travel-Hunted", "The police are after you: lose them, then join {1} from your phone");
+    // What holds a join of one's own choice (Travel.reds ChoiceHeld).
+    this.Text("Tandem-Travel-TheyFight", "{1} is in a fight: join them once it's over");
+    this.Text("Tandem-Travel-TheyHunted", "The police are after {1}: join them once they are safe");
+    this.Text("Tandem-Travel-Again", "You joined someone a moment ago. You can again in {1} s");
+    this.Text("Tandem-Travel-Nearby", "{1} is in a guarded place: you arrive nearby");
+    this.Text("Tandem-Travel-OnFoot", "{1} is in a guarded place: go to them yourself");
     this.Text("Tandem-Travel-WaitVehicle", "In {1}'s session: get out of the vehicle to go to them");
     this.Text("Tandem-Travel-WaitScene", "In {1}'s session: you go to them once this scene lets you go");
     // A join accepted while our V sits (Travel.reds Seated).
@@ -1375,6 +1385,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-looks", "l'apparence des autres joueurs (corps de substitution à la place)");
     this.Text("Tandem-Degraded-Id-look-keys", "l'envoi de votre apparence aux autres");
     this.Text("Tandem-Degraded-Id-look-shape", "l'envoi de la forme de votre visage aux autres");
+    this.Text("Tandem-Degraded-Id-own-look", "l'apparence propre d'un partenaire (celle de votre V peut se mêler à la sienne s'il est du même sexe)");
     this.Text("Tandem-Degraded-Id-third-person-mark", "les vêtements à la troisième personne des autres joueurs");
     this.Text("Tandem-Degraded-Id-quest-prefabs", "les intérieurs de quête de l'hôte");
     this.Text("Tandem-Degraded-Id-workspots", "les PNJ affichés à leur poste d'activité");
@@ -1438,6 +1449,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-record-substituted", "un élément des mods d'un autre joueur est affiché autrement ici");
     this.Text("Tandem-Degraded-Id-trade-unheld", "un échange a pris des objets qui n'étaient pas retenus pour lui");
     this.Text("Tandem-Degraded-Id-look-not-received", "un joueur n'a envoyé aucune apparence : corps de substitution");
+    this.Text("Tandem-Degraded-Id-look-twice", "l'apparence d'un partenaire seule (des parties de celle de votre V sont dessous)");
     this.Text("Tandem-Degraded-Id-arms-look", "le matériel cybernétique des bras d'un V tel que les autres le voient (ses bras ordinaires ou rangés sont montrés)");
     this.Text("Tandem-Degraded-Id-stand-in-look", "l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution");
     this.Text("Tandem-Degraded-Id-face-shape", "le visage d'un joueur n'a pas pu être montré : un visage par défaut");
@@ -1568,7 +1580,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Said-GameVersion", "Ce tandem est fait pour le patch {1} de Cyberpunk 2077 ; votre jeu est en version {2}. La coop est désactivée. Mettez votre jeu à jour, ou installez la version de tandem faite pour lui.");
     this.Text("Tandem-Said-ModMissing", "{1} n'est pas installé : tandem en a besoin, en version {2} ou plus récente. La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu : {1} est dedans.");
     this.Text("Tandem-Said-ModOld", "{1} est trop ancien : tandem a besoin de la version {2} ou plus récente. La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu : le bon {1} est dedans.");
-    this.Text("Tandem-Said-ScriptsMissing", "Des fichiers de tandem sont absents (r6/scripts/tandem). La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu.");
+    this.Text("Tandem-Said-ScriptsMissing", "Des fichiers de tandem sont absents (red4ext/plugins/tandem/scripts). La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu.");
     this.Text("Tandem-Said-TweaksMissing", "Des fichiers de tandem sont absents (r6/tweaks/tandem). La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu.");
     this.Text("Tandem-Said-ExpansionDisabled", "Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). Installez-le et activez-le. La coop est désactivée.");
     this.Text("Tandem-Said-ExpansionMissing", "Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). La coop est désactivée.");
@@ -1915,6 +1927,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Comms-AnsweredByYou", "{1} (vous vous en occupez)");
     this.Text("Tandem-Comms-YourPing", "Votre signal");
     this.Text("Tandem-Tip-Ping", "Signaler à vos partenaires ce que vous regardez");
+    this.Text("Tandem-Seat-Scan", "Scanner et pirater");
     this.Text("Tandem-Comms-TheirPing", "Signal de {1}");
     this.Text("Tandem-Comms-YourTarget", "Votre cible d'équipe");
     this.Text("Tandem-Comms-TheirTarget", "Cible de {1} : concentrez-vous dessus");
@@ -1988,6 +2001,11 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Travel-InFight", "Combat en cours : une fois terminé, rejoignez {1} depuis votre téléphone");
     this.Text("Tandem-Travel-InVehicle", "Descendez d'abord du véhicule, puis rejoignez {1}");
     this.Text("Tandem-Travel-Hunted", "La police vous recherche : semez-la, puis rejoignez {1} depuis votre téléphone");
+    this.Text("Tandem-Travel-TheyFight", "Combat en cours pour {1} : vous pourrez y aller une fois terminé");
+    this.Text("Tandem-Travel-TheyHunted", "La police recherche {1} : vous pourrez y aller une fois l'alerte passée");
+    this.Text("Tandem-Travel-Again", "Vous venez de rejoindre quelqu'un. De nouveau possible dans {1} s");
+    this.Text("Tandem-Travel-Nearby", "{1} se trouve dans un lieu gardé : vous arrivez à proximité");
+    this.Text("Tandem-Travel-OnFoot", "{1} se trouve dans un lieu gardé : allez-y par vous-même");
     this.Text("Tandem-Travel-WaitVehicle", "Dans la session de {1} : descendez du véhicule pour aller à ses côtés");
     this.Text("Tandem-Travel-WaitScene", "Dans la session de {1} : vous irez à ses côtés dès la fin de cette scène");
     this.Text("Tandem-Travel-GetUp", "Levez-vous d'abord : vous rejoindrez {1} une fois debout");
