@@ -21,9 +21,11 @@ await_report 7 "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 thei
 shot pair-phone-ring
 # Taken back and asked again within the first ring's own no-answer time (8 s):
 # that ring's timer does not end this one (2026-12-27: it rang 0.4 s, and
-# nothing was on the phone).
+# nothing was on the phone). Asked once the first ring's call view is gone,
+# some 2.5 s after its end: until then the game itself stops that timer at the
+# next ring (asked again after 2.50 s it rang on, after 2.57 s it did not).
 pcmd comms unlink Nova
-pause 1 # settle: the unlink reaches our game before the new request
+pause 4 # the call view closes (no line says it has)
 mark
 pcmd comms link Nova
 expect 'holocall: ringing from .*: the phone.s own call' 5
