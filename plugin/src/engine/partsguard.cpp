@@ -19,6 +19,7 @@
 #include <cstring>
 #include <format>
 #include <map>
+#include <string_view>
 #include <vector>
 
 namespace tandem::plugin::engine {
@@ -146,29 +147,32 @@ void HangDetour(void *entity, void *root) {
 }
 
 template <std::size_t N>
-bool CodeIs(const char *what, std::uintptr_t at, const std::array<std::uint8_t, N> &expected) {
+bool Matches(std::string_view guard, const char *what, std::uintptr_t at,
+             const std::array<std::uint8_t, N> &expected) {
   if (InGameImage(at) && InGameImage(at + N - 1) &&
       std::memcmp(reinterpret_cast<const void *>(at), expected.data(), N) == 0)
     return true;
-  FeatureOff(kFeature, std::format("{} differs from 2.51", what));
+  FeatureOff(guard, std::format("{} differs from 2.51", what));
   return false;
 }
+// The function behind a jump stub (as guards.cpp).
+std::uintptr_t Follow(std::uintptr_t entry) { return CodeOf(entry); }
 } // namespace
 
 std::string InstallPartsGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
-  const auto hang = CodeOf(FindAddress(kFeature, "what hangs a body's parts", kHang));
-  const auto takeOff = CodeOf(FindAddress(kFeature, "what takes them off first", kTakeOff));
-  const auto hung = CodeOf(FindAddress(kFeature, "whether a part hangs from another", kHung));
+  const auto hang = Follow(FindAddress(kFeature, "what hangs a body's parts", kHang));
+  const auto takeOff = Follow(FindAddress(kFeature, "what takes them off first", kTakeOff));
+  const auto hung = Follow(FindAddress(kFeature, "whether a part hangs from another", kHung));
   if (!hang || !takeOff || !hung)
     return "off (not found)";
   // Every check, so the log names each difference at once.
-  bool ok = CodeIs("what hangs a body's parts", hang, kHangStart);
-  ok = CodeIs("its list", hang + kGatherAt, kGather) && ok;
-  ok = CodeIs("what takes them off first", takeOff, kTakeOffStart) && ok;
-  ok = CodeIs("which it takes off", takeOff + kByThePassAt, kByThePassTest) && ok;
-  ok = CodeIs("a part's attachments' number", hung + kCountAt, kCountRead) && ok;
-  ok = CodeIs("a part's attachments", hung + kListAt, kListRead) && ok;
-  ok = CodeIs("an attachment that is off", hung + kOffAt, kOffTest) && ok;
+  bool ok = Matches(kFeature, "what hangs a body's parts", hang, kHangStart);
+  ok = Matches(kFeature, "its list", hang + kGatherAt, kGather) && ok;
+  ok = Matches(kFeature, "what takes them off first", takeOff, kTakeOffStart) && ok;
+  ok = Matches(kFeature, "which it takes off", takeOff + kByThePassAt, kByThePassTest) && ok;
+  ok = Matches(kFeature, "a part's attachments' number", hung + kCountAt, kCountRead) && ok;
+  ok = Matches(kFeature, "a part's attachments", hung + kListAt, kListRead) && ok;
+  ok = Matches(kFeature, "an attachment that is off", hung + kOffAt, kOffTest) && ok;
   if (!ok)
     return "off (code differs from 2.51)";
   g_target = reinterpret_cast<void *>(hang);
