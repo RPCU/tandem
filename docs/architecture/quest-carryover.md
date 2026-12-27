@@ -486,7 +486,14 @@ away each of them its phase switches both ways (`own::PeopleOf`,
 `core/src/own_people.inc`: 416 of 154 of the 160 NCPD activities with a phase
 of their own, by the same tool), as its phase does (Codeware's
 `WorldStateSystem`), once none of them is in our world, at every load until
-they are away. Its loot stays; taking it runs the graph's end, which pays
+they are away: far from it, at the first look after the load; loaded beside
+it, they stand there until our V has gone far enough for them to stream out,
+then they are gone for good (`own-hustle-home`, 2026-12-27: home at the
+nearest one, nothing sent in 80 s, no crash; which wait it was,
+`own-hustle-gone` is to say). Why they still wait is a debug line each 5 s
+(`own: people not sent away yet`), how they are now `cmd story own people`;
+that every reference is a node of the world: `owncontent.py --offline
+--check-people`. Its loot stays; taking it runs the graph's end, which pays
 nothing and tidies up. A completed activity's phase refused as a gig's is
 would leave its people out for good: not done. **Dogtown's airdrops** have no
 such state: they come again by design, in solo as at home. A gig's own quest phase is
