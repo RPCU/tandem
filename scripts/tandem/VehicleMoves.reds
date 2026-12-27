@@ -23,6 +23,12 @@ public class TandemVehicleMoves {
   // drifted off, and blew up at the first one). Nothing sets it but the tests.
   public let m_letsLoose: Bool;
   private let m_wheels: wref<VehicleObject>;
+  // Our V's vehicle, and its last one left near (FindOurs), this frame.
+  private let m_oursAt: Float;
+  private let m_oursHere: wref<VehicleObject>;
+  private let m_oursIs: EntityID;
+  private let m_leftHere: wref<VehicleObject>;
+  private let m_leftIs: EntityID;
   private let m_wheelsAt: Float;
   // How the vehicles other games run are moved here (MoveBody): the path
   // of this run, the players' cars by body, and the counters of the report.
@@ -275,7 +281,7 @@ public class TandemVehicleMoves {
       moved.holdLost = 0;
       moved.ram = 0;
       moved.toldKnown = false;
-      moved.besideV = false;
+      moved.beside = EntityID.FromHash(0ul);
     }
     // The step since its last move, exact: from the float clock it came out
     // 0.031 and 0.039 s in turn at 30 fps on an old save (TandemClock
@@ -287,8 +293,11 @@ public class TandemVehicleMoves {
     }
     let is = car.GetWorldPosition();
     let to = Vector4(position.X, position.Y, position.Z, 1.0);
+    // The time it had to go that far: in our slow motion its own world's
+    // (moves::MoveSeconds, as the engine's move reads it).
+    let theirs = TandemWheels.MoveSeconds(TandemMoveRules.MoveStep(step), moved.worldRate);
     if !first {
-      moved.told = TandemBesideRules.Told(moved.told, moved.toldKnown, Vector4.Distance(moved.word, to), TandemMoveRules.MoveStep(step));
+      moved.told = TandemBesideRules.Told(moved.told, moved.toldKnown, Vector4.Distance(moved.word, to), theirs);
       moved.toldKnown = true;
     }
     moved.word = to;
@@ -306,7 +315,7 @@ public class TandemVehicleMoves {
     if letGo && moved.held {
       this.ReleaseBody(id);
     }
-    to = this.Beside(moved, car, is, to, orientation, first || jumps, TandemMoveRules.MoveStep(step), now);
+    to = this.Beside(moved, car, is, to, orientation, first || jumps, theirs, now);
     let gap = Vector4.Distance(is, to);
     let last = Vector4(moved.x, moved.y, moved.z, 1.0);
     if !first && moved.kinematic {
@@ -452,57 +461,120 @@ public class TandemVehicleMoves {
     this.Moved(moved, to, orientation, now, exact);
   }
 
-  // Where a copy goes, our own vehicle or our V on foot in its way
-  // (tandem/beside.hpp): `lands`, put there from afar or for the first time,
-  // beside us and never inside; else toward its owner's word, by our vehicle
-  // no faster than that goes. Our V on foot is run over as before, but by a
-  // copy put beside it: that one waits until its place is clear.
-  // script logic: it reads two bodies and who sits where, and asks; where a
-  // copy may be is beside.hpp's.
+  // Where a copy goes, with one of ours in its way (tandem/beside.hpp):
+  // `lands`, put there from afar or for the first time, beside it and never
+  // inside; else toward its owner's word. By our V's vehicle, and its last one
+  // left standing near, no faster than that goes. Our V on foot is run over,
+  // and a street car hit, as before; but one it was put beside it stays out
+  // of until its place is clear (`moved.beside`).
+  // script logic: it asks for each of ours in turn; where a copy may be is
+  // beside.hpp's.
   private func Beside(moved: ref<TandemMoved>, car: ref<GameObject>, is: Vector4, to: Vector4, orientation: Quaternion, lands: Bool, seconds: Float, now: Float) -> Vector4 {
-    let game = this.system.GetGameInstance();
-    let player = GetPlayer(game);
-    let ride = this.RideParent(now);
-    if !IsDefined(player) || EntityID.IsDefined(ride) && ride == moved.body {
+    let player = GetPlayer(this.system.GetGameInstance());
+    if !IsDefined(player) || this.RideParent(now) == moved.body {
       return to;
     }
     // (Of a street of a hundred most end here, every frame.)
     let here = player.GetWorldPosition();
-    if Vector4.Distance(here, to) > 15.0 && Vector4.Distance(here, is) > 15.0 {
-      moved.besideV = false;
+    if Vector4.Distance(here, to) > 25.0 && Vector4.Distance(here, is) > 25.0 {
+      moved.beside = EntityID.FromHash(0ul);
       return to;
     }
-    let us: ref<GameObject> = player;
-    let ourKind = 2;
-    if EntityID.IsDefined(ride) {
-      us = GameInstance.FindEntityByID(game, ride) as VehicleObject;
-      // (Another game's copy we ride in is moved as this one: neither pushes.)
-      let state = TandemWheels.PhysicsState(us);
-      if !IsDefined(us) || state > 0 && (state & 256) != 0 {
-        return to;
-      }
-      ourKind = IsDefined(us as BikeObject) ? 1 : 0;
-    }
-    let ours = us.GetWorldPosition();
-    let kind = IsDefined(car as BikeObject) ? 1 : 0;
+    let kind = TandemVehicleMoves.KindOf(car);
     let angles = Quaternion.ToEulerAngles(orientation);
-    let landing = TandemBesideRules.Landing(ourKind, ours, us.GetWorldYaw(), kind, to, angles.Yaw);
+    let ways = this.InTheWay(moved, player, to, lands, now);
+    let at = to;
     if lands {
-      moved.besideV = ourKind == 2 && Vector4.Distance(landing, to) > 0.01;
-      return landing;
-    }
-    if ourKind == 2 {
-      moved.besideV = moved.besideV && Vector4.Distance(landing, to) > 0.01;
-      if !moved.besideV {
-        return to;
+      moved.beside = EntityID.FromHash(0ul);
+      // (Twice: out of one, into the next.)
+      let rounds = 0;
+      while rounds < 2 {
+        for way in ways {
+          let clear = TandemBesideRules.Landing(TandemVehicleMoves.KindOf(way), way.GetWorldPosition(), way.GetWorldYaw(), kind, at, angles.Yaw);
+          if Vector4.Distance(clear, at) > 0.01 {
+            moved.beside = way.GetEntityID();
+            at = clear;
+          }
+        }
+        rounds += 1;
       }
-    } else {
-      // (Our world slowed, a copy's speed reads off: moves::MoveSeconds.)
-      if GameInstance.GetTimeSystem(game).IsTimeDilationActive() {
-        return to;
+      return at;
+    }
+    for way in ways {
+      let id = way.GetEntityID();
+      if id == moved.beside && Vector4.Distance(TandemBesideRules.Landing(TandemVehicleMoves.KindOf(way), way.GetWorldPosition(), way.GetWorldYaw(), kind, to, angles.Yaw), to) <= 0.01 {
+        moved.beside = EntityID.FromHash(0ul);
+      }
+      if id == moved.beside || id == this.m_oursIs || id == this.m_leftIs {
+        at = TandemBesideRules.Step(TandemVehicleMoves.KindOf(way), way.GetWorldPosition(), way.GetWorldYaw(), is, kind, at, angles.Yaw, moved.told, seconds);
       }
     }
-    return TandemBesideRules.Step(ourKind, ours, us.GetWorldYaw(), is, kind, to, angles.Yaw, moved.told, seconds);
+    return at;
+  }
+
+  // 0 a car, 1 a bike, 2 a V on foot (beside::Kind).
+  private static func KindOf(body: ref<GameObject>) -> Int32 {
+    return IsDefined(body as BikeObject) ? 1 : (IsDefined(body as VehicleObject) ? 0 : 2);
+  }
+
+  // Ours that a copy may be put into: our V's vehicle or our V on foot, its
+  // last vehicle left near, and, for a partner's car that is put there, the
+  // street car of ours that stands in its place (a proxy of the street has
+  // its own rules for one: TandemTraffic.TakesOver).
+  // script logic: it reads which bodies are there; what they do is beside.hpp's.
+  private func InTheWay(moved: ref<TandemMoved>, player: ref<GameObject>, to: Vector4, lands: Bool, now: Float) -> array<ref<GameObject>> {
+    let ways: array<ref<GameObject>>;
+    this.FindOurs(player, now);
+    if IsDefined(this.m_oursHere) {
+      ArrayPush(ways, this.m_oursHere);
+    } else if !EntityID.IsDefined(this.RideParent(now)) && (lands || moved.beside == player.GetEntityID()) {
+      ArrayPush(ways, player);
+    }
+    if IsDefined(this.m_leftHere) && this.m_leftIs != moved.body {
+      ArrayPush(ways, this.m_leftHere);
+    }
+    let street: ref<GameObject>;
+    if lands && ArrayContains(this.m_movers, moved) {
+      let traffic = this.system.Traffic();
+      if IsDefined(traffic) {
+        street = traffic.OursAt(to, 6.0);
+      }
+    } else if !lands && EntityID.IsDefined(moved.beside) {
+      street = GameInstance.FindEntityByID(this.system.GetGameInstance(), moved.beside) as VehicleObject;
+    }
+    if IsDefined(street) && street.GetEntityID() != moved.body && !ArrayContains(ways, street) {
+      ArrayPush(ways, street);
+    }
+    return ways;
+  }
+
+  // Our V's vehicle, and the last one of its own it left within 15 m: found
+  // once a frame, whatever the street holds. Not a body another game moves
+  // (a copy we ride in, one a partner took): neither pushes the other.
+  private func FindOurs(player: ref<GameObject>, now: Float) -> Void {
+    if now == this.m_oursAt && now != 0.0 {
+      return;
+    }
+    this.m_oursAt = now;
+    let ride = this.RideParent(now);
+    this.m_oursHere = EntityID.IsDefined(ride) ? this.Free(GameInstance.FindEntityByID(this.system.GetGameInstance(), ride) as VehicleObject) : null;
+    this.m_oursIs = IsDefined(this.m_oursHere) ? ride : EntityID.FromHash(0ul);
+    let wheels = this.system.Wheels();
+    let left = IsDefined(wheels) ? wheels.OurLast() : null;
+    let near = IsDefined(left) && left.GetEntityID() != ride && Vector4.Distance(left.GetWorldPosition(), player.GetWorldPosition()) < 15.0;
+    this.m_leftHere = near ? this.Free(left) : null;
+    this.m_leftIs = IsDefined(this.m_leftHere) ? left.GetEntityID() : EntityID.FromHash(0ul);
+  }
+
+  private func Free(body: ref<VehicleObject>) -> ref<VehicleObject> {
+    if !IsDefined(body) {
+      return null;
+    }
+    let state = TandemWheels.PhysicsState(body);
+    if state > 0 && (state & 256) != 0 {
+      return null;
+    }
+    return body;
   }
 
   // The ride's frame (vehicles.md, "The ride's frame"; test: "vehicle ride

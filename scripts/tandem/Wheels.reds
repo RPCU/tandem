@@ -515,6 +515,11 @@ public class TandemWheelsSync {
 
   // ---- our car ----
 
+  // The last vehicle of its own our V drove (null: none, or out of our world).
+  public func OurLast() -> ref<VehicleObject> {
+    return this.m_own;
+  }
+
   private func SampleOwn(system: ref<TandemSystem>) -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {

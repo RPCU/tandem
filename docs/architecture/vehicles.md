@@ -378,11 +378,14 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
   inferred: that way over the 55 ms frame is that speed). So a copy that
   jumps (over the 8 m snap) has its hold let go for that tick (not a crowd car
   of our own: its lane would take it back); one put down (a first placement, a
-  jump) lands `beside::kClear` beside our V's vehicle or our V on foot, never
-  inside, and stays out of our V until its place is clear; and within
-  `beside::kNear` of our V's vehicle it goes at its owner's speed and
-  `beside::kOver` at most, pressed in no deeper than `beside::kPress`. A jump of
-  the word is no speed (`beside::Told`). Our V on foot is run over as before.
+  jump) lands `beside::kClear` beside what is ours there, never inside, and
+  stays out of it until its place is clear: our V's vehicle, our V on foot, the
+  last vehicle our V left within 15 m, and, for a partner's car, the street car
+  our game runs there. Within `beside::kNear` of the two vehicles of our V it
+  goes at its owner's speed and `beside::kOver` at most, pressed in no deeper
+  than `beside::kPress`, over the time it had (`moves::MoveSeconds`: in our slow
+  motion its own world's). A jump of the word is no speed (`beside::Told`).
+  Our V on foot is run over, and a street car hit, as before.
   Scenario `wheels-copy-jumps`.
 - **A puppet in its seat** (`TandemSeats.CheckSeat`, `Remount`). Measured on two games (`vehicle ride watch`,
   `scripts/tandem/RideWatch.reds`: a seated puppet's origin and hips in its

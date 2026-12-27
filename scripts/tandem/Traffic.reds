@@ -730,6 +730,22 @@ public class TandemTraffic {
     return 0u;
   }
 
+  // The shared vehicle our game runs nearest to `at`, within `reach` (null: none).
+  public func OursAt(at: Vector4, reach: Float) -> ref<VehicleObject> {
+    let near = reach;
+    let body = EntityID.FromHash(0ul);
+    for car in this.m_cars {
+      if car.mine {
+        let off = Vector4.Distance(Vector4(car.x, car.y, car.z, 1.0), at);
+        if off < near {
+          near = off;
+          body = car.body;
+        }
+      }
+    }
+    return TandemTraffic.Body(this.m_game, body);
+  }
+
   // A car our V took (it got in): a player's car from then on, never shared.
   public func Taken(body: EntityID) -> Bool {
     return ArrayContains(this.m_taken, body);

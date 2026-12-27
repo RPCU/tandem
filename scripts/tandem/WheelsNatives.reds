@@ -71,6 +71,10 @@ public native class TandemWheels extends IScriptable {
   // ... and whether it can be used in this game (the layout check).
   public static native func CanMove() -> Bool
   public static native func Move(vehicle: ref<Entity>, position: Vector4, orientation: Quaternion, seconds: Float, worldRate: Float) -> Bool
+  // The time a copy had for a step of `seconds` of our world, its own running at
+  // `worldRate` (moves::MoveSeconds, as Move reads it): `seconds`, or longer in
+  // our slow motion.
+  public static native func MoveSeconds(seconds: Float, worldRate: Float) -> Float
   // The ride's frame (vehicles.md, "The ride's frame"), test switches: the
   // early move of the car our V rides in that another game drives (false:
   // it cannot run), the car and its owner every tick (null: none), whether

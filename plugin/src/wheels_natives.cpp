@@ -190,6 +190,12 @@ struct TandemWheels : Red::IScriptable {
     return engine::MoveVehicle(vehicle.instance, position.X, position.Y, position.Z, orientation.i,
                                orientation.j, orientation.k, orientation.r, seconds, worldRate);
   }
+  static float MoveSeconds(float seconds, float worldRate) {
+    float real = 0.f;
+    if (!engine::EngineStep(real, Runtime::Get().EngineFrame()))
+      real = 0.f;
+    return moves::MoveSeconds(seconds, 0.f, real, worldRate);
+  }
   // The engine's kinematic state for a vehicle driven by Move
   // (engine/vehiclemove.hpp): on, its body is kinematic and Move puts it
   // where told; off, its physics are its own again. False: not so now (not
@@ -1074,6 +1080,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheelsPush, "TandemWheelsPush", {
 RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(CanMove);
   RTTI_METHOD(Move);
+  RTTI_METHOD(MoveSeconds);
   RTTI_METHOD(RideEarly);
   RTTI_METHOD(RideEarlyIs);
   RTTI_METHOD(RideEarlyFor);

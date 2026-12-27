@@ -18,6 +18,10 @@ public abstract class VmStubsJumps {
     return known ? MinF(went / seconds, before + 3.0) : went / seconds;
   }
 
+  public static func TandemWheels_MoveSeconds(seconds: Float, worldRate: Float) -> Float {
+    return worldRate > 0.0 ? MaxF(seconds, 0.1) : seconds;
+  }
+
   // The engine's calls and the rules MoveBody asks (core's doctests have them).
   public static func TandemWheels_PhysicsState(vehicle: ref<Entity>) -> Int32 {
     return 0;
@@ -119,6 +123,43 @@ public class TandemVmTestJumps {
     TandemVmEqualInt(RoundF(moves.VmBeside(copy, new Vector4(1.0, 0.0, 0.0, 1.0), false, 10.4).X), 1, "and a car like any again");
   }
 
+  // Our car left standing near, nobody in it: a copy is not put into it, nor
+  // moved into it at more than its owner's speed. Not one a partner's game moves,
+  // nor one far from our V.
+  public static func TestBesideOurParkedCar() -> Void {
+    let moves = TandemVmTestJumps.Moves(8.0, false);
+    let copy = TandemVmTestJumps.Copy();
+    let parked = VmScene.Car(9602ul, t"Vehicle.Car", new Vector4(10.0, 0.0, 0.0, 1.0));
+    moves.system.m_wheels = new TandemWheelsSync();
+    moves.system.m_wheels.VmTestOwn(parked);
+    TandemVmEqualInt(RoundF(moves.VmBeside(copy, new Vector4(11.0, 0.0, 0.0, 1.0), true, 10.0).X), 16, "put beside it");
+    TandemVmEqualInt(TandemVmGetInt("ourKind"), 0, "a car");
+    moves.VmBeside(copy, new Vector4(11.0, 0.0, 0.0, 1.0), false, 10.1);
+    TandemVmEqualInt(TandemVmGetInt("steps"), 1, "moved by the rule's step");
+    let far = TandemVmTestJumps.Moves(20.0, false);
+    far.system.m_wheels = new TandemWheelsSync();
+    far.system.m_wheels.VmTestOwn(VmScene.Car(9602ul, t"Vehicle.Car", new Vector4(18.0, 0.0, 0.0, 1.0)));
+    TandemVmEqualInt(RoundF(far.VmBeside(TandemVmTestJumps.Copy(), new Vector4(18.0, 0.0, 0.0, 1.0), true, 11.0).X), 18, "18 m from our V: as its owner says");
+  }
+
+  // A street car of ours where a partner's car is put: beside it, and out of it
+  // until it is gone; one driven at it hits it as before.
+  public static func TestBesideAStreetCar() -> Void {
+    let moves = TandemVmTestJumps.Moves(8.0, false);
+    let copy = TandemVmTestJumps.Copy();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let car = VmTraffic.Ours(71u, 9603ul, new Vector4(12.0, 0.0, 0.0, 1.0));
+    car.x = 12.0;
+    traffic.VmTestAdd(car);
+    moves.system.m_traffic = traffic;
+    TandemVmEqualInt(RoundF(moves.VmBeside(copy, new Vector4(12.0, 0.0, 0.0, 1.0), false, 10.0).X), 12, "driven at it: as its owner says");
+    TandemVmEqualInt(RoundF(moves.VmBeside(copy, new Vector4(12.0, 0.0, 0.0, 1.0), true, 10.1).X), 17, "put there: beside it");
+    moves.VmBeside(copy, new Vector4(12.0, 0.0, 0.0, 1.0), false, 10.2);
+    TandemVmEqualInt(TandemVmGetInt("steps"), 1, "and stays out of it");
+    TandemVmEqualInt(RoundF(moves.VmBeside(copy, new Vector4(20.0, 0.0, 0.0, 1.0), false, 10.3).X), 20, "clear: there");
+  }
+
   // Its owner's word 23.77 m on: its hold let go before it is put there, or
   // the engine takes the way for its speed (433 m/s on our standing car,
   // wheels-shove-bike 2026-12-27); held again on the next move.
@@ -145,4 +186,9 @@ public class TandemVmTestJumps {
     moves.MoveBody(moved, copy, new Vector4(28.5, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
     TandemVmAssert(moved.held && moved.kinematic, "held and moved again");
   }
+}
+
+@addMethod(TandemWheelsSync)
+public func VmTestOwn(car: ref<VehicleObject>) -> Void {
+  this.m_own = car;
 }

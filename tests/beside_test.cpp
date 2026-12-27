@@ -1,6 +1,7 @@
 // Where a copy of another game's vehicle may be put beside us (tandem/
 // beside.hpp), with the numbers of wheels-shove-bike of 2026-12-27.
 #include "tandem/beside.hpp"
+#include "tandem/moves.hpp"
 
 #include <doctest/doctest.h>
 
@@ -122,4 +123,27 @@ TEST_CASE("beside: a jump of its owner's word is no speed") {
   CHECK(beside::Told(12.f, true, 0.f, kFrame) == 0.f);
   CHECK(beside::Told(0.f, false, 23.77f, kFrame) == beside::kFirst);
   CHECK(beside::Told(12.f, true, 1.f, 0.f) == 12.f);
+}
+
+TEST_CASE("beside: in our slow motion a copy is held to its own speed, not to five times it") {
+  // Our world at 0.2 (6.67 ms of a 33 ms frame), the partner's in real time,
+  // 12 m/s: 0.4 m a frame.
+  const float ours = 0.2f * kFrame;
+  const float had = moves::MoveSeconds(ours, 0.f, kFrame, 1.f);
+  CHECK(had == doctest::Approx(kFrame));
+  CHECK(beside::Told(0.f, false, 0.4f, ours) > 55.f); // over our world's step
+  CHECK(beside::Told(0.f, false, 0.4f, had) == doctest::Approx(12.f));
+  // Into the slow motion and out of it: 12 m/s all along.
+  float told = beside::Told(0.f, false, 0.4f, kFrame);
+  for (int i = 0; i < 30; ++i) {
+    const float world = i % 10 < 5 ? ours : kFrame;
+    told = beside::Told(told, true, 0.4f, moves::MoveSeconds(world, 0.f, kFrame, 1.f));
+    CHECK(told == doctest::Approx(12.f));
+  }
+  // 7.9 m behind its word, by our car: 14 m/s of its time, no more.
+  const proto::Vec3 is{-911.5f - 3.7f, 1900.3f, 63.1f};
+  const auto next = beside::Step(kOurs, is, Bike(-911.5f + 4.2f), told, had);
+  CHECK(Speed(is, next, had) <= 14.01f);
+  // A partner slowed as we are: over the same slow step.
+  CHECK(moves::MoveSeconds(ours, 0.f, kFrame, 0.2f) == doctest::Approx(ours));
 }
