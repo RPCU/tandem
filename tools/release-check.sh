@@ -5,11 +5,12 @@
 #
 # - its name is tandem-<release>+<commit>.zip, the release CMakeLists.txt's
 #   at that commit, and the commit is in this checkout;
-# - it holds exactly the game's layout (red4ext/plugins/tandem, r6/scripts/
-#   tandem, r6/tweaks/tandem) and the files a player needs, nothing a
+# - it holds exactly the game's layout (red4ext/plugins/tandem, its scripts/,
+#   r6/tweaks/tandem) and the files a player needs, nothing a
 #   developer leaves behind (symbols, logs, tandem.ini, recordings...);
 # - the mods it installs beside tandem (tools/package.py, deps.md) are all
-#   there (RED4ext, Codeware, TweakXL, redscript) and only in their folders;
+#   there (RED4ext, Codeware, TweakXL, redscript) and only in their folders,
+#   each program the very build listed in tools/shipped-mods.sha256;
 # - no file in it names the machine it was built on (its home directory);
 # - the scripts, tweaks, licence, moment list and default tandem.ini are the
 #   commit's, byte for byte, and that tandem.ini sets only the players'
@@ -92,7 +93,7 @@ fi
 
 # What must be there, and nothing else.
 plugin=red4ext/plugins/tandem
-scripts=r6/scripts/tandem
+scripts=red4ext/plugins/tandem/scripts/tandem
 tweaks=r6/tweaks/tandem
 mapfile -t all_names < <(zip_names "$zip" | sort)
 # tandem's own files, and the mods' beside them.
@@ -100,7 +101,8 @@ names=()
 mod_names=()
 for name in "${all_names[@]}"; do
   case $name in
-  "$plugin"/* | "$scripts"/* | "$tweaks"/*) names+=("$name") ;;
+  # (r6/scripts/tandem: where 0.4.0 had them. Never again: compat.hpp, ScriptsFolder.)
+  "$plugin"/* | "$tweaks"/* | r6/scripts/tandem/*) names+=("$name") ;;
   *) mod_names+=("$name") ;;
   esac
 done
@@ -134,6 +136,31 @@ if ((${#mods_missing[@]} == 0)) && [[ -z $mods_astray ]]; then
 else
   ((${#mods_missing[@]} == 0)) || bad "mods: missing: ${mods_missing[*]}"
   [[ -z $mods_astray ]] || bad "mods: outside their folders: $(echo "$mods_astray" | tr '\n' ' ')"
+fi
+# Which build of each: every program of the mods byte for byte the one listed
+# (tools/shipped-mods.sha256), and none besides. A version is not enough:
+# Codeware 1.22.3 was published several times, its first builds freezing the
+# game (deps.md).
+programs=$(
+  git -C "$root" show "$commit:tools/shipped-mods.sha256" 2>/dev/null | python3 -I -c '
+import hashlib, sys, zipfile
+archive = zipfile.ZipFile(sys.argv[1])
+wanted = {name: digest for digest, name in (line.split() for line in sys.stdin)}
+there = {name for name in archive.namelist()
+         if name.lower().endswith((".dll", ".exe")) and not name.startswith(sys.argv[2] + "/")}
+for name in sorted(there | wanted.keys()):
+    if name not in wanted:
+        print(name, "(not listed)")
+    elif name not in there:
+        print(name, "(missing)")
+    elif hashlib.sha256(archive.read(name)).hexdigest() != wanted[name]:
+        print(name, "(another build)")
+' "$zip" "$plugin"
+)
+if [[ -z $programs ]]; then
+  ok "mods: each program is the build listed in tools/shipped-mods.sha256"
+else
+  bad "mods: not the builds listed in tools/shipped-mods.sha256: $(echo "$programs" | tr '\n' ' ')"
 fi
 dev=$(printf '%s\n' "${all_names[@]}" | grep -iE '\.(pdb|log|cmd|tplay|tpose|anims|lib|exp|ilk)$|(^|/)(tandem\.ini|tandem\.ini\.player|recent\.txt|last-session\.txt|campaigns\.txt|host\.key|autoload)$|(^|/)(recordings|reports|observer)/|^(build|tools|tests|docs|dist|scripts|tweaks)/' || true)
 if [[ -z $dev ]]; then

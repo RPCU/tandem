@@ -31,11 +31,68 @@ public abstract class TandemHelperPay {
     TweakDBManager.UpdateRecord(copy);
   }
 
-  // ---- test command (story helper [give]) ----
+  // Whether it is worth any XP or eddies to our V, counted as the game's own
+  // GiveReward counts it: 175 of the game's 1208 rewards are not (q001's,
+  // zero of each), and a helper is not told of a pay that is none.
+  public static func Pays(player: ref<PlayerPuppet>, reward: TweakDBID) -> Bool {
+    let record = TweakDBInterface.GetRewardBaseRecord(reward);
+    if !IsDefined(record) || !IsDefined(player) {
+      return false;
+    }
+    let points: array<wref<XPPoints_Record>>;
+    record.Experience(points);
+    for each in points {
+      let mods: array<wref<StatModifier_Record>>;
+      ArrayClear(mods);
+      each.QuantityModifiers(mods);
+      if TandemHelperPay.Worth(player, mods) >= 1.0 {
+        return true;
+      }
+    }
+    let currencies: array<wref<CurrencyReward_Record>>;
+    record.CurrencyPackage(currencies);
+    for each in currencies {
+      let mods: array<wref<StatModifier_Record>>;
+      ArrayClear(mods);
+      each.QuantityModifiers(mods);
+      if TandemHelperPay.Worth(player, mods) >= 1.0 {
+        return true;
+      }
+    }
+    return false;
+  }
 
-  // Every reward record of the game that has items: its copy has none, and
-  // the same XP and eddies.
-  public static func Report() -> Void {
+  private static func Worth(player: ref<PlayerPuppet>, mods: array<wref<StatModifier_Record>>) -> Float {
+    return RPGManager.CalculateStatModifiers(mods, player.GetGame(), player, Cast<StatsObjectID>(player.GetEntityID()));
+  }
+
+  // ---- test commands (story helper …) ----
+
+  // "": every reward of the game with items (three, 2.51): its copy has none,
+  // the same XP and eddies, and the original has its items still. "own R":
+  // R given as a helper's. "copy R": a copy of R given, whatever it holds.
+  // "item copy|itself|held": the first with an item, given as a helper's or
+  // as it is; how many of the item our V holds.
+  public static func Command(game: GameInstance, what: String) -> Void {
+    if StrLen(what) == 0 {
+      TandemHelperPay.Report();
+    } else if StrBeginsWith(what, "item ") {
+      TandemHelperPay.Item(game, StrAfterFirst(what, " "));
+    } else {
+      let name = StrAfterFirst(what, " ");
+      let reward = TDBID.Create(name);
+      let given = TandemHelperPay.Of(reward);
+      if Equals(StrBeforeFirst(what, " "), "copy") {
+        given = reward + t".tandemHelperTest";
+        TandemHelperPay.Copy(reward, given);
+      }
+      let pays = TandemHelperPay.Pays(GetPlayer(game), given);
+      RPGManager.GiveReward(game, given);
+      TandemNative.Log(s"helper pay: gave \(name), \(given == reward ? "itself" : "a copy"), \(pays ? "worth something" : "worth nothing")");
+    }
+  }
+
+  private static func Report() -> Void {
     let items = 0;
     let right = 0;
     let all = TweakDBInterface.GetRecords(n"RewardBase");
@@ -45,29 +102,29 @@ public abstract class TandemHelperPay {
         right += TandemHelperPay.CopyRight(each as RewardBase_Record) ? 1 : 0;
       }
     }
-    TandemNative.Log(s"helper pay: \(ArraySize(all)) rewards, \(items) with items: \(right) copied without them, XP and eddies kept");
+    TandemNative.Log(s"helper pay: \(ArraySize(all)) rewards, \(items) with items: \(right) copied without them, XP and eddies kept, the originals whole");
   }
 
   private static func CopyRight(record: ref<RewardBase_Record>) -> Bool {
     let copy = TweakDBInterface.GetRewardBaseRecord(TandemHelperPay.Of(record.GetID()));
-    return IsDefined(copy) && copy.GetExperienceCount() == record.GetExperienceCount() && copy.GetCurrencyPackageCount() == record.GetCurrencyPackageCount() && Equals(copy.Name(), record.Name());
+    return IsDefined(copy) && copy.GetExperienceCount() == record.GetExperienceCount() && copy.GetCurrencyPackageCount() == record.GetCurrencyPackageCount() && Equals(copy.Name(), record.Name())
+      && !TandemHelperPay.HasNoItems(record.GetID());
   }
 
-  // The first with items and eddies, given as a helper's; `give` false: how
-  // many of its first item our V holds.
-  public static func Try(game: GameInstance, give: Bool) -> Void {
+  private static func Item(game: GameInstance, how: String) -> Void {
     for each in TweakDBInterface.GetRecords(n"RewardBase") {
       let record = each as RewardBase_Record;
-      if IsDefined(record) && record.GetItemsCount() > 0 && record.GetCurrencyPackageCount() > 0 && record.GetExperienceCount() > 0 {
+      if IsDefined(record) && record.GetItemsCount() > 0 {
         let item = ItemID.FromTDBID(record.GetItemsItem(0).Item().GetID());
-        let held = GameInstance.GetTransactionSystem(game).GetItemQuantity(GetPlayer(game), item);
-        if give {
+        if Equals(how, "copy") {
           RPGManager.GiveReward(game, TandemHelperPay.Of(record.GetID()));
+        } else if Equals(how, "itself") {
+          RPGManager.GiveReward(game, record.GetID());
         }
-        TandemNative.Log(s"helper pay: \(give ? "gave" : "looked at") \(record.Name()): \(held) of its item held");
+        TandemNative.Log(s"helper pay: \(record.Name()) \(how): \(GameInstance.GetTransactionSystem(game).GetItemQuantity(GetPlayer(game), item)) of its item held");
         return;
       }
     }
-    TandemNative.Log("helper pay: no reward with items, XP and eddies");
+    TandemNative.Log("helper pay: no reward with an item");
   }
 }

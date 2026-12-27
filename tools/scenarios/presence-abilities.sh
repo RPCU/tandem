@@ -14,6 +14,11 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
   --abilities 4
 expect 'joined \(player [0-9]+' 20
 expect 'controller handed to the engine' 20
+await_puppet
+# The turn that began as it joined is not looked at: its slam came 0.04 s after
+# the join, before the puppet had a body, and was drawn nowhere (2026-12-27).
+expect_peer 'ability: cyberware explosion' 20
+mark
 expect_peer 'ability: ground slam' 20
 expect "abilities: player [0-9]+'s ground slam played on its puppet \\(reach 1(\\.0+)?, both waves\\)" 5
 shot presence-abilities-slam

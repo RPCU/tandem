@@ -18,6 +18,7 @@ The kinds, and what is wanted of the scenario:
   refused   one command is taken and not known           fails (a run a command)
   stuck     the pilot's car or V does not get going      fails
   slow      every line comes 3 s later                   passes
+  laggy     every query is answered 0.4 s later          passes
   tenth     the engine takes what one in ten of its      passes: a wait that
             answers took at least (engine.py)            fails is too short
   worst     one thing the engine does takes its longest  told only (a run each)
@@ -39,8 +40,8 @@ import engine
 import stage
 
 HERE = Path(__file__).resolve().parent
-MUST_PASS = {"healthy", "slow", "tenth", "rotated", "late"}
-KINDS = ["healthy", "mute", "missing", "old", "empty", "dead", "frozen", "gone", "refused", "stuck", "slow", "tenth", "worst", "rotated", "late", "twice"]
+MUST_PASS = {"healthy", "slow", "laggy", "tenth", "rotated", "late"}
+KINDS = ["healthy", "mute", "missing", "old", "empty", "dead", "frozen", "gone", "refused", "stuck", "slow", "laggy", "tenth", "worst", "rotated", "late", "twice"]
 # The harness's own commands: refused, they are caught there (or are not the scenario's).
 HARNESS = re.compile(r"^\w*:(test |teleport |degraded$|coop (leave|join|host|status)|\(mark\)|start$|key |peer |pilot |god )|^:")
 STAGING = "STAGING FAILED"
@@ -48,6 +49,8 @@ STAGING = "STAGING FAILED"
 
 class Mutation:
     """Nothing wrong; each kind overrides what it bends."""
+
+    lag = 0.0  # s, from a query to its answer
 
     def __init__(self, half=0):
         self.half = half
@@ -76,6 +79,10 @@ class Mutation:
 
     def stuck(self, world):
         return False
+
+
+class Laggy(Mutation):
+    lag = 0.4
 
 
 class Stuck(Mutation):
@@ -222,7 +229,7 @@ def cases(name, story, trace, asked, kinds):
                 bent["says"].pop(moment)
                 yield kind, moment, bent, None, 1.0
         else:
-            yield kind, "", story, {"dead": Dead, "frozen": Frozen, "slow": Slow, "rotated": Rotated, "twice": Twice}[kind](half), 1.0
+            yield kind, "", story, {"dead": Dead, "frozen": Frozen, "slow": Slow, "laggy": Laggy, "rotated": Rotated, "twice": Twice}[kind](half), 1.0
 
 
 def verdict(kind, run):

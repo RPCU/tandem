@@ -1114,7 +1114,7 @@ TEST_CASE("sim look: the saved body keys, male by default") {
     for (const std::string_view name : {"mantis", "gorilla", "monowire", "launcher"}) {
       CAPTURE(name);
       const auto keys = arms(body, name);
-      CHECK(keys.size() == (name == "monowire" ? 1 : name == "gorilla" ? 2 : 3));
+      CHECK(keys.size() == (name == "monowire" ? 2 : name == "gorilla" ? 3 : 4));
     }
   CHECK(arms(proto::Body::Male, "mantis")[0] != arms(proto::Body::Female, "mantis")[0]);
   CHECK(arms(proto::Body::Male, "").empty());

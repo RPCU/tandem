@@ -287,10 +287,13 @@ public class TandemGrabs {
         }
         let end = TandemCombatRules.OwnersPairEnd(age, inSpot, up, this.m_heldHalf[i], inHalf);
         if end != 0 {
+          let puppet = GameInstance.FindEntityByID(this.m_game, this.m_heldPuppet[i]) as GameObject;
+          let left = end != 1 && TandemGrabs.OutOfHalf(this.m_game, puppet);
           if end != 1 && inSpot {
             spots.StopNpcInWorkspot(npc);
           }
-          TandemNative.Log(s"grabs: our npc's pair with player \(player)'s puppet is over after \(FloatToStringPrec(age, 1)) s: \(TandemGrabs.PairEndName(end))\(end != 1 && inSpot ? ", our npc taken out of its workspot" : "")");
+          TandemNative.Log(s"grabs: our npc's pair with player \(player)'s puppet is over after \(FloatToStringPrec(age, 1)) s: \(TandemGrabs.PairEndName(end))\(end != 1 && inSpot ? ", our npc taken out of its workspot" : "")\(left ? ", the puppet out of its own" : "")");
+          system.NotePaired(player);
           this.m_heldPuppet[i] = none;
           this.m_heldBy[i] = none;
           this.m_heldSince[i] = 0.0;
@@ -299,6 +302,19 @@ public class TandemGrabs {
       }
       i += 1;
     }
+  }
+
+  // The puppet out of its half of the pair, before our boss is out of its: left
+  // in it, it played on alone for 7 s and the pair's controller stayed on its
+  // body, frozen until its V was up again and a new one built (boss-cerberus,
+  // boss-grab-owner, 2026-12-27). True: it was in it.
+  public static func OutOfHalf(game: GameInstance, puppet: ref<GameObject>) -> Bool {
+    let spots = GameInstance.GetWorkspotSystem(game);
+    if !IsDefined(puppet) || !spots.IsActorInWorkspot(puppet) {
+      return false;
+    }
+    spots.StopNpcInWorkspot(puppet);
+    return true;
   }
 
   // combat::PairEnd's names, for the log.

@@ -1863,6 +1863,10 @@ Options Parse(int argc, char **argv) {
       options.stealDriven = true;
       continue;
     }
+    if (flag == "--echo-pose") {
+      options.echoPose = true;
+      continue;
+    }
     if (i + 1 >= args.size())
       Usage(std::format("{} needs a value", flag));
     const auto value = args[++i];
@@ -2389,8 +2393,6 @@ Options Parse(int argc, char **argv) {
       options.seat = std::string(value);
     else if (flag == "--driver-npc")
       options.driverNpc = std::string(value);
-    else if (flag == "--echo-pose")
-      options.echoPose = true;
     else if (flag == "--show-step")
       options.showStepSeconds = std::max(1.f, Number<float>(value));
     else if (flag == "--ahead")

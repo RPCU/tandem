@@ -846,9 +846,10 @@ void Endpoint::OnGiven(proto::PlayerId from, proto::NpcHandoverState state,
     kept = std::move(pending->second.kept);
     m_handovers.erase(pending);
   }
-  if (to == from || !m_players.contains(to)) {
-    // Whoever it was for has left: the giver's body is a proxy now, so the
-    // NPC goes rather than stay with nobody running it.
+  if (to == from || !m_players.contains(to) || !Sees(to, from)) {
+    // Whoever it was for has left, or was never told of it (no link: it would
+    // refuse it): the giver's body is a proxy now, so the NPC goes rather than
+    // stay with nobody running it.
     DropNpc(npc, out);
     TellKept(npc, kept);
     return;
