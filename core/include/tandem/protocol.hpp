@@ -1874,6 +1874,10 @@ inline constexpr std::uint16_t kTrafficSiren = 16;      // siren and light bar o
 inline constexpr std::uint16_t kTrafficLights = 32;     // headlights on
 inline constexpr std::uint16_t kTrafficPanic = 64;      // its driver flees
 inline constexpr std::uint16_t kTrafficAbandoned = 128; // its driver got out or was pulled out
+// The traffic's lanes drive it, said once as its first owner announces it, and
+// kept through every owner (the host's record): far from its owner's camera
+// such a car has no driver in it and says kTrafficParked, yet it drives.
+inline constexpr std::uint16_t kTrafficLane = 256;
 inline constexpr std::uint16_t kTrafficStatusMask =
     kTrafficParked | kTrafficDestroyed | kTrafficBurning | kTrafficSiren | kTrafficLights |
     kTrafficPanic | kTrafficAbandoned;

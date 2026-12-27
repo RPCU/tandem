@@ -348,7 +348,7 @@ public abstract class VmStubsTraffic {
   }
 
   public static func TandemTrafficRules_DrivesOn(flags: Int32, remote: Bool) -> Bool {
-    return (flags & 5) == 0 && !remote;
+    return (flags & 4) == 0 && !remote && ((flags & 1) == 0 || (flags & 256) != 0 && (flags & 130) == 0);
   }
 
   // As core has them (kJoinReach 16 m, kLaneHalf 1.8 m, kLaneHeight 2.5 m).
@@ -514,6 +514,7 @@ public abstract class VmStubsTraffic {
   public static func TandemStreet_SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32, racer: Bool) -> Void {
     VmTraffic.Said(s"spawn \(id)");
     TandemVmSetStr(s"said look:\(id)", NameToString(appearance));
+    TandemVmSetInt(s"said flags:\(id)", flags);
   }
 
   public static func TandemStreet_SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>) -> Void {
@@ -1009,6 +1010,7 @@ public class TandemVmTestTraffic {
       TandemVmAssert((car.flags & 1) != 0, "no driver in it");
       let parked = car.body == EntityID.FromHash(8233ul) || car.body == EntityID.FromHash(8234ul);
       TandemVmAssert(Equals(EntityID.IsDefined(car.spot), parked), parked ? "a parked car, the crowd's or not: its spot" : "a lane car: none");
+      TandemVmAssert(Equals((TandemVmGetInt(s"said flags:\(car.id)") & 256) == 0, parked), "a lane car is told as one");
     }
     TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 4, "all four told");
   }
@@ -1413,6 +1415,36 @@ public class TandemVmTestTraffic {
     take.dy = 9.0;
     traffic.VmTestTake(take);
     TandemVmAssert(!car.joins && body.vmWoken == 2, "on the move: at once");
+  }
+
+  // Inherited, its last owner's word "no driver" on it: a car of the lanes
+  // drives on (three stood for good with a queue behind, pair-near-cars
+  // 2026-12-27); a parked one, or one whose driver got out, stays.
+  public static func TestAnInheritedLaneCarDrivesOn() -> Void {
+    TandemVmAssert(TandemVmTestTraffic.InheritedDrives(256 + 33), "a lane car, no driver in it: it drives on");
+    TandemVmAssert(!TandemVmTestTraffic.InheritedDrives(33), "a parked one stays");
+    TandemVmAssert(!TandemVmTestTraffic.InheritedDrives(256 + 129), "its driver got out: it stays");
+  }
+
+  private static func InheritedDrives(flags: Int32) -> Bool {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(60.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let car = VmTraffic.Ours(65u, 8805ul, new Vector4(0.0, 0.1, 0.0, 1.0));
+    car.mine = false;
+    traffic.VmTestAdd(car);
+    let take: TandemStreetEvent;
+    take.kind = 7;
+    take.id = 65u;
+    take.player = 5u;
+    take.reason = 16;
+    take.flags = flags;
+    take.amount = 1.0;
+    traffic.VmTestTake(take);
+    let body = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(8805ul)) as VmCar;
+    return car.mine && body.vmWoken == 1;
   }
 
   // One of the traffic's lanes that left our world, its driver kept out of it

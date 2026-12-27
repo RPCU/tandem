@@ -442,7 +442,12 @@ bool ShownLongEnough(std::uint64_t shownSinceUs, std::uint64_t nowUs);
 // it back (inherited from an owner gone or rebuilt, or this was already
 // its way back: both kHandoverInherited) or the giver left.
 bool GoesBackToGiver(bool inherited, bool giverHere);
-// Taken: one on the move with a driver keeps the giver's speed.
+// Taken: one with a driver goes into our lanes, at the giver's speed. So does
+// a car of the lanes (kTrafficLane) that says "no driver": the engine keeps it
+// out of the car far from its owner's camera. Three inherited as parked, one of
+// them at 13 m/s, stood for good, two lanes of traffic behind them
+// (pair-near-cars 2026-12-27). Not a wreck, one whose driver got out, or the
+// police's.
 bool DrivesOn(std::int32_t flags, bool remote);
 // It joins our lanes (AIVehicleJoinTrafficCommand) now: out of our camera's
 // sight the engine puts a car on the lane some way ahead in one frame (82 of
