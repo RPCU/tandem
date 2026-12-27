@@ -150,8 +150,10 @@ after each try. No loading screen, no code, no choice of a V.
 - The tries go by the session's secret; through a relay, the first after the loss and
   then every other one by the host's ID (`net::Rejoin`): a host
   whose game started again, or whose public address changed, has a new
-  session there. An invite-only host has no open ID: its guests are back only
-  while the relay holds the old session. By address: the same address.
+  session there. An invite-only host takes its own guests back by the secret they
+  had, said with the ID (`relay.md`, "Host IDs"). A host whose line was down
+  longer than it waits for its relay (20 s) and comes back from another address
+  registers a new session at once (`RelayLink::OnError`, 5). By address: the same address.
 - Tests: `session_rules_test.cpp`, "joining again…" (`relay_test.cpp`), the
   storm (`sim.md`), `tests/scripts/ComeBack.reds` on the plugin's own code.
 

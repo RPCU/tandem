@@ -196,7 +196,7 @@ l'expliquent.
 
 Le premier contient aussi ce que tandem a écrit pour vous : `tandem.ini`,
 les hôtes rejoints (`recent.txt`, `campaigns.txt`), votre clé d'hôte
-(`host.key`), le résumé de la dernière session et vos rapports de bug. En
+(`host.key`, et `session.key` tant que vous hébergez), le résumé de la dernière session et vos rapports de bug. En
 dehors, tandem n'écrit rien d'autre que de petites notes dans les
 sauvegardes faites avec lui (si une sauvegarde est une campagne coop, les
 récompenses déjà payées à un invité). Une telle sauvegarde se charge sans

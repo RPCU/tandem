@@ -31,6 +31,7 @@
 #include "tandem/play.hpp"
 #include "tandem/recorder.hpp"
 #include "tandem/report.hpp"
+#include "tandem/session_note.hpp"
 #include "tandem/session_rules.hpp"
 #include "tandem/silent.hpp"
 #include "tandem/trace.hpp"
@@ -121,6 +122,11 @@ struct NetThread::Impl {
   // Guest: the secret died (the host's game restarted: the relay has no
   // session for it), and the host's card gave its ID: joined again by it.
   std::optional<net::HostId> rejoinHostId;
+  // ...with that secret: an invite-only host takes its own guests back.
+  std::optional<net::RelaySecret> rejoinWas;
+  // Host: its session noted beside its key; the one a crash ended.
+  net::SessionNote sessionNote;
+  std::optional<net::RelaySecret> sessionLeft;
   // Consistency: what the player is told (never twice in a short while),
   // and whether our last session was lost (to say we are back).
   consistency::NoticeGate notices;
@@ -222,6 +228,7 @@ struct NetThread::Impl {
     if (config.role == Config::Role::Host) {
       options.hostKey = hostKey;
       options.hostOpen = config.campaign != Config::Campaign::Invite;
+      options.was = sessionLeft;
     } else if (rejoin.Known()) {
       auto host = config.hostId.empty() ? std::nullopt : net::ParseHostId(config.hostId);
       if (!host && cardNoted)
@@ -229,8 +236,10 @@ struct NetThread::Impl {
       return rejoin.Next(std::move(options), host);
     } else if (!config.hostId.empty()) {
       options.hostId = net::ParseHostId(config.hostId);
+      options.was = rejoinWas;
     } else if (rejoinHostId) {
       options.hostId = rejoinHostId;
+      options.was = rejoinWas;
     }
     return options;
   }
@@ -316,7 +325,9 @@ struct NetThread::Impl {
       // is back (asked every 5 s, as tandem.ini's ID; the code if the host
       // is not open to a join by its ID), else tandem.ini's ID or the code;
       // with none, nothing can.
+      const auto was = rejoin.Secret();
       if (rejoin.Ended(ended)) {
+        rejoinWas = was;
         rejoinHostId.reset();
         if (cardNoted)
           rejoinHostId = cardNoted->id;
@@ -464,8 +475,13 @@ struct NetThread::Impl {
     const auto startedAt = std::chrono::steady_clock::now();
     // Hosting on a relay: this game's host ID, bound there and told to the
     // guests (proto::HostCard).
-    if (config.role == Config::Role::Host && !config.relay.empty() && !hostKey)
-      hostKey = runtime.HostKey();
+    if (config.role == Config::Role::Host && !config.relay.empty() && !hostKey) {
+      if ((hostKey = runtime.HostKey())) {
+        sessionNote = net::SessionNote(config.hostKeyFile.parent_path() / "session.key");
+        if ((sessionLeft = sessionNote.Left()))
+          log::Info("this game's last session was cut short: its guests are let back in this one");
+      }
+    }
     auto relay = RelayOf();
     // A guest with a join code (or a recent host's ID) goes through the
     // relay, after the address when tandem.ini gives one; without, to the
@@ -1669,6 +1685,10 @@ struct NetThread::Impl {
 
       if (auto status = endpoint->Relay()) {
         status->codeSecondsLeft = 0; // not a change worth a line
+        if (hostKey && status->hostBound != net::HostPresence::Unknown)
+          if (const auto secret = endpoint->RelaySessionSecret();
+              secret && !sessionNote.Keep(*secret, net::NowUs()))
+            Degradations::Get().Fallback("game key", "its session could not be noted beside it");
         if (status != relayShown) {
           if (!status->code.empty() && (!relayShown || relayShown->code != status->code))
             log::Info("join code {} (relay {}:{}, replica {})", net::DisplayJoinCode(status->code),
@@ -2453,6 +2473,10 @@ struct NetThread::Impl {
     if (clockUnsure)
       Degradations::Get().End("host clock");
     endpoint->Leave(stop.stop_requested() ? "left the session" : "the game closed");
+    if (config.role == Config::Role::Host) {
+      sessionNote.Over();
+      sessionLeft.reset();
+    }
     if (golden) {
       log::Info("golden: {} entries, {} KB{}", golden->Entries(), golden->Bytes() >> 10,
                 golden->Full() || golden->Failed() ? " (" + golden->Error() + ")" : "");
