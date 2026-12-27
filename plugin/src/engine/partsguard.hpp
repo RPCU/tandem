@@ -19,6 +19,9 @@ namespace tandem::plugin::engine {
 // "off (why)".
 std::string InstallPartsGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 void RemovePartsGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
+// (tests) The most loose parts a stretch has, 0: core's own again. Shorter,
+// every body goes in several.
+void TestStretch(int most);
 // (tests) How many parts of this body the engine would gather; their names,
 // each once with how often, " " between. -1 and "" while the guard is off (the
 // layout is not known). Game thread.

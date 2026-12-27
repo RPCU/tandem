@@ -25,7 +25,8 @@
 namespace tandem::plugin::engine {
 namespace {
 constexpr auto kFeature = feature::kPartsGuard;
-// (entity, what the parts are hung from: a handle). Of the entity it reads the
+// (entity, what the parts are hung from: a handle, read and never let go: its
+// two callers let go of theirs after it). Of the entity it reads the
 // list of parts (+0xA0, their number +0xAC) and nothing else, nor does what it
 // calls first (kTakeOff, which takes off what an earlier pass hung).
 constexpr std::uint32_t kHang = 2098209992, kTakeOff = 4011596609, kHung = 2134974303;
@@ -76,6 +77,7 @@ constexpr std::array<std::uint8_t, 0x7> kListRead{0x49, 0x8B, 0x07, 0x48, 0x8B, 
 constexpr std::array<std::uint8_t, 0x4> kOffTest{0xF6, 0x43, 0x50, 0x01};
 
 using Hang = void (*)(void *, void *);
+std::atomic<std::size_t> g_stretch{loose::kStretch};
 Hang g_hang = nullptr;
 void *g_target = nullptr;
 // The classes, once the game has them (asked again until then).
@@ -120,7 +122,8 @@ bool Loose(RED4ext::ent::IComponent *part, const RED4ext::CClass *placed,
 // is hung a stretch at a time: every part of it, as in one go.
 void HangDetour(void *entity, void *root) {
   const auto &parts = At<Parts>(entity, kParts);
-  if (parts.size <= loose::kStretch)
+  const auto most = g_stretch.load(std::memory_order_relaxed);
+  if (parts.size <= most)
     return g_hang(entity, root);
   const auto *placed = Class(g_placed, "entIPlacedComponent");
   const auto *attachment = Class(g_attachment, "entITransformAttachment");
@@ -129,7 +132,7 @@ void HangDetour(void *entity, void *root) {
   std::vector<bool> which(parts.size);
   for (std::uint32_t i = 0; i < parts.size; ++i)
     which[i] = Loose(parts.entries[i].GetPtr(), placed, attachment);
-  const auto ends = loose::Stretches(which);
+  const auto ends = loose::Stretches(which, most);
   if (ends.size() == 1)
     return g_hang(entity, root);
   // Of the entity only its list is read: one with a stretch of it stands in.
@@ -190,6 +193,12 @@ void RemovePartsGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle han
   if (g_target)
     sdk->hooking->Detach(handle, g_target);
   g_target = nullptr;
+}
+
+void TestStretch(int most) {
+  g_stretch.store(most > 0 ? std::min<std::size_t>(static_cast<std::size_t>(most), loose::kStretch)
+                           : loose::kStretch,
+                  std::memory_order_relaxed);
 }
 
 int LooseParts(const RED4ext::ent::Entity *entity) {

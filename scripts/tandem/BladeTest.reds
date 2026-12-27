@@ -10,6 +10,9 @@
 //                         hand (a blade or not), the three perks' levels,
 //                         stamina, the melee state (block, deflect), time
 //                         dilation
+//   test parts stretch N  every body's loose parts handed to the engine N at
+//                         a time (the plugin's engine/partsguard.hpp; 0: as
+//                         it is without this; the reset's too)
 //   test arms RECORD      arm cyberware (Items.MantisBlades, Items.StrongArms,
 //                         Items.NanoWires, Items.ProjectileLauncher) installed
 //                         in the arms' slot, as a build installs it
@@ -59,6 +62,12 @@ public abstract class TandemBladeTest {
       TandemNative.Log(s"test blade: \(TandemBladeTest.Report(game, player))");
       return true;
     }
+    if StrBeginsWith(command, "test parts stretch ") {
+      let most = StringToInt(StrAfterFirst(command, "test parts stretch "), 0);
+      TandemNative.TestPartsStretch(most);
+      TandemNative.Log(s"test parts: \(most) of a body's loose parts at a time (0: the guard's own number)");
+      return true;
+    }
     if StrBeginsWith(command, "test arms ") {
       TandemBladeTest.Arms(game, player, StrAfterFirst(command, "test arms "));
       return true;
@@ -78,6 +87,7 @@ public abstract class TandemBladeTest {
   }
 
   public static func ArmsReset(player: ref<PlayerPuppet>) -> Void {
+    TandemNative.TestPartsStretch(0);
     let equipment = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"EquipmentSystem") as EquipmentSystem;
     TandemBladeTest.ArmsBack(player, equipment, EquipmentSystem.GetData(player));
   }

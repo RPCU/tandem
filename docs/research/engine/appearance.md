@@ -708,6 +708,19 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   (`0x1417A9140`, 4011596609), so all of them are gathered each time. Both read
   the entity's list and nothing else of it; each part is looked at by itself. So
   a list can be handed over in stretches, and no part is left out. [2.51-offline]
+- **Called several times for one body.** The root is a handle passed by address:
+  it is read (`r13`: `[r13]`, `[r13+8]`, a count taken for each copy) and never
+  written nor let go; the function's end lets go of the gathered parts alone.
+  Each caller lets go of its own once, after it: `0x1417A9FB0` makes it at
+  `[rbp+0x60]` (`0x140314F30`) and calls `0x140288DE0` on it at `0x1417AA17F`, the
+  other (its call at `0x1417AB3E8`) on `[rbp-0x58]` at `0x1417ABCFE`. [2.51-offline]
+- Nothing is done once a call: after the loop there is that end alone. Each part
+  taken off (`0x1418154A0`) or hung (`0x1418152B0`) tells itself and the root, once
+  each, as in one go. The root's list keeps its order as one is taken out
+  (`0x1419019A0` moves the rest down) and a new one goes last, so after the last
+  stretch it has the order of one go: what was there before, then the parts in
+  the body's. In between, the parts of the later stretches still hang as before,
+  where one go has none of them hanging. [2.51-offline]
 - In the dump the 192 are 192 different parts, the count is the 193rd's address,
   27 more components were to come. By the timing it was our V, 0.17 s after a
   third glamdoc's style was put on it, its gorilla arms just drawn. What fills
