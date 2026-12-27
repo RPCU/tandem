@@ -85,6 +85,8 @@ public class TandemTradeTable {
   // A save of the game was written since (OnSaved). One that began before
   // the trade may end just after it and holds nothing of it: none counts, and
   // none is asked for, until then.
+  // What we hold is for a trade that was cut off (HoldAgain).
+  private let m_again: Bool;
   private let m_savedSince: Bool;
   private let m_saveFrom: Float;
   private let m_saveAskedAt: Float;
@@ -538,7 +540,14 @@ public class TandemTradeTable {
         this.Notice(TandemTradeTable.WhyClosed(event.reason), 4.0, name);
         break;
       case 8:
+        let late = this.m_again || TandemTrade.TradeSettled();
+        this.m_again = false;
         this.Apply(event.player);
+        if late {
+          // (Not the table we may be at now.) What left our V just now is said.
+          this.Notice("Trade-DoneLate", 8.0, name);
+          break;
+        }
         this.CloseTable();
         this.Notice("Trade-Done", 4.0, name);
         break;
@@ -549,6 +558,13 @@ public class TandemTradeTable {
         this.m_dirty = true;
         this.Notice("Trade-NotKept", 5.0);
         TandemNative.Log("trade: our V's record could not be written: our agreement is taken back, nobody heard it");
+        break;
+      case 11:
+        this.HoldAgain(name);
+        break;
+      case 12:
+        this.Notice("Trade-TheyShort", 8.0, name);
+        TandemNative.Log(s"trade: \(name) no longer has its side of a trade that was cut off: nothing more changes hands");
         break;
       default:
         break;
@@ -907,13 +923,13 @@ public class TandemTradeTable {
       return;
     }
     let ready = TandemWorldOverlay.Overlay() || !TandemWorldOverlay.Enabled() || TandemNative.IsHost();
-    let step = TandemTrade.TradeSettle(ready, ready && this.Covers(7));
+    let step = TandemTrade.TradeSettle(ready, ready && this.Covers(7), ready && this.Unchanged(7));
     if step == 4 {
       this.Notice("Trade-LeftShort", 6.0);
     }
     // (5 is said again each second until that write.)
     if step != 0 && step != 5 {
-      let said = ["", "ours, applied now", "applied before: only answered", "not our V's: nothing moves", "ours, but we no longer have our side of it: nothing moves", "applied: answered once our V's record is written"];
+      let said = ["", "ours, applied now", "applied before: only answered", "not our V's: nothing moves", "ours, but we no longer have our side of it: nothing moves", "applied: answered once our V's record is written", "it was cut off and goes on: our side is held for it again"];
       TandemNative.Log(s"trade: a trade left before its end: \(said[step])");
     }
   }
@@ -932,6 +948,68 @@ public class TandemTradeTable {
       i += 1;
     }
     return ts.GetItemQuantity(player, MarketSystem.Money()) >= TandemTrade.TradeMoney(side);
+  }
+
+  // Nothing of a side was worked on since the trade: our own went back to us
+  // as it was cut off, and one we upgraded or fitted since is not taken for
+  // what we agreed to give.
+  // script logic: engine reads, one item's stats and parts against its line.
+  private func Unchanged(side: Int32) -> Bool {
+    let player = GetPlayer(this.m_game);
+    let ts = GameInstance.GetTransactionSystem(this.m_game);
+    let count = TandemTrade.TradeItemCount(side);
+    let i = 0;
+    while i < count {
+      let item = TandemTrade.TradeItemAt(side, i);
+      let data: wref<gameItemData> = null;
+      if item.seed != 0u {
+        data = ts.GetItemData(player, this.Ours(side, i, false));
+      }
+      if IsDefined(data) {
+        for stat in [gamedataStatType.WasItemUpgraded, gamedataStatType.Quality, gamedataStatType.IsItemPlus] {
+          let has = data.HasStatData(stat) ? data.GetStatValueByType(stat) : 0.0;
+          if AbsF(has - this.Said(side, i, item, stat)) > 0.01 {
+            TandemNative.Log(s"trade: \(TandemNames.Of(item.record)) was changed since that trade (stat \(EnumInt(stat)): \(has))");
+            return false;
+          }
+        }
+        let parts = TandemTradeTable.PartsOf(data);
+        if ArraySize(parts) != item.parts {
+          TandemNative.Log(s"trade: \(TandemNames.Of(item.record)) was changed since that trade (\(ArraySize(parts)) parts, it had \(item.parts))");
+          return false;
+        }
+      }
+      i += 1;
+    }
+    return true;
+  }
+
+  // A trade cut off goes on: its other party is back, and our side, given back
+  // to us meanwhile, leaves our V again (side 4) until the host's word.
+  private func HoldAgain(name: String) -> Void {
+    let player = GetPlayer(this.m_game);
+    let ts = GameInstance.GetTransactionSystem(this.m_game);
+    let count = TandemTrade.TradeItemCount(4);
+    let i = 0;
+    while i < count {
+      let item = TandemTrade.TradeItemAt(4, i);
+      ts.RemoveItem(player, this.Ours(4, i, true), item.quantity);
+      i += 1;
+    }
+    let money = TandemTrade.TradeMoney(4);
+    if money > 0 {
+      ts.RemoveItem(player, MarketSystem.Money(), money);
+    }
+    this.m_again = true;
+    this.SaveLock(this.HeldOut());
+    TandemNative.Log(s"trade: the trade with \(name) that was cut off goes on: \(count) stacks and \(money) eddies of ours held for it again");
+    this.Durable();
+  }
+
+  // Hosting: a trade waits for a guest that left, our side is ours again: our
+  // save is to know it.
+  public func KeptForReturn() -> Void {
+    this.OweSave();
   }
 
   // Our side is held for the table, or our withdrawal waits for the host's
@@ -1036,6 +1114,7 @@ public class TandemTradeTable {
   // The host's word on our agreement, other than a commit: what we held
   // comes back into our inventory, each item whole (side 5).
   private func GiveBack() -> Void {
+    this.m_again = false;
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       TandemNative.Log("trade: what we held for the table has no V to come back to");

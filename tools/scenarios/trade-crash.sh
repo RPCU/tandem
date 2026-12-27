@@ -31,7 +31,9 @@ cmd trade agree
 expect 'trade: we agree to the table: .*said once our V.s record is written' 10
 expect_peer 'trade: player [0-9]+ agrees: so do we' 10
 expect 'trade: applied with .*: gave 0 stacks and 100 eddies, took 1 stacks and 0 eddies' 15
-expect_peer 'trade: applied with player [0-9]+: gave 1 stacks and 0 eddies, took 0 stacks' 10
+# The host's side waits for our answer, which our record's write gives.
+pause 2
+reject_peer 'trade: applied with player'
 reject 'watchdog: game thread silent'
 # The crash; the host plays on.
 $game stop >/dev/null
@@ -42,6 +44,7 @@ expect 'host world: the host.s world applies here now' 60
 expect 'trade: a trade left before its end: ours, applied now' 60
 expect 'trade: settled at our return: 0 stacks and 100 eddies given now \(0 short\)' 10
 expect 'trade: applied with .*, took 1 stacks and 0 eddies' 10
+expect_peer 'trade: applied with player [0-9]+: gave 1 stacks and 0 eddies, took 0 stacks' 15
 query got item Items.CommonMaterial1
 expect_changed "$items" "$got" +2
 query paid money

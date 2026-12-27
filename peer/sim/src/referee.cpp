@@ -1741,7 +1741,7 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
                              std::is_same_v<M, p::TimeSkipResult>) {
           inRange = m.why <= p::kSkipWhyMax;
         } else if constexpr (std::is_same_v<M, p::Trade>) {
-          inRange = m.verb <= p::TradeVerb::Applied && m.reason <= p::TradeReason::Off;
+          inRange = m.verb <= p::TradeVerb::Applied && m.reason <= p::TradeReason::Short;
         } else if constexpr (std::is_same_v<M, p::TradeOffer>) {
           // What the host passes on: within the limits, every stack there.
           inRange = trade::Valid(m);
@@ -2412,6 +2412,9 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // (A game back from a crash under its old id is handed the commit
           // of what its former self agreed: decided, it stands. sim-fuzz
           // seed 177, 2026-12-13.)
+          // (A trade cut off goes on as its other party comes back, at any time.)
+          else if (m.hold)
+            m_trades.insert(m.id);
           else if (!m_trades.contains(m.id) && m_nowUs - m_welcomedUs > 30'000'000)
             Add("ids.unknown-trade",
                 std::format("the host committed trade {:#x}, which we are not in", m.id));

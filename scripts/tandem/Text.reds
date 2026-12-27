@@ -959,7 +959,9 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Trade-AgreeBack", "Take back your agreement");
     this.Text("Tandem-Trade-Agreeing", "Agreeing... (keeping your side safe)");
     this.Text("Tandem-Trade-NotKept", "Not agreed: your V's record could not be written to the disk");
-    this.Text("Tandem-Trade-LeftShort", "A trade from before you left was not finished: you no longer have your side of it");
+    this.Text("Tandem-Trade-LeftShort", "A trade that was cut off is over: you no longer have your side of it as it was. Nothing more changes hands");
+    this.Text("Tandem-Trade-TheyShort", "The trade with {1} that was cut off is over: they no longer have their side of it. Nothing more changes hands");
+    this.Text("Tandem-Trade-DoneLate", "Your trade with {1} that was cut off is done now: your side is theirs, theirs is yours");
     this.Text("Tandem-Trade-HintGive", "Eddies you give");
     this.Text("Tandem-Trade-HintAsk", "Eddies you ask for");
     this.Text("Tandem-Trade-Declined", "{1} declined to trade");
@@ -1882,7 +1884,9 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Trade-AgreeBack", "Retirer votre accord");
     this.Text("Tandem-Trade-Agreeing", "Accord en cours... (votre part est mise à l'abri)");
     this.Text("Tandem-Trade-NotKept", "Pas d'accord donné : la fiche de votre V n'a pas pu être écrite sur le disque");
-    this.Text("Tandem-Trade-LeftShort", "Un échange d'avant votre départ n'a pas été terminé : vous n'avez plus votre part");
+    this.Text("Tandem-Trade-LeftShort", "Un échange interrompu est annulé : vous n'avez plus votre part telle quelle. Plus rien ne change de mains");
+    this.Text("Tandem-Trade-TheyShort", "L'échange interrompu avec {1} est annulé : sa part n'est plus là. Plus rien ne change de mains");
+    this.Text("Tandem-Trade-DoneLate", "Votre échange interrompu avec {1} est terminé : chacun a la part de l'autre");
     this.Text("Tandem-Trade-HintGive", "Eddies que vous donnez");
     this.Text("Tandem-Trade-HintAsk", "Eddies que vous demandez");
     this.Text("Tandem-Trade-Declined", "{1} a refusé l'échange");

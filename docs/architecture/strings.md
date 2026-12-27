@@ -662,7 +662,9 @@ in either: `TandemText.Said`, above.
 | `Trade-AgreeBack` | Take back your agreement | Retirer votre accord | Trade.reds |
 | `Trade-Agreeing` | Agreeing... (keeping your side safe) | Accord en cours... (votre part est mise à l'abri) | Trade.reds |
 | `Trade-NotKept` | Not agreed: your V's record could not be written to the disk | Pas d'accord donné : la fiche de votre V n'a pas pu être écrite sur le disque | Trade.reds |
-| `Trade-LeftShort` | A trade from before you left was not finished: you no longer have your side of it | Un échange d'avant votre départ n'a pas été terminé : vous n'avez plus votre part | Trade.reds |
+| `Trade-LeftShort` | A trade that was cut off is over: you no longer have your side of it as it was. Nothing more changes hands | Un échange interrompu est annulé : vous n'avez plus votre part telle quelle. Plus rien ne change de mains | Trade.reds |
+| `Trade-TheyShort` | The trade with {1} that was cut off is over: they no longer have their side of it. Nothing more changes hands | L'échange interrompu avec {1} est annulé : sa part n'est plus là. Plus rien ne change de mains | Trade.reds, trade_rules.cpp |
+| `Trade-DoneLate` | Your trade with {1} that was cut off is done now: your side is theirs, theirs is yours | Votre échange interrompu avec {1} est terminé : chacun a la part de l'autre | Trade.reds |
 | `Trade-HintGive` | Eddies you give | Eddies que vous donnez | Trade.reds |
 | `Trade-HintAsk` | Eddies you ask for | Eddies que vous demandez | Trade.reds |
 | `Trade-Declined` | {1} declined to trade | {1} a refusé l'échange | Trade.reds |

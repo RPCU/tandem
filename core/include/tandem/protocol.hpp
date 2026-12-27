@@ -179,7 +179,8 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // one-shot with an age limit was made at (PlayerHit, PlayerHack, NpcHack,
 // NpcAction, VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs);
 // VehicleState's, VehicleMotion's and TrafficStates' worldRate (how fast the
-// world of the game that runs the car goes). A game of 56 cannot read them.
+// world of the game that runs the car goes); TradeCommit.hold and
+// TradeReason::Short (a trade cut off, trade.md). A game of 56 cannot read them.
 inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -2550,6 +2551,7 @@ enum class TradeReason : std::uint8_t {
   Idle,      // nobody touched it for too long
   Over,      // the host knows no such trade (any more)
   Off,       // a party's game does not trade (tandem.ini)
+  Short,     // a trade cut off: a party no longer has its side of it whole
 };
 struct Trade {
   TradeId id{};
@@ -2576,11 +2578,15 @@ struct TradeOffer {
 };
 
 // The host's word: both confirmed these two offers; each party gives what
-// its own says and takes what the other's says. Sent again until the party
-// answers Applied; a game applies a trade id once.
+// its own says and takes what the other's says. Said to one party, then, once
+// that one answered, to the other (tandem/trade.hpp). Sent again until the
+// party answers Applied; a game applies a trade id once.
+// `hold`: not yet. That trade was cut off and the party's side given back to
+// it: it takes it out again, if it still has it, and answers Confirm.
 struct TradeCommit {
   TradeId id{};
   TradeOffer first, second;
+  bool hold{};
   friend bool operator==(const TradeCommit &, const TradeCommit &) = default;
 };
 

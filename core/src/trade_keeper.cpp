@@ -170,16 +170,34 @@ Keeper::Judged Keeper::Judge(const proto::TradeCommit &commit, const Seat &seat,
   if (line == lines.end()) {
     if (m_done.contains(commit.id))
       return {.verdict = Verdict::Again, .unkept = unkept};
-    return {ours ? Verdict::Apply : Verdict::NotOurs};
+    if (!ours)
+      return {Verdict::NotOurs};
+    return covers ? Judged{Verdict::Apply} : Judged{.verdict = Verdict::NotOurs, .lacks = true};
   }
   // The line goes with the V in memory: it says more than this run's sets.
   if (!same)
     return {Verdict::NotOurs};
   if (line->applied)
     return {.verdict = Verdict::Again, .unkept = unkept};
-  if (covers || ours)
+  if (covers)
     return {Verdict::Apply};
   return {.verdict = Verdict::NotOurs, .lacks = true};
+}
+
+Keeper::Hold Keeper::JudgeHold(const proto::TradeCommit &commit, proto::PlayerId you, bool ready,
+                               bool covers, bool hosts, const Lines &lines) const {
+  if (!ready)
+    return Hold::Wait;
+  const auto line = std::ranges::find(lines, commit.id, &Line::id);
+  const bool first = commit.first.player == you;
+  const bool same = line != lines.end() &&
+                    SideHash(first ? commit.first : commit.second) == line->mine &&
+                    SideHash(first ? commit.second : commit.first) == line->theirs;
+  if (line != lines.end() ? same && line->applied : m_done.contains(commit.id))
+    return Hold::Again;
+  if (!hosts && !(line != lines.end() ? same : m_agreed.contains(commit.id)))
+    return Hold::NotOurs;
+  return covers ? Hold::Hold : Hold::Lacks;
 }
 
 std::vector<proto::Message> Keeper::Applied(const proto::TradeCommit &commit, proto::PlayerId you,
@@ -207,12 +225,15 @@ proto::Message Keeper::Answer(proto::TradeId id) {
   return proto::Trade{.id = id, .verb = proto::TradeVerb::Applied};
 }
 
-proto::Message Keeper::Refuse(proto::TradeId id) {
-  return proto::Trade{
-      .id = id, .verb = proto::TradeVerb::Close, .reason = proto::TradeReason::Over};
+proto::Message Keeper::Refuse(proto::TradeId id, bool lacks) {
+  return proto::Trade{.id = id,
+                      .verb = proto::TradeVerb::Close,
+                      .reason = lacks ? proto::TradeReason::Short : proto::TradeReason::Over};
 }
 
-void Keeper::TakenBack(proto::TradeId id, Lines &lines) {
+void Keeper::TakenBack(proto::TradeId id, Lines &lines, proto::TradeReason reason) {
+  if (reason == proto::TradeReason::Gone)
+    return;
   m_agreed.erase(id);
   std::erase_if(lines, [&](const Line &l) { return l.id == id && !l.applied; });
 }

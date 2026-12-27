@@ -231,7 +231,7 @@ struct Model {
     toHost.clear();
     toP.clear();
     linked = false;
-    table.Drop(pId, TradeReason::Gone, keeps ? kName : std::string());
+    Out(table.Drop(pId, TradeReason::Gone, keeps ? kName : std::string()));
     p->seat.Close(TradeReason::Cancelled);
     p->seat.SetYou(proto::kNoPlayer);
     Heard(p->seat.Tick(now), false);
@@ -262,6 +262,18 @@ struct Model {
         continue;
       }
       if (const auto *commit = std::get_if<proto::TradeCommit>(&out.message)) {
+        if (commit->hold) {
+          const auto &mine = commit->first.player == kQ ? commit->first : commit->second;
+          if (!q.Holding() && !Covers(qBag, mine)) {
+            QSays({Keeper::Refuse(commit->id, true)});
+            continue;
+          }
+          const auto heard = q.Hold(*commit);
+          if (!heard.events.empty())
+            Take(qBag, q.Held());
+          QSays(heard.send);
+          continue;
+        }
         if (qHeard.insert(commit->id).second) {
           q.On(out.message, now);
           Take(qBag, q.Remove());
@@ -341,7 +353,7 @@ struct Model {
         Say(std::vector{Keeper::Answer(commit.id)});
       } else {
         ++refused;
-        Say(std::vector{Keeper::Refuse(commit.id)});
+        Say(std::vector{Keeper::Refuse(commit.id, judged.lacks)});
       }
     }
   }
@@ -618,19 +630,68 @@ TEST_CASE("trade keeper: P never back, or its side sold at home: what is left is
     const auto now = Play(true, seed, false);
     const auto then = Play(false, seed, false);
     CAPTURE(seed);
-    // The one way it can go wrong, then and now: P's own side twice, Q's
-    // gone. Never Q's twice, never P's gone, never more than that.
-    for (const auto &result : {now, then}) {
-      const bool whole = result.swords == 1 && result.coats == 1;
-      const bool hole = result.swords == 2 && result.coats == 0;
-      REQUIRE((whole || hole));
-    }
+    // The one way it can go wrong: P applied it and wrote so, its answer was
+    // lost with it, and it never came back: it has the coat it was given, Q
+    // keeps its own. Neither is without what is its; never more than that.
+    const auto whole = [](const Result &result) { return result.swords == 1 && result.coats == 1; };
+    REQUIRE((whole(now) || (now.swords == 0 && now.coats == 2)));
+    // (Before the keeper: answered, then dead unwritten. P's side twice.)
+    REQUIRE((whole(then) || (then.swords == 2 && then.coats == 0) ||
+             (then.swords == 0 && then.coats == 2)));
     after += now.coats == 1 ? 0 : 1;
     before += then.coats == 1 ? 0 : 1;
   }
   CHECK(before > 20);
   CHECK(after <= before);
   MESSAGE("P not back: " << before << " of 20000 before the keeper, " << after << " with it");
+}
+
+TEST_CASE("trade keeper: Q's side given back, then spent: nothing is taken in part") {
+  for (const bool wrote : {false, true}) {
+    CAPTURE(wrote);
+    Model m(true);
+    m.Open();
+    m.QAgrees();
+    m.PAgrees();
+    m.WriteEnds(true);
+    while (!m.toHost.empty())
+      m.HostTakes(); // committed
+    if (wrote) {
+      while (!m.toP.empty())
+        m.PTakes();
+      m.WriteEnds(true); // applied, written, dead before its answer leaves
+    }
+    m.Dies();
+    m.HostNotices();
+    CHECK(m.qBag[kCoat] == 1); // at once, P back or not
+    CHECK_FALSE(m.q.Holding());
+    --m.qBag[kCoat]; // sold
+    m.Settle(true);
+    CHECK(m.qBag[kCoat] == 0);
+    CHECK(m.qBag[kSword] == 0);
+    CHECK(m.p->bag[kSword] == (wrote ? 0 : 1));
+    CHECK(m.p->bag[kCoat] == (wrote ? 1 : 0));
+    CHECK(m.table.Count() == 0);
+  }
+}
+
+TEST_CASE("trade keeper: P back with a save older than the trade: each keeps its own") {
+  Model m(true);
+  m.Open();
+  m.QAgrees();
+  m.PAgrees();
+  m.WriteEnds(true);
+  while (!m.toHost.empty())
+    m.HostTakes();
+  m.Dies();
+  m.HostNotices();
+  m.waits = false; // its record thrown away: the save from before the session
+  m.Settle(true);
+  CHECK(m.Of(kSword) == 1);
+  CHECK(m.Of(kCoat) == 1);
+  CHECK(m.p->bag[kSword] == 1);
+  CHECK(m.refused == 1);
+  CHECK_FALSE(m.q.Holding());
 }
 
 TEST_CASE("trade keeper: each moment P can die at, once both agree") {

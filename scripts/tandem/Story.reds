@@ -781,6 +781,10 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_tradesLeftSeq = seq;
       this.m_tradesLeft = TandemTrade.LeftOver();
       TandemNative.Log(ArraySize(this.m_tradesLeft) > 0 ? "trade: a guest has yet to answer a trade: kept with our save for its return" : "trade: every trade answered: none kept with our save");
+      let trade = TandemTradeTable.Of(this.GetGameInstance());
+      if ArraySize(this.m_tradesLeft) > 0 && IsDefined(trade) {
+        trade.KeptForReturn();
+      }
     }
   }
 

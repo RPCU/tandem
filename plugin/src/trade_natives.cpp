@@ -169,6 +169,33 @@ const proto::TradeItem *ItemOf(std::int32_t side, std::int32_t index) {
   return index >= 0 && static_cast<std::size_t>(index) < items.size() ? &items[index] : nullptr;
 }
 
+// TradeSettle, of a trade cut off (Keeper::JudgeHold). By value: it leaves
+// the list it waits in.
+std::int32_t HoldAgain(Table &table, const proto::TradeCommit commit, proto::PlayerId you,
+                       bool ready, bool covers) {
+  using Hold = trade::Keeper::Hold;
+  const bool hosts = Runtime::Get().ChosenRole() == Config::Role::Host;
+  const auto judged = table.keeper.JudgeHold(commit, you, ready, covers, hosts, Lines());
+  // (Another table holds our side: once it is done. The host asks again.)
+  if (judged == Hold::Wait || (table.seat.Holding() && table.seat.Held().id != commit.id))
+    return 0;
+  table.settling.DropFirst();
+  switch (judged) {
+  case Hold::Hold:
+    table.done.push_back(table.seat.Hold(commit));
+    return 6;
+  case Hold::Again:
+    TradeLink::Get().Send(trade::Keeper::Answer(commit.id));
+    return 2;
+  case Hold::Lacks:
+  case Hold::NotOurs:
+  case Hold::Wait:
+    break;
+  }
+  TradeLink::Get().Send(trade::Keeper::Refuse(commit.id, judged == Hold::Lacks));
+  return judged == Hold::Lacks ? 4 : 3;
+}
+
 std::int32_t KindOf(trade::Seat::Event::Kind kind) { return static_cast<std::int32_t>(kind) + 1; }
 } // namespace
 
@@ -259,8 +286,10 @@ struct TandemTrade : Red::IScriptable {
   // record says; `covers`: side 7 is all in its inventory. 0 waits on,
   // 1 ours (its events come next), 2 applied before (answered), 3 not ours,
   // 4 ours once, but our side of it is not whole any more, 5 applied, and
-  // answered once our V's record says so on the disk.
-  static std::int32_t TradeSettle(bool ready, bool covers) {
+  // answered once our V's record says so on the disk, 6 a trade cut off goes
+  // on: our side is held for it again (its event 11 comes next; `whole`: side
+  // 7 is in our inventory as it was, nothing of it changed since).
+  static std::int32_t TradeSettle(bool ready, bool covers, bool whole) {
     auto &table = TheTable();
     if (Runtime::Get().You() == proto::kNoPlayer)
       table.settling.Clear(); // (out of that session: said again in the next)
@@ -270,6 +299,12 @@ struct TandemTrade : Red::IScriptable {
     const auto &commit = waiting.commit;
     const auto you = FirstIsOurs(commit) ? commit.first.player : commit.second.player;
     const bool late = net::NowUs() - waiting.sinceUs >= kSettleWaitUs;
+    if (commit.hold && late && !ready) {
+      table.settling.DropFirst(); // (asked again)
+      return 0;
+    }
+    if (commit.hold)
+      return HoldAgain(table, commit, you, ready, covers && whole);
     const auto judged =
         table.keeper.Judge(commit, table.seat, you, ready, covers, ready ? Lines() : KnownLines());
     using Verdict = trade::Keeper::Verdict;
@@ -287,7 +322,7 @@ struct TandemTrade : Red::IScriptable {
       TradeLink::Get().Send(trade::Keeper::Answer(commit.id));
       return 2;
     }
-    TradeLink::Get().Send(trade::Keeper::Refuse(commit.id));
+    TradeLink::Get().Send(trade::Keeper::Refuse(commit.id, judged.lacks));
     return judged.lacks ? 4 : 3;
   }
   // The commit of the last event 8 has moved its items: our V's record says
@@ -379,6 +414,7 @@ struct TandemTrade : Red::IScriptable {
                                          .reason = static_cast<std::int32_t>(event.reason)});
         // (A give-back's side 5 is read before another can replace it.)
         commit = commit || event.kind == trade::Seat::Event::Kind::Commit ||
+                 event.kind == trade::Seat::Event::Kind::Held ||
                  event.kind == trade::Seat::Event::Kind::Returned;
       }
       return commit;
@@ -389,9 +425,11 @@ struct TandemTrade : Red::IScriptable {
     const auto hears = [&](const proto::Message &message) {
       const bool same = seat.Held().player == Runtime::Get().You();
       const auto heard = seat.On(message, net::NowUs());
+      const auto *said = std::get_if<proto::Trade>(&message);
+      const auto why = said ? said->reason : proto::TradeReason::None;
       for (const auto &event : heard.events)
         if (same && event.kind == trade::Seat::Event::Kind::Returned)
-          table.keeper.TakenBack(seat.Returned().id, Lines());
+          table.keeper.TakenBack(seat.Returned().id, Lines(), why);
       return report(heard);
     };
     while (!table.done.empty()) {
@@ -412,7 +450,7 @@ struct TandemTrade : Red::IScriptable {
       const auto message = std::move(table.inbound.front());
       table.inbound.pop_front();
       if (const auto *commit = std::get_if<proto::TradeCommit>(&message)) {
-        if (!seat.Holding() || seat.Held().id != commit->id) {
+        if (commit->hold || !seat.Holding() || seat.Held().id != commit->id) {
           // (Said again each second until it is answered.)
           table.settling.Add(*commit, net::NowUs());
           continue;
@@ -512,7 +550,7 @@ struct TandemTradeRules : Red::IScriptable {
   }
   // `reason`: proto::TradeReason (TandemTradeEvent's).
   static Red::CString WhyClosed(std::int32_t reason) {
-    if (reason < 0 || reason > static_cast<std::int32_t>(proto::TradeReason::Off))
+    if (reason < 0 || reason > static_cast<std::int32_t>(proto::TradeReason::Short))
       reason = 0;
     return Red::CString(trade::WhyClosed(static_cast<proto::TradeReason>(reason)));
   }

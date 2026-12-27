@@ -415,6 +415,16 @@ public func VmTestCovers(side: Int32) -> Bool {
 }
 
 @addMethod(TandemTradeTable)
+public func VmTestUnchanged(side: Int32) -> Bool {
+  return this.Unchanged(side);
+}
+
+@addMethod(TandemTradeTable)
+public func VmTestHoldAgain() -> Void {
+  this.HoldAgain("Rook");
+}
+
+@addMethod(TandemTradeTable)
 public func VmTestReceive(side: Int32) -> Int32 {
   return this.Receive(side);
 }
@@ -509,6 +519,25 @@ public class TandemVmTestTradeUnique {
     TandemVmEqualInt(items.GetItemQuantity(player, ItemID.FromTDBID(t"Items.VmJunk")), 3, "two of the five");
     TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "given now (0 short)"), "nothing short");
     TandemVmAssert(!table.VmTestCovers(7), "and no more once given");
+  }
+
+  // Cut off, our side given back to us, and its other party back: all of it is
+  // taken out again; a pistol upgraded or fitted since is not what we agreed to.
+  public static func TestASideHeldAgain() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let player = GetPlayer(GetGameInstance());
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 3.0, TDBID.None());
+    items.GiveItem(player, ItemID.FromTDBID(t"Items.VmJunk"), 5);
+    TandemVmTestTradeBag.Say(4, t"Items.VmPistol", 71u, 1, 3.0, TDBID.None());
+    TandemVmTestTradeBag.Say(4, t"Items.VmJunk", 0u, 2, 0.0, TDBID.None());
+    TandemVmTestTradeBag.Say(7, t"Items.VmPistol", 71u, 1, 2.0, TDBID.None());
+    TandemVmAssert(table.VmTestUnchanged(4), "as it was");
+    TandemVmAssert(!table.VmTestUnchanged(7), "upgraded since: not it");
+    table.VmTestHoldAgain();
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmPistol", 71u), 0, "the pistol held");
+    TandemVmEqualInt(items.GetItemQuantity(player, ItemID.FromTDBID(t"Items.VmJunk")), 3, "two of the five");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "that was cut off goes on: 2 stacks and 0 eddies of ours held for it again"), "said");
   }
 
   // The pistol sold since: our V does not hold its side, and a commit takes
