@@ -274,7 +274,9 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   queue's pipelines: a parallel job, several hits at once; research
   `combat.md` §13.227), a wrap of a player state machine's state
   (`StateFunctor`: the puppets' update jobs). None of these runs beside the
-  script tick (`re.md` §13.229), but two of them may run at once. Wraps
+  script tick (`re.md` §13.229) but Codeware's `Entity/Extract` and
+  `Entity/Assemble` (streaming's jobs: they do), and two of them may run at
+  once. Wraps
   that pushed into a system's array there corrupted the heap while a save
   loaded (2026-11-20); two NPCs'
   `AIWeapon.Fire` erasing from one array crashed a guest (2026-12-06): what

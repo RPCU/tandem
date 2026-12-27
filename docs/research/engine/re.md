@@ -439,6 +439,17 @@ it was an NPC.
   probe agrees: hundreds of calls of each per-entity hook over two sessions,
   every one between ticks, none beside one (anya's instance logs,
   2026-12-06). [2.5-static]
+- **But streaming's jobs run beside it**: Codeware's `Entity/Extract` and
+  `Entity/Assemble` come from the jobs that build an entity, outside the
+  frame's queue. In the kept logs `TandemBodies.OnExtract`'s lines stand
+  inside a script tick's, of another thread, hundreds of times (the probe
+  only counts the hooks of `scripts-threads.known`, so it said none). Such a
+  hook reads only what is written once, before it. It also meets the engine
+  building another entity: 239 of 268 puppets copied the donor's live
+  components (`Clone` reads every handle they hold) while the donor was
+  still being built, some 65 ms after its Extract; copies made in the
+  donor's own Extract are kept now (`Body.reds`, `Capture`). [2.51-verified]
+  that they overlap; that it cost a reference [unverified]
 
 ### 13.236 An engine crash in the targeting system's look-at tick, no tandem frame (2026-12-06, instance c on main 1b0f5184, its minidump read offline; the 2.50 exe read)
 
@@ -1000,6 +1011,18 @@ ToHash` with bit 0 of its parameter flags set (frame +0x60, a bitmask:
   pipelines' (564, 7 deep) `DamageSystem.m_previewTarget` alone, a wref
   written under the game's own `RWLock`. Not followed: natives, and what
   the events they queue run. [2.51-offline]
+- **And in the handlers of entities, components, persistent states and AI
+  tasks** (4314 entries of the 2.51 scripts, 9 calls deep, by name;
+  2026-12-27): what attach, detach and delete run writes a handle only into
+  objects the entity made itself, so bodies removed in numbers and a loaded
+  save meet none of this. No handler that several devices receive with one
+  action writes a handle into it. Three writes into the police system are
+  left, all the game's: `m_lastKnownVehicle` (`SetLastKnownPosition.Activate`,
+  each officer's, when our V has changed vehicle), `m_heatChangeReason` (a
+  String) and `m_preventionDataTable` (two civilian vehicles exploding at
+  once as the heat rises). A session runs them no more often per officer or
+  car. Not followed: natives, blackboards, one object's field read while its
+  owner writes it. [2.51-offline]
 - Read and found right, for that crash: every ref and wref write of the
   scripts compiled from 6afe17098 (three `c ? w : null` left, into empty
   slots), the handle kinds of our natives against their C++, and of 3285

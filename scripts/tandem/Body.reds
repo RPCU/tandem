@@ -16,6 +16,14 @@
 // set added to V's "Character Entity Animation Setup" extension (already
 // bound to V's root).
 
+//
+// What is kept of a donor is copies, made in its own Extract event, before the
+// engine builds it: a puppet's event came some 65 ms later, while other threads
+// still built the donor, and copied its live components (Clone reads every
+// handle of theirs: 239 of 268 bodies in our logs, 2026-12-27). A handle read as
+// another thread replaces it can cost its object a reference (research re.md
+// §13.640).
+
 public class TandemDonor {
   public let record: String;
   public let id: EntityID;
@@ -200,7 +208,8 @@ public class TandemBodies {
   // job thread safe: it edits the template being built (the tick is too late)
   // and each donor's Extract writes only its own TandemDonor, `ready` last;
   // Graft, MakeVisible, Ready and Tick read a donor only once it is ready,
-  // and Recapture makes new ones.
+  // written once, holding copies only; Recapture makes new ones. This runs
+  // beside the script tick (streaming's jobs are not the frame's).
   private cb func OnExtract(event: ref<EntityBuilderEvent>) {
     if !this.m_active {
       return;
@@ -308,6 +317,9 @@ public class TandemBodies {
   }
 
   private func Capture(donor: ref<TandemDonor>, components: array<ref<IComponent>>) -> Void {
+    if donor.ready {
+      return; // built again: a puppet's job may be reading what the first gave
+    }
     let root = TandemBodies.RootOf(components);
     if !IsDefined(root) {
       TandemNative.Log(s"body: donor \(donor.record) has no root animated component");
@@ -330,14 +342,14 @@ public class TandemBodies {
     donor.interaction = null;
     for component in components {
       if Equals(component.GetName(), n"Interaction") && IsDefined(component as InteractionComponent) {
-        donor.interaction = component;
+        donor.interaction = component.Clone() as IComponent;
       }
       if Equals(component.GetClassName(), n"senseVisibleObjectComponent") {
-        donor.visible = component;
+        donor.visible = component.Clone() as IComponent;
       } else if Equals(component.GetClassName(), n"senseComponent") {
-        donor.senses = component;
+        donor.senses = component.Clone() as IComponent;
       } else if Equals(component.GetName(), n"HitPhysicalQueryMesh") {
-        donor.hitMesh = component;
+        donor.hitMesh = component.Clone() as IComponent;
       }
     }
     ArrayClear(donor.stateFeatures);
