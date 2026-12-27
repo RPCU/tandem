@@ -174,6 +174,10 @@ public abstract class VmStubsPuppets {
     return 0.5;
   }
 
+  public static func TandemPresence_Health(player: Uint32) -> Float {
+    return 1.0;
+  }
+
   public static func TandemNative_AttachController(player: Uint32, entity: ref<Entity>) -> Bool {
     TandemVmSetInt("attached", TandemVmGetInt("attached") + 1);
     // ("idle gives way": the engine refuses ours only to one of a priority.)
@@ -458,6 +462,29 @@ public class TandemVmTestPuppets {
     TandemVmEqualInt(TandemVmGetInt("attached"), 2, "at first, and once for the idle one");
     TandemVmSetInt("idle gives way", 0);
     TandemVmSetStr("driver", "");
+  }
+
+  // The probe of pair-blast-partner: how far a body went and came back, whose it was.
+  public static func TestTouchProbeSaysHowFarItWent() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmScene.Player(9104ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    system.Puppet(5u, body);
+    TandemVmSetTime(10.0);
+    TandemTouchProbe.Command(system, "touch probe 2 puppet 0");
+    let probe = system.m_touchProbe;
+    TandemVmAssert(IsDefined(probe) && !probe.Tick(), "watching");
+    TandemVmPlace(body, body.GetEntityID(), new Vector4(3.0, 5.0, 0.0, 1.0), 0.0);
+    TandemVmSetStr("driver", "3");
+    TandemVmSetTime(11.0);
+    TandemVmAssert(!probe.Tick(), "still");
+    TandemVmPlace(body, body.GetEntityID(), new Vector4(1.0, 5.0, 0.0, 1.0), 0.0);
+    TandemVmSetStr("driver", "");
+    TandemVmSetTime(12.1);
+    TandemVmAssert(probe.Tick(), "over");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "body moved 3.00 m at most, 1.00 at the end"), TandemVmGetStr("log"));
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "ours in 2 of 3 looks"), "whose it was");
   }
 
   // The idle controller on it and ours still not taken: not forgotten.
