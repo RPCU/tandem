@@ -407,6 +407,17 @@ Blocker SaveBlocker(bool dirty, bool leftDown, bool down, bool pilot,
   return why;
 }
 
+bool LockLasts(std::string_view reason) {
+  constexpr std::string_view passing[] = {"Nothing",       "Script",
+                                          "LoadingScreen", "PlayerStateMachine",
+                                          "PlayerState",   "PlayerOnMovingPlatform"};
+  return std::ranges::find(passing, reason) == std::end(passing);
+}
+
+JoinHold JoinHoldOf(const JoinHoldInput &input) {
+  return input.blocked ? JoinHold::Without : JoinHold::Save; // one look, as it was
+}
+
 bool ExitOwes(bool guest, LeaveStep step, bool owed) {
   return guest || step == LeaveStep::Cleaning || step == LeaveStep::Waiting ||
          step == LeaveStep::Saving || step == LeaveStep::Dirty || owed;

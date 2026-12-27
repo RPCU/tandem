@@ -323,6 +323,39 @@ enum class Blocker : std::uint8_t {
 Blocker SaveBlocker(bool dirty, bool leftDown, bool down, bool pilot,
                     std::span<const std::string_view> locks);
 
+// ---- the join's save, and what it waits for (HostWorld.reds TandemJoinSave) ----
+// A join from in game saves our own world first; without that save the host's
+// world cannot apply for the whole session. So the join waits, a bounded time:
+// first for the gains of the last session on their way home (given, then
+// saved: a join before that gave them inside the new session, in no save),
+// then for the game's save locks, unless they are of a kind that lasts.
+enum class JoinHold : std::uint8_t {
+  Wait = 0,
+  Save = 1,    // the save can be asked now
+  Without = 2, // the join goes on with no save of our own world
+};
+struct JoinHoldInput {
+  float waited{};    // s since the join was asked
+  float sinceLoad{}; // s of the world's time since our V came into it
+  HomeStep home{};
+  bool pending{}; // a record waits for a V on disk
+  bool blocked{}; // the game's save locks are on
+  bool lasting{}; // one of them lasts (LockLasts)
+  bool session{}; // we are a guest: that session's own lock, on until it ends
+};
+// By its gameSaveLockReason's name: a moment's (a loading screen, V's own state
+// machine, a lift, a lock of ours or of a mod), or one that may last (combat, a
+// scene, no room for a save…).
+bool LockLasts(std::string_view reason);
+JoinHold JoinHoldOf(const JoinHoldInput &input);
+// 2 s of settling, 10 s at most until the loaded V is told another's, 7 rounds
+// of a second, the save: 24 s at most when nothing holds that save.
+inline constexpr float kJoinHomeBy = 30.f;
+inline constexpr float kJoinLockBy = 10.f;
+// What the game locks as a world has just loaded passes, whatever it is (a
+// save was taken 7 s after a load, instance c 2026-12-27; refused at 0.9 s).
+inline constexpr float kJustLoaded = 15.f;
+
 // ---- A guest's saves, tick by tick (Saves.reds asks them through
 // TandemSaveRules) ----
 

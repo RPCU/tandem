@@ -171,6 +171,10 @@ public native class TandemSaveRules extends IScriptable {
   // our V down, 3 another lock, 4 combat, 5 a scene; `locks`: the game's
   // save locks' gameSaveLockReason names.
   public static native func SaveBlockerOf(dirty: Bool, leftDown: Bool, down: Bool, pilot: Bool, locks: array<String>) -> Int32
+  // A join waiting for the save of our own world: 0 wait, 1 save now, 2 the
+  // join goes on without it; `home` TandemWorldOverlay.HomeStep, `locks` as
+  // above, `session`: a guest's session holds its own lock.
+  public static native func JoinHoldOf(waited: Float, sinceLoad: Float, home: Int32, pending: Bool, session: Bool, locks: array<String>) -> Int32
   // A guest's saves, tick by tick (Saves.reds): `step` as LeaveStep
   // answers, `mode` LeaveMode, `action` LeaveTick.
   public static native func ExitOwes(guest: Bool, step: Int32, owed: Bool) -> Bool

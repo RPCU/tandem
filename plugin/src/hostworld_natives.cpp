@@ -381,18 +381,16 @@ struct TandemWorldOverlay : Red::IScriptable {
       log::Info("home: {} -> {}", progress::NameOf(before), progress::NameOf(home.Step()));
     return static_cast<std::int32_t>(action);
   }
-  // A world was loaded: the host's world is gone with the old one.
-  static void HomeLoaded(float now) {
+  // The story side begins: in a world just loaded (the host's is gone with the
+  // old one), or again in this one (`loaded` false: vrecord::Begins).
+  static void HomeLoaded(float now, bool loaded) {
     auto &story = Story::Get();
     // The record in force as this load began (the host's world applied):
     // whose our bags of the world before are (OwnBagsAnew).
     story.VBagsRecord() = story.Home().Overlay() ? story.VRecordFile() : std::string();
     story.VLockersCarried().clear();
     story.Home().Loaded(now);
-    // The V in memory is the save's: no record is in hand, no join's save
-    // under way.
-    story.VHand() = {};
-    story.VJoinStamp() = 0;
+    vrecord::Begins(story.VHand(), story.VJoinStamp(), loaded);
     story.HostWorldUsed() = false;
     // A save loaded by the player as we waited for a lost line: no waiting in
     // place any more, its saves are the game's (the tries go on, 5 s apart).
@@ -690,7 +688,7 @@ struct TandemWorldOverlay : Red::IScriptable {
       if (loaded.record)
         story.VShelf().push_back({file, std::move(*loaded.record)});
     }
-    for (const auto &file : vrecord::Taken(story.VShelf(), story.VStamps())) {
+    for (const auto &file : vrecord::Taken(story.VShelf(), story.VStamps(), story.VHand())) {
       log::Info("home: {} is in this save already: done with", file);
       remove(dir / file);
       std::erase_if(story.VShelf(),

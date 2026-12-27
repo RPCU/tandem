@@ -120,9 +120,13 @@ public class TandemVRecord {
     if IsDefined(story) && !story.FirstInWorld() && TandemWorldOverlay.TripHome() {
       TandemNative.Log("home: this world is still a host's: our V's record goes on, home by our own save");
     } else {
-      // A world was loaded: the host's world went with the old one; a record
-      // not applied waits for its V (once this world plays).
-      TandemWorldOverlay.HomeLoaded(this.Now());
+      // A world was loaded (Story.reds Begin told it): the host's world went
+      // with the old one; a record not applied waits for its V (once this
+      // world plays). Or a session begins in a world loaded before: the gains
+      // given in no save yet stay in hand, and the join's save's stamp.
+      if IsDefined(story) && !story.JustLoaded() {
+        TandemWorldOverlay.HomeLoaded(this.Now(), false);
+      }
       if TandemWorldOverlay.RecordLoad() {
         TandemNative.Log("home: a co-op record of our V waits on disk: given once this world plays, if it is that V");
       }
@@ -231,6 +235,12 @@ public class TandemVRecord {
 
   public func JoinSaved(success: Bool) -> Void {
     this.m_joinSaved = success ? 1 : -1;
+    // Gains given before it, in no save until this one (a session that had no
+    // host's world, left since): the join's save holds them.
+    if success && TandemWorldOverlay.RecordOwing() {
+      TandemWorldOverlay.RecordApplied();
+      TandemNative.Log("home: the join's save holds our V's co-op gains: the record is applied");
+    }
   }
 
   // script logic: engine glue (save locks, the record's writes) and the

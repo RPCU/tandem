@@ -95,12 +95,13 @@ public static func TandemWorldOverlay_Overlay() -> Bool {
     return TandemVmGetInt("homeAction");
   }
 
+  // (2, in the host's world, unless a test says otherwise: "homeStep" + 1.)
   public static func TandemWorldOverlay_HomeStep() -> Int32 {
-    return 2;
+    return TandemVmGetInt("homeStep") > 0 ? TandemVmGetInt("homeStep") - 1 : 2;
   }
 
   public static func TandemWorldOverlay_RecordPending() -> Bool {
-    return false;
+    return TandemVmGetInt("recordPending") != 0;
   }
 
   // A record given, in no save yet ("owing"); applied at a save's word.
@@ -532,6 +533,20 @@ public class TandemVmTestHostWorld {
     TandemVmEqualInt(TandemVmGetInt("applied"), 1, "a save written: applied");
     world.Record().VmTestSaved(true);
     world.Tick(13.0, false, false, true);
+    TandemVmEqualInt(TandemVmGetInt("applied"), 1, "once");
+  }
+
+  // Gains given with no save since, and the join's save just written: it
+  // holds them, whoever listened to its word (the story side was off).
+  public static func TestTheJoinsSaveHoldsTheGains() -> Void {
+    TandemVmSetInt("owing", 1);
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Record().JoinSaved(false);
+    TandemVmEqualInt(TandemVmGetInt("applied"), 0, "refused: the record waits on disk");
+    world.Record().JoinSaved(true);
+    TandemVmEqualInt(TandemVmGetInt("applied"), 1, "written: applied");
+    world.Record().JoinSaved(true);
     TandemVmEqualInt(TandemVmGetInt("applied"), 1, "once");
   }
 

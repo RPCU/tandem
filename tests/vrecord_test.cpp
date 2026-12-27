@@ -1798,16 +1798,29 @@ struct Model {
     if (join)
       Join(false);
   }
+  // The story side begins again in the world it is in (a session left, another
+  // begun, no load between): the records read again from disk.
+  std::uint64_t joinStamp{};
+  void Again() {
+    Begins(hand, joinStamp, false);
+    for (const auto &file : Taken(shelf, stamps, hand))
+      std::erase_if(shelf, [&](const Shelved &shelved) { return shelved.file == file; });
+  }
   void Join(bool save) {
     if (save) {
       // From in game: the join's save first, stamped (one in six fails:
       // no host's world, no record this session).
       const auto stamp = ++clock;
-      if (Chance(6))
+      if (Chance(6)) {
+        Again();
         return;
-      stamps.owed = stamp;
+      }
+      stamps.owed = joinStamp = stamp;
       Save();
-      BeginRecord(stamp);
+      Again();
+      CHECK(joinStamp == stamp); // one stamp: the save's and its record's
+      BeginRecord(joinStamp);
+      joinStamp = 0;
     } else {
       BeginRecord(++clock);
     }
@@ -1884,6 +1897,103 @@ TEST_CASE("v journeys: joins, crashes and failed saves lose nothing and give not
   // The rounds the script makes are enough with some to spare.
   CHECK(mostRounds >= 3);
   CHECK(mostRounds <= 6);
+}
+
+// A join 0.9 s after the load (instance c, 2026-12-27): its save refused, the
+// last session's gains given inside it, in no save.
+namespace {
+struct GivenInASession {
+  std::vector<Shelved> disk; // the records' files
+  Stamps save;               // the newest save on disk's
+  Snapshot saved = Base();   // and its V
+  Hand hand;
+  Stamps running;
+  std::uint64_t joinStamp{};
+
+  GivenInASession() {
+    Record record{.session = 1000, .baseline = Base(), .now = Base()};
+    record.now.money += 777;
+    disk = {{"vrecord-1000.txt", record}};
+    save = {.owed = 1000, .took = 0};
+    // Given: the running game's V has them, its stamps say so (RecordGiven).
+    hand = {.record = record, .file = "vrecord-1000.txt", .owing = true};
+    running = {.owed = 0, .took = 1000};
+  }
+  // As hostworld_natives.cpp: HomeLoaded, then RecordLoad with those stamps.
+  void StoryBegins(bool loaded) {
+    if (loaded)
+      running = save;
+    Begins(hand, joinStamp, loaded);
+    for (const auto &file : Taken(disk, running, hand))
+      std::erase_if(disk, [&](const Shelved &shelved) { return shelved.file == file; });
+  }
+  // What a start after a crash gives: the money the V has then.
+  std::int64_t MoneyAtTheNextLoad() {
+    StoryBegins(true);
+    const auto pick = Pick(disk, saved, save);
+    return pick ? disk[*pick].record.now.money : saved.money;
+  }
+};
+} // namespace
+
+TEST_CASE("home: gains given in a session outlive it, no save holding them") {
+  const auto with = Base().money + 777;
+  // That session crashed: the record is there, given again.
+  GivenInASession crash;
+  CHECK(crash.MoneyAtTheNextLoad() == with);
+  // Ended, and another join begun with no load between, its save refused too;
+  // then the crash. (The record went by the running game's stamps: no save
+  // held the gains, and nothing on disk did any more.)
+  GivenInASession again;
+  again.StoryBegins(false);
+  REQUIRE(again.disk.size() == 1);
+  CHECK(again.hand.owing);
+  again.StoryBegins(false); // and a third
+  CHECK(again.MoneyAtTheNextLoad() == with);
+  // Given then, saved, and loaded once more: not twice.
+  again.save = {.owed = 0, .took = 1000};
+  again.saved.money = with;
+  CHECK(again.MoneyAtTheNextLoad() == with);
+  CHECK(again.disk.empty());
+}
+
+TEST_CASE("home: gains given in a session, held by the next join's save, are not given twice") {
+  GivenInASession second;
+  const auto with = Base().money + 777;
+  // The second join's save is written: the V with the gains, the record taken,
+  // the new session owed.
+  second.joinStamp = 2000;
+  second.running.owed = 2000;
+  second.save = second.running;
+  second.saved.money = with;
+  second.StoryBegins(false);
+  // The save's own stamp is the new session's record's.
+  CHECK(second.joinStamp == 2000);
+  // Its word came (RecordApplied): the hand is empty, the session's record new.
+  second.hand = {};
+  Snapshot baseline = Base();
+  baseline.money = with;
+  CHECK_FALSE(Begin(second.hand, second.joinStamp, baseline, {"vrecord-1000.txt"}));
+  CHECK(second.hand.record.session == second.save.owed);
+  // The game ended before the first record's file was marked: the save took it.
+  CHECK(second.MoneyAtTheNextLoad() == with);
+  CHECK(second.disk.empty());
+}
+
+TEST_CASE("home: a join's stamp and a record in hand end with their world") {
+  GivenInASession other;
+  other.joinStamp = 2000;
+  other.StoryBegins(true); // another save loaded
+  CHECK(other.joinStamp == 0);
+  CHECK(other.hand.file.empty());
+  // Its next session's record takes a stamp of its own.
+  Begin(other.hand, 3000, Base(), {"vrecord-1000.txt"});
+  CHECK(other.hand.record.session == 3000);
+  // Nothing given: a session begun again keeps no record in hand either.
+  GivenInASession plain;
+  plain.hand.owing = false;
+  plain.StoryBegins(false);
+  CHECK(plain.hand.file.empty());
 }
 
 TEST_CASE("home: a read of the records mid-giving keeps the record in hand") {

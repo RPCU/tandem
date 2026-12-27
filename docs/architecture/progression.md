@@ -680,10 +680,16 @@ and `VRecord.reds`:
    `TandemSystem`'s tick, solo too; until 2026-12-21 it was the story
    side's (`TandemHostWorld.SaveThenJoin`), which runs only in a
    session: from a solo world no save, after a leave a join that waited
-   for ever, `hostworld-saved-home`; under a save
-   lock, as the game's quick save key, none is asked, and one unanswered
-   in 30 s counts as failed: the join goes on, our own world that
-   session, `host world`), unless its world
+   for ever, `hostworld-saved-home`). None is asked under a save lock,
+   as the game's quick save key: the join waits (`progress::JoinHoldOf`),
+   first for the last session's gains to be given and saved (30 s at
+   most), then for the lock: any lock until 15 s after a load, else 10 s
+   for one that passes, none for one that lasts (combat, a scene, no room).
+   Asked again meanwhile, the last join is made; a leave, or hosting,
+   drops it. Until 2026-12-27 one look decided: joined 0.9 s after the
+   load, the whole session had no host's world. Not saved in the end, or
+   unanswered in 30 s: the join goes on, our own world that
+   session (`host world`), unless its world
    was loaded for this join (the co-op menu's join, `HoldEarly`: the save
    it loaded is that world) **and the game has a checkpoint of its
    playthrough** (`HasLastCheckpoint`, the death menu's own test before
@@ -762,6 +768,15 @@ record failed`, with its count. The V now's unique items' own state is
    and the last record (at most 5 s old). The next load of that V runs
    step 4. A record that is not the loaded V's waits (`v record
 held` at each load, its notice once a game run) until that V is loaded.
+
+Gains given with no save since (`owing`: a session that had no host's
+world, a save that failed) have one copy on disk, their record. A session
+begun again in the same world, no load between, keeps that record in hand
+and its file (`vrecord::Begins`, `vrecord::Taken`): until 2026-12-27 it went
+by the running game's stamps, and a crash before any save lost the gains.
+The join's save, once written, applies it (`TandemVRecord.JoinSaved`), and
+its stamp is the new session's record's (cleared in between until
+2026-12-27: the record was then known by its V alone).
 
 #### The records waiting
 

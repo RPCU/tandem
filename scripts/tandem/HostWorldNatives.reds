@@ -80,7 +80,8 @@ public native class TandemWorldOverlay extends IScriptable {
   // 4 give the record's gains, 5 save now, 6 saved (applied), 7 the loaded
   // V is not the record's, 8 given but not saved.
   public static native func HomeTick(now: Float, session: Bool, loadedForJoin: Bool, playing: Bool, blocked: Bool, saved: Int32, given: Bool) -> Int32
-  public static native func HomeLoaded(now: Float) -> Void
+  // (`loaded`: a world just loaded; else a session begun again in this one.)
+  public static native func HomeLoaded(now: Float, loaded: Bool) -> Void
   public static native func Overlay() -> Bool
   public static native func HomeStep() -> Int32
   // The leave is the trip home: the host's world applied this session.
