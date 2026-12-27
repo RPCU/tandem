@@ -16,11 +16,11 @@ expect 'in the session as player' 30
 take_car
 mark
 expect_peer 'street: 1 cars of .* round player' 100
-expect 'street: our car hit vehicle [0-9]+: it gives way here \([0-9.]+ m/s\)' 60
+expect 'vehicles: our car hit vehicle [0-9]+: it gives way here \([0-9.]+ m/s\)' 60
 shot wheels-ram-street-hit
 pause 5 # settle: led back (at most 4 s once free for 0.6 s), a pass or two more
-note "$(since | grep -oE 'street: our car hit vehicle .*' | head -4 | tr '\n' ';')"
-happened "$(since | grep -c 'street: our car hit vehicle')" "hits of the host's street car and ours"
+note "$(since | grep -oE 'vehicles: our car hit vehicle .*' | head -4 | tr '\n' ';')"
+happened "$(since | grep -c 'vehicles: our car hit vehicle')" "hits of the host's street car and ours"
 cmd god off
 reject 'vehicle [0-9]+ blows up'
 lost=$(since | grep -oE 'vehicle [0-9]+ lost its [A-Za-z0-9_]+ here only' | sort | uniq -c | tr '\n' ';' || true)
