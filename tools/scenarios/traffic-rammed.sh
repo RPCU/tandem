@@ -5,7 +5,7 @@
 # far from it, so our game feels nothing itself.
 # To look at: traffic-rammed: a car knocked off its line, then on its way.
 ensure host
-at "${TRAFFIC_AT:-drake-ave}"
+at "${TRAFFIC_AT:--915 1850 36.2 180}"
 pause 5 # settle: the street's traffic comes round our V before the guest joins
 mark
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --ram-traffic 6 --ram-driven
@@ -16,9 +16,25 @@ shot traffic-rammed
 expect "street: vehicle [0-9]+ of ours pushed by a partner's car, out of its lane" 40
 expect 'street: vehicle [0-9]+ back into the traffic after the push' 30
 car=$(since | grep -oE 'vehicle [0-9]+ back into the traffic' | head -1 | awk '{ print $2 }')
-pause 6 # measure: it drives on
-cmd street list
-expect "street list: $car " 5
-note "$(since | grep -oE "street list: $car .*" | tail -1 | cut -c1-220)"
+# It drives on: 5 m or more within 6 s (by its places: its velocity may read 0
+# in the traffic's hands), or out of every V's reach by then (it was, 4 s
+# later, 2026-12-27). Standing all that time fails.
+goes='' first='' gone=0
+for _ in 1 2 3 4 5 6; do
+  cmd street list
+  synced
+  place=$(since | grep -oE "street list: $car ours .*" | tail -1 | sed -nE 's/.* at (-?[0-9.]+) (-?[0-9.]+) .*/\1 \2/p')
+  first=${first:-$place}
+  if [ -n "$place" ]; then gone=$(awk -v a="$first" -v b="$place" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.1f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'); fi
+  if awk -v m="$gone" 'BEGIN { exit !(m >= 5) }'; then goes="$gone m on"; fi
+  if [ "$(since | grep -cE "vehicle $car .*no longer shared: out of every V's reach" || true)" != 0 ]; then goes="out of every V's reach"; fi
+  if [ -n "$goes" ]; then break; fi
+  pause 1 # measure: its way in a second
+done
+[ -n "$goes" ] || fail "vehicle $car stands 6 s after it was let back into the traffic ($gone m on)"
+note "vehicle $car drives on: $goes"
+jumps=$(since | grep -oE 'vehicle [0-9]+ was put [0-9.]+ m on by our traffic' | awk '{ n[$2]++ } END { for (i in n) if (n[i] > m) m = n[i]; print m + 0 }')
+note "told gliding: at most $jumps time(s) for one car"
+expect_value "$jumps" '<=' 3
 happened "$(since | grep -c "of ours pushed by a partner's car")" 'street cars of ours pushed'
 reject 'watchdog: game thread silent'

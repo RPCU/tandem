@@ -2,10 +2,15 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # traffic.md, "A ram" (TandemVehicleMoves.Ramming, RamTold). The mock host's
 # car never moves for the push, so it comes back.
+# On the raised road by the test field, straight east for 300 m: the car
+# stands across it 25 m east of our V (it stood behind a heap of rubbish,
+# 2026-12-27: our car never reached it).
 # To look at: wheels-ram-street-hit: the street car knocked aside, ours
 # slowed as by a car, not stopped dead.
 ensure join
-host_world - --mode idle --body female --traffic 1
+cmd god on
+at jumps-street
+host_world - --mode idle --body female --traffic 1 --parked-east 25
 expect 'in the session as player' 30
 expect 'street: vehicle [0-9]+ .* \(flags 1\) spawning at' 30
 at_car=$(since | grep -oE 'street: vehicle [0-9]+ .* \(flags 1\) spawning at \([-0-9., ]+\)' | tail -1 | grep -oE '\([-0-9., ]+\)$' | tr -d '(),')
@@ -26,5 +31,6 @@ wait "$driver" || true
 pause 5 # settle: led back (at most 4 s once free for 0.6 s)
 note "$(since | grep -oE 'street: our car hit vehicle .*' | head -3 | tr '\n' ';')"
 happened "$(since | grep -c 'street: our car hit vehicle')" "hits of ours on the host's street car"
+cmd god off
 reject 'vehicle [0-9]+ blows up'
 reject 'watchdog: game thread silent'

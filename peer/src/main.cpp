@@ -663,6 +663,7 @@ struct Options {
   int wreckAtSeconds{-1};
   int dentTrafficSeconds{-1};
   int ramTrafficSeconds{0};
+  float parkedEast{0.f};
   bool ramDriven{false};
   // Guest: quickhack the nearest shared vehicle this long in, once (-1: never).
   int hackTrafficAtSeconds{-1};
@@ -1331,6 +1332,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     is with us (default 0), round where it is then\n"
          "  --traffic-vehicle REC  the cars' record (Vehicle.v_standard2_archer_hella)\n"
          "  --wreck-at N       host --traffic: the first car burns N seconds in, then blows up\n"
+         "  --parked-east M    host --traffic: the parked car alone, M metres east (+X) of\n"
+         "                     the guest, across its way\n"
          "  --dent-traffic N   host --traffic: the parked car is dented N seconds in, its\n"
          "                     front bumper off (VehicleDamage of a street car: every proxy)\n"
          "  --ram-traffic N    join: ram a shared vehicle every N seconds (TrafficHit)\n"
@@ -2718,6 +2721,8 @@ Options Parse(int argc, char **argv) {
       options.trafficVehicle = std::string(value);
     } else if (flag == "--wreck-at") {
       options.wreckAtSeconds = Number<int>(value);
+    } else if (flag == "--parked-east") {
+      options.parkedEast = Number<float>(value);
     } else if (flag == "--dent-traffic") {
       options.dentTrafficSeconds = Number<int>(value);
     } else if (flag == "--ram-traffic") {
@@ -10259,13 +10264,17 @@ int main(int argc, char **argv) {
       };
       if (!streetCentre) {
         streetCentre = firstRemote->position;
-        for (int n = 0; n <= options.trafficCars; ++n) {
+        const bool alone = options.parkedEast > 0.f;
+        for (int n = alone ? options.trafficCars : 0; n <= options.trafficCars; ++n) {
           const bool parked = n == options.trafficCars;
           StreetCar car{
               .id = proto::MakeTrafficId(endpoint->You(), static_cast<std::uint32_t>(n + 1)),
-              .angle =
-                  6.2832f * static_cast<float>(n) / static_cast<float>(options.trafficCars + 1),
-              .radius = parked ? 8.f : 14.f + 4.f * static_cast<float>(n % 3),
+              .angle = alone ? 0.f
+                             : 6.2832f * static_cast<float>(n) /
+                                   static_cast<float>(options.trafficCars + 1),
+              .radius = alone    ? options.parkedEast
+                        : parked ? 8.f
+                                 : 14.f + 4.f * static_cast<float>(n % 3),
               .speed = parked ? 0.f : 7.f,
               .flags = parked ? proto::kTrafficParked : proto::kTrafficLights};
           const auto at = place(car);
