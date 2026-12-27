@@ -1,5 +1,6 @@
 # Through the eyes of a partner who changes clothes, then walks to and fro: nothing of its own head in the picture (the face from inside, eyelids, lips, hair), a man's V, then a woman's
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-24 (instance a) and 2026-12-26 (instance c)
 # Standing, the camera is ahead of the puppet's face; walking, the puppet's
 # head comes into the picture (optics2, 2026-12-24: the head's own mesh, whose
 # name says nothing, was never hidden). To look at (optics-walk-BODY-*): the

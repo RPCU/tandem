@@ -217,6 +217,7 @@ pause menu, the map or Steam's overlay.
 | `street`                             | walk, jog, sprint, crouch, back                             | open ground (survey)              |
 | `movement`                           | jumps, double jump, dodges, a slide                         |                                   |
 | `drive`                              | call the car, get in, AutoDrive or the pad, stop, get out   | a road nearby                     |
+| `optics-past`, `step-ahead`          | to and fro past a hostile NPC, the view on it; 3 m ahead    | an open spot                      |
 | `fight`                              | gun, quickhack, fists on a hostile NPC (a proxy as a guest) |                                   |
 | `arms`                               | the arms drawn: light swings, charged ones, until it falls  | `test arms RECORD` first          |
 | `stealth`, `grab`                    | crouch up to an NPC, non-lethal takedown; grab then kill    |                                   |

@@ -916,9 +916,12 @@ void CameraTrack::Clear() {
 }
 
 bool CameraTrack::At(std::uint64_t nowUs, CameraView &out) const {
-  if (m_samples.empty() || nowUs > m_samples.back().timeUs + DelayUs() + kStaleUs)
+  return AtMoment(nowUs > DelayUs() ? nowUs - DelayUs() : 0, out);
+}
+
+bool CameraTrack::AtMoment(std::uint64_t renderUs, CameraView &out) const {
+  if (m_samples.empty() || renderUs > m_samples.back().timeUs + kStaleUs)
     return false;
-  const auto renderUs = nowUs > DelayUs() ? nowUs - DelayUs() : 0;
   if (renderUs <= m_samples.front().timeUs) {
     out = m_samples.front().view;
     return true;

@@ -420,6 +420,10 @@ public:
   // The view to show at host clock `nowUs`. False: none, or the stream
   // stopped.
   bool At(std::uint64_t nowUs, CameraView &out) const;
+  // The view of host clock `momentUs`, whatever the stream's own delay: eyes
+  // drawn at the moment the body they look from is drawn at (its transit and
+  // jitter are in that body's delay, not in DelayUs). False as At.
+  bool AtMoment(std::uint64_t momentUs, CameraView &out) const;
   // How far in the past it is drawn: a frame and a half of the stream.
   std::uint64_t DelayUs() const;
   std::uint32_t Play() const { return m_play; }

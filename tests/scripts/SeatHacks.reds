@@ -129,10 +129,43 @@ public abstract class VmStubsSeatHacks {
     return session && seated && !driving && (driver != 0u || owner != 0u);
   }
 
-  // (No view heard: the last picture stays.)
+  // (No view heard: the last picture stays. "viewAge": seconds since the last.)
   public static func TandemOpticsRules_View(player: Uint32) -> TandemOpticsView {
     let none: TandemOpticsView;
+    none.age = Cast<Float>(TandemVmGetInt("viewAge"));
     return none;
+  }
+
+  // Core's (core/src/optics.cpp KeepLooking, MayLook): 0 yes, else Why.
+  public static func TandemOpticsRules_KeepLooking(session: Bool, linked: Bool, elsewhere: Bool, theyLook: Bool, distance: Float, down: Bool, mounted: Bool, scene: Bool, remote: Bool, silent: Float) -> Int32 {
+    if !session {
+      return 1;
+    }
+    if !linked {
+      return 2;
+    }
+    if elsewhere {
+      return 3;
+    }
+    if down || mounted || scene || remote {
+      return 5;
+    }
+    if theyLook {
+      return 6;
+    }
+    if distance < 0.0 || distance > 220.0 {
+      return 4;
+    }
+    return silent >= 3.0 ? 7 : 0;
+  }
+
+  public static func TandemOpticsRules_KeyOf(why: Int32) -> String {
+    let keys = ["Optics-Looking", "Optics-Gone", "Optics-NotLinked", "Optics-Elsewhere", "Optics-Far", "Optics-Busy", "Optics-Chained", "Optics-Silent"];
+    return keys[why];
+  }
+
+  public static func TandemOpticsRules_TargetOf(player: Uint32) -> Uint32 {
+    return 0u;
   }
 
   public static func TandemWheels_SeatTargetOf(found: Bool, panel: Bool, there: Bool, metres: Float, lost: Float) -> Int32 {
@@ -161,6 +194,23 @@ public func TandemVmOf(system: ref<TandemSystem>) -> Void {
 @addMethod(HUDManager)
 public final func TandemVmLookOnly(lookAt: EntityID) -> Void {
   this.m_lookAtTarget = lookAt;
+}
+
+// The leave key pressed and let go; whether it asks to leave.
+@addMethod(TandemOptics)
+public func TandemVmPress() -> Bool {
+  let consumer: ListenerActionConsumer;
+  this.m_leaveAsked = false;
+  this.OnAction(TandemVmAction(n"Choice1", gameinputActionType.BUTTON_PRESSED, 1.0), consumer);
+  this.OnAction(TandemVmAction(n"Choice1", gameinputActionType.BUTTON_RELEASED, 0.0), consumer);
+  let asked = this.m_leaveAsked;
+  this.m_leaveAsked = false;
+  return asked;
+}
+
+@addMethod(TandemOptics)
+public func TandemVmRules(player: Uint32) -> Int32 {
+  return this.RulesSay(player, false);
 }
 
 @addMethod(TandemOptics)
@@ -468,6 +518,99 @@ public class TandemVmTestSeatHacks {
     TandemVmAssert(ray.Say(hud) == partner, "player 1 through player 3's eyes");
     ray = TandemVmTestSeatHacks.Ray(7006ul, 7004ul);
     TandemVmAssert(ray.Say(hud) == near, "past player 3's body");
+  }
+
+  // The partner gets into its car, drives, gets out: its car is no target of
+  // ours and in no way of the look, the scanner's own word for it included; the
+  // panel's target stays; out of it, its car is one again.
+  public static func TestOpticsPassTheirCar() -> Void {
+    let hud = TandemVmTestSeatHacks.BehindBody();
+    let optics = (TandemVmTestSeatHacks.System() as VmRideSystem).vmOptics;
+    let partner = TandemVmTestSeatHacks.Id(7002ul);
+    let near = TandemVmTestSeatHacks.Id(7004ul);
+    let car = TandemVmTestSeatHacks.Id(7010ul);
+    let none = TandemVmTestSeatHacks.Id(0ul);
+    VmScene.Car(7010ul, t"Vehicle.Test", new Vector4(300.0, 0.0, 0.0, 1.0));
+    hud.Know(car);
+    let body = GameInstance.FindEntityByID(GetGameInstance(), car) as VehicleObject;
+    let mounting = GameInstance.GetMountingFacility(GetGameInstance()) as VmHackMounting;
+    let ray = TandemVmTestSeatHacks.Ray(7010ul, 7004ul);
+    optics.TandemVmFrame(true, 5.0);
+    TandemVmAssert(ray.Say(hud) == car, "on foot beside its car: the car is seen");
+    TandemVmAssert(TandemOptics.TheirRide(GetGameInstance()) == none, "no ride");
+    mounting.Sit(partner, car, n"seat_front_left");
+    optics.TandemVmFrame(true, 5.1);
+    TandemVmAssert(ray.Say(hud) == near, "at its wheel: the enemy beyond the glass");
+    TandemVmAssert(!body.CanRevealRemoteActionsWheel(), "no panel on the car they sit in");
+    hud.vmOpen = true;
+    hud.TandemVmLook(car, near);
+    TandemVmAssert(hud.TandemTarget() == near, "the scanner's own word for the car passed over");
+    hud.TandemVmLook(car, car);
+    TandemVmAssert(hud.TandemTarget() == near, "the panel's target kept over it");
+    ArrayClear(mounting.mounts);
+    optics.TandemVmFrame(true, 5.2);
+    TandemVmAssert(ray.Say(hud) == car, "out of it: a car as any");
+    mounting.Sit(partner, car, n"seat_front_left");
+    optics.TandemVmFrame(true, 5.3);
+    optics.Leave("");
+    TandemVmAssert(ArraySize(ray.leftOut) == 0, "the look over at its wheel: nothing left out");
+    TandemVmAssert(TandemOptics.TheirRide(GetGameInstance()) == none, "nor kept");
+  }
+
+  // The leave key is F, which runs the hack chosen in the panel and opens it
+  // from the scanner: neither leaves. With both down, it does.
+  public static func TestTheHackKeyIsNoLeave() -> Void {
+    let hud = TandemVmTestSeatHacks.BehindBody();
+    let optics = (TandemVmTestSeatHacks.System() as VmRideSystem).vmOptics;
+    let psm = GetPlayer(GetGameInstance()).GetPlayerStateMachineBlackboard();
+    hud.vmOpen = true;
+    optics.TandemVmFrame(true, 5.0);
+    TandemVmAssert(!optics.TandemVmPress(), "the panel open: the hack runs, the look goes on");
+    hud.vmOpen = false;
+    psm.SetInt(GetAllBlackboardDefs().PlayerStateMachine.Vision, 1);
+    optics.TandemVmFrame(true, 5.1);
+    TandemVmAssert(!optics.TandemVmPress(), "the scanner up: the panel opens");
+    psm.SetInt(GetAllBlackboardDefs().PlayerStateMachine.Vision, 0);
+    optics.TandemVmFrame(true, 5.2);
+    TandemVmAssert(optics.TandemVmPress(), "neither: our own eyes");
+  }
+
+  // The rules on a partner that moves: at the wheel and down the look goes on;
+  // past 220 m, silent for 3 s, gone from the session, it ends; its body made
+  // anew does not end it.
+  public static func TestOpticsGoOnAsTheyMove() -> Void {
+    TandemVmTestSeatHacks.BehindBody();
+    let system = TandemVmTestSeatHacks.System() as VmRideSystem;
+    let optics = system.vmOptics;
+    let mounting = GameInstance.GetMountingFacility(GetGameInstance()) as VmHackMounting;
+    system.m_inGame = true;
+    TandemVmSetInt("viewAge", 0);
+    TandemVmSetInt("link:1", 3);
+    VmSession.Join(1u, "Judy");
+    VmSession.At(1u, new Vector4(100.0, 0.0, 0.0, 1.0));
+    TandemVmEqualInt(optics.TandemVmRules(1u), 0, "walking 100 m off");
+    VmScene.Car(7010ul, t"Vehicle.Test", new Vector4(100.0, 0.0, 0.0, 1.0));
+    mounting.Sit(TandemVmTestSeatHacks.Id(7002ul), TandemVmTestSeatHacks.Id(7010ul), n"seat_front_left");
+    TandemVmEqualInt(optics.TandemVmRules(1u), 0, "in a car");
+    VmSession.At(1u, new Vector4(219.0, 0.0, 0.0, 1.0));
+    TandemVmEqualInt(optics.TandemVmRules(1u), 0, "driving off, 219 m");
+    VmSession.At(1u, new Vector4(221.0, 0.0, 0.0, 1.0));
+    TandemVmEqualInt(optics.TandemVmRules(1u), 4, "too far: said so");
+    VmSession.At(1u, new Vector4(50.0, 0.0, 0.0, 1.0));
+    TandemVmSetInt("life:1", 1);
+    TandemVmEqualInt(optics.TandemVmRules(1u), 0, "down: we see what it sees");
+    TandemVmSetInt("life:1", 0);
+    TandemVmSetInt("viewAge", 2);
+    TandemVmEqualInt(optics.TandemVmRules(1u), 0, "a loading screen, 2 s");
+    TandemVmSetInt("viewAge", 3);
+    TandemVmEqualInt(optics.TandemVmRules(1u), 7, "3 s without a view");
+    TandemVmSetInt("viewAge", 0);
+    let i = ArrayFindFirst(system.vmPlayers, 1u);
+    system.vmPuppets[i] = null;
+    TandemVmEqualInt(optics.TandemVmRules(1u), 0, "its body made anew: it goes on");
+    system.TandemVmNoPuppets();
+    TandemVmEqualInt(optics.TandemVmRules(1u), 1, "gone from the session");
+    TandemVmSetInt("link:1", 0);
   }
 
   // The partner's puppet made anew, then gone, while we look: the new body

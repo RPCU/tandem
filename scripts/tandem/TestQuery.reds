@@ -361,6 +361,8 @@ public class TandemTestQuery {
       let optics = system.Optics();
       if IsDefined(optics) && Equals(arg, "head") {
         value = optics.QueryHead();
+      } else if IsDefined(optics) && Equals(arg, "eyes") {
+        value = optics.QueryEyes();
       }
     } else if Equals(what, "scan") {
       value = TandemSeatHacks.Query(system);

@@ -86,6 +86,13 @@ WatchersOf(const std::map<proto::PlayerId, proto::Activity> &activities, proto::
 // never from a private scene nor from another world.
 bool Shares(std::int32_t watchers, bool privateScene, bool elsewhere);
 
+// Our eyes jumped from one frame's view to the next, `seconds` later (a
+// teleport, a car's camera from the seat to behind the car): the watcher's
+// picture jumps too. Not a scene's rule (scene::IsCut: a camera on a dolly):
+// eyes ride in cars and turn as fast as a mouse, and a view told as a cut is
+// not blended, so the picture stood still between two views.
+bool EyesJump(const proto::Vec3 &from, const proto::Vec3 &to, float seconds);
+
 // The watcher's gaze off the partner's (degrees; left and up positive).
 struct Turn {
   float yaw{}, pitch{};

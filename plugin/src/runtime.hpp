@@ -969,6 +969,10 @@ public:
   void PushRemote(const proto::PlayerState &state, bool recovered = false);
   void ForgetRemote(proto::PlayerId player);
   sync::View ViewOf(proto::PlayerId player);
+  // The host-clock moment this frame draws that player at: its car's while it
+  // sits in one drawn here (behind by its own states' pace), else its body's.
+  // 0: neither. What else is drawn of it (its eyes: optics.hpp) goes with it.
+  std::uint64_t DrawnMomentUs(proto::PlayerId player);
   std::optional<sync::TrackStats> StatsOf(proto::PlayerId player);
 
   // The session clock (tandem/host_clock.hpp), set by the net thread: the
