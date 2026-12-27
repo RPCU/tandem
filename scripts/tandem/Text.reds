@@ -584,6 +584,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-puppet-not-driven", "a player's body could not be moved");
     this.Text("Tandem-Degraded-Id-host-world", "the host's world on yours (you see your own story's areas and people)");
     this.Text("Tandem-Degraded-Id-host-entry", "one of the host's story people or crowds is not set in your world");
+    this.Text("Tandem-Degraded-Id-community-switch", "at home, the people of activities you finished in co-op leaving");
     this.Text("Tandem-Degraded-Id-world-nodes", "the host's story barricades and set dressing in your world");
     this.Text("Tandem-Degraded-Id-host-world-node", "one of the host's story barricades or set dressings is not set in your world");
     this.Text("Tandem-Degraded-Id-stranded", "a way back from where your own story has not reached");
@@ -1519,6 +1520,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-puppet-not-driven", "le corps d'un joueur n'a pas pu être déplacé");
     this.Text("Tandem-Degraded-Id-host-world", "le monde de l'hôte sur le vôtre (vous voyez les zones et les personnages de votre propre histoire)");
     this.Text("Tandem-Degraded-Id-host-entry", "un personnage ou une foule de l'histoire de l'hôte n'est pas placé dans votre monde");
+    this.Text("Tandem-Degraded-Id-community-switch", "chez vous, le départ des gens des activités terminées en coop");
     this.Text("Tandem-Degraded-Id-world-nodes", "les barrages et décors de l'histoire de l'hôte dans votre monde");
     this.Text("Tandem-Degraded-Id-host-world-node", "un barrage ou un décor de l'histoire de l'hôte n'est pas placé dans votre monde");
     this.Text("Tandem-Degraded-Id-stranded", "un retour depuis là où votre propre histoire n'est pas encore");

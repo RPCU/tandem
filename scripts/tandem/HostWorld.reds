@@ -28,6 +28,12 @@ public class TandemHostWorld {
   // none while its people are in our world (said once a session).
   private let m_now: Float;
   private let m_nextChange: Float;
+  // Of this session: entries switched off and on, those that wait for their
+  // people to leave our world, and since when (SayEntries).
+  private let m_entriesOff: Int32;
+  private let m_entriesOn: Int32;
+  private let m_waits: array<Int32>;
+  private let m_waitsAt: array<Float>;
   private let m_liveSaid: Bool;
   // World nodes and prefab variants (HostWorldNodes): the catalogue's refs
   // resolved in our world (m_key: the next one, nodes then prefabs); our
@@ -113,6 +119,7 @@ public class TandemHostWorld {
         ArrayClear(this.m_refusedSaid);
         if this.m_on {
           this.m_on = false;
+          this.SayEntries();
           TandemWorldOverlay.OverlayEnd();
         }
       }
@@ -465,12 +472,13 @@ public class TandemHostWorld {
     let phase = "";
     let ours = this.EntryActive(world, index, phase);
     let act = TandemWorldOverlay.WantEntry(index, ours);
+    this.NoteWait(index, act != 0 && this.EntryLive(world, index));
     if act == 0 {
       return;
     }
     let ref = CreateNodeRef(TandemWorldOverlay.EntryRef(index));
     let name = TandemWorldOverlay.EntryName(index);
-    if this.EntryLive(world, index) {
+    if ArrayContains(this.m_waits, index) {
       // Asked again at its next pass (about 7 s), until its people are gone.
       if !this.m_liveSaid {
         this.m_liveSaid = true;
@@ -514,8 +522,40 @@ public class TandemHostWorld {
         world.DeactivateCommunity(ref, StringToName(name));
       }
     }
+    this.m_entriesOn += act == 1 ? 1 : 0;
+    this.m_entriesOff += act == 1 ? 0 : 1;
     this.m_nextChange = this.m_now + 0.25;
     TandemNative.LogDebug(s"host world: entry \(TandemWorldOverlay.EntryRef(index)) \(name) \(act == 1 ? "on" : "off")");
+  }
+
+  // An entry the host's word asks to switch waits, or no longer does.
+  private func NoteWait(index: Int32, waits: Bool) -> Void {
+    let at = ArrayFindFirst(this.m_waits, index);
+    if waits && at < 0 {
+      ArrayPush(this.m_waits, index);
+      ArrayPush(this.m_waitsAt, this.m_now);
+    } else if !waits && at >= 0 {
+      ArrayErase(this.m_waits, at);
+      ArrayErase(this.m_waitsAt, at);
+    }
+  }
+
+  // The session's end: what became of the entries the host's word asked for.
+  private func SayEntries() -> Void {
+    let waiting = ArraySize(this.m_waits);
+    let missing = ArraySize(this.m_refused);
+    let words = "";
+    let i = 0;
+    while i < waiting && i < 5 {
+      let index = this.m_waits[i];
+      words += s"; \(TandemWorldOverlay.EntryRef(index)) \(TandemWorldOverlay.EntryName(index)) \(this.m_now - this.m_waitsAt[i]) s";
+      i += 1;
+    }
+    TandemNative.Log(s"host world: story entries of this session: \(this.m_entriesOff + this.m_entriesOn + waiting + missing) asked, \(this.m_entriesOff) switched off, \(this.m_entriesOn) on, \(missing) not in our world, \(waiting) waiting for their people to the end\(words)");
+    this.m_entriesOff = 0;
+    this.m_entriesOn = 0;
+    ArrayClear(this.m_waits);
+    ArrayClear(this.m_waitsAt);
   }
 
   public func Stop() -> Void {

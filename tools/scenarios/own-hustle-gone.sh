@@ -54,25 +54,26 @@ people_now() {
 }
 # (mark moves on: what was sent before it is asked for from here.)
 home_file=$mark_file home_line=$mark_line
-within=15 # the first look at them, or the next
+within=15 # asked at the first look, off at the next
 if ((off < 300)); then
   people_now "beside them"
   shot own-hustle-gone-before
   at "$far"
-  within=60 # and the time they take to stream out
+  within=30
   people_now "away from them"
 fi
 mark_file=$home_file mark_line=$home_line
-expect 'own: [1-9][0-9]* community\(ies\) and spawner\(s\) of activities done in co-op sent away, 0 still to see to' "$within"
-sent=$(since | grep -aoE 'own: [0-9]+ community.* sent away' | awk '{ n += $2 } END { print n + 0 }')
+expect 'own: the people of the activities done in co-op are away: [1-9][0-9]* community\(ies\) and spawner\(s\) switched off, 0 still to see to' "$within"
+since | grep -aoE 'own: sent away .*' | while read -r line; do note "$line"; done
+sent=$(since | grep -acE 'own: sent away ' || true)
 happened "$sent" "communities and spawners sent away"
 # There: nobody comes out.
 mark
 at "$px $py $pz" lower
 pause 10 # settle: past the seconds its people take to stream in
 people_now "back there"
-reject 'own: people of [^ ]+: (on,|[1-9][0-9]* of [0-9]+ entries on)'
-reject 'own: people of .*[ ,][1-9][0-9]* out'
+reject 'own: people of [^ ]+: [1-9][0-9]* on,'
+reject 'own: people of .* [1-9][0-9]* as bodies'
 reject "own: people of .*not in our world's record"
 shot own-hustle-gone
 mark_file=$home_file mark_line=$home_line # the whole of home

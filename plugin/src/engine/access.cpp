@@ -7,6 +7,7 @@
 #include "../log.hpp"
 #include "access.hpp"
 #include "animation.hpp"
+#include "communities.hpp"
 #include "conversations.hpp"
 #include "crowd.hpp"
 #include "dissolve.hpp"
@@ -77,6 +78,7 @@ constexpr std::string_view kOrder[] = {
     feature::kQuestFreeze,
     feature::kPrefabs,
     feature::kWorldNodes,
+    feature::kCommunitySwitch,
     feature::kWorkspots,
     feature::kPhysics,
     feature::kTransformGuard,
@@ -371,6 +373,7 @@ void CheckAccess() {
   CheckQuests();
   CheckPrefabs();
   CheckWorldState();
+  CheckCommunities();
   CheckWorkspots();
   CheckVehicleMove();
   CheckRideFrame();

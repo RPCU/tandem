@@ -44,6 +44,11 @@ std::vector<std::string_view> FactsOf(const Content &content);
 // has them active: sent away at home as the piece is made to stand, or its
 // fight stood there again. None known: empty.
 std::vector<std::string_view> PeopleOf(std::string_view id);
+// Whether they are switched off now: a player never sees them vanish. `bodies`
+// of them stand in our world, the nearest `nearest` metres from our V, one or
+// more in its picture (`seen`).
+inline constexpr float kPeopleUnseen = 40.f;
+bool PeopleGo(std::int32_t bodies, float nearest, bool seen);
 
 // A guest in a session, at each open-world check: which of its activity
 // pins its own game just completed. `ours`: its own world leads where it
