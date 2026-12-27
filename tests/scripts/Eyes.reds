@@ -24,6 +24,12 @@ public func VmUpload(player: Uint32, endsAt: Float, now: Float) -> Void {
   this.m_now = now;
 }
 
+// The game's upload bar on `target`: "bar" is 1.
+@replaceMethod(TandemHacks)
+private func BarUp(game: GameInstance, target: EntityID) -> Bool {
+  return TandemVmGetInt("bar") == 1;
+}
+
 public class TandemVmTestEyes {
   private static func Body(id: Uint64) -> ref<GameObject> {
     return VmScene.Npc(id, t"Character.TandemPuppetWa", new Vector4(0.0, 5.0, 0.0, 1.0));
@@ -72,5 +78,32 @@ public class TandemVmTestEyes {
     TandemVmAssert(!hacks.Uploads(GetGameInstance(), 3u), "not another's");
     hacks.VmUpload(3u, 11.0, 12.0);
     TandemVmAssert(!hacks.Uploads(GetGameInstance(), 2u), "over");
+  }
+
+  // Our own quickhack at anything, while the game's bar is on it.
+  public static func TestOurUploadIsTold() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let hacks = new TandemHacks();
+    let game = GetGameInstance();
+    TandemVmSetInt("bar", 0);
+    TandemVmEqualInt(hacks.OurUploads(game, 5.0), 0, "nothing uploads");
+    TandemVmSetInt("bar", 1);
+    TandemVmTestEyes.Began(700ul, 99ul);
+    TandemVmEqualInt(hacks.OurUploads(game, 5.0), 0, "an upload of someone else's");
+    TandemVmTestEyes.Began(700ul, EntityID.ToHash(player.GetEntityID()));
+    TandemVmEqualInt(hacks.OurUploads(game, 5.0), 16, "ours, to a camera");
+    TandemVmEqualInt(hacks.OurUploads(game, 7.0), 16, "still on its way");
+    TandemVmSetInt("bar", 0);
+    TandemVmEqualInt(hacks.OurUploads(game, 7.1), 0, "done, or cut short");
+    TandemVmSetInt("bar", 1);
+    TandemVmEqualInt(hacks.OurUploads(game, 7.2), 0, "another's bar on it later is not ours");
+  }
+
+  private static func Began(target: Uint64, by: Uint64) -> Void {
+    let point: TandemStreamedPoint;
+    point.entity = EntityID.FromHash(target);
+    point.other = EntityID.FromHash(by);
+    VmSession.Queue(TandemPointKind.UploadBegan(), point);
   }
 }

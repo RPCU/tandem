@@ -439,17 +439,17 @@ A partner's eyes glow on its puppet as the game's own people's do
 (`Eyes.reds`, core `presence::EyesOf`; the effects and who wears them in the
 game: research `presence.md` §13.529), one glow at a time, the first of:
 
-| What its V does                                                 | Told by                                           | Effect on both eyes                           |
-| --------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------- |
-| a quickhack uploads to an NPC                                   | `NpcHack`, `NpcHackState` (`TandemHacks.Uploads`) | `eye_glow_red`, a netrunner's                 |
-| scans                                                           | its `TimeEffect`, `kTimeScanning`                 | `eye_glow_blue`, a doorman's who looks V over |
-| is on a holocall, a story's or a partner's (not while it rings) | `kPresenceCall`                                   | `eye_glow_gold`, V's own in a story's call    |
+| What its V does                                                 | Told by                                                                                                                                                                    | Effect on both eyes                           |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| a quickhack uploads, at an NPC, a device or a car               | its `TimeEffect`, `kTimeHacking` (`TandemHacks.OurUploads`: while the game's upload bar is on the target); at an NPC `NpcHack`, `NpcHackState` too (`TandemHacks.Uploads`) | `eye_glow_red`, a netrunner's                 |
+| scans                                                           | its `TimeEffect`, `kTimeScanning`                                                                                                                                          | `eye_glow_blue`, a doorman's who looks V over |
+| is on a holocall, a story's or a partner's (not while it rings) | `kPresenceCall`                                                                                                                                                            | `eye_glow_gold`, V's own in a story's call    |
 
 Looked at ten times a second, an effect asked for on a change alone. Its end
 fades as the game's (half a second); down, out, away, in a scene (tier 3 and
 up), looking through a camera, behind a loading screen or not drawn: stopped at
 once, on again after. A new body is lit again. Never our own V, never an NPC.
-Not told: an upload to a device or a car. No switch turns it off: there is none
+No switch turns it off: there is none
 for what a partner shows. No pose of a call: the pose stream writes every bone.
 Lines: `eyes: player P's glow, EFFECT`, `… glow no more[, at once]`,
 `presence: our V is on a call`. Scenario `presence-eyes` (not run yet).

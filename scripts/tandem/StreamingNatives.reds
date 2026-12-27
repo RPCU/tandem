@@ -130,6 +130,9 @@ public abstract class TandemPointKind {
   // An officer we run turned on a remote V for what it saw that V do
   // (entity: the officer; other: the puppet, and its place; Police.reds).
   public static func PoliceCause() -> Int32 { return 14; }
+  // A quickhack's upload began (entity: its target; other: who hacks;
+  // Hacks.reds).
+  public static func UploadBegan() -> Int32 { return 15; }
 }
 
 // The object queues (kObjectKinds in the .cpp).

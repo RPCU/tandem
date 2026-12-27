@@ -1122,6 +1122,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     10 s (its eyes glow on the others' screens)\n"
          "  --scan-at N        as --sandevistan-at, with its scanner's slow motion instead\n"
          "                     (--sandevistan-for and --sandevistan-scale apply)\n"
+         "  --upload-at N      as --scan-at, a quickhack of its V's at a device instead: no\n"
+         "                     slow motion (--sandevistan-for applies)\n"
          "  --grab-npcs N      join: every N seconds grab one of the host's NPCs, then take it\n"
          "                     down (lethal, then non-lethal, in turn)\n"
          "  --carry-npcs N     join: every N seconds pick up a dead NPC, carry it, throw it\n"
@@ -2051,6 +2053,10 @@ Options Parse(int argc, char **argv) {
     else if (flag == "--scan-at") {
       options.sandevistanAtSeconds = Number<int>(value);
       options.timeAbility = tandem::proto::kTimeScanning;
+    } else if (flag == "--upload-at") {
+      options.sandevistanAtSeconds = Number<int>(value);
+      options.timeAbility = tandem::proto::kTimeHacking;
+      options.sandevistanScale = 1.f;
     } else if (flag == "--level") {
       options.level = Number<int>(value);
       if (options.level < 1 || options.level > tandem::proto::kMaxLevel)
@@ -9189,8 +9195,10 @@ int main(int argc, char **argv) {
     }
     // --sandevistan-at (or --scan-at): on, then off.
     if (options.sandevistanAtSeconds >= 0 && sandevistanStep != PauseStep::Done) {
-      const char *ability =
-          options.timeAbility == tandem::proto::kTimeScanning ? "scanning" : "sandevistan";
+      const char *ability = options.timeAbility == tandem::proto::kTimeScanning ? "scanning"
+                            : options.timeAbility == tandem::proto::kTimeHacking
+                                ? "a device's upload"
+                                : "sandevistan";
       if (!togetherSince && endpoint->IsJoined() && endpoint->Players().size() > 1)
         togetherSince = now;
       const auto at = togetherSince

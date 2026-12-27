@@ -2269,9 +2269,9 @@ TEST_CASE("time abilities: stamped, made safe, kept for late joiners, ended when
   // A beat on its way is no mismatch between two games.
   CHECK(host->LocalDigest().players == digest);
 
-  // An ability that makes no bubble (a bit nobody knows yet): its scale is 1
-  // whatever is sent.
-  late->SetLocalTimeEffect({.abilities = 0x10, .scale = 0.1f});
+  // What makes no bubble (a quickhack that uploads; a bit nobody knows yet, the
+  // same way): its scale is 1 whatever is sent.
+  late->SetLocalTimeEffect({.abilities = proto::kTimeHacking, .scale = 0.1f});
   atHost.clear();
   REQUIRE(Pump({host.get(), a.get(), late.get()}, [&](std::size_t i, const auto &events) {
     if (i == 0)

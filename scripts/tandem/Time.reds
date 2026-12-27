@@ -397,6 +397,11 @@ public class TandemTime {
       }
       scale = MinF(scale, other);
     }
+    // No ability of time, told with them (proto::kTimeHacking): our upload.
+    let hacks = TandemHacks.Get(this.m_game);
+    if IsDefined(hacks) {
+      abilities += hacks.OurUploads(this.m_game, this.RealNow());
+    }
     if abilities == this.m_sentAbilities && AbsF(scale - this.m_sentScale) < 0.01 {
       this.SayStillOn();
       return;
@@ -765,7 +770,13 @@ public class TandemTime {
   // link lost), whose last word may be that it scans: nobody stays slowed
   // for it. Those let go are said.
   private func LiveOwners(step: Float) -> array<Uint32> {
-    let players = TandemNative.TimePlayers();
+    // (Those with a bubble: one that only hacks has none, proto::kTimeHacking.)
+    let players: array<Uint32>;
+    for player in TandemNative.TimePlayers() {
+      if (TandemNative.TimeAbilities(player) & 15) != 0 {
+        ArrayPush(players, player);
+      }
+    }
     let away: array<Bool>;
     for player in players {
       ArrayPush(away, TandemNative.RemoteLife(player) != 0 || TandemElsewhere.IsElsewhere(this.m_game, player));

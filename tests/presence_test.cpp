@@ -1026,9 +1026,12 @@ TEST_CASE("presence: a partner's eyes glow on a call, scanning and hacking, one 
   CHECK(eyes(proto::kPresenceCall, 0, false) == Eyes::Call);
   CHECK(eyes(0, proto::kTimeScanning, false) == Eyes::Scan);
   CHECK(eyes(0, 0, true) == Eyes::Hack);
+  CHECK(eyes(0, proto::kTimeHacking, false) == Eyes::Hack); // a device, a car
+  CHECK(eyes(0, proto::kTimeHacking | proto::kTimeScanning, false) == Eyes::Hack);
   // Nothing else its game says lights them.
   CHECK(eyes(static_cast<std::uint8_t>(~proto::kPresenceCall),
-             static_cast<std::uint8_t>(~proto::kTimeScanning), false) == Eyes::None);
+             static_cast<std::uint8_t>(~(proto::kTimeScanning | proto::kTimeHacking)),
+             false) == Eyes::None);
   // A hack is sent from the scanner, a call goes on behind both.
   CHECK(eyes(proto::kPresenceCall, proto::kTimeScanning, true) == Eyes::Hack);
   CHECK(eyes(proto::kPresenceCall, proto::kTimeScanning, false) == Eyes::Scan);

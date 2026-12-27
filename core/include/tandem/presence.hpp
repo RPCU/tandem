@@ -218,7 +218,8 @@ enum class Eyes : std::int8_t {
   Hack = 3,
 };
 // `hidden`: its body is not drawn; `uploads`: a quickhack of its V's is on its
-// way. Up or in a menu (a call goes on there) alone.
+// way to an NPC (its game says so of any target: proto::kTimeHacking). Up or in a menu (a call goes
+// on there) alone.
 Eyes EyesOf(Status status, bool hidden, std::uint8_t presenceFlags, std::uint8_t timeAbilities,
             bool uploads);
 
