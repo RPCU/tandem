@@ -56,31 +56,46 @@ burnt_out() {
 }
 
 # ---- 1. our V's own grenades at the partner's feet ----
+# Thrown into a body, a grenade knocks it first (`grenade_collides_NPC`, a hit
+# of 5 by this attack) and bounces off: no blast, and read as one on 2026-12-27.
+knock='<TDBID:EB73C8BE:1A>'
+# blast_hits: our hits on the partner since the mark, but the knock.
+blast_hits() { since | grep -aE "$sent" | grep -avF "$knock" || true; }
 grenade() {
-  local name=$1 item=$2 aim try before after stars calm got='' count damage
+  local name=$1 item=$2 aim try before after stars calm got='' count damage near='' radius=''
   at test-field
-  there 0 6
+  # Near enough that where it rolls in its second is still beside them (its
+  # blast reaches 3 m and more).
+  there 0 3
   cmd god heal
   pcmd god heal
   cmd test gadget "$item"
   expect "test gadget: $item on the gadget button, in the bag true, the button restricted false" 10
   query stars wanted
   pquery before health
-  # At their feet; short of them, then shorter, when it rolled on past them.
-  for aim in 6 3.5 1.5; do
+  # Short of them, not to hit their legs; then shorter.
+  for aim in 1.8 1.2 0.8; do
     mark
     pmark
     play "grenade-$name" throw-gadget "act look $x $(awk -v y="$y" -v m="$aim" 'BEGIN { print y + m }') $z 3"
     try=$aim
-    got=$(pawait "$landed" 5 || true)
+    pause 3 # settle: time-based: its fuse, 2 s at most
+    synced
+    read -r near radius < <(since | sed -En 's/.*our grenade [0-9]+ went off ([0-9.]+) m from player [0-9]+, its radius ([0-9.]+) m.*/\1 \2/p' | tail -1) || true
+    note "$name grenade aimed $aim m ahead: it went off ${near:-?} m from the partner, its radius ${radius:-?} m; $(blast_hits | grep -c .) hit(s) of its blast on them"
+    got=$(blast_hits | tail -1)
     [ -z "$got" ] || break
   done
   shotpair "pair-friendly-fire-rest-$name"
   if [ -z "$got" ]; then
-    miss "$name grenade: nothing to judge, none of three thrown went off near the partner (a throw is a WARN or none in $out/pilot-grenade-$name.log)"
+    if awk -v d="${near:-99}" -v r="${radius:-0}" 'BEGIN { exit !(d + 0.5 < r) }'; then
+      miss "$name grenade: it went off $near m from the partner, its radius $radius m, and struck them not at all"
+    else
+      miss "$name grenade: nothing to judge, none of three thrown went off near the partner (its log: $out/pilot-grenade-$name.log)"
+    fi
     return 0
   fi
-  happened 1 "$name grenade of our V's went off beside the partner (aimed $try m ahead, they stand 6 m off)"
+  happened 1 "$name grenade of our V's went off ${near:-?} m from the partner (aimed $try m ahead)"
   expect "$sent" 5
   expect_partner 'combat: npc hit applied to our V: [1-9]' 5
   if [ "$name" = incendiary ]; then

@@ -614,6 +614,7 @@ public class TandemThrows {
     this.Once(n"ourEnd", s"throws: our throw \(this.m_ourIds[i]) ended (\(how)), sent");
     // Our recon grenade's reveal goes to the linked (Comms.reds).
     let grenade = object as BaseGrenade;
+    this.SayBlast(this.m_ourIds[i], grenade, how, at);
     if how == 0 && IsDefined(grenade) && TandemThrows.IsRecon(grenade) {
       let comms = TandemComms.Of(this.m_game);
       if IsDefined(comms) {
@@ -624,6 +625,21 @@ public class TandemThrows {
     ArrayErase(this.m_ourIds, i);
     ArrayErase(this.m_ourStuck, i);
     ArrayErase(this.m_ourTracks, i);
+  }
+
+  // Where our grenade went off, for who stands near it (friendly fire).
+  private func SayBlast(id: Uint32, grenade: ref<BaseGrenade>, how: Int32, at: Vector4) -> Void {
+    if how != 0 || !IsDefined(grenade) {
+      return;
+    }
+    let system = TandemSystem.Of(this.m_game);
+    let players = IsDefined(system) ? system.PuppetPlayers() : [];
+    for player in players {
+      let body = system.PuppetOf(player);
+      if IsDefined(body) {
+        TandemNative.LogDebug(s"throws: our grenade \(id) went off \(FloatToStringPrec(Vector4.Distance(body.GetWorldPosition(), at), 2)) m from player \(player), its radius \(FloatToStringPrec(grenade.GetAttackRadius(), 2)) m");
+      }
+    }
   }
 
   // A recon grenade (its record's ReconGrenade tag).
