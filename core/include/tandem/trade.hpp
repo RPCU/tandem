@@ -14,7 +14,14 @@
 //   - nothing changes hands before the commit: any close leaves both
 //     inventories as they were;
 //   - a commit is decided once, on two offers both parties confirmed
-//     unchanged; after it nothing can call the trade off;
+//     unchanged;
+//   - it is applied by one party after the other: the guest first (of two,
+//     the one who asked), which keeps it in its V's record before it answers;
+//     the other, its side still held, only at that answer. The first one gone
+//     before it answered, the trade is off and the other's side goes back to
+//     it: whoever never comes back leaves nothing half done. If the first one
+//     comes back, its record may hold the trade: the other takes its side out
+//     again (all of it, or none: Short), and the commit is said again;
 //   - the commit is sent again until its party answers Applied, and a game
 //     applies a trade id once (Endpoint keeps the ids);
 //   - a message about a trade the host no longer has is answered Close
@@ -89,6 +96,8 @@ struct Out {
 
 class Table {
 public:
+  // `host`: its own V's id, the one whose answer cannot be lost.
+  explicit Table(proto::PlayerId host = 1) : m_host(host) {}
   // What a player says (`from`: who the connection says it is). `present`:
   // the players in the session whose link is alive now (kLiveUs): asked to
   // trade, and committed to, only if there.
@@ -97,8 +106,8 @@ public:
   std::vector<Out> On(proto::PlayerId from, const proto::TradeOffer &offer, std::uint64_t nowUs);
   // A player can no longer trade: it left or vanished (Gone), went down
   // (Down), or its world was rebuilt around it (Away). Its trades close;
-  // one already committed stands (a player that is gone has nothing more to
-  // be told; one that is still there is told until it has applied it).
+  // one already committed is off if the first to apply it goes unanswered
+  // (Gone, to the other); else it stands.
   // `name` (Gone: the name it asked for, "" not known): a committed trade
   // whose side of it did not answer Applied is kept for its return (Back).
   std::vector<Out> Drop(proto::PlayerId player, proto::TradeReason reason,
@@ -109,8 +118,8 @@ public:
   std::vector<Out> Back(proto::PlayerId player, const std::string &name, std::uint64_t nowUs);
   // The committed trades a side has yet to answer, oldest first, the newest
   // kUnsettledSaved. `nameOf`: the seat of a player that is still here (""
-  // when its game would not know its trades again). One `host` has not
-  // applied itself is none: a save made now holds its V as before it.
+  // when its game would not know its trades again). One whose side `host`
+  // holds out of its V now is none (and no save is made meanwhile).
   std::vector<Unsettled> LeftOver(proto::PlayerId host,
                                   const std::function<std::string(proto::PlayerId)> &nameOf) const;
   // Those of a session before this one, from the host's save: kept for that
@@ -136,18 +145,30 @@ private:
     proto::TradeOffer offers[2];
     bool confirmed[2]{};
     bool applied[2]{};
+    // Committed: who applies it first (0 or 1), and whether it is off for the
+    // other one, whose side is in its own inventory again.
+    int lead{};
+    bool off{};
     // Committed, a side that will not answer now: left, under this name
     // (its party 0 until Back), or told for kCommitGiveUpUs unanswered.
     bool away[2]{};
     std::string name[2];
-    bool Waits(int side) const { return !applied[side] && !away[side]; }
+    bool Here(int side) const { return party[side] != proto::kNoPlayer && !away[side]; }
+    // Whose word is waited for (-1: nobody's, it is only kept).
+    int Awaited() const;
   };
+  proto::PlayerId m_host;
   std::map<proto::TradeId, Deal> m_deals;
   // Trades that are over: a request that names one again is not a new one.
   std::deque<proto::TradeId> m_over;
   std::size_t m_committed{};
 
   static int Side(const Deal &deal, proto::PlayerId player);
+  int LeadOf(const proto::TradeOffer &first) const { return first.player == m_host ? 1 : 0; }
+  // What the one waited for is told (now, or again).
+  static void Tell(const Deal &deal, std::vector<Out> &out);
+  // The first to apply it is gone or silent: the other has its side back.
+  static void CallOff(Deal &deal, std::vector<Out> &out);
   void Finish(proto::TradeId id);
   void CapUnsettled();
   bool IsOver(proto::TradeId id) const;
@@ -194,6 +215,10 @@ public:
                    // `Remove()` (normally nothing) leaves our inventory
       Returned,    // what we held goes back into our inventory: `Returned()`
       Unsaid,      // our own agreement never left our game (Unsay)
+      Held,        // a trade cut off goes on: `Held()` leaves our inventory
+                   // again, until the host's word (Hold)
+      Short,       // `with` no longer has its side of a trade cut off, or we:
+                   // nothing more changes hands
     };
     Kind kind{};
     proto::PlayerId with{};
@@ -224,6 +249,10 @@ public:
   // our disk first: Keeper): what we held comes back, nothing is said.
   Heard Unsay();
   std::vector<proto::Message> Close(proto::TradeReason reason);
+  // The host's commit with `hold`, judged ours and all there (Keeper::
+  // JudgeHold): our side is held for it again (event Held), said with our
+  // Confirm. Nothing while we hold for another table: asked again.
+  Heard Hold(const proto::TradeCommit &commit);
   // Our world goes away with our V (a load, the game quitting): what is open
   // closes (Away), and what we held is not given back (it went with the V
   // that held it: a guest's record keeps it). Answers what to send.

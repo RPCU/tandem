@@ -7281,7 +7281,9 @@ int main(int argc, char **argv) {
             } else if constexpr (std::is_same_v<E, tandem::events::Trade>) {
               using Kind = tandem::trade::Seat::Event::Kind;
               tradeSeat.SetYou(endpoint->You());
-              auto heard = tradeSeat.On(e.message, tandem::net::NowUs());
+              const auto *again = std::get_if<tandem::proto::TradeCommit>(&e.message);
+              auto heard = again && again->hold ? tradeSeat.Hold(*again)
+                                                : tradeSeat.On(e.message, tandem::net::NowUs());
               tradeSend(heard.send);
               for (const auto &event : heard.events) {
                 switch (event.kind) {
@@ -7330,6 +7332,13 @@ int main(int argc, char **argv) {
                   if (options.tradeSettles)
                     tradeSend({tandem::proto::Trade{.id = tradeSeat.Give().id,
                                                     .verb = tandem::proto::TradeVerb::Applied}});
+                  break;
+                case Kind::Held:
+                  Log("trade: a trade cut off goes on: our side is held for it again");
+                  break;
+                case Kind::Short:
+                  Log("trade: a trade cut off is over: player {} no longer has its side",
+                      event.with);
                   break;
                 case Kind::Returned:
                   Log("trade: what we held for the table is ours again: {} stacks and {} eddies",

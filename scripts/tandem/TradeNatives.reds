@@ -7,10 +7,13 @@
 // agreement did not count (reason 9: the asked price is not on the table,
 // or the table is empty); 7 over, nothing changed hands (reason:
 // proto::TradeReason: 1 declined, 2 cancelled, 3 lapsed, 4 away, 5 combat,
-// 6 down, 7 gone, 8 busy, 9 invalid, 10 idle, 11 over, 12 off); 8 decided:
+// 6 down, 7 gone, 8 busy, 9 invalid, 10 idle, 11 over, 12 off, 13 short); 8 decided:
 // what we held (side 4) is given, take side 3 and remove side 6 (normally
 // nothing) now; 9 what we held goes back into our inventory: side 5;
-// 10 our agreement could not be kept in our V's record, and was never said.
+// 10 our agreement could not be kept in our V's record, and was never said;
+// 11 a trade cut off goes on with `player`: side 4 leaves our inventory again
+// until the host's word; 12 it does not: `player` no longer has its side of it,
+// nothing more changes hands.
 public native struct TandemTradeEvent {
   native let kind: Int32;
   native let player: Uint32;
@@ -62,9 +65,11 @@ public native class TandemTrade extends IScriptable {
   // `ready` our V is the one its record says, `covers` side 7 is all in its
   // inventory. 0 waits on, 1 ours (event 8 comes next), 2 applied before,
   // 3 not ours, 4 ours once, but our side is not whole any more, 5 applied,
-  // answered once our V's record is written.
+  // answered once our V's record is written, 6 a trade cut off goes on: our
+  // side is held for it again (event 11 comes next; `whole`: nothing of side 7
+  // changed since we had it back).
   public static native func TradeSettling() -> Bool
-  public static native func TradeSettle(ready: Bool, covers: Bool) -> Int32
+  public static native func TradeSettle(ready: Bool, covers: Bool, whole: Bool) -> Int32
   // The items of the last event 8 have moved: our V's record is to be
   // written now, and the host hears it once it is.
   public static native func TradeApplied() -> Void

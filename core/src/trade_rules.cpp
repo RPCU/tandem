@@ -63,6 +63,8 @@ const char *WhyClosed(proto::TradeReason reason) {
     return "Trade-Busy";
   case proto::TradeReason::Off:
     return "Trade-Refuses";
+  case proto::TradeReason::Short:
+    return "Trade-TheyShort";
   default:
     return "Trade-Cancelled";
   }

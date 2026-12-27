@@ -809,7 +809,7 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
                  level->health <= kMaxNpcHealth))
     return std::nullopt;
   if (const auto *trade = std::get_if<Trade>(&message);
-      trade && (trade->verb > TradeVerb::Applied || trade->reason > TradeReason::Off))
+      trade && (trade->verb > TradeVerb::Applied || trade->reason > TradeReason::Short))
     return std::nullopt;
   if (const auto *offer = std::get_if<TradeOffer>(&message); offer && !Fits(*offer))
     return std::nullopt;

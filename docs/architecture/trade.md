@@ -142,10 +142,17 @@ asker                    host (Table)                    asked
   host lacks it); anything about a trade the host no longer has is
   answered "over"; a game told about a trade it has left says so, so the
   other side closes; a request nobody answers lapses on both sides.
+- **One side after the other** (0.5.0; not run in game). A commit is said to
+  one party first: the guest, or, of two guests, the one who asked. It applies
+  it, writes it in its V's record and answers; the other's side stays held (no
+  save of it meanwhile) and is given at that answer. The host asks again each
+  second until it hears one; each side is applied once however often it is said.
 - **A party gone.** Before the commit: the other is told (gone), nothing
   changed; a guest that crashed comes home with what it held (its record
-  counts it). After it: the one left applies its side, and a guest that
-  left before it applied and answered is settled at its return (below). The
+  counts it). After it, the first one gone before its answer was heard: the
+  trade is off, the other has its side back at once (`Table::CallOff`), and
+  nothing waits for a return. The second one gone after the first applied:
+  settled at its return (below). The
   host commits only to a party whose link spoke within `trade::kLiveUs`
   (2 s, its pings: the endpoint's `Present`); else both agreements are off
   (`Withdraw`, reason `Gone`, "NAME can't be reached right now") and both
@@ -178,6 +185,13 @@ asker                    host (Table)                    asked
      same two sides, applied now, its own side taken out of its inventory;
      anything else (another V, a namesake), nothing moves and the host keeps
      it for a later return (`Close`, reason `Over`).
+
+  Before that the other side is asked for again (`TradeCommit.hold`): its game
+  takes it out of its V only if all of it is there and none was upgraded or
+  fitted since (`Keeper::JudgeHold`, `Trade.reds` `Unchanged`), and answers
+  `Confirm`. Else nothing moves for either, and both read so (`Close`, reason
+  `Short`: `Trade-LeftShort`, `Trade-TheyShort`). What is given that late is said
+  (`Trade-DoneLate`).
 
   What the guest (G, giving a sword) and the other (O, giving a coat) own
   when G's game dies and is back in the same session:
@@ -221,11 +235,15 @@ asker                    host (Table)                    asked
   says them at that name's return, judged by its record as in the same
   session.
 
-  What stays open, as before 0.5.0: G never back with this host, the host
-  playing on from a save older than the trade, or G's
-  side sold before it is settled (`Trade-LeftShort`): G has the sword still
-  or its price, O has it too, and
-  the coat is gone. Two guests who ask for one name: while the namesake is
+  **What stays open**, and its worst case. G applied the trade and wrote so,
+  its answer was never heard (its game or its line ended in that moment), and
+  it never comes back to this host: G has the coat it was given, O keeps its
+  own, the sword is gone. One item twice, one gone; neither V is short of what
+  is its. No rule closes it: G alone cannot know whether it was heard. G back
+  with a save older than the trade: each keeps its own. The host playing on from
+  a save older than the trade has its side again, as after any load. Two guests,
+  the second dead between the first's answer and its own, never back: it keeps
+  its side and the first has it too. Two guests who ask for one name: while the namesake is
   in, the other is not told of its trade until it joins again (the namesake
   has no such line and refuses). The host's own game ending before a save of its own
   that holds the trade: O or G as after, the host's V as before; so its

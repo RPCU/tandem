@@ -6311,7 +6311,29 @@ void Endpoint::RouteTrade(const std::vector<trade::Out> &outs, std::vector<Sessi
 // The host's word for our seat. A commit is acknowledged every time it
 // comes and reported to the game once: a trade is never applied twice.
 void Endpoint::HearTrade(const proto::Message &message, std::vector<SessionEvent> &out) {
-  if (const auto *commit = std::get_if<proto::TradeCommit>(&message)) {
+  const auto *commit = std::get_if<proto::TradeCommit>(&message);
+  if (commit && commit->hold) {
+    // Our side again, for a trade cut off: our game's to say; one that keeps
+    // no trades holds it still.
+    if (m_identity.settlesTrades) {
+      out.push_back(events::Trade{message});
+      return;
+    }
+    const bool first = commit->first.player == m_you;
+    const proto::Trade held{.id = commit->id,
+                            .from = m_you,
+                            .verb = proto::TradeVerb::Confirm,
+                            .mine = (first ? commit->first : commit->second).revision,
+                            .theirs = (first ? commit->second : commit->first).revision};
+    if (IsHost()) {
+      const auto now = net::NowUs();
+      RouteTrade(m_trades.On(m_you, held, now, Present(now)), out);
+    } else {
+      Send(m_hostPeer, held);
+    }
+    return;
+  }
+  if (commit) {
     const bool fresh = m_tradesApplied.insert(commit->id).second;
     // (A game that answers itself hears each copy until it has: a save it
     // loaded since may have undone what it applied.)
