@@ -90,15 +90,16 @@ Appearance *Named(CMesh *mesh, CName name) {
   return nullptr;
 }
 
-template <class T> void SetParameter(CMaterialInstance *material, const char *name, const T &to) {
+template <class T>
+void SetParameter(CMaterialInstance *material, const char *name, CName type, const T &to) {
   for (auto &parameter : material->params)
     if (parameter.name == name) {
-      parameter.data = RED4ext::Variant(to);
+      parameter.data = RED4ext::Variant(type, &to);
       return;
     }
   RED4ext::MaterialParameterInstance parameter;
   parameter.name = RED4ext::CNamePool::Add(name);
-  parameter.data = RED4ext::Variant(to);
+  parameter.data = RED4ext::Variant(type, &to);
   material->params.PushBack(parameter);
 }
 
@@ -119,9 +120,9 @@ RED4ext::Handle<CMaterialInstance> Tinted(const CMaterialInstance &from, std::ui
   made->audioTag = from.audioTag;
   for (const auto &parameter : from.params)
     made->params.PushBack(parameter);
-  SetParameter(made, "CWCustomizationDebug", 1.0f);
-  SetParameter(made, "CWCustomizationDebugPrimary", ColorOf(first));
-  SetParameter(made, "CWCustomizationDebugSecondary", ColorOf(second));
+  SetParameter(made, "CWCustomizationDebug", "Float", 1.0f);
+  SetParameter(made, "CWCustomizationDebugPrimary", "Color", ColorOf(first));
+  SetParameter(made, "CWCustomizationDebugSecondary", "Color", ColorOf(second));
   return copy;
 }
 
@@ -212,7 +213,7 @@ CName ArmTint(RED4ext::ent::IComponent *component, std::uint32_t first, std::uin
         const auto &entry = mesh->materialEntries[i];
         if (entry.name != chunk)
           continue;
-        const RED4ext::Handle<RED4ext::IMaterial> material(entry.materialWeak);
+        const auto material = entry.materialWeak.Lock();
         if (material && material->GetType() == g_known.material &&
             material->baseMaterial.path == kPlates) {
           const auto text = std::format("{}_tandem_{:06x}_{:06x}", chunk.ToString(), first, second);
