@@ -25,11 +25,13 @@ shotpair pair-noticed
 expect_partner 'hud: player 1 doing: In combat' 30
 expect "npc hostile: combat target our V" 15
 reject "npc hostile: combat target player"
+# It fights now, and notices no more: said within a second of "In combat", so
+# before any new mark (2026-12-27).
+expect 'presence: no enemy notices our V' 30
 happened 1 'enemies noticing our V'
 mark
 pmark
 cmd npc hostile clear
-expect 'presence: no enemy notices our V' 30
 expect_partner 'hud: player 1 doing: nothing to say' 60
 cmd god off
 pcmd god off
