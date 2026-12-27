@@ -268,6 +268,8 @@ public class TandemSystem extends ScriptableSystem {
   // The players away, their places kept (session.md, "Away"): named when
   // they leave for good, their bodies gone meanwhile.
   public let m_away: array<ref<TandemJoin>>;
+  // Other games said back to normal, not yet told (Degraded.reds).
+  public let m_degradedBack: array<ref<TandemDegradedBack>>;
   private let m_lastCommandCheck: Float;
   private let m_attachedAt: Float;
   // (tools/game.sh cmd record NAME) a record every puppet spawns from.
