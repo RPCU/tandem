@@ -611,6 +611,33 @@ public class TandemVmTestLedger {
     TandemVmSetInt("a hiding", 0);
   }
 
+  // What we switched off of one that left the list unfound is switched on again
+  // as it is shown, hidden a second time meanwhile or not. (Its parts read as off
+  // already then: none was ours any more, and nobody could aim at it for good.)
+  public static func TestOneHiddenBeforeItIsFoundHasItsPartsBack() -> Void {
+    for again in [true, false] {
+      let visibility = TandemVmTestLedger.Hidden();
+      let rider = TandemVmTestLedger.Ganger(again ? 9987ul : 9988ul, 60.0);
+      let id = rider.GetEntityID();
+      let at = rider.GetWorldPosition();
+      visibility.VmTestAway(rider, true);
+      visibility.VmTestPartOff(rider);
+      TandemVmRemove(rider);
+      TandemVmTestLedger.Frames(visibility, 0.5);
+      TandemVmPlace(rider, id, at, 0.0);
+      TandemVmAssert(!visibility.IsAbsent(rider), "out of the list");
+      if again {
+        visibility.VmTestAway(rider, true);
+      }
+      TandemVmSetInt("parts back", 0);
+      visibility.VmTestPartsBack(rider);
+      TandemVmEqualInt(TandemVmGetInt("parts back"), 1, again ? "hidden again, then shown: aimed at" : "shown: aimed at");
+      visibility.VmTestPartsBack(rider);
+      TandemVmEqualInt(TandemVmGetInt("parts back"), 1, "once");
+    }
+    TandemVmSetInt("a hiding", 0);
+  }
+
   // The longest any waits for its turn, in frames, once all are hidden: ours
   // for a scene, all for their meshes; what one frame does at most.
   public static func TestTheLongestWaitOf75() -> Void {
@@ -972,6 +999,25 @@ private static func PartsOff(npc: ref<NPCPuppet>) -> array<ref<IComponent>> {
 @addMethod(TandemVisibility)
 public func VmTestAbsent(body: ref<GameObject>, gone: Bool) -> Void {
   this.NoteAbsent(body, gone, false);
+}
+
+// One part of it we switched off (a component of the engine's: counted as it
+// is switched on again).
+@addMethod(TandemVisibility)
+public func VmTestPartOff(body: ref<GameObject>) -> Void {
+  let off: array<ref<IComponent>>;
+  ArrayPush(off, new TargetingComponent());
+  this.KeepParts(body, off, false, false);
+}
+
+@addMethod(TandemVisibility)
+public func VmTestPartsBack(body: ref<GameObject>) -> Void {
+  this.PartsBack(body);
+}
+
+@replaceMethod(TandemVisibility)
+private static func PartOn(part: ref<IComponent>) -> Void {
+  TandemVmSetInt("parts back", TandemVmGetInt("parts back") + 1);
 }
 
 @addMethod(TandemVisibility)

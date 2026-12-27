@@ -341,6 +341,8 @@ public class TandemOwnContent {
       }
       if state >= 1 {
         ArrayErase(this.m_people, i);
+      } else {
+        TandemNative.LogDebug(s"own: people not sent away yet: \(this.PeopleWhy(world, this.m_people[i]))");
       }
       i -= 1;
     }
@@ -353,7 +355,7 @@ public class TandemOwnContent {
   // 1 away already, 2 to be sent away.
   private func PeopleState(world: ref<WorldStateSystem>, people: String) -> Int32 {
     let ref = CreateNodeRef(StrAfterFirst(people, " "));
-    if StrBeginsWith(people, "s ") {
+    if this.IsSpawner(world, people) {
       let spawner = world.GetPopulationSpawner(ref);
       if !IsDefined(spawner) {
         return 0;
@@ -361,30 +363,110 @@ public class TandemOwnContent {
       if !spawner.IsActive() {
         return 1;
       }
-      let out = spawner.GetActiveEntityIDs();
-      let spawned = spawner.GetSpawnedEntityIDs();
-      let restored = spawner.GetRestoredEntityIDs();
-      let reserved = spawner.GetReservedEntityIDs();
-      return ArraySize(out) + ArraySize(spawned) + ArraySize(restored) + ArraySize(reserved) > 0 ? 0 : 2;
+      let out = this.SpawnerOut(spawner);
+      return ArraySize(out) > 0 ? 0 : 2;
     }
     let community = world.GetCommunity(ref);
     if !IsDefined(community) {
       return 0;
     }
-    let active = false;
-    let entries = community.GetEntries();
-    for entry in entries {
-      active = active || IsDefined(entry) && entry.IsActive();
-    }
-    if !active {
+    if this.EntriesActive(community) == 0 {
       return 1;
     }
     return TandemHostWorld.PeopleOut(community) ? 0 : 2;
   }
 
+  // A phase may switch a spawner by a community's node (ma_cct_dtn_02's car):
+  // what the world has no community of is looked for as a spawner.
+  private func IsSpawner(world: ref<WorldStateSystem>, people: String) -> Bool {
+    return StrBeginsWith(people, "s ") || !IsDefined(world.GetCommunity(CreateNodeRef(StrAfterFirst(people, " "))));
+  }
+
+  private func EntriesActive(community: ref<CommunityWrapper>) -> Int32 {
+    let active = 0;
+    let entries = community.GetEntries();
+    for entry in entries {
+      if IsDefined(entry) && entry.IsActive() {
+        active += 1;
+      }
+    }
+    return active;
+  }
+
+  private func SpawnerOut(spawner: ref<PopulationSpawnerWrapper>) -> array<EntityID> {
+    let out = spawner.GetActiveEntityIDs();
+    this.AddIds(out, spawner.GetSpawnedEntityIDs());
+    this.AddIds(out, spawner.GetRestoredEntityIDs());
+    this.AddIds(out, spawner.GetReservedEntityIDs());
+    return out;
+  }
+
+  private func AddIds(out ids: array<EntityID>, more: array<EntityID>) -> Void {
+    for id in more {
+      if !ArrayContains(ids, id) {
+        ArrayPush(ids, id);
+      }
+    }
+  }
+
+  // How they stand, in words: on or off, how many are out by each list of
+  // the engine's (a person may be in several), how many of those stand as
+  // bodies and how far the nearest is from our V.
+  private func PeopleWhy(world: ref<WorldStateSystem>, people: String) -> String {
+    let ref = CreateNodeRef(StrAfterFirst(people, " "));
+    let ids: array<EntityID>;
+    if this.IsSpawner(world, people) {
+      let spawner = world.GetPopulationSpawner(ref);
+      if !IsDefined(spawner) {
+        return s"not in our world's record: \(people)";
+      }
+      ids = this.SpawnerOut(spawner);
+      return s"\(spawner.IsActive() ? "on" : "off"), \(this.BodiesOf(ids)): \(people)";
+    }
+    let community = world.GetCommunity(ref);
+    let entries = community.GetEntries();
+    let lists = [0, 0, 0, 0];
+    ids = community.GetActiveEntityIDs();
+    let active = ArraySize(ids);
+    for entry in entries {
+      if IsDefined(entry) {
+        let spawned = entry.GetSpawnedEntityIDs();
+        let spawning = entry.GetSpawningEntityIDs();
+        let restored = entry.GetRestoredEntityIDs();
+        let reserved = entry.GetReservedEntityIDs();
+        lists[0] += ArraySize(spawned);
+        lists[1] += ArraySize(spawning);
+        lists[2] += ArraySize(restored);
+        lists[3] += ArraySize(reserved);
+        this.AddIds(ids, spawned);
+        this.AddIds(ids, spawning);
+        this.AddIds(ids, restored);
+        this.AddIds(ids, reserved);
+      }
+    }
+    return s"\(this.EntriesActive(community)) of \(ArraySize(entries)) entries on, \(this.BodiesOf(ids)) (active \(active), spawned \(lists[0]), spawning \(lists[1]), restored \(lists[2]), reserved \(lists[3])): \(people)";
+  }
+
+  private func BodiesOf(ids: array<EntityID>) -> String {
+    let bodies = 0;
+    let nearest = -1.0;
+    let player = GetPlayer(this.m_game);
+    for id in ids {
+      let body = GameInstance.FindEntityByID(this.m_game, id);
+      if IsDefined(body) && IsDefined(player) {
+        bodies += 1;
+        let distance = Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition());
+        if nearest < 0.0 || distance < nearest {
+          nearest = distance;
+        }
+      }
+    }
+    return s"\(ArraySize(ids)) out, \(bodies) as bodies\(bodies > 0 ? s", the nearest \(nearest) m off" : "")";
+  }
+
   private func Dismiss(world: ref<WorldStateSystem>, people: String) -> Void {
     let ref = CreateNodeRef(StrAfterFirst(people, " "));
-    if StrBeginsWith(people, "s ") {
+    if this.IsSpawner(world, people) {
       world.DeactivatePopulationSpawner(ref);
     } else {
       world.DeactivateCommunity(ref);
@@ -534,6 +616,7 @@ public class TandemOwnContent {
   // as ours. `story own reward`: the test's reward again (the guard).
   // `story own apart all`: every gig of the catalogue told to the hook as
   // done apart (own-gig-home); `story own apart off`: the ledger's again.
+  // `story own people`: how the people of the activities that stand here are.
   // script logic: a test command's dispatch, no rule.
   public func Command(what: String) -> Void {
     if Equals(what, " apart all") {
@@ -553,6 +636,8 @@ public class TandemOwnContent {
       this.m_gigTestDone = Equals(what, " gig theirs");
       TandemStory.OwnGigAt(1u, at.X, at.Y, at.Z, EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game)));
       TandemNative.Log(s"own: test: a gig of ours \(this.m_gigTest ? "under way" : "over") here");
+    } else if Equals(what, " people") {
+      this.SayPeople();
     } else if Equals(what, " reward") {
       this.GiveTestReward();
       TandemNative.Log("own: test: the test's reward given again");
@@ -564,6 +649,20 @@ public class TandemOwnContent {
       }
       TandemNative.Log(s"own: \(ArraySize(keys)) piece(s) of our own content in the ledger; \(TandemStory.OwnGigsReport())");
     }
+  }
+
+  private func SayPeople() -> Void {
+    let world = GameInstance.GetWorldStateSystem();
+    if !IsDefined(world) || !world.IsReady() {
+      return;
+    }
+    for id in this.m_peopleOf {
+      let people = TandemStory.OwnPeople(id);
+      for ref in people {
+        TandemNative.Log(s"own: people of \(id): \(this.PeopleWhy(world, ref))");
+      }
+    }
+    TandemNative.Log("own: people: said");
   }
 
   private func Finish(marker: Uint32) -> Void {

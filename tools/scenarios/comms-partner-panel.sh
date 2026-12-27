@@ -3,7 +3,7 @@
 # comms.md, "The quickhack panel on a partner". Our V needs a cyberdeck, with
 # or without programs. To look at: comms-partner-panel-open: five entries with
 # an icon each, their words whole, tandem-peer over them and alone in the data
-# tab (no stranger's name, crime, affiliation or ability), none of the deck's
+# tab (no stranger's name, skull, crime, affiliation or ability), none of the deck's
 # programs. PANEL_LANGUAGE=fr-fr: that picture in French, nothing else.
 panel_language=${PANEL_LANGUAGE:-}
 if [ -n "$panel_language" ]; then
@@ -38,7 +38,7 @@ pick() {
   fi
   wait "$pilot" || fail "the pilot: $(grep -E 'FAIL|WARN' "$out/pilot-$downs.log" | tail -2 | tr '\n' ' ')"
   expect 'test query: scan = scanner on, target player [0-9]+ [0-9.]+ m, panel open' 5
-  # Their name, and nothing the game makes up of an NPC.
+  # Their name, no skull, and nothing the game makes up of an NPC.
   expect 'test query: scanned = name tandem-peer, nothing else' 5
   [ -z "$panel_language" ] || return 0
   expect "phone: tandem-peer: action $2 chosen on the panel" 5

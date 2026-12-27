@@ -18,12 +18,12 @@ expect 'in the session as player' 30
 expect 'home: in the host.s world; our V.s record begins' 20
 pause 3
 query guns vitem weapons
-query had vitem storage held
+query had item Items.CommonMaterial1
 # A component in: off our V, still its own in the record.
 query moved vitem storage in
 expect_value "$moved" = moved
 expect 'v record: 1 of .* stored: still our V.s in its record, 1 there' 5
-query in vitem storage held
+query in item Items.CommonMaterial1
 expect_value "$in" = "$had"
 # Out again: no gift, no second one.
 query back vitem storage out
@@ -53,7 +53,7 @@ pause 10
 query home vitem weapons
 expect_value "$home" = "$guns"
 # Two components came in the session (each "in" gives our V one first).
-query have vitem storage held
+query have item Items.CommonMaterial1
 two=$((had + 2))
 expect_value "$have" = "$two"
 # Our V as our save has it again for the next scenario (hostworld-leave).

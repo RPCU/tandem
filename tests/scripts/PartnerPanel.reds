@@ -134,7 +134,7 @@ public class TandemVmTestPartnerPanel {
     let game = GetGameInstance();
     let rook = TandemVmTestPartnerPanel.Body(7002ul) as NPCPuppet;
     TandemVmAssert(rook.CompileScannerChunks(), "told");
-    TandemVmEqualStr(TandemPartnerPanel.Scanned(game), "name Rook, nothing else", "Rook, no crime, no affiliation, no ability");
+    TandemVmEqualStr(TandemPartnerPanel.Scanned(game), "name Rook, nothing else", "Rook, no skull, no crime, no affiliation, no ability");
     BountyManager.CompleteBounty(rook);
     TandemVmAssert(!rook.GetBounty().m_awarded, "no bounty of theirs");
   }

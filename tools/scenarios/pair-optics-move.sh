@@ -101,7 +101,7 @@ expect_partner 'optics: our own eyes again \(Optics-Left\)' 5
 # ended by its own rule, 2026-12-27). Out of it again; the partner stays where it
 # is, within reach (200 m).
 take_car
-await_value driver '~' ' seat_front_left ' 30 mounted player 1
+await_value driver '~' ' seat_front_left ' 30 mounted
 $game pilot run tools/pilot/routines/leave-car.pilot >"$out/pilot-leave.log" 2>&1 ||
   fail "not staged: our V did not get out of its car: $(tail -2 "$out/pilot-leave.log" | tr '\n' ' ')"
 await_pvalue pdriver = none 20 mounted player 1

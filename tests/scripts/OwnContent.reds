@@ -115,6 +115,11 @@ private func PeopleState(world: ref<WorldStateSystem>, people: String) -> Int32 
 }
 
 @replaceMethod(TandemOwnContent)
+private func PeopleWhy(world: ref<WorldStateSystem>, people: String) -> String {
+  return "out";
+}
+
+@replaceMethod(TandemOwnContent)
 private func Dismiss(world: ref<WorldStateSystem>, people: String) -> Void {
   TandemVmSetStr("sent away", TandemVmGetStr("sent away") + people + "; ");
 }

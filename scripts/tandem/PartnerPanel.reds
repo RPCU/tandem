@@ -165,6 +165,12 @@ public abstract class TandemPartnerPanel {
     let attitude = new ScannerAttitude();
     attitude.Set(EAIAttitude.AIA_Friendly);
     board.SetVariant(defs.ScannerAttitude, ToVariant(attitude));
+    // The skull of an enemy far above our V: said off. Not said at all, the
+    // header left it on beside the name (2026-12-27).
+    let level = new ScannerLevel();
+    level.Set(0);
+    level.SetIndicator(false);
+    board.SetVariant(defs.ScannerLevel, ToVariant(level));
     return true;
   }
 
@@ -178,7 +184,8 @@ public abstract class TandemPartnerPanel {
     let defs = GetAllBlackboardDefs().UI_ScannerModules;
     let board = GameInstance.GetBlackboardSystem(game).Get(defs);
     let name = FromVariant<ref<ScannerName>>(board.GetVariant(defs.ScannerName));
-    let says = "";
+    let level = FromVariant<ref<ScannerLevel>>(board.GetVariant(defs.ScannerLevel));
+    let says = !IsDefined(level) || level.GetIndicator() ? ", a skull" : "";
     if IsDefined(FromVariant<ref<ScannerFaction>>(board.GetVariant(defs.ScannerFaction))) {
       says += ", affiliation";
     }

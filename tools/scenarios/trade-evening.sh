@@ -1,12 +1,34 @@
 # Hosting with real saves: a guest's game ends before it answers a trade, our game saves and is started again, and the trade is said again to that guest, once
 # shellcheck shell=bash disable=SC2317,SC2154
 # docs/architecture/trade.md, "Another evening". Saves as trade-autosave
-# does, on a test instance only: one autosave stays there, 100 eddies poorer.
+# does, on a test instance only: its saves are copied aside first
+# (saves.before-evening) and put back on every way out, as pair-pillion-save
+# does, or every later start of that instance would load this trade; a copy a
+# killed run left is put back first.
 case "$instance:$dir" in
 main:*) fail "this scenario saves: on an instance only (two-instances.md)" ;;
 */tandem-instances/*) ;;
 *) fail "not an instance's game: $dir" ;;
 esac
+prefix="$(dirname "$dir")/compatdata/pfx/drive_c/users/steamuser/Saved Games/CD Projekt Red"
+saves="$prefix/Cyberpunk 2077"
+kept="$prefix/saves.before-evening"
+# saves_back: the copy in its place, whole; the test's own saves go only then.
+# (The game stopped first: it writes there.) Nothing kept: nothing to do.
+saves_back() {
+  remote "[ -d '$kept' ]" || return 0
+  $game stop >/dev/null || true
+  remote "mv '$saves' '$kept.done' && mv '$kept' '$saves' && rm -rf '$kept.done'" || {
+    echo "  the instance's saves were not put back: they are in $kept"
+    return 1
+  }
+  echo "  the instance's saves are as they were"
+}
+saves_back || fail "the copy a run before left could not be put back"
+# (The harness's own trap goes with it: tools/scenario.sh.)
+trap 'saves_back || true; phase_report; early_stop; mirrors_stop; relay_stop' EXIT
+remote "rm -rf '$kept.part' && [ -d '$saves' ] && cp -aT '$saves' '$kept.part' && mv '$kept.part' '$kept'" ||
+  fail "the instance's saves could not be copied aside ($saves)"
 ensure host saves=on
 mark
 here="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
@@ -40,5 +62,5 @@ happened "$(since | grep -c 'trade: every trade answered' || true)" 'trade settl
 query after money
 expect_changed "$later" "$after" same
 reject 'watchdog: game thread silent'
-# Saving is on for this run alone.
-$game stop >/dev/null
+# Saving is on for this run alone, and its saves with it.
+saves_back || fail "the instance's saves were not put back"

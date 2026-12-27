@@ -547,7 +547,7 @@ since we can't do the regular quickhack on them anyway" (the user,
   "Mark target" stays last while linked.
 - **Hang up goes last**, as on the call: the panel opens with its first entry
   chosen, and a press ended the link (decision 2). Not linked, Call is first.
-- **The scanner's data tab** tells who it is and nothing else (`Tell`, the wrap
+- **The scanner's data tab** tells who it is and nothing else, the enemy's skull said off (`Tell`, the wrap
   of `NPCPuppet.CompileScannerChunks`; seen in game 2026-12-27 without it: a
   citizen's name drawn at random, "Wanted in Night City: smuggling…", the
   record's abilities and resistances). The name over the panel comes from the same
