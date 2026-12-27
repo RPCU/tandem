@@ -45,6 +45,21 @@ public class TandemEyes {
     return Equals(call.callPhase, questPhoneCallPhase.StartCall) ? 128 : 0;
   }
 
+  // Our V on a call: whether it is sent with its hand at its ear (core's
+  // pose::HoldsCall), by what else it does now. `was`: it is.
+  public static func HoldCall(game: GameInstance, player: ref<PlayerPuppet>, call: Bool, was: Bool) -> Bool {
+    if !call && !was {
+      return false;
+    }
+    let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    let velocity = player.GetVelocity();
+    let hands = TDBID.IsValid(TandemWeapons.Held(player, t"AttachmentSlots.WeaponRight")) || TDBID.IsValid(TandemWeapons.Held(player, t"AttachmentSlots.WeaponLeft"));
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
+    let revive = IsDefined(system) ? system.Revive() : null;
+    let up = !player.IsDead() && !(IsDefined(revive) && revive.IsDown());
+    return TandemNative.PoseCall(call, TandemMovement.Flags(psm), Vector4.Length2D(velocity), hands, player.IsInCombat(), VehicleComponent.IsMountedToVehicle(game, player), PlayerPuppet.GetSceneTier(player), up, was);
+  }
+
   // Ten times a second.
   public func Tick(now: Float, system: ref<TandemSystem>) -> Void {
     if now >= this.m_lookAt - 0.1 && now < this.m_lookAt {

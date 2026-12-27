@@ -34,10 +34,14 @@ float RiderReach(bool attached, float radius) {
   return radius + (attached ? kRiderHoldMargin : 0.f);
 }
 
-bool WantsRiders(bool mine, float nearestOther) { return mine && nearestOther <= kRiderReach; }
+bool WantsRiders(bool mine, float nearestOther, float closing) {
+  if (!mine || nearestOther > kRiderReach)
+    return false;
+  return nearestOther <= kRiderNear || nearestOther - kRiderSeen <= closing * kRiderLead;
+}
 
-bool AsksRiders(bool mine, float nearestOther, bool due, bool asked) {
-  return WantsRiders(mine, nearestOther) && (due || !asked);
+bool AsksRiders(bool mine, float nearestOther, float closing, bool due, bool asked) {
+  return WantsRiders(mine, nearestOther, closing) && (due || !asked);
 }
 
 bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, std::int32_t flags) {
@@ -46,6 +50,10 @@ bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, st
 
 bool Paired(bool owns, float apart, bool claimed) {
   return !owns && !claimed && apart >= 0.f && apart <= kPairMetres;
+}
+
+bool OneAnnouncer(proto::TrafficId a, proto::TrafficId b) {
+  return proto::TrafficOwner(a) == proto::TrafficOwner(b);
 }
 
 namespace {

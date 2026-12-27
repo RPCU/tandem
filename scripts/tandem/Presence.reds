@@ -177,6 +177,10 @@ public class TandemPresenceSync {
   // Our V's call as last read (Eyes.reds), and when it is read next.
   private let m_call: Int32;
   private let m_callAt: Float;
+  // It is sent with its hand at its ear (TandemEyes.HoldCall).
+  private let m_callHeld: Bool;
+  // (test) `presence call S`: on a call until then.
+  private let m_callTest: Float;
   private let m_hitsTaken: ref<TandemHitsTaken>;
   private let m_records: ref<TandemRecordMusic>;
 
@@ -257,6 +261,10 @@ public class TandemPresenceSync {
     this.m_chargeSentAt = 0.0;
     this.m_leftChargeSent = 0;
     this.m_leftChargeSentAt = 0.0;
+    this.m_callTest = 0.0;
+    if this.m_callHeld {
+      this.m_callHeld = TandemNative.PoseCall(false, 0, 0.0, false, false, false, 0, false, false);
+    }
     if IsDefined(this.m_hud) {
       this.m_hud.Clear();
     }
@@ -430,7 +438,7 @@ public class TandemPresenceSync {
   private func CallNow() -> Int32 {
     if this.m_last >= this.m_callAt || this.m_last < this.m_callAt - 0.1 {
       this.m_callAt = this.m_last + 0.1;
-      let call = TandemEyes.OurCall(this.m_game);
+      let call = this.m_last < this.m_callTest ? 128 : TandemEyes.OurCall(this.m_game);
       if call != this.m_call {
         this.m_call = call;
         TandemNative.Log(s"presence: our V \(call != 0 ? "is on a call" : "is on no call any more")");
@@ -483,6 +491,9 @@ public class TandemPresenceSync {
       flags = flags | this.m_records.Flag();
     }
     flags += this.CallNow();
+    if IsDefined(player) {
+      this.m_callHeld = TandemEyes.HoldCall(this.m_game, player, this.m_call != 0, this.m_callHeld);
+    }
     if TandemPresence.Send(this.m_health, flags) {
       this.Once(n"sent", s"presence: our V's health \(Cast<Int32>(this.m_health * 100.0)) % and flags \(flags) sent (then on change)");
     }
@@ -1344,6 +1355,14 @@ public class TandemPresenceSync {
   // ---- developer commands (tools/game.sh cmd presence ...) ----
 
   public func Command(command: String, system: ref<TandemSystem>) -> Void {
+    if StrBeginsWith(command, "call ") {
+      // (test) presence call S: our V on a holocall for S seconds, for the
+      // others alone (its eyes, its pose; no phone is touched).
+      this.m_callTest = this.m_last + StringToFloat(StrAfterFirst(command, " "));
+      this.m_callAt = 0.0;
+      TandemNative.Log(s"presence: (test) our V on a call for \(StrAfterFirst(command, " ")) s");
+      return;
+    }
     if StrBeginsWith(command, "pretend ") {
       // (test) presence pretend 4 (in a fight) | 32 (past guards) | 64 (its
       // record player plays) | off.

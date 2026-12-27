@@ -3414,7 +3414,7 @@ public class TandemSystem extends ScriptableSystem {
     if !this.m_waited || this.m_waitSaidAt - left >= 10.0 {
       this.m_waited = true;
       this.m_waitSaidAt = left;
-      TandemCoop.Notice(this.GetGameInstance(), "Session-Waiting", TandemNative.WaitingFor(), IntToString(CeilF(left)));
+      TandemCoop.Notice(this.GetGameInstance(), this.ReviveDown() ? "Session-WaitingDown" : "Session-Waiting", TandemNative.WaitingFor(), IntToString(CeilF(left)));
     }
   }
 

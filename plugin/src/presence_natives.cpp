@@ -473,21 +473,62 @@ struct TandemPresence : Red::IScriptable {
   // and sent with its place. "" when sent, else why not.
   static Red::CString SendCorpse(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity,
                                  Red::Vector4 position, float yaw) {
+    return SayCorpse(npc, entity, position, yaw, false).c_str();
+  }
+  // Every other game: how our copy lies, to its owner, who cannot read its own
+  // body and asked (proto::CorpseSeen). "" when sent, else why not.
+  static Red::CString AnswerCorpse(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity,
+                                   Red::Vector4 position, float yaw) {
+    return SayCorpse(npc, entity, position, yaw, true).c_str();
+  }
+  // Owner: a body of ours not read: the games that show it asked how it lies.
+  static void AskCorpse(std::uint32_t npc) {
+    Runtime::Get().AskCorpse(npc);
+    Combat::Get().Send(proto::CorpseSeen{.npc = npc});
+  }
+  // Owner: the answer taken, said to everyone as our own word and kept for our
+  // body to be laid so (LayCorpse). False: none yet.
+  static bool TakeCorpseSeen(std::uint32_t npc) {
+    const auto rest = Runtime::Get().TakeCorpseSeen(npc);
+    if (rest)
+      Combat::Get().Send(*rest);
+    return rest.has_value();
+  }
+  // The bodies their owners cannot read and asked us of since the last take.
+  static Red::DynArray<std::uint32_t> TakeCorpseAsks() {
+    Red::DynArray<std::uint32_t> out;
+    for (const auto npc : Runtime::Get().TakeCorpseAsks())
+      out.EmplaceBack(npc);
+    return out;
+  }
+  // What to do now with a body not laid or not read (presence::SettleBody): 0
+  // wait, 1 try, 2 it stays as it fell.
+  static std::int32_t SettleBody(float metres, bool inView, std::int32_t tries, float since) {
+    return static_cast<std::int32_t>(presence::SettleBody(metres, inView, tries, since));
+  }
+  static std::string SayCorpse(std::uint32_t npc, Red::Handle<Red::ent::Entity> &entity,
+                               const Red::Vector4 &position, float yaw, bool answer) {
     if (npc == 0 || !entity)
       return "no body";
     std::string why;
     const auto bodies = engine::ReadRagdoll(entity.GetPtr(), why);
     if (bodies.empty())
-      return why.c_str();
+      return why;
     if (bodies.size() > proto::kMaxRagdollBodies)
       return std::format("its ragdoll has {} bodies, more than {}", bodies.size(),
-                         proto::kMaxRagdollBodies)
-          .c_str();
+                         proto::kMaxRagdollBodies);
     proto::CorpsePose corpse{
         .npc = npc, .position = {position.X, position.Y, position.Z}, .yaw = yaw};
     corpse.bodies = Wire(corpse.position, bodies);
     if (!proto::Fits(corpse))
       return "its place or heading is not a number";
+    if (answer) {
+      Combat::Get().Send(proto::CorpseSeen{.npc = npc,
+                                           .position = corpse.position,
+                                           .yaw = corpse.yaw,
+                                           .bodies = std::move(corpse.bodies)});
+      return "";
+    }
     Combat::Get().Send(corpse);
     // The bodies as sent (cm, quaternion × 32767): the mock player's
     // resting body is one of these (peer RestingBodies).
@@ -939,6 +980,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(TakeNpcVoices);
   RTTI_METHOD(SendCorpse);
   RTTI_METHOD(TakeCorpses);
+  RTTI_METHOD(AnswerCorpse);
+  RTTI_METHOD(AskCorpse);
+  RTTI_METHOD(TakeCorpseSeen);
+  RTTI_METHOD(TakeCorpseAsks);
+  RTTI_METHOD(SettleBody);
   RTTI_METHOD(LayCorpse);
   RTTI_METHOD(LayDeathBody);
   RTTI_METHOD(CorpseApart);

@@ -525,7 +525,7 @@ entered`, and still seated when it can be; a street car's rider out of sight
   (§13.231). Twice a second
   (`traffic::kRiderInterval`, `Traffic.reds` `Riders`) the owner gives the
   other Vs' places to the plugin, which appends each (radius
-  `traffic::kRiderKeep`, 50 m) to those places after each of the
+  `traffic::kRiderKeep`, 90 m) to those places after each of the
   population system's reference updates, has the places' read count a
   rider (kind 2) within one of ours (on 2.51 the read is inlined in seven
   places: an assembly thunk at each that gives back every register, as
@@ -535,8 +535,9 @@ entered`, and still seated when it can be; a street car's rider out of sight
   sphere (`traffic::RiderReach`: the driver of a car standing at the
   sphere's edge, 85.2 m from V, came and went every half second and its
   copy left its seat, pair-glass 2026-12-07), and asks the occupant spawner of
-  each car of ours within `traffic::kRiderReach` (45 m) of another V for
-  its own spawn (`TandemWheels.SetPartnerPlaces`, `SpawnRiders`;
+  each car of ours within `traffic::kRiderNear` (45 m) of another V, or
+  within `traffic::kRiderReach` (85 m) and coming (at its speed within `kRiderSeen`,
+  30 m, in `kRiderLead`, 5 s, or less: `traffic::WantsRiders`), for its own spawn (`TandemWheels.SetPartnerPlaces`, `SpawnRiders`;
   `engine/riders.cpp`), a car just come within reach on the round it comes
   (`traffic::AsksRiders`: one the crowd spawned 29 m from the partner had
   waited 0.54 s); the riders of the cars asked are read every NPC
@@ -545,8 +546,21 @@ entered`, and still seated when it can be; a street car's rider out of sight
   before our controller (`npcs::FollowsSeat`): seated `kBodySettle` (1 s)
   after its body came, which our controller's `npcs::kRigLoad` (2 s) had
   pushed to 3 s; one seated before then keeps the seat's controller, ours
-  going on once it is out of the seat (`Attach`). From a car entering 45 m
-  of the partner to its riders seated there: their spawn, at most 0.1 s to
+  going on once it is out of the seat (`Attach`). At 45 m (until 2026-12-27) a street's
+  riders were seen 6.9 s after their car was told (median of 100: 4.0 until they
+  were asked for, 1.2 to their seat, 1.4 to a pose that sits), and 3 of 12 cars drove past
+  the partner with nobody (`pair-near-cars`). At 85 m for every car: seen 3.3 s after,
+  17 of 133 looks at a car near with nobody, and 0.5 ms more of the owner's tick (each
+  rider is an NPC of its), so past 45 m only one that comes (not yet run in game). Of
+  those 17 nearly all were riders mounted and shown whose body was 16 to 27 km from
+  its car, for as long as it sat: 9 of the 59 seen near that had our controller before
+  the mount, none of 9 that had not (few: likely the cause, not proven). So a rider
+  still to sit in a street car gets none of ours (`Attach`; on foot it does), and one
+  mounted more than 12 m from its car counts as out of its seat (`OutOfSeat`): out of
+  sight and seated again after 1 s. One never sat: its car, handed over at a light, was
+  taken as the pair of another of its record; two cars one game announced are never a
+  pair (`traffic::OneAnnouncer`). From a car within
+  reach to its riders seated there: their spawn, at most 0.1 s to
   be shared, 1 s, and the seat gate (four a second; a car's copy here 2 s,
   `npcs::kFreshCar`), 1.5 s at best: a car at 8 m/s covers the 25 m to
   20 m of the partner in about 3 s. Timeline of a car the crowd spawned

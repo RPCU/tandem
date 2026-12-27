@@ -148,7 +148,7 @@ public:
   // The relay link, if the session has one (host: its join code).
   std::optional<RelayStatus> Relay() const;
   // Guest through a relay: the session's secret, to join again without the
-  // code once it expired.
+  // code once it expired. Host: its session's.
   std::optional<RelaySecret> RelaySessionSecret() const;
   // Direct paths through the relay's introductions (hole punching) on or
   // off; off sends everything back through the relay at once.

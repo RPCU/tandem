@@ -4155,3 +4155,50 @@ TEST_CASE("a host joined by address is probed: online while it hosts, offline on
   CHECK_FALSE(net::Session::Probe("127.0.0.1", port, 500ms));
   CHECK(SecondsSince(start) < 1.5);
 }
+
+TEST_CASE("a body its owner cannot read: asked of who shows it, answered to the owner alone") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(a, error);
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(b, error);
+  const std::vector<proto::RagdollBody> bodies{
+      {.offset = {0, 0, 90}, .rotation = {0, 0, 0, 32767}}};
+  REQUIRE(Pump({host.get(), a.get(), b.get()},
+               [&](std::size_t, const auto &) { return a->IsJoined() && b->IsJoined(); }));
+  PumpFor({host.get(), a.get(), b.get()}, 200ms, [](std::size_t, const auto &) {});
+  host->SendNpcGone({.npc = 7, .reason = proto::kGoneDead});
+  // Its owner answers nobody, and only its owner asks.
+  CHECK_FALSE(host->SendCombat(proto::CorpseSeen{.npc = 7, .bodies = bodies}));
+  CHECK_FALSE(a->SendCombat(proto::CorpseSeen{.npc = 7}));
+  CHECK(host->SendCombat(proto::CorpseSeen{.npc = 7}));
+  int asked = 0;
+  std::vector<proto::CorpseSeen> answers;
+  bool astray = false;
+  PumpFor({host.get(), a.get(), b.get()}, 500ms, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *combat = std::get_if<events::Combat>(&event))
+        if (const auto *seen = std::get_if<proto::CorpseSeen>(&combat->message)) {
+          if (i == 0) {
+            answers.push_back(*seen);
+          } else if (seen->bodies.empty()) {
+            ++asked;
+            auto &game = i == 1 ? a : b;
+            CHECK(game->SendCombat(
+                proto::CorpseSeen{.npc = 7, .position = {float(i), 0, 0}, .bodies = bodies}));
+          } else {
+            astray = true;
+          }
+        }
+  });
+  CHECK(asked == 2);
+  CHECK_FALSE(astray);
+  REQUIRE(answers.size() == 2);
+  // Each in its own name, stamped by the host.
+  for (const auto &seen : answers)
+    CHECK(seen.player == (seen.position.x == 1.f ? a->You() : b->You()));
+}

@@ -7,6 +7,7 @@
 // values, asks `TandemSessionRules` (plugin/src/coop_natives.cpp,
 // CoopNatives.reds) and does what they answer.
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -59,6 +60,9 @@ std::uint32_t WatchJoin(std::int32_t role, std::int32_t state, bool arriving, bo
 class ComeBack {
 public:
   static constexpr std::uint64_t kWithinUs = 120'000'000;
+  // ...with our V down: nothing tells a host whose game crashed from a line
+  // lost for a moment, and a V lies through no more than this for it.
+  static constexpr std::uint64_t kLyingUs = 20'000'000;
   static constexpr std::uint64_t kHeldUs = 10'000'000;
   static constexpr std::uint64_t kTryEveryUs = 1'000'000; // from one try's end to the next
   // A session we were in ended so, now: true when we wait for it (a line lost
@@ -72,13 +76,20 @@ public:
   // kHeldUs, the same two minutes go on.
   void Back(std::uint64_t nowUs);
   void Over() { *this = {}; }
-  bool Waits(std::uint64_t nowUs) const { return !m_backUs && m_untilUs && nowUs < *m_untilUs; }
+  // Our V lies down or out through this wait: kLyingUs from the loss at most.
+  void Lies() { m_lies = true; }
+  bool Waits(std::uint64_t nowUs) const { return !m_backUs && m_untilUs && nowUs < Until(); }
   // Seconds left (0: not waiting), and whom for.
   float Left(std::uint64_t nowUs) const;
   const std::string &Host() const { return m_host; }
 
 private:
+  std::uint64_t Until() const {
+    return m_lies ? std::min(*m_untilUs, m_lostUs + kLyingUs) : *m_untilUs;
+  }
   std::optional<std::uint64_t> m_untilUs, m_backUs;
+  std::uint64_t m_lostUs{};
+  bool m_lies{};
   std::string m_host;
 };
 
