@@ -13,7 +13,7 @@ if [ "${TINT:-on}" = off ]; then
   cmd test tint off
   pcmd test tint off
 fi
-note "tint ${TINT:-on}, ${QUICK:+a style put on just after the draw}${QUICK:-as at the glamdoc}, $rounds rounds"
+note "tint ${TINT:-on}, ${QUICK:+a style put on just after the draw}${QUICK:-as at the glamdoc}, $rounds rounds, ${GAP:-3} s between arms away and style off"
 cmd test arms Items.StrongArms
 expect 'test arms: Items.StrongArms .* installed and drawn' 20
 cmd test style strongarms 0 0 1
@@ -57,6 +57,9 @@ wear() { # NAME STYLE
 }
 off() {
   pcmd test arms holster
+  # (A style changed while the arms still go away leaves their parts on V, the
+  # engine asking the new style what to take off: research §13.533. GAP=0: so.)
+  pause "${GAP:-3}" # settle: its arms away before the style goes
   pcmd test style off
   pause "$1" # settle: past the 10 s a pair is kept
 }

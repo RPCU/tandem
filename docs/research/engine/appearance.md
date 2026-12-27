@@ -757,8 +757,21 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   where one go has none of them hanging. [2.51-offline]
 - In the dump the 192 are 192 different parts, the count is the 193rd's address,
   27 more components were to come. By the timing it was our V, 0.17 s after a
-  third glamdoc's style was put on it, its gorilla arms just drawn. What fills
-  the list: `test query loose`. [unverified]
+  third glamdoc's style was put on it, its gorilla arms just drawn. [2.51-offline]
+- **What filled it: our own V's parts pile up over changes of style.**
+  `pair-arms-wear`, tint off, 18:31: 158 parts, 29 of them loose, at rest; then
+  183/37, 192/40, 626/190 and 2120/687 after each `test style off`, most of them
+  `fx_spawner` (147, then 221), which each knuckles file and the plain drawn
+  arms have. A partner's body stayed at 151 to 175. [2.51-tested]
+- The step that puts a thing's look on its holder and takes it off (`0x142565630`,
+  §13.521) asks the customization's state for the group's keys both times: a
+  style changed in between, it takes off keys that are not there and the first
+  ones stay. There the style went 0.27 s after the holster. That each change
+  multiplies what is there is not explained by it. [2.51-offline] Whether it
+  comes at a player's pace, and with no session: `arms-wear-alone`. [unverified]
+- A second list with no check: `0x141810360` gathers what hangs from one part,
+  256 places, the count right behind; the crash at `0x14181043A` (18:32:24, 2120
+  parts). [2.51-offline]
 - Barghest's holstered gorilla arms (`…_barghest__cyberware_01_tpp.app`) name
   their parts as drawn ones (`a0_005_ma__strongarms_l`), the only brand of the
   gorilla arms that does; its drawn hand has 25 and 24 materials, its holstered
