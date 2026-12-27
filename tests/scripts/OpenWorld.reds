@@ -214,6 +214,16 @@ public class VmMappins extends MappinSystem {
     return this.vmPins;
   }
 
+  public func GetMappin(mappinId: NewMappinID) -> ref<IMappin> {
+    for mappin in this.vmPins {
+      let pin = mappin as VmPin;
+      if pin.vmId == mappinId.value {
+        return pin;
+      }
+    }
+    return null;
+  }
+
   public func GetManuallyTrackedMappinID() -> NewMappinID {
     let id: NewMappinID;
     id.value = this.vmTracked;
