@@ -427,6 +427,7 @@ public:
   // newest view (a view lost or late) the place goes on as it went, for
   // `carryUs` at most, where it looks held: a body and a car are drawn on
   // so too (sync::Track), and eyes that stood still fell behind their head.
+  // A jump is never carried on, its cut told or lost.
   bool AtMoment(std::uint64_t momentUs, CameraView &out, std::uint64_t carryUs = 0) const;
   // The newest view's moment (0: none).
   std::uint64_t NewestUs() const { return m_samples.empty() ? 0 : m_samples.back().timeUs; }
