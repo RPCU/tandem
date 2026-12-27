@@ -30,6 +30,9 @@ public class TandemReactionsSync {
   private let m_game: GameInstance;
   // Guest: proxies that died with no death reaction from the host yet.
   private let m_deaths: array<ref<TandemPendingDeath>>;
+  // The bodies dead in a seat, their ragdoll off (SeatedDeath): each falls once
+  // out of it, however it came out (OutOfSeats).
+  private let m_seated: array<EntityID>;
   // Guest: proxies whose death the host's reaction already played, one
   // entry a death reaction or a ragdoll (a ragdoll's end takes its entry
   // back: an NPC thrown that got up dies again with its own word, or none).
@@ -66,6 +69,7 @@ public class TandemReactionsSync {
   // them again), so do its deaths waiting and played.
   public func End() -> Void {
     ArrayClear(this.m_deaths);
+    ArrayClear(this.m_seated);
     ArrayClear(this.m_played);
     ArrayClear(this.m_playedAt);
   }
@@ -220,6 +224,29 @@ public class TandemReactionsSync {
       }
     }
     this.m_deaths = waiting;
+    this.OutOfSeats();
+  }
+
+  // The ragdoll of one dead in its seat is given back as LeaveSeatSpot takes it
+  // out; the engine takes it out too (its car blown up or turned over, thrown):
+  // it stayed as it sat, in the air or on the road.
+  private func OutOfSeats() -> Void {
+    let i = ArraySize(this.m_seated) - 1;
+    while i >= 0 {
+      let body = GameInstance.FindEntityByID(this.m_game, this.m_seated[i]) as NPCPuppet;
+      if !IsDefined(body) || body.IsRagdolling() {
+        ArrayErase(this.m_seated, i);
+      } else {
+        let info = GameInstance.GetMountingFacility(this.m_game).GetMountingInfoSingleWithIds(this.m_seated[i]);
+        if !EntityID.IsDefined(info.parentId) {
+          ArrayErase(this.m_seated, i);
+          body.SetDisableRagdoll(false);
+          body.QueueEvent(CreateForceRagdollEvent(n"tandem_out_of_its_seat"));
+          TandemNative.LogDebug(s"reaction: \(EntityID.ToDebugString(body.GetEntityID())), dead in its seat, is out of it: it falls");
+        }
+      }
+      i -= 1;
+    }
   }
 
   // One dead in its seat: the seat's death at once (its owner's sends nothing to
@@ -237,6 +264,7 @@ public class TandemReactionsSync {
     if !death.seated {
       death.seated = true;
       death.at = now;
+      ArrayPush(this.m_seated, body.GetEntityID());
       this.DiesSeated(death.npc, body);
       return 1;
     }
