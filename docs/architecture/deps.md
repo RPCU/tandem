@@ -38,7 +38,9 @@ next patch that comes first (below, "Official releases").
   zip, unpacked into `build/deps/<name>/install`, stamped `source release`;
   then `stage` and `symbols`. Moving one: `npins -d deps/npins add url URL
 --name NAME-release --frozen` (and `-symbols`), the requirement in
-  `compat::kRequirements` and the guides.
+  `compat::kRequirements`, the guides, and the hashes of its `.dll` and
+  `.exe` files in `tools/shipped-mods.sha256` (from the zip whose hash the pin
+  has), which `task release:check` compares with the packed ones.
 - `list`: each pin, its revision, our patch count, a checkout if any.
 - `src`: every patched source into `build/deps/src`.
 - `edit NAME`: a git checkout of the pin in `.cache/deps/NAME`, our patches

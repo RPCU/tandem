@@ -62,7 +62,6 @@ between a session's host and guests; it never parses game traffic.
   `TestCodeFailuresFromEveryoneAreCapped`,
   `TestWrongCodesAreRememberedUnderPressure`, `TestCodeProofsAreChecked`,
   "wrong codes keep the relay busy…" (`tests/relay_test.cpp`).
-
 - **Abuse limits**: unknown addresses never get an answer to data (no
   reflection); only registration-type requests (register, resolve a code,
   a host ID's, a page of the lobby list), padded to 64 bytes or more, are
@@ -651,35 +650,35 @@ Measured on the laptop (Ryzen 7 6800U, 16 threads, Go 1.27, `go test
 
 Wire format (`relay/internal/relay/wire.go`, big-endian, `TNR1` + type):
 
-| Type                   | Body                                                         | Direction                    |
-| ---------------------- | ------------------------------------------------------------ | ---------------------------- |
-| 1 `RegisterHost`       | secret 16, host token 32, pad to 64                          | host → relay                 |
-| 2 `RegisterGuest`      | secret 16, pad to 64                                         | guest → relay                |
-| 3 `Registered`         | channel 2                                                    | relay → client               |
-| 4 `Data`               | channel 2, ENet datagram                                     | both ways                    |
-| 5 `Keepalive`          | —                                                            | client → relay               |
-| 6 `Error`              | code 1 (bad token, no session, full…)                        | relay → client               |
-| 7 `RequestCode`        | secret 16, renew 1, pad to 64                                | host → relay                 |
-| 8 `Code`               | code 6, seconds left 2                                       | relay → host                 |
-| 9 `ResolveCode`        | code 6, pad to 64                                            | guest → relay (unregistered) |
-| 10 `Secret`            | secret 16                                                    | relay → guest                |
-| 11 `Redirect`          | family 1 (4 or 6), address 4 or 16, port 2                   | relay → client               |
-| 12 `RejoinGuest`       | secret 16, channel 2, pad to 64                              | guest → relay                |
-| 13 `ReclaimCode`       | secret 16, code 6, seconds left 2, pad 64                    | host → relay                 |
-| 14 `Addresses`         | flags 1, count 1, count × (IPv4 4, port 2), pad 64           | client → relay               |
-| 15 `Introduce`         | channel 2, nonce 4, flags 1, public 4+2, LAN 4+2             | relay → host and guest       |
-| 16 `Punch`             | nonce 4, channel 2, ack 1                                    | client ↔ client              |
-| 17 `Probe`             | nonce 4, pad to 64                                           | client → relay (anyone)      |
-| 18 `Observed`          | nonce 4, family 1, address 4 or 16, port 2                   | relay → client               |
-| 19 `RegisterHostKeep`  | secret 16, host token 32, salt 4, pad 64                     | host → relay                 |
-| 20 `Challenge`         | stamp 4, bits 1, MAC 16                                      | relay → host (no token)      |
-| 21 `RegisterHostOpen`  | secret 16, stamp 4, bits 1, MAC 16, nonce 8, pad 64          | host → relay                 |
-| 22–27                  | host IDs (see Host IDs)                                      |                              |
-| 29 `Announce`          | secret 16, flags 1, listing, pad 64                          | host → relay                 |
-| 30 `Listed`            | state 1 (off, listed, refused)                               | relay → host                 |
-| 31 `ListSessions`      | region 1, shard 1, after 6, pad to 64…1200                   | client → relay (anyone)      |
-| 32 `SessionList`       | cursor 4, label, count 1, entries (code 6, flags 1, listing) | relay → client               |
-| 33 `ResolveCodeProved` | code 6, stamp 4, bits 1, MAC 16, nonce 8, pad 64             | guest → relay (unregistered) |
+| Type                  | Body                                                         | Direction                    |
+| --------------------- | ------------------------------------------------------------ | ---------------------------- |
+| 1 `RegisterHost`      | secret 16, host token 32, pad to 64                          | host → relay                 |
+| 2 `RegisterGuest`     | secret 16, pad to 64                                         | guest → relay                |
+| 3 `Registered`        | channel 2                                                    | relay → client               |
+| 4 `Data`              | channel 2, ENet datagram                                     | both ways                    |
+| 5 `Keepalive`         | —                                                            | client → relay               |
+| 6 `Error`             | code 1 (bad token, no session, full…)                        | relay → client               |
+| 7 `RequestCode`       | secret 16, renew 1, pad to 64                                | host → relay                 |
+| 8 `Code`              | code 6, seconds left 2                                       | relay → host                 |
+| 9 `ResolveCode`       | code 6, pad to 64                                            | guest → relay (unregistered) |
+| 10 `Secret`           | secret 16                                                    | relay → guest                |
+| 11 `Redirect`         | family 1 (4 or 6), address 4 or 16, port 2                   | relay → client               |
+| 12 `RejoinGuest`      | secret 16, channel 2, pad to 64                              | guest → relay                |
+| 13 `ReclaimCode`      | secret 16, code 6, seconds left 2, pad 64                    | host → relay                 |
+| 14 `Addresses`        | flags 1, count 1, count × (IPv4 4, port 2), pad 64           | client → relay               |
+| 15 `Introduce`        | channel 2, nonce 4, flags 1, public 4+2, LAN 4+2             | relay → host and guest       |
+| 16 `Punch`            | nonce 4, channel 2, ack 1                                    | client ↔ client              |
+| 17 `Probe`            | nonce 4, pad to 64                                           | client → relay (anyone)      |
+| 18 `Observed`         | nonce 4, family 1, address 4 or 16, port 2                   | relay → client               |
+| 19 `RegisterHostKeep` | secret 16, host token 32, salt 4, pad 64                     | host → relay                 |
+| 20 `Challenge`        | stamp 4, bits 1, MAC 16                                      | relay → host (no token)      |
+| 21 `RegisterHostOpen` | secret 16, stamp 4, bits 1, MAC 16, nonce 8, pad 64          | host → relay                 |
+| 22–27                 | host IDs (see Host IDs)                                      |                              |
+| 29 `Announce`         | secret 16, flags 1, listing, pad 64                          | host → relay                 |
+| 30 `Listed`           | state 1 (off, listed, refused)                               | relay → host                 |
+| 31 `ListSessions`     | region 1, shard 1, after 6, pad to 64…1200                   | client → relay (anyone)      |
+| 32 `SessionList`      | cursor 4, label, count 1, entries (code 6, flags 1, listing) | relay → client               |
+| 33 `ResolveCodeProved` | code 6, stamp 4, bits 1, MAC 16, nonce 8, pad 64 | guest → relay (unregistered) |
 
 A listing: players 1, max 1, protocol 2, game 2, release 3, name length 1,
 name. Type 28 is another change's (sealed registration).

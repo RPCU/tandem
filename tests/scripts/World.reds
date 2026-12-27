@@ -322,6 +322,11 @@ public class VmAttitude extends AttitudeAgent {
 
 public class VmCharacterRecord extends Character_Record {
   public let vmCrowd: Bool;
+  public let vmChild: Bool;
+
+  public func IsChild() -> Bool {
+    return this.vmChild;
+  }
 
   public func IsCrowd() -> Bool {
     return this.vmCrowd;

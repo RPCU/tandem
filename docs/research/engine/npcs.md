@@ -700,3 +700,30 @@ generic__lie_ground_lean_*__dead__*` and
   player's, a vehicle's or a takedown's. Before a puppet is put in a new one,
   count the puppet's parts in game
   (`body_whole`, `body_kept`).
+
+### 13.526 A child of the crowd has no hit, death or ragdoll of its own (2026-12-27, final.reds and TweakDB of 2.51, two entity templates read from the archives, every log kept in the worktrees; not run)
+
+- 16 of the 17 records with the attitude group `child_ow` or the reaction
+  preset `ReactionPresets.Child` have `isChild` set
+  (`Character_Record.IsChild`); 40 more records have it. The one the soak met
+  each time is `D49C9BFC:15`. [2.51-offline]
+- Its template (hash `0xbae278c372fd78d2`: the look
+  `citizen__children_mc.app`) names locomotion and crowd reaction
+  animations alone (flee, fear, panic, disturbed). `Character.HomelessMan`'s
+  names the reactions as well: impact, stagger, knockdown, death, defeated,
+  ragdoll recovery. [2.51-offline]
+- V's gun lowers at one (`PlayerPuppet.IsTargetChildNPC`,
+  `m_isAimingAtChild`, `final.reds (2.51)`:44743), and a record flag takes
+  them away while V drives (`DespawnChildCommunityWhenPlayerInVehicle`; the
+  engine reads it, no script). No script drops a hit on one. [2.51-offline]
+- In all the logs kept, three were ever struck, each by the mock player's own
+  strikes (two NPC's bullets, a device); all three died. None fell, none got
+  a physics body in 10 s of asking, and they are every body a game of ours
+  could not read. One told a death reaction (whose
+  animation that template does not name), the two others none; for one killed in a
+  workspot the game asks for a ragdoll instead of the animation
+  (`AIDeathReactionsTask.ShouldUseRagdoll`). [2.51-verified] the logs; that
+  the missing ragdoll is the rig's, not the engine's refusal: by these three
+- **So** a dead one stays in the pose it died in, on its feet or on its seat,
+  on every game. Tandem hurts none from another game's word:
+  `TandemOutcomes.IsChild`.

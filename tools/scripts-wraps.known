@@ -362,6 +362,7 @@ WarningMessageGameController.OnWarningMessageUpdate 0bed09d52e0a 2.51
 Window.OnPhysicalDestructionEvent dc8f1e477edd 2.51
 WorldMapMenuGameController.RefreshInputHints 93e2bf232a1e 2.51
 WorldMapMenuGameController.TryFastTravel 22aff8cc03b8 2.51
+WorldMapMenuGameController.TryTrackQuestOrSetWaypoint dc3039c0aecb 2.51
 WorldMapMenuGameController.UpdateTooltip 6bc57c98f6be 2.51
 WorldMappinsContainerController.CreateMappinUIProfile d49801d95d75 2.51
 dialogWidgetGameController.OnInteractionsChanged ac960fd2cc58 2.51

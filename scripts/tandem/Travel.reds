@@ -1891,6 +1891,7 @@ private final func TryFastTravel() -> Void {
 @wrapMethod(WorldMapMenuGameController)
 private final func RefreshInputHints() -> Void {
   wrappedMethod();
+  this.TandemRouteOnMap();
   let name = "";
   if this.HasSelectedMappin() {
     name = TandemMarkers.NameOf(this.selectedMappin.GetMappin());
