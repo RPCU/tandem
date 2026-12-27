@@ -112,6 +112,8 @@ public class TandemCar {
   public let x: Float;
   public let y: Float;
   public let z: Float;
+  // Another game's, its body put off: when it was last tried (AskPutOff).
+  public let triedAt: Float;
   // Another game's, bodiless: since when it has not moved (CheckBody).
   public let stoodAt: Float;
   // Proxies, the consistency checks: since when its body is missing (0: not so).
@@ -229,6 +231,8 @@ public class TandemTraffic {
   private let m_spawnAt: Float;
   private let m_spawnNow: Int32;
   private let m_spawnTickAt: Float;
+  // When a body put off was last asked for (AskPutOff).
+  private let m_lateAt: Float;
   private let m_spawnTick: Int32;
   // (test: vehicle lamps sync off) no headlight read or set.
   private let m_lampsOff: Bool;
@@ -430,6 +434,7 @@ public class TandemTraffic {
       this.m_lastCheck = now;
       this.Check();
     }
+    this.AskPutOff();
     // Bodies nobody asked for after a while are parked cars like any other.
     let kept: array<ref<TandemAdopted>>;
     for adopted in this.m_adopted {
@@ -2605,6 +2610,50 @@ public class TandemTraffic {
     } else if TandemTrafficRules.RespawnDue(EntityID.IsDefined(car.body), car.goneSince, wait, this.m_now) {
       this.Respawn(car, rebuilt, wait);
     }
+  }
+
+  // The bodies put off as our V came into another game's street, eight a
+  // second, the nearest first. Left to the check alone, in one tick a second,
+  // they came two a second in no order: 48 cars in 25 s, one 16 m from our V
+  // the 28th (pair-listen-npc, 2026-12-27). One that must still wait (ours
+  // stands there) is tried again a second later.
+  private func AskPutOff() -> Void {
+    if this.m_now >= this.m_lateAt && this.m_now - this.m_lateAt < TandemTraffic.LateEvery() || this.SpawnsSpent() {
+      return;
+    }
+    this.m_lateAt = this.m_now;
+    let car = this.NearestPutOff();
+    if !IsDefined(car) {
+      return;
+    }
+    car.triedAt = this.m_now;
+    // (Noted long enough ago: core traffic::RespawnDue, a first body.)
+    car.goneSince = MaxF(this.m_now - 1.0, 0.001);
+    this.CheckBody(car, false);
+  }
+
+  public static func LateEvery() -> Float {
+    return 0.125;
+  }
+
+  private func NearestPutOff() -> ref<TandemCar> {
+    let player = GetPlayer(this.m_game);
+    let nearest: ref<TandemCar>;
+    if !IsDefined(player) {
+      return nearest;
+    }
+    let here = player.GetWorldPosition();
+    let best = 250.0;
+    for car in this.m_cars {
+      if !EntityID.IsDefined(car.body) && !car.own && !car.mine && !car.claimed && (car.triedAt <= 0.0 || AbsF(this.m_now - car.triedAt) >= 1.0) {
+        let far = Vector4.Distance(here, Vector4(car.x, car.y, car.z, 1.0));
+        if far < best {
+          best = far;
+          nearest = car;
+        }
+      }
+    }
+    return nearest;
   }
 
   // A gone body's spawn waits (CheckBody): ours stands there, its first was

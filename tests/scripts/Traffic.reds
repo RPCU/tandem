@@ -1877,6 +1877,23 @@ public func VmTestAnnounce(event: TandemStreetEvent) -> Void {
   this.OnSpawn(event);
 }
 
+@addMethod(TandemTraffic)
+public func VmTestPutOff(now: Float) -> Void {
+  this.m_now = now;
+  this.AskPutOff();
+}
+
+@addMethod(TandemTraffic)
+public func VmTestBodied() -> array<Uint32> {
+  let ids: array<Uint32>;
+  for car in this.m_cars {
+    if EntityID.IsDefined(car.body) {
+      ArrayPush(ids, car.id);
+    }
+  }
+  return ids;
+}
+
 public class TandemVmTestTrafficArrival {
   // Our V comes into another game's street: forty of its cars announced in
   // one tick, a hundred vehicles of our own world there, one of them on the
@@ -1919,6 +1936,59 @@ public class TandemVmTestTrafficArrival {
       }
     }
     TandemVmEqualStr(bodied, "2001;2002;", "two bodies this tick, none beside our own vehicle");
+  }
+
+  // The rest of them, a tick thirty times a second: eight a second at most,
+  // the nearest first, all there within 6 s (pair-listen-npc, 2026-12-27: 25 s
+  // for 48, one 16 m from our V the 28th). The one a vehicle of ours stands on
+  // waits, and holds none up.
+  public static func TestArrivalPutOffNearestFirst() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    traffic.VmTestLive(VmTraffic.World(30500ul, new Vector4(31.0, 0.0, 0.0, 1.0)));
+    let i = 0;
+    while i < 40 {
+      let event: TandemStreetEvent;
+      event.kind = 1;
+      event.id = 2000u + Cast<Uint32>(i);
+      event.record = t"Vehicle.Other";
+      event.x = 30.0;
+      event.y = Cast<Float>(i) * 8.0 - 160.0;
+      event.r = 1.0;
+      traffic.VmTestAnnounce(event);
+      i += 1;
+    }
+    let order = "";
+    let had = traffic.VmTestBodied();
+    TandemVmEqualInt(ArraySize(had), 2, "two at once");
+    let tick = 1;
+    let second = 0;
+    while tick <= 180 {
+      traffic.VmTestPutOff(10.0 + Cast<Float>(tick) / 30.0);
+      let now = traffic.VmTestBodied();
+      TandemVmAssert(ArraySize(now) - ArraySize(had) <= 1, "one a tick at most");
+      for id in now {
+        if !ArrayContains(had, id) {
+          second += 1;
+          if tick <= 15 {
+            order += s"\(id);";
+          }
+        }
+      }
+      had = now;
+      if tick % 30 == 0 {
+        TandemVmAssert(second <= 8, s"eight a second at most: \(second)");
+        second = 0;
+      }
+      tick += 1;
+    }
+    TandemVmEqualStr(order, "2019;2021;2018;", "the nearest first, past the one ours stands on");
+    TandemVmEqualInt(ArraySize(had), 39, "all but that one within 6 s");
+    TandemVmAssert(!ArrayContains(had, 2020u), "that one waits");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
   }
 }
 
