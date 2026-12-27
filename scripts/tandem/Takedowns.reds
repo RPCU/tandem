@@ -775,11 +775,23 @@ public class TandemTakedowns extends ScriptableSystem {
     } else {
       this.Forget(npc);
       this.Announce(npc, 0u, 0, n"None");
+      this.LiesAnew(npc, kind);
       if kind == 10 {
         this.DisposedLater(npc, this.m_you);
       }
     }
     TandemNative.Log(s"takedowns: our \(TandemTakedowns.KindName(kind)) on \(npc) shown to the guests");
+  }
+
+  // A body of ours dropped (8) or thrown (9): where it then lies is told
+  // anew. It was read for 20 s after its death alone, and one carried later lay
+  // on every game where that game's own let it fall (pair-corpse-pose,
+  // 2026-12-27: 1.9 m apart).
+  private func LiesAnew(npc: Uint32, kind: Int32) -> Void {
+    let body = kind == 8 || kind == 9 ? this.BodyOf(npc) : null;
+    if IsDefined(body) && (body.IsDead() || ScriptedPuppet.IsDefeated(body) || ScriptedPuppet.IsUnconscious(body)) {
+      TandemCorpses.Watch(this.GetGameInstance(), npc, body.GetEntityID());
+    }
   }
 
   private func DisposedLater(npc: Uint32, player: Uint32) -> Void {
@@ -967,6 +979,7 @@ public class TandemTakedowns extends ScriptableSystem {
         TandemTakedowns.Throw(game, body, puppet, Vector4(event.dx, event.dy, event.dz, 0.0));
       }
       this.Announce(event.npc, 0u, 0, n"None");
+      this.LiesAnew(event.npc, kind);
       TandemNative.Log(s"takedowns: \(event.npc) \(kind == 9 ? "thrown" : "dropped") by player \(event.player)");
     } else if kind == 10 {
       let held = this.Find(event.npc);
@@ -1131,6 +1144,9 @@ public class TandemTakedowns extends ScriptableSystem {
       drop.id = n"forceDropBody";
       drop.value = true;
       GetPlayer(this.GetGameInstance()).QueueEvent(drop);
+      // It lies here where our V let it fall, and on every other game where it
+      // lay: back there (pair-corpse-pose 2026-12-27: 8.8 m off for good).
+      TandemCorpses.PutBack(this.GetGameInstance(), event.npc);
     } else if (kind == 3 || kind == 4 || kind == 5 || kind == 6) && IsDefined(proxy) && !proxy.IsDead() {
       GameInstance.GetWorkspotSystem(this.GetGameInstance()).SendFastExitSignal(proxy);
     }

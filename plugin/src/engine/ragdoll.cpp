@@ -15,6 +15,13 @@
 // check when it is no ragdoll (type byte +0x34 is not 0x0C): that check is
 // made here first, with the same lookup.
 //
+// Slot 53's writes wake every body (their autowake), and no event puts a
+// ragdoll to sleep: `RagdollPutToSleepEvent` has no handler in the exe. So the
+// bodies laid are put to sleep as the engine does it itself for a far ragdoll
+// (hash 1160449814, 0x1417A39B0): a write batch on the ragdoll's proxy, code
+// 0x0D (asleep, one byte) for each actor, committed (research presence.md
+// §13.564). PhysX wakes them as any sleeping body: a push, an impulse, a pose.
+//
 // The code of each function is compared with what was measured, and each
 // component's slot 53 with the measured function before its +0x1F4 is read:
 // any difference turns the feature off.
@@ -41,9 +48,14 @@ namespace {
 constexpr auto kFeature = feature::kRagdoll;
 
 // Address-library hashes (2.51).
-constexpr std::uint32_t kApplyState = 352523151;  // entRagdollComponent slot 53
-constexpr std::uint32_t kReadBodies = 1828463752; // physics: out array, id
-constexpr std::uint32_t kLookup = 1570510966;     // physics: the object of an id
+constexpr std::uint32_t kApplyState = 352523151;   // entRagdollComponent slot 53
+constexpr std::uint32_t kReadBodies = 1828463752;  // physics: out array, id
+constexpr std::uint32_t kLookup = 1570510966;      // physics: the object of an id
+constexpr std::uint32_t kEngineSleep = 1160449814; // the component's own sleep
+constexpr std::uint32_t kWriteBegin = 1210388152;  // physics: a proxy's write batch
+constexpr std::uint32_t kPropertyWrite = 1403400784;
+constexpr std::uint32_t kWriteCommit = 1157372833;
+constexpr std::uint32_t kSleepCode = 0x0D;
 
 constexpr std::uint32_t kRagdollId = 0x1F4;  // entRagdollComponent
 constexpr std::uint32_t kState = 0x58;       // its replicated state, as slot 53 reads it
@@ -91,6 +103,12 @@ struct Whole {
 };
 constexpr Whole kWhole[] = {
     {"apply state, whole", kApplyState, 0x1F2, 0x4760ce4295543c75},
+    // The engine's own sleep of a ragdoll, whose write is made here, and the
+    // three functions it calls for it (nodeprops.cpp's, as measured there).
+    {"a ragdoll's sleep", kEngineSleep, 0x266, 0x43040b54aa3d0fa6},
+    {"a proxy's write batch", kWriteBegin, 0x157, 0x62ebbe44963cbad8},
+    {"a body property's write", kPropertyWrite, 0xED, 0x2deb7cc01181e6f2},
+    {"a proxy's write batch's commit", kWriteCommit, 0x77, 0x33b332ea2e5a7a3b},
 };
 
 int Nibble(char c) {
@@ -139,12 +157,29 @@ bool WholeMatches(const Whole &code) {
 using ApplyStateFn = void (*)(void *component);
 using ReadBodiesFn = void (*)(RED4ext::DynArray<RED4ext::Transform> *, std::uint32_t);
 using LookupFn = std::uintptr_t (*)(std::uint32_t);
+// A proxy's write batch (0x18 bytes on its caller's stack): the proxy's queued
+// writes, the record begun (null: written at once), the proxy.
+struct WriteBatch {
+  void *queued{};
+  std::uint32_t *record{};
+  std::uint32_t proxy{};
+  std::uint32_t pad{};
+};
+static_assert(sizeof(WriteBatch) == 0x18);
+using WriteBeginFn = WriteBatch *(*)(WriteBatch *, std::uint32_t proxy);
+using PropertyWriteFn = void (*)(std::uint32_t proxy, void *queued, void *record,
+                                 std::uint32_t actor, std::uint32_t shape, std::uint32_t code,
+                                 const void *data, std::uint32_t size, bool flag);
+using WriteCommitFn = void (*)(std::uint32_t proxy, void *record);
 
 struct Functions {
   std::uintptr_t applyState = 0;
   ApplyStateFn apply = nullptr;
   ReadBodiesFn read = nullptr;
   LookupFn lookup = nullptr;
+  WriteBeginFn writeBegin = nullptr;
+  PropertyWriteFn write = nullptr;
+  WriteCommitFn commit = nullptr;
 };
 
 const Functions *Get() {
@@ -175,6 +210,9 @@ const Functions *Get() {
     f.apply = reinterpret_cast<ApplyStateFn>(Follow(f.applyState));
     f.read = reinterpret_cast<ReadBodiesFn>(read);
     f.lookup = reinterpret_cast<LookupFn>(lookup);
+    f.writeBegin = reinterpret_cast<WriteBeginFn>(Follow(Resolve(kWriteBegin)));
+    f.write = reinterpret_cast<PropertyWriteFn>(Follow(Resolve(kPropertyWrite)));
+    f.commit = reinterpret_cast<WriteCommitFn>(Follow(Resolve(kWriteCommit)));
     FeatureOn(kFeature);
     log::Info("ragdoll state: on (2.51: the ragdoll's id at entRagdollComponent +0x{:X})",
               kRagdollId);
@@ -239,6 +277,21 @@ struct alignas(16) StandIn {
 bool SetFrom(const Functions &f, StandIn *standIn) {
   return Guarded<bool>(false, [&] {
     f.apply(standIn->component);
+    return true;
+  });
+}
+
+// Every actor of the ragdoll asleep, as the engine's own sleep writes it.
+bool PutToSleep(const Functions &f, std::uint32_t id, std::uint32_t actors) {
+  return Guarded<bool>(false, [&] {
+    WriteBatch batch;
+    f.writeBegin(&batch, id);
+    const std::uint8_t asleep = 1;
+    for (std::uint32_t actor = 0; actor < actors; ++actor)
+      f.write(batch.proxy, batch.queued, batch.record, actor, 0, kSleepCode, &asleep, sizeof asleep,
+              false);
+    if (batch.record)
+      f.commit(*batch.record, batch.record);
     return true;
   });
 }
@@ -321,6 +374,8 @@ std::string WriteRagdoll(RED4ext::ent::Entity *entity, const std::vector<Ragdoll
   *reinterpret_cast<std::uint8_t *>(state + kStateSleeping) = 1; // at rest
   if (!SetFrom(*f, &standIn))
     return "the engine's apply failed";
+  if (!PutToSleep(*f, id, count))
+    return "its bodies could not be put to sleep";
   return "";
 }
 } // namespace tandem::plugin::engine

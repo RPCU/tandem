@@ -189,12 +189,17 @@ public native class TandemPresence extends IScriptable {
   // LayCorpse (TakeCorpseSeen: false, none yet). Every other game: the bodies
   // asked of us, and ours read and told to its owner ("" when sent, else why
   // not). SettleBody: what to do with one now, `metres` from our V, `since`
-  // seconds after the last try (-1: none): 0 wait, 1 try, 2 it stays as it fell.
+  // seconds after the last try (-1: none): 0 wait, 1 try, 2 it stays as it
+  // fell, 3 try, not counted. MayMoveBody: whether one off its place may be
+  // moved now, for our V may see it. CorpseOff: how far off the place told of
+  // it a body lies (metres, up and down twice; -1: none told).
   public static native func AskCorpse(npc: Uint32) -> Void;
   public static native func TakeCorpseSeen(npc: Uint32) -> Bool;
   public static native func TakeCorpseAsks() -> array<Uint32>;
   public static native func AnswerCorpse(npc: Uint32, entity: ref<Entity>, position: Vector4, yaw: Float) -> String;
-  public static native func SettleBody(metres: Float, inView: Bool, tries: Int32, since: Float) -> Int32;
+  public static native func SettleBody(metres: Float, inView: Bool, tries: Int32, since: Float, off: Float) -> Int32;
+  public static native func MayMoveBody(metres: Float, inView: Bool, off: Float) -> Bool;
+  public static native func CorpseOff(npc: Uint32, entity: ref<Entity>, position: Vector4, limbs: Int32) -> Float;
   public static native func TakeCorpses() -> array<TandemCorpse>;
   // `limbs`: those cut off the copy, a bit each (TandemOutcomes.PartOf's
   // indices): what a copy with fewer bodies lacks (presence::CutBodies).
