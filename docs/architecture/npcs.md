@@ -185,7 +185,8 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   the spawn says which was drawn (`NpcSpawn.variant`, read by
   `engine/variants.*` as the body is built), and the copy's body, a new one
   of it too, is built in that one (`TandemNative.WantVariant`, before it
-  exists: no change in view). A name that look lacks here, or none, is the
+  exists: no change in view). A number given again to
+  another thing asks for nothing (`variants::Book::Wanted`). A name that look lacks here, or none, is the
   engine's own roll. After a change of look (`SayLook`) none is said, and a
   corpse kept for a late joiner says none. The same record in another look is
   the same NPC (the referee's `ids.reused`). A guest spawns a proxy of each with the dynamic entity

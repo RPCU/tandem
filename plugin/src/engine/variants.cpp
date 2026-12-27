@@ -101,7 +101,7 @@ void DetourBuild(std::uint8_t *work, void *context) {
   std::uint64_t wanted = 0;
   {
     std::lock_guard _(g_lock);
-    wanted = g_book.Wanted(entity);
+    wanted = g_book.Wanted(entity, parent);
   }
   if (wanted != 0 && wanted != parent) {
     At<std::uint64_t>(request, kRequestVariant) = wanted;
