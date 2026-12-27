@@ -115,8 +115,8 @@ public abstract class TandemCombat {
     // A vehicle running into the puppet: the player's game runs its copy of
     // the car into its own V (vanilla's OnCarHitPlayer, Wheels.reds
     // CausedElsewhere), the victim's game's to decide; forwarded too, it was
-    // hit twice.
-    if TandemCombat.IsVehicleCollision(hitEvent) {
+    // hit twice. Nor what it does to who rides in a car it runs into.
+    if TandemCombat.IsVehicleCollision(hitEvent) || TandemCombat.IsPassengersCrash(hitEvent) {
       return false;
     }
     let from = hitEvent.attackData.GetInstigator();
@@ -133,6 +133,25 @@ public abstract class TandemCombat {
     }
     let record = definition.GetRecord();
     return IsDefined(record) && record.GetID() == t"Attacks.VehicleCollision";
+  }
+
+  // What a crash does to whoever rides in the car that was hit
+  // (VehicleComponent.DamagePassengerInCollision; the hit goes through that
+  // car too). A partner's V in our copy of its car is an NPC to our game, which
+  // gives it an NPC's share: 6410 health points at 7.4 m/s, to the V and to its
+  // bike, which blew up (wheels-shove-bike 2026-12-27). Its own game crashes
+  // its own car, with its V in it.
+  public static func IsPassengersCrash(hitEvent: ref<gameHitEvent>) -> Bool {
+    let definition = hitEvent.attackData.GetAttackDefinition();
+    let record: wref<Attack_Record> = null;
+    if IsDefined(definition) {
+      record = definition.GetRecord();
+    }
+    if !IsDefined(record) {
+      return false;
+    }
+    let id = record.GetID();
+    return id == t"Attacks.NPCCarInCollision" || id == t"Attacks.PlayerCarInCollision";
   }
 
   // The attacker's side of the hit, as our game computed it, to the player.
