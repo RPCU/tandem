@@ -174,7 +174,8 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // npcs.md "Whom a provoked gang fights"); TimeEffect.beat (a slow motion's
 // sign of life); Appearance.shape (the face's shape and the breast size of
 // the V's creation), .drawnArms and .drawn (its arm cyberware as it is
-// drawn, in its own skin and style); Hello.seat (whose place a return takes); the host time a
+// drawn, in its own skin and style), .armColours (that style's two colours);
+// Hello.seat (whose place a return takes); the host time a
 // one-shot with an age limit was made at (PlayerHit, PlayerHack, NpcHack,
 // NpcAction, VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs). A
 // game of 56 cannot read them.
@@ -387,6 +388,11 @@ inline constexpr std::size_t kMaxShapeParts = 16;
 inline constexpr std::size_t kMaxDrawnKeys = 12;
 // The game's four arm cyberware (0: none worn): puppets::DrawnArms.
 inline constexpr std::uint8_t kMaxDrawnArms = 4;
+// Appearance.armColours: 0 no style, else this bit, the first colour's
+// 0xRRGGBB from bit 24 and the second's from bit 0, linear, as the game hands
+// them to its renderer.
+inline constexpr std::uint64_t kArmColoursOn = 1ULL << 48;
+constexpr bool ArmColoursFit(std::uint64_t colours) { return colours == 0 || colours >> 48 == 1; }
 
 struct Appearance {
   PlayerId player{};
@@ -408,6 +414,8 @@ struct Appearance {
   // none worn, or not read (the plain style in the look's skin).
   std::uint8_t drawnArms{};
   std::vector<AppearanceKey> drawn;
+  // The two colours of its arms' style (kArmColoursOn), 0: no style, no arms.
+  std::uint64_t armColours{};
   friend bool operator==(const Appearance &, const Appearance &) = default;
 };
 

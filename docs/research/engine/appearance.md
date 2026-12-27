@@ -216,6 +216,15 @@ tandem puppet]
   the renderer for the whole scene (its vtable +0x168), no entity named:
   one pair of colours a game. A partner's styled arms would show ours.
   [2.5-untested]
+- That call (2.51's wrapper `0x1423A3CB0`) keeps nothing itself: scene, enabled
+  and the two colours go to the renderer. What a save has is the script's own
+  `savedData`, which every change is written to before it is handed over
+  (`RestoreCyberwareCustomization`,
+  `OnSaveAndApplyCyberwareCustomizationColorRequest`). [2.51-offline]
+- Of the 88 arm meshes whose path is known, those under `pimp_chrome` alone name
+  the material that reads them (`metal_base_cyberware_customization.mt`: a mask
+  and no colour of its own but debug ones); no plain arm, holstered or drawn,
+  does. [2.51-offline]
 
 - Twelve of the styles have an index of their own for long sleeves
   (`…_longsleeved` options: mantis 14 to 19, monowire 11 to 13, `strongarms`

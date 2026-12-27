@@ -64,7 +64,7 @@ private static func Shows(component: ref<IComponent>) -> Bool {
 
 // Our look, counted as it goes to the plugin.
 public abstract class VmStubsArmsSent {
-  public static func TandemNative_SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, element: String, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32 {
+  public static func TandemNative_SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, element: String, firstColour: Int32, secondColour: Int32, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32 {
     TandemVmSetInt("looks sent", TandemVmGetInt("looks sent") + 1);
     return 15;
   }

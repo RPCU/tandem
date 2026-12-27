@@ -155,6 +155,7 @@
 #include "tandem/pose.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/props.hpp"
+#include "tandem/puppet_rules.hpp"
 #include "tandem/records.hpp"
 #include "tandem/rigpose.hpp"
 #include "tandem/scene.hpp"
@@ -301,6 +302,8 @@ struct Options {
   std::string skin;
   // --arms-style: what our look says those arms are made of.
   bool brandArms{};
+  // --arms-colours: that style's two colours.
+  std::uint64_t armColours{tandem::sim::kBrandColours};
   std::string strikeAttack;
   int strikeYouSeconds{0};
   // --hit-record: --hit-npcs strikes, --hack-npcs hacks only NPCs of this
@@ -948,6 +951,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --arms-style S     --arms, --look random: our look says them as a glamdoc's\n"
          "                     brand draws them (brand), or says nothing: the plain ones\n"
          "                     in our skin (plain, default)\n"
+         "  --arms-colours A,B --arms-style brand: its two colours, RRGGBB each, linear\n"
+         "                     (default 00FF00,FF00FF: green and magenta)\n"
          "  --hit-you N        host: an NPC (a replayed one if any) hits each guest's V for\n"
          "                     10 physical every N seconds\n"
          "  --hit-you-melee X  --hit-you: on, the hits are melee (blockable; the guest\n"
@@ -2122,6 +2127,20 @@ Options Parse(int argc, char **argv) {
       if (value != "plain" && value != "brand")
         Usage("--arms-style is plain or brand");
       options.brandArms = value == "brand";
+    } else if (flag == "--arms-colours") {
+      const auto rgb = [](std::string_view text) {
+        int out = -1;
+        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out, 16);
+        return text.size() == 6 && error == std::errc{} && end == text.data() + text.size() ? out
+                                                                                            : -1;
+      };
+      const auto text = std::string_view(value);
+      options.armColours =
+          text.size() == 13 && text[6] == ','
+              ? tandem::puppets::ArmColoursOf(rgb(text.substr(0, 6)), rgb(text.substr(7)))
+              : 0;
+      if (options.armColours == 0)
+        Usage("--arms-colours is RRGGBB,RRGGBB");
     } else if (flag == "--strike-attack")
       options.strikeAttack = std::string(value);
     else if (flag == "--strike-you")
@@ -5814,6 +5833,7 @@ int main(int argc, char **argv) {
     if (options.brandArms) {
       look.drawnArms = tandem::sim::ArmsOf(options.arms);
       look.drawn = tandem::sim::BrandArms(look);
+      look.armColours = look.drawnArms != 0 ? options.armColours : 0;
       Log("our look: its drawn arms are a brand's, {} keys", look.drawn.size());
     }
     return look;

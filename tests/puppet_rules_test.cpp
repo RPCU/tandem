@@ -922,3 +922,54 @@ TEST_CASE("puppets: our V seated in no vehicle is brought back to its feet, step
   CHECK(puppets::LostSeatStep(4, true, 9.f, 0) == 0); // getting in or out
   CHECK(puppets::LostSeatStep(4, true, 10.f, 0) == 1);
 }
+
+TEST_CASE("the scene's arm colours are a partner's only while our V has no style") {
+  using Colours = puppets::SceneArmColours;
+  using Step = Colours::Step;
+  const auto red = puppets::ArmColoursOf(0xFF0000, 0x00FF00);
+  const auto blue = puppets::ArmColoursOf(0x0000FF, 0x101010);
+  CHECK(red == (proto::kArmColoursOn | 0xFF000000FF00ULL));
+  CHECK(puppets::ArmColoursOf(0, 0) == proto::kArmColoursOn);
+  CHECK(puppets::ArmColoursOf(-1, 5) == 0);
+  CHECK(puppets::ArmColoursOf(5, -1) == 0);
+  const std::vector<Colours::Partner> none, plain{{2, 0}, {3, 0}}, one{{2, 0}, {3, red}},
+      two{{2, blue}, {3, red}};
+
+  // Alone, or nobody with a style: nothing is ever asked of the engine,
+  // whatever our own V wears and the game does.
+  Colours solo;
+  for (const bool ours : {false, true})
+    for (const bool gameSet : {false, true})
+      for (const auto &there : {none, plain})
+        CHECK(solo.Next(ours, gameSet, there) == Step::Keep);
+  CHECK(solo.On() == 0);
+
+  // Theirs once, and ours back as they leave (or the session ends).
+  Colours scene;
+  CHECK(scene.Next(false, false, one) == Step::Theirs);
+  CHECK(scene.On() == red);
+  CHECK(scene.Whose() == 3);
+  CHECK(scene.Next(false, false, one) == Step::Keep);
+  CHECK(scene.Next(false, false, none) == Step::Ours);
+  CHECK(scene.Next(false, false, none) == Step::Keep);
+
+  // The first keeps them; the next has them once the first has none.
+  CHECK(scene.Next(false, false, one) == Step::Theirs);
+  CHECK(scene.Next(false, false, two) == Step::Keep);
+  CHECK(scene.Whose() == 3);
+  CHECK(scene.Next(false, false, std::vector<Colours::Partner>{{2, blue}, {3, 0}}) == Step::Theirs);
+  CHECK(scene.On() == blue);
+  // Other colours of the same partner.
+  CHECK(scene.Next(false, false, std::vector<Colours::Partner>{{2, red}}) == Step::Theirs);
+
+  // We choose a style: the game hands ours over by itself. Then we take it off.
+  CHECK(scene.Next(true, true, two) == Step::Keep);
+  CHECK(scene.On() == 0);
+  CHECK(scene.Next(true, false, two) == Step::Keep);
+  CHECK(scene.Next(false, true, two) == Step::Theirs);
+  // A style of ours the game said nothing of: ours are put back by us.
+  CHECK(scene.Next(true, false, two) == Step::Ours);
+  // The game sets its own while we have none (a load): theirs again.
+  CHECK(scene.Next(false, false, one) == Step::Theirs);
+  CHECK(scene.Next(false, true, one) == Step::Theirs);
+}

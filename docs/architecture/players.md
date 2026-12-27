@@ -344,8 +344,7 @@ cable). The item in the hand asked our V's customization for a set of its own
 too, over theirs: pale hands on a dark man's monowire, and no blades on a
 woman (`arms-man`, `arms-woman`, 2026-12-26); left out on a puppet (`own
 look`'s third hook). With
-`own look` off, a partner of our V's sex shows our V's skin and style. The style's two accent colours stay our
-V's: the renderer has one pair. Scenario `arms-man`: a dark man with a brand's
+`own look` off, a partner of our V's sex shows our V's skin and style. The style's two accent colours: below. Scenario `arms-man`: a dark man with a brand's
 arms on our pale man's game (`tandem-peer --skin`, `--arms-style`); one set of
 hands each, blades and cable there. Not yet run with the third hook. The item is told it is out
 (`TandemArms.Unfold`), which is not
@@ -361,8 +360,16 @@ cyberware's show
 (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines: `arms:
 player N's own arms hidden, RECORD drawn in its hand: K parts (names)`, `…
 shown again: …`; `test query arms` counts what shows. The drawn arms keep
-photo mode's limits: a jacket's sleeves show over them. Glamdoc's arm colours are one pair per game, the renderer's: a
-partner's styled arms are drawn in our V's colours. Scenario `pair-arms`: a
+photo mode's limits: a jacket's sleeves show over them. A style's
+two colours are one pair a scene, the renderer's, read by a style's plates
+alone: `Appearance.armColours` says its player's, and while our own V has no
+style the first partner there with one has theirs on (`TandemArmColours`, core
+`puppets::SceneArmColours`), ours back as they leave, as we choose a style, as
+the session or the world ends, and looked at again when the game hands ours
+over (`tandemSetOurs`); nothing of it is saved, and nothing is asked of the
+engine without such a partner. With a style on both, each game shows its own
+V's colours on both. Lines: `arm colours: player N's, our V has no style`,
+`arm colours: our own V's again` (`arms-colours`, not run yet). Scenario `pair-arms`: a
 close-up of each arm, drawn and put away, before any fight; a line missing
 is judged once every arm has its pictures. The launcher is drawn only while
 its button is held (`launcher.pilot`). Its clips move V's left arm alone and

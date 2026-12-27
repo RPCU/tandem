@@ -109,6 +109,16 @@ TEST_CASE("referee: drawn arms are of an arm cyberware the V wears") {
   referee.Received(2, proto::Appearance{.revision = 3, .drawn = {{1, 2}}}, kSecond);
   referee.Received(2, proto::Appearance{.revision = 4, .drawnArms = 5}, kSecond);
   CHECK(Rules(referee) == std::vector<std::string>(2, "value.range"));
+  // A style's colours: of arms it has, two of them.
+  auto colours = Host();
+  colours.Received(
+      2, proto::Appearance{.revision = 1, .drawnArms = 2, .armColours = proto::kArmColoursOn | 7},
+      kSecond);
+  CHECK(Rules(colours).empty());
+  colours.Received(2, proto::Appearance{.revision = 2, .armColours = proto::kArmColoursOn},
+                   kSecond);
+  colours.Received(2, proto::Appearance{.revision = 3, .drawnArms = 2, .armColours = 7}, kSecond);
+  CHECK(Rules(colours) == std::vector<std::string>(2, "value.range"));
 }
 
 TEST_CASE("referee: every owner sends its NPCs' motion, numbered and within its rate") {
