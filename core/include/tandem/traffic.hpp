@@ -152,6 +152,11 @@ bool Afoot(bool mounted, bool hidden);
 // after their car was told, they came as it drove past (pair-near-cars, 2026-12-27:
 // 6.9 s in the median of 100, 3 of 12 cars gone by with nobody at the wheel).
 inline constexpr float kRiderReach = 85.f;
+// Past kRiderNear only for a car that comes: at the speed it closes in at, within
+// kRiderSeen of that V in kRiderLead s or less (their 3.3 s, and some). For every
+// car within 85 m the owner's tick cost 0.5 ms more: each rider is an NPC of its
+// (pair-near-cars, 2026-12-27).
+inline constexpr float kRiderNear = 45.f, kRiderSeen = 30.f, kRiderLead = 5.f;
 inline constexpr float kRiderKeep = 90.f;
 inline constexpr float kRiderInterval = 0.5f;
 // While we keep a place, a rider already attached is held kRiderHoldMargin
@@ -165,8 +170,9 @@ inline constexpr float kRiderInterval = 0.5f;
 // this says; tests/riders_thunk_test.cpp checks it against this).
 inline constexpr float kRiderHoldMargin = 10.f;
 float RiderReach(bool attached, float radius);
-bool WantsRiders(bool mine, float nearestOther);
-bool AsksRiders(bool mine, float nearestOther, bool due, bool asked);
+// `closing`: metres a second nearer that V (< 0: farther).
+bool WantsRiders(bool mine, float nearestOther, float closing);
+bool AsksRiders(bool mine, float nearestOther, float closing, bool due, bool asked);
 // One of ours standing where another game runs our area goes from both
 // worlds (if OneSided and Remove agree): its body here, our V in the city,
 // nobody of ours seated in it or taking it, nobody at its wheel (flags & 1).
@@ -186,6 +192,9 @@ bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, st
 // join (proof-dents, 2026-12-21: 16777608 and 67109536 at -916 1847).
 inline constexpr float kPairMetres = 2.5f;
 bool Paired(bool owns, float apart, bool claimed);
+// Whether one game announced both: two cars of its world, never such a pair,
+// whoever runs them now.
+bool OneAnnouncer(proto::TrafficId a, proto::TrafficId b);
 // A vehicle standing in our world keeps another game's car, bodiless here,
 // without its body (Traffic.reds `OwnNear`): two bodies in one place collide
 // and burn. One of our world's own, on its way out of it: within
