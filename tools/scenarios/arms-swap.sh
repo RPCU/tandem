@@ -9,13 +9,10 @@
 ensure host
 address="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450
 cmd test arms holster
-partner() { peer join "$address" --body male --look random --seed 7 "$@"; }
-dressed() { expect 'player [0-9]+: shown [0-9.]+ s after its look' 40; }
-count() { # VAR: its loose parts now
-  local both
-  query both loose puppet
-  printf -v "$1" '%s' "${both##* }"
+partner() {
+  peer join "$address" --body male --look random --seed 7 "$@"
 }
+dressed() { expect 'player [0-9]+: shown [0-9.]+ s after its look' 40; }
 # changes NAME: the change that comes, on the body that is there.
 changes() {
   local name=$1 i
@@ -39,16 +36,16 @@ partner --mode front --ahead 2 --arms-change 0
 expect_peer 'arms change: our look sent again' 30
 dressed
 pause 3 # settle: its look on, or changed at once
-count came
+query came loose puppet
 leaves
 # Its arms away.
 mark
 partner --mode front --ahead 2 --arms-change 14
 dressed
 pause 2 # settle: its parts on
-count plain
+query plain loose puppet
 changes away
-count away
+query away loose puppet
 query armed arms
 expect_value "$armed" '~' '^none own [1-9]'
 leaves
@@ -57,9 +54,9 @@ mark
 partner --mode front --ahead 2 --arms gorilla --arms-change 14
 expect "arms: player [0-9]+'s Items.StrongArms on its body: [1-9][0-9]* keys" 40
 pause 2 # settle: its arms out
-count outplain
+query outplain loose puppet
 changes out
-count out
+query outnow loose puppet
 query armed arms
 expect_value "$armed" '~' '^Items.StrongArms own 0 hands 4 '
 leaves
@@ -68,9 +65,9 @@ mark
 partner --mode drive --vehicle Vehicle.v_standard25_mahir_supron_player --seat seat_front_right --drive-seconds 60 --arms-change 25
 expect 'seated in seat_front_right' 40
 pause 3 # settle: seated, its parts on
-count seatplain
+query seatplain loose puppet
 changes seated
-count seated
+query seated loose puppet
 await_value seat '~' 'seat_front_right [0-9]+$' 5 mounted puppet
 leaves
 # Down.
@@ -78,14 +75,17 @@ mark
 partner --mode front --ahead 2 --go-down 8 --arms-change 16
 expect 'revive: tandem-peer is down' 40
 pause 2 # settle: lying
-count downplain
+query downplain loose puppet
 changes down
-count down
+query down loose puppet
 leaves
-note "loose parts: a body that came with them $came; away $plain then $away; out $outplain then $out; seated $seatplain then $seated; down $downplain then $down"
+# (Each "ALL LOOSE".)
+note "parts, and those that hang from no other: a body that came with them $came; away $plain then $away; out $outplain then $outnow; seated $seatplain then $seated; down $downplain then $down"
 expect_value "$away" = "$came"
-expect_value $((seated - seatplain)) = $((came - plain))
-expect_value $((down - downplain)) = $((came - plain))
-[ $((out - outplain)) -le $((came - plain + 4)) ] || fail "drawn arms: $outplain loose parts before, $out after: the old ones stay"
+more=$((${came##* } - ${plain##* })) sat=$((${seated##* } - ${seatplain##* })) lay=$((${down##* } - ${downplain##* }))
+drawn=$((${outnow##* } - ${outplain##* }))
+expect_value "$sat" = "$more"
+expect_value "$lay" = "$more"
+[ "$drawn" -le $((more + 4)) ] || fail "drawn arms: $outplain before, $outnow after: the old ones stay"
 happened 4 'arms changed on the body they are on'
 reject 'watchdog: game thread silent'
