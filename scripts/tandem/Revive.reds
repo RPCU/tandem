@@ -2294,13 +2294,17 @@ public class TandemRevive {
 
   // ---- reviving a downed partner ----
 
+  // Not from another world (Elsewhere.reds): our V is not here. Nor under a
+  // menu that leaves the world running (the hub).
+  private func AbleToRevive(player: ref<PlayerPuppet>) -> Bool {
+    let able = TandemReviveRules.Able(this.m_life, this.m_you, VehicleComponent.IsMountedToVehicle(this.m_game, player), TandemElsewhere.Inside(this.m_game));
+    return able && (this.m_testHold || !TandemDialogue.MenuOpen(this.m_game));
+  }
+
   private func Revivals(player: ref<PlayerPuppet>, others: array<Uint32>) -> Void {
     // Revives of us that came too late to matter.
     TandemNative.TakeRevives();
-    // Not from another world (Elsewhere.reds): our V is not here.
-    let able = TandemReviveRules.Able(this.m_life, this.m_you, VehicleComponent.IsMountedToVehicle(this.m_game, player), TandemElsewhere.Inside(this.m_game));
-    // Nor under a menu that leaves the world running (the hub).
-    able = able && (this.m_testHold || !TandemDialogue.MenuOpen(this.m_game));
+    let able = this.AbleToRevive(player);
     let dt = TandemReviveRules.Dt(this.m_now, this.m_lastRevival);
     this.m_lastRevival = this.m_now;
     let nearest = 0u;
