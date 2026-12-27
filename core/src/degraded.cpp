@@ -27,6 +27,8 @@ constexpr Info kCatalogue[] = {
      "a partner of our own V's sex wears our V's hair, face and body under its own"},
     {"look variants", Degraded, State,
      "passers-by and enemies another game runs may wear other clothes here than there"},
+    {"arm tint", Degraded, State,
+     "a partner's styled arms are drawn in our own V's colours while ours are styled too"},
     {"third-person mark", Degraded, State, "a puppet's clothes may stay first-person ones"},
     {"quest prefabs", Degraded, State, "a guest does not see the host's quest interiors"},
     {"workspots", Degraded, State, "an NPC's workspot is not read: it is not shown working"},

@@ -7,6 +7,7 @@
 #include "../log.hpp"
 #include "access.hpp"
 #include "animation.hpp"
+#include "armtint.hpp"
 #include "communities.hpp"
 #include "conversations.hpp"
 #include "crowd.hpp"
@@ -74,6 +75,7 @@ constexpr std::string_view kOrder[] = {
     feature::kLookShape,
     feature::kOwnLook,
     feature::kLookVariants,
+    feature::kArmTint,
     feature::kThirdPerson,
     feature::kPoseStream,
     feature::kQuestNodes,
@@ -372,6 +374,7 @@ void CheckAccess() {
   CheckLookShape();
   CheckOwnLook();
   CheckLookVariants();
+  CheckArmTint();
   CheckThirdPerson();
   CheckPoseStream();
   CheckQuests();

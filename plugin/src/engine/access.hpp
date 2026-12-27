@@ -31,6 +31,7 @@ inline constexpr std::string_view kLookKeys = "look keys";
 inline constexpr std::string_view kLookShape = "look shape";
 inline constexpr std::string_view kOwnLook = "own look";
 inline constexpr std::string_view kLookVariants = "look variants";
+inline constexpr std::string_view kArmTint = "arm tint";
 inline constexpr std::string_view kThirdPerson = "third-person mark";
 inline constexpr std::string_view kPoseStream = "pose stream";
 inline constexpr std::string_view kQuestNodes = "quest nodes";

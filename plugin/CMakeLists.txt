@@ -140,6 +140,7 @@ add_library(tandem SHARED
   src/engine/nodeprops.cpp
   src/engine/look.cpp
   src/engine/lookkind.cpp
+  src/engine/armtint.cpp
   src/engine/ownlook.cpp
   src/engine/variants.cpp
   src/engine/trace.cpp
