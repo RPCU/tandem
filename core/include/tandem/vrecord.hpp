@@ -341,10 +341,6 @@ Verdict Judge(const Record &record, const Snapshot &loaded, const Stamps &stamps
 std::optional<std::size_t> Pick(const std::vector<Shelved> &shelf, const Snapshot &loaded,
                                 const Stamps &stamps = {}, const SaveSeen &now = {});
 
-// The files of the records this save holds already (Done): applied, to be
-// removed (the game ended between the save and the record's mark).
-std::vector<std::string> Taken(const std::vector<Shelved> &shelf, const Stamps &stamps);
-
 // The record in hand: a session's (written every 5 s), or one given at
 // home whose gains no save holds yet (`owing`: marked applied at the next
 // save's word; a session begun before that goes on with it).
@@ -353,6 +349,14 @@ struct Hand {
   std::string file; // "": none
   bool owing{};
 };
+// The files of the records this save holds already (Done): applied, to be
+// removed (the game ended between the save and the record's mark). `stamps`: the
+// loaded save's own, read at its load, never the running game's since. Not `hand`'s
+// while it is owing: those stamps are the running game's, no save has them yet,
+// and its file is the only copy of the gains.
+std::vector<std::string> Taken(const std::vector<Shelved> &shelf, const Stamps &stamps,
+                               const Hand &hand = {});
+
 // A record in hand goes on into the next session: one owing (given at this
 // load, in no save yet), or the last session's when nothing was loaded
 // since (a checkpoint's leave and join again: a load empties the hand). The
@@ -366,6 +370,11 @@ bool Continues(const Hand &hand);
 // took the empty record for the V's target: every eddie, item and slot
 // taken (hostworld-save, 2026-12-20).
 bool KeepsHand(const Hand &hand, bool giving);
+// The story side begins in a world: just `loaded` (its V is a save's: no record
+// in hand, no join's save under way), or a session begun again in the world it
+// is in (the join's save just written keeps its stamp for the session's record,
+// and the gains given with no save since stay in hand).
+void Begins(Hand &hand, std::uint64_t &joinStamp, bool loaded);
 // A round's steps: the record in hand's V against `actual`; none without
 // a record in hand (never an empty record's V for a target).
 Fix RestoreFor(const Hand &hand, const Snapshot &actual);

@@ -52,6 +52,8 @@ bool ComeBack::Lost(std::string_view why, bool inHostsWorld, std::string host,
   if (!m_untilUs || !m_backUs || nowUs - *m_backUs >= kHeldUs)
     m_untilUs = nowUs + kWithinUs;
   m_backUs.reset();
+  m_lostUs = nowUs;
+  m_lies = false;
   m_host = std::move(host);
   return Waits(nowUs);
 }
@@ -69,7 +71,7 @@ void ComeBack::Tried(std::string_view why) {
 }
 
 float ComeBack::Left(std::uint64_t nowUs) const {
-  return Waits(nowUs) ? static_cast<float>(*m_untilUs - nowUs) / 1e6f : 0.f;
+  return Waits(nowUs) ? static_cast<float>(Until() - nowUs) / 1e6f : 0.f;
 }
 
 std::int32_t CodeNotice(std::uint32_t you, bool host, std::string_view code,

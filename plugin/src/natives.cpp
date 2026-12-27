@@ -483,6 +483,8 @@ struct TandemNative : Red::IScriptable {
     return Story::Get().HostWorldUsed() ? Runtime::Get().WaitingLeft() : 0.f;
   }
   static bool Waiting() { return WaitingLeft() > 0.f; }
+  // ...with our V down or out: not for long (sessionrules::ComeBack::Lies).
+  static void WaitingDown() { Runtime::Get().ComeBackLying(); }
   static Red::CString WaitingFor() { return Red::CString(Runtime::Get().WaitingFor().c_str()); }
 
   // tandem.ini's choice again (the main menu: a menu choice was for the game left).
@@ -972,6 +974,22 @@ struct TandemNative : Red::IScriptable {
     return engine::HoldBladesOut(player, entity);
   }
   static void PoseLauncher(bool drawn) { engine::PoseLauncher(drawn); }
+  // Our V on a holocall, every frame of it (pose::HoldsCall): whether it goes
+  // out in the call's pose. `movement`: TandemMovement.Flags.
+  static bool PoseCall(bool call, std::int32_t movement, float speed, bool hands, bool combat,
+                       bool mounted, std::int32_t tier, bool up, bool was) {
+    const bool holds = pose::HoldsCall({.call = call,
+                                        .movement = static_cast<std::uint16_t>(movement),
+                                        .speed = speed,
+                                        .hands = hands,
+                                        .combat = combat,
+                                        .mounted = mounted,
+                                        .tier = tier,
+                                        .up = up,
+                                        .was = was});
+    engine::PoseCall(holds);
+    return holds;
+  }
   static void VehicleSmoothing(bool on) { Runtime::Get().SetVehicleSmoothing(on); }
 
   // Our V's look (customization keys + the clothes shown, its voice tone),
@@ -2989,6 +3007,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ResetChoice);
   RTTI_METHOD(WaitingLeft);
   RTTI_METHOD(Waiting);
+  RTTI_METHOD(WaitingDown);
   RTTI_METHOD(WaitingFor);
   RTTI_METHOD(SessionStatus);
   RTTI_METHOD(SessionPlayers);
@@ -3247,6 +3266,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PoseSeatedHips);
   RTTI_METHOD(PoseBlades);
   RTTI_METHOD(PoseLauncher);
+  RTTI_METHOD(PoseCall);
   RTTI_METHOD(VehicleSmoothing);
   RTTI_METHOD(SendRegroup);
   RTTI_METHOD(TakenFar);

@@ -307,7 +307,29 @@ public class TandemStorySystem extends ScriptableSystem {
     }
   }
 
+  // This world's first Begin came: at its load, whether the story starts then
+  // or not (solo, no record: it starts with a join from in game, later).
+  private let m_loadSeen: Bool;
+  private let m_loadedAt: Float;
+  private let m_justLoaded: Bool;
+  // Begun by the load itself (both systems' attach, one moment of the world).
+  public func JustLoaded() -> Bool {
+    return this.m_justLoaded;
+  }
+
+  private func LoadTold() -> Void {
+    if !this.m_loadSeen {
+      this.m_loadSeen = true;
+      this.m_loadedAt = this.Now();
+      this.m_justLoaded = true;
+      TandemWorldOverlay.HomeLoaded(this.Now(), true);
+    } else if this.Now() > this.m_loadedAt {
+      this.m_justLoaded = false;
+    }
+  }
+
   public func Begin() -> Void {
+    this.LoadTold();
     TandemWorldOverlay.SaveStamps(this.m_vOwed, this.m_vTook);
     TandemWorldOverlay.SaveTrades(this.m_vTrades);
     TandemTrade.LeftOverLoaded(this.m_tradesLeft);

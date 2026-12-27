@@ -375,13 +375,19 @@ tested in `hostid_test.go`; the C++ twin in `core/src/relay.cpp`, tested in
   the owner (the "where" family 0) is taken only from that session's
   registered host, its address and its secret; one of a session on
   another replica (family 4 or 6, that replica's address) from whoever
-  holds the key. At most `MaxHostIDs` (4096) bindings, `MaxHostIDsPerSource`
+  holds the key. A session that goes on from another of the host's (its
+  public address changed, its game crashed) says that one's secret after the
+  64 bytes (80 in all, sent only then, the plain form after it for an older relay): the relay takes guests of the last 4
+  such sessions, 5 minutes each (`hostWasFor`, `goesOnFrom`). Another session
+  that names none, or one the relay does not know of while it knows others,
+  forgets them. At most `MaxHostIDs` (4096) bindings, `MaxHostIDsPerSource`
   (4) new ones per source.
 - **Presence** (`QueryHost`, 24: the ID, padded to 64 → `HostState`, 25, 6
   bytes): offline (no binding, a stale one, or its session gone), online
   (not open to a join by the ID: invite only, or the session full) or
   joinable.
-- **Join by ID** (`JoinHost`, 26: the ID, padded to 64 → `HostSession`, 27:
+- **Join by ID** (`JoinHost`, 26: the ID, then the secret of the session the
+  guest was in or zeros, padded to 64 → `HostSession`, 27:
   the secret and where the session is, 22 to 40 bytes; or `HostState`
   when it may not): the guest then registers with the secret as usual,
   at that replica.
@@ -395,7 +401,17 @@ tested in `hostid_test.go`; the C++ twin in `core/src/relay.cpp`, tested in
   (`TestHostLookupsAreApartFromCodeLookups`,
   `TestHostIDsCannotBeGuessedOrListed`). Every answer is smaller than its
   64-byte request (`TestHostIDRepliesAreSmall`); a host not open to its ID
-  never gives the secret (`TestAHostNotOpenToItsIDIsNotJoinableByIt`).
+  never gives the secret (`TestAHostNotOpenToItsIDIsNotJoinableByIt`), but to
+  a guest that names its session's or one it goes on from
+  (`TestAGuestFindsItsInviteOnlyHostThatMoved`). Those are compared in constant
+  time, all of them; a wrong or old one spends a lookup and is answered the
+  bytes of a host not open. A game sends it only to the relay that held its
+  session, its configured ones, and where those send it on (their `--peers` and
+  regions), as it does to join by it.
+- **After a crash**: the host's game notes its session's secret beside its key
+  (`session.key`, `net::SessionNote`: every 30 s, taken away as the session
+  ends); a game that finds one of the last 10 minutes names it as the session
+  it goes on from.
 - The game asks on a thread of the plugin's (`net::QueryHosts`, one ID at
   a time: an answer does not name its ID; 700 ms each, 4 s in all), as the
   Join list opens (`TandemNative.QueryPresence`).

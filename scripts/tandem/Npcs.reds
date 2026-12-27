@@ -3493,6 +3493,13 @@ public class TandemNpcs {
       TandemRiderProbe.Command(this.m_game, this, StrAfterFirst(command, "npc rider "));
       return;
     }
+    if Equals(command, "npc riders near") {
+      let street = TandemTraffic.Of(this.m_game);
+      if IsDefined(street) {
+        street.RidersNear(this);
+      }
+      return;
+    }
     if Equals(command, "npc riders") {
       this.RidersReport();
       return;
@@ -3585,6 +3592,26 @@ public class TandemNpcs {
       }
     }
     TandemNative.Log(s"npc riders: \(said) said to sit: \(sits) seen seated, \(away) out of sight (\(kept) upright in their seat), \(fights) fighting unseated, \(count) seen standing\(standing)");
+  }
+
+  // (test: `npc riders near`) Who its owner says sits in this street car, as our
+  // V sees it: 2 somebody is there, 1 told and nobody is seen (`why`), 0 nobody told.
+  // script logic: a test's reading of one rider's state, in words
+  public func SeenIn(car: Uint32, body: ref<GameObject>, out why: String) -> Int32 {
+    let best = 0;
+    for proxy in this.m_proxies {
+      if proxy.seatOwner == TandemStreet.SeatOwner(car) && !proxy.dead {
+        let rider = this.ProxyBody(proxy.id) as GameObject;
+        let off = IsDefined(rider) ? Vector4.Distance(rider.GetWorldPosition(), body.GetWorldPosition()) : -1.0;
+        let state = !IsDefined(rider) ? "no body" : proxy.seatChanged || !EntityID.IsDefined(proxy.seatedIn) ? "no seat yet" : proxy.seatWaits ? "waits for its pose" : rider.tandemMeshesHidden ? "hidden" : off > 4.0 ? s"\(off) m from its car" : "";
+        if Equals(state, "") {
+          return 2;
+        }
+        best = 1;
+        why += s" \(proxy.npc) \(state)";
+      }
+    }
+    return best;
   }
 
   // (test: `npc list`, tools/npc-compare.py) every NPC our game has within
@@ -4310,6 +4337,16 @@ public class TandemNpcs {
       TandemSquads.LeaveCombat(npc);
       return;
     }
+    // A street seat to take: none of ours before it (put on once it is out of it,
+    // or gets none: FollowSeat). On a body that is then mounted, ours can leave it
+    // kilometres off its car, seen by nobody for as long as it sits: 9 of the 59
+    // riders near our V that had it, none of 9 without (pair-near-cars, 2026-12-27).
+    if TandemNpcs.StillToSit(proxy) && TandemStreet.IsStreetSeat(proxy.seatOwner) && !this.MustBeSeen(proxy) {
+      proxy.ready = true;
+      proxy.reattachAt = 0.0;
+      TandemSquads.LeaveCombat(npc);
+      return;
+    }
     // (a reattach asked while it was not ready is this one)
     proxy.reattachAt = 0.0;
     proxy.ready = TandemNative.AttachController(puppet, npc);
@@ -4498,6 +4535,8 @@ public class TandemNpcs {
         // Out of its vehicle before it ever sat here: on foot, in sight.
         this.ShowSeatless(proxy, npc);
         TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), false);
+        // (It may have none of ours yet: Attach.)
+        proxy.reattachAt = MaxF(now, 0.001);
       }
       return;
     }
@@ -4539,8 +4578,8 @@ public class TandemNpcs {
     }
     proxy.seatCheckAt = now + TandemNpcRules.SeatCheck();
     let car = TandemTraffic.Body(this.m_game, proxy.seatedIn);
-    let mounted = IsDefined(car) && VehicleComponent.IsMountedToProvidedVehicle(this.m_game, proxy.id, car);
-    let inSeat = mounted && this.SeatBody(proxy.seatOwner) == proxy.seatedIn;
+    let gone = this.OutOfSeat(proxy, car);
+    let inSeat = Equals(gone, "");
     if inSeat {
       proxy.seatTries = 0;
       if this.SaidSeatFree(proxy, car) {
@@ -4554,12 +4593,34 @@ public class TandemNpcs {
     proxy.seatLostAt = lost.since;
     this.HideSlipped(proxy, now);
     if lost.due {
-      proxy.seatLostAt = 0.0;
-      proxy.seatTries += 1;
-      proxy.seatChanged = true;
-      proxy.seatRetryAt = 0.0;
-      TandemNative.Log(s"consistency: proxy \(proxy.npc) was out of its seat \(NameToString(proxy.seatedSlot)) of player \(proxy.seatOwner)'s vehicle (\(mounted ? "its body there replaced" : "not mounted")): seated again (\(proxy.seatTries))");
+      this.SitAgain(proxy, now, gone);
     }
+  }
+
+  // Its seat asked for again, as one its owner just said. Its wait starts now:
+  // counted from its first, it was said never seated ("35 s") as its second began.
+  private func SitAgain(proxy: ref<TandemNpcProxy>, now: Float, why: String) -> Void {
+    proxy.seatLostAt = 0.0;
+    proxy.seatTries += 1;
+    proxy.seatChanged = true;
+    proxy.seatRetryAt = 0.0;
+    proxy.seatWaitAt = now;
+    proxy.seatNoCarAt = now;
+    TandemNative.Log(s"consistency: proxy \(proxy.npc) was out of its seat \(NameToString(proxy.seatedSlot)) of player \(proxy.seatOwner)'s vehicle (\(why)): seated again (\(proxy.seatTries))");
+  }
+
+  // How a proxy seated here is not in its seat ("": it is). Mounted, its body may
+  // still be kilometres off its car (Attach); a seat is some 5 m from its
+  // vehicle's root at most.
+  private func OutOfSeat(proxy: ref<TandemNpcProxy>, car: ref<VehicleObject>) -> String {
+    if !IsDefined(car) || !VehicleComponent.IsMountedToProvidedVehicle(this.m_game, proxy.id, car) {
+      return "not mounted";
+    }
+    if this.SeatBody(proxy.seatOwner) != proxy.seatedIn {
+      return "its body there replaced";
+    }
+    let body = this.ProxyBody(proxy.id) as GameObject;
+    return IsDefined(body) && Vector4.Distance(body.GetWorldPosition(), car.GetWorldPosition()) > 12.0 ? "mounted, its body not there" : "";
   }
 
   // Out of its seat here with no word of its owner's: out of sight at once, not
@@ -4726,6 +4787,9 @@ public class TandemNpcs {
     if proxy.seatWaits {
       this.ShowSeatless(proxy, npc);
       TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), false);
+      if !proxy.down {
+        proxy.reattachAt = MaxF(this.m_now, 0.001);
+      }
     }
   }
 

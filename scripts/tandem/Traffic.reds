@@ -524,13 +524,8 @@ public class TandemTraffic {
     for car in this.m_cars {
       let body = car.mine && ArraySize(others) > 0 ? TandemTraffic.Body(this.m_game, car.body) : null;
       if IsDefined(body) {
-        let here = body.GetWorldPosition();
-        let nearest = 1000000.0;
-        for other in others {
-          nearest = MinF(nearest, Vector4.Distance(here, other));
-        }
         let id = body.GetEntityID();
-        if TandemTrafficRules.AsksRiders(car.mine, nearest, due, ArrayContains(this.m_askedBodies, id)) && TandemWheels.SpawnRiders(body) {
+        if this.AsksFor(car, body, others, due) && TandemWheels.SpawnRiders(body) {
           ArrayPush(this.m_askedBodies, id);
         }
       }
@@ -540,6 +535,23 @@ public class TandemTraffic {
       this.m_ridersAsked = asked;
       TandemNative.LogDebug(s"street: \(asked) car(s) of ours near another V asked for their riders");
     }
+  }
+
+  // Whether a car of ours is asked for its riders now: how far the nearest other V
+  // is and how fast it comes nearer, to core's rule (traffic::AsksRiders).
+  private func AsksFor(car: ref<TandemCar>, body: ref<VehicleObject>, others: array<Vector4>, due: Bool) -> Bool {
+    let here = body.GetWorldPosition();
+    let nearest = 1000000.0;
+    let to = here;
+    for other in others {
+      let far = Vector4.Distance(here, other);
+      if far < nearest {
+        nearest = far;
+        to = other - here;
+      }
+    }
+    let closing = nearest > 1.0 && nearest < 1000.0 ? Vector4.Dot(body.GetLinearVelocity(), to) / nearest : 0.0;
+    return TandemTrafficRules.AsksRiders(car.mine, nearest, closing, due, ArrayContains(this.m_askedBodies, body.GetEntityID()));
   }
 
   // The session is over: the others' vehicles go, ours are our own again.
@@ -1150,7 +1162,10 @@ public class TandemTraffic {
     let nearest: ref<TandemCar>;
     let best = -1.0;
     for other in this.m_cars {
-      if !other.mine && other.record == car.record {
+      // (Two cars one game announced are two cars, one of them handed to us since:
+      // taken as a pair at a light, its driver found its seat taken by the other's
+      // for good. pair-near-cars, 2026-12-27.)
+      if !other.mine && other.record == car.record && !TandemTrafficRules.OneAnnouncer(car.id, other.id) {
         let d = this.PairApart(car, other, here);
         if best < 0.0 || d < best {
           best = d;
@@ -2696,6 +2711,27 @@ public class TandemTraffic {
       }
     }
     return nearest;
+  }
+
+  // (test: `npc riders near`) The driven cars of the others in our V's view within
+  // 30 m: how many have somebody in them as it sees them, how many were told a
+  // rider nobody sees, how many none (pair-near-cars).
+  public func RidersNear(npcs: ref<TandemNpcs>) -> Void {
+    let here = GetPlayer(this.m_game).GetWorldPosition();
+    let counts: array<Int32> = [0, 0, 0];
+    let which = "";
+    for car in this.m_cars {
+      let body = car.mine || (car.flags & 1) != 0 || car.wrecked ? null : TandemTraffic.Body(this.m_game, car.body);
+      if IsDefined(body) && Vector4.Distance(here, body.GetWorldPosition()) < 30.0 && TandemSight.Seen(this.m_game, body, 1.5, 1.0) {
+        let why = "";
+        let seen = npcs.SeenIn(car.id, body, why);
+        counts[seen] += 1;
+        if seen < 2 {
+          which += s"; \(car.id) \(seen == 0 ? "nobody told" : why) at \(Cast<Int32>(Vector4.Distance(here, body.GetWorldPosition()))) m";
+        }
+      }
+    }
+    TandemNative.Log(s"npc riders near: \(counts[0] + counts[1] + counts[2]) cars: \(counts[2]) with somebody, \(counts[1]) told and not seen, \(counts[0]) with nobody told\(which)");
   }
 
   // A gone body's spawn waits (CheckBody): ours stands there, its first was

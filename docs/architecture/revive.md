@@ -19,7 +19,7 @@
   revive (`HoldOf`: 10 s, let go past 2.5 m or 3 m seated, hit, paused
   while the car moves; `KeyOf`, `Closer`, `PressStarts`), a done's check
   (`DoneOf`: 4 m, a moving car waits; `WaitingOf`: 30 s), the alone and
-  lost waits (`AloneDies`: 3 s, 120 s), the respawn's when and where
+  lost waits (`AloneDies`: 3 s, 20 s), the respawn's when and where
   (`RespawnWhy`: 3 s calm or 30 s out, `NearestUp`, `SpotOf`, `NoSpotOf`:
   10 s, `FootFit`, `CarOut`, `HeadUnder`/`FloorDeep`, `FarRipperdoc`, `FarUp`),
   what is sent (`VitalsFlags`, `SendVitals`) and every timer and range.
@@ -139,7 +139,10 @@
   host quit or vanished, we were cut off) dies the game's normal way: death
   screen, the last save. With nobody else left in the session a downed V
   dies after 3 s (no V is up); after a lost session a guest gives the
-  host's reload 120 s, none to a host that said goodbye (`SaidGoodbye`). No save is made while our V is down or out
+  host 20 s (25 with the silence that ends the session; 120 s until
+  2026-12-27), none to a host that said goodbye (`SaidGoodbye`): a host that reloads
+  keeps its line, and a crash is not told from a line lost for a moment. In the
+  host's world the wait for its line is as short (`ComeBack::Lies`). No save is made while our V is down or out
   (`TandemSystem.IsSavingLocked`), so a game killed there reloads from
   before the fight like any death; nor while our V kneels at a revive or is
   kept from the car a downed partner sits in (`HoldsOurV`: a save keeps a V's

@@ -127,9 +127,10 @@ public native class TandemProgress extends IScriptable {
   // save: a save is wanted whatever `leave` says, and no load (the pause
   // menu's Exit, a checkpoint).
   public static native func LeaveTick(now: Float, session: Bool, chosen: Bool, left: Int32, blocked: Bool, saved: Int32, save: Bool, settling: Bool, joining: Bool, hosting: Bool) -> Int32
-  // Our V's record: whether its 5 s write is made now (`since` the last one),
-  // and whether the pack changed too lately to be read (`settling` above).
-  public static native func RecordWritesNow(since: Float, sinceMoved: Float) -> Bool
+  // Our V's record: whether it is written now (`since` the last write: every
+  // 5 s, sooner after a gain), and whether the pack changed too lately to be
+  // read (`settling` above).
+  public static native func RecordWritesNow(since: Float, sinceMoved: Float, sinceGain: Float) -> Bool
   public static native func PackSettling(sinceMoved: Float) -> Bool
   public static native func LeaveLocked() -> Bool
   // 0 solo, 1 session, 2 cleaning, 3 waiting, 4 saving, 5 loading, 6 dirty.
@@ -171,6 +172,10 @@ public native class TandemSaveRules extends IScriptable {
   // our V down, 3 another lock, 4 combat, 5 a scene; `locks`: the game's
   // save locks' gameSaveLockReason names.
   public static native func SaveBlockerOf(dirty: Bool, leftDown: Bool, down: Bool, pilot: Bool, locks: array<String>) -> Int32
+  // A join waiting for the save of our own world: 0 wait, 1 save now, 2 the
+  // join goes on without it; `home` TandemWorldOverlay.HomeStep, `locks` as
+  // above, `session`: a guest's session holds its own lock.
+  public static native func JoinHoldOf(waited: Float, sinceLoad: Float, home: Int32, pending: Bool, session: Bool, locks: array<String>) -> Int32
   // A guest's saves, tick by tick (Saves.reds): `step` as LeaveStep
   // answers, `mode` LeaveMode, `action` LeaveTick.
   public static native func ExitOwes(guest: Bool, step: Int32, owed: Bool) -> Bool

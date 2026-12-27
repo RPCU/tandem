@@ -329,6 +329,9 @@ private func Unlock(vehicle: TweakDBID) -> Void {
 @wrapMethod(TandemVRecord)
 private func SnapshotDevelopment(which: Int32, player: ref<PlayerPuppet>) -> Void {}
 
+@wrapMethod(TandemUsedForGood)
+private func TakeLevels(player: ref<PlayerPuppet>, now: Float) -> Void {}
+
 @addMethod(TandemVRecord)
 public func VmTestRound(now: Float) -> Void {
   if this.m_fixRound == 0 {
@@ -400,6 +403,44 @@ public class TandemVmTestVRecord {
     TandemVmSetStr("snap", "");
     record.VmTestSnapshot(1);
     TandemVmAssert(!StrContains(TandemVmGetStr("snap"), "data "), "the V now: no item's state in the 5 s snapshot");
+  }
+
+  // A gun our V just gained: its state goes with the write that first has it
+  // (a crash before the next brought a plain one home); the old one's, after.
+  public static func TestANewGunsStateGoesWithIt() -> Void {
+    let player = TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    record.VmTestSnapshot(0);
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    items.GiveItem(player, ItemID.CreateFromSeedWithOffset(t"Items.VmRifle", 42u, 0), 1);
+    TandemVmSetStr("snap", "");
+    record.VmTestSnapshot(1);
+    TandemVmAssert(StrContains(TandemVmGetStr("snap"), "data Items.VmRifle 42;"), "the new one's, now");
+    TandemVmAssert(!StrContains(TandemVmGetStr("snap"), "data Items.VmGun"), "not the old one's");
+    TandemVmSetStr("snap", "");
+    record.VmTestSnapshot(1);
+    TandemVmAssert(!StrContains(TandemVmGetStr("snap"), "data "), "once");
+  }
+
+  // What came into the pack is a gain the record is written for; what left it
+  // is none.
+  public static func TestAGainIsNoted() -> Void {
+    let player = TandemVmTestVRecord.Scene() as PlayerPuppet;
+    let used = TandemUsedForGood.New();
+    TandemVmSetTime(50.0);
+    used.Take(player);
+    TandemVmAssert(used.SinceGain(GetGameInstance()) > 100.0, "nothing yet");
+    player.m_tandemPackMoved = true;
+    used.Take(player);
+    TandemVmAssert(used.SinceMoved(GetGameInstance()) < 0.1, "something left the pack");
+    TandemVmAssert(used.SinceGain(GetGameInstance()) > 100.0, "no gain");
+    player.TandemPackCame(null);
+    used.Take(player);
+    TandemVmAssert(used.SinceGain(GetGameInstance()) < 0.1, "a gain");
+    TandemVmSetTime(53.0);
+    used.Take(player);
+    TandemVmEqualInt(RoundF(used.SinceGain(GetGameInstance())), 3, "once");
   }
 
   // A round: the rifle given and the junk sold first, then the scope

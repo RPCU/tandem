@@ -678,16 +678,27 @@ public class TandemHostWorld {
 // save whose word no tick ever read, and the join waited for ever
 // (hostworld-saved-home, 2026-12-21); a solo world had no host world to ask
 // it at all, and joined with no save of its own world.
+//
+// The save is not refused at the first look: a join 0.9 s after a load met the
+// game's lock of a world just loaded, and played the whole session without the
+// host's world, the last session's gains given inside it (instance c,
+// 2026-12-27). It waits, a bounded time, for those gains to be given and saved
+// and for a lock that passes (core: progress::JoinHoldOf). Asked again
+// meanwhile, the last join asked is the one made; a leave, or hosting, drops it.
 public class TandemJoinSave {
   private let m_game: GameInstance;
   // The join waiting for the save (kind 1 an address or code, 2 a host ID).
   private let m_kind: Int32;
   private let m_target: String;
+  // Waiting to ask the save; the save asked. Dropped: its word comes, no join.
+  private let m_waiting: Bool;
   private let m_saving: Bool;
+  private let m_dropped: Bool;
+  private let m_waitSaid: Bool;
   // The game's word on that save, for the tick: 0 none yet, 1 written, -1 failed.
   private let m_result: Int32;
-  // When it was asked (TandemSystem's clock): a save the game never answers
-  // ends as failed.
+  // When the join, then its save was asked (TandemSystem's clock): a save the
+  // game never answers ends as failed.
   private let m_askedAt: Float;
   private let m_listening: Bool;
   // What our save was owed before the join's save's stamp (put back when
@@ -700,21 +711,63 @@ public class TandemJoinSave {
 
   // A join from in game: our own world goes to disk first, then the join.
   // True: held for the save.
-  public func SaveThenJoin(kind: Int32, target: String, now: Float) -> Bool {
+  public func SaveThenJoin(system: ref<TandemSystem>, kind: Int32, target: String, now: Float) -> Bool {
     // A test game never saves (saves = off): nothing to keep, no save.
-    if !TandemWorldOverlay.Enabled() || !TandemWorldOverlay.SavesOn() || this.m_saving {
+    if !TandemWorldOverlay.Enabled() || !TandemWorldOverlay.SavesOn() {
       return false;
     }
     this.m_kind = kind;
     this.m_target = target;
-    this.m_saving = true;
+    this.m_dropped = false;
+    if this.m_waiting || this.m_saving {
+      TandemNative.Log("host world: a join asked again while our own world is saved: this one is made");
+      return true;
+    }
+    this.m_waiting = true;
+    this.m_waitSaid = false;
     this.m_result = 0;
     this.m_askedAt = now;
-    let handler = GameInstance.GetSystemRequestsHandler();
-    if !this.m_listening {
-      handler.RegisterToCallback(n"OnSavingComplete", this, n"OnJoinSaved");
-      this.m_listening = true;
+    TandemCoop.Notice(this.m_game, "HostWorld-JoinSaving");
+    this.Hold(system, now);
+    return true;
+  }
+
+  // No join after all (a leave, hosting): one waiting is forgotten; a save
+  // asked is written all the same, a plain save of our own world.
+  public func Drop() -> Void {
+    if this.m_waiting {
+      this.m_waiting = false;
+      TandemNative.Log("host world: the join waiting for the save of our own world is dropped");
+    } else if this.m_saving && !this.m_dropped {
+      this.m_dropped = true;
+      TandemNative.Log("host world: the join is dropped, the save of our own world goes on");
     }
+  }
+
+  private func Hold(system: ref<TandemSystem>, now: Float) -> Void {
+    let locks = system.SaveLockReasons();
+    let home = TandemWorldOverlay.HomeStep();
+    // The player's wait is real time; the time since the load is the world's own.
+    let waited = now - this.m_askedAt; // steps: a wait, not a frame's step
+    let hold = TandemSaveRules.JoinHoldOf(waited, system.SinceAttach(), home, TandemWorldOverlay.RecordPending(), TandemProgress.LeaveStep() == 1, locks);
+    if hold == 0 {
+      if !this.m_waitSaid {
+        this.m_waitSaid = true;
+        TandemNative.Log(s"host world: the join waits to save our own world (save locks: \(system.SaveLockNames()); the way home: step \(home))");
+      }
+      return;
+    }
+    this.m_waiting = false;
+    this.m_saving = true;
+    if hold == 2 {
+      // Never a save asked under a lock (the game's quick save key checks
+      // them first, final-2.51.reds 350973): it may never be answered.
+      TandemNative.Log(s"host world: our own world cannot be saved now (\(system.SaveLockNames()); asked \(RoundF(waited)) s ago): the join goes on without it");
+      this.m_owedBefore = 0ul;
+      this.m_result = -1;
+      return;
+    }
+    this.m_askedAt = now;
     // The save says which session it is the home of (the stamp its record
     // takes): the record is given to this save whatever its V reads like.
     let story = TandemStorySystem.Get(this.m_game);
@@ -722,20 +775,18 @@ public class TandemJoinSave {
       this.m_owedBefore = story.RecordOwed();
       story.RecordStamps(TandemWorldOverlay.JoinStamp(), story.RecordTook());
     }
-    // The game's own save locks (combat, a scene, a lock of ours) refuse a
-    // quick save, as its quick save key checks first (final-2.51.reds
-    // 350973): not saved, said at the tick (never a save asked that may
-    // never answer).
-    let locks: array<gameSaveLock>;
-    if GameInstance.IsSavingLocked(this.m_game, locks) {
-      TandemNative.Log(s"host world: our own world cannot be saved now (\(ArraySize(locks)) save lock(s)): the join goes on without it");
-      this.m_result = -1;
-      return true;
-    }
     TandemNative.Log("host world: saving our own world before the join");
-    TandemCoop.Notice(this.m_game, "HostWorld-JoinSaving");
+    this.AskSave();
+  }
+
+  // The game's own quick save, its word to OnJoinSaved.
+  protected func AskSave() -> Void {
+    let handler = GameInstance.GetSystemRequestsHandler();
+    if !this.m_listening {
+      handler.RegisterToCallback(n"OnSavingComplete", this, n"OnJoinSaved");
+      this.m_listening = true;
+    }
     handler.QuickSave();
-    return true;
   }
 
   // game thread only: a system requests handler callback, as Saves.reds'
@@ -752,6 +803,9 @@ public class TandemJoinSave {
   // 30 s: as failed, the join goes on, our own world this session, said;
   // never a join waiting for ever): the join now.
   public func Tick(system: ref<TandemSystem>, now: Float) -> Void {
+    if this.m_waiting {
+      this.Hold(system, now);
+    }
     if !this.m_saving {
       return;
     }
@@ -765,16 +819,27 @@ public class TandemJoinSave {
     let success = this.m_result > 0;
     this.m_saving = false;
     this.m_result = 0;
-    this.Stop();
-    if !success {
-      // No such save: nothing is owed its stamp.
-      let story = TandemStorySystem.Get(this.m_game);
-      if IsDefined(story) {
-        story.RecordStamps(this.m_owedBefore, story.RecordTook());
-      }
-      TandemWorldOverlay.JoinStampDrop();
+    this.Answered(success && !this.m_dropped);
+    if this.m_dropped {
+      this.m_dropped = false;
+      return;
     }
     system.JoinAfterSave(this.m_kind, this.m_target, success);
+  }
+
+  // The save's word came, or none was asked. Not `kept` (no such save, or no
+  // session of it): nothing is owed its stamp.
+  private func Answered(kept: Bool) -> Void {
+    let asked = this.m_listening;
+    this.Stop();
+    if kept {
+      return;
+    }
+    let story = TandemStorySystem.Get(this.m_game);
+    if IsDefined(story) && asked {
+      story.RecordStamps(this.m_owedBefore, story.RecordTook());
+    }
+    TandemWorldOverlay.JoinStampDrop();
   }
 
   public func Stop() -> Void {

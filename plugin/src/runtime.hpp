@@ -320,6 +320,7 @@ public:
   void ComeBackTried(std::string_view why);
   void CameBack();
   void ComeBackOver();
+  void ComeBackLying(); // game thread: our V is down through the wait
   bool WaitingForHost() const;
   float WaitingLeft() const;
   std::string WaitingFor() const;
@@ -470,6 +471,13 @@ public:
   std::vector<proto::CorpsePose> TakeCorpseArrivals();
   std::optional<proto::CorpsePose> CorpseOf(proto::NpcId npc);
   void ForgetCorpse(proto::NpcId npc);
+  // A body its owner cannot read (proto::CorpseSeen). An owner's ask of us:
+  // taken once by Corpses.reds. The answers to ours: the one that counts
+  // (presence::SeenRests), kept as CorpseOf too.
+  void PushCorpseSeen(const proto::CorpseSeen &seen);
+  std::vector<proto::NpcId> TakeCorpseAsks();
+  void AskCorpse(proto::NpcId npc);
+  std::optional<proto::CorpsePose> TakeCorpseSeen(proto::NpcId npc);
   // A ledger death's body at rest (proto::DeathPose), by its entity: the
   // newest of each, for the death's body Ledger.reds lays.
   void PushDeathPose(const proto::DeathPose &pose);
@@ -1252,6 +1260,8 @@ private:
   std::map<proto::NpcId, proto::PoseState> m_actorOut;    // m_posesLock
   std::map<proto::NpcId, proto::CorpsePose> m_corpses;    // m_posesLock
   std::vector<proto::CorpsePose> m_corpseArrivals;        // m_posesLock
+  std::vector<proto::NpcId> m_corpseAsks;                 // m_posesLock
+  presence::SeenRests m_corpseSeen;                       // m_posesLock
   std::map<std::uint64_t, proto::DeathPose> m_deathPoses; // m_posesLock
   std::uint32_t m_actorPosesIn{};                         // m_posesLock
   std::map<std::uint64_t, RigSample> m_rigOut;            // m_posesLock, by npc and part

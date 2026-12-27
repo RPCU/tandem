@@ -3071,3 +3071,31 @@ TEST_CASE("a message of a kind no game has is dropped, a list keeps its good ent
   CHECK(KeepKnown(given));
   CHECK(std::get<NpcHandoverState>(given).highLevel == 5);
 }
+
+TEST_CASE("a body its owner cannot read: asked with no bodies, answered with a rest") {
+  const CorpseSeen ask{.npc = 7};
+  RoundTrips(ask);
+  CHECK(Encode(ask).size() < 32);
+  CorpseSeen seen{.player = 3, .npc = 7, .position = {4.f, 5.f, 6.f}, .yaw = 1.5f};
+  for (std::int16_t i = 0; i < 22; ++i)
+    seen.bodies.push_back({.offset = {i, std::int16_t(-i), 30}, .rotation = {0, 0, i, 32767}});
+  RoundTrips(seen);
+  CHECK(ChannelOf(seen) == Channel::Event);
+  CHECK(IsCombat(seen));
+  CHECK_FALSE(tandem::consistency::IsOneShot(seen));
+  CHECK(std::string_view(NameOf(seen)) == "CorpseSeen");
+  CHECK(Message(seen).index() == Message(OwnGig{}).index() + 1); // appended
+  CHECK(RestOf(seen).npc == 7);
+  CHECK(RestOf(seen).bodies == seen.bodies);
+  // No NPC, a place that is no number, too many bodies, no player of ours: refused.
+  CHECK_FALSE(Decode(Encode(CorpseSeen{})).has_value());
+  auto bad = seen;
+  bad.position.z = std::numeric_limits<float>::quiet_NaN();
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = seen;
+  bad.bodies.resize(kMaxRagdollBodies + 1);
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = seen;
+  bad.player = kMaxPlayerId + 1;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+}

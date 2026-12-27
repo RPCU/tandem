@@ -132,7 +132,7 @@ after each try. No loading screen, no code, no choice of a V.
 | | The guest | The host and the others |
 | --- | --- | --- |
 | 5 s | "Connection to NAME lost: trying again (N s)", again every 10 s; partners, their cars and the host's people leave its screen; a rider stands beside where its driver's car was | as ever: away, its place kept 180 s, its NPCs and cars to heirs, holds, its trade before a commit, its time bubble over, enemies no longer scaled for it |
-| meanwhile | walks or drives; safe, no fight, loot, door or talk (`NoCombat`, `NoWorldInteractions`, `Invulnerable`, `TandemStorySystem.WaitTick`); a V in the air is set on the ground under it (`landing::SetDown`); a V down lies there, its count held, 10 s left at least (`revive::DownAtWaiting`); its own quests frozen, nothing saved, its V's record written every 5 s | play on |
+| meanwhile | walks or drives; safe, no fight, loot, door or talk (`NoCombat`, `NoWorldInteractions`, `Invulnerable`, `TandemStorySystem.WaitTick`); a V in the air is set on the ground under it (`landing::SetDown`); a V down lies there, its count held, 10 s left at least (`revive::DownAtWaiting`), and waits 20 s, no more (`ComeBack::Lies`); its own quests frozen, nothing saved, its V's record written every 5 s | play on |
 | back | "Back with NAME", in place under its id; the join's snapshots bring people, cars, devices and the story; the same record goes on | "NAME is back" |
 | gone again within 10 s | the same 120 s go on | away again |
 | 120 s, a refusal, Leave | home, as a session left (`progression.md`, "The trip home") | its place kept to its end |
@@ -150,8 +150,10 @@ after each try. No loading screen, no code, no choice of a V.
 - The tries go by the session's secret; through a relay, the first after the loss and
   then every other one by the host's ID (`net::Rejoin`): a host
   whose game started again, or whose public address changed, has a new
-  session there. An invite-only host has no open ID: its guests are back only
-  while the relay holds the old session. By address: the same address.
+  session there. An invite-only host takes its own guests back by the secret they
+  had, said with the ID (`relay.md`, "Host IDs"). A host whose line was down
+  longer than it waits for its relay (20 s) and comes back from another address
+  registers a new session at once (`RelayLink::OnError`, 5). By address: the same address.
 - Tests: `session_rules_test.cpp`, "joining again…" (`relay_test.cpp`), the
   storm (`sim.md`), `tests/scripts/ComeBack.reds` on the plugin's own code.
 

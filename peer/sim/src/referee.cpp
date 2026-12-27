@@ -252,6 +252,9 @@ TANDEM_SAID_BY(Either, TrafficLights)
 TANDEM_SAID_BY(Either, NpcVoice)
 // A body's rest: its owner's word (the host checks whose, as a wound's).
 TANDEM_SAID_BY(Either, CorpsePose)
+// A body its owner cannot read: asked by the owner, answered by who shows it,
+// once an ask (stamped; Seen).
+TANDEM_SAID_BY(Either, CorpseSeen)
 // Physics props: the game that runs a prop's area says how it moves and
 // rests (stamped: owner); a push is a player's own (stamped: player).
 TANDEM_SAID_BY(Either, PropStates)
@@ -425,10 +428,10 @@ p::PlayerId *SenderOf(p::Message &message) {
                            std::is_same_v<M, p::TurretHands> || std::is_same_v<M, p::Race> ||
                            std::is_same_v<M, p::StoryGates> || std::is_same_v<M, p::OwnGig> ||
                            std::is_same_v<M, p::WeakSpotHit> || std::is_same_v<M, p::HackTraced> ||
-                           std::is_same_v<M, p::HackDone> || std::is_same_v<M, p::DeviceHack> ||
-                           std::is_same_v<M, p::ListenScene> || std::is_same_v<M, p::ListenLine> ||
-                           std::is_same_v<M, p::ListenPose> || std::is_same_v<M, p::ListenRig> ||
-                           std::is_same_v<M, p::ListenTracks>)
+                           std::is_same_v<M, p::HackDone> || std::is_same_v<M, p::CorpseSeen> ||
+                           std::is_same_v<M, p::DeviceHack> || std::is_same_v<M, p::ListenScene> ||
+                           std::is_same_v<M, p::ListenLine> || std::is_same_v<M, p::ListenPose> ||
+                           std::is_same_v<M, p::ListenRig> || std::is_same_v<M, p::ListenTracks>)
           return &m.player;
         else
           return nullptr;
@@ -922,6 +925,8 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
       }
     }
   }
+  if (const auto *seen = std::get_if<p::CorpseSeen>(&message); seen && seen->bodies.empty())
+    m_restAsked[seen->npc].clear();
   if (m_host) {
     // What a guest's game may answer: an NPC's attack on its V (blocked or
     // parried), its trace (run to its end), a trade's commit (applied).
@@ -1232,6 +1237,8 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     Add("authority.guest-only", std::format("the host sent {}: only a guest sends that", name));
     return;
   }
+  if (const auto *seen = std::get_if<p::CorpseSeen>(&message))
+    CheckSeen(seen->player, *seen);
   // A request reaches us only for an NPC our game runs; what is said of an
   // NPC is said by its owner, never of ours by another.
   // (One we just gave away: the host passes requests on to us until our
@@ -1607,6 +1614,10 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::BossState>) {
           // A health in 0..1, effects ascending, spots percents (Fits).
           finite = std::isfinite(m.health);
+          inRange = !finite || p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::CorpseSeen>) {
+          // An ask names its NPC; an answer is a body's rest.
+          finite = Finite(m.position) && std::isfinite(m.yaw);
           inRange = !finite || p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::CorpsePose>) {
           // An NPC named, a place and a heading, its ragdoll's bodies (1 to
@@ -2139,9 +2150,36 @@ void Referee::CheckListen(p::PlayerId owner, const p::Message &message, const ch
   }
 }
 
+// A body its owner cannot read (regions.md §5): asked by the game that runs its
+// NPC alone; answered by another, only when asked, once each.
+void Referee::CheckSeen(p::PlayerId from, const p::CorpseSeen &seen) {
+  NeedNpc(seen.npc, "CorpseSeen");
+  const bool owns = OwnerOf(seen.npc) == from || NpcRanBy(seen.npc, from, LagUs());
+  if (seen.bodies.empty()) {
+    if (!owns)
+      Add("authority.not-owner",
+          std::format("player {} asks how npc {}'s body lies, which player {} runs", from, seen.npc,
+                      OwnerOf(seen.npc)));
+    m_restAsked[seen.npc].clear();
+    return;
+  }
+  const auto asked = m_restAsked.find(seen.npc);
+  if (OwnerOf(seen.npc) == from)
+    Add("authority.own-state-back",
+        std::format("player {} answers how its own npc {}'s body lies", from, seen.npc));
+  else if (asked == m_restAsked.end())
+    Add("reply.unasked",
+        std::format("player {} says how npc {}'s body lies, and nobody asked", from, seen.npc));
+  else if (!asked->second.insert(from).second)
+    Add("oneshot.corpse-seen-twice",
+        std::format("player {} says twice how npc {}'s body lies", from, seen.npc));
+}
+
 void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
   const auto &limits = m_options.limits;
   const char *name = p::NameOf(message);
+  if (const auto *seen = std::get_if<p::CorpseSeen>(&message))
+    CheckSeen(from, *seen);
   if (std::holds_alternative<p::ListenScene>(message) ||
       std::holds_alternative<p::ListenLine>(message) ||
       std::holds_alternative<p::ListenPose>(message) ||

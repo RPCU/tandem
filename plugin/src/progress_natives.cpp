@@ -427,10 +427,10 @@ struct TandemProgress : Red::IScriptable {
                 left != 0 ? ", left: " : "", progress::LeftNames(static_cast<std::uint32_t>(left)));
     return static_cast<std::int32_t>(action);
   }
-  // The V's record: whether its 5 s write is made now, and whether the pack
+  // The V's record: whether it is written now, and whether the pack
   // changed too lately to be read (progress::kPackSettle).
-  static bool RecordWritesNow(float since, float sinceMoved) {
-    return progress::WritesNow(since, sinceMoved);
+  static bool RecordWritesNow(float since, float sinceMoved, float sinceGain) {
+    return progress::WritesNow(since, sinceMoved, sinceGain);
   }
   static bool PackSettling(float sinceMoved) {
     return static_cast<double>(sinceMoved) < progress::kPackSettle;
@@ -531,6 +531,22 @@ struct TandemSaveRules : Red::IScriptable {
     for (const auto &lock : locks)
       names.emplace_back(lock.c_str());
     return static_cast<std::int32_t>(progress::SaveBlocker(dirty, leftDown, down, pilot, names));
+  }
+
+  // A join waiting for the save of our own world (progress::JoinHoldOf: 0
+  // wait, 1 save now, 2 without it); `home` a progress::HomeStep, `locks` the
+  // game's save locks' names, `session` a session's own lock is on.
+  static std::int32_t JoinHoldOf(float waited, float sinceLoad, std::int32_t home, bool pending,
+                                 bool session, Red::DynArray<Red::CString> locks) {
+    return static_cast<std::int32_t>(progress::JoinHoldOf(
+        {.waited = waited,
+         .sinceLoad = sinceLoad,
+         .home = static_cast<progress::HomeStep>(home),
+         .pending = pending,
+         .blocked = locks.size() > 0,
+         .lasting = std::ranges::any_of(
+             locks, [](const auto &lock) { return progress::LockLasts(lock.c_str()); }),
+         .session = session}));
   }
 
   // A guest's saves, tick by tick (Saves.reds): `step` progress::LeaveStep,
@@ -674,6 +690,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemSaveRules, "TandemSaveRules", {
   RTTI_METHOD(SavingLocked);
   RTTI_METHOD(LeftOverBits);
   RTTI_METHOD(SaveBlockerOf);
+  RTTI_METHOD(JoinHoldOf);
   RTTI_METHOD(ExitOwes);
   RTTI_METHOD(OfferEnds);
   RTTI_METHOD(SessionAgain);
