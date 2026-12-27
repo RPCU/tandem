@@ -747,3 +747,15 @@ TEST_CASE("traffic: who sees a waiting car; one a partner's car pushed") {
   CHECK_FALSE(traffic::LaneAgain(5.f, 4.f));
   CHECK(traffic::LaneAgain(8.f, 4.f));
 }
+
+TEST_CASE("traffic: one of ours nobody else has goes from our V's sight too, faded out") {
+  using traffic::Fade;
+  CHECK(traffic::FadeStep(3.9f, false, 10.f, -1.f) == Fade::Wait);
+  CHECK(traffic::FadeStep(4.f, false, 10.f, -1.f) == Fade::Out);
+  CHECK(traffic::FadeStep(96.f, false, 10.f, -1.f) == Fade::Out);
+  CHECK(traffic::FadeStep(96.f, false, 3.f, -1.f) == Fade::Wait); // our V beside it
+  CHECK(traffic::FadeStep(5.f, true, 10.f, -1.f) == Fade::Wait);
+  CHECK(traffic::FadeStep(10.f, true, 10.f, -1.f) == Fade::Out);
+  CHECK(traffic::FadeStep(5.f, false, 10.f, 0.5f) == Fade::Wait);
+  CHECK(traffic::FadeStep(5.f, false, 1.f, 1.f) == Fade::Go);
+}

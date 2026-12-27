@@ -38,6 +38,15 @@ public abstract class TandemArea {
   }
 }
 
+// A car of ours nobody else has that stands in our V's sight (FadesOut): where,
+// since when, and when it began to be drawn out (0.0: not yet).
+public class TandemFade {
+  public let body: EntityID;
+  public let at: Vector4;
+  public let since: Float;
+  public let outAt: Float;
+}
+
 public class TandemCar {
   public let id: Uint32;
   // Ours: the real vehicle. Others': the proxy (a copy we spawned, our own
@@ -284,6 +293,8 @@ public class TandemTraffic {
   // (overlap_despawn).
   private let m_heldBack: Int32;
   private let m_heldBodies: array<EntityID>;
+  // Those of them standing in our V's sight (FadesOut).
+  private let m_fades: array<ref<TandemFade>>;
   private let m_despawnAsked: array<EntityID>;
   // Those of ours we took out of our world, until they are gone (Leaves).
   private let m_leaving: array<EntityID>;
@@ -3203,8 +3214,45 @@ public class TandemTraffic {
     if this.Remove(vehicle, body, doubled) {
       return true;
     }
+    if !doubled && TandemSight.Seen(this.m_game, vehicle, 1.5, 2.5) && this.FadesOut(vehicle, body) {
+      return true;
+    }
     this.AskDespawn(vehicle, body);
     return false;
+  }
+
+  // One of ours that stands before our V's eyes, where another game runs the
+  // street: nobody else has it, and it would stay while our V looks. Drawn out
+  // by the game's dissolve, then removed (traffic::FadeStep). True: gone.
+  private func FadesOut(vehicle: ref<VehicleObject>, body: EntityID) -> Bool {
+    let at = vehicle.GetWorldPosition();
+    let fade: ref<TandemFade>;
+    for one in this.m_fades {
+      if one.body == body {
+        fade = one;
+      }
+    }
+    if !IsDefined(fade) {
+      if ArraySize(this.m_fades) >= 32 {
+        ArrayErase(this.m_fades, 0);
+      }
+      fade = new TandemFade();
+      fade.body = body;
+      fade.at = at;
+      fade.since = this.m_now;
+      ArrayPush(this.m_fades, fade);
+    }
+    if Vector4.Distance(fade.at, at) > 0.5 {
+      fade.at = at;
+      fade.since = this.m_now;
+    }
+    let step = TandemTrafficRules.FadeStep(this.m_now - fade.since, vehicle.IsVehicleParked(), Vector4.Distance(GetPlayer(this.m_game).GetWorldPosition(), at), fade.outAt > 0.0 ? this.m_now - fade.outAt : -1.0);
+    if step == 1 {
+      fade.outAt = MaxF(this.m_now, 0.001);
+      TandemTraffic.Dissolve(vehicle, false);
+      TandemNative.LogDebug(s"street: our \(TandemNames.Of(vehicle.GetRecordID())) \(EntityID.ToDebugString(body)) stands in our sight and nobody else has it: drawn out");
+    }
+    return step == 2 && this.Remove(vehicle, body, true);
   }
 
   // New ones (Share), only where our game runs the area around our V (deep
@@ -3829,7 +3877,11 @@ public class TandemTraffic {
   // (TandemWheels.DissolveEvent; parity.md row 2). Never held back: the car
   // is there at once, drawn in. False when the feature "dissolve" is off.
   public static func DissolveIn(body: ref<VehicleObject>) -> Bool {
-    let evt = TandemWheels.DissolveEvent(true) as Event;
+    return TandemTraffic.Dissolve(body, true);
+  }
+
+  public static func Dissolve(body: ref<VehicleObject>, shown: Bool) -> Bool {
+    let evt = TandemWheels.DissolveEvent(shown) as Event;
     if !IsDefined(evt) {
       return false;
     }
