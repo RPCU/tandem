@@ -1,0 +1,88 @@
+// Friendly fire, on by default (docs/architecture/combat.md, "A partner's
+// hit"): our gun stays up on a partner, what another V's hit may take from
+// ours, and what it leaves burning. Whose hit goes where: Outcomes.reds
+// (HurtsPartner, SendAreaHit, TakeAreaHit).
+
+public abstract class TandemPartnerFire {
+  // ---- the attacker's game ----
+
+  // When this attack was made, by the game's own mark of it, the same for
+  // each pellet of a shot (its police tell one attack by it:
+  // ShouldPreventionSystemReactToAttack); none: now.
+  public static func ShotTime(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Float {
+    let at = hitEvent.attackData.GetAttackTime();
+    return at > 0.0 ? at : EngineTime.ToFloat(GameInstance.GetSimTime(game));
+  }
+
+  // What our V looks at is a partner we may shoot: no friend to lower the
+  // gun for.
+  public static func IsTarget(game: GameInstance, target: wref<GameObject>) -> Bool {
+    return TandemCombat.PuppetPlayer(game, target) != 0u && TandemFight.FriendlyFire();
+  }
+
+  // The tick: the rule changed (the host's page) while our V looks at a
+  // partner. Vanilla asks only as the target changes.
+  public static func Follow(game: GameInstance, before: Bool) -> Bool {
+    let now = TandemFight.FriendlyFire();
+    let player = GetPlayer(game);
+    if NotEquals(now, before) && IsDefined(player) {
+      player.ReevaluateLookAtTarget();
+    }
+    return now;
+  }
+
+  // ---- the victim's game ----
+
+  // A tick of damage over time on our V from what a partner's hit put on it
+  // (its attack's own burning, poison, shock: put here, by our game, as
+  // that hit ran here). Only our game has it: the attacker's game puts no
+  // effect on our puppet and sends no tick. With that partner gone, nobody
+  // is its source and vanilla drops the ticks.
+  public static func TickOnUs(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+    let player = GetPlayer(game);
+    return IsDefined(player) && IsDefined(hitEvent.target) && hitEvent.target.GetEntityID() == player.GetEntityID() && AttackData.IsDoT(hitEvent.attackData) && TandemPartnerFire.IsTarget(game, hitEvent.attackData.GetInstigator());
+  }
+
+  // The most a partner's hit takes: the game's own share of a V's health
+  // for one hit (TandemCombat.OneShotCap), which it keeps for an NPC's with
+  // a weapon; the pellets of one shot share it (combat::PartnerShots). An
+  // explosion whose damage the game sets itself for a V stands.
+  // job thread safe: it writes only the hit's own damage; the count is the plugin's, under its lock
+  public static func Cap(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Void {
+    if TandemCombat.PuppetPlayer(game, hitEvent.attackData.GetInstigator()) == 0u && !TandemPartnerFire.HasShot(hitEvent) {
+      return;
+    }
+    let had = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
+    if had <= 0.0 {
+      return;
+    }
+    let definition = hitEvent.attackData.GetAttackDefinition();
+    let whole = IsDefined(definition) && TandemCombat.SetsPlayerDamage(definition.GetRecord());
+    let shot = TandemPartnerFire.HasShot(hitEvent) ? hitEvent.tandemForwarded.shot : 0u;
+    let lands = TandemFight.PartnerLands(shot, had, TandemCombat.OneShotCap(game, hitEvent.target), whole);
+    if lands < had {
+      hitEvent.attackComputed.MultAttackValue(lands / had);
+      TandemNative.LogDebug(s"combat: a partner's hit on our V held at the one-shot share: \(had) -> \(lands) (shot \(shot))");
+    }
+  }
+
+  private static func HasShot(hitEvent: ref<gameHitEvent>) -> Bool {
+    return IsDefined(hitEvent.tandemForwarded) && hitEvent.tandemForwarded.shot != 0u;
+  }
+}
+
+// Out of combat the game lowers V's weapon, or will not fire it, while V
+// aims at a friend (IsAimingAtFriendly: DefaultTransition.ShouldEnterSafe,
+// the launcher, thrown bodies, melee, a mounted gun, the crosshair), and a
+// partner is one (Attitudes.reds). With friendly fire on this one answer is
+// no: the attitude stays friendly, so nothing aims at a partner for V, and
+// a launcher's tracking round (IsTargetFriendlyNPC, not wrapped) does not
+// turn to one.
+// job thread safe: it reads the session's puppets and its rule, and writes our own V's flag, which this method sets
+@wrapMethod(PlayerPuppet)
+private final func UpdateLookAtObject(target: ref<GameObject>) -> Void {
+  wrappedMethod(target);
+  if this.m_isAimingAtFriendly && TandemPartnerFire.IsTarget(this.GetGame(), target) {
+    this.m_isAimingAtFriendly = false;
+  }
+}

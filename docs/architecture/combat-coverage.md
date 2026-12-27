@@ -32,13 +32,14 @@ of it.
 - **U** untested: built, holds by construction, not run in game yet.
 - **–** not a thing (no such attack in the game).
 
-Friendly fire between the Vs is the session's rule (`friendly_fire` in the
-host's `tandem.ini`, `proto::Rules`, every game plays by the host's): **off
-by default**, so every "other V" cell is "no damage" (W: vanilla drops a
-hit on a friend, `DamageSystem.CheckForQuickExit`, and tandem drops the
-rest before `DealDamages`). On, every V hit on the other V's puppet runs
-the attacker's side and goes as `AreaHit` to that V's game (U). Whether off
-and every hit: [Decisions](#decisions).
+Friendly fire between the Vs is the session's rule (`friendly_fire = on` in the
+host's `tandem.ini`, `proto::Rules`, every game plays by the host's): **on by
+default**, so every V hit on the other V's puppet runs the attacker's side
+and goes as `AreaHit` to that V's game (U; what it takes, the gun that stays
+up, burns: `combat.md`, "A partner's hit"). Off, every "other V" cell is "no
+damage" (W: vanilla drops a hit on a friend,
+`DamageSystem.CheckForQuickExit`, and tandem drops the rest before
+`DealDamages`). Why: [Decisions](#decisions).
 
 ## The Vs attacking
 
@@ -280,10 +281,13 @@ the guest's game, as shots were (time.md), was weighed and not done:
 
 ## Decisions
 
-- **Friendly fire: off by default, `friendly_fire = on` in the host's
-  `tandem.ini`.** Off, no V's hit reaches another V, explosions included
-  (before this change explosions did, shots and blades did not). Decided
-  by the user 2026-11-19: a host rule covering every hit, off by default.
+- **Friendly fire: on by default, `friendly_fire = off` in the host's
+  `tandem.ini` or on its settings page.** The user, 2026-12-27: "friendly
+  fire should always be enabled by default, i mean partner just need to
+  target correctly". It replaces the default of 2026-11-19 (off); a host
+  rule covering every hit, as decided then. Off, no V's hit reaches another
+  V, explosions included. The pellets of one shot take one hit's share of a
+  V's health together (decided for the polish of 0.5.0, the same day).
 - **Melee at a guest stays decided by the host, landed by the guest**
   (above).
 - **Copies, corrected, not streams.** A thrown object's flight is not

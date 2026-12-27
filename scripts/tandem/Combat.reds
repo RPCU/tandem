@@ -929,7 +929,8 @@ public abstract class TandemCombat {
   }
 
   // An NPC's hit with no weapon on our V: our game skips its one-shot cap
-  // for it (ProcessOneShotProtection), applied by CapForwarded (0: none).
+  // for it (ProcessOneShotProtection), applied by CapForwarded (0: none;
+  // a partner's, by the shot: PartnerFire.reds).
   private static func OneShotOf(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Float {
     let instigator = hitEvent.attackData.GetInstigator();
     let oneShot = !IsDefined(hitEvent.attackData.GetWeapon()) && hitEvent.target.IsPlayer() && TandemCombat.PuppetPlayer(game, instigator) == 0u;
@@ -1392,12 +1393,17 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
     let before = TandemCombat.Health(game, hitEvent.target);
     // Never more than the sender computed (a stand-in record's multipliers).
     TandemCombat.CapForwarded(game, hitEvent);
+    TandemPartnerFire.Cap(game, hitEvent);
     // A boss's pair's blow: what of it lands (combat::PairBlow).
     let pair = TandemCombat.CapPairBlow(game, hitEvent, before);
     wrappedMethod(hitEvent);
     let after = TandemCombat.Health(game, hitEvent.target);
     TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(before) -> \(after)\(pair)");
     return;
+  }
+  // What a partner's hit left burning on our V ticks: held as a hit is.
+  if TandemPartnerFire.TickOnUs(game, hitEvent) {
+    TandemPartnerFire.Cap(game, hitEvent);
   }
   // Our V's fire on a weak spot of a proxy (a boss's plate): it breaks on
   // our screen as alone, and what it lost goes to the NPC's owner, whose

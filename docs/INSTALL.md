@@ -391,7 +391,7 @@ the main menu, or Close game) saves your V first; when no save can be made
 The host decides, for everyone in their session (Co-op settings, on the
 host's game; a guest's page shows the host's in one line, "Host's rules:
 enemy health x1.6, enemy damage x1.0, detection x1.2, level gap 8,
-friendly fire off"):
+friendly fire on"):
 
 | Row               | Recommended | What                                                                                                                                  |
 | ----------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -399,7 +399,7 @@ friendly fire off"):
 | **Enemy damage**  | x1.0        | how much enemies' shots, blades and explosives hurt, the same for each of you, x0.5 to x3.0; not a fall, a barrel or a partner's shot |
 | **Detection**     | x1.2        | how fast enemies, cameras and turrets notice you, for two of you: x1.0 (as in solo) to x2.0; the page says it for three too (x1.4)    |
 | **Level gap**     | 8           | enemies follow the players' average level, at most this many levels above the lowest player: 5, 8, 12, no limit                       |
-| **Friendly fire** | off         | your shots, blades and grenades hurt the other players                                                                                |
+| **Friendly fire** | on          | your shots, blades and grenades hurt the other players: aim well; off, they never do                                                  |
 
 Enemy health and detection multiply the game's own difficulty, which the
 page names. One hit still takes no more of your health than the difficulty
@@ -548,7 +548,7 @@ tandem's log and ignored. The keys most players may want: `relay` and
 | `stealth_scaling`           | `on`                            | Host: enemies, cameras and turrets notice every V 20 % faster for each extra player in the session (x1.2 for two players, x1.4 for three, x1.6 for four). Every game plays by the host's.                                                                                                                         |
 | `stealth_scaling_detection` | `0.2`                           | Host: how much faster per extra player (0 to 1; 0.2: x1.2 for two players).                                                                                                                                                                                                                                       |
 | `enemy_damage`              | `1.0`                           | Host: with two players or more, each hit of an enemy on any V is multiplied by this (0.5 to 3; 1.0: as in solo).                                                                                                                                                                                                  |
-| `friendly_fire`             | `off`                           | Host: the Vs' shots, blades and explosions hurt each other. Every game plays by the host's.                                                                                                                                                                                                                       |
+| `friendly_fire`             | `on`                            | Host: the Vs' shots, blades and explosions hurt each other. Every game plays by the host's.                                                                                                                                                                                                                       |
 | `leave`                     | `stay`                          | Guest, on leaving a session: `stay` goes on in place; `save` makes one quick save at once; `reload` loads that save (your world rebuilt from it).                                                                                                                                                                 |
 | `checkpoint`                | `0`                             | Guest: every N minutes in a session, at a safe moment, leave, save your V and join again (0: off, untested in game). The pause menu's Exit always saves your V first.                                                                                                                                             |
 | `vehicle_rewards`           | `credit`                        | Guest: a vehicle a host's quest gives while you took part is noted as earned; `keep` also unlocks it in your garage.                                                                                                                                                                                              |

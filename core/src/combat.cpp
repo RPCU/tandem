@@ -90,6 +90,39 @@ std::vector<float> CapForwarded(const std::vector<float> &values, const std::vec
   return out;
 }
 
+bool PartnerShots::SameAsLast(proto::PlayerId victim, std::uint64_t weapon, float at) {
+  auto &last = m_sent[victim];
+  const bool same = weapon != 0 && at > 0.f && last.weapon == weapon && last.at == at;
+  last = {.weapon = weapon, .at = at};
+  return same;
+}
+
+std::uint32_t PartnerShots::Arrived(proto::PlayerId from, bool same) {
+  auto &last = m_last[from];
+  if (!same || last == 0) {
+    if (++m_shots == 0)
+      ++m_shots;
+    last = m_shots;
+  }
+  return last;
+}
+
+float PartnerShots::Lands(std::uint32_t shot, float damage, float cap, bool whole) {
+  if (!(cap > 0.f) || !(damage > 0.f))
+    return damage;
+  const float most = whole ? std::max(cap, damage) : cap;
+  if (shot == 0)
+    return std::min(damage, most);
+  auto &taken = m_taken[shot % m_taken.size()];
+  if (taken.shot != shot)
+    taken = {.shot = shot};
+  const float lands = std::min(damage, std::max(most - taken.damage, 0.f));
+  taken.damage += lands;
+  return lands;
+}
+
+void PartnerShots::Clear() { *this = {}; }
+
 std::vector<float> StartForwarded(const std::vector<float> &values,
                                   const std::vector<float> &sent) {
   float ours = 0.f, theirs = 0.f;

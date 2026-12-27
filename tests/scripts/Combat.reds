@@ -98,6 +98,10 @@ public abstract class VmStubsCombat {
     if path == TDBID.Create("Vm.coverVsNormalWeaponsMultiplier") {
       return 0.25;
     }
+    // The game's one-shot share for a Hard session: TandemVmSetInt("oneShot", percent).
+    if path == t"Constants.DamageSystem.maxPercentDamagePerHitHard" {
+      return Cast<Float>(TandemVmGetInt("oneShot"));
+    }
     return defaultValue;
   }
 
