@@ -50,11 +50,6 @@ expect 'home: our V.s gains given' 60
 expect "own: activity .* stands at home: [0-9]+ fact\(s\) set, quest set done (true|false), pin set done true" 90
 cmd story activity "$marker"
 expect "openworld: activity $marker phase 0 at " 10
-# Its people wait until they are out of our world, and we may load beside
-# them: how they are is only said here (own-hustle-gone decides).
-cmd story own people
-expect 'own: people: said' 10
-since | grep -aoE 'own: people of .*' | while read -r line; do note "$line"; done
 if [ "${facts:-none}" != none ]; then
   for fact in ${facts//|/ }; do
     world_fact now "$fact"

@@ -477,26 +477,9 @@ minute), then it is set with or without it, once (`Own.applied`, saved):
 Not set: the district achievement's count (its guard fact,
 `*_achievement_finished`, is left for the game's own bugfixing, which
 reads the journal: unverified), and **the quest graph's position** (no
-script call moves a phase: E§13.29). So an activity's graph still waits
-where the join's save left it. **Its people are sent away** (2026-12-27, not
-run in game): its phase activates its communities and spawners as it starts,
-long before a V comes by, and deactivates them at its end, so the join's save
-has them out and the fight stood there again under a done pin. The pass sends
-away each of them its phase switches both ways (`own::PeopleOf`,
-`core/src/own_people.inc`: 416 of 154 of the 160 NCPD activities with a phase
-of their own, by the same tool), as its phase does (Codeware's
-`WorldStateSystem`), once none of them is in our world, at every load until
-they are away: far from it, at the first look after the load; loaded beside
-it, they stand there until our V has gone far enough for them to stream out,
-then they are gone for good (`own-hustle-home`, 2026-12-27: home at the
-nearest one, nothing sent in 80 s, no crash; which wait it was,
-`own-hustle-gone` is to say). Why they still wait is a debug line each 5 s
-(`own: people not sent away yet`), how they are now `cmd story own people`;
-that every reference is a node of the world: `owncontent.py --offline
---check-people`. Its loot stays; taking it runs the graph's end, which pays
-nothing and tidies up. A completed activity's phase refused as a gig's is
-would leave its people out for good: not done. **Dogtown's airdrops** have no
-such state: they come again by design, in solo as at home. A gig's own quest phase is
+script call moves a phase: E§13.29). So an activity's scene still waits
+where the join's save left it: its people may stand at its spot, and
+finishing it again there runs its graph. A gig's own quest phase is
 refused at home instead (`progression.md`, "The graph position"): its
 scene is not set again. **It pays nothing
 again**: a reward the session's own world paid for a piece is held back

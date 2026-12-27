@@ -545,8 +545,6 @@ public class TandemOpenWorld {
     }
     let found = this.m_pins[best];
     TandemNative.Log(s"openworld: activity \(this.m_markers[best]) phase \(EnumInt(found.GetPhase())) at \(bestDistance) m (\(what)), tracked \(found.IsPlayerTracked() ? "yes" : "no")");
-    let place = found.GetWorldPosition();
-    TandemNative.Log(s"openworld: activity \(this.m_markers[best]) stands on \(place.X) \(place.Y) \(place.Z)");
   }
 
   // `cmd story activity track MARKER`: that pin tracked as the world map

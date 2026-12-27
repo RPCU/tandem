@@ -272,14 +272,11 @@ def check_data(entries, errors, skipped, host):
                     str(scratch / "own.inc"),
                     "--gig-table",
                     str(scratch / "gigs.inc"),
-                    "--people-table",
-                    str(scratch / "people.inc"),
                 ],
                 scratch / "gigs.inc",
                 errors,
                 skipped,
             )
-            people_differ(scratch, errors)
             skipped.append(
                 "core/src/own_catalog.inc not regenerated, the host's world not rescanned: "
                 "they read the game's archives (--host HOST, or TANDEM_ARCHIVE_ROOT with --host '')"
@@ -312,8 +309,6 @@ def check_data(entries, errors, skipped, host):
                     str(scratch / "own.inc"),
                     "--gig-table",
                     str(scratch / "gigs.inc"),
-                    "--people-table",
-                    str(scratch / "people.inc"),
                 ],
                 scratch / "own.inc",
                 errors,
@@ -326,17 +321,6 @@ def check_data(entries, errors, skipped, host):
                     "core/src/own_gig_phases.inc differs from what tools/archive/owncontent.py writes "
                     "from this data: review the difference and commit the regenerated index"
                 )
-            people_differ(scratch, errors)
-
-
-# The activities' people, written by the same run (quest-carryover.md).
-def people_differ(scratch, errors):
-    people = scratch / "people.inc"
-    if people.exists() and people.read_text() != (ROOT / "core/src/own_people.inc").read_text():
-        errors.append(
-            "core/src/own_people.inc differs from what tools/archive/owncontent.py writes from this "
-            "data: review the difference and commit the regenerated index"
-        )
 
 
 # What makes a vending machine dispense from a quest's graph or scene

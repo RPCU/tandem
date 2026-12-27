@@ -192,9 +192,9 @@ const Content *Find(std::string_view id) {
   return nullptr;
 }
 
-namespace {
-std::vector<std::string_view> Pieces(std::string_view rest) {
+std::vector<std::string_view> FactsOf(const Content &content) {
   std::vector<std::string_view> out;
+  std::string_view rest = content.facts;
   while (!rest.empty()) {
     const auto bar = rest.find('|');
     const auto fact = rest.substr(0, bar);
@@ -205,22 +205,6 @@ std::vector<std::string_view> Pieces(std::string_view rest) {
     rest.remove_prefix(bar + 1);
   }
   return out;
-}
-struct People {
-  std::string_view id, refs;
-};
-constexpr People kPeople[] = {
-#define TANDEM_OWN_PEOPLE(id, refs) {id, refs},
-#include "own_people.inc"
-#undef TANDEM_OWN_PEOPLE
-};
-} // namespace
-
-std::vector<std::string_view> FactsOf(const Content &content) { return Pieces(content.facts); }
-
-std::vector<std::string_view> PeopleOf(std::string_view id) {
-  const auto it = std::ranges::find(kPeople, id, &People::id);
-  return id.empty() || it == std::end(kPeople) ? std::vector<std::string_view>{} : Pieces(it->refs);
 }
 
 std::vector<std::uint32_t> Watch::Check(bool ours, std::span<const openworld::Seen> seen,

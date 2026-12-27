@@ -38,12 +38,6 @@ struct Content {
 std::span<const Content> Catalogue();
 const Content *Find(std::string_view id);
 std::vector<std::string_view> FactsOf(const Content &content);
-// An activity's people (core/src/own_people.inc, the same tool): the
-// communities ("c REF") and spawners ("s REF") its own phase activates as it
-// starts, before any V comes by, and sends away at its end. The join's save
-// has them active: sent away at home as the piece is made to stand, or its
-// fight stood there again. None known: empty.
-std::vector<std::string_view> PeopleOf(std::string_view id);
 
 // A guest in a session, at each open-world check: which of its activity
 // pins its own game just completed. `ours`: its own world leads where it

@@ -89,15 +89,6 @@ public abstract class VmStubsOwnContent {
     TandemVmSetStr("region held", TandemVmGetStr("region held") + (held ? "on " : "off "));
   }
 
-  public static func TandemStory_OwnPeople(id: String) -> array<String> {
-    let people: array<String>;
-    if StrLen(id) > 0 && TandemVmGetInt("own people") == 1 {
-      ArrayPush(people, "c #vm_com");
-      ArrayPush(people, "s #vm_car");
-    }
-    return people;
-  }
-
   // own::HomeHolds.
   public static func TandemStory_OwnHomeHolds(sinceApplied: Float, distance: Float) -> Bool {
     if sinceApplied >= 0.0 && sinceApplied <= 120.0 {
@@ -105,29 +96,6 @@ public abstract class VmStubsOwnContent {
     }
     return distance >= 0.0 && distance <= 150.0;
   }
-}
-
-// Their state as the test says ("people": 0 in our world, 1 away, 2 to go),
-// and who was sent away.
-@replaceMethod(TandemOwnContent)
-private func PeopleState(world: ref<WorldStateSystem>, people: String) -> Int32 {
-  return TandemVmGetInt("people");
-}
-
-@replaceMethod(TandemOwnContent)
-private func PeopleWhy(world: ref<WorldStateSystem>, people: String) -> String {
-  return "out";
-}
-
-@replaceMethod(TandemOwnContent)
-private func Dismiss(world: ref<WorldStateSystem>, people: String) -> Void {
-  TandemVmSetStr("sent away", TandemVmGetStr("sent away") + people + "; ");
-}
-
-@addMethod(TandemOwnContent)
-public func VmPeople(id: String, now: Float) -> Void {
-  this.NotePeople(id);
-  this.SendAway(now);
 }
 
 public class VmOwn {
@@ -214,31 +182,6 @@ public class TandemVmTestOwnContent {
     TandemVmEqualStr(TandemVmGetStr("region held"), "on off on off ", "let go with the session");
     TandemVmSetInt("own gig", 0);
     TandemVmSetInt("own gig holds", 0);
-  }
-
-  // An activity done in co-op stands at home: its people are sent away, once,
-  // and never while they are in our world.
-  public static func TestItsPeopleAreSentAwayOnce() -> Void {
-    VmScene.Reset();
-    TandemVmSetStr("sent away", "");
-    TandemVmSetInt("own people", 1);
-    TandemVmSetInt("wsReady", 1);
-    TandemVmSet("system:WorldStateSystem", new WorldStateSystem());
-    let own = new TandemOwnContent();
-    own.Start(GetGameInstance(), new VmOwnStory());
-    TandemVmSetInt("people", 0);
-    own.VmPeople("ma_vm", 1.0);
-    TandemVmEqualStr(TandemVmGetStr("sent away"), "", "out in our world: left");
-    TandemVmSetInt("people", 2);
-    own.VmPeople("ma_vm", 3.0);
-    TandemVmEqualStr(TandemVmGetStr("sent away"), "", "looked at every 5 s");
-    own.VmPeople("ma_vm", 6.5);
-    TandemVmEqualStr(TandemVmGetStr("sent away"), "s #vm_car; c #vm_com; ", "streamed out: sent away");
-    TandemVmSetInt("people", 1);
-    own.VmPeople("ma_vm", 12.0);
-    TandemVmEqualStr(TandemVmGetStr("sent away"), "s #vm_car; c #vm_com; ", "away already: nothing");
-    TandemVmSetInt("own people", 0);
-    TandemVmSetInt("wsReady", 0);
   }
 
   // What our own game completed while ours led is noted once, as an
