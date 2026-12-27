@@ -1943,7 +1943,7 @@ public class TandemVmTestTraffic {
     car.mine = true;
     traffic.VmTestAdd(car);
     TandemVmSetInt("riders spawned", 0);
-    traffic.VmTestRiders(new Vector4(160.0, 0.0, 0.0, 1.0));
+    traffic.VmTestRiders(car, body, new Vector4(160.0, 0.0, 0.0, 1.0));
     return TandemVmGetInt("riders spawned");
   }
 
@@ -2476,7 +2476,10 @@ public class VmSpeedingCar extends VmCar {
 }
 
 @addMethod(TandemTraffic)
-public func VmTestRiders(other: Vector4) -> Void {
+public func VmTestRiders(car: ref<TandemCar>, body: ref<VehicleObject>, other: Vector4) -> Void {
+  this.Said(car, body, body.GetWorldPosition());
+  ArrayPush(this.m_roundCars, car);
+  ArrayPush(this.m_roundBodies, body);
   let viewers: array<Vector4>;
   ArrayPush(viewers, new Vector4(0.0, 0.0, 0.0, 1.0));
   ArrayPush(viewers, other);

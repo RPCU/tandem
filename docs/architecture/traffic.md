@@ -653,6 +653,9 @@ signals A -> B`. Off (degraded `vehicle lamps`): the lamps stay dark and
   id, its proxy standing beside the copy, proof-seated 2026-12-06). `street-compare`
   compares record and drawn look of every vehicle on both games
   (`pair-car-paint`).
+- **The share's round** (`Share`, 10 Hz) reads each of our cars' body, place and speed
+  once, the world's clock once (`NoteClock`), and its headlights twice a second (`Lit`;
+  its other flags every round): counted 14% lighter (`task scripts:cost`, `TestCostStreet`).
 - **The share's cap** is 96 vehicles of ours (`TandemTraffic.MaxShared`,
   48 before: a Kabuki crossing had 71 of ours within the range, most of
   them parked, and 23 went unshared).
