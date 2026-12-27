@@ -1,0 +1,79 @@
+# Two games, each V at the wheel of its own car: the host's drives into the guest's standing one at about 4 m/s; both cars and both Vs keep their health on their own games, and nobody is told of a crash as a hit
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# vehicle-combat.md, "Two players' cars": our game takes a partner's V in the
+# copy of its car for an NPC aboard and gives it an NPC's crash damage
+# (Attacks.NPCCarInCollision); told as our hit, 6410 health points blew a
+# partner's bike up at 7.4 m/s (wheels-shove-bike 2026-12-27).
+# To look at: pair-cars-touch: the two cars nose to side, whole, on both screens.
+ensure host
+at jumps-street
+partner_join
+pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
+cmd police off
+pcmd police off
+# The guest 40 m up the street, straight for 300 m there (pair-driver-jumps-out-guest).
+pat "$(spot jumps-street | awk '{ a = $4 * atan2(1, 1) / 45; printf "%.2f %.2f %.2f %s", $1 - 40 * sin(a), $2 + 40 * cos(a), $3, $4 }')"
+take_car partner
+await_value driver '~' ' seat_front_left ' 30 mounted player "$pid"
+take_car
+await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
+# car_health ours|partner: how whole that game says its own car is, 0 to 1.
+car_health() {
+  local line='wheels: our car (Vehicle\.|<TDBID:)[^ ]* \(health [0-9.]+'
+  if [ "$1" = partner ]; then
+    pmark
+    pcmd wheels
+    expect_partner "$line" 10 >&2
+    psince | grep -aoE "$line" | tail -1 | grep -oE '[0-9.]+$'
+  else
+    mark
+    cmd wheels
+    expect "$line" 10 >&2
+    since | grep -aoE "$line" | tail -1 | grep -oE '[0-9.]+$'
+  fi
+}
+ours0=$(car_health ours)
+theirs0=$(car_health partner)
+query v0 health
+pquery pv0 health
+query stood car player "$pid"
+query from_at position
+{
+  echo 'limit 30'
+  echo 'needs veh == 1'
+  echo 'calibrate steer'
+  # (10 m beyond it: `drive` stops steering 6 m short of its place.)
+  echo "drive $(awk -v a="$from_at" -v b="$stood" 'BEGIN { split(a, p, " "); split(b, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy) + 0.01; printf "%.2f %.2f", q[1] + 10 * dx / d, q[2] + 10 * dy / d }') speed 4"
+  echo 'trigger lt 1 2'
+} >"$out/touch.pilot"
+mark
+pmark
+$game pilot run "$out/touch.pilot" >"$out/pilot-touch.log" 2>&1 &
+drives=$!
+expect "wheels: our car pushed player $pid's car at [0-9.]+ m/s" 35
+shotpair pair-cars-touch
+wait "$drives" || true
+pause 4 # settle: a hit told, and its answer, come within a second
+note "touches: $(since | grep -aoE "our car pushed player [0-9]+'s car at [0-9.]+ m/s" | grep -oE '[0-9.]+ m/s' | tr '\n' ' ')"
+# (Before the healths are asked: car_health marks the logs anew.)
+reject "outcomes: our hit \(type 0\) on player $pid's puppet"
+reject_partner 'wheels: player 1 hit vehicle [0-9]+ for [1-9]'
+reject 'wheels: vehicle [0-9]+ blows up'
+reject_partner 'wheels: vehicle [0-9]+ blows up'
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'
+query v1 health
+pquery pv1 health
+ours1=$(car_health ours)
+theirs1=$(car_health partner)
+note "each by its own game: the host's car $ours0 -> $ours1, its V $v0 -> $v1; the guest's car $theirs0 -> $theirs1, its V $pv0 -> $pv1"
+# A bump at a walking pace costs a car next to nothing.
+least() { awk -v h="$1" 'BEGIN { printf "%.3f", h - 0.1 }'; }
+expect_value "$ours1" '>=' "$(least "$ours0")"
+expect_value "$theirs1" '>=' "$(least "$theirs0")"
+tenth_off() { awk -v h="$1" 'BEGIN { printf "%.1f", h * 0.9 }'; }
+expect_value "$v1" '>=' "$(tenth_off "$v0")"
+expect_value "$pv1" '>=' "$(tenth_off "$pv0")"
+cmd police on
+pcmd police on
