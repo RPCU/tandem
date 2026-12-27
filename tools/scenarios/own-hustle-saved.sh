@@ -27,6 +27,11 @@ trap 'saves_back || true; phase_report; early_stop; mirrors_stop; relay_stop' EX
 remote "rm -rf '$kept.part' && [ -d '$saves' ] && cp -aT '$saves' '$kept.part' && mv '$kept.part' '$kept'" ||
   fail "the instance's saves could not be copied aside ($saves)"
 ensure join host_world=on saves=on
+# (With real saves the join chosen makes our own world's save; the role's own join does not: hostworld-join-at-once.)
+game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
+here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
+cmd coop leave
+expect 'coop: left the session' 10
 allow_fallback "host entry"
 mark
 cmd story activity "open"
@@ -46,8 +51,9 @@ done
 mark
 at "$far"
 peer host --mode front --body male
+cmd coop join "$here:27450"
 expect 'in the session as player' 30
-expect 'home: in the host.s world; our V.s record begins' 20
+expect 'home: in the host.s world; our V.s record begins' 60
 mark
 cmd quest apart
 expect 'openworld: our NCPD activities run: ours lead here' 10
