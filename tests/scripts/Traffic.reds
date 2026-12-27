@@ -307,6 +307,12 @@ public abstract class VmStubsTraffic {
     return crowd && !managed && !takerDrivesIt;
   }
 
+  // Core's jump (tests/traffic_rules_test.cpp), its way back left out.
+  public static func TandemTrafficRules_GlideOff(off: Vector4, from: Vector4, to: Vector4, velocity: Vector4, seconds: Float) -> Vector4 {
+    let y = to.Y - from.Y;
+    return AbsF(y) > 1.5 && AbsF(y) < 8.0 ? new Vector4(0.0, off.Y - y, 0.0, 1.0) : new Vector4(off.X, off.Y, off.Z, 0.0);
+  }
+
   public static func TandemTrafficRules_DrivesOn(flags: Int32, remote: Bool) -> Bool {
     return (flags & 5) == 0 && !remote;
   }
@@ -465,8 +471,12 @@ public abstract class VmStubsTraffic {
 
   public static func TandemStreet_SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>) -> Void {
     let said = "states";
+    let i = 0;
     for id in ids {
       said += s" \(id)";
+      TandemVmSetInt(s"told y:\(id)", RoundF(positions[i].Y * 100.0));
+      TandemVmSetInt(s"told speed:\(id)", RoundF(Vector4.Length(velocities[i])));
+      i += 1;
     }
     VmTraffic.Said(said);
   }
@@ -813,6 +823,25 @@ public class TandemVmTestTraffic {
     TandemVmEqualStr(NameToString(bodies[0].GetCurrentAppearanceName()), "ours_silver", "not yet");
     traffic.VmTestDrive(12.2);
     TandemVmEqualStr(NameToString(bodies[0].GetCurrentAppearanceName()), "theirs_yellow", "empty: its owner's");
+  }
+
+  // One the engine put 4.85 m on in a frame: the others are told where it was
+  // still, at the speed it had, not the engine's 155 m/s of that frame.
+  public static func TestACarPutOnIsToldGliding() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    traffic.VmTestAdd(VmTraffic.Ours(1u, 8101ul, new Vector4(0.0, 100.0, 0.0, 1.0)));
+    traffic.VmTestShare(system);
+    TandemVmEqualInt(TandemVmGetInt("told y:1"), 10000, "where it stands");
+    let body = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(8101ul));
+    TandemVmSetNative(body, "position", ToVariant(new Vector4(0.0, 104.85, 0.0, 1.0)));
+    TandemVmSetNative(body, "velocity", ToVariant(new Vector4(0.0, 155.0, 0.0, 0.0)));
+    traffic.VmTestShare(system);
+    TandemVmEqualInt(TandemVmGetInt("told y:1"), 10000, "told where it was: it glides from there");
+    TandemVmEqualInt(TandemVmGetInt("told speed:1"), 0, "at the speed it had");
   }
 
   // A round of ours: within 50 m of a V a car goes between rounds too,

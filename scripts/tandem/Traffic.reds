@@ -112,6 +112,13 @@ public class TandemCar {
   public let path: Bool;
   public let inView: Bool;
   public let viewAt: Float;
+  // (ours) As it was told last (Told): where its body was (W 0.0: not told
+  // yet), when, how fast it went; and how far from its body it is told while
+  // it glides over a jump (traffic::GlideOff).
+  public let toldFrom: Vector4;
+  public let toldExact: Double;
+  public let toldVelocity: Vector4;
+  public let toldOff: Vector4;
   public let x: Float;
   public let y: Float;
   public let z: Float;
@@ -193,6 +200,7 @@ public class TandemTraffic {
   // times a second between two rounds (ShareNear; traffic.md, Near either V).
   private let m_lastNear: Float;
   private let m_nearBodies: array<wref<VehicleObject>>;
+  private let m_nearCars: array<ref<TandemCar>>;
   private let m_nearIds: array<Uint32>;
   private let m_nearSignals: array<Int32>;
   private let m_nearViewers: array<Vector4>;
@@ -2303,6 +2311,11 @@ public class TandemTraffic {
       this.JoinLane(car, body, Vector4(event.x, event.y, event.z, 1.0), Vector4(event.dx, event.dy, event.dz, 0.0));
     }
     car.own = false;
+    // Told from where its giver left it.
+    car.toldFrom = Vector4(event.x, event.y, event.z, 1.0);
+    car.toldExact = TandemClock.WorldSeconds(this.m_game);
+    car.toldVelocity = Vector4(event.dx, event.dy, event.dz, 0.0);
+    car.toldOff = Vector4(0.0, 0.0, 0.0, 0.0);
     TandemStreet.Answer(event.id, true);
     this.m_taken2 += 1;
     TandemNative.Log(s"street: handover in: vehicle \(car.id) from player \(event.player)\(inherited ? " (inherited)" : "")\(remote ? " (our V drives it remotely)" : ""), health \(event.amount), \(Vector4.Length(Vector4(event.dx, event.dy, event.dz, 0.0))) m/s");
@@ -2765,9 +2778,10 @@ public class TandemTraffic {
       let body = this.m_nearBodies[i];
       if IsDefined(body) {
         ArrayPush(ids, this.m_nearIds[i]);
-        ArrayPush(positions, body.GetWorldPosition());
+        let car = this.m_nearCars[i];
+        ArrayPush(positions, this.Told(car, body));
         ArrayPush(orientations, body.GetWorldOrientation());
-        ArrayPush(velocities, TandemClock.RealVelocity(this.m_game, body.GetLinearVelocity()));
+        ArrayPush(velocities, TandemClock.RealVelocity(this.m_game, car.toldVelocity));
         ArrayPush(signals, this.m_nearSignals[i]);
       }
       i += 1;
@@ -2779,6 +2793,7 @@ public class TandemTraffic {
 
   private func Share(system: ref<TandemSystem>) -> Void {
     ArrayClear(this.m_nearBodies);
+    ArrayClear(this.m_nearCars);
     ArrayClear(this.m_nearIds);
     ArrayClear(this.m_nearSignals);
     ArrayClear(this.m_sendIds);
@@ -2960,15 +2975,38 @@ public class TandemTraffic {
           this.JoinWaiting(car, body, flags, taken);
           let signals = this.SignalsOf(car, body);
           this.Said(car, body);
-          this.Send(car.id, body.GetWorldPosition(), car.turn, TandemClock.RealVelocity(this.m_game, car.velocity), signals);
+          let told = this.Told(car, body);
+          this.Send(car.id, told, car.turn, TandemClock.RealVelocity(this.m_game, car.toldVelocity), signals);
           if step == 2 {
             ArrayPush(this.m_nearBodies, body);
+            ArrayPush(this.m_nearCars, car);
             ArrayPush(this.m_nearIds, car.id);
             ArrayPush(this.m_nearSignals, signals);
           }
         }
       }
     }
+  }
+
+  // (ours) Where the others are told it is: where its body is, but for a while
+  // after the engine put it farther along its lane in one frame, out of our
+  // sight (traffic::GlideOff): it glides there on a partner's screen.
+  private func Told(car: ref<TandemCar>, body: ref<VehicleObject>) -> Vector4 {
+    let at = body.GetWorldPosition();
+    let velocity = body.GetLinearVelocity();
+    let exact = TandemClock.WorldSeconds(this.m_game);
+    if car.toldFrom.W > 0.0 {
+      let off = TandemTrafficRules.GlideOff(car.toldOff, car.toldFrom, at, car.toldVelocity, TandemClock.Between(car.toldExact, exact));
+      if off.W > 0.0 {
+        velocity = car.toldVelocity;
+        TandemNative.LogDebug(s"street: vehicle \(car.id) was put \(Vector4.Distance(car.toldFrom, at)) m on by our traffic: told gliding there");
+      }
+      car.toldOff = Vector4(off.X, off.Y, off.Z, 0.0);
+    }
+    car.toldFrom = Vector4(at.X, at.Y, at.Z, 1.0);
+    car.toldExact = exact;
+    car.toldVelocity = velocity;
+    return Vector4(at.X + car.toldOff.X, at.Y + car.toldOff.Y, at.Z + car.toldOff.Z, 1.0);
   }
 
   // (ours) Its state as we say it: kept for HandsLost.
