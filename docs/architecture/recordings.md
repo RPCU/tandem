@@ -246,7 +246,7 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   (the first ping's slow answer no longer moves the guest's clock), both a
   last time that day (`Hello.seat`, the one-shots' `timeUs`), and
   2026-12-26 (`Appearance` grew again, then `VehicleMotion`: `worldRate`),
-  and 2026-12-27 (`Appearance.armColours`, then `NpcSpawn.variant`). Real games'
+  and 2026-12-27 (`Appearance.armColours`, then `NpcSpawn.variant`, then `World`: where its change of weather is). Real games'
   join them
   (`tools/golden.py collect NAME`, testing.md). A diff there is a change of
   what a recorded session does: intended, the trace is recorded again (in
