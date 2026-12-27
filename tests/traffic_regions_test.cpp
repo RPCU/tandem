@@ -6,6 +6,8 @@
 
 #include "ports.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/mods.hpp"
+#include "tandem/traffic.hpp"
 
 #include <doctest/doctest.h>
 
@@ -879,6 +881,43 @@ TEST_CASE("an owner that vanishes: its vehicles go to the player near them, the 
       s->Until([&] { return s->b->TrafficOwnerOf(near) == 1u && !s->gb.proxies.contains(far); }));
   CHECK(s->gb.proxies == std::set<proto::TrafficId>{near});
   CHECK(s->host->TrafficInherited() == 1);
+}
+
+TEST_CASE("a car of the lanes that says no driver is still one for who inherits it") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 70);
+  REQUIRE(s->Until([&] { return s->a->Linked().size() == 1 && s->a->OwnsArea(); }));
+  constexpr std::uint16_t kEmpty = proto::kTrafficParked | proto::kTrafficLights;
+  s->ga.Announce(1, {30.f, 0.f, 0.f}, kEmpty | proto::kTrafficLane);
+  s->ga.Announce(2, {40.f, 0.f, 0.f}, kEmpty);
+  s->ga.Announce(3, {20.f, 0.f, 0.f}, proto::kTrafficLights | proto::kTrafficLane);
+  const auto lane = MakeTrafficId(s->a->You(), 1), parked = MakeTrafficId(s->a->You(), 2),
+             killed = MakeTrafficId(s->a->You(), 3);
+  // The third one's driver, shot at the wheel.
+  const auto driver = regions::MakeNpcId(s->a->You(), 1);
+  s->a->SendNpcSpawn({.npc = driver, .record = 9, .position = {20.f, 0.f, 0.f}});
+  s->a->SendNpcSeat({.npc = driver,
+                     .owner = proto::TrafficSeatOwner(killed),
+                     .seat = mods::NameHash("seat_front_left")});
+  s->ga.npcs.insert(driver);
+  REQUIRE(s->Until([&] { return s->h.npcProxies.contains(driver) && s->h.proxies.size() == 3; }));
+  // It says "no driver" of all three as they stand.
+  s->a->SendNpcHealth({.npc = driver, .health = 0.f});
+  s->a->SendTrafficStatus({.id = lane, .health = 0.9f, .flags = kEmpty});
+  s->a->SendTrafficStatus({.id = killed, .flags = kEmpty});
+  REQUIRE(s->Until([&] {
+    const auto &said = s->host->TrafficStatuses();
+    return said.contains(lane) && said.contains(killed) && s->host->NpcHealths().contains(driver);
+  }));
+  s->a.reset();
+  REQUIRE(s->Until([&] { return s->h.running.size() == 3; }, 4s));
+  const auto drives = [&](proto::TrafficId id) {
+    return traffic::DrivesOn(s->h.took.at(id).flags, false);
+  };
+  CHECK(drives(lane));
+  CHECK_FALSE(drives(parked));
+  CHECK_FALSE(drives(killed));
 }
 
 TEST_CASE("an owner whose world is rebuilt leaves its vehicles to who stays") {

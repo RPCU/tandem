@@ -222,7 +222,11 @@ copy cannot fly`): inherited it goes for everyone, else back to its
   dissolved in)"). Scenario `traffic-link-dissolve`.
 - **An owner that vanishes, or whose world is rebuilt**: its vehicles go to
   the highest-ranked player linked with it within 80 m of each
-  (`regions::Heir`, `kHandoverInherited`: the record's place and status);
+  (`regions::Heir`, `kHandoverInherited`: the record's place and status; a car
+  of the lanes, told as one when announced (`kTrafficLane`), drives on though
+  its last owner said "no driver", `traffic::DrivesOn`, `Endpoint::LaneFlags`:
+  three stood for good, two lanes queued behind them, pair-near-cars
+  2026-12-27);
   the rest go when it vanished, or stay its own after a fast travel (its game
   says what became of them). Rebuilt, only a load or a fast travel leaves
   them (`traffic::LeftOnRebuild`): after a time skip or a frozen game its V

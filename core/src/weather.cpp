@@ -24,6 +24,18 @@ Sky Said(Sky sky) {
   return sky;
 }
 
+proto::World AsOf(proto::World said, float seconds) {
+  if (said.weatherFrom == 0 || said.timePaused || !(said.weatherBlend > 0.f) || !(seconds > 0.f))
+    return said;
+  said.weatherProgress += seconds / said.weatherBlend;
+  if (!(said.weatherProgress < 1.f)) {
+    said.weatherFrom = 0;
+    said.weatherBlend = 0.f;
+    said.weatherProgress = 1.f;
+  }
+  return said;
+}
+
 Follow FollowHost(const Seen &seen) {
   if (!seen.same) {
     if (seen.first || seen.hostChanged)

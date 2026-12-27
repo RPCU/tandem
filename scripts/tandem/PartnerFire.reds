@@ -20,6 +20,54 @@ public abstract class TandemPartnerFire {
     return TandemCombat.PuppetPlayer(game, target) != 0u && TandemFight.FriendlyFire();
   }
 
+  // Our V's own attack finds a partner, friend as they are.
+  public static func Finds(by: wref<GameObject>, target: wref<GameObject>) -> Bool {
+    return IsDefined(by) && by.IsPlayer() && TandemPartnerFire.IsTarget(by.GetGame(), target);
+  }
+
+  // A V has to aim to hurt a partner (the user, 2026-12-27): a hit the game
+  // aimed by itself does not. A quickhack's: none can be cast on a partner,
+  // so one there spread to them (its blast's radius is no choice: as any
+  // blast). An arc of chain lightning on its way to an enemy behind them.
+  public static func AimedByGame(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+    let data = hitEvent.attackData;
+    if AttackData.IsAreaOfEffect(data.GetAttackType()) {
+      return false;
+    }
+    if AttackData.IsHack(data.GetAttackType()) || data.HasFlag(hitFlag.QuickHack) {
+      return true;
+    }
+    let player = GetPlayer(game) as PlayerPuppet;
+    let definition = data.GetAttackDefinition();
+    return IsDefined(player) && TDBID.IsValid(player.tandemChainAttack) && IsDefined(definition) && IsDefined(definition.GetRecord()) && definition.GetRecord().GetID() == player.tandemChainAttack;
+  }
+
+  // Those of `found` that are no partner's puppet: whom the game may pick.
+  public static func NoPartners(game: GameInstance, found: array<wref<Entity>>) -> array<wref<Entity>> {
+    let out: array<wref<Entity>>;
+    for one in found {
+      if TandemCombat.PuppetPlayer(game, one as GameObject) == 0u {
+        ArrayPush(out, one);
+      }
+    }
+    return out;
+  }
+
+  // The NPCs `found` around a body: all, but while an effector picks among
+  // them (tandemPicking) no partner's puppet.
+  public static func Around(body: ref<GameObject>, found: array<ref<NPCPuppet>>) -> array<ref<NPCPuppet>> {
+    if !body.tandemPicking {
+      return found;
+    }
+    let out: array<ref<NPCPuppet>>;
+    for one in found {
+      if TandemCombat.PuppetPlayer(body.GetGame(), one) == 0u {
+        ArrayPush(out, one);
+      }
+    }
+    return out;
+  }
+
   // The tick: the rule changed (the host's page) while our V looks at a
   // partner. Vanilla asks only as the target changes.
   public static func Follow(game: GameInstance, before: Bool) -> Bool {
@@ -84,5 +132,93 @@ private final func UpdateLookAtObject(target: ref<GameObject>) -> Void {
   wrappedMethod(target);
   if this.m_isAimingAtFriendly && TandemPartnerFire.IsTarget(this.GetGame(), target) {
     this.m_isAimingAtFriendly = false;
+  }
+}
+
+// What V's own attack struck is sifted before a hit is made of it, and its
+// friends left out: by the engine for its guns and most of its blows (the
+// plugin lets a partner through: engine/guards.cpp, "partner hits"; research
+// engine/combat.md §13.562), by this filter of the game's scripts for the
+// rest (melee.es' swings, the monowire, an explosive round's blast).
+// job thread safe: it only reads
+@wrapMethod(IgnoreFriendlyTargets)
+public final func Process(ctx: EffectScriptContext, filterCtx: EffectSingleFilterScriptContext) -> Bool {
+  if wrappedMethod(ctx, filterCtx) {
+    return true;
+  }
+  return TandemPartnerFire.Finds(EffectScriptContext.GetInstigator(ctx) as GameObject, EffectSingleFilterScriptContext.GetEntity(filterCtx) as GameObject);
+}
+
+// ---- what the game aims by itself: never at a partner, whatever the rule ----
+// Asked in the game's scripts (2.51), every search that picks a target. Those
+// below ask no attitude. The rest leave a friend out themselves: a melee leap
+// or dash (DefaultTransition.GetTargetObject), a homing, sticky or cutting
+// grenade (EffectExecutor_GrenadeTargetTracker), a quickhack's jumps
+// (EffectExecutor_Spread), a launcher's round, a thrown blade and a deflected
+// bullet (TSQ_EnemyNPC). A smart gun's lock and a ricochet are the engine's.
+
+// The attack chain lightning last used (each of its perks and mods its own).
+@addField(PlayerPuppet)
+public let tandemChainAttack: TweakDBID;
+
+// Set while an effector looks for whom to act on around this body.
+@addField(GameObject)
+public let tandemPicking: Bool;
+
+// Chain lightning's next targets, the nearest to the one struck.
+// job thread safe: the effector's task; it reads the puppets and writes our own V's field alone
+@wrapMethod(TriggerAttackOnNearbyEnemiesEffector)
+public final const func GetClosestEnemies(hitevent: ref<gameHitEvent>, threats: array<wref<Entity>>, out closestEnemies: array<ref<ScriptedPuppet>>) -> Void {
+  let player = this.m_owner as PlayerPuppet;
+  if IsDefined(player) && IsDefined(this.m_attackRecord) {
+    player.tandemChainAttack = this.m_attackRecord.GetID();
+  }
+  wrappedMethod(hitevent, TandemPartnerFire.NoPartners(this.m_gameInstance, threats), closestEnemies);
+}
+
+// A quickhack put on everyone around (SpreadAreaEffector), or put on again
+// (RefreshQhWithTagInAreaEffector): both ask GetNPCsAroundObject.
+// job thread safe: the effector's own call, start to end; the field is its owner's
+@wrapMethod(SpreadAreaEffector)
+protected func ActionOn(owner: ref<GameObject>) -> Void {
+  if !IsDefined(owner) {
+    return;
+  }
+  owner.tandemPicking = true;
+  wrappedMethod(owner);
+  owner.tandemPicking = false;
+}
+
+// job thread safe: as SpreadAreaEffector's above
+@wrapMethod(RefreshQhWithTagInAreaEffector)
+protected func ActionOn(owner: ref<GameObject>) -> Void {
+  if !IsDefined(owner) {
+    return;
+  }
+  owner.tandemPicking = true;
+  wrappedMethod(owner);
+  owner.tandemPicking = false;
+}
+
+@wrapMethod(GameObject)
+public final func GetNPCsAroundObject(opt range: Float) -> array<ref<NPCPuppet>> {
+  return TandemPartnerFire.Around(this, wrappedMethod(range));
+}
+
+// The Relic's blow of the arms: with Mantis Blades, after a leap at an enemy
+// the game turns it to whoever is nearest the crosshair there. Not to a
+// partner our V does not look at: the one it leapt at takes it.
+// job thread safe: our V's melee state; it reads the look and the perks' blackboard
+@wrapMethod(MeleeStrongAttackEvents)
+public final func ApplyRelicMeleewareDamageToTarget(scriptInterface: ref<StateGameScriptInterface>, playerPuppet: wref<GameObject>, target: ref<NPCPuppet>) -> Void {
+  let game = GetGameInstance();
+  if TandemCombat.PuppetPlayer(game, target) == 0u || GameInstance.GetTargetingSystem(game).GetLookAtObject(playerPuppet, true) == target {
+    wrappedMethod(scriptInterface, playerPuppet, target);
+    return;
+  }
+  let perks = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().PlayerPerkData);
+  let leapt = GameInstance.FindEntityByID(game, perks.GetEntityID(GetAllBlackboardDefs().PlayerPerkData.LeapTarget)) as NPCPuppet;
+  if IsDefined(leapt) && TandemCombat.PuppetPlayer(game, leapt) == 0u {
+    wrappedMethod(scriptInterface, playerPuppet, leapt);
   }
 }

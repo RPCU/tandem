@@ -1,0 +1,9 @@
+# How each recording the mock player replays is made (they are not in git:
+# docs/architecture/recordings.md). NAME, then the scenario that records it into
+# this tree's recordings/, or "by hand": the page says how.
+npcs.rec npcs-host
+drive.tplay record-drive
+street.tplay by hand
+movement.tplay by hand
+fight.tplay by hand
+city.tsession by hand

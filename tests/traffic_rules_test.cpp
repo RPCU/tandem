@@ -257,6 +257,14 @@ TEST_CASE("traffic rules: hand-overs, retiring a proxy, what a vehicle says, our
   CHECK_FALSE(traffic::DrivesOn(1, false));
   CHECK_FALSE(traffic::DrivesOn(4, false));
   CHECK_FALSE(traffic::DrivesOn(0, true));
+  // A car of the lanes far from its owner's camera, no driver in it.
+  constexpr std::int32_t kLane = proto::kTrafficLane;
+  CHECK(traffic::DrivesOn(kLane | 1 | 32, false));
+  CHECK(traffic::DrivesOn(kLane, false));
+  CHECK_FALSE(traffic::DrivesOn(kLane | 1, true));
+  CHECK_FALSE(traffic::DrivesOn(kLane | 1 | proto::kTrafficDestroyed, false));
+  CHECK_FALSE(traffic::DrivesOn(kLane | 1 | proto::kTrafficAbandoned, false));
+  CHECK_FALSE(traffic::DrivesOn(kLane | 1 | proto::kTrafficPolice, false));
   // retire(own, defined, managed, seated, claimed, mounted)
   CHECK(traffic::RetireStep(true, true, true, false, false, false) == Retire::Leave);
   CHECK(traffic::RetireStep(false, false, true, false, false, false) == Retire::Leave);

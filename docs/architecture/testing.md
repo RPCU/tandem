@@ -625,7 +625,8 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   `referee`, `threads` (a hook beside the script tick), `degraded` (the
   game ran on a lesser path the scenario did not declare: `degradations.md`),
   `reset` (not in
-  the test state), `launch` (`ensure` failed), `pilot`, `staging` (its test was never
+  the test state), `launch` (`ensure` failed), `recording` (one the
+  scenario replays is of another build: recordings.md), `pilot`, `staging` (its test was never
   reached: run once more at once, `NAME.staging.log` the first try, named
   in the result and at the end, passed or not, and no pass noted for a later skip;
   `SWEEP_STAGING_TRIES=1`: not), `location` (the
@@ -791,6 +792,7 @@ read):
 | `health low` | the lowest our V's health went since the last `health`, read every tick: a hit's dip that regeneration fills within a second (a 10-physical hit is ~1 point through armour) |
 | `item RECORD` | its count in our inventory, every stack (`TransactionSystem`) |
 | `money` | our eddies |
+| `xp`, `cred` | all the level XP, or street cred, our V ever earned |
 | `fact NAME` | the quest fact's value (`QuestsSystem`, 0: never set) |
 | `journal PATH [CLASS]` | the entry's state (`JournalManager`: `Inactive`, `Active`, `Succeeded`…) |
 | `position` | our V's X Y Z |
@@ -1178,8 +1180,8 @@ on` its camera's views go out, scene or not, for a guest to spectate
   fire lets through: `host --friendly-fire on|off` sets the session's rule
   (`Rules`). `host --hit-you-melee on` makes `--hit-you`'s hits melee
   (the guest holds them for its proxy's swing); `--hit-you-kind
-explosion|pressure` makes them an area attack (30 physical,
-  `Attacks.FragGrenade`, `Attacks.PressureWave`). `--throw N [--throw-item
+explosion|pressure|fire` makes them an area attack (30 physical,
+  `Attacks.FragGrenade`, `Attacks.PressureWave`, `Attacks.IncendiaryGrenade`). `--throw N [--throw-item
 REC]` (either) throws a grenade 10 m ahead every N s and explodes it 2 s
   later (`Throw`, `ThrowEnd`: the others launch a copy; `--throw-bounce`:
   a second in it is 3 m off its arc and says so, `ThrowPath`);

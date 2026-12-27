@@ -60,7 +60,7 @@ public class TandemPuppet {
   // they are on its body (TandemOutfit.Feet).
   public let feet: Int32;
   public let feetPut: Int32;
-  // The holstered monowire's hands its look has, by the parts themselves:
+  // The holstered parts its look has under a drawn one's name, by themselves:
   // a drawn one's may have their very names (TandemArms.KindOn).
   public let armsOwn: array<wref<IComponent>>;
   // TandemArms.Reach as its hands were first seen.
@@ -268,6 +268,8 @@ public class TandemSystem extends ScriptableSystem {
   // The players away, their places kept (session.md, "Away"): named when
   // they leave for good, their bodies gone meanwhile.
   public let m_away: array<ref<TandemJoin>>;
+  // Other games said back to normal, not yet told (Degraded.reds).
+  public let m_degradedBack: array<ref<TandemDegradedBack>>;
   private let m_lastCommandCheck: Float;
   private let m_attachedAt: Float;
   // (tools/game.sh cmd record NAME) a record every puppet spawns from.

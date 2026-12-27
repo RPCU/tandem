@@ -61,7 +61,7 @@ still listed, as `unknown id` (and fails every scenario).
 | Log | error when it starts | warning when it starts | warning | warning the first time of an id, debug after |
 | This player | the Co-op page's popup and the notice `Session-CoreOff`; in a session: `Degraded-Off`, then the session is left (`Degraded-CoreEnded`) | notice `Degraded-Off` at its start and at each session's start | notice `Degraded-Chosen` | notice `Degraded-Fallback`, the first time of an id (a passing look: none) |
 | Kept visible | the Co-op page lists only "Write a bug report" | the status panel: "Runs without: …" | "Runs without (your setting): …" | "Hiccup, N time(s): …" |
-| Other players | (no session) | notice `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` when it ends | the same | not told |
+| Other players | (no session) | notice `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` (neutral) when it ends and that player is still here 2 s on | the same | not told |
 | A scenario | fails | fails unless `expect_degraded ID` / `allow_fallback ID` | the same | fails unless `allow_fallback ID` |
 
 - **The log**: `degraded: ID is off: REASON` (`is OFF, co-op cannot run
@@ -114,7 +114,11 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   at most 3 such notices within 60 s; past them, everything queued is told
   once as a count (`Degraded-Many`, the entries' `many`), then nothing new
   until 60 s have passed (it stays queued); a batch that ends the session
-  is never held back and is told first. The states
+  is never held back and is told first. **Another game's state over**
+  waits 2 s (`TandemDegradedSay.TellBack`): what a game ran without is forgotten
+  as its player leaves, crashes or loses its line (`net_thread.cpp`, and the
+  host's word to the other guests), and that is not told: "NAME left" says
+  it. The states
   that hold are queued again when a session is entered. Its notices are
   always shown (`TandemText.Importance` 2, whatever `notices` says). The
   status panel (`TandemCoop.StatusLines`, the pause menu's Co-op page and
@@ -182,6 +186,7 @@ names of `engine-access.md`.
 | `kinematic force guard` | degraded | state | `engine/forceguard.cpp` (PhysX3_x64.dll's code) | a force on a body held kinematic (another game's car, a prop another game moves) is not stopped: the physics step can crash (`../research/engine/vehicles.md` §13.237) |
 | `scripts natives` | degraded | state | `scripts_check.cpp` | the installed `*Natives.reds` declare natives this DLL does not register as they say (another release's scripts): each difference logged (`scripts natives: …`), checked once at the first frame (`natives::Compare`, `tests/natives_contract_test.cpp`) |
 | `hunter count` | degraded | state | `engine/guards.cpp` (code) | after our V went down, the engine no longer says who hunts it: tandem looks for its hunters around it (200 m) instead (`Hunted.reds`, `../research/engine/stealth.md` §13.527) |
+| `partner hits` | degraded | state | `engine/guards.cpp` (code) | with friendly fire on, our V's guns and most of its blows pass a partner by as they do any friend; grenades, explosions, thrown blades and the swings the scripts sift still hurt them (`combat.md`, "A partner's hit"; `../research/engine/combat.md` §13.562) |
 | `targeting guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on V taking control before the targeting system is attached to the world (at a load) is not guarded (`../research/engine/re.md` §13.244) |
 | `partner riders` | degraded | state | `engine/riders.cpp` (code, classes) | a crowd car of ours near another V and far from ours has nobody at its wheel on either game (`../research/engine/traffic-police.md` §13.221) |
 | `npc rarity` | degraded | state | `engine/rarity.cpp` (code, class size) | an NPC's copy keeps the rarity its own body got: boss bars, boss rules and the damage a rarity scales can differ from its owner's (`../research/engine/combat.md` §13.223) |

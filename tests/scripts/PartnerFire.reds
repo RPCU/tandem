@@ -22,7 +22,16 @@ public abstract class VmStubsPartnerFire {
     return true;
   }
 
-  public static func StatPoolsSystem_RequestChangingStatPoolValue() -> Void {}
+  // Health changed for real, counted ("changed").
+  public static func StatPoolsSystem_RequestChangingStatPoolValue(objID: StatsObjectID, type: gamedataStatPoolType, diff: Float, instigator: wref<GameObject>, forceChunkTransfering: Bool, perc: Bool, ignoreCustomLimit: Bool) -> Void {
+    if Equals(type, gamedataStatPoolType.Health) && diff != 0.0 {
+      TandemVmSetInt("changed", TandemVmGetInt("changed") + 1);
+    }
+  }
+
+  public static func Attack_Record_AttackName() -> CName {
+    return n"None";
+  }
 
   // combat::PartnerShots as core has it (its counts: "taken:SHOT").
   public static func TandemFight_PartnerLands(shot: Uint32, damage: Float, cap: Float, whole: Bool) -> Float {
@@ -105,10 +114,19 @@ public func VmTestDamaged(target: ref<GameObject>) -> Bool {
   return this.TandemActed();
 }
 
+@addMethod(TandemOutcomes)
+public static func VmTestHurts(from: ref<GameObject>, target: ref<GameObject>, type: gamedataAttackType, record: ref<Attack_Record>, hack: Bool) -> Bool {
+  let hit = TandemVmTestPartnerFire.Hit(target, from, type, 50.0, 0u, record);
+  if hack {
+    hit.attackData.AddFlag(hitFlag.QuickHack, n"test");
+  }
+  return TandemOutcomes.HurtsPartner(GetGameInstance(), hit);
+}
+
 public class TandemVmTestPartnerFire {
   // Our V (player 1), a partner's puppet (player 2) and a friend of the
   // game's, all friends of ours; a Hard session, one hit at most 60 %.
-  private static func Scene(out player: ref<PlayerPuppet>, out partner: ref<GameObject>, out friend: ref<GameObject>) -> Void {
+  public static func Scene(out player: ref<PlayerPuppet>, out partner: ref<GameObject>, out friend: ref<GameObject>) -> Void {
     VmScene.Reset();
     TandemVmSet("GetStatsSystem", new VmPartnerStats());
     TandemVmSetInt("difficulty", EnumInt(gameDifficulty.Hard));
@@ -132,7 +150,7 @@ public class TandemVmTestPartnerFire {
   }
 
   // A hit on `target` from `from` of `damage`; `shot`: another V's, sent here.
-  private static func Hit(target: ref<GameObject>, from: ref<GameObject>, type: gamedataAttackType, damage: Float, shot: Uint32, record: ref<Attack_Record>) -> ref<gameHitEvent> {
+  public static func Hit(target: ref<GameObject>, from: ref<GameObject>, type: gamedataAttackType, damage: Float, shot: Uint32, record: ref<Attack_Record>) -> ref<gameHitEvent> {
     let definition = new VmAttack();
     definition.vmRecord = record;
     let hit = new gameHitEvent();
@@ -156,7 +174,7 @@ public class TandemVmTestPartnerFire {
     return hit;
   }
 
-  private static func Record() -> ref<VmAttackRecord> {
+  public static func Record() -> ref<VmAttackRecord> {
     let record = new VmAttackRecord();
     record.vmId = t"Attacks.Test";
     record.vmPlayerMultiplier = 1.0;
@@ -164,7 +182,7 @@ public class TandemVmTestPartnerFire {
   }
 
   // What of a partner's hit is left as it is dealt to our V.
-  private static func Dealt(hit: ref<gameHitEvent>) -> String {
+  public static func Dealt(hit: ref<gameHitEvent>) -> String {
     new DamageSystem().VmTestDeal(hit);
     return VmCombat.Said(hit);
   }
@@ -181,6 +199,22 @@ public class TandemVmTestPartnerFire {
     TandemVmAssert(PlayerPuppet.IsTargetFriendlyNPC(player, partner), "and a friend still: no round turns to them");
     TandemVmSetInt("hostsFire", 0);
     TandemVmAssert(player.VmTestLookAt(partner), "the host's rule off: lowered");
+  }
+
+  // Our V's swing finds a partner, no other friend; nobody else's does, and
+  // none with the rule off (pair-friendly-fire, 2026-12-27: the bullets of
+  // both Vs went through the partner, no hit made).
+  public static func TestTheBlowFindsThem() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    TandemVmAssert(TandemPartnerFire.Finds(player, partner), "our V's on a partner");
+    TandemVmAssert(!TandemPartnerFire.Finds(player, friend), "on another friend: passed by, as alone");
+    TandemVmAssert(!TandemPartnerFire.Finds(partner, partner), "a partner's own copy here: its game's");
+    TandemVmAssert(!TandemPartnerFire.Finds(friend, partner), "a companion's: not our V's");
+    TandemVmSetInt("hostsFire", 0);
+    TandemVmAssert(!TandemPartnerFire.Finds(player, partner), "the rule off");
   }
 
   // One hit of a late game's gun: the game's own share, never the whole V.
@@ -260,4 +294,61 @@ public class TandemVmTestPartnerFire {
     TandemVmAssert(!police.VmTestDamaged(partner), "a partner");
     TandemVmAssert(police.VmTestDamaged(friend), "anyone else: our act");
   }
+
+  // Chain lightning struck an enemy beside a partner: its next is another
+  // enemy, never the partner, however near; and an arc of it that crosses
+  // them on its way does nothing.
+  public static func TestTheChainSkipsThem() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    let threats: array<wref<Entity>> = [partner, friend];
+    let left = TandemPartnerFire.NoPartners(GetGameInstance(), threats);
+    TandemVmEqualInt(ArraySize(left), 1, "one left to pick");
+    TandemVmAssert(left[0] == friend, "not the partner");
+    let chain = new TriggerAttackOnNearbyEnemiesEffector();
+    let arc = new VmAttackRecord();
+    arc.vmId = t"Attacks.ChainLightning";
+    chain.m_owner = player;
+    chain.m_attackRecord = arc;
+    chain.m_targetMaxDistance = 10.0;
+    chain.m_targetHowManyEnemies = 3;
+    let struck = TandemVmTestPartnerFire.Hit(friend, player, gamedataAttackType.Ranged, 50.0, 0u, TandemVmTestPartnerFire.Record());
+    let next: array<ref<ScriptedPuppet>>;
+    let only: array<wref<Entity>> = [partner];
+    chain.GetClosestEnemies(struck, only, next);
+    TandemVmEqualInt(ArraySize(next), 0, "nobody but the partner: nowhere to jump");
+    TandemVmAssert(!TandemOutcomes.VmTestHurts(player, partner, gamedataAttackType.Direct, arc, false), "an arc in passing");
+    TandemVmAssert(TandemOutcomes.VmTestHurts(player, partner, gamedataAttackType.Ranged, TandemVmTestPartnerFire.Record(), false), "our V's own shot: as ever");
+  }
+
+  // A quickhack that spread to a partner takes nothing of theirs; a blast,
+  // whoever set it off, still reaches them.
+  public static func TestNoHackSpreads() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    let record = TandemVmTestPartnerFire.Record();
+    TandemVmAssert(!TandemOutcomes.VmTestHurts(player, partner, gamedataAttackType.Hack, record, false), "a hack");
+    TandemVmAssert(!TandemOutcomes.VmTestHurts(player, partner, gamedataAttackType.Direct, record, true), "what a hack deals");
+    TandemVmAssert(TandemOutcomes.VmTestHurts(player, partner, gamedataAttackType.Explosion, record, true), "a hacked barrel's blast");
+    // Those an area hack looks for around it: not the partner, then or after.
+    let around: array<ref<NPCPuppet>> = [partner as NPCPuppet, friend as NPCPuppet];
+    let all = TandemPartnerFire.Around(friend, around);
+    TandemVmEqualInt(ArraySize(all), 2, "any other search: both");
+    friend.tandemPicking = true;
+    let picked = TandemPartnerFire.Around(friend, around);
+    friend.tandemPicking = false;
+    TandemVmEqualInt(ArraySize(picked), 1, "the partner left out");
+    TandemVmAssert(picked[0] == friend, "the other one kept");
+    new SpreadAreaEffector().VmTestActs(friend);
+    TandemVmAssert(!friend.tandemPicking, "and the search over");
+  }
+}
+
+@addMethod(SpreadAreaEffector)
+public func VmTestActs(owner: ref<GameObject>) -> Void {
+  this.ActionOn(owner);
 }

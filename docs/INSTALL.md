@@ -250,7 +250,7 @@ host. With the two other settings it is a new one each session, which
 lasts 10 minutes and is then replaced: the panel shows the current one.
 **New join code** (More options) gives a new one at once, which shuts out
 whoever only knew the old one. Once a guest is in, their game finds
-the session again by itself after a disconnection.
+the session again by itself after a disconnection ([below](#what-your-v-brings-home)).
 
 ### The relay: playing across the internet
 
@@ -262,7 +262,7 @@ open to anyone: there is nothing to set up. Good to know:
 - It is a free service with no guarantee. A host without a host token can
   have only a few sessions open at once from one address, and each guest's
   traffic is capped (above what tandem needs).
-- The game's traffic is **not encrypted** (not planned for 0.4.0: no
+- The game's traffic is **not encrypted** (not planned: no
   account, password or payment crosses it): whoever runs a relay can read
   it (positions, names, the story's state), and sees the players' IP
   addresses. Play through a relay run by people you trust.
@@ -375,6 +375,10 @@ The world and the story are the host's save. As a guest:
 - **A vehicle** a host's quest gives while you took part is noted as earned
   (`vehicle_rewards = keep` in `tandem.ini` also puts it in your garage).
 
+**When the connection drops**, you stay where you are, safe, while your
+game tries again for up to two minutes; back, you go on in place. If you are
+down, it waits about 25 seconds.
+
 When the session ends, however it ends, your own save loads: you are back
 where you stood when you joined. A few seconds later your V has what it
 earned, the game saves, and tandem says "Back in your own world. Your V
@@ -403,7 +407,7 @@ friendly fire on"):
 
 Enemy health and detection multiply the game's own difficulty, which the
 page names. One hit still takes no more of your health than the difficulty
-allows. Alone, nothing of this applies. Pick a row to step it up, or
+allows, a partner's shot too (all the pellets of a shotgun together). Alone, nothing of this applies. Pick a row to step it up, or
 use the left and right arrows (on a QWERTY keyboard, A and D too). The host's game difficulty applies to everyone too. A guest's own rules
 count again when that guest hosts.
 
@@ -419,7 +423,7 @@ What is shared, in short:
   cursors and can suggest one. Romance and private one-to-one scenes stay
   private: the others see you busy.
 - **Enemies and the city**: everyone fights the same enemies and sees the
-  same crowds near each other; police heat is each V's own, and a
+  same crowds near each other, in the same clothes and cars; police heat is each V's own, and a
   partner's wanted level shows on their marker. Doors, elevators, cameras,
   turrets, barrels, glass and screens follow the host's game. Time of day
   and weather are the host's.
@@ -429,7 +433,8 @@ What is shared, in short:
   sharing scans with one, pick their name there, then **Hang up**; **Call**
   shares again. With a cyberdeck, scan a partner's V: the quickhack panel
   offers the same as the phone (trade, join, ask to join you, see through
-  their optics, call), at no cost and with no harm to them. The game closes the
+  their optics, call), at no cost and with no harm to them.
+  A partner's eyes glow gold on a call, blue when they scan, red when they hack. The game closes the
   phone in combat and in scenes; the panel still offers the call in combat.
   A partner who leaves is no longer linked.
 - **Down, not dead**: a V that would die while a partner is up goes down,
@@ -685,7 +690,7 @@ The startup check found a problem and says which in a popup, for example:
   Codeware, TweakXL **and** tandem to be updated.
 - _Codeware is too old: tandem needs 1.22.3.1604 or newer._ (The first
   builds of 1.22.3, of 19 and 20 December 2026, froze the game.) Extract the whole
-  tandem zip again: it brings the right one (yours was made for patch 2.50).
+  tandem zip again: it brings the right one.
 - _TweakXL is not installed: tandem needs it, 1.13.1 or newer._ Extract the
   whole tandem zip again: it is in it.
 - _This game does not have the Phantom Liberty expansion._ tandem needs

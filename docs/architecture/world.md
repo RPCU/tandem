@@ -33,7 +33,8 @@
   `World` says where the host's sky is: the state it goes to (`weather`),
   the one it leaves (`weatherFrom`), how long the change takes in real
   seconds (`weatherBlend`) and how far it is (`weatherProgress`; protocol
-  57). A guest lays that sky (`engine::LaySky`: the engine's own functions,
+  57). It is read as of now, not of when it was said (`weather::AsOf`: the
+  host for a newcomer, a guest from its arrival; never past the end). A guest lays that sky (`engine::LaySky`: the engine's own functions,
   as a load restores a save's sky) as it joins and after every load and
   loading screen, whatever its own goes to, in the middle of the host's
   change when it is in one; at each change of the host's, over the host's

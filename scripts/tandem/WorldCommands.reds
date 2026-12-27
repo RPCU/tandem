@@ -164,6 +164,35 @@ public abstract class TandemWorldCommands {
     TandemNative.Log(s"npc hostile kill: \(killed) killed, \(standing) standing");
   }
 
+  // (test, combat-shared-xp) "npc hostile hurt N": our V hits each standing
+  // test NPC for N physical, through the damage pipeline as a real hit goes
+  // ("npc punch" is for another game's).
+  // script logic: (test) a test command, no rule of play
+  private static func HostileHurt(system: ref<TandemSystem>, amount: Float) -> Void {
+    let player = GetPlayer(system.GetGameInstance());
+    let context: AttackInitContext;
+    context.record = TweakDBInterface.GetAttackRecord(t"Attacks.VehicleImpact");
+    context.instigator = player;
+    context.source = player;
+    let struck = 0;
+    for id in system.m_testNpcs {
+      let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
+      if IsDefined(npc) && !npc.IsDead() && !ScriptedPuppet.IsDefeated(npc) {
+        let hit = new gameHitEvent();
+        hit.target = npc;
+        hit.attackData = new AttackData();
+        hit.attackData.SetSource(player);
+        hit.attackData.SetInstigator(player);
+        hit.attackData.SetAttackDefinition(IAttack.Create(context));
+        hit.attackComputed = new gameAttackComputed();
+        hit.attackComputed.SetAttackValue(amount, gamedataDamageType.Physical);
+        GameInstance.GetDamageSystem(system.GetGameInstance()).QueueHitEvent(hit, npc);
+        struck += 1;
+      }
+    }
+    TandemNative.Log(s"npc hostile hurt: our V hits \(struck) for \(amount)");
+  }
+
   // (test, pair-enemy-damage) "npc hostile blast [puppet]": the first
   // standing test NPC's frag grenade goes off at our V, or at the first
   // partner's puppet: a blast of an enemy, with no weapon.
@@ -186,6 +215,39 @@ public abstract class TandemWorldCommands {
       }
     }
     TandemNative.Log("npc hostile blast: no test NPC standing, or nobody to hit");
+  }
+
+  // (test, npcs-burn-alone) "npc hostile burn": a hit of the first standing
+  // test NPC's incendiary grenade on our V, 30 physical, put in the game's
+  // damage pipeline: alone, everything after it is the game's own.
+  private static func HostileBurn(system: ref<TandemSystem>) -> Void {
+    let game = system.GetGameInstance();
+    let player = GetPlayer(game);
+    for id in system.m_testNpcs {
+      let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
+      if IsDefined(npc) && !npc.IsDead() {
+        let context: AttackInitContext;
+        context.record = TweakDBInterface.GetAttackRecord(t"Attacks.IncendiaryGrenade");
+        context.instigator = npc;
+        context.source = npc;
+        let hit = new gameHitEvent();
+        hit.target = player;
+        hit.hitPosition = player.GetWorldPosition();
+        hit.attackData = new AttackData();
+        hit.attackData.SetAttackDefinition(IAttack.Create(context));
+        hit.attackData.SetInstigator(npc);
+        hit.attackData.SetSource(npc);
+        hit.attackData.SetAttackType(gamedataAttackType.Explosion);
+        hit.attackData.SetAttackPosition(player.GetWorldPosition());
+        hit.attackData.AddFlag(hitFlag.FriendlyFire, n"tandem_test");
+        hit.attackComputed = new gameAttackComputed();
+        hit.attackComputed.SetAttackValue(30.0, gamedataDamageType.Physical);
+        GameInstance.GetDamageSystem(game).QueueHitEvent(hit, player);
+        TandemNative.Log(s"npc hostile burn: \(TandemNames.Of(npc.GetRecordID())) sets our V on fire");
+        return;
+      }
+    }
+    TandemNative.Log("npc hostile burn: no test NPC standing");
   }
 
   public static func Command(system: ref<TandemSystem>, command: String) -> Bool {
@@ -402,6 +464,9 @@ public abstract class TandemWorldCommands {
       TandemNative.Log(s"npc hostile immortal: \(ArraySize(system.m_testNpcs)) test NPC(s)");
     } else if StrBeginsWith(command, "npc hostile blast") {
       TandemWorldCommands.HostileBlast(system, Equals(command, "npc hostile blast puppet"));
+    } else if Equals(command, "npc hostile burn") {
+      // (test, npcs-burn-alone) the first one's incendiary grenade hits our V.
+      TandemWorldCommands.HostileBurn(system);
     } else if Equals(command, "npc hostile weapons") {
       // (test, record-drain) how many test NPCs still stand, and the gun in
       // each one's right hand, each watched by the record watch (a test
@@ -413,6 +478,9 @@ public abstract class TandemWorldCommands {
     } else if StrBeginsWith(command, "npc hostile wake") {
       // (test, record-drain) "npc hostile wake [puppets]": each turned to its target, which it is told of.
       TandemWorldCommands.HostileWake(system, StrContains(command, "puppets"));
+    } else if StrBeginsWith(command, "npc hostile hurt ") {
+      // (test, combat-shared-xp) "npc hostile hurt N": our V's hit of N.
+      TandemWorldCommands.HostileHurt(system, StringToFloat(StrAfterFirst(command, "hurt "), 0.0));
     } else if StrBeginsWith(command, "npc hostile kill") {
       // (test, record-drain) "npc hostile kill [N]": guns dropped by deaths.
       TandemWorldCommands.HostileKill(system, StrLen(command) > 17 ? StringToInt(StrAfterFirst(command, "kill "), 0) : 0);

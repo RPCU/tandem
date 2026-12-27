@@ -3474,10 +3474,12 @@ public class TandemTraffic {
     known.z = at.Z;
     known.turn = vehicle.GetWorldOrientation();
     ArrayPush(this.m_cars, known);
-    let entity = this.SpotOf(body, (known.flags & 1) != 0 && !TandemTraffic.OfTheLanes(vehicle), at);
+    let lanes = TandemTraffic.OfTheLanes(vehicle);
+    let entity = this.SpotOf(body, (known.flags & 1) != 0 && !lanes, at);
     known.spot = entity;
     this.NoteSpot(body, entity);
-    TandemStreet.SendSpawn(known.id, known.record, known.appearance, entity, at, vehicle.GetWorldOrientation(), known.flags, racer);
+    // (256: a car of the lanes, for whoever runs it next, proto::kTrafficLane.)
+    TandemStreet.SendSpawn(known.id, known.record, known.appearance, entity, at, vehicle.GetWorldOrientation(), known.flags + (lanes ? 256 : 0), racer);
     return known;
   }
 

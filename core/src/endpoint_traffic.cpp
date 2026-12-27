@@ -8,6 +8,7 @@
 // hand-overs and hands an owner's vehicles on when it goes.
 
 #include "tandem/endpoint.hpp"
+#include "tandem/mods.hpp"
 #include "tandem/traffic.hpp"
 
 #include <algorithm>
@@ -27,6 +28,7 @@ constexpr std::uint64_t kHandoverRetryUs = 1'000'000;
 constexpr int kHandoverTries = 3;
 constexpr std::uint64_t kRefusedUs = 5'000'000;
 constexpr std::size_t kHandoversPerPass = 8;
+constexpr std::uint64_t kDriverSeat = mods::NameHash("seat_front_left");
 
 bool Finite(const proto::Vec3 &v) {
   return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
@@ -632,6 +634,7 @@ void Endpoint::ReturnTraffic(proto::TrafficId id, proto::PlayerId giver,
   state.from = std::exchange(state.to, giver);
   state.handover = proto::kHandoverInherited;
   state = Sanitized(std::move(state));
+  state.flags = LaneFlags(id, state.flags);
   if (!Finite(state.position))
     state.position = spawn.position;
   const auto now = net::NowUs();
@@ -666,6 +669,20 @@ void Endpoint::HandTrafficBack(proto::TrafficId id, proto::PlayerId refuser, pro
     ShowTrafficTo(*peer, id);
 }
 
+std::uint16_t Endpoint::LaneFlags(proto::TrafficId id, std::uint16_t flags) const {
+  const auto known = m_traffic.find(id);
+  bool lane = known != m_traffic.end() && (known->second.flags & proto::kTrafficLane) != 0;
+  // Killed at its wheel: it drives nowhere.
+  if (lane && (flags & proto::kTrafficParked) != 0)
+    for (const auto &[npc, seat] : m_npcSeats)
+      if (seat.owner == proto::TrafficSeatOwner(id) && seat.seat == kDriverSeat)
+        if (const auto health = m_npcHealth.find(npc);
+            health != m_npcHealth.end() && health->second.health <= 0.f)
+          lane = false;
+  return static_cast<std::uint16_t>(lane ? flags | proto::kTrafficLane
+                                         : flags & ~proto::kTrafficLane);
+}
+
 void Endpoint::MoveTraffic(proto::TrafficId id, proto::PlayerId now,
                            proto::TrafficHandoverState state, std::vector<SessionEvent> &out) {
   const auto was = TrafficOwnerOf(id);
@@ -679,6 +696,7 @@ void Endpoint::MoveTraffic(proto::TrafficId id, proto::PlayerId now,
   // A giver's place no world has: the taker puts it where the record has it.
   if (!Finite(state.position))
     state.position = spawn.position;
+  state.flags = LaneFlags(id, state.flags);
   const proto::TrafficStatus status{
       .id = id,
       .health = state.health,
