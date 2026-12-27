@@ -5,10 +5,18 @@
 ensure host
 left=0
 # reset_closes NAME: the reset asked now closes it, by its name, and is ready.
+# Its lines are read from the log itself, from the mark on: `since`, and so
+# expect and reject, leave the test reset's own lines out (2026-12-27: both
+# screens closed, and none of it seen). test-reset comes back once it is
+# ready: they are all said by then.
 reset_closes() {
+  local said
   $game test-reset >/dev/null || fail "the reset under the $1"
-  expect "test reset: a game screen left open is closed \(.*$1" 5
-  expect 'test reset: ready \(' 5
+  said=$(log_rest "$dir/$mark_file" "$mark_line" | grep -a 'test reset: ' || true)
+  grep -E "test reset: a game screen left open is closed \(.*$1" <<<"$said" ||
+    fail "the reset closed no $1: $said"
+  grep -E 'test reset: ready \(' <<<"$said" || fail "the reset is not ready: $said"
+  ! grep -F "the game's popups said nothing" <<<"$said" || fail "the game's popup manager gave no answer"
   left=$((left + 1))
 }
 mark
@@ -25,5 +33,4 @@ expect 'time: test tutorial asked for as its quest node does' 5
 await_value popup '~' '^shown' 15 popup
 reset_closes tutorial
 await_value popup = hidden 5 popup
-reject 'test reset: .*popups said nothing'
 happened "$left" 'game screens left open and closed by the test reset'
