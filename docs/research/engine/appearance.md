@@ -500,23 +500,30 @@ tandem puppet]
   (§13.503), left out since that evening; the head's and hair's since: not
   looked at. [unverified]
 
-### 13.521 An arm cyberware in a slot asks our own V's customization for its meshes (2026-12-26, the 2.51 exe read; two games' logs)
+### 13.521 A thing in a slot puts its customizable parts' look on the body from our own V's customization (2026-12-27, the 2.51 exe read; two games' logs)
 
-- **Where**: `0x141F81F80` (3921300146), called as a thing comes to a slot of
-  a body (its keys to +0xF0 of the component) and as it goes (+0x100). A thing
-  whose record is `isCustomizable`: the state of the body's own sex (vtable
-  +0x1F0), then the keys of the group its record's `appearanceName` says (the
-  arms' getter, +0x1B0; the head's, +0x190, for a head's thing), then its
-  parts' own (+0x240 of each): `elemental_mantis_base`, `_thermal`… On null no
-  key at all. [2.51-offline]
-- **So** on a body of our V's sex the drawn arms are ours by this way, not by
-  the arms controller's alone (§13.517); on the other sex there are none, the
-  blades and the monowire's cable neither. [2.51-offline]
-- **Seen** with §13.520's hooks and our own keys on a dark man of a brand
-  (`arms-man`, 19:25): `a0_002_ma__monowire_whip_l`, `_r` and `whip1_l`, `_r`
-  shown, our V's, the partner's `a0_002_wa__monowire_whip_l_cableless` hidden
-  as his own: pale hands. Every part of the other three arms twice. A woman's
-  mantis blades: hands, no `_blade` part. [2.51-tested]
+- **An arm cyberware's meshes are its parts'**: part records with
+  `isCustomizable` and an `appearanceName` that is a customization group:
+  `unholstered_mantis`, `elemental_mantis_base`… (TweakDB). [2.51-offline]
+- **Where**: `0x142565630` (3484229115), the step of a slot's thing that puts
+  its look on the holder, and takes it off (its second argument). The job has
+  the groups' names (+0xB8, count +0xC4; gathered by `0x1424F16F0`, a part at a
+  time), its sex (+0x118) and the holder (its vtable +0x58: a handle). For
+  each: the state of that sex (vtable +0x1F0) and the group's keys; on null
+  the game's default arms (+0x290: a pale plain pair, §13.517's second set) or
+  head (+0x280). With no group: neither. [2.51-offline]
+- **So** a body of our V's sex gets our drawn arms by this way too, whatever
+  its controllers were given (§13.520); the other sex gets plain pale arms and
+  no blade, no cable. [2.51-offline]
+- **Seen**, with §13.520's hooks and our own keys on a dark man of a brand
+  (`arms-man`, 2026-12-26 19:25, 2026-12-27 06:34): `whip1_l` and every part of three arms
+  twice, a brand's set and a plain one; of the monowire our V's hands alone
+  shown (`a0_002_ma__monowire_whip_l`), his (`a0_002_wa__…_cableless`) hidden as
+  his own: pale. A woman's blades: hands, no `_blade` part. [2.51-tested]
+- **V's own third-person double** (`gameTPPRepresentationComponent`) asks the
+  same of the customization by code of its own (`0x141F81F80`, 3921300146, and
+  `0x141F7F930`): only our V has that component; a hook there did nothing for a
+  puppet (2026-12-27). [2.51-tested]
 - **`elemental_*`**: a group an arm and a damage, each with a brand's variants;
   resources `a0_003__mantisblade\appearances\a0_003_wa__mantisblades_edge.app`,
   `a0_002_wa__monowire_whip_cable.app`, `a0_005_wa_strongarms_knuckles.app`,

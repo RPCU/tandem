@@ -174,6 +174,45 @@ public abstract class TandemArms {
     return hands;
   }
 
+  // More of the item's parts on a body than one set of them has: our own V's
+  // came with it, over its player's (arms-man, 2026-12-27: each part twice; a
+  // brand's monowire hidden as his own, our pale one shown, its cables twice).
+  // The hands of a set by their names: the gorilla arms' are two parts each,
+  // a brand's launcher has a shell of its own beside the plain one.
+  public static func TwoSets(names: array<String>, arms: Int32, wires: Bool) -> Bool {
+    let hands = 0;
+    let blades = 0;
+    let cables = 0;
+    for name in names {
+      hands += TandemArms.Kind(name, wires) == 2 ? 1 : 0;
+      blades += StrEndsWith(name, "mantisblade_left_blade") ? 1 : 0;
+      cables += StrEndsWith(name, "monowire_whip_whip1_l") ? 1 : 0;
+    }
+    return hands > (arms == 2 ? 4 : 2) || blades > 1 || cables > 1;
+  }
+
+  // Counted once, half a second after the item's hands came: said, so that a
+  // scenario fails on it.
+  private static func CheckSets(puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
+    if puppet.armsSeen != 3 {
+      return;
+    }
+    let names: array<String>;
+    let said = "";
+    let components = body.GetComponents();
+    let wires = TandemArms.HasWires(body, components);
+    for component in components {
+      let name = NameToString(component.GetName());
+      if TandemArms.Kind(name, wires) >= 2 {
+        ArrayPush(names, name);
+        said += " " + name;
+      }
+    }
+    if TandemArms.TwoSets(names, TandemArms.Number(drawn), wires) {
+      TandemDegraded.Fallback("look twice", s"player \(puppet.player): two sets of its \(TandemNames.Of(drawn)) on its body:\(said)");
+    }
+  }
+
   // What the body has of the item's, for the fallback's line: "none of its
   // parts on the body" (the engine put no mesh there), or each with why it is
   // not seen. (A woman's monowire and launcher showed no hand on a man's
@@ -401,6 +440,7 @@ public abstract class TandemArms {
     puppet.armsSeen = TandemArms.Looks(puppet.armsSeen, hands, need);
     TandemArms.Tell(puppet, body, drawn);
     TandemArms.Blades(puppet, body, drawn);
+    TandemArms.CheckSets(puppet, body, drawn);
     if puppet.armsSeen < 2 {
       puppet.armsCheckAt = system.Now() + 0.25;
     }
