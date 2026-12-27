@@ -8,6 +8,7 @@ guest's own completion stand in its own save
 
     python3 -I tools/archive/owncontent.py [--host anya | --offline] [--table FILE]
         [--gig-table FILE] [--people-table FILE]
+    python3 -I tools/archive/owncontent.py --offline --check-people
 
 Content is found by its pin: a phase that sets a point-of-interest pin of
 minor_activities, sandbox_activities or street_stories to CompletedPhase;
@@ -43,6 +44,7 @@ its fight stood there again (quest-carryover.md).
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -53,6 +55,7 @@ import cr2w  # noqa: E402
 import rdar  # noqa: E402
 
 ACTIVITY_ROOT = "base\\open_world\\minor_activities\\open_world_minor_activities.questphase"
+BLOCK = r"base\worlds\03_night_city\_compiled\default\blocks\all.streamingblock"
 PIN_FOLDERS = ("minor_activities/", "sandbox_activities/", "street_stories/")
 SUFFIXES = ("_finished", "_done")
 
@@ -396,6 +399,61 @@ def people_table(rows) -> str:
     return "\n".join(out) + "\n"
 
 
+def node_id(ref) -> int:
+    """A node ref's global id: FNV-1a 64 as written, without the '#' of an
+    alias (RED4ext.SDK NodeRef::Hash)."""
+    h = 0xCBF29CE484222325
+    for byte in ref.replace("#", "").encode():
+        h = ((h ^ byte) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+# Named by a phase, placed in no sector that is always loaded or a quest's:
+# never found at run time, so never waited for in vain but every 5 s.
+UNPLACED = {"#ma_jpn_08_after_ncpd_com", "#nid_07_car"}
+
+
+def check_people(depot, table):
+    """Every reference of own_people.inc against the world: a "$/" one is a
+    node's path, a "#" one the alias a placed node's path ends in; a
+    community's id is in the world's community registry
+    (worldCommunityRegistryNode, an always loaded sector's). One the registry
+    lacks is a spawner's node, which the scripts look for next
+    (OwnContent.reds IsSpawner). Returns what does not resolve."""
+    refs = [r.split(" ", 1) for row in re.findall(r'^TANDEM_OWN_PEOPLE\("[^"]+", "([^"]+)"\)', table, re.M) for r in row.split("|")]
+    aliases = {ref for _, ref in refs if ref.startswith("#")}
+    paths, communities = defaultdict(set), set()
+    for sector in cr2w.Cr2w(depot.read(BLOCK)).root().props["descriptors"]:
+        if sector.get("category") not in ("AlwaysLoaded", "Quest"):
+            continue
+        data = depot.read(sector["data"])
+        for found in re.findall(rb"\$/[\x21-\x7e]+", data or b""):
+            path = found.decode()
+            last = path.rsplit("/", 1)[-1]
+            if last in aliases:
+                paths[last].add(path)
+            paths[path].add(path)
+        if data and b"worldCommunityRegistryNode" in data:
+            for x in cr2w.Cr2w(data).exports:
+                if x.cls == "worldCommunityRegistryNode":
+                    communities |= {c["communityId"]["entityId"]["hash"] for c in x.props["communitiesData"]}
+    bad, spawners = [], 0
+    for kind, ref in refs:
+        placed = paths.get(ref, set())
+        known = any(node_id(path) in communities for path in placed | {ref})
+        if ref in UNPLACED:
+            continue
+        if not placed and not known:
+            bad.append(f"{kind} {ref}")
+        elif kind == "c" and not known:
+            spawners += 1
+    print(
+        f"owncontent: {len(refs)} references, {len(bad)} unresolved, {len(UNPLACED)} known unplaced, "
+        f"{spawners} community node(s) of a spawner; {len(communities)} communities in the registry"
+    )
+    return bad
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default=rdar.HOST)
@@ -404,8 +462,12 @@ def main():
     parser.add_argument("--gig-table", default="core/src/own_gig_phases.inc")
     parser.add_argument("--people-table", default="core/src/own_people.inc")
     parser.add_argument("--exceptions", default="dist/exceptions.txt")
+    parser.add_argument("--check-people", action="store_true", help="that table's references against the world's nodes")
     args = parser.parse_args()
     depot = rdar.CachedDepot() if args.offline else rdar.Depot(args.host)
+    if args.check_people:
+        bad = check_people(depot, Path(args.people_table).read_text())
+        sys.exit("\n".join(f"unresolved: {ref}" for ref in bad) if bad else 0)
     rows = catalogue(depot)
     Path(args.table).write_text(table(rows))
     gigs = [r[0] for r in rows if r[1] == "gig"]
