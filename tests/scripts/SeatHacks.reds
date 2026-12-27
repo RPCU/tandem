@@ -694,3 +694,52 @@ public class TandemVmTestPilotAhead {
     TandemVmAssert(!TandemVmTestPilotAhead.At(0.0, 5.0), "under the dashboard");
   }
 }
+
+// ---- one dead in its seat (HitReactions.reds, OutOfSeats) ----
+
+public class VmDeadRider extends VmNpc {
+  public let vmHeld: Bool;
+  public let vmFalls: Bool;
+
+  public func IsRagdolling() -> Bool {
+    return this.vmFalls;
+  }
+
+  public func SetDisableRagdoll(disableRagdoll: Bool, opt force: Bool, opt leaveRagdollEnabled: Bool) -> Void {
+    this.vmHeld = disableRagdoll;
+  }
+}
+
+@addMethod(TandemReactionsSync)
+public func VmSeated(game: GameInstance, body: EntityID) -> Void {
+  this.m_game = game;
+  ArrayPush(this.m_seated, body);
+}
+
+@addMethod(TandemReactionsSync)
+public func VmOutOfSeats() -> Int32 {
+  this.OutOfSeats();
+  return ArraySize(this.m_seated);
+}
+
+public class TandemVmTestDeadRider {
+  // Kept as it sits while it does; out of it by the engine's own hand, it falls.
+  public static func TestOutOfItsSeatItFalls() -> Void {
+    VmScene.Reset();
+    let mounting = new VmHackMounting();
+    TandemVmSet("GetMountingFacility", mounting);
+    let id = EntityID.FromHash(7410ul);
+    mounting.Sit(id, EntityID.FromHash(9410ul), n"seat_front_left");
+    let rider = new VmDeadRider();
+    rider.vmHeld = true;
+    TandemVmPlace(rider, id, new Vector4(0.0, 0.0, 0.0, 1.0), 0.0);
+    let sync = new TandemReactionsSync();
+    sync.VmSeated(GetGameInstance(), id);
+    TandemVmEqualInt(sync.VmOutOfSeats(), 1, "in its seat: watched");
+    TandemVmAssert(rider.vmHeld, "no ragdoll in a seat");
+    ArrayClear(mounting.mounts);
+    TandemVmEqualInt(sync.VmOutOfSeats(), 0, "out of it: done");
+    TandemVmAssert(!rider.vmHeld, "its ragdoll given back");
+    TandemVmEqualInt(ArraySize(TandemVmQueued(rider)), 1, "and asked for");
+  }
+}
