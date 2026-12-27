@@ -497,6 +497,31 @@ public class TandemVmTestRiders {
     TandemVmTestRiders.Done();
   }
 
+  // A bike's rider is judged as a car's: drawn in the saddle (0.15 m,
+  // street-biker 2026-12-27), never upright on it.
+  public static func TestABikersHipsDecideToo() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    let n = 1u;
+    while n <= 2u {
+      let id = EntityID.FromHash(9500ul + Cast<Uint64>(n));
+      let car = GameInstance.FindEntityByID(GetGameInstance(), id) as GameObject;
+      TandemVmPlace(new VmBike(), id, car.GetWorldPosition(), 0.0);
+      n += 1u;
+    }
+    TandemVmTestRiders.Hips(1u, 15);
+    TandemVmTestRiders.Hips(2u, 95);
+    let t = 100.0;
+    while t < 112.0 {
+      npcs.VmTestSeats(t);
+      TandemVmAssert(TandemVmTestRiders.Away(2u), s"upright on it: out of sight at \(t)");
+      t += 0.25;
+    }
+    TandemVmAssert(!TandemVmTestRiders.Away(1u), "in the saddle: drawn");
+    TandemVmTestRiders.Hips(1u, 0);
+    TandemVmTestRiders.Hips(2u, 0);
+    TandemVmTestRiders.Done();
+  }
+
   // Drawn, and upright later in our view: out of sight at the second look.
   // Out of its car, on foot: seen again.
   public static func TestOneThatRisesGoesAndIsSeenOnFoot() -> Void {

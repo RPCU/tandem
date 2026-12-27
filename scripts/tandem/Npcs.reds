@@ -4813,12 +4813,12 @@ public class TandemNpcs {
     TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) drawn in \(NameToString(proxy.seatedSlot)) of vehicle \(TandemStreet.CarOfSeat(proxy.seatOwner)) \(record): hips \(bones.X) m over its root, head \(bones.Y) m over its root, in view true");
   }
 
-  // Whether its bones decide: a rider of the street's traffic in a car. Not a
-  // player's own passenger, nor a quest's or the story's; nor a bike's, whose
-  // hips were not measured (npcs::ReadHips).
+  // Whether its bones decide: a rider of the street's traffic, a bike's too (hips
+  // 0.07 and 0.15 m over its root in the saddle, 2026-12-27). Not a player's own
+  // passenger, nor a quest's or the story's.
   private func HipsJudged(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>) -> Bool {
     let car = TandemTraffic.Body(this.m_game, proxy.seatedIn);
-    return TandemStreet.IsStreetSeat(proxy.seatOwner) && IsDefined(car) && !IsDefined(car as BikeObject) && !TandemLedger.QuestNpc(body);
+    return TandemStreet.IsStreetSeat(proxy.seatOwner) && IsDefined(car) && !TandemLedger.QuestNpc(body);
   }
 
   // Its hips and its head over its root (X, Y; W 0: none), read twice a second,
