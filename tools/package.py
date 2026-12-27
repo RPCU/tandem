@@ -10,8 +10,7 @@ The zip has the game's layout and only what a player needs:
 
   red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
                             exceptions.txt, INSTALL.md, INSTALL.fr.md, LICENSE.txt,
-                            NOTICE.txt, THIRD-PARTY-LICENSES.txt
-  r6/scripts/tandem/        *.reds
+                            NOTICE.txt, THIRD-PARTY-LICENSES.txt, scripts/tandem/*.reds
   r6/tweaks/tandem/         *.tweak, *.yaml
 
 and the mods tandem needs, so that the zip alone installs everything
@@ -45,7 +44,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = "red4ext/plugins/tandem"
-SCRIPTS = "r6/scripts/tandem"
+SCRIPTS = f"{PLUGIN}/scripts/tandem"
 TWEAKS = "r6/tweaks/tandem"
 
 # Nothing like these may end up in the player's zip, whatever the lists

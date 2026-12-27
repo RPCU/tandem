@@ -78,7 +78,7 @@ expect 'marker: player [0-9]+ removed' 45
 # ---- seated in a car ----
 mark
 query armed clothes dress
-peer join "$address" --mode drive --drive-speed 0 --drive-radius 5 --drive-seconds 900 --echo-pose on --body "$body" --voice "$body" --look random --seed 7
+peer join "$address" --mode drive --drive-speed 0 --drive-radius 5 --drive-seconds 900 --echo-pose --body "$body" --voice "$body" --look random --seed 7
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect "player $pid: seated in seat_front_left of player $pid.s car" 60

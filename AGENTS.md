@@ -462,8 +462,8 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
 - The game runs on **anya** (`ssh anya`, Proton), installed at
   `/data/Steam/steamapps/common/Cyberpunk 2077`. The player's other mods
   live there too.
-- Only ever write inside `red4ext/plugins/tandem/` (and later
-  `r6/scripts/tandem/`). Never overwrite the player's `tandem.ini`
+- Only ever write inside `red4ext/plugins/tandem/` (our
+  scripts are in its `scripts/`) and `r6/tweaks/tandem/`. Never overwrite the player's `tandem.ini`
   (`task deploy` uses `--ignore-existing`).
 - **Tests never run on the Steam game: on instances** (`tools/instance.sh`,
   each with its own install, prefix and saves; `tools/game.sh`,

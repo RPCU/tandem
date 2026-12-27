@@ -142,7 +142,8 @@ Decided by the user 2026-11-19 (the recommended defaults):
     its owner's `Seat` takes it (`Reseat` takes a parked copy of that
     player's car of that record within 30 m before it spawns one, which
     also ended a second copy each time an owner got back into a car it had
-    left), a partner drives it by the owner's word, the paint goes on it
+    left; it stays theirs while their body is built again, and is let go
+    only as they leave), a partner drives it by the owner's word, the paint goes on it
     (`Paint.reds`). While the word says it moves, the copy follows that
     player's stream (`TandemVehicles.Follow`, the kinematic move; a jump
     over 8 m a teleport), once the stream is drawn within 25 m of where

@@ -10,7 +10,8 @@
 # checks that it is, file by file. Killed outright (no end at all): tandem
 # comes back at the next tools/game.sh ensure or deploy, the saves only at
 # this script's next run, in place of what other tests saved since. The reader goes nowhere but in
-# tandem's own two folders (red4ext/plugins/tandem, r6/scripts/tandem).
+# tandem's own folder and one of its own (red4ext/plugins/tandem,
+# r6/scripts/tandem_reader: r6/scripts/tandem is moved away by the plugin).
 #
 #   1. hostworld-saved-home (saves = on): a session's gains (a carry shard, a
 #      permanent food, an upgraded weapon, a new one with parts, a spec) given
@@ -61,7 +62,7 @@ if [ "$dir" != "$home/game" ] || ! remote "[ -f '$home/.tandem-instance' ] && [ 
   exit 2
 fi
 
-plugin="$dir/red4ext/plugins/tandem" scripts="$dir/r6/scripts/tandem"
+plugin="$dir/red4ext/plugins/tandem" scripts="$dir/r6/scripts/tandem_reader"
 # $kept is whole or not there: made and removed under other names, so that a
 # half copy is never what the saves are put back from.
 keep_saves() {
@@ -81,7 +82,7 @@ remove_reader() {
 }
 # tandem as it stands in the instance: each file that makes it, by its sum.
 tandem_files() {
-  remote "cd '$dir' && { find r6/scripts/tandem r6/tweaks/tandem -type f; ls red4ext/plugins/tandem/{tandem.dll,tandem.pdb,tandem.ini,exceptions.txt}; } | sort | xargs -d '\\n' sha256sum"
+  remote "cd '$dir' && { find red4ext/plugins/tandem/scripts r6/scripts/tandem r6/tweaks/tandem -type f 2>/dev/null; ls red4ext/plugins/tandem/{tandem.dll,tandem.pdb,tandem.ini,exceptions.txt}; } | sort | xargs -d '\\n' sha256sum"
 }
 clean() {
   local status=$?

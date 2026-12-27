@@ -64,6 +64,7 @@ class Game:
         (self.dir / "red4ext/logs").mkdir(parents=True, exist_ok=True)
         (self.dir / "red4ext/plugins/tandem").mkdir(parents=True, exist_ok=True)
         (self.dir / "r6/logs").mkdir(parents=True, exist_ok=True)
+        (self.dir.parent / "compatdata/pfx/drive_c/users/steamuser/Saved Games/CD Projekt Red/Cyberpunk 2077").mkdir(parents=True, exist_ok=True)
         (self.dir / "red4ext/plugins/tandem/tandem.ini").write_text("role = off\nport = 0\n")
         (self.dir / "red4ext/plugins/tandem/tandem.dll").write_bytes(b"MZ\0" + b"0.0.0+0000000\0")
 
@@ -185,6 +186,10 @@ class Game:
                 say("[script] test reset: ready (on foot, at the test field)")
 
             later(1.5 + self.world.engine("teleport: settled at "), ready)
+        elif words[:2] == ["comms", "aim"]:
+            # (Our V turns to the first partner there; none, and it says so.)
+            others = sorted(self.players) if hasattr(self, "players") else []
+            say(f"[script] comms aim: player {others[0]}'s chest 0.4 degrees off, 2.0 m; the game looks at that body" if others else "[script] comms aim: no partner here")
         elif text == "test choice":
             say("[script] test choice: 0 hub(s) up, no call")
         elif words[:3] == ["test", "query", "vitem"] and words[3:4] == ["cash"]:
@@ -193,7 +198,9 @@ class Game:
             self.write_record()
         elif words[:2] == ["test", "query"]:
             what = " ".join(words[2:])
-            say(f"[script] test query: {what} = {self.answer(what)}")
+            answer = f"[script] test query: {what} = {self.answer(what)}"
+            lag = self.world.mutation.lag if self.world.mutation else 0.0
+            later(lag, lambda: say(answer)) if lag else say(answer)
             if what == "settle":
                 later(1.0 + self.world.engine("teleport: settled at "), lambda: say("[script] teleport: settled at {:.2f} {:.2f} {:.2f} after 1.0 s".format(*self.at)))
         elif words[:3] == ["story", "world", "fact"] and len(words) == 4:
@@ -474,7 +481,12 @@ class World:
             if self.mutation and self.mutation.stuck(self):
                 return 1, f"{words[-1]}: FAIL at line 6: not within 30 s: speed is 0 (want > 8)\n"
             self.trigger(None, "pilot " + words[-1])
-            return 0, "PASS " + words[-1] + "\n"
+            # (Each step as the pilot says it: a routine run beside the scenario
+            # is followed by them.)
+            routine = Path(words[0]) / words[-1]
+            steps = [line.strip() for line in routine.read_text().splitlines()] if routine.is_file() else []
+            said = "".join(f"pilot: [   0.1] line {n} ok: {line} (0.1 s)\n" for n, line in enumerate(steps, 1) if line and not line.startswith("#"))
+            return 0, said + "PASS " + words[-1] + "\n"
         elif verb == "pgrep":
             return self.pgrep(words)
         elif verb == "play-info":

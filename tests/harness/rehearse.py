@@ -14,7 +14,8 @@ line has come, a pilot that does not
 get going. Those are "WRONG", exit 1. A line or an answer that never comes and
 the scenario passes all the same is told ("blind to"), a hole or on purpose:
 no failure. One that cannot be learnt says why ("not rehearsed"), no failure
-either: it proves nothing about the scenario.
+either: it proves nothing about the scenario, but that bash found no mistake
+in it as far as it came (one is "WRONG").
 
 It has no engine and runs none of our scripts: a pass here says nothing about
 the mod, nor that the game says a line at all.
@@ -43,6 +44,8 @@ KEPT = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "tande
 # itself does not work here (each game was refused on CI's first run, and three
 # scenarios "not rehearsed" were a green job).
 CONTROLS = ("glass-guest", "drive")
+# (On a game that answers late, too: what is learnt here must not rest on this
+# machine's speed, `drive` 2026-12-27.)
 LEARN, LIMIT = 150, 240  # s of learning, of bends, a scenario
 
 
@@ -67,16 +70,36 @@ def lines_of_real_games():
 
 
 def one(job):
-    name, kept, folder = job
+    name, kept, folder, more = job
     _, story, why, _ = learn.one((name, kept, LEARN, folder))
     if not story:
+        if stage.MISTAKE.search(why):
+            return name, "", 1, [("healthy", "", why)]
         return name, why, 0, []
     (folder / f"{name}.json").write_text(json.dumps(story))
     try:
-        _, runs, found, _ = mutate.one((name, str(folder), [*HARD, *TOLD], LIMIT))
+        _, runs, found, _ = mutate.one((name, str(folder), [*HARD, *more, *TOLD], LIMIT))
     except Exception as error:  # noqa: BLE001 (reported per scenario)
         return name, f"mutate.py: {error!r}", 0, []
     return name, "", runs, found
+
+
+# (The harness passed over any failed command that was not its own `fail`:
+# `run NAME || status=$?` puts set -e out of force in all it calls, 2026-12-26;
+# tools/scenario.sh, gave_up.)
+PLANTED = """# Planted: a helper that is none
+# shellcheck shell=bash disable=SC2317
+ensure host
+expcet 'playing' 5
+note 'went on past it'
+"""
+
+
+def passes_over():
+    """Whether the harness goes on past a command that is none."""
+    (stage.SHARED / "tree/tools/scenarios/zz-planted.sh").write_text(PLANTED)
+    run = stage.run("zz-planted", {"games": ["a", "b"], "says": {}, "answers": {}})
+    return run.status == 0 or "went on past it" in run.output or "expcet: command not found" not in run.output
 
 
 def main():
@@ -103,8 +126,8 @@ def main():
     wrong = blind = skipped = 0
     broken = []
     with tempfile.TemporaryDirectory() as folder, concurrent.futures.ProcessPoolExecutor(args.j) as pool:
-        for name, why, runs, found in pool.map(one, [(n, kept, Path(folder)) for n in names]):
-            hard = [f for f in found if f[0] in HARD]
+        for name, why, runs, found in pool.map(one, [(n, kept, Path(folder), ("laggy",) if n in controls else ()) for n in names]):
+            hard = [f for f in found if f[0] in (*HARD, "laggy")]
             told = [f for f in found if f[0] in TOLD]
             wrong, blind, skipped = wrong + bool(hard), blind + bool(told), skipped + bool(why)
             if name in controls and (why or hard):
@@ -115,6 +138,9 @@ def main():
             for kind, what, said in told:
                 print(f"  blind to: {kind} {what}", flush=True)
     print(f"rehearse: {wrong} wrong, {len(names) - wrong - skipped} hold ({blind} with something they are blind to), {skipped} not rehearsed")
+    if controls and passes_over():
+        print("rehearse: tools/scenario.sh goes on past a command that does not exist (or never came to it)")
+        return 2
     if broken:
         run = stage.run(broken[0], {"games": ["a", "b"], "says": {}, "answers": {}})
         print(f"rehearse: {' and '.join(broken)}, known to hold, did not: the rehearsal does not work here. {broken[0]} on a silent game:\n{run.output[-3000:]}")

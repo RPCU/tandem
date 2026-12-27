@@ -90,6 +90,9 @@ inline constexpr const char *kTickSections[] = {
     "npc attitudes",
     "npc look",
     "npc anims",
+    // Inside "drive": what the puppets are heard doing, their flinches, the
+    // party HUD (Presence.reds).
+    "drive presence",
 };
 inline constexpr std::size_t kTickSectionCount = std::size(kTickSections);
 

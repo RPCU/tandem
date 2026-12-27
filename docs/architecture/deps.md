@@ -38,7 +38,9 @@ next patch that comes first (below, "Official releases").
   zip, unpacked into `build/deps/<name>/install`, stamped `source release`;
   then `stage` and `symbols`. Moving one: `npins -d deps/npins add url URL
 --name NAME-release --frozen` (and `-symbols`), the requirement in
-  `compat::kRequirements` and the guides.
+  `compat::kRequirements`, the guides, and the hashes of its `.dll` and
+  `.exe` files in `tools/shipped-mods.sha256` (from the zip whose hash the pin
+  has), which `task release:check` compares with the packed ones.
 - `list`: each pin, its revision, our patch count, a checkout if any.
 - `src`: every patched source into `build/deps/src`.
 - `edit NAME`: a git checkout of the pin in `.cache/deps/NAME`, our patches
@@ -193,6 +195,29 @@ Codeware 1.22.3's callbacks are the beta's (below): `Component/Toggle`
 from scripts only, `Entity/Initialize` and `Entity/Reassemble` before the
 engine's functions. That is upstream's 2.51 behaviour for every player,
 no longer a difference of the zip's Codeware (0.3.0's known limit).
+
+**Codeware 1.22.3 is several builds.** The first ones (2026-12-19 and 20;
+one reported as 1.22.3.616) deadlock in `OnEntitySpawnerEvent`: it removes a deleted entity's state,
+which takes the entity's lock, while holding it (cp2077-codeware#80); every
+body `TandemEntities.Delete` removes would hang the game. The author fixed it
+(`44025152`, 2026-12-20 07:17 UTC) and replaced the release's zip at 07:30
+under the same name; the tag still points before the fix. Ours, pinned by
+hash, is that one: 1.22.3.1604, whose code frees the lock before the call
+(its DLL disassembled, 2026-12-27). `compat::TooOld` takes no other
+1.22.3 (the fourth number is a build date's low 16 bits: it does not grow
+with time).
+
+**Newer ones, not shipped** (read and compiled 2026-12-27; **not run**):
+Codeware 1.23.0 (25 December) and TweakXL 1.13.2 (24 December). Our scripts
+compile over both, on redscript 0.5.32 and 1.0.5. TweakXL's change is its
+shared library and a log line. Codeware's that touch us: callbacks take a
+recursive lock and none for those set `Concurrent` (ours are not), the
+dynamic entities' listeners are called outside their lock, 1.22.4's mod.io
+hot-load patch hooks how the game clears and binds scripts, and every
+property of a mod's script class is marked editable (so it is serialized
+where the game serializes objects). No method our scripts call is gone
+(`ReflectionClass.IsA` became `IsSame`: unused). A player who has them keeps
+co-op: the check asks for a minimum.
 
 ## redscript
 
