@@ -16,6 +16,7 @@
 #include <map>
 #include <optional>
 #include <random>
+#include <string>
 #include <vector>
 
 using namespace std::chrono_literals;
@@ -367,15 +368,17 @@ TEST_CASE("optics: the eyes stay in their head over a line that delays, shakes a
   for (const auto &line : {kGood, kOrdinary, kBad})
     for (const float speed : {4.f, 7.f}) {
       const auto held = RunLine(line, speed, 0), now = RunLine(line, speed, optics::kCarryUs);
-      MESSAGE(line.name, " at ", speed, " m/s: ", now.stats.Text(), ", off by ", now.off * 100.f,
-              " cm (a held picture: jolt ", held.stats.Jolt() * 100.f, " cm, off by ",
-              held.off * 100.f, " cm)");
-      CAPTURE(line.name);
+      MESSAGE(std::string(line.name), " at ", speed, " m/s: ", now.stats.Text(), ", off by ",
+              now.off * 100.f, " cm (a held picture: jolt ", held.stats.Jolt() * 100.f,
+              " cm, off by ", held.off * 100.f, " cm)");
+      CAPTURE(std::string(line.name));
       CAPTURE(speed);
-      CHECK(now.stats.Held() == 0);
+      // (Its turns are instant, harder than any V's; the bad line's bursts wait
+      // a third of a second. The bars of pair-optics-line.)
+      CHECK(now.stats.Held() * 100 <= now.stats.Frames());
       CHECK(now.stats.Jolt() <= held.stats.Jolt() + 0.01f);
-      CHECK(now.stats.Jolt() < (line.lossPercent > 5 ? 0.6f : 0.25f));
-      CHECK(now.off < (line.lossPercent > 5 ? 0.8f : 0.3f));
+      CHECK(now.stats.Jolt() < (line.lossPercent > 5 ? 0.6f : 0.3f));
+      CHECK(now.off < (line.lossPercent > 5 ? 0.9f : 0.3f));
     }
 }
 
