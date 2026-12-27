@@ -145,6 +145,11 @@ void HangDetour(void *entity, void *root) {
     g_hang(stand.data(), root);
     from = static_cast<std::uint32_t>(end);
   }
+  // (One change of a look comes here for each of its parts, hundreds of times
+  // on a body that needs this: said once a number.)
+  static std::atomic<std::size_t> s_said{0};
+  if (s_said.exchange(which.size(), std::memory_order_relaxed) == which.size())
+    return;
   log::Info("parts guard: a body of {} parts, {} of them hanging from no other, hung in {} goes",
             which.size(), std::ranges::count(which, true), ends.size());
 }

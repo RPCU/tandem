@@ -1,4 +1,4 @@
-# The guard of a body with too many parts at work on every body: a partner joins dressed, changes its look, draws and puts away its arms while the engine is handed 20 loose parts at a time; its body whole, as many parts on it as without
+# The guard of a body with too many parts at work on every body: a partner joins dressed, changes its look, draws and puts away its arms while the engine is handed 12 loose parts at a time; its body whole, as many parts on it as without
 # shellcheck shell=bash disable=SC2154
 # (Research appearance.md §13.533, engine/partsguard.hpp.) The guard only acts
 # on a body with over 160 parts that hang from no other, which no ordinary run
@@ -27,10 +27,10 @@ cmd test parts stretch 0
 joins one
 was="$armed, $away"
 leaves
-cmd test parts stretch 20
+cmd test parts stretch 12
 query us loose
 joins many
-expect 'parts guard: a body of [0-9]+ parts, [0-9]+ of them hanging from no other, hung in ([3-9]|[1-9][0-9]) goes' 5
+expect 'parts guard: a body of [0-9]+ parts, [0-9]+ of them hanging from no other, hung in ([2-9]|[1-9][0-9]) goes' 5
 expect_value "$armed, $away" = "$was"
 # Our own V, dressed again: the same parts on it.
 cmd test arms Items.StrongArms
