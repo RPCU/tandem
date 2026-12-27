@@ -128,6 +128,27 @@ public func VmOfferAge() -> Float {
   return this.m_now - this.m_offer.shownAt;
 }
 
+// A join of player 5's accepted under a screen of ours; the ticks after it.
+@addMethod(TandemTravel)
+public func VmWaits(now: Float, along: Bool, opt chosen: Bool) -> Void {
+  this.m_game = GetGameInstance();
+  this.m_now = now;
+  this.m_you = 2u;
+  this.WaitToJoin(5u, 7u, new Vector4(900.0, 0.0, 0.0, 1.0), 0.0, TDBID.None(), 0ul, along, chosen);
+}
+
+@addMethod(TandemTravel)
+public func VmStillWaits(now: Float) -> Bool {
+  this.m_now = now;
+  this.JoinWhenFree();
+  return IsDefined(this.m_waitingJoin);
+}
+
+@addMethod(TandemTravel)
+public func VmUnderWay() -> Bool {
+  return this.m_trip || this.m_arriving || this.m_chosenAt > 0.0;
+}
+
 public class TandemVmTestJoinHeld {
   private static func Scene() -> ref<TandemTravel> {
     VmScene.Reset();
@@ -288,6 +309,54 @@ public class TandemVmTestJoinHeld {
     travel.VmAsked(9u, 300.0);
     travel.VmNoAnswer(320.0);
     TandemVmEqualStr(TandemVmGetStr("notice"), "", "gone");
+  }
+
+  // Accepted from a stool or under a screen, it waits for our V: not for ever.
+  // Up twenty minutes later, V was taken across the city, or to where a partner
+  // had stood before they left the session.
+  public static func TestAWaitingJoinEnds() -> Void {
+    let travel = TandemVmTestJoinHeld.Scene();
+    VmSession.At(5u, new Vector4(900.0, 0.0, 0.0, 1.0));
+    TandemVmTestJoinHeld.Screen(true);
+    travel.VmWaits(100.0, false);
+    TandemVmAssert(travel.VmStillWaits(219.0), "two minutes to get up");
+    TandemVmAssert(!travel.VmStillWaits(221.0), "past");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Travel-WaitedOut: "), "said: " + TandemVmGetStr("notice"));
+    // Where the story took the host, we follow however long the screen is up.
+    travel.VmWaits(300.0, true);
+    TandemVmAssert(travel.VmStillWaits(900.0), "taken along");
+    // The partner left the session.
+    travel.VmWaits(1000.0, false);
+    TandemVmSetStr("name:5", "");
+    TandemVmAssert(!travel.VmStillWaits(1001.0), "nobody to go to");
+  }
+
+  // Their offer still up as they leave: the key takes our V nowhere.
+  public static func TestAnOfferOfOneWhoLeft() -> Void {
+    let travel = TandemVmTestJoinHeld.Scene();
+    travel.VmOffered(100.0);
+    TandemVmSetStr("name:5", "");
+    TandemVmAssert(!travel.Accept(), "not joined");
+    TandemVmAssert(!travel.Showing(), "gone from the screen");
+  }
+
+  // A choice waited for our screen: what holds one is asked anew as it goes, and
+  // the story's is not. Held: said, and over (it says when to join again).
+  public static func TestAWaitingChoiceIsHeldAnew() -> Void {
+    let keys = ["", "Travel-TheyFight: ", "Travel-TheyHunted: ", "", "", "Travel-OnFoot: "];
+    for how in [1, 2, 5] {
+      let travel = TandemVmTestJoinHeld.Scene();
+      VmSession.At(5u, new Vector4(900.0, 0.0, 0.0, 1.0));
+      TandemVmTestJoinHeld.Screen(true);
+      TandemVmSetInt("how", 0);
+      travel.VmWaits(100.0, false, true);
+      TandemVmAssert(travel.VmStillWaits(110.0), "under our screen");
+      TandemVmSetInt("how", how);
+      TandemVmTestJoinHeld.Screen(false);
+      TandemVmAssert(!travel.VmStillWaits(120.0), "over");
+      TandemVmAssert(!travel.VmUnderWay(), s"held (\(how)): our V stays");
+      TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), keys[how]), "said: " + TandemVmGetStr("notice"));
+    }
   }
 
   // Put back where we joined from (a gate our story keeps shut), V faces the way

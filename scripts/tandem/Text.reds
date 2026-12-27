@@ -252,7 +252,7 @@ public class TandemText {
       "Travel-FastTravelledTo", "Travel-FastTravelled", "Travel-Labelled", "Travel-Scene",
       "Travel-InFight", "Travel-InVehicle", "Travel-Hunted", "Travel-TheyFight", "Travel-TheyHunted",
       "Travel-Again", "Travel-Nearby", "Travel-OnFoot", "Travel-WaitVehicle", "Travel-WaitScene",
-      "Travel-Taken", "Travel-Asks", "Travel-Blocked", "Travel-GetUp", "Revive-Down", "Revive-DownAlone",
+      "Travel-Taken", "Travel-Asks", "Travel-Blocked", "Travel-GetUp", "Travel-WaitedOut", "Revive-Down", "Revive-DownAlone",
       "Revive-Out", "Revive-OutAgain", "Revive-AllDown", "Revive-WaitHost", "Activities-AsksSleep", "Activities-AsksWait",
       "Activities-CannotSkip", "Trade-Asks", "Comms-LinkAsked", "Comms-LinkBusy", "Saves-Failed", "Saves-WhenYouCan",
       "Saves-NotRestored", "Mods-Replaced-Item", "Trade-Unknown", "Trade-NoLonger", "Exit-Saving", "Exit-NotSaved",
@@ -1109,6 +1109,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-WaitScene", "In {1}'s session: you go to them once this scene lets you go");
     // A join accepted while our V sits (Travel.reds Seated).
     this.Text("Tandem-Travel-GetUp", "Get up first: you join {1} once you're on your feet");
+    this.Text("Tandem-Travel-WaitedOut", "You're no longer joining {1}: two minutes went by. Join them from your phone");
     // The settings page (Settings.reds).
     this.Text("Tandem-Menu-Settings", "Co-op settings");
     // Under the page, the description of the row the cursor is on.
@@ -2009,6 +2010,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Travel-WaitVehicle", "Dans la session de {1} : descendez du véhicule pour aller à ses côtés");
     this.Text("Tandem-Travel-WaitScene", "Dans la session de {1} : vous irez à ses côtés dès la fin de cette scène");
     this.Text("Tandem-Travel-GetUp", "Levez-vous d'abord : vous rejoindrez {1} une fois debout");
+    this.Text("Tandem-Travel-WaitedOut", "Vous n'allez plus rejoindre {1} : deux minutes ont passé. Rejoignez {1} depuis votre téléphone");
     this.Text("Tandem-Menu-Settings", "Paramètres coop");
     // Campagnes coop.
     this.Text("Tandem-Menu-ContinueCampaign", "Continuer la campagne coop");
