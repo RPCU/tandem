@@ -38,6 +38,8 @@ CerberusDetectionCombat.Check 44bc9a03948d 2.51
 CerberusDetectionOpticalCamo.Check 58a709fff03a 2.51
 CerberusRangedKillTask.Activate c7c31bb6bbbe 2.51
 ConsumeAction.ProcessPermanentFood f107dc79657d 2.51
+CyberwareCustomizationSystem.OnSaveAndApplyCyberwareCustomizationColorRequest 8c9a80c534aa 2.51
+CyberwareCustomizationSystem.RestoreCyberwareCustomization 3fadedf57317 2.51
 DamageSystem.CalculateSourceModifiers 107b142cc24a 2.51
 DamageSystem.CalculateTargetModifiers 9bfd524c3763 2.51
 DamageSystem.CheckForQuickExit 91c55995755d 2.51
@@ -362,6 +364,7 @@ WarningMessageGameController.OnWarningMessageUpdate 0bed09d52e0a 2.51
 Window.OnPhysicalDestructionEvent dc8f1e477edd 2.51
 WorldMapMenuGameController.RefreshInputHints 93e2bf232a1e 2.51
 WorldMapMenuGameController.TryFastTravel 22aff8cc03b8 2.51
+WorldMapMenuGameController.TryTrackQuestOrSetWaypoint dc3039c0aecb 2.51
 WorldMapMenuGameController.UpdateTooltip 6bc57c98f6be 2.51
 WorldMappinsContainerController.CreateMappinUIProfile d49801d95d75 2.51
 dialogWidgetGameController.OnInteractionsChanged ac960fd2cc58 2.51

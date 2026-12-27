@@ -681,8 +681,9 @@ fenêtre, par exemple :
   version 3.0.80.51928._ Mettez le jeu à jour, ou installez la version de
   tandem faite pour votre patch. Après une mise à jour du jeu, attendez que
   RED4ext, redscript, Codeware, TweakXL **et** tandem soient mis à jour.
-- _Codeware est trop ancien : tandem a besoin de la version 1.22.3 ou plus
-  récente._ Extrayez de nouveau tout le zip de tandem : le bon est
+- _Codeware est trop ancien : tandem a besoin de la version 1.22.3.1604 ou
+  plus récente._ (Les premières 1.22.3, des 19 et 20 décembre 2026,
+  bloquaient le jeu.) Extrayez de nouveau tout le zip de tandem : le bon est
   dedans (le vôtre est fait pour le patch 2.50).
 - _TweakXL n'est pas installé : tandem en a besoin, en version 1.13.1 ou
   plus récente._ Extrayez de nouveau tout le zip de tandem : il est dedans.

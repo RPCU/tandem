@@ -359,8 +359,11 @@ the item's were switched off with its own: empty sleeves (`pair-arms`,
 cyberware's show
 (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines: `arms:
 player N's own arms hidden, RECORD drawn in its hand: K parts (names)`, `…
-shown again: …`; `test query arms` counts what shows. The drawn arms keep
-photo mode's limits: a jacket's sleeves show over them. A style's
+shown again: …`; `test query arms` counts what shows. Blades through a
+sleeve and a launcher under one are the game's own look, as in photo mode:
+nothing read in it changes a coat for a drawn arm (research §13.521; our V
+in photo mode, in a coat, not looked at yet).
+A style's
 two colours are one pair a scene, the renderer's, read by a style's plates
 alone: `Appearance.armColours` says its player's, and while our own V has no
 style the first partner there with one has theirs on (`TandemArmColours`, core

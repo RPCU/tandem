@@ -116,6 +116,24 @@ TEST_CASE("a missing or outdated mod turns co-op off; an optional one never does
   CHECK_FALSE(Mentions(startup.problems, "ArchiveXL"));
 }
 
+TEST_CASE("Codeware 1.22.3's first builds, which hang as our bodies go, are refused") {
+  auto facts = Good();
+  const auto codeware = std::ranges::find(facts.mods, "Codeware", &compat::Found::name);
+  REQUIRE(codeware != facts.mods.end());
+  // Built 2026-12-20 00:40, and one of the day before (2612191319's low bits:
+  // a higher number, an older build).
+  for (const std::string bad : {"1.22.3.616", "1.22.3.57431"}) {
+    codeware->version = compat::ParseVersion(bad);
+    CHECK_MESSAGE(Mentions(compat::Check(facts).problems, "Codeware " + bad + " is too old"), bad);
+    CHECK_FALSE(compat::ScriptsCanCompile(facts)); // nothing of ours runs on it
+  }
+  // The zip's, and any later release whatever its build.
+  for (const std::string_view fine : {"1.22.3.1604", "1.22.4.12", "1.23.0.7"}) {
+    codeware->version = compat::ParseVersion(fine);
+    CHECK_MESSAGE(!compat::Check(facts).Blocked(), fine);
+  }
+}
+
 TEST_CASE("the mods made for patch 2.50 are too old on 2.51; the zip's are not") {
   // 2.50's last releases end the game on 2.51, as do the 2.51 builds before
   // the releases (RED4ext 1.31.1+f4e4ea7 reported 1.31.1, the 2.51 betas
