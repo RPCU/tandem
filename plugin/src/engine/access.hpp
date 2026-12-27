@@ -68,6 +68,7 @@ inline constexpr std::string_view kPartnerRiders = "partner riders";
 inline constexpr std::string_view kNpcRarity = "npc rarity";
 inline constexpr std::string_view kKinematicForceGuard = "kinematic force guard";
 inline constexpr std::string_view kTargetingGuard = "targeting guard";
+inline constexpr std::string_view kHunterCount = "hunter count";
 inline constexpr std::string_view kRainWetness = "rain wetness";
 inline constexpr std::string_view kVehicleLamps = "vehicle lamps";
 inline constexpr std::string_view kLipsync = "lipsync";

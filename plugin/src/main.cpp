@@ -405,6 +405,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // before that system's world attach (an engine race at a load: re.md
     // §13.244). Whatever the role: solo loads too.
     const auto targeting = engine::InstallTargetingGuard(sdk, handle);
+    // Every platform: V's count of who hunts it, which the engine drops at a
+    // death and a V revived in a session needs (engine/stealth.md §13.527).
+    // A pass-through without a session.
+    const auto hunterCount = engine::InstallHunterCount(sdk, handle);
     // Every platform: V's vehicle camera placed for a vehicle that is gone
     // (engine/vehicles.md §13.474). Whatever the role: solo too.
     const auto vehicleCamera = engine::InstallVehicleCameraGuard(sdk, handle);
@@ -505,16 +509,17 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           "tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
           "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
           "guard {}; kinematic force guard {}; targeting guard {}; crowd spawn {}; node props {}; "
-          "partner riders {}; turret aim {}; radio song {}; vehicle camera guard {}; bike seat {}; "
-          "own look {}",
+          "partner riders {}; turret aim {}; radio song {}; vehicle camera guard {}; hunter count "
+          "{}; "
+          "bike seat {}; own look {}",
           runtime.config.role == Config::Role::Off
               ? std::string("solo, passive")
               : std::format("co-op at load as {}", NameOf(runtime.config.role)),
           hooks,
           runtime.config.recorder ? (runtime.config.recorderFull ? "on (full)" : "on") : "off",
           guard, dismemberment, slide, vehicleTeleport, forceGuard, targeting, crowdSpawn,
-          nodeProps, partnerRiders, turretAim, radioSong, vehicleCamera, bikeSeat ? "on" : "off",
-          ownLook);
+          nodeProps, partnerRiders, turretAim, radioSong, vehicleCamera, hunterCount,
+          bikeSeat ? "on" : "off", ownLook);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;
