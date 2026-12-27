@@ -1,4 +1,4 @@
-# A partner's eyes on its puppet: gold on a holocall, blue while it scans, red while its quickhack uploads, dark in between and at once when it goes down
+# A partner's eyes on its puppet: gold on a holocall, blue while it scans, red while its quickhack uploads to an NPC or to a device, dark in between and at once when it goes down
 # shellcheck shell=bash disable=SC2317
 # The effects are the game's own, on every person of its (research presence.md
 # §13.529). To look at (presence-eyes-*), 1 m from its face: both eyes, the
@@ -40,6 +40,22 @@ expect "eyes: player [0-9]+'s glow no more, at once" 20
 shot "${SHOTS:-presence-eyes}"-down
 pkill -x tandem-peer || true
 expect 'marker: player [0-9]+ removed' 45
-happened 4 "glows of a partner's eyes"
+mark
+# At a device (nothing but its V's own word says it), and ours at one, as the
+# wheel runs it: the partner is told while the bar is on it.
+at_device EYES_AT tv 2 30
+peer join "$address" --mode front --ahead 1 --body female --upload-at 8 --sandevistan-for 5
+faces
+expect "eyes: player [0-9]+'s glow, eye_glow_red" 30
+shot "${SHOTS:-presence-eyes}"-device
+expect "eyes: player [0-9]+'s glow no more$" 10
+reject 'time: slowed by player'
+cmd device upload tv
+expect 'devices: upload to [0-9a-f]+ [A-Za-z]+ at [0-9.]+ m: [0-9.]*[1-9][0-9.]* s, by our V' 5
+expect_peer 'player 1: time abilities 0x10 \(world speed 1.00\)' 5
+expect_peer 'player 1: time abilities 0x0 ' 15
+pkill -x tandem-peer || true
+expect 'marker: player [0-9]+ removed' 45
+happened 5 "glows of a partner's eyes"
 cmd god off
 reject 'watchdog: game thread silent'

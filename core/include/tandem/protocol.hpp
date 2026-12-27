@@ -959,6 +959,10 @@ inline constexpr std::uint8_t kTimeSandevistan = 1, kTimeKerenzikov = 2, kTimeSl
 // own slow motion, since protocol 7: before, scanning made none).
 inline constexpr std::uint8_t kTimeBubbleAbilities =
     kTimeSandevistan | kTimeKerenzikov | kTimeSlowMo | kTimeScanning;
+// No time ability, told beside them: a quickhack of its V's uploads, at an NPC,
+// a device or a car. No bubble, no speed; its eyes glow by it
+// (presence::EyesOf). Appended 2026-12-27 with 57, no bump.
+inline constexpr std::uint8_t kTimeHacking = 16;
 struct TimeEffect {
   PlayerId player{};
   std::uint8_t abilities{}; // kTime* bits (0: none)

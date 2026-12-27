@@ -328,7 +328,7 @@ Eyes EyesOf(Status status, bool hidden, std::uint8_t presenceFlags, std::uint8_t
             bool uploads) {
   if (hidden || (status != Status::Up && status != Status::Menu))
     return Eyes::Cut;
-  if (uploads)
+  if (uploads || (timeAbilities & proto::kTimeHacking))
     return Eyes::Hack;
   if (timeAbilities & proto::kTimeScanning)
     return Eyes::Scan;

@@ -3032,6 +3032,26 @@ public class TandemDevices extends ScriptableSystem {
     this.RunHack(device, ps, action, code, this.m_now, this.m_now + seconds, "");
   }
 
+  // (test) "device upload [KIND]": our V's distraction on the nearest device of
+  // a kind within 40 m as the wheel runs it, its upload with it (no RAM asked).
+  private func UploadCommand(kind: String) -> Void {
+    let distance = 40.0;
+    let device = this.Nearest(StrLen(kind) > 0 ? kind : "any", distance);
+    let ps = IsDefined(device) ? this.StateOf(device) : null;
+    let player = GetPlayer(this.GetGameInstance());
+    if !IsDefined(ps) || !IsDefined(player) {
+      TandemNative.Log("devices: no device within 40 m to upload to");
+      return;
+    }
+    let action = TandemDevices.HackAction(ps, 0, t"DeviceAction.MalfunctionClassHack", TDBID.None(), 0.0);
+    action.RegisterAsRequester(device.entity);
+    action.SetExecutor(player);
+    action.SetAsQuickHack();
+    action.SetCanSkipPayCost(true);
+    action.ProcessRPGAction(this.GetGameInstance());
+    TandemNative.Log(s"devices: upload to \(TandemDevices.Name(device)) at \(distance) m: \(action.GetActivationTime()) s, by our V");
+  }
+
   // (test) Our V `beside` m (1.5 when 0 or less) from `object`, on our side
   // of it, at its height (device goto, device find): where it goes. `guess`:
   // a search's (find_spot), which tries another place when nothing is there.
@@ -3128,6 +3148,10 @@ public class TandemDevices extends ScriptableSystem {
     }
     if Equals(verb, "hack") {
       this.HackCommand(arg, ArraySize(words) > 3 ? words[3] : "", ArraySize(words) > 4 ? StringToFloat(words[4]) : 0.0);
+      return;
+    }
+    if Equals(verb, "upload") {
+      this.UploadCommand(arg);
       return;
     }
     if Equals(verb, "find") {

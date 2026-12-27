@@ -190,7 +190,8 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
   was in the session before; now the scanner's own dilation (reason
   `focusMode`) makes a bubble exactly as a Sandevistan's does, through the
   same path: `TimeEffect` with `kTimeScanning`, a bubble ability since
-  protocol 7 (`proto::kTimeBubbleAbilities`); the same reach
+  protocol 7 (`proto::kTimeBubbleAbilities`; `kTimeHacking` beside them, a
+  quickhack that uploads, makes none: presence.md, "Eyes"); the same reach
   (`TimeBubbles::kRadius`, 150 m: in single player the scanner slows the
   whole world, as the Sandevistan does, and one reach for every bubble
   keeps the rules one), the same sticky membership, the same slowing of
