@@ -1512,7 +1512,12 @@ node_prop() {
       at "$(awk -v x="$x" -v y="$y" -v z="$z" 'BEGIN { print x + 1.5, y, z }')" try || continue
     fi
     query body prop "$name"
-    [ "$body" != none ] && [ "$body" != broken ] || continue
+    case $body in
+    none | broken | gone)
+      note "a world node's body passed over: $name is $body in our world"
+      continue
+      ;;
+    esac
     read -r bx by bz how _ kin _ <<<"$body"
     prop=${name%/*} prop_part=${name#*/} prop_from="$x $y $z" prop_at="$bx $by $bz"
     note "a world node's body: $name, placed at $x $y $z, here at $prop_at ($how, kinematic $kin)"

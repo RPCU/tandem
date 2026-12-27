@@ -391,15 +391,30 @@ public class TandemVmTestJoinHeld {
     let travel = new VmGoingBack();
     travel.VmBack(new Vector4(50.0, 0.0, 0.0, 1.0));
     TandemVmEqualInt(RoundF(Rad2Deg(travel.vmYaw)), RoundF(player.GetWorldYaw()), "facing as before");
+    TandemVmEqualInt(travel.vmHidden, 1, "far: behind the loading screen");
+  }
+
+  // prefabs-guest 2026-12-27: taken back 0 m, no loading screen came and the
+  // screen stayed black.
+  public static func TestBackNearIsAPlainMove() -> Void {
+    TandemVmTestJoinHeld.Scene();
+    let player = GetPlayer(GetGameInstance());
+    TandemVmPlace(player, player.GetEntityID(), new Vector4(0.0, 0.0, 0.0, 1.0), 90.0);
+    let travel = new VmGoingBack();
+    travel.VmBack(new Vector4(12.0, 0.0, 0.0, 1.0));
+    TandemVmEqualInt(travel.vmHidden, 0, "near: no loading screen");
+    TandemVmAssert(player.GetWorldPosition().X == 12.0, "moved there");
   }
 }
 
 // (The hidden teleport's facing, in radians as every caller gives it.)
 public class VmGoingBack extends TandemTravel {
   public let vmYaw: Float;
+  public let vmHidden: Int32;
 
   private func TeleportHidden(local: ref<PlayerPuppet>, spot: Vector4, yaw: Float, partner: Uint32) -> Void {
     this.vmYaw = yaw;
+    this.vmHidden += 1;
   }
 }
 

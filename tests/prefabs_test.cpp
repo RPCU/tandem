@@ -8,6 +8,7 @@
 #include "ports.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/movement.hpp"
 #include "tandem/prefabs.hpp"
 #include "tandem/story.hpp"
 
@@ -361,6 +362,22 @@ TEST_CASE("gates: a guest left on the closed side of its own story goes back to 
   const std::uint8_t open = proto::kGateWatsonOpen | proto::kGateDogtownOpen;
   CHECK(Stranded(open, true, false) == Strand::Prefab);
   CHECK(Stranded(open, true, true) == Strand::None);
+  // Ground is traced, or our V's own movement says it: the trace missed the
+  // test field V stood on (prefabs-guest 2026-12-27). In the air, in a car
+  // or not read: the trace's to say.
+  namespace movement = tandem::movement;
+  using movement::Detailed;
+  const auto stands = movement::Pack({.known = true, .detailed = Detailed::Stand});
+  const auto falls = movement::Pack({.known = true, .detailed = Detailed::Fall});
+  CHECK(Grounded(false, stands));
+  CHECK(Grounded(false, movement::Pack({.known = true, .swim = movement::Swim::Surface})));
+  CHECK_FALSE(Grounded(false, falls));
+  CHECK_FALSE(Grounded(false, movement::Pack({.known = true, .workspot = true})));
+  CHECK_FALSE(Grounded(false, movement::Pack({.known = true})));
+  CHECK_FALSE(Grounded(false, 0));
+  CHECK(Grounded(true, falls));
+  CHECK(Stranded(open, true, Grounded(false, stands)) == Strand::None);
+  CHECK(Stranded(open, true, Grounded(false, falls)) == Strand::Prefab);
   CHECK(Stranded(open, false, false) == Strand::None); // falling, but nothing of ours lifted
   // Back where it joined from, when that is on its open side.
   const Spot joined{.x = 100, .y = 0, .z = 10, .inWatson = false, .inDogtown = false};

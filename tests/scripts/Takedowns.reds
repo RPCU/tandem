@@ -88,6 +88,8 @@ public abstract class VmStubsTakedowns {
     return TandemVmGetInt("reach") != 0;
   }
 
+  public static func TandemNative_SendNpcHold(npc: Uint32, player: Uint32, how: Int32, name: CName) -> Void {}
+
   public static func TandemNative_SendNpcActionReply(player: Uint32, npc: Uint32, kind: Int32, accepted: Bool, reason: Int32) -> Void {
     TandemVmSetStr("reply", s"to \(player) npc \(npc) kind \(kind) accepted \(accepted) reason \(reason)");
   }
@@ -213,6 +215,19 @@ public class TandemVmTestTakedowns {
     TandemVmEqualStr(TandemVmGetStr("reachAsked"), "", "no reach for a drop");
     TandemVmEqualStr(TandemVmGetStr("late"), "kind 8 finisher false held false theirs false", "what the rule was asked");
     TandemVmEqualStr(TandemVmGetStr("reply"), "to 2 npc 40 kind 8 accepted false reason 4", "not theirs to drop");
+  }
+
+  // A takedown accepted: whatever the game's effect kills the body with, it is
+  // that player's (Assists.reds Taken), until they let it go.
+  public static func TestATakedownIsItsPlayers() -> Void {
+    let takedowns = VmTakedowns.Scene();
+    let game = GetGameInstance();
+    let body = GameInstance.FindEntityByID(game, EntityID.FromHash(9401ul)) as NPCPuppet;
+    takedowns.VmTestRequest(40u, 2u, 4);
+    TandemVmEqualStr(TandemVmGetStr("reply"), "to 2 npc 40 kind 4 accepted true reason 0", "played");
+    TandemVmAssert(body.tandemTakenBy == EntityID.FromHash(9402ul), "theirs");
+    takedowns.VmTestRequest(40u, 2u, 2);
+    TandemVmAssert(!EntityID.IsDefined(body.tandemTakenBy), "let go: nobody's");
   }
 
   // A grab of one down: not possible (1), the reach never asked.

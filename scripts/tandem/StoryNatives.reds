@@ -587,7 +587,7 @@ public native class TandemStory extends IScriptable {
   public static native func OpeningStep(wasHeld: Bool, freeSince: Float, longPast: Bool, held: Bool, now: Float, since: Float) -> TandemOpeningStep;
   // A leave without the trip home (gates::Stranded): 0 where our story has
   // our V, 1 past one of its gates, 2 in a host's prefab our world dropped.
-  public static native func Stranded(ours: Int32, lifted: Bool, grounded: Bool, joined: Bool, jWatson: Bool, jDogtown: Bool) -> Int32;
+  public static native func Stranded(ours: Int32, lifted: Bool, traced: Bool, flags: Int32, joined: Bool, jWatson: Bool, jDogtown: Bool) -> Int32;
   // Where it goes (gates::Back): the fast-travel points first, then -1 the
   // join spot, -2 nowhere, else a point's index.
   public static native func StrandPointsClear() -> Void;

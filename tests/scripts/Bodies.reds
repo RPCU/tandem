@@ -239,3 +239,49 @@ public class TandemVmTestOurSlots {
     TandemVmAssert(ArraySize(parts) == 1, "left as it is");
   }
 }
+
+// ---- the donor (Body.reds Capture) ----
+
+public abstract class VmStubsDonor {
+  // A copy: another object, of the same kind.
+  public static func IScriptable_Clone() -> ref<IScriptable> {
+    TandemVmSetInt("cloned", TandemVmGetInt("cloned") + 1);
+    return TandemVmGetInt("cloned") == 1 ? new InteractionComponent() : new ColliderComponent();
+  }
+}
+
+@addMethod(TandemBodies)
+public func VmTestCapture(donor: ref<TandemDonor>, parts: array<ref<IComponent>>) -> Void {
+  this.Capture(donor, parts);
+}
+
+public class TandemVmTestDonor {
+  // The engine goes on building the donor on other threads while a puppet is
+  // made: nothing the puppet copies is one of its live components.
+  public static func TestNothingLiveIsKept() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("cloned", 0);
+    let root = new AnimatedComponent();
+    TandemVmSetNative(root, "name", ToVariant(n"root"));
+    let talk = new InteractionComponent();
+    TandemVmSetNative(talk, "name", ToVariant(n"Interaction"));
+    let hit = new ColliderComponent();
+    TandemVmSetNative(hit, "name", ToVariant(n"HitPhysicalQueryMesh"));
+    let parts: array<ref<IComponent>>;
+    ArrayPush(parts, root);
+    ArrayPush(parts, talk);
+    ArrayPush(parts, hit);
+    let donor = new TandemDonor();
+    donor.record = "Character.Test";
+    let bodies = new TandemBodies();
+    bodies.VmTestCapture(donor, parts);
+    TandemVmAssert(donor.ready, "captured");
+    TandemVmAssert(IsDefined(donor.interaction) && donor.interaction != talk, "its interaction: a copy");
+    TandemVmAssert(IsDefined(donor.hitMesh) && donor.hitMesh != hit, "its hit mesh: a copy");
+    TandemVmEqualInt(TandemVmGetInt("cloned"), 2, "each once");
+    // The donor built again: a puppet's job may be reading what is there.
+    let first = donor.hitMesh;
+    bodies.VmTestCapture(donor, parts);
+    TandemVmAssert(donor.hitMesh == first, "written once");
+  }
+}

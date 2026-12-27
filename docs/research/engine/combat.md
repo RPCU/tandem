@@ -2912,3 +2912,11 @@ projectile `bullet` (`57b463d5fad1e4c7`), all root `gameEffectSet`;
   the hit, and most say so with `Record1DamageInHistory` before. [2.51-offline]
 - Used: `Kill` and `SoftKill` wrapped note the player they name (a V or its
   puppet); `RewardKiller` within 2 s pays that one (`Assists.reds`).
+- The `takedowns` game effect's `kill`, run with a partner's puppet as its
+  activator, kills in the local V's name some 1 s later: our V got
+  `KillCivilian` heat for a guest's takedown, its own last hit 703 s before,
+  and the kill was said to be the host's (`takedowns-host`, 2026-12-27). So a
+  body a partner's takedown or finisher plays on is marked with its puppet
+  (`TandemAssists.Taken`), which `Kill` and `SoftKill` then name in our V's
+  place. [2.51-tested] the heat and the wrong killer, read from the logs; the
+  mend not yet run in game

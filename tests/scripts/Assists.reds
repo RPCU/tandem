@@ -234,6 +234,29 @@ public class TandemVmTestAssists {
     TandemVmSetInt("started", 0);
   }
 
+  // A partner's takedown, run here with its puppet: the game's effect kills in
+  // our V's name, in the frame the partner was noted (takedowns-host,
+  // 2026-12-27: "killer: player 1", and our V the crime). It is theirs, for
+  // the game too; let go, a kill of ours is ours again.
+  public static func TestAPartnersTakedownTheGameGivesOurV() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let npcs = TandemSystem.Of(GetGameInstance()).m_npcs;
+    let enemy = scene.gang[1];
+    npcs.VmTestKnown(31u, enemy.GetEntityID());
+    npcs.VmTestAt(100.0);
+    npcs.NoteActor(31u, 2u);
+    TandemAssists.Taken(enemy, scene.bodies[1]);
+    TandemVmAssert(TandemAssists.Kills(enemy, scene.bodies[0]) == scene.bodies[1], "the game is told the partner");
+    TandemVmAssert(TandemAssists.Killer(enemy, scene.bodies[0]) == scene.bodies[1], "and pays our V nothing");
+    // Even named our V, it is no hit of ours.
+    enemy.SetKiller(scene.bodies[0]);
+    TandemVmEqualInt(Cast<Int32>(npcs.VmTestWhose(31u)), 2, "the partner's kill");
+    TandemAssists.Taken(enemy, null);
+    TandemVmAssert(TandemAssists.Kills(enemy, scene.bodies[0]) == scene.bodies[0], "let go: ours");
+    TandemVmEqualInt(Cast<Int32>(npcs.VmTestWhose(31u)), 1, "ours, said too");
+    TandemVmSetInt("started", 0);
+  }
+
   // A death by a hit is its hit's, as the game has it, whoever is named: our
   // hit then the partner's killing one is the partner's. Nor does a kill that
   // did not take (a second heart), a kill by nobody or by another NPC say
