@@ -65,7 +65,9 @@ not players. So:
   hands it the local V (`m_tandemSaw`); the turret's target. When it is a
   remote V's puppet, that game does **not** run the vanilla request, and
   sends `Crime{player, kind, npc, position}` to that player's game alone,
-  through the host (a guest's word on a witness it runs).
+  through the host (a guest's word on a witness it runs; one it does not
+  share only when the two V's are within `regions::kWitnessReach`, 400 m:
+  a player far away has nobody who could have seen ours).
   There the same vanilla request is queued on that game's own prevention
   system (`CrimeWitnessRequestToPreventionSystem`,
   `CombatStartedRequestToPreventionSystem`, `CreateNewDamageRequest`), as

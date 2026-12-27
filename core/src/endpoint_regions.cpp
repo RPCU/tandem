@@ -1265,9 +1265,13 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             return true;
           },
           [&](const proto::Crime &crime) {
-            // A witness that game runs, or one it does not share (0). (Never
-            // its own V: RouteToPlayer.)
-            if ((crime.npc == 0 || owns(crime.npc)) && RouteToPlayer(crime.player, crime, player))
+            // A witness that game runs, or one it does not share (0): that one
+            // nobody can check, so the V it saw must be where that game has
+            // people at all. (Never its own V: RouteToPlayer.)
+            const bool theirs = crime.npc != 0
+                                    ? owns(crime.npc)
+                                    : PlayersApart(player, crime.player) <= regions::kWitnessReach;
+            if (theirs && RouteToPlayer(crime.player, crime, player))
               out.push_back(events::CrimeReported{crime});
             return true;
           },
