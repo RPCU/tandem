@@ -356,6 +356,7 @@ found through this table, each number once.
 | 13.521 | An arm cyberware in a slot asks our own V's customization for its meshes, its blades and cable too: where, for which things, and what the other sex gets | `appearance.md` |
 | 13.526 | A child of the crowd has no hit, death or ragdoll animation: what the game does to spare one, and what a dead one looks like | `npcs.md` |
 | 13.520 | V's cutscene body puts our own V's hair, face, body, nails, feet and arms on as it starts, when it is of our V's sex: the controllers, what they start by, a part's layout | `appearance.md` |
+| 13.527 | V's combat state is a count its own target tracker keeps of who holds it as hostile; V's death or defeat zeroes it, turns the tracker off for good and tells V nothing: a V that got up again stays in combat for good, or never enters one of its own game's | `stealth.md` |
 | 13.519 | A V's chosen breast size and genitals show on a bare body alone: the controller, the slots and tags it asks, and what a puppet's follows | `appearance.md` |
 | 13.515 | A bump throws an NPC off its bike by script (`HandleBikeCollisionReaction`): a ragdoll at 0.30 s, out of the seat at 0.40 s, from 6.5 m/s (a player's 13); a partner's puppet on a copy too | `vehicles.md` |
 | 13.518 | A car hitting V on foot (`gameOnCarHitPlayer`): two makers, the push 0 to 500 as the car's speed goes 0 to 50 m/s | `vehicles.md` |

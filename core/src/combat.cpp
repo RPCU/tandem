@@ -131,6 +131,15 @@ OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechan
   return nonlethal && defeatMechanic ? OwnBlow::KnockOut : OwnBlow::Kill;
 }
 
+HuntWord HuntWordOf(bool tracked, bool hunted, bool countLost, float quietFor) {
+  if (hunted)
+    return countLost && !tracked ? HuntWord::In : HuntWord::Keep;
+  // (A bad time: neither word.)
+  if (!tracked || !(quietFor >= (countLost ? kHuntQuietLost : kHuntQuiet)))
+    return HuntWord::Keep;
+  return HuntWord::Out;
+}
+
 bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
   return (stealthFlags & 2) == 0 && !spectating;
 }

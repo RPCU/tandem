@@ -872,3 +872,24 @@ TEST_CASE("an enemy a partner brought down pays who took part, once") {
     }
   }
 }
+
+TEST_CASE("our V is out of a combat nobody holds it in") {
+  using enum HuntWord;
+  // The engine counts: its word, however long the fight; ten seconds of
+  // nobody found are a count that is wrong.
+  for (const bool tracked : {false, true})
+    for (const float quiet : {0.f, 60.f})
+      CHECK(HuntWordOf(tracked, true, false, quiet) == Keep);
+  CHECK(HuntWordOf(false, false, false, 60.f) == Keep);
+  CHECK(HuntWordOf(true, false, false, kHuntQuiet - 0.5f) == Keep);
+  CHECK(HuntWordOf(true, false, false, kHuntQuiet) == Out);
+  // It counts no more (a V that went down): in and out by who is found.
+  CHECK(HuntWordOf(false, true, true, 0.f) == In);
+  CHECK(HuntWordOf(true, true, true, 0.f) == Keep);
+  CHECK(HuntWordOf(true, false, true, kHuntQuietLost - 0.5f) == Keep);
+  CHECK(HuntWordOf(true, false, true, kHuntQuietLost) == Out);
+  CHECK(HuntWordOf(false, false, true, 60.f) == Keep);
+  // No time read: nothing.
+  CHECK(HuntWordOf(true, false, true, std::nanf("")) == Keep);
+  CHECK(HuntWordOf(true, false, false, -1.f) == Keep);
+}

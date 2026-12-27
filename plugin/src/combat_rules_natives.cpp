@@ -63,6 +63,11 @@ struct TandemCombatRules : Red::IScriptable {
   static std::int32_t LastBlow(float damage, float health, bool nonlethal, bool defeatMechanic) {
     return static_cast<std::int32_t>(combat::LastBlowOf(damage, health, nonlethal, defeatMechanic));
   }
+  // Our V's combat, asked of who hunts it (combat::HuntWordOf): 0 as it is,
+  // 1 in, 2 out.
+  static std::int32_t HuntWord(bool tracked, bool hunted, bool countLost, float quietFor) {
+    return static_cast<std::int32_t>(combat::HuntWordOf(tracked, hunted, countLost, quietFor));
+  }
   // Whether our NPCs see a remote V's puppet (combat::PuppetSeen).
   static bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
     return combat::PuppetSeen(stealthFlags, spectating);
@@ -244,6 +249,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(PickSpot);
   RTTI_METHOD(ShotAim);
   RTTI_METHOD(LastBlow);
+  RTTI_METHOD(HuntWord);
   RTTI_METHOD(PuppetSeen);
   RTTI_METHOD(PuppetSightHeight);
   RTTI_METHOD(PuppetSightTick);
