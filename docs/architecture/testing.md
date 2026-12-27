@@ -863,6 +863,17 @@ loaded crashed 5 launches in 6, and 0 in 7 without them (2026-11-20). It
 also fails, naming them, when a launch's log has a `threads: hook … ran
 beside the script tick` line (below).
 
+**The handle watch** (`plugin/src/engine/handle_watch.cpp`, only with
+`handle_watch = on` in `tandem.ini`: `ensure ROLE handle_watch=on`): the
+counter of every object whose last strong reference goes is kept from the
+allocator for a while (the last 524288). A release that finds no reference
+left is logged (`handle watch: a handle released with no reference left …`: the
+class, who let the last one go, when), then its stack (`handle watch: by …`),
+and is left out; one done by code of its own (the SDK's handles, ours and other
+plugins') is found within some seconds, without its stack (`released N time(s)
+too often, by code of its own`). Every 10 s: how long each is kept, and both
+counts. Research re.md §13.640.
+
 **The record watch** (`plugin/src/engine/record_watch.cpp`, a test game:
 `test = on`): once a second, session or not, `record watch, NAME: strong S
 weak W, …` for a few TweakDB records (`Items.Preset_Pulsar_Neon`,
