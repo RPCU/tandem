@@ -61,7 +61,7 @@ still listed, as `unknown id` (and fails every scenario).
 | Log | error when it starts | warning when it starts | warning | warning the first time of an id, debug after |
 | This player | the Co-op page's popup and the notice `Session-CoreOff`; in a session: `Degraded-Off`, then the session is left (`Degraded-CoreEnded`) | notice `Degraded-Off` at its start and at each session's start | notice `Degraded-Chosen` | notice `Degraded-Fallback`, the first time of an id (a passing look: none) |
 | Kept visible | the Co-op page lists only "Write a bug report" | the status panel: "Runs without: …" | "Runs without (your setting): …" | "Hiccup, N time(s): …" |
-| Other players | (no session) | notice `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` (neutral) when it ends and that player is still here 2 s on | the same | not told |
+| Other players | (no session) | notice `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` (neutral) when it ends and that player is still here 2 s on | notice `Degraded-OtherChosen` (neutral: "NAME plays with this off, by their settings: …"), its status line too | not told |
 | A scenario | fails | fails unless `expect_degraded ID` / `allow_fallback ID` | the same | fails unless `allow_fallback ID` |
 
 - **The log**: `degraded: ID is off: REASON` (`is OFF, co-op cannot run
@@ -118,7 +118,11 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   waits 2 s (`TandemDegradedSay.TellBack`): what a game ran without is forgotten
   as its player leaves, crashes or loses its line (`net_thread.cpp`, and the
   host's word to the other guests), and that is not told: "NAME left" says
-  it. The states
+  it. **What another game runs without** waits up to 5 s for its player's
+  name (`TellTheirs`; it can come before the join's), and is dropped, from the
+  count too, once `TandemDegraded.Entries` no longer has it (it ended, or
+  that player left). Where an id's words say "you", another player's game has
+  its own (`Degraded-Theirs-…`). The states
   that hold are queued again when a session is entered. Its notices are
   always shown (`TandemText.Importance` 2, whatever `notices` says). The
   status panel (`TandemCoop.StatusLines`, the pause menu's Co-op page and

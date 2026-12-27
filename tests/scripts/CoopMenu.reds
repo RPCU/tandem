@@ -216,11 +216,6 @@ public abstract class VmStubsCoopMenu {
     return none;
   }
 
-  public static func TandemDegraded_Entries() -> array<TandemDegradedEntry> {
-    let none: array<TandemDegradedEntry>;
-    return none;
-  }
-
   public static func TandemNative_RecorderOn() -> Bool {
     return false;
   }

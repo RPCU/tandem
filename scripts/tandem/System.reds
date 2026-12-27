@@ -270,6 +270,8 @@ public class TandemSystem extends ScriptableSystem {
   public let m_away: array<ref<TandemJoin>>;
   // Other games said back to normal, not yet told (Degraded.reds).
   public let m_degradedBack: array<ref<TandemDegradedBack>>;
+  // What another game runs without, told once its player has a name.
+  public let m_degradedTheirs: array<ref<TandemDegradedTheirs>>;
   private let m_lastCommandCheck: Float;
   private let m_attachedAt: Float;
   // (tools/game.sh cmd record NAME) a record every puppet spawns from.

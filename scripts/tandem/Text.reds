@@ -451,6 +451,11 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Fallback", "Co-op hiccup: {1}");
     this.Text("Tandem-Degraded-Many", "Co-op runs with {1} more limits or hiccups: pause menu, Co-op lists them");
     this.Text("Tandem-Degraded-Other", "{1}'s game runs without: {2}");
+    this.Text("Tandem-Degraded-OtherChosen", "{1} plays with this off, by their settings: {2}");
+    this.Text("Tandem-Degraded-Theirs-host-world", "the host's world in place of theirs (they see their own story's areas and people)");
+    this.Text("Tandem-Degraded-Theirs-host-entries", "the host's story people and crowds in their world (they see their own story's)");
+    this.Text("Tandem-Degraded-Theirs-own-crowd-kept", "a partner's street in place of their own passers-by and traffic (they see some twice)");
+    this.Text("Tandem-Degraded-Theirs-boss-grab-handed", "a boss's grab of another player shown on their screen");
     this.Text("Tandem-Degraded-OtherBack", "{1}'s game is back to normal: {2}");
     this.Text("Tandem-Degraded-StatusOff", "Runs without: {1}");
     this.Text("Tandem-Degraded-StatusChosen", "Runs without (your setting): {1}");
@@ -1393,6 +1398,11 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Fallback", "Petit raté de la coop : {1}");
     this.Text("Tandem-Degraded-Many", "La coop a {1} autres limites ou ratés : menu pause, Coop en donne la liste");
     this.Text("Tandem-Degraded-Other", "Le jeu de {1} fonctionne sans : {2}");
+    this.Text("Tandem-Degraded-OtherChosen", "{1} joue avec ceci désactivé, selon ses réglages : {2}");
+    this.Text("Tandem-Degraded-Theirs-host-world", "le monde de l'hôte à la place du sien (son jeu montre les zones et les personnages de sa propre histoire)");
+    this.Text("Tandem-Degraded-Theirs-host-entries", "les personnages et les foules de l'histoire de l'hôte dans son monde (son jeu montre ceux de sa propre histoire)");
+    this.Text("Tandem-Degraded-Theirs-own-crowd-kept", "la rue d'un partenaire à la place de ses propres passants et de sa circulation (son jeu en montre certains en double)");
+    this.Text("Tandem-Degraded-Theirs-boss-grab-handed", "la saisie d'un autre joueur par un boss, montrée sur son écran");
     this.Text("Tandem-Degraded-OtherBack", "Le jeu de {1} est revenu à la normale : {2}");
     this.Text("Tandem-Degraded-StatusOff", "Fonctionne sans : {1}");
     this.Text("Tandem-Degraded-StatusChosen", "Fonctionne sans (votre réglage) : {1}");
