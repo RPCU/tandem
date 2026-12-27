@@ -198,7 +198,9 @@ class Game:
             self.write_record()
         elif words[:2] == ["test", "query"]:
             what = " ".join(words[2:])
-            say(f"[script] test query: {what} = {self.answer(what)}")
+            answer = f"[script] test query: {what} = {self.answer(what)}"
+            lag = self.world.mutation.lag if self.world.mutation else 0.0
+            later(lag, lambda: say(answer)) if lag else say(answer)
             if what == "settle":
                 later(1.0 + self.world.engine("teleport: settled at "), lambda: say("[script] teleport: settled at {:.2f} {:.2f} {:.2f} after 1.0 s".format(*self.at)))
         elif words[:3] == ["story", "world", "fact"] and len(words) == 4:

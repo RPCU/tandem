@@ -128,10 +128,10 @@ class Learning:
         if said and self.drop(said.group(1)):
             return True
         value = re.search(r"value '(.*)', expected (\S+) '(.*)'", failure, re.S)
-        if value and self.revalue(world, value.group(1), wanted(value.group(2), value.group(3), value.group(1))):
+        if value and self.revalue(world, value.group(1), wanted(value.group(2), value.group(3), value.group(1)), asked_in_vain(output)):
             return True
         change = re.search(r"'(.*)' -> '(.*)' is not (\S+)", failure)
-        if change and self.revalue(world, change.group(2), moved(change.group(1), change.group(3))):
+        if change and self.revalue(world, change.group(2), moved(change.group(1), change.group(3)), asked_in_vain(output)):
             return True
         # Something that had to move and answered the same place twice.
         still = re.search(r"\((-?[0-9][-0-9. ]*) -> \1\)", failure)
@@ -168,8 +168,11 @@ class Learning:
                     return True
         return False
 
-    def revalue(self, world, old, new):
-        """The latest answer or line that held the value holds the other."""
+    def revalue(self, world, old, new, asks=1):
+        """The latest answer or line that held the value holds the other. One
+        a wait asked for `asks` times in vain holds it from its second ask on:
+        put at the last, as many asks had to fit in the wait again, and on a
+        slower machine they did not (`drive` in CI, 2026-12-27)."""
         if new is None or new == old:
             return False
         for key, n, value in reversed(world.asked):
@@ -178,6 +181,9 @@ class Learning:
                 continue
             if given == old or re.search(rf"(?<![\w.]){re.escape(old)}(?![\w.])", given) and old:
                 told = self.story["answers"].setdefault(key, [])
+                if asks > 2:
+                    n -= asks - 2
+                    del told[n + 1 :]
                 while len(told) <= n:
                     told.append(told[-1] if told else given)
                 told[n] = new if given == old else re.sub(rf"(?<![\w.]){re.escape(old)}(?![\w.])", new, given, count=1)
@@ -192,6 +198,18 @@ class Learning:
                         entry[1] = text
                         return True
         return False
+
+
+def asked_in_vain(output):
+    """How many times on end the failure's query was asked, each answered the
+    same (await_value): the `query WHAT: VALUE` lines just before it."""
+    lines = output[: output.index("  FAIL: ")].splitlines()
+    asks = 0
+    for line in reversed(lines):
+        if line != lines[-1] or not line.startswith(("  query ", "  partner query ")):
+            break
+        asks += 1
+    return max(asks, 1)
 
 
 def source(world, path):
