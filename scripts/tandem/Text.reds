@@ -465,6 +465,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-look-shape", "the shape of your face sent to the others");
     this.Text("Tandem-Degraded-Id-look-variants", "the same clothes on both screens for passers-by and enemies");
     this.Text("Tandem-Degraded-Id-own-look", "a partner's own look (one of your V's sex may show your V's hair and face with theirs)");
+    this.Text("Tandem-Degraded-Id-arm-tint", "a partner's styled arms in the partner's own colours");
     this.Text("Tandem-Degraded-Id-third-person-mark", "third-person clothes on other players");
     this.Text("Tandem-Degraded-Id-quest-prefabs", "the host's quest interiors");
     this.Text("Tandem-Degraded-Id-workspots", "NPCs shown at their work spots");
@@ -1407,6 +1408,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-look-shape", "l'envoi de la forme de votre visage aux autres");
     this.Text("Tandem-Degraded-Id-look-variants", "les mêmes vêtements sur les deux écrans pour les passants et les ennemis");
     this.Text("Tandem-Degraded-Id-own-look", "l'apparence propre d'un partenaire (celle de votre V peut se mêler à la sienne s'il est du même sexe)");
+    this.Text("Tandem-Degraded-Id-arm-tint", "les bras stylés d'un partenaire dans ses propres couleurs");
     this.Text("Tandem-Degraded-Id-third-person-mark", "les vêtements à la troisième personne des autres joueurs");
     this.Text("Tandem-Degraded-Id-quest-prefabs", "les intérieurs de quête de l'hôte");
     this.Text("Tandem-Degraded-Id-workspots", "les PNJ affichés à leur poste d'activité");

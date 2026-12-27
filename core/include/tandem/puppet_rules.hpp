@@ -92,6 +92,14 @@ std::string_view ArmsGroup(std::string_view holstered);
 bool ArmsPart(std::string_view component);
 enum class Arms : std::uint8_t { Keep = 0, Hide = 1, Show = 2 };
 Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now);
+// A drawn arm of a style: its plates are held back, off, until they are in
+// their player's own colours, and none is ever left off. `settled`: none waits
+// for its picture and none was changed at this look; `seen`: every hand of it
+// is on the body; `since`: seconds since it was drawn. Go: those held are shown,
+// and looked at again (more may come); Done: shown for good.
+inline constexpr float kPlatesHeldS = 3.0f;
+enum class Plates : std::uint8_t { Hold = 0, Go = 1, Done = 2 };
+Plates PlatesStep(bool settled, bool seen, float since);
 // The item in its hand has no mesh of its own: the engine's arms controller
 // puts the drawn arms on the body from our own V's customization, in our
 // skin and style, and has none for a body of the other sex (research

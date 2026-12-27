@@ -12,6 +12,7 @@
 #include "degradations.hpp"
 #include "engine/access.hpp"
 #include "engine/animation.hpp"
+#include "engine/armtint.hpp"
 #include "engine/boundary.hpp"
 #include "engine/guards.hpp"
 #include "engine/hooks.hpp"
@@ -1133,12 +1134,27 @@ struct TandemNative : Red::IScriptable {
       const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
       partners.push_back({player, appearance ? appearance->armColours : 0});
     }
+    // Each partner's plates in their own: the scene's pair is our own V's then.
+    std::vector<std::uint64_t> worn;
+    for (const auto &partner : partners)
+      if (partner.colours != 0)
+        worn.push_back(partner.colours);
+    engine::KeepArmTints(worn);
+    if (engine::ArmTintOn())
+      partners.clear();
     return static_cast<std::int32_t>(s_armColours.Next(ours, gameSet, partners));
   }
   static std::int32_t ArmColour(bool second) {
     return static_cast<std::int32_t>((s_armColours.On() >> (second ? 0 : 24)) & 0xFFFFFF);
   }
   static std::uint32_t ArmColoursWhose() { return s_armColours.Whose(); }
+  // engine/armtint.hpp: in this player's own colours; the look to change to,
+  // None: nothing to change.
+  static Red::CName ArmTint(Red::Handle<Red::ent::IComponent> component, std::uint32_t player) {
+    std::uint32_t changes = 0;
+    const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+    return engine::ArmTint(component.GetPtr(), appearance ? appearance->armColours : 0);
+  }
   inline static puppets::SceneArmColours s_armColours;
 
   // What this puppet's morph target manager is still to be asked for its
@@ -3323,6 +3339,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ArmColoursStep);
   RTTI_METHOD(ArmColour);
   RTTI_METHOD(ArmColoursWhose);
+  RTTI_METHOD(ArmTint);
   RTTI_METHOD(TakeShape);
   RTTI_METHOD(HasOwnLook);
   RTTI_METHOD(WearFeet);

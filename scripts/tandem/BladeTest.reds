@@ -59,6 +59,9 @@ public abstract class TandemBladeTest {
       TandemNative.Log(s"test blade: \(TandemBladeTest.Report(game, player))");
       return true;
     }
+    if TandemStyleTest.Command(game, command) {
+      return true;
+    }
     if StrBeginsWith(command, "test arms ") {
       TandemBladeTest.Arms(game, player, StrAfterFirst(command, "test arms "));
       return true;
@@ -78,6 +81,7 @@ public abstract class TandemBladeTest {
   }
 
   public static func ArmsReset(player: ref<PlayerPuppet>) -> Void {
+    TandemStyleTest.Back(player);
     let equipment = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"EquipmentSystem") as EquipmentSystem;
     TandemBladeTest.ArmsBack(player, equipment, EquipmentSystem.GetData(player));
   }

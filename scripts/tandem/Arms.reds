@@ -307,7 +307,8 @@ public abstract class TandemArms {
     let drawn = TandemArms.Drawn(body);
     TandemArms.Other(puppet, body as ScriptedPuppet, drawn);
     TandemArms.See(system, puppet, body, drawn);
-    let step = TandemPuppetRules.ArmsStep(puppet.armsSeen >= 2, puppet.armsHidden, puppet.armsCheckAt, system.Now());
+    TandemArms.Painted(system, puppet, body, drawn);
+    let step = TandemPuppetRules.ArmsStep(puppet.armsSeen >= 2 && ArraySize(puppet.armsUnpainted) == 0, puppet.armsHidden, puppet.armsCheckAt, system.Now());
     if step == 0 {
       return;
     }
@@ -463,15 +464,33 @@ public abstract class TandemArms {
     return Vector4.Distance(from, to);
   }
 
+  // A drawn arm of a style is seen in its player's own colours from the start:
+  // each part as it comes is off, its own arms on, until the picture of its
+  // plates is on it (core's PlatesStep). Each tick until its hands are seen so.
+  private static func Painted(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
+    if puppet.armsPainted || !TDBID.IsValid(drawn) {
+      return;
+    }
+    let settled = TandemArmColours.Paint(puppet, body, true);
+    let step = TandemPuppetRules.PlatesStep(settled, puppet.armsSeen >= 2, system.Now() - puppet.armsHeldAt);
+    if step != 0 {
+      TandemArmColours.Show(puppet);
+    }
+    puppet.armsPainted = step == 2;
+  }
+
   // A look at the drawn item's hands, when due (Drive); another item in its
   // hand, or none, starts over.
   private static func See(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
     if drawn != puppet.armsDrawn {
       puppet.armsDrawn = drawn;
       puppet.armsDrawnAt = system.Now();
+      puppet.armsHeldAt = system.Now();
       puppet.armsSeen = 0;
       puppet.armsCheckAt = 0.0;
       puppet.armsMissing = false;
+      puppet.armsPainted = false;
+      TandemArmColours.Show(puppet);
       if puppet.armsBlades {
         puppet.armsBlades = false;
         TandemNative.PoseBlades(puppet.player, null);

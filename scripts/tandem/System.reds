@@ -67,6 +67,11 @@ public class TandemPuppet {
   public let armsReach: Float;
   // Its mantis blades' bones are held out (TandemArms.Blades).
   public let armsBlades: Bool;
+  // Its drawn arm's parts held back until they are in its own colours, and
+  // since when it is drawn (TandemArmColours.Paint).
+  public let armsUnpainted: array<wref<IComponent>>;
+  public let armsHeldAt: Float;
+  public let armsPainted: Bool;
   // Its gorilla arms' forearms are looked after under a sleeve.
   public let armsSleeves: Bool;
   // Asks refused in a row (the body not there yet): asked again sooner.
