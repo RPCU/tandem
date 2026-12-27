@@ -740,6 +740,14 @@ struct TandemPresence : Red::IScriptable {
         Clamped<std::uint8_t>(tier, 0, 255), Clamped<std::uint8_t>(storyFlags, 0, 255), paused,
         Clamped<std::uint8_t>(flags, 0, 255), remote, silent));
   }
+  // How a partner's eyes glow on its puppet (presence::EyesOf): -1 none, at
+  // once; 0 none; 1 a call, 2 its scanner, 3 its quickhack.
+  static std::int32_t Eyes(std::int32_t status, bool hidden, std::int32_t flags,
+                           std::int32_t abilities, bool uploads) {
+    return static_cast<std::int32_t>(presence::EyesOf(
+        static_cast<presence::Status>(Clamped<std::uint8_t>(status, 0, 8)), hidden,
+        Clamped<std::uint8_t>(flags, 0, 255), Clamped<std::uint8_t>(abilities, 0, 255), uploads));
+  }
   // Where `target` is from the camera (`halfFov` in radians).
   static TandemBearing Bearing(Red::Vector4 camera, Red::Vector4 forward, float halfFov,
                                Red::Vector4 target) {
@@ -904,6 +912,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(PlaysRecord);
   RTTI_METHOD(RecordNear);
   RTTI_METHOD(RecordStep);
+  RTTI_METHOD(Eyes);
   RTTI_METHOD(Health);
   RTTI_METHOD(Flags);
   RTTI_METHOD(SendCue);

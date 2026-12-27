@@ -324,6 +324,17 @@ bool PlaysRecord(std::int32_t fact, const proto::Vec3 &at) {
          });
 }
 
+Eyes EyesOf(Status status, bool hidden, std::uint8_t presenceFlags, std::uint8_t timeAbilities,
+            bool uploads) {
+  if (hidden || (status != Status::Up && status != Status::Menu))
+    return Eyes::Cut;
+  if (uploads)
+    return Eyes::Hack;
+  if (timeAbilities & proto::kTimeScanning)
+    return Eyes::Scan;
+  return presenceFlags & proto::kPresenceCall ? Eyes::Call : Eyes::None;
+}
+
 bool RecordNear(bool was, bool plays, float metres) {
   return plays && metres >= 0.f && metres <= (was ? kRecordGone : kRecordNear);
 }

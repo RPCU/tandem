@@ -1763,6 +1763,7 @@ TEST_CASE("no two presence flags share a bit") {
   CHECK(found >= 6);
   CHECK((taken & kPresenceNoticed) != 0);
   CHECK((taken & kPresenceGuarded) != 0);
+  CHECK((taken & kPresenceCall) != 0);
 }
 
 TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, and stay small") {
@@ -1770,7 +1771,8 @@ TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, a
                       .revision = 9,
                       .health = 128,
                       .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading |
-                               kPresenceNoticed | kPresenceGuarded | kPresenceRecord});
+                               kPresenceNoticed | kPresenceGuarded | kPresenceRecord |
+                               kPresenceCall});
   RoundTrips(Cue{.player = 3,
                  .seq = 77,
                  .kind = CueKind::Trace,

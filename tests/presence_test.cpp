@@ -1014,3 +1014,29 @@ TEST_CASE("a draw soon after a holster is heard, on a frame of no time too") {
   CHECK(events[1].kind == Kind::Draw);
   CHECK_FALSE(presence::FromMotion(events[1].kind));
 }
+
+TEST_CASE("presence: a partner's eyes glow on a call, scanning and hacking, one at a time") {
+  using presence::Eyes;
+  using presence::Status;
+  const auto eyes = [](std::uint8_t flags, std::uint8_t abilities, bool uploads,
+                       Status status = Status::Up, bool hidden = false) {
+    return presence::EyesOf(status, hidden, flags, abilities, uploads);
+  };
+  CHECK(eyes(0, 0, false) == Eyes::None);
+  CHECK(eyes(proto::kPresenceCall, 0, false) == Eyes::Call);
+  CHECK(eyes(0, proto::kTimeScanning, false) == Eyes::Scan);
+  CHECK(eyes(0, 0, true) == Eyes::Hack);
+  // Nothing else its game says lights them.
+  CHECK(eyes(static_cast<std::uint8_t>(~proto::kPresenceCall),
+             static_cast<std::uint8_t>(~proto::kTimeScanning), false) == Eyes::None);
+  // A hack is sent from the scanner, a call goes on behind both.
+  CHECK(eyes(proto::kPresenceCall, proto::kTimeScanning, true) == Eyes::Hack);
+  CHECK(eyes(proto::kPresenceCall, proto::kTimeScanning, false) == Eyes::Scan);
+  // The call goes on in a menu; down, out, away, in a scene, looking through a
+  // camera, silent, loading or not drawn: dark at once.
+  CHECK(eyes(proto::kPresenceCall, 0, false, Status::Menu) == Eyes::Call);
+  for (const auto status : {Status::Down, Status::Out, Status::Elsewhere, Status::Scene,
+                            Status::Remote, Status::Silent, Status::Loading})
+    CHECK(eyes(proto::kPresenceCall, proto::kTimeScanning, true, status) == Eyes::Cut);
+  CHECK(eyes(proto::kPresenceCall, 0, true, Status::Up, true) == Eyes::Cut);
+}

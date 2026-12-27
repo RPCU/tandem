@@ -205,6 +205,23 @@ const char *NameOf(Status status);
 Status StatusOf(proto::Life life, proto::Place place, std::uint8_t tier, std::uint8_t storyFlags,
                 bool paused, std::uint8_t presenceFlags, bool remote = false, bool silent = false);
 
+// A partner's eyes on its puppet, lit as the game lights its own people's
+// (presence.md "Eyes"; research presence.md §13.529): on a holocall gold (V's
+// own body in a story's), scanning blue (a doorman's who looks V over), while
+// a quickhack uploads red (a netrunner's). One at a time: a hack is sent from
+// the scanner, and a call goes on behind both.
+enum class Eyes : std::int8_t {
+  Cut = -1, // none, and what is on goes at once: its V does not look at anything
+  None = 0, // none, and what is on fades as the game's does
+  Call = 1,
+  Scan = 2,
+  Hack = 3,
+};
+// `hidden`: its body is not drawn; `uploads`: a quickhack of its V's is on its
+// way. Up or in a menu (a call goes on there) alone.
+Eyes EyesOf(Status status, bool hidden, std::uint8_t presenceFlags, std::uint8_t timeAbilities,
+            bool uploads);
+
 // An enemy is noticing our V, for the others' party list (kPresenceNoticed):
 // from the hostile part of its own stealth meter, 0..100. On from a quarter of
 // it (a glance across a street is no news), off once it has all but emptied, so

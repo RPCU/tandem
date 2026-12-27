@@ -368,6 +368,19 @@ public class TandemHacks extends ScriptableSystem {
     }
   }
 
+  // A quickhack of that player's is on its way to a living NPC.
+  public func Uploads(game: GameInstance, player: Uint32) -> Bool {
+    for upload in this.m_uploads {
+      if upload.player == player && this.m_now < upload.endsAt {
+        let npc = TandemHacks.NpcEntity(game, upload.npc);
+        if !IsDefined(npc) || !npc.IsDead() {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   private func Uploading(npc: Uint32) -> Bool {
     for upload in this.m_uploads {
       if upload.npc == npc {

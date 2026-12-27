@@ -173,6 +173,10 @@ public class TandemPresenceSync {
   private let m_voices: ref<TandemNpcVoices>;
   private let m_corpses: ref<TandemCorpses>;
   private let m_status: ref<TandemStatusVisuals>;
+  private let m_eyes: ref<TandemEyes>;
+  // Our V's call as last read (Eyes.reds), and when it is read next.
+  private let m_call: Int32;
+  private let m_callAt: Float;
   private let m_hitsTaken: ref<TandemHitsTaken>;
   private let m_records: ref<TandemRecordMusic>;
 
@@ -194,6 +198,7 @@ public class TandemPresenceSync {
     this.m_corpses.Start(game);
     this.m_status = new TandemStatusVisuals();
     this.m_status.Start(game);
+    this.m_eyes = new TandemEyes();
     this.m_hitsTaken = new TandemHitsTaken();
     this.m_hitsTaken.Start(game);
     this.m_records = new TandemRecordMusic();
@@ -235,6 +240,7 @@ public class TandemPresenceSync {
     this.m_voices = null;
     this.m_corpses = null;
     this.m_status = null;
+    this.m_eyes = null;
     this.m_hitsTaken = null;
     this.m_records = null;
   }
@@ -256,6 +262,9 @@ public class TandemPresenceSync {
     }
     if IsDefined(this.m_status) {
       this.m_status.End();
+    }
+    if IsDefined(this.m_eyes) {
+      this.m_eyes.End(this.m_game);
     }
     if IsDefined(this.m_hitsTaken) {
       this.m_hitsTaken.End();
@@ -354,6 +363,9 @@ public class TandemPresenceSync {
     if IsDefined(this.m_status) {
       this.m_status.ForgetPlayer(player);
     }
+    if IsDefined(this.m_eyes) {
+      this.m_eyes.Forget(player);
+    }
   }
 
   // ---- our V, for the others ----
@@ -414,6 +426,19 @@ public class TandemPresenceSync {
     return IsDefined(ui) ? ui.GetFloat(GetAllBlackboardDefs().UI_Stealth.highestHostileDetectionOnPlayer) : 0.0;
   }
 
+  // Read ten times a second.
+  private func CallNow() -> Int32 {
+    if this.m_last >= this.m_callAt || this.m_last < this.m_callAt - 0.1 {
+      this.m_callAt = this.m_last + 0.1;
+      let call = TandemEyes.OurCall(this.m_game);
+      if call != this.m_call {
+        this.m_call = call;
+        TandemNative.Log(s"presence: our V \(call != 0 ? "is on a call" : "is on no call any more")");
+      }
+    }
+    return this.m_call;
+  }
+
   private func NoticedNow() -> Bool {
     let meter = this.HostileMeter();
     let noticed = TandemPresence.Noticed(this.m_noticed, meter);
@@ -427,7 +452,8 @@ public class TandemPresenceSync {
   // proto::kPresence*: 1 in a menu (or reading a tutorial popup that stops
   // the game: TandemSystem.PopupPauses), 2 in photo mode, 4 in combat, 16 an
   // enemy is noticing our V, 32 in a restricted or hostile area (the zone our
-  // HUD shows), 64 its home's record player plays (RecordMusic.reds).
+  // HUD shows), 64 its home's record player plays (RecordMusic.reds), 128 on a
+  // holocall (Eyes.reds).
   private func SendOurs() -> Void {
     if !TandemNative.IsStarted() {
       return;
@@ -456,6 +482,7 @@ public class TandemPresenceSync {
     if IsDefined(this.m_records) {
       flags = flags | this.m_records.Flag();
     }
+    flags += this.CallNow();
     if TandemPresence.Send(this.m_health, flags) {
       this.Once(n"sent", s"presence: our V's health \(Cast<Int32>(this.m_health * 100.0)) % and flags \(flags) sent (then on change)");
     }
@@ -717,6 +744,9 @@ public class TandemPresenceSync {
     if IsDefined(this.m_status) && you != 0u {
       this.m_status.SendOurs(now);
       this.m_status.Tick(system);
+    }
+    if IsDefined(this.m_eyes) && you != 0u {
+      this.m_eyes.Tick(now, system);
     }
     if IsDefined(this.m_hud) {
       this.m_hud.Tick(now, system, you);

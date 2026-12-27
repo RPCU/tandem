@@ -619,3 +619,32 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   have 50 m: `quickhack_ping` (3.5 to 3.7 s), `quickhack_reboot_optics` (1.2
   s), `quickhack_memory_wipe` (1.3 s); `dev_surveillance_camera_detect` 30 m
   (0.8 s). [2.51-static]
+
+### 13.529 The glow in people's eyes: four effects everyone has, and who wears which (2026-12-27, the 2.51 archives and TweakDB read; not run)
+
+- **On every body**: the component `fx_npc_base` (`entEffectSpawnerComponent`) of
+  both of V's cutscene templates has `eye_glow_blue`, `eye_glow_gold`,
+  `eye_glow_red` and `eye_glow_purple`
+  (`base\fx\characters\common\eyes\eye_glow_*.effect`), placed at the slots
+  `EyeLeft` and `EyeRight` (the man's bones: `l_J_eye_pupil_JNT`,
+  `r_J_eye_pupil_JNT`). V's own `eye_glow` (`eye_glow_v.effect`) names a file no
+  archive read has. [2.51-offline]
+- **Each** is 1.5 s with a loop from 0.5 to 1.0 s: it stays until its loop is
+  ended, then plays its last half second. Meshes on the iris and the pupil
+  (emitters `eye_scan_circuits`, `eye_scan_digital_noise`, `eye_pupil_glow`), the
+  same in each colour. [2.51-offline]
+- **On a holocall, V**: `q307_03a_friends_holocall.scene` starts `eye_glow_gold`
+  on V's third-person body, the man's and the woman's (`tpp_male_v`,
+  `tpp_female_v`). [2.51-offline] Placide's in `q110_04_netrunners_den.scene`,
+  on the call's screen and in the room, are blue. [2.51-offline]
+- **Hacking**: a netrunner's quickhack actions (TweakDB: `animFeature`
+  `QuickHacking` or `CoverQuickHacking`, cooldowns `HackCyberware`,
+  `HackLocomotion`) have `eye_glow_red` among their loop's sub-actions, for as
+  long as they last. [2.51-offline] Some melee attacks start it too.
+- **Blue** is the most used: 170 of the 5,822 scenes read outside those on calls
+  and netrunners, 55 for gold, 10 red, 8 purple (the dolls of Clouds). A doorman's
+  for 2 s (`sts_cct_dtn_02_bouncer_main_door.scene`), receptionists', guards',
+  vendors'. That it means a look or a transfer: read from who wears it, no script
+  says so. [unverified]
+- Scenes end it with `Break` (it fades) or `Kill` (at once). [2.51-offline]
+- No workspot or animation about phones or netrunners names one. [2.51-offline]
