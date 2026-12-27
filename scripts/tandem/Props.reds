@@ -1181,13 +1181,13 @@ public class TandemPropSync extends ScriptableSystem {
       // A piece of a fracture not played here yet: the record's rest is put
       // once it has (Check).
       let here = this.PartHere(event.entity, event.part);
-      body = here == 0 ? this.BodyOf(event.entity, event.part) : null;
+      body = here == 0 ? this.LiveBodyOf(event.entity, event.part) : null;
       wasKinematic = IsDefined(body) && this.KinematicOf(event.entity, event.part, body);
     }
     this.StopFollowing(event.entity, event.part);
     this.Answered(event.entity, event.part);
     if !IsDefined(body) {
-      // Not in our world: put there when it is (Check).
+      // Not in our world, or gone here: put there when it is (Check).
       return;
     }
     this.m_placed += 1;
@@ -1570,7 +1570,8 @@ public class TandemPropSync extends ScriptableSystem {
   }
 
   // Where a prop's part is in our world: its body's place, its entity's,
-  // how it stands (test query prop HEX[/PART]; props at HEX[/PART]).
+  // how it stands (test query prop HEX[/PART]; props at HEX[/PART]);
+  // "gone": a body that reads the origin (Gone).
   public static func Where(game: GameInstance, id: EntityID, part: Int32) -> String {
     let sync = TandemPropSync.Get(game);
     let entity = GameInstance.FindEntityByID(game, id);
@@ -1582,6 +1583,9 @@ public class TandemPropSync extends ScriptableSystem {
       return "none";
     }
     let pose = body.GetTransform();
+    if TandemPropSync.Gone(id, part, pose) {
+      return "gone";
+    }
     let how = "still";
     if TandemObjects.PropTheirs(id, part) {
       how = "held";

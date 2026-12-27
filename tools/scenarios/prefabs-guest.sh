@@ -29,6 +29,11 @@ pkill -x tandem-peer
 expect 'session ended' 60
 expect 'prefabs: 0 of the host.s on, 1 off \(leave\)' 20
 expect 'save: our story is back as it was' 20
+# Our V stood on the test field, in no prefab: not taken back, and no black
+# screen left for the scenarios after it (2026-12-27).
+pause 2 # settle: the stranded check runs a second after the leave
+reject 'stranded: '
+shot prefabs-guest-left
 reject 'prefabs: .*differ from 2\.5'
 reject 'watchdog: game thread silent'
 # By hand, two games: the host at The Pickup's All Foods plant or The Heist's

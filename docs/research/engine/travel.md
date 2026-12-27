@@ -37,6 +37,13 @@ player, markerRef)` (192804), `UISystem.NotifyFastTravelStart()`
   `FastTravelLoadingScreenFinished` before any further teleport. Whether
   the event reaches the loading screen that way (the map broadcasts it
   from a controller) is the next run's check. [2.5-untested]
+- **A jump to where the world is loaded shows no loading screen, and the
+  fast travel's black stays**, that event queued too: tandem's hidden
+  teleport of 0 m (`prefabs-guest`, the way back of a guest thought
+  stranded) left every still of the game black until its restart, on
+  2026-12-26 23:49 and 2026-12-27 21:16; the same jump out of Dogtown
+  (`strand-dogtown`) came back drawn. From what distance on a screen comes
+  is not measured: up to 40 m tandem moves V plainly. [2.51-tested]
 - **`FastTravelPointData`** (50954): `pointRecord` (TweakDB id, the same in
   every game), `markerRef` (`NodeRef`, a 64-bit hash: the same in every
   game; read and rebuilt by the natives `NodeRefHash` / `NodeRefOf`),

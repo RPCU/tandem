@@ -40,6 +40,11 @@ sentry 0 60 -791.51 1939.86 38.46
 # Names with no leading zero (the game's logs write ids without them).
 nodeprop ea9ee5726dec7865/1 -927.79 1869.61 36.13
 nodeprop ea9ee5726dec7865/3 -927.80 1868.50 36.13
+# The other pile of the same mesh and kind, 24 m west of the reset, for a
+# world where the first is gone (props-guest 2026-12-27: its piece 1, after
+# a mock car of presence-seat-death went through it; 2.51 sectors).
+nodeprop fc73c365f3a82d9e/1 -938.60 1886.61 36.16
+nodeprop fc73c365f3a82d9e/3 -938.83 1887.71 36.16
 # nodebreak ID/PART X Y Z: a destructible world node's body (isDestructible,
 # exterior_-15_29_0_0) for props-node-break*: a break lasts (the game keeps
 # it), so each run takes the first one still whole.
