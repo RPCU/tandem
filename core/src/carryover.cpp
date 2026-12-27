@@ -14,7 +14,8 @@ namespace {
 //             (its rewards are paid records under its key)
 //   5  a host's name, 8 bytes of it: [tag | piece 8 | host 32], then the
 //             bytes (the first in the low byte; a short last piece ends in 0)
-constexpr std::uint64_t kEntry = 1, kPaid = 2, kVehicle = 3, kOwn = 4, kHostName = 5;
+//   6  helped: as 2, a reward paid as a helper's (Pay::Helper)
+constexpr std::uint64_t kEntry = 1, kPaid = 2, kVehicle = 3, kOwn = 4, kHostName = 5, kHelped = 6;
 constexpr int kTagShift = 56;
 } // namespace
 
@@ -38,7 +39,7 @@ Tier TierOf(QuestKind kind) {
 }
 
 void Ledger::NoteQuest(std::uint32_t quest, QuestKind kind, OwnState own, std::uint32_t host) {
-  if (quest == 0)
+  if (quest == 0 || (m_entries.size() >= kMaxEntries && !m_entries.contains(quest)))
     return;
   const auto [it, fresh] = m_entries.try_emplace(quest);
   if (fresh)
@@ -51,10 +52,13 @@ void Ledger::NoteCompleted(std::uint32_t quest) {
 }
 
 Pay Ledger::PayReward(std::uint32_t quest, std::uint64_t reward) {
-  if (m_paid.contains({quest, reward}))
-    return Pay::AlreadyPaid;
+  const bool full = m_paid.size() + m_helped.size() >= kMaxPaid;
   if (const auto *entry = Find(quest); entry && entry->own == OwnState::Done)
-    return Pay::DoneAlone;
+    return full                                      ? Pay::AlreadyPaid
+           : m_helped.insert({quest, reward}).second ? Pay::Helper
+                                                     : Pay::AlreadyPaid;
+  if (full || m_paid.contains({quest, reward}))
+    return Pay::AlreadyPaid;
   m_paid.insert({quest, reward});
   if (const auto it = m_entries.find(quest); it != m_entries.end() && it->second.rewards < 0xFF)
     ++it->second.rewards;
@@ -79,7 +83,7 @@ std::vector<std::pair<std::uint64_t, std::int32_t>> Ledger::TakeSessionItems() {
 }
 
 bool Ledger::NoteVehicle(std::uint64_t record, std::uint32_t quest, bool owned) {
-  if (record == 0)
+  if (record == 0 || (m_vehicles.size() >= kMaxVehicles && !m_vehicles.contains(record)))
     return false;
   return m_vehicles.try_emplace(record, Vehicle{record, quest, owned, false}).second;
 }
@@ -172,6 +176,10 @@ std::vector<std::uint64_t> Ledger::Pack() const {
     words.push_back(kPaid << kTagShift | quest);
     words.push_back(reward);
   }
+  for (const auto &[quest, reward] : m_helped) {
+    words.push_back(kHelped << kTagShift | quest);
+    words.push_back(reward);
+  }
   for (const auto &[record, v] : m_vehicles) {
     words.push_back(kVehicle << kTagShift | std::uint64_t{v.owned} << 41 |
                     std::uint64_t{v.kept} << 40 | v.quest);
@@ -219,6 +227,9 @@ void Ledger::Unpack(std::span<const std::uint64_t> words) {
     }
     case kPaid:
       m_paid.insert({quest, tail});
+      break;
+    case kHelped:
+      m_helped.insert({quest, tail});
       break;
     case kVehicle: {
       if (tail == 0)

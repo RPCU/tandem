@@ -263,6 +263,13 @@ public abstract class TandemPillion {
     return IsDefined(player) && VehicleComponent.GetVehicle(game, player, car) && IsDefined(car as BikeObject) && VehicleComponent.GetMountedSlotName(game, player, slot) && Equals(slot, TandemPillion.Slot());
   }
 
+  // (TandemPillionSaves) Off the bike too, until the tick that gives our V its
+  // weapons back (LetGo): the game keeps that restriction in a save.
+  public static func LocksSaves(game: GameInstance) -> Bool {
+    let system = TandemSystem.Of(game);
+    return TandemPillion.Behind(game, GetPlayer(game)) || (IsDefined(system) && system.m_pillionUnarmed);
+  }
+
   // Our V on the back holds the rider: seated there by its state machine, or
   // still getting on, as a puppet does (pillion::Holds); not as it gets off.
   private static func OwnHolds(system: ref<TandemSystem>, player: ref<PlayerPuppet>, car: ref<VehicleObject>) -> Bool {
@@ -512,12 +519,12 @@ public final func TandemSeats() -> ref<IComponent> {
 }
 
 // No save while our V sits behind a rider: its mount names our seat, which
-// no save may hold (the owner behind a partner on its own bike). Vanilla asks
+// no save may hold (the owner behind a partner on its own bike), and our V has
+// no weapons there. Vanilla asks
 // every scriptable system (SaveLocksManager).
 public class TandemPillionSaves extends ScriptableSystem {
   public func IsSavingLocked() -> Bool {
-    let game = this.GetGameInstance();
-    return TandemPillion.Behind(game, GetPlayer(game));
+    return TandemPillion.LocksSaves(this.GetGameInstance());
   }
 }
 

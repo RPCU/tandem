@@ -814,7 +814,8 @@ any attitude (`NpcAttitude`): no message of its own.
   2 s, so one who comes near later joins a fight that still goes on.
 - **Hostile, not seen**: no threat is given. The NPC has to find that V
   itself, so a partner sneaking nearby stays hidden.
-- **Each V gets away alone**, and the fight's end lets go of all we drew in;
+- **Each V gets away alone**, and the fight's end lets go of all we drew in
+  (the partner who did it gone since, too; a lost session lets go at once);
   the one who did it stays as the game leaves it. One drawn in who hits the
   gang has a deed of its own from then on.
 - **Quests are left out.** What a quest set, and all that a quest's NPC does

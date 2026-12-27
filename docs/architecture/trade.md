@@ -49,7 +49,10 @@ and §13.38.8.
 5. **Ending without a trade**: closing the screen, walking 5 m apart (a
    table opened within 5 m of the other puppet; one opened apart, asked
    from the phone, ignores distance), a fight, going down, leaving the
-   session, a fast travel. Nothing has moved, so nothing is given back.
+   session, a fast travel. Nothing has moved, so nothing is given back. Its
+   screen, still up or drawn only after the end (a fight as they accept), is no
+   storage on the partner's body: nothing moves there and it is closed
+   (`WasTable`, `Late`).
 
 ## What can be traded
 

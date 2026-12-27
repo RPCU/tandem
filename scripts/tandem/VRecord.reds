@@ -79,6 +79,10 @@ public class TandemVRecord {
   private let m_loadBaseline: Bool;
   // Steps of the last giving that could not be made (told then: SayLeft).
   private let m_left: Int32;
+  // Our V before the giving, for the evening's sum (Evening.reds), and the
+  // unique items it was to give.
+  private let m_before: ref<TandemEvening>;
+  private let m_newItems: Int32;
   // What our V used for good, counted since this load or its record's
   // beginning (UsedForGood.reds).
   private let m_used: ref<TandemUsedForGood>;
@@ -136,6 +140,17 @@ public class TandemVRecord {
   // World time, the story tick's clock (Story.reds Now).
   private func Now() -> Float {
     return EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
+  }
+
+  // Said once our V is beside the host (GuestNotes.reds).
+  private func WorldNote(key: String) -> Void {
+    let notes: ref<TandemGuestNotes> = null;
+    if IsDefined(this.m_story) {
+      notes = this.m_story.GuestNotes();
+    }
+    if IsDefined(notes) {
+      notes.World(key);
+    }
   }
 
   public func JoinSaved(success: Bool) -> Void {
@@ -233,10 +248,10 @@ public class TandemVRecord {
         this.m_lastWrite = now;
         if continues {
           TandemNative.Log("home: in the host's world; our V's record goes on from the last session's (in no save yet, saved at home)");
-          TandemCoop.Notice(this.m_game, "HostWorld-Carried");
+          this.WorldNote("HostWorld-Carried");
         } else {
           TandemNative.Log("home: in the host's world; our V's record begins (written beside tandem.ini)");
-          TandemCoop.Notice(this.m_game, "HostWorld-In");
+          this.WorldNote("HostWorld-In");
         }
         // An earlier session's record waits for its own save: kept, never
         // this session's file (vrecord::FileFor).
@@ -260,8 +275,9 @@ public class TandemVRecord {
         if this.m_gave {
           TandemNative.Log("home: our V's co-op gains are given and saved");
           if this.m_left == 0 {
-            TandemCoop.Notice(this.m_game, "HostWorld-Home");
+            TandemVRecord.SayHome(this.m_game);
           }
+          this.SayEvening();
         }
         break;
       case 7:
@@ -624,6 +640,9 @@ public class TandemVRecord {
     }
     this.Snapshot(3);
     let left = TandemWorldOverlay.FixTake(this.m_fixRound == 1) - this.KeptLeft();
+    if this.m_fixRound == 1 {
+      this.m_newItems = TandemEvening.NewItems();
+    }
     if left == 0 || this.m_fixRound > 7 {
       this.FixDone(now, left);
       return;
@@ -946,6 +965,34 @@ public class TandemVRecord {
       TandemNative.Log(s"home: left: slot \(TandemWorldOverlay.FixSlotName(i)): \(TandemNames.Of(TandemWorldOverlay.FixSlotRecord(i)))");
       i += 1;
     }
+  }
+
+  // Home, all given and saved: and the way back. The session's end was said
+  // a tenth of a second before our own save's loading screen (0.08 to 0.29 s
+  // in five logs, then 21 to 29 s of it): here is where a player whose
+  // connection dropped can read it. Twelve seconds: two sentences.
+  public static func SayHome(game: GameInstance) -> Void {
+    let host = TandemVRecord.LastHost();
+    // (sessionrules::EndOf: 0 we left, 1 the connection was lost, 2 the host
+    // ended it.)
+    let keys = ["HostWorld-HomeFrom", "HostWorld-HomeLost", "HostWorld-HomeEnded"];
+    TandemText.NoticeAs(game, SimpleMessageType.Neutral, 12.0, StrLen(host) > 0 ? keys[TandemSessionRules.LastEnd()] : "HostWorld-Home", host);
+  }
+
+  // The host our V was last welcomed by ("": none, or no name).
+  private static func LastHost() -> String {
+    let recent = TandemNative.RecentHosts();
+    return ArraySize(recent) > 0 ? recent[0].name : "";
+  }
+
+  private func SayEvening() -> Void {
+    if !IsDefined(this.m_before) {
+      return;
+    }
+    let now = TandemEvening.Read(GetPlayer(this.m_game));
+    now.items = this.m_newItems;
+    now.Say(this.m_game, this.m_before, TandemVRecord.LastHost());
+    this.m_before = null;
   }
 
   // The player is told here what is left out: the registry's own notice is
@@ -1469,6 +1516,8 @@ public class TandemVRecord {
       return;
     }
     this.m_gave = true;
+    this.m_before = TandemEvening.Read(player);
+    this.m_newItems = 0;
     this.GiveLock();
     // The ledger: what we did in co-op, as the session left it. Each half
     // of a word is read as a Uint64: StringToInt is an Int32, and a half of
@@ -1581,6 +1630,7 @@ protected cb func OnUseSecurityLocker(evt: ref<UseSecurityLocker>) -> Bool {
         ArrayPush(records, ItemID.GetTDBID(id));
         ArrayPush(seeds, ItemID.GetRngSeed(id));
         ArrayPush(counts, item.GetQuantity());
+        TandemLoot.Back(item);
       }
     }
     this.tandemBackRecord = records;

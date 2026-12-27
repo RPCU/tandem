@@ -113,6 +113,8 @@ public native class TandemNpcRules extends IScriptable {
   public static native func JoinsCrowd(placed: Bool, story: Bool, fighting: Bool, seated: Bool, down: Bool) -> Bool
   public static native func KeepsSeat(seated: Bool, street: Bool, mine: Bool) -> Bool
   public static native func RestoreEffect(valid: Bool, worn: Bool) -> Bool
+  // Whom it is put on from: 0 not put, 1 nobody, 2 its giver's puppet.
+  public static native func RestoreFromWhom(damageOverTime: Bool, giverHere: Bool) -> Int32
   public static native func RestoreTime(valid: Bool, remaining: Float) -> Bool
   public static native func HostileTo(mask: Int32, player: Uint32) -> Bool
   // Attitudes (npcs.md, "Attitudes"): our NPC's to each V (index i: player
@@ -199,4 +201,9 @@ public native class TandemNpcRules extends IScriptable {
   public static native func KeepsController(movable: Bool, mounted: Bool, inWorkspot: Bool) -> Bool
   public static native func SeatCheck() -> Float
   public static native func SeatLost(alive: Bool, inSeat: Bool, tries: Int32, since: Float, now: Float) -> TandemNpcSince
+  // A seated rider by its bones: ReadHips 0 not read, 1 sits, 2 upright;
+  // DrawsRider 0 waits, 1 drawn, 2 kept out of sight.
+  public static native func ReadHips(found: Bool, overRoot: Float) -> Int32
+  public static native func DrawsRider(hips: Int32, judged: Bool, must: Bool, sat: Float) -> Int32
+  public static native func HidesRider(before: Int32, now: Int32, judged: Bool, must: Bool) -> Bool
 }

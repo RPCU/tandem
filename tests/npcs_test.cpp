@@ -632,6 +632,12 @@ TEST_CASE(
   CHECK(npcs::RestoreEffect(true, false));
   CHECK_FALSE(npcs::RestoreEffect(true, true));
   CHECK_FALSE(npcs::RestoreEffect(false, false)); // a mod's, our game lacks it
+  // A burn's ticks are its putter's game's: from the giver's puppet they hurt
+  // nothing here; a stun is ours to run.
+  CHECK(npcs::RestoreFromWhom(true, true) == npcs::RestoreFrom::Giver);
+  CHECK(npcs::RestoreFromWhom(true, false) == npcs::RestoreFrom::NotPut);
+  CHECK(npcs::RestoreFromWhom(false, true) == npcs::RestoreFrom::Nobody);
+  CHECK(npcs::RestoreFromWhom(false, false) == npcs::RestoreFrom::Nobody);
   CHECK(npcs::RestoreTime(true, 0.5f));
   CHECK_FALSE(npcs::RestoreTime(true, 0.0f));
   CHECK_FALSE(npcs::RestoreTime(false, 3.0f));
@@ -825,6 +831,35 @@ TEST_CASE("npcs: the seats keep up with a street our V rides through") {
     worst = std::max(worst, now - ready);
   }
   CHECK(worst < npcs::kFreshCar);
+}
+
+TEST_CASE("npcs: a rider is drawn once its bones say that it sits") {
+  using npcs::Draws;
+  using npcs::Hips;
+  // As measured in game, 2026-12-26.
+  for (const float hips : {0.65f, 0.67f, 0.68f, 0.42f, 0.04f, 0.08f, 0.16f})
+    CHECK(npcs::ReadHips(true, hips) == Hips::Sits);
+  for (const float hips : {0.86f, 0.95f, 1.01f})
+    CHECK(npcs::ReadHips(true, hips) == Hips::Upright);
+  for (const float hips : {-0.94f, 3.9f, -16384.f})
+    CHECK(npcs::ReadHips(true, hips) == Hips::Unread);
+  CHECK(npcs::ReadHips(false, 0.67f) == Hips::Unread);
+  CHECK(npcs::DrawsRider(Hips::Sits, true, false, 0.2f) == Draws::Wait);
+  CHECK(npcs::DrawsRider(Hips::Sits, true, false, npcs::kSitSettle) == Draws::Draw);
+  // Never first and hidden after; not read is not sitting.
+  CHECK(npcs::DrawsRider(Hips::Upright, true, false, 0.3f) == Draws::Wait);
+  CHECK(npcs::DrawsRider(Hips::Upright, true, false, npcs::kUprightWait) == Draws::Never);
+  CHECK(npcs::DrawsRider(Hips::Unread, true, false, 1.f) == Draws::Wait);
+  CHECK(npcs::DrawsRider(Hips::Unread, true, false, npcs::kUprightWait) == Draws::Never);
+  CHECK(npcs::DrawsRider(Hips::Sits, true, false, 60.f) == Draws::Draw); // it sat after all
+  // A bike's, a player's passenger, a quest's; one that fights or acts.
+  CHECK(npcs::DrawsRider(Hips::Unread, false, false, npcs::kSitSettle) == Draws::Draw);
+  CHECK(npcs::DrawsRider(Hips::Upright, true, true, npcs::kSitSettle) == Draws::Draw);
+  CHECK(npcs::HidesRider(Hips::Upright, Hips::Upright, true, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Sits, Hips::Upright, true, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Upright, Hips::Unread, true, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Upright, Hips::Upright, false, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Upright, Hips::Upright, true, true));
 }
 
 TEST_CASE("npcs: the checks see the world streamed again after a gap, a rebuild, a jump, a skip") {

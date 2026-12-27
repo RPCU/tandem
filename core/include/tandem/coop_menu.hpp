@@ -61,6 +61,7 @@ enum class Action : std::int32_t {
   ScreenPage = 29,   // the settings page's Name and screen
   MorePage = 30,     // More options
   JoinCopied = 31,   // the Join list's first: a code found in the clipboard (the script's row)
+  LobbyMore = 32,    // Public sessions' next six (the script's row)
 };
 
 struct MenuState {

@@ -296,6 +296,49 @@ public class TandemVmTestTrade {
     TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "a storage move refused"), "the refusal logged");
     TandemVmSetInt("storageLocked", 0);
   }
+
+  // The trade ended and its screen is still up, or comes up only then (a fight
+  // as they accept: closed before the game drew it): it is no storage on the
+  // partner's body. Nothing moves there, its body's own things are not listed,
+  // and the screen is closed.
+  public static func TestScreenAfterTheTrade() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let body = VmScene.Car(603ul, t"Vehicle.Test", new Vector4(2.0, 0.0, 0.0, 1.0));
+    let table = new TandemTradeTable();
+    table.VmTestOver(system, body.GetEntityID());
+    system.m_trade = table;
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    let gun = ItemID.FromTDBID(t"Items.VmGun");
+    items.GiveItem(player, gun, 1);
+    let screen = new VendorDataManager();
+    screen.m_VendorObject = body;
+    screen.TransferItem(player, body, items.GetItemData(player, gun), 1);
+    TandemVmAssert(items.HasItem(player, gun), "the gun still on our V");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "the trade is over: nothing moves"), "the refusal logged");
+    TandemVmEqualInt(ArraySize(screen.GetStorageItems()), 0, "nothing of the partner's body listed");
+    let late = new VmLateScreen();
+    table.Late(late);
+    table.CloseLate();
+    TandemVmEqualInt(late.vmClosed, 1, "the late screen closed");
+    table.CloseLate();
+    TandemVmEqualInt(late.vmClosed, 1, "once");
+  }
+}
+
+@addMethod(TandemTradeTable)
+public func VmTestOver(system: ref<TandemSystem>, on: EntityID) -> Void {
+  this.m_system = system;
+  this.m_tableOn = on;
+}
+
+public class VmLateScreen extends FullscreenVendorGameController {
+  public let vmClosed: Int32;
+
+  public func TandemTradeClose() -> Void {
+    this.vmClosed += 1;
+  }
 }
 
 // One line of a trade's side, or one item V holds.

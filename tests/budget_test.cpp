@@ -117,7 +117,9 @@ Result Run(Play play, bool compact, int guests = 1, double seconds = 4.0) {
         {.body = proto::Body::Female,
          .look = std::vector<proto::AppearanceKey>(24, {1, 2}),
          .items = std::vector<std::uint64_t>(12, 3),
-         .shape = {{1, 11}, {2, 12}, {3, 13}, {4, 14}, {5, 15}, {6, 16}, {7, 17}, {8, 18}}});
+         .shape = {{1, 11}, {2, 12}, {3, 13}, {4, 14}, {5, 15}, {6, 16}, {7, 17}, {8, 18}},
+         .drawnArms = 1,
+         .drawn = std::vector<proto::AppearanceKey>(6, {1, 2})});
   if (play == Play::Optics) {
     // The guest looks through the host's eyes (remote-views.md): the host's
     // game offers its camera every frame, the endpoint paces it.

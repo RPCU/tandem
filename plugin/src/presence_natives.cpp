@@ -186,6 +186,9 @@ struct TandemPresence : Red::IScriptable {
                                             Clamped<std::uint8_t>(flags, 0, 255), net::NowUs());
   }
 
+  // An enemy is noticing our V (presence::Noticed), by its stealth meter.
+  static bool Noticed(bool was, float meter) { return presence::Noticed(was, meter); }
+
   // Another player's health as last heard, 0..1 (-1: never heard).
   static float Health(std::uint32_t player) {
     const auto presence = PresenceState::Get().Remote(player);
@@ -867,6 +870,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemScreenPoint, "TandemScreenPoint", {
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(Send);
+  RTTI_METHOD(Noticed);
   RTTI_METHOD(Health);
   RTTI_METHOD(Flags);
   RTTI_METHOD(SendCue);

@@ -114,6 +114,7 @@ public class TandemPause {
       pause.WatchTestReset();
       pause.TakeCommandWhilePaused();
       pause.EndForCredits();
+      pause.AskedWhileHeld();
     }
   }
 
@@ -123,6 +124,19 @@ public class TandemPause {
     let system = GameInstance.GetScriptableSystemsContainer(GetGameInstance()).Get(n"TandemSystem") as TandemSystem;
     if IsDefined(system) {
       system.EndForCredits();
+    }
+  }
+
+  // Our pause menu's Exit, and a guest's Save, close it for our tick to make
+  // them (Coop.reds TandemHoldExit, HandlePressToSaveGame); a partner still in theirs holds our world, and our tick
+  // with it: made here, or a player could not quit until they came back.
+  private func AskedWhileHeld() -> Void {
+    if !this.m_holding || this.m_menuOpen {
+      return;
+    }
+    let system = TandemSystem.Of(GetGameInstance());
+    if IsDefined(system) {
+      system.TakeAsked();
     }
   }
 
@@ -381,16 +395,17 @@ public class TandemPause {
     }
   }
 
-  // Who paused or resumed since the last look, in the log; a notice on
-  // screen for who paused.
+  // Who paused or resumed since the last look, in the log; on screen the
+  // paused note, for as long as it lasts. A notice only where the note has no
+  // HUD to stand on: the notification queue waits for the world, so its
+  // "NAME paused the game" would come up once NAME is back.
   private func Report(now: array<Uint32>) -> Void {
+    let news = "";
     for player in now {
       if !ArrayContains(this.m_paused, player) {
         let name = this.NameOf(player);
         TandemNative.Log(s"pause: \(name) paused the game");
-        // In the log and the notification queue (seen once the world runs);
-        // on screen meanwhile through the paused note below.
-        TandemText.Notice(this.m_game, "Pause-By", name);
+        news = name;
       }
     }
     for player in this.m_paused {
@@ -399,13 +414,14 @@ public class TandemPause {
       }
     }
     this.m_paused = now;
-    this.ShowNote();
+    if !this.ShowNote() && StrLen(news) > 0 {
+      TandemText.Notice(this.m_game, "Pause-By", news);
+    }
   }
 
-  // Who holds our world paused, on screen while it stands still: the
-  // notice above waits for the world (the notification queue, our tick),
-  // this note is drawn by the frame call (PartyHud.reds PausedBy).
-  private func ShowNote() -> Void {
+  // Who holds our world paused, on screen while it stands still, drawn by the
+  // frame call (PartyHud.reds PausedBy). True: it is on screen.
+  private func ShowNote() -> Bool {
     let names = "";
     for player in this.m_paused {
       names += StrLen(names) > 0 ? s", \(this.NameOf(player))" : this.NameOf(player);
@@ -413,9 +429,7 @@ public class TandemPause {
     let text = StrLen(names) > 0 ? TandemText.F("Pause-By", names) : "";
     let presence = TandemPresenceSync.Of(this.m_game);
     let hud = IsDefined(presence) ? presence.Hud() : null;
-    if IsDefined(hud) {
-      hud.PausedBy(text);
-    }
+    return IsDefined(hud) && hud.PausedBy(text);
   }
 
   private func NameOf(player: Uint32) -> String {

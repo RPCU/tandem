@@ -48,8 +48,28 @@ public abstract class TandemDressing {
     }
   }
 
+  // A second after it is shown, once: its player's head alone on it, or our
+  // V's under it.
+  public static func CheckHead(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
+    if puppet.headAt <= 0.0 || system.WorldNow() < puppet.headAt {
+      return;
+    }
+    puppet.headAt = 0.0;
+    let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+    if !IsDefined(body) {
+      return;
+    }
+    let twice = TandemPuppetParts.TwoHeads(body);
+    if NotEquals(twice, "") {
+      TandemDegraded.Fallback("look twice", s"player \(puppet.player): its body wears two looks, these parts twice:\(twice)");
+    } else {
+      TandemNative.Log(s"player \(puppet.player): one look on its body");
+    }
+  }
+
   private static func End(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
     puppet.undressed = false;
+    puppet.headAt = system.WorldNow() + 1.0;
     TandemVisibility.Show(system.GetGameInstance(), puppet.player, n"undressed", 0.0);
   }
 

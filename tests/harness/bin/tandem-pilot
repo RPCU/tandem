@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+case ${1:-} in
+run) exec fgc pilot "$PWD" "$@" ;;
+esac
+exit 0
