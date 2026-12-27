@@ -28,7 +28,9 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -60,10 +62,36 @@ struct Entry {
   proto::Message message;
 };
 
+// What of a recording this build reads, by message kind. A message that
+// changed since it was made decodes no more, and the replay goes on without
+// it: a mock host with no NPC, for one (npcs.rec, protocol 57's NpcSpawn).
+class Unread {
+public:
+  // One encoded message of it, and whether it decoded.
+  void Note(std::span<const std::byte> bytes, bool read);
+  std::size_t Lost() const;
+  // What makes it another build's: each kind of `needed` (Message indices) it
+  // lost any of, and any other it lost whole: "40 of 40 NpcSpawn, 3 of 3
+  // World". Empty: it can be played.
+  std::string Stale(std::span<const std::size_t> needed) const;
+
+private:
+  struct Kind {
+    std::size_t lost{}, all{};
+  };
+  std::map<std::size_t, Kind> m_kinds;
+};
+
+// The kinds a replay is nothing without: an NPC recording's (tandem-peer
+// host --replay), a play's, a session's.
+std::span<const std::size_t> NeededByNpcs();
+std::span<const std::size_t> NeededBy(Kind kind);
+
 struct Recording {
   Header header;
   std::vector<Entry> entries;
   std::size_t skipped{}; // messages that did not decode (another protocol version)
+  Unread unread;         // which
   bool truncated{};      // ended inside an entry (a crash while writing)
   std::uint64_t DurationUs() const { return entries.empty() ? 0 : entries.back().atUs; }
   // Where the V was first, and the time it was there.

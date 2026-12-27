@@ -597,6 +597,11 @@ jobs:
         run: tests/tools_run_judge.sh
 
       # task scenarios:check
+      - name: Recordings of another build
+        if: ${{ !cancelled() }}
+        run: tests/tools_recordings.sh
+
+      # task scenarios:check
       - name: record-clear's judge
         if: ${{ !cancelled() }}
         run: tests/tools_record_clear.sh
