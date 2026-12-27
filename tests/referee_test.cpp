@@ -38,8 +38,9 @@ bool Broke(Referee &referee, std::string_view rule, bool hint = false) {
 
 // A guest's referee, welcomed as player 2 by host 1, with a roster.
 // `silence`: a host that stops sending digests is told too.
-Referee Guest(bool silence = false, std::uint64_t now = kSecond) {
+Referee Guest(bool silence = false, std::uint64_t now = kSecond, std::uint64_t onePostUs = 0) {
   Referee::Options options;
+  options.limits.onePostUs = onePostUs;
   if (!silence)
     options.limits.digestSilenceUs = 1'000'000 * kSecond;
   Referee referee(false, options);
@@ -3602,6 +3603,49 @@ TEST_CASE(
   CHECK(Rules(guest).empty());
   guest.Tick(26 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
+  // The host's handed to player 3, which runs its own of it: one of the two
+  // gives way there in the same time; if none does, it is told.
+  constexpr proto::NpcId kHosts3 = 7, kThirds3 = (2u << 24) | 7u;
+  guest.Received(1, proto::NpcSpawn{.npc = kThirds3, .record = 1}, 40 * kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = kThirds3, .entity = 0xE4}, 40 * kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = kHosts3, .record = 1}, 40 * kSecond);
+  guest.Received(1, proto::NpcOwner{.npc = kHosts3, .owner = 3}, 40 * kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = kHosts3, .entity = 0xE4}, 40 * kSecond);
+  guest.Tick(41 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Tick(45 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
+}
+
+TEST_CASE("referee: two members of one community entry at one post are one person twice") {
+  // A guest linked with the host; three alike at a corner, each named under
+  // an id of its own (regions::PlacedMember).
+  auto guest = Guest(false, kSecond, 3 * kSecond);
+  guest.Received(1, proto::Regions{.revision = 1, .pairs = {1, 1, 2, 2, 3, 3, 1, 2, 1, 3, 2, 3}},
+                 kSecond);
+  const auto placed = [&](proto::NpcId npc, std::uint64_t entity, float x, std::uint64_t atUs) {
+    guest.Received(1, proto::NpcSpawn{.npc = npc, .record = 1, .position = {x, 0.f, 0.f}}, atUs);
+    guest.Received(1, proto::NpcPlaced{.npc = npc, .entity = entity}, atUs);
+  };
+  constexpr std::uint64_t kEntry = 0xE0000;
+  placed(5, kEntry, 0.f, kSecond);
+  placed(6, kEntry + 1, 1.9f, kSecond);
+  guest.Tick(9 * kSecond);
+  CHECK(Rules(guest).empty()); // side by side: two people
+  // The host's own copy streamed in again beside the one it took over, and
+  // was announced: one owner, one person, two numbers.
+  placed(7, kEntry + 2, 0.3f, 10 * kSecond);
+  guest.Tick(12 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Tick(16 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.one-person"});
+  // Another game's, gone in time (a twin that gave way): nothing.
+  constexpr proto::NpcId kThirds = (2u << 24) | 5u;
+  placed(kThirds, kEntry + 3, 2.1f, 17 * kSecond);
+  guest.Tick(18 * kSecond);
+  guest.Received(1, proto::NpcGone{.npc = kThirds, .reason = proto::kGoneAway}, 19 * kSecond);
+  guest.Tick(25 * kSecond);
+  CHECK(Rules(guest).empty());
 }
 
 TEST_CASE("referee: levels, rules, visuals and links carry values their versions know") {
