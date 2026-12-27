@@ -365,8 +365,26 @@ public class TandemTravel {
 
   // ---- every tick (TandemSystem, once the world plays) ----
 
-  public func Tick(now: Float, you: Uint32) -> Void {
+  // A pause menu, ours or a partner's, holds every world and tick, not the
+  // clock: an offer up or kept, a wait for its answer and a join that waits
+  // for our V stand still too (0.5 s: a hitch at most).
+  private func Follow(now: Float) -> Void {
+    // steps: only half a second and more counts
+    let still = this.m_now > 0.0 ? now - this.m_now : 0.0;
     this.m_now = now;
+    if still <= 0.5 {
+      return;
+    }
+    this.m_askedAt += still;
+    for offer in [this.m_offer, this.m_offerHeld, this.m_waitingJoin] {
+      if IsDefined(offer) {
+        offer.shownAt += still;
+      }
+    }
+  }
+
+  public func Tick(now: Float, you: Uint32) -> Void {
+    this.Follow(now);
     this.m_world = TandemClock.World(this.m_game);
     this.m_you = you;
     // A fast travel of ours under way: its loading screen is next, and the
