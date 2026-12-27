@@ -220,14 +220,14 @@ public abstract class TandemWorldCommands {
   // (test, npcs-burn-alone) "npc hostile burn": a hit of the first standing
   // test NPC's incendiary grenade on our V, 30 physical, put in the game's
   // damage pipeline: alone, everything after it is the game's own.
-  private static func HostileBurn(system: ref<TandemSystem>) -> Void {
+  private static func HostileBurn(system: ref<TandemSystem>, attack: TweakDBID) -> Void {
     let game = system.GetGameInstance();
     let player = GetPlayer(game);
     for id in system.m_testNpcs {
       let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
       if IsDefined(npc) && !npc.IsDead() {
         let context: AttackInitContext;
-        context.record = TweakDBInterface.GetAttackRecord(t"Attacks.IncendiaryGrenade");
+        context.record = TweakDBInterface.GetAttackRecord(attack);
         context.instigator = npc;
         context.source = npc;
         let hit = new gameHitEvent();
@@ -464,9 +464,10 @@ public abstract class TandemWorldCommands {
       TandemNative.Log(s"npc hostile immortal: \(ArraySize(system.m_testNpcs)) test NPC(s)");
     } else if StrBeginsWith(command, "npc hostile blast") {
       TandemWorldCommands.HostileBlast(system, Equals(command, "npc hostile blast puppet"));
-    } else if Equals(command, "npc hostile burn") {
-      // (test, npcs-burn-alone) the first one's incendiary grenade hits our V.
-      TandemWorldCommands.HostileBurn(system);
+    } else if StrBeginsWith(command, "npc hostile burn") {
+      // (test, npcs-burn-alone) "npc hostile burn [NUMBER]": the first one's
+      // incendiary grenade hits our V, or the attack whose TweakDB id is NUMBER.
+      TandemWorldCommands.HostileBurn(system, StrLen(command) > 17 ? TDBID.FromNumber(StringToUint64(StrAfterFirst(command, "burn "), 0ul)) : t"Attacks.IncendiaryGrenade");
     } else if Equals(command, "npc hostile weapons") {
       // (test, record-drain) how many test NPCs still stand, and the gun in
       // each one's right hand, each watched by the record watch (a test

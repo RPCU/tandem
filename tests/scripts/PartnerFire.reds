@@ -4,6 +4,10 @@
 // together, what it left burning ticks, and the shot is no crime.
 
 public abstract class VmStubsPartnerFire {
+  public static func TweakDBInterface_GetFloatDefault(path: TweakDBID) -> Float {
+    return 0.0;
+  }
+
   public static func RuntimeInfo_IsClient() -> Bool {
     return false;
   }
@@ -345,6 +349,89 @@ public class TandemVmTestPartnerFire {
     TandemVmAssert(picked[0] == friend, "the other one kept");
     new SpreadAreaEffector().VmTestActs(friend);
     TandemVmAssert(!friend.tandemPicking, "and the search over");
+  }
+
+  // Mantis Blades: our V leapt at an enemy and a partner stands nearest the
+  // crosshair there, as the game asks for the Relic's blow at them: the enemy
+  // takes it. At the partner when our V looks at them; at any other as asked.
+  public static func TestTheRelicsBlowStaysOnTheEnemy() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    let enemy = VmScene.Npc(9904ul, t"Character.Test", new Vector4(4.0, 1.0, 0.0, 1.0));
+    let look = new VmLook();
+    TandemVmSet("GetTargetingSystem", look);
+    TandemVmSet("GetDelaySystem", new VmRelicDelay());
+    let perks = GameInstance.GetBlackboardSystem(GetGameInstance()).Get(GetAllBlackboardDefs().PlayerPerkData);
+    perks.SetEntityID(GetAllBlackboardDefs().PlayerPerkData.LeapTarget, enemy.GetEntityID());
+    TandemVmTestPartnerFire.Blow(player, partner as NPCPuppet, enemy, "a partner beside it: the one leapt at");
+    TandemVmTestPartnerFire.Blow(player, friend as NPCPuppet, friend, "another in the way: as the game asks");
+    TandemVmTestPartnerFire.Blow(player, enemy, enemy, "the enemy itself");
+    look.vmSeen = partner;
+    TandemVmTestPartnerFire.Blow(player, partner as NPCPuppet, partner, "looked at: aimed at");
+    // Nobody leapt at: the partner is still not hit.
+    look.vmSeen = null;
+    perks.SetEntityID(GetAllBlackboardDefs().PlayerPerkData.LeapTarget, EntityID.FromHash(0ul));
+    TandemVmTestPartnerFire.Blow(player, partner as NPCPuppet, null, "no leap to go back to: nobody");
+  }
+
+  // The game's own method asked at `asked`: whom its blow is sent to.
+  private static func Blow(player: ref<PlayerPuppet>, asked: ref<NPCPuppet>, takes: ref<GameObject>, what: String) -> Void {
+    TandemVmSet("relicAt", null);
+    let interface = new StateGameScriptInterface();
+    interface.executionOwner = player;
+    let blades = new WeaponObject();
+    let record = new VmBladesRecord();
+    record.vmType = new VmBladesType();
+    blades.VmTestIs(record);
+    TandemVmSetNative(blades, "item", ToVariant(ItemID.FromTDBID(t"Items.MantisBlades")));
+    interface.owner = blades;
+    new MeleeStrongAttackEvents().ApplyRelicMeleewareDamageToTarget(interface, player, asked);
+    TandemVmAssert(TandemVmGet("relicAt") == takes, what);
+  }
+}
+
+public class VmLook extends TargetingSystem {
+  public let vmSeen: ref<GameObject>;
+
+  public func GetLookAtObject(instigator: wref<GameObject>, opt withLineOfSight: Bool, opt ignoreTransparentGeometry: Bool) -> ref<GameObject> {
+    return this.vmSeen;
+  }
+}
+
+// (The game's returns an assignment, which the VM does not run.)
+@replaceMethod(MeleeTransition)
+protected final static func GetWeaponType(const scriptInterface: ref<StateGameScriptInterface>) -> gamedataItemType {
+  return gamedataItemType.Cyb_MantisBlades;
+}
+
+@addMethod(WeaponObject)
+public func VmTestIs(record: ref<WeaponItem_Record>) -> Void {
+  this.m_weaponRecord = record;
+}
+
+// Mantis Blades, as the game reads what is in V's hands.
+public class VmBladesRecord extends WeaponItem_Record {
+  public let vmType: ref<VmBladesType>;
+
+  public func ItemType() -> wref<ItemType_Record> {
+    return this.vmType;
+  }
+}
+
+public class VmBladesType extends ItemType_Record {
+  public func Type() -> gamedataItemType {
+    return gamedataItemType.Cyb_MantisBlades;
+  }
+}
+
+// Whom an event is sent to later ("relicAt").
+public class VmRelicDelay extends DelaySystem {
+  public func DelayEvent(entity: wref<Entity>, eventToDelay: ref<Event>, timeToDelay: Float, opt isAffectedByTimeDilation: Bool) -> DelayID {
+    let none: DelayID;
+    TandemVmSet("relicAt", entity);
+    return none;
   }
 }
 

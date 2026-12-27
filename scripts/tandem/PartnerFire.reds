@@ -68,6 +68,24 @@ public abstract class TandemPartnerFire {
     return out;
   }
 
+  // Who takes the Relic's blow the game aims at `target` (null: nobody): a
+  // partner only when our V looks at them, else the one it leapt at.
+  public static func RelicTakes(game: GameInstance, player: wref<GameObject>, target: ref<NPCPuppet>) -> ref<NPCPuppet> {
+    let system = TandemCombat.System(game);
+    let partner = TandemCombat.PuppetPlayer(game, target);
+    if partner == 0u || GameInstance.GetTargetingSystem(game).GetLookAtObject(player, true) == target {
+      TandemNative.LogDebug(s"partner fire: the Relic's blow at \(partner != 0u ? s"player \(partner), looked at" : IsDefined(system) && IsDefined(target) ? s"npc \(system.SharedNpcOf(target.GetEntityID()))" : "nobody")");
+      return target;
+    }
+    let perks = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().PlayerPerkData);
+    let leapt = GameInstance.FindEntityByID(game, perks.GetEntityID(GetAllBlackboardDefs().PlayerPerkData.LeapTarget)) as NPCPuppet;
+    if TandemCombat.PuppetPlayer(game, leapt) != 0u {
+      leapt = null;
+    }
+    TandemNative.LogDebug(s"partner fire: the Relic's blow turned from player \(partner) back to \(IsDefined(leapt) ? s"npc \(system.SharedNpcOf(leapt.GetEntityID()))" : "nobody")");
+    return leapt;
+  }
+
   // The tick: the rule changed (the host's page) while our V looks at a
   // partner. Vanilla asks only as the target changes.
   public static func Follow(game: GameInstance, before: Bool) -> Bool {
@@ -108,6 +126,9 @@ public abstract class TandemPartnerFire {
     let whole = IsDefined(definition) && TandemCombat.SetsPlayerDamage(definition.GetRecord());
     let shot = TandemPartnerFire.HasShot(hitEvent) ? hitEvent.tandemForwarded.shot : 0u;
     let lands = TandemFight.PartnerLands(shot, had, TandemCombat.OneShotCap(game, hitEvent.target), whole);
+    if shot == 0u {
+      TandemNative.LogDebug(s"combat: player \(TandemCombat.PuppetPlayer(game, hitEvent.attackData.GetInstigator()))'s effect on our V ticks: \(lands) damage, health \(TandemCombat.Health(game, hitEvent.target))");
+    }
     if lands < had {
       hitEvent.attackComputed.MultAttackValue(lands / had);
       TandemNative.LogDebug(s"combat: a partner's hit on our V held at the one-shot share: \(had) -> \(lands) (shot \(shot))");
@@ -173,7 +194,9 @@ public final const func GetClosestEnemies(hitevent: ref<gameHitEvent>, threats: 
   if IsDefined(player) && IsDefined(this.m_attackRecord) {
     player.tandemChainAttack = this.m_attackRecord.GetID();
   }
-  wrappedMethod(hitevent, TandemPartnerFire.NoPartners(this.m_gameInstance, threats), closestEnemies);
+  let others = TandemPartnerFire.NoPartners(this.m_gameInstance, threats);
+  wrappedMethod(hitevent, others, closestEnemies);
+  TandemNative.LogDebug(s"partner fire: chain lightning goes on to \(ArraySize(closestEnemies)) enemy(ies), \(ArraySize(threats) - ArraySize(others)) partner(s) in its reach left out");
 }
 
 // A quickhack put on everyone around (SpreadAreaEffector), or put on again
@@ -211,14 +234,8 @@ public final func GetNPCsAroundObject(opt range: Float) -> array<ref<NPCPuppet>>
 // job thread safe: our V's melee state; it reads the look and the perks' blackboard
 @wrapMethod(MeleeStrongAttackEvents)
 public final func ApplyRelicMeleewareDamageToTarget(scriptInterface: ref<StateGameScriptInterface>, playerPuppet: wref<GameObject>, target: ref<NPCPuppet>) -> Void {
-  let game = GetGameInstance();
-  if TandemCombat.PuppetPlayer(game, target) == 0u || GameInstance.GetTargetingSystem(game).GetLookAtObject(playerPuppet, true) == target {
-    wrappedMethod(scriptInterface, playerPuppet, target);
-    return;
-  }
-  let perks = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().PlayerPerkData);
-  let leapt = GameInstance.FindEntityByID(game, perks.GetEntityID(GetAllBlackboardDefs().PlayerPerkData.LeapTarget)) as NPCPuppet;
-  if IsDefined(leapt) && TandemCombat.PuppetPlayer(game, leapt) == 0u {
-    wrappedMethod(scriptInterface, playerPuppet, leapt);
+  let takes = TandemPartnerFire.RelicTakes(GetGameInstance(), playerPuppet, target);
+  if IsDefined(takes) {
+    wrappedMethod(scriptInterface, playerPuppet, takes);
   }
 }

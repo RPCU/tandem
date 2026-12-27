@@ -1,0 +1,11 @@
+# The charged attack of the blade or arms in hand, where V looks: held, then
+# let go, a leap when an enemy is there (`test arms Items.MantisBlades`, `test
+# stat CanMeleeLeap`). The scenario puts its `act look X Y Z S` at "# LOOK".
+limit 25
+needs veh == 0
+sim arms
+until weapon == 1 timeout 8
+# LOOK
+wait 1
+trigger rt 1 1.4
+wait 2
