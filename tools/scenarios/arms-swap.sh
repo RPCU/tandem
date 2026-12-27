@@ -79,6 +79,30 @@ query downplain loose puppet
 changes down
 query down loose puppet
 leaves
+# Ten changes on one body, its arms drawn all along: what each puts on goes
+# again (our own V's piled up when its style changed as its arms went away:
+# the engine takes off by the style of that moment, we by what we put on).
+spawners() { # how many fx_spawner of the drawn arms the last count named
+  since | grep -aoE 'loose parts \(puppet\): .*' | tail -1 | grep -oE '(^| )fx_spawner(\*[0-9]+)?' |
+    sed -E 's/.*\*//; s/.*fx_spawner/1/' || echo 0
+}
+mark
+partner --mode front --ahead 2 --arms gorilla --arms-change 14 --arms-again 6
+expect "arms: player [0-9]+'s Items.StrongArms on its body: [1-9][0-9]* keys" 40
+pause 2 # settle: its arms out
+query tenplain loose puppet
+fx0=$(spawners)
+expect_peer 'arms change: our look sent again with its plain arms \(10\)' 90
+pause 4 # settle: plain again, its arms back out
+query tendone loose puppet
+fx=$(spawners)
+swaps=$(since | grep -acE 'its arms alone are others' || true)
+note "ten changes: $tenplain then $tendone, fx_spawner $fx0 then $fx, $swaps on the same body"
+[ "$swaps" -ge 10 ] || fail "$swaps of 10 changes on the same body"
+reject 'their look changed: its body built again'
+expect_value "$tendone" = "$tenplain"
+expect_value "${fx:-0}" = "${fx0:-0}"
+leaves
 # (Each "ALL LOOSE".)
 note "parts, and those that hang from no other: a body that came with them $came; away $plain then $away; out $outplain then $outnow; seated $seatplain then $seated; down $downplain then $down"
 expect_value "$away" = "$came"
@@ -87,5 +111,5 @@ drawn=$((${outnow##* } - ${outplain##* }))
 expect_value "$sat" = "$more"
 expect_value "$lay" = "$more"
 [ "$drawn" -le $((more + 4)) ] || fail "drawn arms: $outplain before, $outnow after: the old ones stay"
-happened 4 'arms changed on the body they are on'
+happened 5 'arms changed on the body they are on'
 reject 'watchdog: game thread silent'
