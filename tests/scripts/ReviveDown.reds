@@ -98,6 +98,10 @@ public abstract class VmStubsReviveDown {
     return since < 0.0 ? now : since;
   }
 
+  public static func TandemReviveRules_Able(life: Int32, you: Uint32, mounted: Bool, elsewhere: Bool) -> Bool {
+    return life == 0 && you != 0u && !mounted && !elsewhere;
+  }
+
   public static func TandemReviveRules_FarRipperdoc(phases: array<Int32>, distances: array<Float>, test: Bool) -> Int32 {
     return ArraySize(phases) > 0 ? 0 : -1;
   }
@@ -193,6 +197,12 @@ public func VmTestClock(now: Float) -> Float {
 }
 
 @addMethod(TandemRevive)
+public func VmTestAble() -> Bool {
+  this.m_you = 1u;
+  return this.AbleToRevive(GetPlayer(this.m_game));
+}
+
+@addMethod(TandemRevive)
 public func VmTestHolding(player: Uint32) -> Uint32 {
   this.m_holding = player;
   this.m_holdAt = this.m_now;
@@ -248,6 +258,33 @@ public class TandemVmTestReviveDown {
     revive.VmTestClock(112.0);
     TandemVmEqualInt(Cast<Int32>(revive.m_holding), 0, "a pause ends it");
     TandemVmEqualStr(TandemVmGetStr("revive sent"), "2 1", "told to the one we held");
+  }
+
+  // A menu seen for a second: too short for the clock to tell, its key let go
+  // unheard all the same.
+  public static func TestOurMenuEndsOurHold() -> Void {
+    let revive = VmRevive.Scene(1);
+    let system = TandemVmGet("system:TandemSystem") as TandemSystem;
+    system.m_revive = revive;
+    revive.VmTestClock(100.0);
+    revive.VmTestHolding(2u);
+    system.NotePauseMenu(true);
+    TandemVmEqualInt(Cast<Int32>(revive.m_holding), 0, "it ends as the menu opens");
+    TandemVmEqualStr(TandemVmGetStr("revive sent"), "2 1", "told to the one we held");
+    revive.VmTestClock(101.0);
+    revive.VmTestHolding(2u);
+    system.NotePauseMenu(false);
+    TandemVmEqualInt(Cast<Int32>(revive.m_holding), 2, "its close ends nothing");
+  }
+
+  // The hub leaves the world running, and our tick: no revive under it.
+  public static func TestNoReviveUnderTheHub() -> Void {
+    let revive = VmRevive.Scene(1);
+    let ui = GameInstance.GetBlackboardSystem(GetGameInstance()).Get(GetAllBlackboardDefs().UI_System);
+    TandemVmAssert(revive.VmTestAble(), "able");
+    ui.SetBool(GetAllBlackboardDefs().UI_System.IsInMenu, true);
+    TandemVmAssert(!revive.VmTestAble(), "not under the hub");
+    ui.SetBool(GetAllBlackboardDefs().UI_System.IsInMenu, false);
   }
 
   // Her puppet is to lie and never gets into the workspot: said once, 8 s

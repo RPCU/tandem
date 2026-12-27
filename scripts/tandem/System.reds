@@ -1535,6 +1535,9 @@ public class TandemSystem extends ScriptableSystem {
 
   public func NotePauseMenu(up: Bool) -> Void {
     this.m_pauseMenuUp = up;
+    if up && IsDefined(this.m_revive) {
+      this.m_revive.MenuOpens();
+    }
   }
 
   // (test) The running test reset, watched every frame too (TandemPause.Frame).
