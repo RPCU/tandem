@@ -1436,6 +1436,15 @@ public class TandemOutcomes {
     return !runs || !IsDefined(outcomes) || !outcomes.IsStrike(hitEvent);
   }
 
+  // Damage over time on our V. What put it there ran here as well: the
+  // owner's hit on our V (PlayerHit, its attack's own effects), a shot
+  // handed to our game, or the proxy's copy of a cloud or a fire on the
+  // ground, whose ticks the owner's game keeps off our puppet.
+  public static func TicksOnUs(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+    let player = GetPlayer(game);
+    return IsDefined(player) && hitEvent.target == player && AttackData.IsDoT(hitEvent.attackData);
+  }
+
   // Guest: a proxy's hit that the host did not send (a death explosion, an
   // effect running on the proxy, the copy of its grenade): the host's NPC is
   // the one that attacks, and its hits on our V come as PlayerHit (on other
@@ -1458,6 +1467,11 @@ public class TandemOutcomes {
     }
     let shots = TandemShots.Of(game);
     if hitEvent.target.GetEntityID() == player.GetEntityID() && IsDefined(shots) && shots.IsSimulatedHit(hitEvent) {
+      return false;
+    }
+    // A tick of what its NPC's hit left on our V (fire, poison), played by
+    // our game alone: the owner sends none (ForwardsToPlayer).
+    if TandemOutcomes.TicksOnUs(game, hitEvent) {
       return false;
     }
     let npcs = system.Npcs();
@@ -1540,7 +1554,8 @@ private final func CheckForQuickExit(hitEvent: ref<gameHitEvent>, cache: ref<Cac
   let game = GetGameInstance();
   if IsDefined(hitEvent.attackData) && TandemCombat.PuppetPlayer(game, hitEvent.target) != 0u && TandemOutcomes.HurtsPartner(game, hitEvent) {
     hitEvent.attackData.AddFlag(hitFlag.FriendlyFire, n"tandem_friendly_fire");
-  } else if IsDefined(hitEvent.attackData) && TandemPartnerFire.TickOnUs(game, hitEvent) {
+  } else if IsDefined(hitEvent.attackData) && (TandemPartnerFire.TickOnUs(game, hitEvent) || TandemCombat.ProxyTick(game, hitEvent) != 0u) {
+    // (An NPC's: as its hit, whatever our copy's attitude, PlayerHitEvent.)
     hitEvent.attackData.AddFlag(hitFlag.FriendlyFire, n"tandem_friendly_fire");
   }
   return wrappedMethod(hitEvent, cache);

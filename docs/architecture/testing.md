@@ -1179,8 +1179,8 @@ on` its camera's views go out, scene or not, for a guest to spectate
   fire lets through: `host --friendly-fire on|off` sets the session's rule
   (`Rules`). `host --hit-you-melee on` makes `--hit-you`'s hits melee
   (the guest holds them for its proxy's swing); `--hit-you-kind
-explosion|pressure` makes them an area attack (30 physical,
-  `Attacks.FragGrenade`, `Attacks.PressureWave`). `--throw N [--throw-item
+explosion|pressure|fire` makes them an area attack (30 physical,
+  `Attacks.FragGrenade`, `Attacks.PressureWave`, `Attacks.IncendiaryGrenade`). `--throw N [--throw-item
 REC]` (either) throws a grenade 10 m ahead every N s and explodes it 2 s
   later (`Throw`, `ThrowEnd`: the others launch a copy; `--throw-bounce`:
   a second in it is 3 m off its arc and says so, `ThrowPath`);

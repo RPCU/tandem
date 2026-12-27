@@ -11,6 +11,7 @@ AttachmentSlots.PanzerCannon
 Attacks.CarHitPlayer
 Attacks.ForwardPush
 Attacks.FragGrenade
+Attacks.IncendiaryGrenade
 Attacks.PressureWave
 Attacks.REMOVE_BulletWithDamage
 Attacks.Reflexes_Right_Milestone_2_Deflect

@@ -22,7 +22,16 @@ public abstract class VmStubsPartnerFire {
     return true;
   }
 
-  public static func StatPoolsSystem_RequestChangingStatPoolValue() -> Void {}
+  // Health changed for real, counted ("changed").
+  public static func StatPoolsSystem_RequestChangingStatPoolValue(objID: StatsObjectID, type: gamedataStatPoolType, diff: Float, instigator: wref<GameObject>, forceChunkTransfering: Bool, perc: Bool, ignoreCustomLimit: Bool) -> Void {
+    if Equals(type, gamedataStatPoolType.Health) && diff != 0.0 {
+      TandemVmSetInt("changed", TandemVmGetInt("changed") + 1);
+    }
+  }
+
+  public static func Attack_Record_AttackName() -> CName {
+    return n"None";
+  }
 
   // combat::PartnerShots as core has it (its counts: "taken:SHOT").
   public static func TandemFight_PartnerLands(shot: Uint32, damage: Float, cap: Float, whole: Bool) -> Float {
@@ -117,7 +126,7 @@ public static func VmTestHurts(from: ref<GameObject>, target: ref<GameObject>, t
 public class TandemVmTestPartnerFire {
   // Our V (player 1), a partner's puppet (player 2) and a friend of the
   // game's, all friends of ours; a Hard session, one hit at most 60 %.
-  private static func Scene(out player: ref<PlayerPuppet>, out partner: ref<GameObject>, out friend: ref<GameObject>) -> Void {
+  public static func Scene(out player: ref<PlayerPuppet>, out partner: ref<GameObject>, out friend: ref<GameObject>) -> Void {
     VmScene.Reset();
     TandemVmSet("GetStatsSystem", new VmPartnerStats());
     TandemVmSetInt("difficulty", EnumInt(gameDifficulty.Hard));
@@ -141,7 +150,7 @@ public class TandemVmTestPartnerFire {
   }
 
   // A hit on `target` from `from` of `damage`; `shot`: another V's, sent here.
-  private static func Hit(target: ref<GameObject>, from: ref<GameObject>, type: gamedataAttackType, damage: Float, shot: Uint32, record: ref<Attack_Record>) -> ref<gameHitEvent> {
+  public static func Hit(target: ref<GameObject>, from: ref<GameObject>, type: gamedataAttackType, damage: Float, shot: Uint32, record: ref<Attack_Record>) -> ref<gameHitEvent> {
     let definition = new VmAttack();
     definition.vmRecord = record;
     let hit = new gameHitEvent();
@@ -165,7 +174,7 @@ public class TandemVmTestPartnerFire {
     return hit;
   }
 
-  private static func Record() -> ref<VmAttackRecord> {
+  public static func Record() -> ref<VmAttackRecord> {
     let record = new VmAttackRecord();
     record.vmId = t"Attacks.Test";
     record.vmPlayerMultiplier = 1.0;
@@ -173,7 +182,7 @@ public class TandemVmTestPartnerFire {
   }
 
   // What of a partner's hit is left as it is dealt to our V.
-  private static func Dealt(hit: ref<gameHitEvent>) -> String {
+  public static func Dealt(hit: ref<gameHitEvent>) -> String {
     new DamageSystem().VmTestDeal(hit);
     return VmCombat.Said(hit);
   }

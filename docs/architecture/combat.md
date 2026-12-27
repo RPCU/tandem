@@ -254,8 +254,11 @@
     `DealDamages` what is left goes as `PlayerHit` (the NPC's session id, the
     damage per type, attack type, flags, armour penetration, where and which
     way, the attack and weapon records) to that guest alone; instant kills
-    too. Damage ticks of effects on the puppet are not sent (the guest runs
-    its own copy of the effect). The guest builds a hit on its own V from
+    too. Damage ticks of effects on the puppet are not sent: the hit's own
+    effects (fire, poison) are put on V by its game, from the NPC's proxy,
+    and tick there, once each (`TandemOutcomes.TicksOnUs`; until 2026-12-27
+    that game dropped them as the proxy's own hits: a guest burned unhurt;
+    `npcs-burn-guest`, run both ways 2026-12-27). The guest builds a hit on its own V from
     the NPC's proxy (instigator and source; none when it has no proxy) with
     the host's numbers and queues it in its damage system, which skips the
     attacker's stages (`ConvertDPSToHitDamage`, `CalculateSourceModifiers`,
