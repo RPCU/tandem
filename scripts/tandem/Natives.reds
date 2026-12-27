@@ -61,7 +61,8 @@ public native struct TandemNpcEvent {
   native let dz: Float;
   // 5 effect: who put it besides a V (flags: 4 an NPC, 8 a device, 16 a
   // vehicle: proto::kStrikeBy* >> 8): the NPC (0: one with no session id),
-  // the device's entity or the vehicle's TrafficId.
+  // the device's entity or the vehicle's TrafficId. 1 spawn: `source` is the
+  // variant of its look its owner draws it in (WantVariant).
   native let attacker: Uint32;
   native let source: Uint64;
 }
@@ -480,7 +481,14 @@ public native class TandemNative extends IScriptable {
   public static native func PoseWatch(entity: ref<Entity>, label: String, depth: Int32)
   public static native func PoseCopy(source: ref<Entity>, target: ref<Entity>)
   public static native func PoseReport()
-  public static native func SendNpcSpawn(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, hint: TandemRecordHint)
+  public static native func SendNpcSpawn(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, hint: TandemRecordHint, entity: EntityID)
+  // A copy just asked for under this id: built in this variant of its look (its
+  // owner's: a spawn's `source`, TandemSyncNpc.variant; 0: any).
+  public static native func WantVariant(entity: EntityID, variant: Uint64)
+  // The variant of its look this body was built in (its look's own name:
+  // drawn as itself; 0: not known).
+  public static native func LookVariant(entity: EntityID) -> Uint64
+  public static native func LookVariantsReport()
   public static native func SendNpcStates(npcs: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, detected: array<Int32>)
   public static native func SendNearNpcStates(npcs: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, detected: array<Int32>)
   public static native func SendNpcGone(npc: Uint32, reason: Int32, killer: Uint32, flags: Int32)

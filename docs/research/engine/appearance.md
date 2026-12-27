@@ -628,3 +628,26 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   kept logs say "does not see our own look (11 of 15 pieces)", 9 "15 of 15".
 - `lookkind.cpp` loads each piece by path first (the loader's request, as
   conversations and lipsync do) and reads its class.
+
+### 13.530 A person's look that is a family's first: one of the family is rolled as the body is built (2026-12-27, the 2.51 exe and the appearance files read; two screens of one street)
+
+- **Seen**: one walker in orange on one screen, grey and green on the other,
+  both games naming its look the same. [2.51-tested]
+- **Families**: a look in a person's `.app` may have children
+  (`parentAppearance`, the definition's +0x38; its own name +0x30): 102 of
+  532 files, some 904 firsts, 3,083 children (2,423 of them passers-by). Of
+  1,511 bodies in two nights' logs 403 (27 %) were named by a first, 10 by a
+  child. The cars': §13.560. [2.51-offline]
+- **The roll**: `0x1418791A0` (2956074170: the resource, where the name goes,
+  the look), a uniform pick among the look and its children whose +0xE0 is 0,
+  from the thread's own generator. One caller: the job that builds an
+  entity's appearance, `0x1418D3550` (368711144; its work: the builder +0x00,
+  the template's appearance +0x18, that one's name in the `.app` +0x10). [2.51-offline]
+- **The request** (the builder's +0xA0): the entity's id +0x20, the look
+  +0x28, the variant +0x30, whether to roll +0xCB. A variant it already names
+  is taken if it is one of that look's children, else the job rolls; what was
+  drawn is written back to +0x30. So a body streamed in again keeps its own.
+  The look itself, named there, is no child: it is rolled again. [2.51-offline]
+- People's `.ent` files list no child (0 of 96 looks in three read): one
+  cannot be spawned by its name, and `GetCurrentAppearanceName` answers the
+  first. [2.51-offline]

@@ -36,6 +36,7 @@
 #include "slots.hpp"
 #include "storychoices.hpp"
 #include "turret.hpp"
+#include "variants.hpp"
 #include "vehiclemove.hpp"
 #include "weather.hpp"
 #include "workspots.hpp"
@@ -72,6 +73,7 @@ constexpr std::string_view kOrder[] = {
     feature::kLookKeys,
     feature::kLookShape,
     feature::kOwnLook,
+    feature::kLookVariants,
     feature::kThirdPerson,
     feature::kPoseStream,
     feature::kQuestNodes,
@@ -368,6 +370,7 @@ void CheckAccess() {
   CheckLooks();
   CheckLookShape();
   CheckOwnLook();
+  CheckLookVariants();
   CheckThirdPerson();
   CheckPoseStream();
   CheckQuests();

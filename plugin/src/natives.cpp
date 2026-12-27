@@ -26,6 +26,7 @@
 #include "engine/rarity.hpp"
 #include "engine/record_watch.hpp"
 #include "engine/trace.hpp"
+#include "engine/variants.hpp"
 #include "engine/weather.hpp"
 #include "file_work.hpp"
 #include "log.hpp"
@@ -967,6 +968,7 @@ struct TandemNative : Red::IScriptable {
     log::Info("pose stream: loopback {}", player ? std::format("to player {}", player) : "off");
   }
   static void PoseStreamReport() { engine::PoseStreamReport(); }
+  static void LookVariantsReport() { engine::LookVariantsReport(); }
   static void PoseSeatedHips(std::int32_t mode) { engine::PoseSeatedHips(mode); }
   static bool PoseBlades(std::uint32_t player, Red::Handle<Red::ent::Entity> entity) {
     return engine::HoldBladesOut(player, entity);
@@ -1809,14 +1811,21 @@ struct TandemNative : Red::IScriptable {
   // Host: its NPCs.
   static void SendNpcSpawn(std::uint32_t npc, Red::TweakDBID record, Red::CName appearance,
                            Red::Vector4 position, Red::Quaternion orientation,
-                           TandemRecordHint hint) {
+                           TandemRecordHint hint, Red::EntityID entity) {
     Runtime::Get().SubmitNpcSpawn({.npc = npc,
                                    .record = record.value,
                                    .appearance = appearance.hash,
                                    .position = {position.X, position.Y, position.Z},
                                    .yaw = YawOfQuaternion(orientation),
-                                   .hint = HintOf(hint)});
+                                   .hint = HintOf(hint),
+                                   .variant = engine::VariantOf(entity.hash)});
   }
+  // A copy just asked for under this id: built in the variant of its look its
+  // owner draws it in (engine/variants.hpp; 0: as the engine likes).
+  static void WantVariant(Red::EntityID entity, std::uint64_t variant) {
+    engine::WantVariant(entity.hash, variant);
+  }
+  static std::uint64_t LookVariant(Red::EntityID entity) { return engine::VariantOf(entity.hash); }
   static proto::NpcStates NpcStatesOf(const Red::DynArray<std::uint32_t> &npcs,
                                       const Red::DynArray<Red::Vector4> &positions,
                                       const Red::DynArray<Red::Quaternion> &orientations,
@@ -2059,7 +2068,9 @@ struct TandemNative : Red::IScriptable {
                                      event.direction.y,
                                      event.direction.z,
                                      event.attacker,
-                                     event.source});
+                                     !spawn               ? event.source
+                                     : record == s.record ? s.variant
+                                                          : 0});
     }
     return out;
   }
@@ -3067,6 +3078,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PoseCopy);
   RTTI_METHOD(PoseReport);
   RTTI_METHOD(SendNpcSpawn);
+  RTTI_METHOD(WantVariant);
+  RTTI_METHOD(LookVariant);
   RTTI_METHOD(SendNpcStates);
   RTTI_METHOD(SendNearNpcStates);
   RTTI_METHOD(SendNpcGone);
@@ -3249,6 +3262,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PoseBind);
   RTTI_METHOD(PoseLoop);
   RTTI_METHOD(PoseStreamReport);
+  RTTI_METHOD(LookVariantsReport);
   RTTI_METHOD(PoseSeatedHips);
   RTTI_METHOD(PoseBlades);
   RTTI_METHOD(PoseLauncher);

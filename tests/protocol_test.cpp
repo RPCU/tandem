@@ -155,7 +155,11 @@ TEST_CASE("every message survives encoding") {
   RoundTrips(
       Seat{.player = 2, .vehicle = 5, .seat = 6, .owner = 2, .hint = {.type = 9, .size = 4}});
   RoundTrips(Appearance{.player = 2, .items = {1, 2}, .hints = {{.type = 3}}});
-  RoundTrips(NpcSpawn{.npc = 7, .record = 8, .hint = {.type = 1, .tag = 2}});
+  RoundTrips(NpcSpawn{.npc = 7,
+                      .record = 8,
+                      .appearance = 9,
+                      .hint = {.type = 1, .tag = 2},
+                      .variant = 0xABCDEFULL});
   CHECK(std::string(NameOf(ModList{})) == "ModList");
   CHECK(std::string(NameOf(Substitutes{})) == "Substitutes");
   CHECK(IsReliable(ModList{}));
