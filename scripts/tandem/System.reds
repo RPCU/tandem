@@ -67,6 +67,8 @@ public class TandemPuppet {
   public let armsReach: Float;
   // Its mantis blades' bones are held out (TandemArms.Blades).
   public let armsBlades: Bool;
+  // Its gorilla arms' forearms are looked after under a sleeve.
+  public let armsSleeves: Bool;
   // Asks refused in a row (the body not there yet): asked again sooner.
   public let armRefused: Int32;
   // (a puppet) how many times a taken ask was looked at again since.
@@ -4739,6 +4741,8 @@ public class TandemSystem extends ScriptableSystem {
     // V's blades, our own, may get next (TandemArms.Blades).
     puppet.armsBlades = false;
     TandemNative.PoseBlades(puppet.player, null);
+    puppet.armsSleeves = false;
+    TandemNative.PoseSleeves(puppet.player, null, null);
     TandemNative.UnregisterPuppet(puppet.player);
     TandemNative.SeatMoving(puppet.player, false);
     TandemMarkers.Hide(game, puppet.player);

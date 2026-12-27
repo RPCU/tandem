@@ -412,6 +412,20 @@ public abstract class TandemArms {
     }
   }
 
+  // Its gorilla arms' forearms, thicker than an arm, small enough for a sleeve
+  // down to the wrist while it wears one (core's tandem/sleeves.hpp): looked at
+  // again with the arms, once a second, as a coat may come off.
+  private static func Sleeves(puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
+    if TandemArms.Number(drawn) != 2 || puppet.armsSeen < 1 {
+      return;
+    }
+    let item = GameInstance.GetTransactionSystem(body.GetGame()).GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
+    puppet.armsSleeves = TandemNative.PoseSleeves(puppet.player, item, body) || TandemNative.PoseSleeves(puppet.player, body, body);
+    if !puppet.armsSleeves && puppet.armsSeen == 3 {
+      TandemDegraded.Fallback("arms look", s"player \(puppet.player): the forearms of its \(TandemNames.Of(drawn)) were not found: they may come through a sleeve");
+    }
+  }
+
   // The item in its hand is told it is out, as our V's own is by its state
   // machine (HandleWeaponEquip, final.reds): its own graph starts in "Equip"
   // and stays on that clip's first frame without a duration, the blades
@@ -462,6 +476,10 @@ public abstract class TandemArms {
         puppet.armsBlades = false;
         TandemNative.PoseBlades(puppet.player, null);
       }
+      if puppet.armsSleeves {
+        puppet.armsSleeves = false;
+        TandemNative.PoseSleeves(puppet.player, null, null);
+      }
     }
     if !TDBID.IsValid(drawn) || system.Now() < puppet.armsCheckAt {
       return;
@@ -471,6 +489,7 @@ public abstract class TandemArms {
     puppet.armsSeen = TandemArms.Looks(puppet.armsSeen, hands, need);
     TandemArms.Tell(puppet, body, drawn);
     TandemArms.Blades(puppet, body, drawn);
+    TandemArms.Sleeves(puppet, body, drawn);
     TandemArms.CheckSets(puppet, body, drawn);
     if puppet.armsSeen < 2 {
       puppet.armsCheckAt = system.Now() + 0.25;

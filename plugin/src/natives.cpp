@@ -973,6 +973,10 @@ struct TandemNative : Red::IScriptable {
   static bool PoseBlades(std::uint32_t player, Red::Handle<Red::ent::Entity> entity) {
     return engine::HoldBladesOut(player, entity);
   }
+  static bool PoseSleeves(std::uint32_t player, Red::Handle<Red::ent::Entity> entity,
+                          Red::Handle<Red::ent::Entity> body) {
+    return engine::SlimForearms(player, entity, body);
+  }
   static void PoseLauncher(bool drawn) { engine::PoseLauncher(drawn); }
   // Our V on a holocall, every frame of it (pose::HoldsCall): whether it goes
   // out in the call's pose. `movement`: TandemMovement.Flags.
@@ -3332,6 +3336,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(LookVariantsReport);
   RTTI_METHOD(PoseSeatedHips);
   RTTI_METHOD(PoseBlades);
+  RTTI_METHOD(PoseSleeves);
   RTTI_METHOD(PoseLauncher);
   RTTI_METHOD(PoseCall);
   RTTI_METHOD(VehicleSmoothing);
