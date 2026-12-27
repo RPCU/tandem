@@ -10,7 +10,7 @@ vars:
   # (a clean one: two-instances.md, "A clean copy on the NVMe").
   MODS_GAME_DIR: '{{.TANDEM_MODS_GAME_DIR | default "/data/Steam/steamapps/common/Cyberpunk 2077"}}'
   PLUGIN_DIR: "{{.GAME_DIR}}/red4ext/plugins/tandem"
-  SCRIPTS_DIR: "{{.GAME_DIR}}/r6/scripts/tandem"
+  SCRIPTS_DIR: "{{.GAME_DIR}}/red4ext/plugins/tandem/scripts/tandem"
   TWEAKS_DIR: "{{.GAME_DIR}}/r6/tweaks/tandem"
   # TANDEM_BWLIMIT (KB/s): every copy to the game machine capped (a link
   # that falls over under a bulk transfer: testing.md, "Busy machines").
@@ -206,6 +206,11 @@ tasks:
       - tools/bench-lib.sh fetch
       - tools/scripts-test.sh {{.CLI_ARGS | default "TandemVmTestReal"}}
 
+  street:replay:
+    desc: "Real streets, cut from runs' logs, played to our scripts on the plugin's own code: empty cars, riders without a seat, cars without a body (minutes, no game)"
+    cmds:
+      - python3 tools/street-replay.py {{.CLI_ARGS}}
+
   hooks:check:
     desc: "Every hook of the plugin in the engine says what it does without a session (`// alone:` above it; -- --list)"
     cmds:
@@ -250,6 +255,7 @@ tasks:
     cmds:
       - python3 tools/check-kept.py scenarios-check.py
       - tests/tools_soak_watch.sh
+      - tests/tools_run_judge.sh
       - tests/tools_record_clear.sh
       - python3 tools/check-kept.py scenarios-traps.py
       - python3 tools/check-kept.py record-names.py scenarios
@@ -286,6 +292,16 @@ tasks:
     deps: [build]
     cmds:
       - tools/scenario.sh {{.CLI_ARGS}}
+
+  rehearse:
+    desc: "A scenario's own steps on games that are programs, seconds a run: it passes when all goes well and fails when the games do (-- NAME... | --changed REV)"
+    cmds:
+      - python3 tests/harness/rehearse.py {{.CLI_ARGS}}
+
+  run:judge:
+    desc: "What a player saw go wrong in a run's logs, whatever it tested (task run:judge -- GAME.log [PARTNER.log] | --kept)"
+    cmds:
+      - python3 tools/run-judge.py {{.CLI_ARGS}}
 
   sweep:
     desc: "In-game scenarios as a sweep: grouped by role, failures classed (task sweep -- [--rerun-failed FILE] [NAME...] | regression)"
@@ -347,7 +363,7 @@ tasks:
   undeploy:
     desc: Remove the plugin, scripts and tweaks from the game
     cmds:
-      - ssh {{.GAME_HOST}} 'rm -rf "{{.PLUGIN_DIR}}" "{{.SCRIPTS_DIR}}" "{{.TWEAKS_DIR}}"'
+      - ssh {{.GAME_HOST}} 'rm -rf "{{.PLUGIN_DIR}}" "{{.GAME_DIR}}/r6/scripts/tandem" "{{.TWEAKS_DIR}}"'
 
   game:start:
     desc: "Start the game on GAME_HOST and load the latest save (tools/game.sh)"

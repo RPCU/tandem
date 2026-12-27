@@ -43,6 +43,14 @@ recommendation below as built, and no text chat (6).
    comes back later, its 12 s counted all together; shown to its end, or the key pressed, it is seen for good:
    `ping_tip = off` in `tandem.ini`, never the save. The test roles have it
    off (`tools/game.sh role`).
+   **While watching the host's picture** (`WatchPing.reds`, 2026-12-26, not
+   run in game; scenario `spectate-ping`): the key marks what the picture
+   shows, its middle, with a hint of its own ("Mark this for NAME") as long
+   as it does; the look goes through the host's body when the picture is its
+   eyes. The game's look-at is kept only on the picture's ray (as through a
+   partner's optics, seen on 2.51), else the first static wall or ground
+   there. No mark in a cutscene, nor before the picture is up: until then
+   the key marked what our parked V, unseen, stood in front of.
 2. **The link: automatic in a co-op pair, with a setting** (decided).
    `tandem.ini` `link = auto` (default): every partner is linked from the
    start, until either side breaks it; `ask`: a link starts on a request
@@ -70,7 +78,9 @@ recommendation below as built, and no text chat (6).
    quickhack's reveals (outlined for the hack's length). Default `auto`:
    two to four friends who join each other want shared
    scans without a ceremony; `ask` is for sessions with strangers (join
-   codes passed around) and costs nothing to keep.
+   codes passed around) and costs nothing to keep. A link that makes itself
+   (`auto`) is shown by the party list, with no notice nor sound (2026-12-26);
+   one called for and answered says so.
    **The key never ends a link** (the user, 2026-12-23; it did since
    2026-11-19: a partner crossing the crosshair of an enemy's ping cost both
    the shared scans and the party bar). On a linked partner's V or car the
@@ -115,7 +125,13 @@ recommendation below as built, and no text chat (6).
    (world label, world map tooltip "The map pin NAME placed" / "The place
    NAME tracks"). A partner can track it on the world map like any mappin
    and get the game's GPS route to it; a tracked marker of tandem's is
-   never sent back as our own. **With nothing tracked by hand, the tracked
+   never sent back as our own. **A passenger navigates** (`Follow.reds`,
+   2026-12-26, not run in game; `pair-follow-waypoint`): our V at the wheel, a
+   partner aboard with a waypoint placed by hand, the hint bar offers "Follow
+   NAME's waypoint" on the phone's key for 15 s, once per waypoint; a press
+   tracks the marker as the map does (`TandemStory.TrackPin`; not offered with
+   the feature `activity marks` off), and the route moves with it, however it
+   came to be tracked. Without the press nothing is tracked. **With nothing tracked by hand, the tracked
    objective is the waypoint** (`WaypointKind::Objective`, protocol 9):
    `JournalManager.GetTrackedEntry` as a `JournalQuestObjectiveBase`, its
    quest mappins' positions
@@ -359,7 +375,8 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
   - **Trade**, unless `trade = off`: the trade request, at any distance
     ([`trade.md`](trade.md); `TandemTradeTable.AskFromPhone`);
   - **Join NAME**: fast travel to them, as the world map's regroup action
-    (`TandemTravel.RegroupTo`);
+    (`TandemTravel.ChooseJoin`: not into a fight nor past guards, nor again
+    within 3 minutes, [`travel.md`](travel.md));
   - **Ask NAME to join you**: a regroup offer to them alone (reason 1,
     asked; `TandemTravel.OfferRegroup`);
   - **See through NAME's optics**: their eyes on a camera of ours, our

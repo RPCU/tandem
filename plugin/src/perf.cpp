@@ -83,8 +83,9 @@ void Perf::EndTick(std::uint64_t now, bool ended) {
         std::string parts;
         for (std::size_t i = 0; i < kTickSectionCount; ++i) {
           const std::string_view name = kTickSections[i];
-          if (m_tickMarked[i] &&
-              (name == "npcs" || name.starts_with("npc ") || name.starts_with("puppets")))
+          // (Any other section once it took 0.3 ms: the scans of a few seconds.)
+          if (m_tickMarked[i] && (name == "npcs" || name.starts_with("npc ") ||
+                                  name.starts_with("puppets") || m_tickUs[i] >= 300))
             parts += std::format("{}{} {:.2f}", parts.empty() ? "" : ", ", name, ms(m_tickUs[i]));
         }
         const auto note = [this](TickNote n) { return m_notes[static_cast<std::size_t>(n)]; };
@@ -149,9 +150,21 @@ std::string Perf::Report() {
   }
   std::ranges::sort(sections, std::greater<>{});
   if (!sections.empty()) {
+    // Those of 5 us and more, the rest as one: six named left 2 ms of a 6 ms
+    // tick to nobody (2026-12-26).
     out += "; sections (ms a tick):";
-    for (std::size_t i = 0; i < std::min<std::size_t>(sections.size(), 6); ++i)
-      out += std::format("{} {}", i ? "," : "", sections[i].second);
+    double rest = 0;
+    bool first = true;
+    for (const auto &[us, text] : sections) {
+      if (us < 5.0) {
+        rest += us;
+        continue;
+      }
+      out += std::format("{} {}", first ? "" : ",", text);
+      first = false;
+    }
+    if (rest > 0)
+      out += std::format("{} the rest {:.3f}", first ? "" : ",", rest / 1000.0);
   }
   if (worstUs)
     out += std::format("; slowest: {} {:.2f} ms", kTickSections[worst],

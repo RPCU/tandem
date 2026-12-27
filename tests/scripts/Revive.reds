@@ -39,6 +39,16 @@ public abstract class VmStubsRevive {
     return upOthers > 0 ? 2 : 3;
   }
 
+  public static func TandemReviveRules_LifeNotice(was: Int32, life: Int32) -> Int32 {
+    if life == 1 {
+      return 1;
+    }
+    if life == 2 && was != 2 {
+      return 2;
+    }
+    return life == 0 && was != 0 ? 3 : 0;
+  }
+
   // kFights = 1.
   public static func TandemReviveRules_VitalsFlags(inCombat: Bool, life: Int32) -> Int32 {
     return inCombat && life == 0 ? 1 : 0;
@@ -82,11 +92,26 @@ public func VmTestDeath(player: ref<PlayerPuppet>, forceKilled: Bool) -> Bool {
 }
 
 @addMethod(TandemRevive)
+public func VmTestRevivedNow() -> Void {
+  this.m_revivedAt = this.m_now;
+}
+
+@addMethod(TandemRevive)
 public func VmTestLife() -> Int32 {
   return this.m_life;
 }
 
+@addMethod(TandemRevive)
+public func VmTestChanged(player: Uint32, was: Int32, life: Int32) -> Void {
+  this.Changed(player, was, life, null);
+}
+
 public abstract class VmRevive {
+  public static func Host(player: Uint32) -> Void {
+    let session = VmSession.Get();
+    session.status.host = player;
+  }
+
   // Our V (player 1) in a session with Judy (2): up or down as `life` says.
   public static func Scene(judyLife: Int32) -> ref<TandemRevive> {
     VmScene.Reset();
@@ -130,6 +155,50 @@ public class TandemVmTestRevive {
     revive.VmTestState(true, 0, 280.0, 1u, 400.0);
     revive.VmTestDeath(player, false);
     TandemVmEqualInt(revive.VmTestLife(), 2, "down again 120 s after a revive: out");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Revive-OutAgain: Down again within 5 minutes: no revive"), "the rule said: " + TandemVmGetStr("notice"));
+  }
+
+  // The 5 minutes stand still under a pause menu, but not between two
+  // sessions of one world: rejoined 10 minutes later, our V can be revived.
+  public static func TestTheFiveMinutesRunBetweenSessions() -> Void {
+    let revive = VmRevive.Scene(0);
+    let player = GetPlayer(GetGameInstance());
+    revive.VmTestClock(100.0);
+    revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
+    revive.VmTestRevivedNow();
+    revive.VmTestClock(700.0);
+    revive.VmTestDeath(player, false);
+    TandemVmEqualInt(revive.VmTestLife(), 2, "a menu held the game for 10 minutes: out");
+
+    revive = VmRevive.Scene(0);
+    player = GetPlayer(GetGameInstance());
+    revive.VmTestClock(100.0);
+    revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
+    revive.VmTestRevivedNow();
+    revive.SessionEnded();
+    revive.InSession();
+    revive.VmTestClock(700.0);
+    revive.VmTestDeath(player, false);
+    TandemVmEqualInt(revive.VmTestLife(), 1, "rejoined 10 minutes later: down, revivable");
+  }
+
+  // Judy (2) goes out: that she needs no revive, while somebody is up for her
+  // to get up beside; not of the host's V (a quest's kill ends in its reload),
+  // nor with nobody up ("Everyone is down" says it).
+  public static func TestAPartnerOutNeedsNoRevive() -> Void {
+    let revive = VmRevive.Scene(2);
+    revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
+    VmRevive.Host(1u);
+    revive.VmTestChanged(2u, 0, 2);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Revive-PlayerOutUp: Judy is out, and will get up without your help", "a guest out");
+    TandemVmSetStr("notice", "");
+    revive.VmTestState(true, 2, -1000.0, 1u, 100.0);
+    revive.VmTestChanged(2u, 0, 2);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "", "nobody up: said already");
+    revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
+    VmRevive.Host(2u);
+    revive.VmTestChanged(2u, 0, 2);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Revive-PlayerOut: Judy is out", "the host out");
   }
 
   // Nobody else up: a guest's V is out (it waits for the host's reload), the

@@ -178,4 +178,14 @@ public class TandemVmTestFrameCost {
     TandemShots.Look(npc, watched, 1u);
     TandemVmAssert(npc.tandemSeenSince[1] < 0.0, "a while: let go");
   }
+
+  // A text of the party HUD is given to its widget when it changes, no more.
+  public static func TestAHudTextSaidOnce() -> Void {
+    let entry = new TandemPartyEntry();
+    TandemVmAssert(entry.Say(null, 1, "down"), "new");
+    TandemVmAssert(!entry.Say(null, 1, "down"), "the same: nothing");
+    TandemVmAssert(entry.Say(null, 0, "down"), "another text's");
+    TandemVmAssert(entry.Say(null, 1, ""), "gone");
+    TandemVmAssert(!entry.Say(null, 1, ""), "still gone");
+  }
 }

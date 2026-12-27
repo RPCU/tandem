@@ -586,7 +586,10 @@ scenario `coop-lobby`).
   "NAME: 2/4 players, REGION"; core judges it (`lobby::FitOf`: our
   protocol, our game patch, Phantom Liberty, a place free) and orders the
   rows (`lobby::Arrange`: our own session out, the joinable first, fuller
-  first, then by name; 40 at most; doctests `tests/lobby_test.cpp`). One
+  first, then by name; 40 at most; doctests `tests/lobby_test.cpp`). The page
+  shows six at a time (eleven rows go past the screen's foot, Back with
+  them): **More sessions (1-6 of 14)** (`TandemCoopAction.LobbyMore`) turns
+  to the next six, the last ones' back to the first. One
   that cannot be joined is greyed, its reason in its row ("full",
   "another tandem version, 0.3.0", "another game version, 2.31", "no
   Phantom Liberty"), and picking it says so in a popup. A joinable one is
@@ -606,6 +609,12 @@ scenario `coop-lobby`).
   (opening it asks; they arrive as a notice, shown the next time), and
   every record shown otherwise this session (whose, which, as what). The
   status panel has one line per player whose mods differ.
+- **The panel has ten lines and leaves nothing out** (`TandemStatusParts`):
+  the title, the session, who is in it, what differs, runs without and
+  hiccups, then what the page asks of the player. Past ten, the players
+  share a line, then the notes that have none left join the last note's;
+  before (until 2026-12-26) the eleventh and those after, the page's own
+  among them, were not drawn.
 - **What the game runs without** (`degradations.md`): the status panel
   keeps a line per state that holds ("Runs without: …", "(your setting)"
   for a `tandem.ini` switch), per fallback taken ("Hiccup, N time(s):

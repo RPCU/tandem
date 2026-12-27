@@ -22,7 +22,8 @@ they are judged. A goodbye (`Refused`, `Bye`) is delivered before the
 disconnect that follows it, and a guest's `Bye` removes it at once.
 **One host**: the session is the host's game's. When the host leaves (a
 goodbye) or goes silent for the 5 s, the session ends for every guest with
-a notice ("the host is gone", `Reason-HostGone`), each guest's game gets
+a notice (the log's "the host is gone", on screen "the connection to the host
+was lost", `Reason-HostGone`: a guest whose own line dropped reads it too), each guest's game gets
 its own world back and tries to join again every 5 s (consistency.md,
 "Unplanned disconnects"). Host migration (a guest taking over) is not
 planned: the design has one host (the user, 2026-12-20).
@@ -120,6 +121,15 @@ leaves such an NPC out of its list (`SendNpcStates`), and `sync::Track`, as
 are none…", "one of our NPCs at no place…" (`tests/endpoint_test.cpp`), "a
 message whose numbers are none…" (`tests/protocol_test.cpp`), "a state no
 body can be in…" (`tests/interpolation_test.cpp`).
+
+**A kind no game has** (`proto::KeepKnown`, same place and count): the game's
+enums a message carries (an attack's type, a stimulus, an NPC's states, a
+journal entry's, a pin's…) go to the engine as they are, which looks tables up
+by them. One past the enum's last value drops the message, or its entry in a
+list; a hand-over loses its state of mind, never its NPC. The last values are
+`tandem/finite.hpp`'s, held against the SDK's as the plugin is built
+(`plugin/src/enums_check.cpp`): a game update that adds one stops the build.
+Test: "a message of a kind no game has…" (`tests/protocol_test.cpp`).
 
 **Names** (`core/include/tandem/names.hpp`, [`presence.md`](presence.md),
 Names): the host sanitizes the name each `Hello` brings (controls and
