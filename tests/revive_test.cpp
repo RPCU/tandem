@@ -226,11 +226,11 @@ TEST_CASE("revive: a downed V is told how long it lies there, while nobody reviv
 
 TEST_CASE("revive: alone and down, our V dies after 3 s, 120 s after a lost session") {
   CHECK(revive::AloneFor(false) == 3.0f);
-  CHECK(revive::AloneFor(true) == 120.0f);
+  CHECK(revive::AloneFor(true) == 20.0f);
   CHECK_FALSE(revive::AloneDies(false, 12.9f, 10.0f));
   CHECK(revive::AloneDies(false, 13.0f, 10.0f));
-  CHECK_FALSE(revive::AloneDies(true, 129.0f, 10.0f));
-  CHECK(revive::AloneDies(true, 130.0f, 10.0f));
+  CHECK_FALSE(revive::AloneDies(true, 29.0f, 10.0f));
+  CHECK(revive::AloneDies(true, 30.0f, 10.0f));
   // Back in the host's session after its reload: once its V is up and seen.
   CHECK(revive::BackAfterLoss(true, revive::kUp, 1.0f));
   CHECK_FALSE(revive::BackAfterLoss(false, revive::kUp, 1.0f));

@@ -2391,6 +2391,13 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
       }
       return;
     }
+    // How a body lies where another game sees it: asked by its owner of who
+    // shows it, answered to its owner.
+    if (const auto *seen = std::get_if<proto::CorpseSeen>(&message)) {
+      if (seen->player != m_you && SpeaksFor(seen->npc) != seen->bodies.empty())
+        out.push_back(events::Combat{message});
+      return;
+    }
     if (const auto *car = std::get_if<proto::OwnCar>(&message)) {
       if (car->player != m_you && car->player != proto::kNoPlayer)
         NoteOwnCar(*car, out);
@@ -6051,6 +6058,11 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
     }
     if (Sees(m_you, player))
       out.push_back(events::Combat{message});
+  } else if (const auto *seen = std::get_if<proto::CorpseSeen>(&message)) {
+    auto stamped = *seen;
+    stamped.player = player;
+    if (PassSeen(stamped, player))
+      out.push_back(events::Combat{stamped});
   } else if (const auto *poise = std::get_if<proto::NpcPoise>(&message)) {
     if (!m_npcs.contains(poise->npc) || NpcOwner(poise->npc) != player)
       return;
@@ -6652,6 +6664,20 @@ bool Endpoint::SendCombat(proto::Message message) {
     } else {
       Send(m_hostPeer, message);
     }
+    return true;
+  }
+  // ...or how it lies where it cannot be read there (asked of the others by
+  // its owner, answered by who shows it).
+  if (auto *seen = std::get_if<proto::CorpseSeen>(&message)) {
+    if (!proto::Fits(*seen) || m_you == proto::kNoPlayer ||
+        SpeaksFor(seen->npc) != seen->bodies.empty() ||
+        (!seen->bodies.empty() && !m_corpseOwner.contains(seen->npc)))
+      return false;
+    seen->player = m_you;
+    if (IsHost())
+      PassSeen(*seen, m_you);
+    else
+      Send(m_hostPeer, message);
     return true;
   }
   // ...and the player whose hit left it defeated, alive (npcs.md,

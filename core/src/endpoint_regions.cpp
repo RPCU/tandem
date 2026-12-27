@@ -136,6 +136,30 @@ void Endpoint::ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owne
       Send(peer, corpse);
 }
 
+bool Endpoint::PassSeen(const proto::CorpseSeen &seen, proto::PlayerId from) {
+  const auto body = m_corpseOwner.find(seen.npc);
+  if (body == m_corpseOwner.end() || (body->second == from) != seen.bodies.empty())
+    return false; // no body, asked by who does not own it, or answered by who does
+  const auto witnesses = m_corpseWitnesses.find(seen.npc);
+  const auto shows = [&](proto::PlayerId player) {
+    return Sees(player, body->second) &&
+           (witnesses == m_corpseWitnesses.end() || witnesses->second.contains(player));
+  };
+  if (!seen.bodies.empty()) {
+    if (from != m_you && !shows(from))
+      return false;
+    if (body->second == m_you)
+      return true;
+    if (const auto peer = PeerOf(body->second))
+      Send(*peer, seen);
+    return false;
+  }
+  for (const auto &[peer, player] : m_playerOfPeer)
+    if (player != from && shows(player))
+      Send(peer, seen);
+  return from != m_you && Sees(m_you, from);
+}
+
 void Endpoint::NoteDeathPose(const proto::CorpsePose &corpse, std::vector<SessionEvent> &out) {
   // Host: an owner's body at rest whose NPC is a death of the ledger: kept
   // with it and told to everyone by the entity every game knows, for the

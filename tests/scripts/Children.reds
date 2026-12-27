@@ -120,19 +120,21 @@ public func VmTestUnread(npc: Uint32, body: ref<ScriptedPuppet>) -> Bool {
 }
 
 // One dead all the same (our own game's doing): no ragdoll and no death
-// animation of it on any game, so no lesser path; anyone else's is one.
+// animation of it on any game, so nothing is asked; anyone else's is asked of
+// the others (CorpseSeen).
 public class TandemVmTestChildCorpse {
-  private static func Fallbacks(child: Bool) -> Int32 {
+  private static func Asks(child: Bool) -> Int32 {
     VmScene.Reset();
     let record = new VmCharacterRecord();
     record.vmChild = child;
     TandemVmSet("record:Character.Test", record);
     TandemVmSet("system:AnimationSystemForcedVisibilityManager", new VmSeenBodies());
     TandemVmSetInt("fallbacks", 0);
+    TandemVmSetInt("corpse asks", 0);
     let corpses = new TandemCorpses();
     corpses.Start(GetGameInstance());
     TandemVmAssert(!corpses.VmTestUnread(40u, VmScene.Npc(9401ul, t"Character.Test", new Vector4(2.0, 0.0, 0.0, 1.0))), "watched no more");
-    return TandemVmGetInt("fallbacks");
+    return TandemVmGetInt("corpse asks");
   }
 
   // Cerberus: dead by a test alone.
@@ -140,16 +142,17 @@ public class TandemVmTestChildCorpse {
     VmScene.Reset();
     TandemVmSet("system:AnimationSystemForcedVisibilityManager", new VmSeenBodies());
     TandemVmSetInt("fallbacks", 0);
+    TandemVmSetInt("corpse asks", 0);
     let corpses = new TandemCorpses();
     corpses.Start(GetGameInstance());
     let body = VmScene.Npc(9402ul, t"Character.Test", new Vector4(2.0, 0.0, 0.0, 1.0));
     body.vmType = gamedataNPCType.Cerberus;
     TandemVmAssert(!corpses.VmTestUnread(41u, body), "watched no more");
-    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "no lesser path");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks") + TandemVmGetInt("corpse asks"), 0, "no lesser path");
   }
 
   public static func TestUnread() -> Void {
-    TandemVmEqualInt(TandemVmTestChildCorpse.Fallbacks(true), 0, "a child: none");
-    TandemVmEqualInt(TandemVmTestChildCorpse.Fallbacks(false), 1, "a grown one: the fallback");
+    TandemVmEqualInt(TandemVmTestChildCorpse.Asks(true), 0, "a child: none");
+    TandemVmEqualInt(TandemVmTestChildCorpse.Asks(false), 1, "a grown one: the fallback");
   }
 }

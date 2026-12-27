@@ -167,15 +167,13 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // that is not the host (a guest apart from it whose area is its own:
 // devices.md, "A device's fire") and a Seen or Lost the host passes to that
 // speaker. A game of 55 cannot read them.
-// 57 (the one bump of 0.5.0; OwnGig appended): Rules.detection (how much faster the NPCs
-// notice the Vs per extra player, an amount where v45 had a flag alone) and
-// Rules.enemyDamage (what enemies' hits on a V are multiplied by, combat.md
-// "Enemy damage"); NpcHandoverState.drawnIn (the Vs a gang's anger drew in,
-// npcs.md "Whom a provoked gang fights"); TimeEffect.beat (a slow motion's
-// sign of life); Appearance.shape (the face's shape and the breast size of
-// the V's creation), .drawnArms and .drawn (its arm cyberware as it is
-// drawn, in its own skin and style), .armColours (that style's two colours);
-// Hello.seat (whose place a return takes); the host time a
+// 57 (the one bump of 0.5.0; OwnGig and CorpseSeen appended): Rules.detection (how much faster the
+// NPCs notice the Vs per extra player, an amount where v45 had a flag alone) and Rules.enemyDamage
+// (what enemies' hits on a V are multiplied by, combat.md "Enemy damage"); NpcHandoverState.drawnIn
+// (the Vs a gang's anger drew in, npcs.md "Whom a provoked gang fights"); TimeEffect.beat (a slow
+// motion's sign of life); Appearance.shape (the face's shape and the breast size of the V's
+// creation), .drawnArms and .drawn (its arm cyberware as it is drawn, in its own skin and style),
+// .armColours (that style's two colours); Hello.seat (whose place a return takes); the host time a
 // one-shot with an age limit was made at (PlayerHit, PlayerHack, NpcHack,
 // NpcAction, VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs);
 // VehicleState's, VehicleMotion's and TrafficStates' worldRate (how fast the
@@ -4620,6 +4618,25 @@ struct OwnGig {
 };
 bool Fits(const OwnGig &gig);
 
+// A body its owner's game cannot read (far off, the engine ends its ragdoll:
+// research presence.md §13.203; regions.md §5, "A body its owner cannot
+// read"), Event channel, IsCombat. With no bodies: the owner asks the games
+// that show it how it lies there. With bodies: one of them answers, once an
+// ask, to the owner alone, whose word (CorpsePose) it then becomes for
+// everyone. The host stamps the player.
+struct CorpseSeen {
+  PlayerId player{};
+  NpcId npc{};
+  Vec3 position;                   // as CorpsePose's
+  float yaw{};                     // as CorpsePose's
+  std::vector<RagdollBody> bodies; // as CorpsePose's; none: asked
+  friend bool operator==(const CorpseSeen &, const CorpseSeen &) = default;
+};
+bool Fits(const CorpseSeen &seen);
+inline CorpsePose RestOf(const CorpseSeen &seen) {
+  return {.npc = seen.npc, .position = seen.position, .yaw = seen.yaw, .bodies = seen.bodies};
+}
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4647,7 +4664,7 @@ using MessageVariant = std::variant<
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
     NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives,
     StoryProgress, PlayerAway, DeathPose, HackDone, OpticsView, SceneSection, SceneGrip, SceneLook,
-    PlayerSilent, OwnGig>;
+    PlayerSilent, OwnGig, CorpseSeen>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -4667,7 +4684,7 @@ bool IsStory(const Message &message);
 // game runs without (Degraded), an NPC's
 // scale (NpcScale), a vendor (NpcVendor), a placed NPC (NpcPlaced), a
 // death of the ledger (NpcDeath), a street race (Race), what a proxy
-// cannot do (WeakSpotHit, HackTraced), a body's rest (CorpsePose), or a
+// cannot do (WeakSpotHit, HackTraced), a body's rest (CorpsePose, CorpseSeen), or a
 // boss's scripted state (BossState), an NPC's scripted kill of a V
 // (ScriptedKill), an NPC's attitudes (NpcAttitude) or rarity (NpcRarity), who
 // left it defeated (NpcDefeat), the host's save load (WorldRewound): one path

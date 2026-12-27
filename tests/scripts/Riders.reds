@@ -377,6 +377,18 @@ public func VmTestBeaten(npc: Uint32) -> Void {
 }
 
 @addMethod(TandemNpcs)
+public func VmTestAttach(npc: Uint32, now: Float) -> Void {
+  this.m_now = now;
+  let proxy = this.FindProxy(npc);
+  this.Attach(proxy, this.ProxyBody(proxy.id) as ScriptedPuppet, now);
+}
+
+@wrapMethod(TandemNpcs)
+private func SlotFor(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, now: Float) -> Bool {
+  return TandemVmGetInt("riders") == 1 ? true : wrappedMethod(proxy, body, now);
+}
+
+@addMethod(TandemNpcs)
 public func VmTestReady(npc: Uint32) -> Void {
   this.FindProxy(npc).ready = true;
 }
@@ -638,6 +650,73 @@ public class TandemVmTestRiders {
     }
     TandemVmAssert(npcs.VmTestSeatedIn(1u) && !TandemVmTestRiders.Away(1u), "seated again, drawn");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
+    TandemVmTestRiders.Done();
+  }
+
+  // Mounted and its body kilometres off its car (9 of 59, pair-near-cars
+  // 2026-12-27: shown, and never seen): taken out and seated again, its wait
+  // counted from then.
+  public static func TestOneMountedFarFromItsCarSitsAgain() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    let t = 100.0;
+    while t < 130.0 {
+      npcs.VmTestSeats(t);
+      t += 0.25;
+    }
+    let body = TandemVmTestRiders.Body(1u);
+    TandemVmPlace(body, body.GetEntityID(), new Vector4(-16351.0, -14557.0, -16348.0, 1.0), 0.0);
+    let spots = TandemVmGetInt("spots asked");
+    while t < 132.0 {
+      npcs.VmTestSeats(t);
+      t += 0.25;
+    }
+    TandemVmAssert(TandemVmTestRiders.Away(1u), "nobody there: said to be out of its seat");
+    TandemVmPlace(body, body.GetEntityID(), new Vector4(0.0, 20.0, 0.0, 1.0), 0.0);
+    while t < 136.0 {
+      npcs.VmTestSeats(t);
+      t += 0.25;
+    }
+    TandemVmAssert(npcs.VmTestSeatedIn(1u) && !TandemVmTestRiders.Away(1u), "seated again, seen");
+    TandemVmAssert(TandemVmGetInt("spots asked") > spots, "its seat's workspot asked again");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "never said to wait 30 s");
+    TandemVmTestRiders.Done();
+  }
+
+  // No controller of ours on a body still to be seated in a street car: on it
+  // before the mount, it may keep the body off the car (above). Ours once it is on
+  // foot. One that fights has it at once.
+  public static func TestNoneOfOursBeforeItsSeat() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    TandemVmSetInt("attached", 0);
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestAttach(1u, 100.5);
+    TandemVmEqualInt(TandemVmGetInt("attached"), 0, "not before its seat");
+    npcs.VmTestSeats(101.0);
+    npcs.VmTestSeats(102.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(1u), "seated");
+    TandemVmEqualInt(TandemVmGetInt("attached"), 0, "nor in it");
+    npcs.VmTestSeatEvent(1u, 0u, n"None");
+    npcs.VmTestSeats(103.0);
+    npcs.VmTestSeats(104.0);
+    TandemVmEqualInt(TandemVmGetInt("attached"), 1, "on foot: ours");
+    npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestFights(2u, true);
+    npcs.VmTestAttach(2u, 100.5);
+    TandemVmEqualInt(TandemVmGetInt("attached"), 2, "it fights: ours");
+    TandemVmTestRiders.Done();
+  }
+
+  // Out of its car before it ever sat there: ours then, on foot.
+  public static func TestOnFootBeforeItSatIsOurs() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    TandemVmSetInt("attached", 0);
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestAttach(1u, 100.2);
+    npcs.VmTestSeatEvent(1u, 0u, n"None");
+    npcs.VmTestSeats(100.5);
+    npcs.VmTestSeats(100.7);
+    TandemVmEqualInt(TandemVmGetInt("attached"), 1, "ours");
+    TandemVmAssert(!TandemVmTestRiders.Away(1u), "seen");
     TandemVmTestRiders.Done();
   }
 

@@ -45,7 +45,8 @@ public:
 
   ENetAddress Target() const { return m_innerAddress; }
   RelayStatus Status() const;
-  // Guest: the session's secret (resolved from the code, or given).
+  // The session's secret (guest: resolved from the code, or given; host: its
+  // own, another once its address changed).
   std::optional<RelaySecret> Secret() const;
   // ENet's peer at `address` is reached through the relay (host: one of the
   // relayed guests' local sockets; guest: the proxy).

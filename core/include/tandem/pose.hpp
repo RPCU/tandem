@@ -184,6 +184,39 @@ inline constexpr float kRestAfterSeconds = 0.3f;
 // The seconds left of it, `seconds` later: all of them while it is drawn.
 float RestLeft(float left, bool drawn, float seconds);
 
+// ---- on a holocall (docs/architecture/presence.md, "Eyes") ----
+
+// Whether our V, on a call, may be sent in the call's pose: standing or walking
+// on its own feet, its hands empty, nothing else of it going on. `movement`:
+// the PlayerState flags (movement.hpp); `speed`: m/s over the ground; `was`: it
+// is in it (a walk about the limit does not go in and out).
+struct CallBody {
+  bool call{};
+  std::uint16_t movement{};
+  float speed{};
+  bool hands{};   // something in either hand
+  bool combat{};  // in a fight
+  bool mounted{}; // in a car, on a bike
+  int tier{};     // GameplayTier: 3 and up a scene has the controls
+  bool up{};      // not down, not dead
+  bool was{};
+};
+inline constexpr float kCallWalk = 2.3f, kCallWalkUntil = 2.8f;
+bool HoldsCall(const CallBody &body);
+// How far into it, `seconds` later: in across kCallIn, out across kCallOut.
+inline constexpr float kCallIn = 0.6f, kCallOut = 0.2f;
+float CallWeight(float weight, bool holds, float seconds);
+// Where our V's own bones are, model space (X right, Y forward, Z up).
+struct CallReach {
+  proto::Vec3 leftArm, rightArm, elbow, wrist, head;
+};
+// `pose` by `weight` in it: the right hand at the ear, the elbow low, the head
+// a little down and toward the hand. Solved from the V's own lengths, so a man's
+// and a woman's arm both get there; no animation of the game's is in it. The
+// rest of the body is left. A reach that is none (a bone not read) changes
+// nothing.
+void HoldCall(Pose &pose, const CallReach &reach, float weight);
+
 // A child bone's position in its parent's frame, from both in model space
 // (a rig's reference pose): a weapon bone's rest grip off its hand.
 proto::Vec3 LocalOffset(proto::Vec3 parentPosition, const proto::Quat &parentRotation,

@@ -65,6 +65,9 @@ void PoseSeatCombat(int mode);
 // Our V has its arm launcher out, its right hand empty: that arm is sent
 // hanging (pose::RestRightArm). Any thread.
 void PoseLauncher(bool drawn);
+// Our V is on a holocall with nothing else to do (pose::HoldsCall): it is sent
+// with its hand at its ear (pose::HoldCall). Any thread.
+void PoseCall(bool holds);
 
 // Scene replay (docs/architecture/scene-replay.md), game thread. Host: the
 // NPC whose body is read as actor `npc` (null entity: no longer). Guest: the

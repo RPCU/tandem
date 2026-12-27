@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <utility>
 
 namespace tandem::scene {
@@ -961,17 +962,29 @@ bool CameraTrack::AtMoment(std::uint64_t renderUs, CameraView &out, std::uint64_
   }
   const auto &newest = m_samples.back();
   out = newest.view; // past the newest: held, but for the way it was going
-  if (carryUs == 0 || newest.cut || m_samples.size() < 2)
+  if (carryUs == 0 || newest.cut || m_samples.size() < 3)
     return true;
-  const auto &before = m_samples[m_samples.size() - 2];
-  const auto apartUs = newest.timeUs - before.timeUs;
-  if (apartUs > 500'000)
+  // The slower of its last two steps: a jump whose cut was lost with its view
+  // (or too short to be one) is one step, never a way it was going.
+  const auto step = [&](std::size_t back) -> std::optional<proto::Vec3> {
+    const auto &b = m_samples[m_samples.size() - back];
+    const auto &a = m_samples[m_samples.size() - back - 1];
+    if (b.timeUs - a.timeUs > 500'000)
+      return std::nullopt;
+    const float seconds = static_cast<float>(b.timeUs - a.timeUs) / 1e6f;
+    return proto::Vec3{(b.view.position.x - a.view.position.x) / seconds,
+                       (b.view.position.y - a.view.position.y) / seconds,
+                       (b.view.position.z - a.view.position.z) / seconds};
+  };
+  const auto last = step(1), before = step(2);
+  if (!last || !before)
     return true;
-  const float t =
-      static_cast<float>(std::min(renderUs - newest.timeUs, carryUs)) / static_cast<float>(apartUs);
-  out.position.x += (newest.view.position.x - before.view.position.x) * t;
-  out.position.y += (newest.view.position.y - before.view.position.y) * t;
-  out.position.z += (newest.view.position.z - before.view.position.z) * t;
+  const auto square = [](const proto::Vec3 &v) { return v.x * v.x + v.y * v.y + v.z * v.z; };
+  const auto &going = square(*last) <= square(*before) ? *last : *before;
+  const float seconds = static_cast<float>(std::min(renderUs - newest.timeUs, carryUs)) / 1e6f;
+  out.position.x += going.x * seconds;
+  out.position.y += going.y * seconds;
+  out.position.z += going.z * seconds;
   return true;
 }
 

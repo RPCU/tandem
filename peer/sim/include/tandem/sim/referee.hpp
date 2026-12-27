@@ -422,6 +422,9 @@ private:
   std::uint64_t m_othersFoughtUs{};
   // Throws: each thrower's objects that ended, how and when (an end after
   // an explosion or a pickup is a second end; kept a minute).
+  // Who answered an ask how a body lies (CorpseSeen), by its NPC.
+  void CheckSeen(proto::PlayerId from, const proto::CorpseSeen &seen);
+  std::map<proto::NpcId, std::set<proto::PlayerId>> m_restAsked;
   void CheckThrow(proto::PlayerId from, const proto::Message &message);
   std::map<std::pair<proto::PlayerId, std::uint32_t>, std::pair<proto::ThrowEndKind, std::uint64_t>>
       m_throwEnds;
