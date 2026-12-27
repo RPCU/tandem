@@ -2,7 +2,7 @@
 // hips, its seat and its vehicle are in one frame, what of it is switched on,
 // and the switches that may bring back one nobody sees (2026-12-27: "drawn", and
 // nobody on the bike; "show" brought its rider back).
-// "test query rider ID [metres | saddle]", "npc rider ID WHAT".
+// "test query rider ID [metres | saddle | hidden]", "npc rider ID WHAT".
 
 @addMethod(VehicleObject)
 public final func TandemSeatSlots() -> ref<SlotComponent> {
@@ -42,7 +42,7 @@ public abstract class TandemRiderProbe {
     if IsDefined(vehicle) {
       line += s"; vehicle \(TandemRiderProbe.At(vehicle.GetWorldPosition()))";
     }
-    return line + s"; away \(TandemVisibility.IsAway(body)), in a workspot \(GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(body)), attached \(body.IsAttached()), look \(NameToString(body.GetCurrentAppearanceName()))";
+    return line + s"; away \(TandemVisibility.IsAway(body)), meshes hidden \(body.tandemMeshesHidden), in a workspot \(GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(body)), attached \(body.IsAttached()), look \(NameToString(body.GetCurrentAppearanceName()))";
   }
 
   // Its components that draw something: how many are on, and each.

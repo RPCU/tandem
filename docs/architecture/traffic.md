@@ -459,10 +459,7 @@ world with it`). A guest's driver who walked to its own crowd car held
   (`rider upright`, once a session); one drawn that turns upright in view goes
   out of sight again. Anew for another seat, car or body. Not judged: a
   player's passenger, a quest's or the story's, a bike's rider (not measured),
-  one that fights or acts in a scene. One drawn is shown again
-  1, 2, 4 and 8 s later (`TandemVisibility.ShowNew`): shown while it still loaded, a
-  rider stayed unseen, though "drawn" (the mock's on a bike, four runs of four, and
-  in a car, 2026-12-27; not yet run in game). Each one drawn is said for the run's
+  one that fights or acts in a scene. Each one drawn is said for the run's
   judge (`npcs: proxy N drawn in …`, debug; `tools/run-judge.py`). Seen at
   once all the same: one in a fight, in a scene here (not a crowd
   driver's own voice set's, a scene to the engine while it says a line) or in a

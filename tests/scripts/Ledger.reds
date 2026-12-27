@@ -586,30 +586,28 @@ public class TandemVmTestLedger {
     TandemVmSetInt("a hiding", 0);
   }
 
-  // One shown while it was still loading stayed unseen (a street bike's rider,
-  // 2026-12-27): its meshes are shown again 1, 2, 4 and 8 s later, then no more;
-  // not those of one out of the way again meanwhile.
-  public static func TestOneShownIsShownAgain() -> Void {
+  // Hidden before the engine finds it (a body still short of its attach), so out
+  // of the list and into it again: shown then, it stays shown. What was still to be
+  // hidden "3 s on" for its first time in the list hid it for good, 0.4 s after a
+  // street rider was drawn (street-rider-probe, 2026-12-27).
+  public static func TestOneHiddenBeforeItIsFoundStaysShown() -> Void {
     let visibility = TandemVmTestLedger.Hidden();
     let rider = TandemVmTestLedger.Ganger(9986ul, 60.0);
-    let away = TandemVmTestLedger.Ganger(9987ul, 60.0);
-    TandemVmSetInt("shown:9986", 0);
-    TandemVmSetInt("shown:9987", 0);
-    for body in [rider, away] {
-      visibility.VmTestAway(body, true);
-      visibility.VmTestAbsent(body, false);
-    }
+    TandemVmSetInt("hidden:9986", 0);
+    let id = rider.GetEntityID();
+    let at = rider.GetWorldPosition();
+    visibility.VmTestAway(rider, true);
+    TandemVmRemove(rider);
     TandemVmTestLedger.Frames(visibility, 0.5);
-    TandemVmEqualInt(TandemVmGetInt("shown:9986"), 0, "not yet (Unseen showed it)");
-    TandemVmTestLedger.Frames(visibility, 0.7);
-    TandemVmEqualInt(TandemVmGetInt("shown:9986"), 1, "again a second later");
-    visibility.VmTestAway(away, true);
-    let seen = TandemVmGetInt("shown:9987");
-    TandemVmTestLedger.Frames(visibility, 7.5);
-    TandemVmEqualInt(TandemVmGetInt("shown:9986"), 4, "and at 2, 4 and 8 s");
-    TandemVmTestLedger.Frames(visibility, 10.0);
-    TandemVmEqualInt(TandemVmGetInt("shown:9986"), 4, "then no more");
-    TandemVmEqualInt(TandemVmGetInt("shown:9987"), seen, "the one out of the way again: not shown");
+    TandemVmPlace(rider, id, at, 0.0);
+    TandemVmAssert(!visibility.IsAbsent(rider), "not found: out of the list");
+    visibility.VmTestAway(rider, true);
+    TandemVmTestLedger.Frames(visibility, 2.1);
+    TandemVmAssert(TandemVmGetInt("hidden:9986") > 0, "hidden again while it is away");
+    visibility.VmTestAbsent(rider, false);
+    let last = TandemVmGetInt("hidden:9986");
+    TandemVmTestLedger.Frames(visibility, 5.0);
+    TandemVmEqualInt(TandemVmGetInt("hidden:9986"), last, "shown: never hidden again");
     TandemVmSetInt("a hiding", 0);
   }
 
@@ -881,9 +879,6 @@ public static func HideBody(game: GameInstance, body: ref<GameObject>, hide: Boo
   } else if hide {
     TandemVmSetInt("absent hides", TandemVmGetInt("absent hides") + 1);
     VmWaits.Turn(s"hidden:\(EntityID.GetHash(body.GetEntityID()))");
-  } else {
-    let key = s"shown:\(EntityID.GetHash(body.GetEntityID()))";
-    TandemVmSetInt(key, TandemVmGetInt(key) + 1);
   }
 }
 

@@ -443,7 +443,7 @@ public class TandemTestQuery {
     } else if Equals(what, "rider") {
       let rider = IsDefined(system.NpcsSync()) ? GameInstance.FindEntityByID(game, system.NpcsSync().ProxyEntity(Cast<Uint32>(StringToInt(arg, 0)))) as ScriptedPuppet : null;
       if IsDefined(rider) {
-        value = count > 4 && Equals(words[4], "saddle") ? FloatToStringPrec(TandemRiderProbe.Saddle(game, rider), 2) : FloatToStringPrec(Vector4.Distance(GetPlayer(game).GetWorldPosition(), rider.GetWorldPosition()), 1);
+        value = count > 4 && Equals(words[4], "hidden") ? s"\(rider.tandemMeshesHidden)" : count > 4 && Equals(words[4], "saddle") ? FloatToStringPrec(TandemRiderProbe.Saddle(game, rider), 2) : FloatToStringPrec(Vector4.Distance(GetPlayer(game).GetWorldPosition(), rider.GetWorldPosition()), 1);
       }
     } else if Equals(what, "summons") {
       let summons = system.Summons();

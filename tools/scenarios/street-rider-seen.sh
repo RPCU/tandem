@@ -1,8 +1,8 @@
 # As a guest, the rider of the host's street bike is seen on it: in the saddle by where its hips are, and in the stills as it goes by
 # shellcheck shell=bash disable=SC2317,SC2154
-# Told "drawn", nobody was on the bike (2026-12-27): shown while it loaded, its
-# meshes stayed hidden, which nothing reads back. So the hips' place is checked
-# here, and somebody on the bike is for an eye. VEHICLE_RIDDEN: a car's driver.
+# Told "drawn", nobody was on the bike (2026-12-27): its meshes were hidden again
+# 0.4 s after. So here: where its hips are, and whether its meshes are hidden (as
+# last asked of the engine), 10 s on and later. VEHICLE_RIDDEN: a car's driver.
 # To look at (street-rider-seen-1 to -6): somebody on the bike, two each round.
 ensure join
 host_world - --mode idle --body female --traffic 1 \
@@ -23,6 +23,8 @@ for round in 1 2 3; do
   query saddle rider 50002 saddle
   expect_value "$saddle" '>' 0
   expect_value "$saddle" '<' 0.5
+  query hidden rider 50002 hidden
+  expect_value "$hidden" = false
 done
 happened 3 'rounds of a street rider past our V'
 reject 'watchdog: game thread silent'
