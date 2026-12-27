@@ -411,6 +411,10 @@ off`, sauvegarder quitte la session un instant, sauvegarde votre propre
   étaient. Les quêtes faites avec l'hôte sont notées dans votre sauvegarde,
   pour que leurs récompenses ne soient pas payées deux fois quand votre
   propre histoire y arrivera.
+- **Votre planque et vos coffres de voiture** servent dans la partie d'un
+  ami pour ce que vous y rangez : reprenez-le quand vous voulez ; chez vous,
+  il est dans votre sac. Ce qu'ils contenaient avant de rejoindre vous
+  attend chez vous.
 - **Aider un ami dans une quête que vous avez déjà faite** vous rapporte
   son XP et ses eddies une fois, pas ses objets.
 - **Vous rendez les objets de quête de l'hôte** (cartes d'accès, fragments

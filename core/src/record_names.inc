@@ -152,6 +152,7 @@
 {0x16ef3f2b71ull, "Districts.SierraSonora"},
 {0x16f1d90227ull, "Attacks.ChainLightning"},
 {0x17080463f8ull, "Condition.NotTicketSync"},
+{0x1709e636caull, "Items.UncommonMaterial1"},
 {0x1709ee08b1ull, "Districts.JacksonPlains"},
 {0x170be660c4ull, "QuestRewards.sq024_win_"},
 {0x170e05aa1cull, "Character.Viktor_Vektor"},

@@ -294,8 +294,8 @@ public class TandemVmTestTrade {
   }
 
   // The storage screen at our own stash or a car's trunk while our V's
-  // record is in force (progress::Home::StorageLocked, its doctest in
-  // tests/vrecord_test.cpp): the move never reaches the transaction system
+  // record is in force and cannot answer for the item (no record here;
+  // what it can: tests/scripts/Stored.reds): the move never reaches the transaction system
   // (none in the VM: a call would fail the test), the gun stays on our V,
   // and the refusal is logged (the notice beside it: Text.reds' key).
   public static func TestStorageLocked() -> Void {
