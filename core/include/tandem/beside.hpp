@@ -51,4 +51,24 @@ proto::Vec3 Step(const Box &ours, const proto::Vec3 &is, const Box &it, float to
 inline constexpr float kGain = 30.0f;
 inline constexpr float kFirst = 60.0f;
 float Told(float before, bool known, float went, float seconds);
+
+// How it is turned this step, near us: no faster than kTurn (rad/s; a car turns
+// at 1.5, a bike at 3 at most). Turned about in a frame as its owner's word
+// jumps, its corner went at 250 m/s.
+inline constexpr float kTurn = 3.0f;
+proto::Quat Turned(const proto::Quat &is, const proto::Quat &said, float seconds);
+
+// The push we tell its driver's game our car gave it, of the engine's `impact`
+// (VehicleBumpEvent.impactVelocityChange). That is what the bump would change a
+// free body of its mass by, but the copy is held, and gives way to nothing: 32.5
+// m/s for a bike at 12 whose touch changed our car by 6.6 (wheels-copy-jumps,
+// 2026-12-27). Two bodies that meet change by their closing speed at most:
+// ours and `told`, and kSpring of it for a bounce.
+inline constexpr float kSpring = 0.2f;
+float Push(float impact, float ours, float told);
+
+// Our car's speed changed by `change` in a step, a copy that went at `told`
+// having just been by it, itself at `before`: more than two that meet can.
+inline constexpr float kRoom = 3.0f;
+bool Thrown(float change, float before, float told);
 } // namespace tandem::beside

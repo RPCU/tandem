@@ -98,4 +98,39 @@ float Told(float before, bool known, float went, float seconds) {
   const float reads = went / seconds;
   return known ? std::min(reads, before + kGain * seconds) : std::min(reads, kFirst);
 }
+
+proto::Quat Turned(const proto::Quat &is, const proto::Quat &said, float seconds) {
+  const float dot = is.i * said.i + is.j * said.j + is.k * said.k + is.r * said.r;
+  const float size =
+      std::sqrt((is.i * is.i + is.j * is.j + is.k * is.k + is.r * is.r) *
+                (said.i * said.i + said.j * said.j + said.k * said.k + said.r * said.r));
+  if (!std::isfinite(dot) || !(size > 0.5f) || !(seconds > 0.f))
+    return said;
+  // Half the angle between them, the short way round.
+  const float half = std::acos(std::min(1.f, std::abs(dot) / size));
+  const float most = 0.5f * kTurn * seconds;
+  if (half <= most)
+    return said;
+  const float near = dot < 0.f ? -1.f : 1.f;
+  const float a = std::sin(half - most) / std::sin(half),
+              b = near * std::sin(most) / std::sin(half);
+  return {is.i * a + said.i * b, is.j * a + said.j * b, is.k * a + said.k * b,
+          is.r * a + said.r * b};
+}
+
+namespace {
+float Meeting(float ours, float told) {
+  const float closing =
+      (std::isfinite(ours) ? std::abs(ours) : 0.f) + (std::isfinite(told) ? std::abs(told) : 0.f);
+  return closing * (1.f + kSpring);
+}
+} // namespace
+
+float Push(float impact, float ours, float told) {
+  return std::isfinite(impact) ? std::clamp(impact, 0.f, Meeting(ours, told)) : 0.f;
+}
+
+bool Thrown(float change, float before, float told) {
+  return change > Meeting(before, told) + kRoom;
+}
 } // namespace tandem::beside

@@ -380,12 +380,20 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
   of our own: its lane would take it back); one put down (a first placement, a
   jump) lands `beside::kClear` beside what is ours there, never inside, and
   stays out of it until its place is clear: our V's vehicle, our V on foot, the
-  last vehicle our V left within 15 m, and, for a partner's car, the street car
-  our game runs there. Within `beside::kNear` of the two vehicles of our V it
-  goes at its owner's speed and `beside::kOver` at most, pressed in no deeper
+  last vehicle our V left within 15 m, and, for a partner's car, the street cars
+  our game runs there. Within `beside::kNear` of these vehicles it goes at its
+  owner's speed and `beside::kOver` at most, pressed in no deeper
   than `beside::kPress`, over the time it had (`moves::MoveSeconds`: in our slow
   motion its own world's). A jump of the word is no speed (`beside::Told`).
-  Our V on foot is run over, and a street car hit, as before.
+  Within 6 m of one it turns at `beside::kTurn` at most. Our V on foot is run
+  over as before. The cost: each partner's car goes through the street's list
+  five times a second (`NearStreet`), and each frame asks for the 6 nearest at
+  most; a street proxy asks for our V's vehicles alone, within 25 m of our V.
+  **The engine's bump figure is no speed of ours** (`impactVelocityChange`:
+  what a free body of its mass would have taken): 32.5 m/s was said for a
+  touch that changed our car by 6.6. What we tell the other game
+  (`VehicleBump`) is capped by `beside::Push`; our car itself is watched
+  (`WatchOurs`: `our car was pushed`, `our car was thrown`).
   Scenario `wheels-copy-jumps`.
 - **A puppet in its seat** (`TandemSeats.CheckSeat`, `Remount`). Measured on two games (`vehicle ride watch`,
   `scripts/tandem/RideWatch.reds`: a seated puppet's origin and hips in its

@@ -18,6 +18,15 @@ public abstract class VmStubsJumps {
     return known ? MinF(went / seconds, before + 3.0) : went / seconds;
   }
 
+  public static func TandemBesideRules_Turned(is: Quaternion, said: Quaternion, seconds: Float) -> Quaternion {
+    TandemVmSetInt("turns", TandemVmGetInt("turns") + 1);
+    return is;
+  }
+
+  public static func TandemBesideRules_Thrown(change: Float, before: Float, told: Float) -> Bool {
+    return change > (before + told) * 1.2 + 3.0;
+  }
+
   public static func TandemWheels_MoveSeconds(seconds: Float, worldRate: Float) -> Float {
     return worldRate > 0.0 ? MaxF(seconds, 0.1) : seconds;
   }
@@ -142,22 +151,39 @@ public class TandemVmTestJumps {
     TandemVmEqualInt(RoundF(far.VmBeside(TandemVmTestJumps.Copy(), new Vector4(18.0, 0.0, 0.0, 1.0), true, 11.0).X), 18, "18 m from our V: as its owner says");
   }
 
-  // A street car of ours where a partner's car is put: beside it, and out of it
-  // until it is gone; one driven at it hits it as before.
+  // A street car of ours: a partner's car is put beside it, and rides into it
+  // at its owner's speed at most; the street is looked through five times a second.
   public static func TestBesideAStreetCar() -> Void {
-    let moves = TandemVmTestJumps.Moves(8.0, false);
+    let moves = TandemVmTestJumps.Moves(108.0, false);
     let copy = TandemVmTestJumps.Copy();
     let traffic = new TandemTraffic();
     traffic.VmTestStart(10.0, 7u);
-    let car = VmTraffic.Ours(71u, 9603ul, new Vector4(12.0, 0.0, 0.0, 1.0));
-    car.x = 12.0;
+    let car = VmTraffic.Ours(71u, 9603ul, new Vector4(112.0, 0.0, 0.0, 1.0));
+    car.x = 112.0;
     traffic.VmTestAdd(car);
     moves.system.m_traffic = traffic;
-    TandemVmEqualInt(RoundF(moves.VmBeside(copy, new Vector4(12.0, 0.0, 0.0, 1.0), false, 10.0).X), 12, "driven at it: as its owner says");
-    TandemVmEqualInt(RoundF(moves.VmBeside(copy, new Vector4(12.0, 0.0, 0.0, 1.0), true, 10.1).X), 17, "put there: beside it");
-    moves.VmBeside(copy, new Vector4(12.0, 0.0, 0.0, 1.0), false, 10.2);
-    TandemVmEqualInt(TandemVmGetInt("steps"), 1, "and stays out of it");
-    TandemVmEqualInt(RoundF(moves.VmBeside(copy, new Vector4(20.0, 0.0, 0.0, 1.0), false, 10.3).X), 20, "clear: there");
+    TandemVmEqualInt(RoundF(moves.VmBeside(copy, new Vector4(112.0, 0.0, 0.0, 1.0), false, 10.0).X), 110, "ridden at it: the rule's step, far from our V too");
+    TandemVmEqualInt(RoundF(moves.VmBeside(copy, new Vector4(112.0, 0.0, 0.0, 1.0), true, 10.1).X), 117, "put there: beside it");
+    car.x = 300.0;
+    moves.VmBeside(copy, new Vector4(112.0, 0.0, 0.0, 1.0), false, 10.2);
+    TandemVmEqualInt(TandemVmGetInt("steps"), 2, "the same look still");
+    moves.VmBeside(copy, new Vector4(112.0, 0.0, 0.0, 1.0), false, 10.4);
+    TandemVmEqualInt(TandemVmGetInt("steps"), 2, "looked again: gone");
+  }
+
+  // Our car's own speed, beside a partner's copy: a push, or thrown.
+  public static func TestOurCarIsWatched() -> Void {
+    let moves = TandemVmTestJumps.Moves(4.0, true);
+    let copy = TandemVmTestJumps.Copy();
+    let ours = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9601ul));
+    moves.MoverOf(copy.GetEntityID()).told = 12.0;
+    moves.VmBeside(copy, new Vector4(4.0, 0.0, 0.0, 1.0), false, 10.0);
+    TandemVmSetNative(ours, "velocity", ToVariant(new Vector4(6.6, 0.0, 0.0, 0.0)));
+    moves.VmBeside(copy, new Vector4(4.0, 0.0, 0.0, 1.0), false, 10.1);
+    TandemVmAssert(!StrContains(TandemVmGetStr("log"), "our car was thrown"), "a push of the bike's");
+    TandemVmSetNative(ours, "velocity", ToVariant(new Vector4(54.0, 0.0, 0.0, 0.0)));
+    moves.VmBeside(copy, new Vector4(40.0, 0.0, 0.0, 1.0), false, 10.2);
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "our car was thrown"), "thrown, as at the jump");
   }
 
   // Its owner's word 23.77 m on: its hold let go before it is put there, or

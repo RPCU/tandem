@@ -573,6 +573,11 @@ public class TandemMoved {
   public let told: Float;
   public let toldKnown: Bool;
   public let beside: EntityID;
+  // A partner's own car (MoverOf); the street cars of ours it is about to
+  // touch, looked for five times a second (NearStreet).
+  public let partners: Bool;
+  public let nears: array<EntityID>;
+  public let nearsAt: Float;
   // Run into by our car (TandemVehicleMoves.Ramming): its phase
   // (ramming::Phase: 0 held, 1 loose, 2 free, 3 led back) and since when;
   // the speed its last move gave it (W 0.0: none yet); how far off its driver's

@@ -5,6 +5,10 @@
 # turns it aims at where our V is by then, so its place jumps by as far as our
 # car was pushed (17 to 24 m). The copy, touching our car, hit it with that
 # way as its speed: 433 m/s (wheels-shove-bike 2026-12-27). With the ramming on or off.
+# Judged by our car's own speed, frame by frame (TandemVehicleMoves.WatchOurs),
+# against what two vehicles that meet can give (beside::Thrown). The engine's
+# bump figure is what a free body of the bike's mass would have taken: 32.5 m/s
+# for a touch that changed our car by 6.6 (its recording, 2026-12-27).
 # To look at: wheels-copy-jumps: our car whole, on the road.
 ensure host
 cmd god on
@@ -20,6 +24,10 @@ pause 20 # measure: time-based: some five turns of 4 s, a jump at each
 shot wheels-copy-jumps
 note "jumps: $(since | grep -oE '[0-9.]+ m from its place: teleported' | grep -oE '^[0-9]+' | tr '\n' ' ')m; hits: $(since | grep -oE "our car pushed player [0-9]+'s car at [0-9.]+" | grep -oE '[0-9.]+$' | tr '\n' ' ')m/s"
 happened "$(since | grep -c 'm from its place: teleported' || true)" "jumps of the bike's copy"
+note "our car's speed, by its own body: changes of $(since | grep -oE 'its speed changed by [0-9.]+' | grep -oE '[0-9.]+$' | sort -rn | head -5 | tr '\n' ' ')m/s at most in a frame"
+happened "$(since | grep -c 'vehicles: our car was pushed: its speed changed by' || true)" "pushes read on our car itself"
+reject 'vehicles: our car was thrown'
+# (What we tell its driver's game: 12 m/s, our car's own and a bounce.)
 reject "our car pushed player [0-9]+'s car at ([3-9][0-9]|[0-9]{3,})\."
 reject 'wheels: our car is a wreck'
 reject 'vehicle [0-9]+ blows up'

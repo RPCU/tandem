@@ -147,3 +147,39 @@ TEST_CASE("beside: in our slow motion a copy is held to its own speed, not to fi
   // A partner slowed as we are: over the same slow step.
   CHECK(moves::MoveSeconds(ours, 0.f, kFrame, 0.2f) == doctest::Approx(ours));
 }
+
+TEST_CASE("beside: a copy is not turned about in a frame") {
+  const auto turned = [](float degrees) {
+    const float half = degrees * 0.00872665f;
+    return proto::Quat{0.f, 0.f, std::sin(half), std::cos(half)};
+  };
+  const auto degrees = [](const proto::Quat &q) { return 2.f * std::atan2(q.k, q.r) / 0.0174533f; };
+  // Its word turned about by 179 degrees: 5.7 a frame.
+  CHECK(degrees(beside::Turned(turned(0.f), turned(179.f), kFrame)) ==
+        doctest::Approx(beside::kTurn * kFrame / 0.0174533f).epsilon(0.01));
+  // The short way, whichever sign the word has.
+  auto back = turned(-20.f);
+  back = {-back.i, -back.j, -back.k, -back.r};
+  CHECK(degrees(beside::Turned(turned(0.f), back, kFrame)) < 0.f);
+  // A car's own turn, 1.5 rad/s: as told, to the bit.
+  const auto car = turned(2.8f);
+  CHECK(beside::Turned(turned(0.f), car, kFrame).k == car.k);
+}
+
+TEST_CASE("beside: the push told is one two vehicles can give") {
+  // The bike at 12 m/s, our car standing: the engine said 32.5, 55.6, 433.4.
+  for (const float impact : {32.5f, 55.6f, 433.4f})
+    CHECK(beside::Push(impact, 0.f, 12.f) == doctest::Approx(14.4f));
+  CHECK(beside::Push(6.f, 0.f, 12.f) == 6.f);
+  // Our car at 20 into one that stands.
+  CHECK(beside::Push(18.f, 20.f, 0.f) == 18.f);
+  CHECK(beside::Push(std::numeric_limits<float>::quiet_NaN(), 0.f, 12.f) == 0.f);
+}
+
+TEST_CASE("beside: thrown, or only pushed") {
+  // Thrown off the road at the jump: 10.9 to 53.9 m/s, 48.6 in all.
+  CHECK(beside::Thrown(48.6f, 10.9f, 12.f));
+  // What the same bike's touches gave it after the mend.
+  for (const float change : {4.5f, 6.7f, 6.6f, 6.0f, 7.1f})
+    CHECK_FALSE(beside::Thrown(change, 0.f, 12.f));
+}
