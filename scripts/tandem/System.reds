@@ -1888,6 +1888,10 @@ public class TandemSystem extends ScriptableSystem {
   private func TickOnce() -> Void {
     this.StepClocks();
     this.LockTestSaves();
+    // Our V out of a combat nobody holds it in, in a session and after it.
+    if this.m_playing {
+      TandemHunted.Tick(this.GetGameInstance(), this.Now(), this.m_you);
+    }
     // What the world streamed in and out since, session or not (queued by
     // wraps that may run on job threads: StreamingNatives.reds).
     this.DrainStreamed();

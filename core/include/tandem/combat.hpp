@@ -147,6 +147,29 @@ ShotAim AimOf(bool named, bool combatTarget, bool point, float distance);
 enum class OwnBlow : std::uint8_t { NotLast = 0, Kill = 1, KnockOut = 2 };
 OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechanic);
 
+// ---- Every game: our V in combat with nobody who hunts it (Hunted.reds) ----
+
+// The game's combat state is a switch: "started being tracked as hostile"
+// from the first tracker that holds V, "stopped" from the last to let go, by
+// the engine's own count (research stealth.md §13.527). While it counts, its
+// word is left alone: a hunter this game cannot see hunts all the same (a host's
+// NPC in a fist fight, its proxy no hunter here: let out of it after 10 s, with
+// a notice, pair-arms 2026-12-27). Only what looks wrong is said in the log.
+// Once the count is lost (a death it was not kept through: until a load), who is
+// found around our V decides, with the other games' word.
+struct Hunt {
+  bool held{};      // in combat, for a tracker of this game
+  bool others{};    // another game's NPC hunts our V (its owner's word)
+  bool found{};     // somebody of this game that hunts it was found
+  bool countLost{}; // the engine counts our V's trackers no more
+  float quietFor{}; // seconds since it was held with nobody's word nor sight
+};
+// Keep: as it is. In, Out: the switch. Odd: as it is, a line in the log.
+enum class HuntWord : std::uint8_t { Keep = 0, In = 1, Out = 2, Odd = 3 };
+inline constexpr float kHuntQuiet = 10.f;
+inline constexpr float kHuntQuietLost = 2.f;
+HuntWord HuntWordOf(const Hunt &hunt);
+
 // ---- Every game: whether our NPCs see a remote V's puppet (Stealth.reds KeepSeen) ----
 
 // NPC senses see a puppet through its grafted visible object (Body.reds).
