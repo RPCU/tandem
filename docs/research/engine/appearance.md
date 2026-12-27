@@ -695,13 +695,18 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   (140 to 254) wherever a colour goes, to be multiplied by it; the mask is red
   for the first, green for the second, black on bare metal, skin and print, both
   sRGB. One piece mostly has both. [2.51-offline]
-- **A texture from an image in memory**: `DynamicTexture` (width +0x40, height
-  +0x44, `dataFormat` +0x58, 6 is sRGB RGBA) with an `ImageTextureGenerator`
-  (+0x88). Its PostLoad makes the texture and starts the generator (vtable
-  +0xF8: the texture to +0x38, the size to +0x58 and +0x5C); +0x110 (2.51
-  `0x1434613D0`, 3750239561) takes a PNG in an array of bytes, refuses another
-  size or depth, and the next frame uploads it (+0x108). One size, no smaller
-  ones. [2.51-offline] In game: not seen. [unverified]
+- **A texture made in memory**: a new `CBitmapTexture` (`setup` +0x54:
+  `TCM_None`, `TRF_TrueColor`, `isGamma`) whose +0x88 is a new
+  `rendRenderTextureBlobPC` (0xD0): header version 2 (1 or 2 are taken), `flags`
+  bit 0 (else it is refused), one `mipMapInfo` a size, a row 4 bytes a pixel, the
+  sizes one after the other, and in `textureData` the bytes as `raw` with state 2
+  (loaded). `PostLoad` (2.51 `0x14061CC80`) makes the texture on the video card
+  at once (its vtable's +0x158, +0x160 `0x14061CD90`), kept at +0x68; the game's
+  own `fx_dirt_3x3.xbm` is such a file. [2.51-offline] In game: not seen.
+  [unverified]
+- `DynamicTexture` with an `ImageTextureGenerator` (+0x88; vtable +0x110, 2.51
+  `0x1434613D0`, 3750239561, takes a PNG; `dataFormat` +0x58) has one size only and is uploaded a
+  frame later: given at once, the plates were black. [2.51-tested] Not used.
 - A `CBitmapTexture`'s data can be asked for again once it is on the video card:
   its blob (+0x88) has a deferred buffer (+0x78), `LoadRefAsync` (3857663888)
   gives a copy, whose +0x18 is set when it is there. [2.51-offline]

@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <string_view>
 #include <utility>
 
 namespace tandem::armpaint {
@@ -41,37 +40,6 @@ const std::array<std::uint8_t, kSteps + 1> &Darkroom() {
 std::array<float, 3> Light(std::uint32_t rgb) {
   return {static_cast<float>(rgb >> 16 & 255) / 255.f, static_cast<float>(rgb >> 8 & 255) / 255.f,
           static_cast<float>(rgb & 255) / 255.f};
-}
-
-void Big(std::vector<std::uint8_t> &out, std::uint32_t value) {
-  for (int shift = 24; shift >= 0; shift -= 8)
-    out.push_back(static_cast<std::uint8_t>(value >> shift));
-}
-
-std::uint32_t Crc(std::span<const std::uint8_t> data) {
-  static const auto s_table = [] {
-    std::array<std::uint32_t, 256> table{};
-    for (std::uint32_t n = 0; n < 256; ++n) {
-      std::uint32_t c = n;
-      for (int k = 0; k < 8; ++k)
-        c = c & 1 ? 0xEDB88320u ^ c >> 1 : c >> 1;
-      table[n] = c;
-    }
-    return table;
-  }();
-  std::uint32_t crc = 0xFFFFFFFFu;
-  for (const auto byte : data)
-    crc = s_table[(crc ^ byte) & 255] ^ crc >> 8;
-  return ~crc;
-}
-
-void Chunk(std::vector<std::uint8_t> &out, std::string_view type,
-           std::span<const std::uint8_t> data) {
-  Big(out, static_cast<std::uint32_t>(data.size()));
-  const auto from = out.size();
-  out.insert(out.end(), type.begin(), type.end());
-  out.insert(out.end(), data.begin(), data.end());
-  Big(out, Crc(std::span(out).subspan(from)));
 }
 } // namespace
 
@@ -116,43 +84,45 @@ std::optional<Painted> Paint(const Picture &base, const Picture &mask, std::uint
   return Painted{base.width, base.height, std::move(*plate)};
 }
 
-std::vector<std::uint8_t> Png(const Painted &painted) {
-  std::vector<std::uint8_t> out{0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-  std::vector<std::uint8_t> head;
-  Big(head, static_cast<std::uint32_t>(painted.width));
-  Big(head, static_cast<std::uint32_t>(painted.height));
-  head.insert(head.end(), {8, 6, 0, 0, 0}); // 8 bits, RGBA
-  Chunk(out, "IHDR", head);
-  // Each row after a filter byte (none), in blocks that are not compressed:
-  // read back at once in memory, never kept.
-  const auto row = 4 * painted.width;
-  std::vector<std::uint8_t> rows;
-  rows.reserve((row + 1) * painted.height);
-  for (std::size_t y = 0; y < painted.height; ++y) {
-    rows.push_back(0);
-    const auto from = painted.rgba.begin() + static_cast<std::ptrdiff_t>(y * row);
-    rows.insert(rows.end(), from, from + static_cast<std::ptrdiff_t>(row));
+Sizes SizesOf(const Painted &painted) {
+  Sizes sizes;
+  sizes.levels.push_back({painted.width, painted.height, 0});
+  sizes.rgba = painted.rgba;
+  const auto curve = CurveOf(true);
+  const auto &toGamma = Darkroom();
+  for (auto from = sizes.levels.back(); from.width > 1 || from.height > 1;
+       from = sizes.levels.back()) {
+    const Sizes::Level to{std::max<std::size_t>(1, from.width / 2),
+                          std::max<std::size_t>(1, from.height / 2), sizes.rgba.size()};
+    sizes.rgba.resize(to.offset + 4 * to.width * to.height);
+    const auto *source = sizes.rgba.data() + from.offset;
+    auto *pixel = sizes.rgba.data() + to.offset;
+    // What of the larger one each pixel covers: two each way, three at an odd
+    // side's end.
+    const auto span = [](std::size_t i, std::size_t small, std::size_t large) {
+      return std::pair{i * large / small, (i + 1) * large / small};
+    };
+    for (std::size_t y = 0; y < to.height; ++y)
+      for (std::size_t x = 0; x < to.width; ++x, pixel += 4) {
+        const auto [top, bottom] = span(y, to.height, from.height);
+        const auto [left, right] = span(x, to.width, from.width);
+        std::array<float, 3> light{};
+        float alpha = 0.f;
+        for (auto j = top; j < bottom; ++j)
+          for (auto i = left; i < right; ++i) {
+            const auto *one = source + 4 * (j * from.width + i);
+            for (std::size_t c = 0; c < 3; ++c)
+              light[c] += curve[one[c]];
+            alpha += one[3];
+          }
+        const auto count = static_cast<float>((bottom - top) * (right - left));
+        for (std::size_t c = 0; c < 3; ++c)
+          pixel[c] = toGamma[static_cast<std::size_t>(
+              std::clamp(light[c] / count, 0.f, 1.f) * static_cast<float>(kSteps) + 0.5f)];
+        pixel[3] = static_cast<std::uint8_t>(std::lround(alpha / count));
+      }
+    sizes.levels.push_back(to);
   }
-  std::vector<std::uint8_t> packed{0x78, 0x01};
-  packed.reserve(rows.size() + rows.size() / 65535 * 5 + 16);
-  std::uint32_t low = 1, high = 0;
-  for (std::size_t at = 0; at < rows.size();) {
-    const auto size = std::min<std::size_t>(65535, rows.size() - at);
-    packed.push_back(at + size == rows.size() ? 1 : 0);
-    packed.push_back(static_cast<std::uint8_t>(size));
-    packed.push_back(static_cast<std::uint8_t>(size >> 8));
-    packed.push_back(static_cast<std::uint8_t>(~size));
-    packed.push_back(static_cast<std::uint8_t>(~size >> 8));
-    for (std::size_t i = at; i < at + size; ++i) {
-      packed.push_back(rows[i]);
-      low = (low + rows[i]) % 65521;
-      high = (high + low) % 65521;
-    }
-    at += size;
-  }
-  Big(packed, high << 16 | low);
-  Chunk(out, "IDAT", packed);
-  Chunk(out, "IEND", {});
-  return out;
+  return sizes;
 }
 } // namespace tandem::armpaint

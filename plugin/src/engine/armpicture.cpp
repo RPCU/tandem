@@ -1,5 +1,6 @@
 // See armpicture.hpp. Offsets: RTTI's, read against the running game's first;
-// the generator's from 2.51's code (0x1434611B0, 0x143461240, 0x1434613D0).
+// where a texture keeps what is on the video card (+0x68) from 2.51's code
+// (0x14061CD90).
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -19,6 +20,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstring>
 #include <format>
 #include <map>
 #include <memory>
@@ -31,24 +33,26 @@ namespace {
 // blob on this machine's video card (rendRenderTextureBlobPC): its sizes and
 // its data, which is loaded again when asked for.
 constexpr std::size_t kWidth = 0x48, kHeight = 0x4C, kSetup = 0x54, kCompression = 0x0,
-                      kIsGamma = 0xE, kTextureResource = 0x88, kHeader = 0x30, kMips = 0x20,
-                      kData = 0x78;
-// DynamicTexture; its generator: the engine's texture (+0x38), the size it was
-// started with (+0x58, +0x5C), and "here is an image" (its vtable's +0x110).
-constexpr std::size_t kMadeWidth = 0x40, kMadeHeight = 0x44, kMadeFormat = 0x58,
-                      kMadeGenerator = 0x88;
-constexpr std::uint8_t kRgba8Gamma = 6; // DynamicTextureDataFormat.RGBA_Uint8_SRGB
-constexpr std::size_t kGeneratorTexture = 0x38, kGeneratorWidth = 0x58, kGeneratorHeight = 0x5C,
-                      kGiveImageSlot = 0x110;
-constexpr std::uint32_t kGiveImage = 3750239561;
-using GiveImage = bool (*)(void *generator, const RED4ext::DynArray<std::uint8_t> &image);
+                      kRawFormat = 0x4, kIsGamma = 0xE, kTextureResource = 0x88, kHeader = 0x30,
+                      kMips = 0x20, kData = 0x78;
+constexpr std::size_t kOnCard = 0x68; // the render thread's texture, once made
+// The blob's header, for one of our own.
+constexpr std::size_t kVersion = 0x0, kSizeInfo = 0x4, kTextureInfo = 0xC, kFlags = 0x40;
+constexpr std::uint32_t kNotCompressed = 0, kTrueColor = 1; // TCM_None, TRF_TrueColor
 
 struct Mip { // rendRenderTextureBlobMipMapInfo
   std::uint32_t rowPitch, slicePitch, offset, size;
 };
+struct SizeInfo { // rendRenderTextureBlobSizeInfo
+  std::uint16_t width, height, depth;
+};
+struct TextureInfo { // rendRenderTextureBlobTextureInfo; type 0 is a plain one
+  std::uint32_t type, dataSize, sliceSize, alignment;
+  std::uint16_t slices;
+  std::uint8_t mips;
+};
 
-RED4ext::CClass *g_bitmap = nullptr, *g_dynamic = nullptr, *g_generator = nullptr;
-std::uintptr_t g_giveImage = 0;
+RED4ext::CClass *g_bitmap = nullptr, *g_blob = nullptr;
 
 template <class T> T &At(void *object, std::size_t offset) {
   return *reinterpret_cast<T *>(static_cast<std::uint8_t *>(object) + offset);
@@ -68,17 +72,13 @@ struct Making {
   bool posted{};
   // The file thread's: the image and its size, then `done`.
   struct Image {
-    std::vector<std::uint8_t> png;
-    std::size_t width{}, height{};
-    std::uint32_t mean{}; // of what was made
-    std::size_t read{};   // bytes of the arm's own picture that are not nought
+    armpaint::Sizes sizes; // none: it could not be made
+    std::uint32_t mean{};  // of what was made
+    std::size_t read{};    // bytes of the arm's own picture that are not nought
     std::atomic_bool done{false};
   };
   std::shared_ptr<Image> image = std::make_shared<Image>();
-  RED4ext::Handle<RED4ext::CResource> made; // the DynamicTexture
-  std::uint64_t madeUs{}, givenUs{};
-  int given{};
-  bool ready{};
+  RED4ext::Handle<RED4ext::CResource> made; // set: it is on the video card
   std::string failed;
 };
 std::map<PictureKey, Making> g_pictures;
@@ -86,13 +86,6 @@ std::map<PictureKey, Making> g_pictures;
 // the game thread, once that is done.
 std::vector<Making> g_leaving;
 constexpr std::uint64_t kPatienceUs = 20'000'000;
-// The engine takes an image at any time and uploads it the next frame, also
-// when the texture is not on the video card yet: then it is lost, and the
-// plates are black (arms-colours 14:54, 2026-12-27, given in the same tick). So
-// it is given a moment later, and once more.
-constexpr std::uint64_t kSettleUs = 150'000;
-constexpr int kTimesGiven = 2;
-
 std::optional<blocks::Format> FormatOf(std::uint32_t compression) {
   switch (compression) { // ETextureCompression
   case 1:
@@ -164,41 +157,56 @@ armpaint::Picture PictureIn(const Source &source) {
   return picture;
 }
 
-RED4ext::Handle<RED4ext::CResource> Texture(std::size_t width, std::size_t height) {
-  auto *made = static_cast<RED4ext::CResource *>(g_dynamic->CreateInstance(true));
-  auto *generator = static_cast<RED4ext::ISerializable *>(g_generator->CreateInstance(true));
-  if (!made || !generator)
+// A texture like those of the game's files that are not compressed: its blob
+// has every size, the data loaded already, and its PostLoad puts it on the
+// video card. None: that did not happen.
+RED4ext::Handle<RED4ext::CResource> Texture(const armpaint::Sizes &sizes) {
+  auto *made = static_cast<RED4ext::CResource *>(g_bitmap->CreateInstance(true));
+  if (!made)
     return {};
   RED4ext::Handle<RED4ext::CResource> texture(made);
-  At<std::uint32_t>(made, kMadeWidth) = static_cast<std::uint32_t>(width);
-  At<std::uint32_t>(made, kMadeHeight) = static_cast<std::uint32_t>(height);
-  At<std::uint8_t>(made, kMadeFormat) = kRgba8Gamma;
-  At<RED4ext::Handle<RED4ext::ISerializable>>(made, kMadeGenerator) =
-      RED4ext::Handle<RED4ext::ISerializable>(generator);
+  auto *blob = static_cast<RED4ext::ISerializable *>(g_blob->CreateInstance(true));
+  if (!blob)
+    return {};
+  At<RED4ext::Handle<RED4ext::ISerializable>>(made, kTextureResource) =
+      RED4ext::Handle<RED4ext::ISerializable>(blob);
+  const auto &largest = sizes.levels.front();
+  const auto bytes = static_cast<std::uint32_t>(sizes.rgba.size());
+  At<std::uint32_t>(made, kWidth) = static_cast<std::uint32_t>(largest.width);
+  At<std::uint32_t>(made, kHeight) = static_cast<std::uint32_t>(largest.height);
+  At<std::uint32_t>(made, kSetup + kCompression) = kNotCompressed;
+  At<std::uint32_t>(made, kSetup + kRawFormat) = kTrueColor;
+  At<bool>(made, kSetup + kIsGamma) = true;
+  At<std::uint32_t>(blob, kHeader + kVersion) = 2; // the sizes one after the other
+  At<SizeInfo>(blob, kHeader + kSizeInfo) = {static_cast<std::uint16_t>(largest.width),
+                                             static_cast<std::uint16_t>(largest.height), 1};
+  auto &info = At<TextureInfo>(blob, kHeader + kTextureInfo);
+  info.type = 0;
+  info.dataSize = info.sliceSize = bytes;
+  info.alignment = 8;
+  info.slices = 1;
+  info.mips = static_cast<std::uint8_t>(sizes.levels.size());
+  At<std::uint32_t>(blob, kHeader + kFlags) = 1; // it may be used
+  auto &mips = At<RED4ext::DynArray<Mip>>(blob, kHeader + kMips);
+  mips.Reserve(static_cast<std::uint32_t>(sizes.levels.size()));
+  for (const auto &level : sizes.levels) {
+    const auto row = static_cast<std::uint32_t>(4 * level.width),
+               size = static_cast<std::uint32_t>(row * level.height);
+    mips.PushBack({row, size, static_cast<std::uint32_t>(level.offset), size});
+  }
+  auto raw = RED4ext::MakeShared<RED4ext::RawBuffer>();
+  raw->Initialize(nullptr, bytes, 16);
+  if (!raw->data)
+    return {};
+  std::memcpy(raw->data, sizes.rgba.data(), bytes);
+  auto &data = At<RED4ext::DeferredDataBuffer>(blob, kData);
+  data.raw = raw;
+  data.state = RED4ext::DeferredDataBufferState::Loaded;
   RED4ext::PostLoadParams params{};
   made->PostLoad(params); // what a texture of its files goes through once read
+  if (At<void *>(made, kOnCard) == nullptr)
+    return {};
   return texture;
-}
-
-// The image given to the texture's generator, once the engine has started it.
-PictureStep Give(Making &making) {
-  auto *generator =
-      At<RED4ext::Handle<RED4ext::ISerializable>>(making.made.GetPtr(), kMadeGenerator).GetPtr();
-  if (!generator)
-    return PictureStep::Failed;
-  if (At<void *>(generator, kGeneratorTexture) == nullptr ||
-      At<std::uint32_t>(generator, kGeneratorWidth) != making.image->width ||
-      At<std::uint32_t>(generator, kGeneratorHeight) != making.image->height)
-    return PictureStep::Wait;
-  const auto slot = *reinterpret_cast<std::uintptr_t *>(
-      *reinterpret_cast<std::uintptr_t *>(generator) + kGiveImageSlot);
-  if (slot != g_giveImage)
-    return PictureStep::Failed;
-  RED4ext::DynArray<std::uint8_t> bytes;
-  bytes.Reserve(static_cast<std::uint32_t>(making.image->png.size()));
-  bytes.Assign(making.image->png.begin(), making.image->png.end());
-  return reinterpret_cast<GiveImage>(slot)(generator, bytes) ? PictureStep::Ready
-                                                             : PictureStep::Failed;
 }
 
 PictureStep Go(const PictureKey &key, Making &making) {
@@ -214,12 +222,10 @@ PictureStep Go(const PictureKey &key, Making &making) {
             armpaint::Paint(base, mask, static_cast<std::uint32_t>(colours >> 24 & 0xFFFFFF),
                             static_cast<std::uint32_t>(colours & 0xFFFFFF));
         if (painted) {
-          image->png = armpaint::Png(*painted);
+          image->sizes = armpaint::SizesOf(*painted);
           image->mean = armpaint::Mean(painted->rgba);
           image->read = static_cast<std::size_t>(
               std::ranges::count_if(base.data, [](std::uint8_t byte) { return byte != 0; }));
-          image->width = painted->width;
-          image->height = painted->height;
         }
         image->done.store(true, std::memory_order_release);
       });
@@ -234,40 +240,24 @@ PictureStep Go(const PictureKey &key, Making &making) {
   }
   if (!making.image->done.load(std::memory_order_acquire))
     return PictureStep::Wait;
+  making.base = {}, making.mask = {};
+  if (making.image->sizes.levels.empty()) {
+    making.failed = "one of its two pictures could not be read";
+    return PictureStep::Failed;
+  }
+  making.made = Texture(making.image->sizes);
   if (!making.made) {
-    making.base = {}, making.mask = {};
-    if (making.image->png.empty()) {
-      making.failed = "one of its two pictures could not be read";
-      return PictureStep::Failed;
-    }
-    making.made = Texture(making.image->width, making.image->height);
-    if (!making.made) {
-      making.failed = "the engine made no texture";
-      return PictureStep::Failed;
-    }
-    making.madeUs = net::NowUs();
+    making.failed = "the engine made no texture of it";
+    return PictureStep::Failed;
   }
-  const auto now = net::NowUs();
-  if (now - std::max(making.madeUs, making.givenUs) < kSettleUs)
-    return PictureStep::Wait;
-  auto step = making.given < kTimesGiven ? Give(making) : PictureStep::Ready;
-  if (step == PictureStep::Ready && making.given < kTimesGiven) {
-    ++making.given;
-    making.givenUs = now;
-    step = PictureStep::Wait;
-  }
-  if (step == PictureStep::Ready) {
-    making.ready = true;
-    log::Info("arm tint: a picture of {}x{} in {:06x} and {:06x}, {:.0f} ms after it was wanted "
-              "(its mean {:06x}, {} bytes read, {} kept)",
-              making.image->width, making.image->height, key.colours >> 24 & 0xFFFFFF,
-              key.colours & 0xFFFFFF, static_cast<double>(net::NowUs() - making.sinceUs) / 1000.0,
-              making.image->mean, making.image->read, g_pictures.size());
-    making.image = {};
-  } else if (step == PictureStep::Failed) {
-    making.failed = "the engine did not take the image";
-  }
-  return step;
+  const auto &largest = making.image->sizes.levels.front();
+  log::Info("arm tint: a picture of {}x{} in {:06x} and {:06x}, {:.0f} ms after it was wanted "
+            "(its mean {:06x}, {} bytes read, {} kept)",
+            largest.width, largest.height, key.colours >> 24 & 0xFFFFFF, key.colours & 0xFFFFFF,
+            static_cast<double>(net::NowUs() - making.sinceUs) / 1000.0, making.image->mean,
+            making.image->read, g_pictures.size());
+  making.image = {};
+  return PictureStep::Ready;
 }
 } // namespace
 
@@ -279,22 +269,28 @@ bool CheckArmPictures() {
   ok = PropertyAt(feature, "CBitmapTexture", "setup", kSetup) && ok;
   ok = PropertyAt(feature, "CBitmapTexture", "renderTextureResource", kTextureResource) && ok;
   ok = PropertyAt(feature, "STextureGroupSetup", "compression", kCompression) && ok;
+  ok = PropertyAt(feature, "STextureGroupSetup", "rawFormat", kRawFormat) && ok;
   ok = PropertyAt(feature, "STextureGroupSetup", "isGamma", kIsGamma) && ok;
+  ok = ClassSizeIs(feature, "rendRenderTextureBlobPC", 0xD0) && ok;
   ok = PropertyAt(feature, "rendIRenderTextureBlob", "header", kHeader) && ok;
   ok = PropertyAt(feature, "rendIRenderTextureBlob", "textureData", kData) && ok;
-  ok = PropertyAt(feature, "rendRenderTextureBlobHeader", "mipMapInfo", kMips) && ok;
-  ok = ClassSizeIs(feature, "DynamicTexture", 0xA8) && ok;
-  ok = PropertyAt(feature, "DynamicTexture", "width", kMadeWidth) && ok;
-  ok = PropertyAt(feature, "DynamicTexture", "height", kMadeHeight) && ok;
-  ok = PropertyAt(feature, "DynamicTexture", "dataFormat", kMadeFormat) && ok;
-  ok = PropertyAt(feature, "DynamicTexture", "generator", kMadeGenerator) && ok;
-  ok = ClassSizeIs(feature, "ImageTextureGenerator", 0x60) && ok;
-  g_giveImage = FindAddress(feature, "a texture given an image", kGiveImage);
+  constexpr auto header = "rendRenderTextureBlobHeader";
+  ok = PropertyAt(feature, header, "version", kVersion) && ok;
+  ok = PropertyAt(feature, header, "sizeInfo", kSizeInfo) && ok;
+  ok = PropertyAt(feature, header, "textureInfo", kTextureInfo) && ok;
+  ok = PropertyAt(feature, header, "mipMapInfo", kMips) && ok;
+  ok = PropertyAt(feature, header, "flags", kFlags) && ok;
+  constexpr auto info = "rendRenderTextureBlobTextureInfo";
+  ok =
+      PropertyAt(feature, info, "textureDataSize", __builtin_offsetof(TextureInfo, dataSize)) && ok;
+  ok = PropertyAt(feature, info, "sliceSize", __builtin_offsetof(TextureInfo, sliceSize)) && ok;
+  ok = PropertyAt(feature, info, "dataAlignment", __builtin_offsetof(TextureInfo, alignment)) && ok;
+  ok = PropertyAt(feature, info, "sliceCount", __builtin_offsetof(TextureInfo, slices)) && ok;
+  ok = PropertyAt(feature, info, "mipCount", __builtin_offsetof(TextureInfo, mips)) && ok;
   auto *rtti = RED4ext::CRTTISystem::Get();
   g_bitmap = rtti->GetClass("CBitmapTexture");
-  g_dynamic = rtti->GetClass("DynamicTexture");
-  g_generator = rtti->GetClass("ImageTextureGenerator");
-  return ok && g_giveImage && g_bitmap && g_dynamic && g_generator;
+  g_blob = rtti->GetClass("rendRenderTextureBlobPC");
+  return ok && g_bitmap && g_blob;
 }
 
 PictureStep PictureOf(const PictureKey &key, RED4ext::Handle<RED4ext::CResource> &texture,
@@ -302,14 +298,13 @@ PictureStep PictureOf(const PictureKey &key, RED4ext::Handle<RED4ext::CResource>
   auto &making = g_pictures[key];
   if (making.sinceUs == 0)
     making.sinceUs = net::NowUs();
-  if (making.ready) {
+  if (making.made) {
     texture = making.made;
     return PictureStep::Ready;
   }
   auto step = making.failed.empty() ? Go(key, making) : PictureStep::Failed;
   if (step == PictureStep::Wait && net::NowUs() - making.sinceUs > kPatienceUs) {
     making.failed = !making.posted ? "its two pictures were still loading after 20 s"
-                    : making.made  ? "the engine had not started its texture after 20 s"
                                    : "it was not put together in 20 s";
     step = PictureStep::Failed;
   }

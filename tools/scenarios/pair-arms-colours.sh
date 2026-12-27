@@ -9,6 +9,7 @@ ensure host
 partner_join
 cmd weather mod 24h_weather_sunny
 pcmd weather mod 24h_weather_sunny
+cmd test noon # the host's clock, both games'
 query here position
 read -r hx hy hz hyaw <<<"$here"
 pat "$(awk -v x="$hx" -v y="$hy" -v z="$hz" -v w="$hyaw" 'BEGIN { r = w * atan2(0, -1) / 180

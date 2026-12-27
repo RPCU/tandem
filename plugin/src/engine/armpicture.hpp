@@ -1,9 +1,9 @@
 #pragma once
 // A partner's styled plates as a picture in that partner's two colours
 // (tandem/armpaint.hpp): made from the two pictures of the player's own files
-// the plates' material names, and handed to the engine as a texture. The
-// engine has a texture fed from an image in memory (`DynamicTexture` with an
-// `ImageTextureGenerator`; research appearance.md §13.532): it is given a PNG.
+// the plates' material names, and handed to the engine as a texture like those
+// of its own files (a `CBitmapTexture` that is not compressed; research
+// appearance.md §13.532).
 //
 // Off the game thread: the engine reads the two pictures' data again (it lets
 // go of it once they are on the video card), and the plugin's file thread puts
@@ -19,8 +19,7 @@
 #include <string>
 
 namespace tandem::plugin::engine {
-// Part of the feature "arm tint" (CheckArmTint): the classes, the layouts, the
-// generator's own functions.
+// Part of the feature "arm tint" (CheckArmTint): the classes and the layouts.
 bool CheckArmPictures();
 
 struct PictureKey {

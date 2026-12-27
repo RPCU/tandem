@@ -2,6 +2,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <vector>
@@ -113,32 +114,37 @@ TEST_CASE("armpaint: the size it is made at") {
   CHECK(armpaint::Level(2048, 2048, 1) == 0); // no smaller one: as it is
 }
 
-TEST_CASE("armpaint: a PNG, its rows whole") {
-  armpaint::Painted painted{300, 70, std::vector<std::uint8_t>(300 * 70 * 4)};
-  for (std::size_t i = 0; i < painted.rgba.size(); ++i)
-    painted.rgba[i] = static_cast<std::uint8_t>(i * 7);
-  const auto png = armpaint::Png(painted);
-  const auto big = [&](std::size_t at) {
-    return static_cast<std::uint32_t>(png[at]) << 24 | png[at + 1] << 16 | png[at + 2] << 8 |
-           png[at + 3];
-  };
-  CHECK(png[1] == 'P');
-  CHECK(big(16) == 300);
-  CHECK(big(20) == 70);
-  // The end mark's known sum, and the rows out of their plain blocks.
-  CHECK(big(png.size() - 4) == 0xAE426082u);
-  std::vector<std::uint8_t> rows;
-  std::size_t at = 33 + 8 + 2;
-  for (bool last = false; !last;) {
-    last = png[at] == 1;
-    const std::size_t size = png[at + 1] | png[at + 2] << 8;
-    CHECK((size ^ (png[at + 3] | png[at + 4] << 8)) == 0xFFFF);
-    rows.insert(rows.end(), png.begin() + static_cast<std::ptrdiff_t>(at + 5),
-                png.begin() + static_cast<std::ptrdiff_t>(at + 5 + size));
-    at += 5 + size;
+TEST_CASE("armpaint: every size of a picture, each half the last") {
+  armpaint::Painted painted{8, 4, std::vector<std::uint8_t>(8 * 4 * 4, 255)};
+  for (std::size_t y = 0; y < 4; ++y) // its left half black
+    for (std::size_t x = 0; x < 4; ++x)
+      for (std::size_t c = 0; c < 3; ++c)
+        painted.rgba[4 * (y * 8 + x) + c] = 0;
+  const auto sizes = armpaint::SizesOf(painted);
+  REQUIRE(sizes.levels.size() == 4); // 8x4, 4x2, 2x1, 1x1
+  std::size_t at = 0, width = 8, height = 4;
+  for (const auto &level : sizes.levels) {
+    CHECK(level.width == width);
+    CHECK(level.height == height);
+    CHECK(level.offset == at);
+    at += 4 * width * height;
+    width = std::max<std::size_t>(1, width / 2);
+    height = std::max<std::size_t>(1, height / 2);
   }
-  REQUIRE(rows.size() == (300 * 4 + 1) * 70);
-  CHECK(rows[0] == 0);
-  CHECK(rows[1] == painted.rgba[0]);
-  CHECK(rows[(300 * 4 + 1) * 69 + 1] == painted.rgba[300 * 4 * 69]);
+  CHECK(sizes.rgba.size() == at);
+  CHECK(std::equal(painted.rgba.begin(), painted.rgba.end(), sizes.rgba.begin()));
+  const auto pixel = [&](std::size_t level, std::size_t x) {
+    const auto *from = sizes.rgba.data() + sizes.levels[level].offset + 4 * x;
+    return std::array<int, 4>{from[0], from[1], from[2], from[3]};
+  };
+  CHECK(pixel(2, 0) == std::array{0, 0, 0, 255});
+  CHECK(pixel(2, 1) == std::array{255, 255, 255, 255});
+  // Half the light, not half the number.
+  CHECK(std::abs(pixel(3, 0)[0] - 188) <= 1);
+  CHECK(pixel(3, 0)[3] == 255);
+  // An odd side: the last row or column is not lost.
+  const auto odd = armpaint::SizesOf({3, 1, {0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255}});
+  REQUIRE(odd.levels.size() == 2);
+  CHECK(odd.rgba.size() == 16);
+  CHECK(odd.rgba[12] > 100);
 }

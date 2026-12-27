@@ -92,6 +92,14 @@ Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now) {
   return !hidden || now >= armsCheckAt ? Arms::Hide : Arms::Keep;
 }
 
+Plates PlatesStep(bool settled, bool seen, float since) {
+  if (since >= kPlatesHeldS)
+    return Plates::Done;
+  if (!settled)
+    return Plates::Hold;
+  return seen ? Plates::Done : Plates::Go;
+}
+
 namespace {
 constexpr std::string_view kBodies = "base\\characters\\common\\player_base_bodies\\appearances\\";
 constexpr std::uint64_t Body(std::string_view app) { return Fnv(app, Fnv(kBodies)); }

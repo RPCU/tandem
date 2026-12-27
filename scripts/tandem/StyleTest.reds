@@ -8,8 +8,10 @@
 //   test scene A B          the scene's pair alone (0xRRGGBB in decimal,
 //                           linear), as if our V had a style: what styled
 //                           plates with no colours of their own are drawn in
+//   test noon               the world's clock on to the next noon, to judge
+//                           colours by (never back; the clock stays there)
 //
-// Taken off again by the test reset (Back).
+// The style is taken off again by the test reset (Back).
 
 @addField(PlayerPuppet)
 public let tandemTestStyle: Bool;
@@ -17,6 +19,14 @@ public let tandemTestStyle: Bool;
 public abstract class TandemStyleTest {
   // True: the command was one of ours.
   public static func Command(game: GameInstance, command: String) -> Bool {
+    if Equals(command, "test noon") {
+      let time = GameInstance.GetTimeSystem(game);
+      let day = 86400;
+      let now = GameTime.GetSeconds(time.GetGameTime());
+      time.SetGameTimeBySeconds(now + (day + day / 2 - now % day) % day);
+      TandemNative.Log("test style: noon");
+      return true;
+    }
     if !StrBeginsWith(command, "test style ") && !StrBeginsWith(command, "test scene ") {
       return false;
     }

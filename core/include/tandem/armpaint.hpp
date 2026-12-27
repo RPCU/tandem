@@ -6,7 +6,7 @@
 // plates are a picture in light grey where a style's colour goes, a mask that
 // says which of the two goes there (red the first, green the second), and
 // their own look elsewhere: put together here into a picture of that
-// partner's own, handed to the engine as a PNG.
+// partner's own.
 
 #include "tandem/blocks.hpp"
 
@@ -38,7 +38,16 @@ std::uint32_t Mean(std::span<const std::uint8_t> rgba);
 // at the base's size. None: one of the two cannot be read.
 std::optional<Painted> Paint(const Picture &base, const Picture &mask, std::uint32_t first,
                              std::uint32_t second);
-std::vector<std::uint8_t> Png(const Painted &painted);
+// The picture and each half of it down to one pixel, one after the other, as a
+// texture on the video card has them.
+struct Sizes {
+  struct Level {
+    std::size_t width{}, height{}, offset{};
+  };
+  std::vector<Level> levels;
+  std::vector<std::uint8_t> rgba;
+};
+Sizes SizesOf(const Painted &painted);
 
 // How many times a side is halved for the picture to be no longer than
 // kLongest; `levels`: how many sizes there are.

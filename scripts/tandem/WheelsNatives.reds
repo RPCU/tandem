@@ -286,6 +286,8 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func ArmsPart(component: String) -> Bool
   // ArmsStep: 0 keep, 1 its own arms hidden, 2 shown again.
   public static native func ArmsStep(hide: Bool, hidden: Bool, armsCheckAt: Float, now: Float) -> Int32
+  // PlatesStep: 0 held, 1 shown and looked at again, 2 shown for good.
+  public static native func PlatesStep(settled: Bool, seen: Bool, since: Float) -> Int32
   public static native func Reseats(dressed: Bool, seatChanged: Bool) -> Bool
   public static native func YieldsSeat(yielded: Bool, driverSeat: Bool, claimed: Bool) -> Bool
   // SeatStep: 0 keep, 1 tried, 2 checked.

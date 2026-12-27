@@ -17,6 +17,7 @@ blue='b > 0.45 && r < 0.5 * b && g < 0.5 * b'
 ensure host
 address="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450
 cmd weather mod 24h_weather_sunny
+cmd test noon
 cmd test arms holster
 cmd test scene 255 16776960
 expect "test style: the scene's pair is 255 and 16776960" 5
@@ -26,7 +27,12 @@ joins() { # ARGS...
   expect "arms: player [0-9]+'s Items.StrongArms on its body: [1-9][0-9]* keys" 40
 }
 shown() {
-  pause 2 # settle: the arms out
+  pause 3 # settle: the arms out, their picture on them
+  # Held back until its picture is there, then drawn: the four parts of its
+  # hands (they stayed off for good, 2026-12-27).
+  local on_it=''
+  query on_it arms
+  grep -qE '^Items.StrongArms own 0 hands [4-9]' <<<"$on_it" || fail "its drawn arms are not all there: $on_it"
   aim_at_partner ours tandem-peer
   shot "arms-colours-$1"
 }

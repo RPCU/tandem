@@ -308,7 +308,7 @@ public abstract class TandemArms {
     TandemArms.Other(puppet, body as ScriptedPuppet, drawn);
     TandemArms.See(system, puppet, body, drawn);
     TandemArms.Painted(system, puppet, body, drawn);
-    let step = TandemPuppetRules.ArmsStep(puppet.armsSeen >= 2, puppet.armsHidden, puppet.armsCheckAt, system.Now());
+    let step = TandemPuppetRules.ArmsStep(puppet.armsSeen >= 2 && ArraySize(puppet.armsUnpainted) == 0, puppet.armsHidden, puppet.armsCheckAt, system.Now());
     if step == 0 {
       return;
     }
@@ -466,20 +466,17 @@ public abstract class TandemArms {
 
   // A drawn arm of a style is seen in its player's own colours from the start:
   // each part as it comes is off, its own arms on, until the picture of its
-  // plates is on it; a second and a half at most, then as it is. Each tick
-  // until its hands are seen so.
+  // plates is on it (core's PlatesStep). Each tick until its hands are seen so.
   private static func Painted(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
     if puppet.armsPainted || !TDBID.IsValid(drawn) {
       return;
     }
-    let late = system.Now() - puppet.armsDrawnAt > 1.5;
-    let held = ArraySize(puppet.armsUnpainted);
-    let done = TandemArmColours.Paint(puppet, body, !late);
-    if late || done && held > 0 && held == ArraySize(puppet.armsUnpainted) {
+    let settled = TandemArmColours.Paint(puppet, body, true);
+    let step = TandemPuppetRules.PlatesStep(settled, puppet.armsSeen >= 2, system.Now() - puppet.armsHeldAt);
+    if step != 0 {
       TandemArmColours.Show(puppet);
-      puppet.armsPainted = late;
     }
-    puppet.armsPainted = puppet.armsPainted || puppet.armsSeen >= 2;
+    puppet.armsPainted = step == 2;
   }
 
   // A look at the drawn item's hands, when due (Drive); another item in its
@@ -488,6 +485,7 @@ public abstract class TandemArms {
     if drawn != puppet.armsDrawn {
       puppet.armsDrawn = drawn;
       puppet.armsDrawnAt = system.Now();
+      puppet.armsHeldAt = system.Now();
       puppet.armsSeen = 0;
       puppet.armsCheckAt = 0.0;
       puppet.armsMissing = false;

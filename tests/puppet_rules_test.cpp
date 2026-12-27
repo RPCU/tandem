@@ -272,6 +272,18 @@ TEST_CASE("puppets: its own arms hidden while an arm cyberware is drawn, shown a
   CHECK(puppets::ArmsStep(false, false, 0.0f, 5.0f) == Arms::Keep);
 }
 
+TEST_CASE("puppet rules: a styled arm's plates wait for their colours, and none stays off") {
+  using puppets::Plates;
+  CHECK(puppets::PlatesStep(false, false, 0.1f) == Plates::Hold);
+  // Its other parts were seen first and its picture came 1.4 s later: held for
+  // good, the plates were not drawn at all (arms-colours, 2026-12-27 16:02).
+  CHECK(puppets::PlatesStep(false, true, 1.4f) == Plates::Hold);
+  CHECK(puppets::PlatesStep(true, true, 1.5f) == Plates::Done);
+  CHECK(puppets::PlatesStep(true, false, 0.3f) == Plates::Go);
+  CHECK(puppets::PlatesStep(false, true, 3.0f) == Plates::Done);
+  CHECK(puppets::PlatesStep(false, false, 9.0f) == Plates::Done);
+}
+
 namespace {
 std::uint64_t Fnv(std::string_view text) {
   std::uint64_t hash = 0xCBF29CE484222325;

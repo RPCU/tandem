@@ -84,27 +84,27 @@ public abstract class TandemArmColours {
   }
 
   // The styled plates on a partner's body in its own two colours (the plugin's
-  // engine/armtint.hpp): each part that has some, as it comes. True: none waits
-  // for its picture any more. Parts of a drawn arm are off while theirs is
-  // made (`hold`), so that none is seen in our V's colours first.
+  // engine/armtint.hpp): each part that has some, as it comes. True: all are,
+  // and were before this look. Parts of a drawn arm are off until then
+  // (`hold`), so that none is seen in our V's colours first.
   public static func Paint(puppet: ref<TandemPuppet>, body: ref<GameObject>, hold: Bool) -> Bool {
-    let done = true;
+    let settled = true;
     for component in body.GetComponents() {
       if StrBeginsWith(NameToString(component.GetName()), "a0_") {
         let look = TandemNative.ArmTint(component, puppet.player);
-        let waits = Equals(look, n"tandem_tint_waits");
-        if hold && IsNameValid(look) && component.IsEnabled() {
-          component.Toggle(false);
-          ArrayPush(puppet.armsUnpainted, component);
-        }
-        if waits {
-          done = false;
-        } else if IsNameValid(look) {
-          component.ChangeAppearance(look);
+        if IsNameValid(look) {
+          settled = false;
+          if hold && component.IsEnabled() {
+            component.Toggle(false);
+            ArrayPush(puppet.armsUnpainted, component);
+          }
+          if NotEquals(look, n"tandem_tint_waits") {
+            component.ChangeAppearance(look);
+          }
         }
       }
     }
-    return done;
+    return settled;
   }
 
   // A drawn arm's parts held back (Paint) are seen again.

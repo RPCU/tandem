@@ -915,6 +915,10 @@ struct TandemPuppetRules : Red::IScriptable {
   static std::int32_t ArmsStep(bool hide, bool hidden, float armsCheckAt, float now) {
     return static_cast<std::int32_t>(puppets::ArmsStep(hide, hidden, armsCheckAt, now));
   }
+  // PlatesStep: 0 held, 1 shown and looked at again, 2 shown for good.
+  static std::int32_t PlatesStep(bool settled, bool seen, float since) {
+    return static_cast<std::int32_t>(puppets::PlatesStep(settled, seen, since));
+  }
   static bool YieldsSeat(bool yielded, bool driverSeat, bool claimed) {
     return puppets::YieldsSeat(yielded, driverSeat, claimed);
   }
@@ -1580,6 +1584,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(ArmsGroup);
   RTTI_METHOD(ArmsPart);
   RTTI_METHOD(ArmsStep);
+  RTTI_METHOD(PlatesStep);
   RTTI_METHOD(Reseats);
   RTTI_METHOD(YieldsSeat);
   RTTI_METHOD(SeatStep);
