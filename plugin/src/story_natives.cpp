@@ -1143,6 +1143,12 @@ struct TandemStory : Red::IScriptable {
         out.EmplaceBack(Red::CString(std::string(fact).c_str()));
     return out;
   }
+  static Red::DynArray<Red::CString> OwnPeople(Red::CString id) {
+    Red::DynArray<Red::CString> out;
+    for (const auto ref : own::PeopleOf(id.c_str()))
+      out.EmplaceBack(Red::CString(std::string(ref).c_str()));
+    return out;
+  }
   static Red::CString OwnPinPath(Red::CString id) {
     const auto *content = own::Find(id.c_str());
     return Red::CString(content ? std::string(content->pin).c_str() : "");
@@ -3143,6 +3149,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(OwnGigIds);
   RTTI_METHOD(OwnGigsReport);
   RTTI_METHOD(OwnFacts);
+  RTTI_METHOD(OwnPeople);
   RTTI_METHOD(OwnPinPath);
   RTTI_METHOD(OwnQuestPath);
   RTTI_METHOD(SendEffect);

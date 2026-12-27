@@ -50,6 +50,11 @@ expect 'home: our V.s gains given' 60
 expect "own: activity .* stands at home: [0-9]+ fact\(s\) set, quest set done (true|false), pin set done true" 90
 cmd story activity "$marker"
 expect "openworld: activity $marker phase 0 at " 10
+# Its people, which our save has out (the join's was made with it open): sent
+# away, once none of them stands in our world.
+people=$(since | grep -oE "own: the people of activity [^:]+: [0-9]+" | tail -1 | grep -oE '[0-9]+$' || true)
+happened "${people:-0}" "communities and spawners of the activity"
+expect 'own: [0-9]+ community\(ies\) and spawner\(s\) of activities done in co-op sent away, 0 still to see to' 60
 if [ "${facts:-none}" != none ]; then
   for fact in ${facts//|/ }; do
     world_fact now "$fact"

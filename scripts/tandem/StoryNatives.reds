@@ -300,6 +300,8 @@ public native class TandemStory extends IScriptable {
   public static native func OwnHomeHolds(sinceApplied: Float, distance: Float) -> Bool;
   public static native func OwnKnown(id: String) -> Bool;
   public static native func OwnFacts(id: String) -> array<String>;
+  // An activity's communities ("c REF") and spawners ("s REF").
+  public static native func OwnPeople(id: String) -> array<String>;
   public static native func OwnPinPath(id: String) -> String;
   public static native func OwnQuestPath(id: String) -> String;
   // The gigs done apart that stand in this world (catalogue ids): their own

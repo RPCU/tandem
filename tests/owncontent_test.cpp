@@ -215,6 +215,27 @@ Meet(ApartGigs &gigs,
 }
 } // namespace
 
+TEST_CASE("an activity's people are its own: each known piece, nobody's twice, no gig") {
+  using People = std::vector<std::string_view>;
+  CHECK(own::PeopleOf("ma_bls_ina_se1_01") ==
+        People{"c #ma_bls_ina_se1_01_com", "c #ma_bls_ina_se1_01_victim_com"});
+  CHECK(own::PeopleOf("").empty());
+  CHECK(own::PeopleOf("sts_ep1_03").empty());
+  std::set<std::string_view> all;
+  std::size_t activities = 0;
+  for (const auto &content : own::Catalogue()) {
+    const auto people = own::PeopleOf(content.id);
+    activities += !people.empty();
+    for (const auto ref : people) {
+      CAPTURE(ref);
+      CHECK((ref.starts_with("c ") || ref.starts_with("s ")));
+      CHECK(ref.size() > 3);
+      CHECK(all.insert(ref).second);
+    }
+  }
+  CHECK(activities >= 150);
+}
+
 TEST_CASE("each gig's own phase is read from the game data, under a gig root") {
   CHECK(own::NodePath("7.2.7") == std::vector<std::uint16_t>{7, 2, 7});
   CHECK(own::NodePath("50") == std::vector<std::uint16_t>{50});

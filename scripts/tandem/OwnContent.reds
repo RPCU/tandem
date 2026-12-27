@@ -56,6 +56,11 @@ public class TandemOwnContent {
   private let m_holding: Bool;
   private let m_gigTest: Bool;
   private let m_gigTestDone: Bool;
+  // The people of the activities that stand here, still to be sent away in
+  // this load (SendAway), and when they are next looked at.
+  private let m_people: array<String>;
+  private let m_peopleOf: array<String>; // whose they are, asked once a load
+  private let m_peopleAt: Float;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -69,6 +74,7 @@ public class TandemOwnContent {
     }
     if solo {
       this.Home(now);
+      this.SendAway(now);
     } else if guest {
       this.Tick(now, apart);
     }
@@ -226,6 +232,8 @@ public class TandemOwnContent {
 
   // A ledger came (a load, the trip home): looked at again.
   public func Again() -> Void {
+    ArrayClear(this.m_people);
+    ArrayClear(this.m_peopleOf);
     this.m_settled = false;
     this.m_apartDue = true;
     this.m_tries = 0;
@@ -250,6 +258,8 @@ public class TandemOwnContent {
     for key in keys {
       if !this.Stand(key, now) {
         left += 1;
+      } else {
+        this.NotePeople(this.IdOf(key));
       }
     }
     this.m_settled = left == 0;
@@ -286,6 +296,99 @@ public class TandemOwnContent {
       TandemDegraded.Fallback("own content partly done", s"\(this.NameOf(id, key)): not in the catalogue, its pin only");
     }
     return true;
+  }
+
+  // ---- an activity's people (core own::PeopleOf) ----
+
+  // Its phase had them out before our V came by, in the save too: the fight
+  // stood there again at home, though its pin says done.
+  private func NotePeople(id: String) -> Void {
+    if ArrayContains(this.m_peopleOf, id) {
+      return;
+    }
+    ArrayPush(this.m_peopleOf, id);
+    let people = TandemStory.OwnPeople(id);
+    for ref in people {
+      if !ArrayContains(this.m_people, ref) {
+        ArrayPush(this.m_people, ref);
+      }
+    }
+    if ArraySize(people) > 0 {
+      TandemNative.Log(s"own: the people of activity \(id): \(ArraySize(people)) community(ies) and spawner(s) to be away");
+    }
+  }
+
+  // Every 5 s until each is seen to: sent away the game's own way, as their
+  // phase does at its end. Never while one of them is in our world (a
+  // community switched with its people out crashed the game, HostWorld.reds
+  // EntryLive): once they have streamed out.
+  private func SendAway(now: Float) -> Void {
+    if ArraySize(this.m_people) == 0 || now < this.m_peopleAt {
+      return;
+    }
+    this.m_peopleAt = now + 5.0;
+    let world = GameInstance.GetWorldStateSystem();
+    if !IsDefined(world) || !world.IsReady() {
+      return;
+    }
+    let sent = 0;
+    let i = ArraySize(this.m_people) - 1;
+    while i >= 0 {
+      let state = this.PeopleState(world, this.m_people[i]);
+      if state == 2 {
+        this.Dismiss(world, this.m_people[i]);
+        sent += 1;
+      }
+      if state >= 1 {
+        ArrayErase(this.m_people, i);
+      }
+      i -= 1;
+    }
+    if sent > 0 || ArraySize(this.m_people) == 0 {
+      TandemNative.Log(s"own: \(sent) community(ies) and spawner(s) of activities done in co-op sent away, \(ArraySize(this.m_people)) still to see to");
+    }
+  }
+
+  // 0 not to be told yet (not in our world's record, or its people are out),
+  // 1 away already, 2 to be sent away.
+  private func PeopleState(world: ref<WorldStateSystem>, people: String) -> Int32 {
+    let ref = CreateNodeRef(StrAfterFirst(people, " "));
+    if StrBeginsWith(people, "s ") {
+      let spawner = world.GetPopulationSpawner(ref);
+      if !IsDefined(spawner) {
+        return 0;
+      }
+      if !spawner.IsActive() {
+        return 1;
+      }
+      let out = spawner.GetActiveEntityIDs();
+      let spawned = spawner.GetSpawnedEntityIDs();
+      let restored = spawner.GetRestoredEntityIDs();
+      let reserved = spawner.GetReservedEntityIDs();
+      return ArraySize(out) + ArraySize(spawned) + ArraySize(restored) + ArraySize(reserved) > 0 ? 0 : 2;
+    }
+    let community = world.GetCommunity(ref);
+    if !IsDefined(community) {
+      return 0;
+    }
+    let active = false;
+    let entries = community.GetEntries();
+    for entry in entries {
+      active = active || IsDefined(entry) && entry.IsActive();
+    }
+    if !active {
+      return 1;
+    }
+    return TandemHostWorld.PeopleOut(community) ? 0 : 2;
+  }
+
+  private func Dismiss(world: ref<WorldStateSystem>, people: String) -> Void {
+    let ref = CreateNodeRef(StrAfterFirst(people, " "));
+    if StrBeginsWith(people, "s ") {
+      world.DeactivatePopulationSpawner(ref);
+    } else {
+      world.DeactivateCommunity(ref);
+    }
   }
 
   // The gigs done apart that stand in this world (the ledger's: made to
