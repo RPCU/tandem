@@ -455,7 +455,7 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   the cursor back on its row; **not seen**: a held arrow's one step, any pad. **A guest in a session has none of the
   host's rows**: its settings page is its own rows, and its status lines say
   the host's in one line, "Host's rules: enemy health x1.6, enemy damage
-  x1.0, detection x1.2, level gap 8, friendly fire off" (`Status-HostRules`, `Rule-*`,
+  x1.0, detection x1.2, level gap 8, friendly fire on" (`Status-HostRules`, `Rule-*`,
   `TandemSettings.HostRulesLine`, from the `Rules` the host sent), on the
   Co-op page and the settings
   page alike. Not on a page, with their default for everyone: revive (10 s, `revive.md`), loot (each their
@@ -513,7 +513,7 @@ value)`: the plugin checks it with tandem.ini's own parser
   following); `name` is what a running session was set up with, so a
   change during one waits for its end (the description says so,
   `Settings-NextSession`).
-- **What they do**: `friendly_fire` (`friendly_fire = off` by default;
+- **What they do**: `friendly_fire` (on by default;
   `combat.md`): the Vs' hits hurt each other. `enemy_scaling` (on by
   default; `npcs.md`, "Enemy scaling"): hostile NPCs tougher for each
   extra player near them, by `enemy_scaling_health` (the Enemy health

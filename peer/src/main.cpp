@@ -9800,7 +9800,7 @@ int main(int argc, char **argv) {
     // endpoint for whoever joins.
     if ((options.friendlyFire || options.enemyScaling || options.enemyDamage) && options.host &&
         !rulesSent && endpoint->IsJoined()) {
-      const bool friendly = options.friendlyFire.value_or(false);
+      const bool friendly = options.friendlyFire.value_or(true); // tandem.ini's default
       // (The level gap the mock host's endpoint has always used: the plain
       // mean.)
       const auto rules = tandem::scaling::WithEnemyDamage(

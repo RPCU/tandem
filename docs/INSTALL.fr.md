@@ -442,7 +442,7 @@ s'il faut quitter sans sauvegarder.
 L'hôte décide, pour tous ceux de sa session (Paramètres coop, sur le jeu de
 l'hôte ; la page d'un invité montre celles de l'hôte en une ligne,
 « Règles de l'hôte : santé ennemie x1.6, dégâts ennemis x1.0, détection x1.2, écart de niveau 8,
-tirs alliés : non ») :
+tirs alliés : oui ») :
 
 <!-- prettier-ignore -->
 | Ligne | Recommandé | Quoi |
@@ -451,7 +451,7 @@ tirs alliés : non ») :
 | **Dégâts ennemis** | x1.0 | ce que font les tirs, lames et explosifs des ennemis, le même pour chacun, de x0.5 à x3.0 ; pas une chute, un baril ni le tir d'un partenaire |
 | **Détection** | x1.2 | la vitesse à laquelle ennemis, caméras et tourelles vous repèrent, à deux : de x1.0 (comme en solo) à x2.0 ; la page la dit aussi pour trois (x1.4) |
 | **Écart de niveau** | 8 | les ennemis suivent le niveau moyen des joueurs, au plus à ce nombre de niveaux au-dessus du joueur le plus bas : 5, 8, 12, sans limite |
-| **Tirs alliés** | non | vos tirs, lames et grenades blessent les autres joueurs |
+| **Tirs alliés** | oui | vos tirs, lames et grenades blessent les autres joueurs : visez bien ; sur non, jamais |
 
 Santé ennemie et détection multiplient la difficulté du jeu, que la page
 nomme. Un coup ne prend jamais plus de votre santé que ce que permet la

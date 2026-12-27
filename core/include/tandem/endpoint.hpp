@@ -960,8 +960,8 @@ public:
   // when nothing was sent (not ours to say, nobody to send to, refused by the rules).
   bool SendCombat(proto::Message message);
   // The session's rules as this game knows them (the host's own; a guest's,
-  // what the host said; none yet: every flag off).
-  proto::Rules Rules() const { return m_rules.value_or(proto::Rules{}); }
+  // what the host said; none yet: proto::kRulesUnsaid).
+  proto::Rules Rules() const { return m_rules.value_or(proto::kRulesUnsaid); }
   // The host's card (proto::HostCard: its host ID on the relay). Host: ours,
   // said to each guest with the world (at its welcome, at a resync). Guest:
   // the host's, once it said it.

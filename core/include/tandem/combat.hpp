@@ -7,6 +7,7 @@
 
 #include "tandem/protocol.hpp"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string_view>
@@ -570,6 +571,44 @@ bool Special(const proto::NpcStrike &strike);
 inline bool FriendlyFire(const proto::Rules &rules) {
   return (rules.flags & proto::kRuleFriendlyFire) != 0;
 }
+
+// ---- a V's shot at another V: one pull of the trigger is one hit ----
+// (combat.md, "A partner's hit"; the user, 2026-12-27.) The game caps what
+// one hit may take from a V at a share of its health, by difficulty; it does
+// so per hit, and each pellet of a shotgun is one: a blast at arm's length
+// would down a healthy partner. So the pellets of one shot share one cap. An
+// enemy's shotgun stays the game's.
+class PartnerShots {
+public:
+  // The attacker's game, as it sends a hit on `victim`: whether it is of the
+  // same shot as the last one sent there (kHitSameShot): the same weapon
+  // (0: none known) at the same moment of the game's time, which the game
+  // itself tells a shot by (`at`, the attack's; 0 or less: unknown).
+  bool SameAsLast(proto::PlayerId victim, std::uint64_t weapon, float at);
+  // The victim's game, as a hit of `from` arrives (in the order they were
+  // sent): the number of its shot, never 0.
+  std::uint32_t Arrived(proto::PlayerId from, bool same);
+  // What of `damage` lands: the hits of shot `shot` take `cap` together at
+  // most (0 or less: no cap). `whole`: an attack whose damage the game sets
+  // itself (an explosion's fixed share of V's health) lands whole when it is
+  // the shot's first. Shot 0 (no shot: a tick of a burn): that hit alone.
+  float Lands(std::uint32_t shot, float damage, float cap, bool whole);
+  void Clear();
+
+private:
+  struct Sent {
+    std::uint64_t weapon{};
+    float at{};
+  };
+  struct Taken {
+    std::uint32_t shot{};
+    float damage{};
+  };
+  std::map<proto::PlayerId, Sent> m_sent;
+  std::map<proto::PlayerId, std::uint32_t> m_last;
+  std::array<Taken, 32> m_taken{}; // by shot number: the last ones
+  std::uint32_t m_shots{};
+};
 
 // ---- an enemy a player brought down: who else is paid for it ----
 // (progression.md, "XP rules": the user, 2026-12-26: every player who took

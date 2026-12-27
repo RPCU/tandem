@@ -103,7 +103,13 @@ public native class TandemFight extends IScriptable {
   public static native func SendWound(npc: Uint32, player: Uint32, part: Int32, wound: Int32, position: Vector4)
   public static native func SendPoise(npc: Uint32, poise: Float)
   public static native func SendDifficulty(level: Int32)
-  public static native func SendAreaHit(player: Uint32, physical: Float, thermal: Float, electric: Float, chemical: Float, attackType: Int32, flags: Int32, position: Vector4, direction: Vector4, attack: TweakDBID, weapon: TweakDBID)
+  // Our V's hit on another V; `at`: its attack's time (a shot's own mark).
+  public static native func SendAreaHit(player: Uint32, physical: Float, thermal: Float, electric: Float, chemical: Float, attackType: Int32, flags: Int32, position: Vector4, direction: Vector4, attack: TweakDBID, weapon: TweakDBID, at: Float)
+  // Such a hit on ours: the number of its shot (one pull of the trigger,
+  // however many pellets), and what of its damage lands, the hits of one
+  // shot sharing `cap` (combat::PartnerShots). Any thread.
+  public static native func PartnerShot(player: Uint32, flags: Int32) -> Uint32
+  public static native func PartnerLands(shot: Uint32, damage: Float, cap: Float, whole: Bool) -> Float
   public static native func SendThrow(id: Uint32, kind: Int32, flags: Int32, item: TweakDBID, origin: Vector4, velocity: Vector4, npc: Uint32, at: Uint32)
   public static native func SendThrowEnd(id: Uint32, how: Int32, position: Vector4)
   // Where a throw of ours is now (a few times a second in flight); and what a copy at `copy` does about the real one's word: 0

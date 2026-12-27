@@ -1142,6 +1142,7 @@ TEST_CASE("referee: an NPC's hit says it is an enemy's, a V's area hit never") {
                  kSecond);
   guest.Received(1, proto::AreaHit{.from = 1, .player = 2, .flags = proto::kHitCannotKill},
                  kSecond);
+  guest.Received(1, proto::AreaHit{.from = 1, .player = 2, .flags = proto::kHitSameShot}, kSecond);
   CHECK(Rules(guest).empty());
   guest.Received(1, proto::PlayerHit{.player = 2, .physical = 1.f, .flags = 128}, kSecond);
   guest.Received(1, proto::AreaHit{.from = 1, .player = 2, .flags = proto::kHitByEnemy}, kSecond);

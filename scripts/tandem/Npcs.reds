@@ -273,6 +273,8 @@ public class TandemTwinPending {
 public class TandemSentDamage {
   public let values: array<Float>;
   public let pierce: Float;
+  // Another V's (PartnerFire.reds): which shot of theirs (0: none).
+  public let shot: Uint32;
 }
 
 // Kept on the hit itself, set by the tick before the hit is queued: the
