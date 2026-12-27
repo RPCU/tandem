@@ -193,6 +193,13 @@ def cpp_structs(src: str) -> dict[str, list[tuple[str, str]]]:
     return out
 
 
+def cpp_properties(src: str) -> dict[str, set[str]]:
+    out = {}
+    for m in re.finditer(r'^RTTI_DEFINE_CLASS\([\w:]+, "(\w+)", \{(.*?)\}\);', src, re.M | re.S):
+        out[m.group(1)] = set(re.findall(r"RTTI_PROPERTY\((\w+)\)", m.group(2)))
+    return out
+
+
 def reds_structs(src: str) -> dict[str, list[tuple[str, str]]]:
     out = {}
     for m in re.finditer(r"native struct (\w+) \{(.*?)^\}", src, re.M | re.S):
@@ -231,6 +238,16 @@ def main() -> int:
         want = [(reds_of(k), f) for k, f in sa[name]]
         if want != sb[name]:
             errors.append(f"{name}: C++ fields {want}, script fields {sb[name]}")
+    # Each field of a script struct registered with the engine: one that is not
+    # stops the game at its start ("Missing native property").
+    known = cpp_properties(cpp)
+    for name in sorted(sb):
+        if name not in known:
+            errors.append(f"{name}: a native struct of the scripts, but no RTTI_DEFINE_CLASS")
+            continue
+        for _, field in sb[name]:
+            if field not in known[name]:
+                errors.append(f"{name}.{field}: declared, but no RTTI_PROPERTY")
     for message in errors:
         print(f"natives: {message}")
     print(f"natives: {len(b)} functions, {len(sb)} structs checked, {len(errors)} problem(s)")
