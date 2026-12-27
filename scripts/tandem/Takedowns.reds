@@ -832,7 +832,8 @@ public class TandemTakedowns extends ScriptableSystem {
     let unconscious = IsDefined(body) && ScriptedPuppet.IsUnconscious(body);
     // A proxy is no body of ours to act on: handed to another game between
     // the request's arrival and this tick, its owner answers no more here.
-    let ours = IsDefined(body) && !TandemOwn.IsProxy(this.GetGameInstance(), body.GetEntityID());
+    // Nor is a child (Outcomes.reds IsChild): nobody grabs one.
+    let ours = IsDefined(body) && !TandemOwn.IsProxy(this.GetGameInstance(), body.GetEntityID()) && !TandemOutcomes.IsChild(body);
     return TandemTakedownRules.Early(ours, IsDefined(puppet), IsDefined(held) && held.player != event.player, event.action, dead, defeated, unconscious);
   }
 

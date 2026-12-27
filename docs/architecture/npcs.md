@@ -329,7 +329,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   defeated yet, and a fist fight's opponent, are laid down alive by their
   health's own limit, and their quest decides (2026-12-13, by reading, not
   run: a guest's last bullet killed a cyberpsycho the host's would have
-  left defeated). With no puppet of the striker here the strike goes to
+  left defeated). A child of the crowd is hurt by nothing another game says
+  (`TandemOutcomes.IsChild`: a strike, a harmful effect, a grab; research
+  §13.526): the game has no death for one. With no puppet of the striker here the strike goes to
   the pools alone, and not at all on an invulnerable NPC
   (`TandemOutcomes.Invulnerable`); one that kills there plays the death a
   killing hit plays (from the front), on the owner's body and told to every
