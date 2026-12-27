@@ -59,6 +59,9 @@ public class TandemTradeTable {
   private let m_theirs: array<ref<gameItemData>>;
   // Items of their side our game lacks (a mod): the trade is never agreed.
   private let m_unknownTheirs: Int32;
+  // Those of a quest, or that cannot leave a V: their game should not have
+  // put them there (TandemTradeTable.WhyNot, judged by their game alone).
+  private let m_questTheirs: Int32;
   // The screen, once it is up; whether it is to be drawn again; when we
   // asked the game for it.
   private let m_screen: wref<FullscreenVendorGameController>;
@@ -838,13 +841,26 @@ public class TandemTradeTable {
     this.SendOffer();
   }
 
-  public func ToggleAgree() -> Void {
-    // Their side holds an item our game lacks (a mod): it cannot come
-    // here, so we never agree, and nothing changes hands.
-    if !TandemTrade.TradeWeConfirmed() && this.m_unknownTheirs > 0 {
+  // Their side holds what cannot come here: we never agree, and nothing
+  // changes hands. An item our game lacks (a mod); one of a quest, which our
+  // own quests ask for and our V loses again as it leaves the session.
+  private func TheirsCannotCome() -> Bool {
+    if this.m_unknownTheirs > 0 {
       this.Notice("Trade-Unknown", 5.0, TandemCoop.NameOf(TandemTrade.TradeWith()));
       TandemNative.Log(s"trade: their side has \(this.m_unknownTheirs) item(s) our game lacks: not agreed");
       TandemDegraded.Fallback("record substituted", s"a trade's other side has \(this.m_unknownTheirs) item(s) our game lacks: not agreed");
+      return true;
+    }
+    if this.m_questTheirs > 0 {
+      this.Notice("Trade-NotForTrade", 5.0, TandemText.Get("Trade-Not-Quest"));
+      TandemNative.Log(s"trade: their side has \(this.m_questTheirs) item(s) of a quest: not agreed");
+      return true;
+    }
+    return false;
+  }
+
+  public func ToggleAgree() -> Void {
+    if !TandemTrade.TradeWeConfirmed() && this.TheirsCannotCome() {
       return;
     }
     if TandemTrade.TradeWeConfirmed() {
@@ -1341,6 +1357,7 @@ public class TandemTradeTable {
     let player = GetPlayer(this.m_game);
     ArrayClear(this.m_theirs);
     this.m_unknownTheirs = 0;
+    this.m_questTheirs = 0;
     let count = TandemTrade.TradeItemCount(1);
     let i = 0;
     while i < count {
@@ -1368,7 +1385,14 @@ public class TandemTradeTable {
     let data = Inventory.CreateItemData(params, player);
     if IsDefined(data) {
       this.Stamp(data, 1, i, item);
-      ArrayPush(this.m_theirs, data);
+      this.TakeTheir(data);
+    }
+  }
+
+  private func TakeTheir(data: ref<gameItemData>) -> Void {
+    ArrayPush(this.m_theirs, data);
+    if data.HasTag(n"Quest") || data.HasTag(n"UnequipBlocked") || Equals(data.GetItemType(), gamedataItemType.Gen_Keycard) {
+      this.m_questTheirs += 1;
     }
   }
 

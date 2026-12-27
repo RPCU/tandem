@@ -270,6 +270,22 @@ public class TandemVmTestTrade {
     TandemVmEqualStr(TandemTradeTable.WhyNot(player, null), "Trade-Not-Inventory", "no item data");
   }
 
+  // Their game put a quest item, a keycard or something that cannot leave a V
+  // on the table (it alone judged it): shown, and never agreed to.
+  public static func TestAQuestItemOfTheirsIsNotAgreedTo() -> Void {
+    VmScene.Reset();
+    let none: array<CName>;
+    let jacket = TandemVmTestTrade.Item(t"Items.Jacket_01_basic_01", gamedataItemType.Clo_OuterChest, none);
+    let quest = TandemVmTestTrade.Item(t"Items.Quest_01", gamedataItemType.Gen_Misc, [n"Quest"]);
+    let card = TandemVmTestTrade.Item(t"Items.Keycard_01", gamedataItemType.Gen_Keycard, none);
+    let table = new TandemTradeTable();
+    TandemVmAssert(!table.VmTestTheirs(jacket), "a jacket: agreed to");
+    TandemVmAssert(table.VmTestTheirs(quest), "a quest item: not");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Trade-NotForTrade: Not for trade: a quest item", "said");
+    table = new TandemTradeTable();
+    TandemVmAssert(table.VmTestTheirs(card), "a keycard: not");
+  }
+
   public static func TestWhyClosed() -> Void {
     TandemVmEqualStr(TandemTradeTable.WhyClosed(1), "Trade-Declined", "declined");
     TandemVmEqualStr(TandemTradeTable.WhyClosed(7), "Trade-Left", "gone");
@@ -796,4 +812,12 @@ public class TandemVmTestTradeSave {
     TandemVmTestTradeSave.Run(table, 300.5, 330.0);
     TandemVmEqualInt(saves.vmPlain, 1, "after it");
   }
+}
+
+// One more item of theirs; whether their side cannot come here.
+@addMethod(TandemTradeTable)
+public func VmTestTheirs(data: ref<gameItemData>) -> Bool {
+  this.m_game = GetGameInstance();
+  this.TakeTheir(data);
+  return this.TheirsCannotCome();
 }
