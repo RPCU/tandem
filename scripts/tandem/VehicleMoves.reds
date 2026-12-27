@@ -561,8 +561,16 @@ public class TandemVehicleMoves {
     if moved.ram == 0 && !rams {
       return false;
     }
+    // Our world slowed, a copy's speed is not the one its move gave it
+    // (moves::MoveSeconds): held, as before.
+    let times = GameInstance.GetTimeSystem(this.system.GetGameInstance());
+    if IsDefined(times) && times.IsTimeDilationActive() {
+      return this.Unram(moved);
+    }
     let has = body.GetLinearVelocity();
-    let hit = (moved.ram == 1 || moved.ram == 3) && moved.ramGiven.W > 0.0 && TandemRamRules.Hit(moved.ramGiven, has);
+    // (By our car, beside it: a wall or a prop of our world's is no hit.)
+    let touched = IsDefined(ours) && Vector4.Distance(ours.GetWorldPosition(), is) < 9.0;
+    let hit = touched && (moved.ram == 1 || moved.ram == 3) && moved.ramGiven.W > 0.0 && TandemRamRules.Hit(moved.ramGiven, has);
     let off = moved.ram == 3 ? Vector4.Length(moved.ramOff) : Vector4.Distance(is, said);
     let next = TandemRamRules.Next(moved.ram, rams, hit, IsDefined(car as BikeObject), now - moved.ramAt, off);
     if next == 0 {

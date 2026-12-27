@@ -168,6 +168,15 @@ public class TandemVmTestRamming {
     TandemVmSetInt("vmRidden", 9600);
     TandemVmTestRamming.Round(moves, 10.2);
     TandemVmEqualInt(moves.m_movers[0].ram, 0, "our V in it now: held");
+    // Something else stops it, our car far off: no hit of ours.
+    moves = TandemVmTestRamming.Moves();
+    TandemVmSetInt("vmRams", 1);
+    TandemVmTestRamming.Round(moves, 10.1);
+    TandemVmSetNative(TandemVmTestRamming.Car(9601ul), "position", ToVariant(new Vector4(-20.0, 5.0, 0.0, 1.0)));
+    TandemVmSetNative(TandemVmTestRamming.Car(9600ul), "velocity", ToVariant(new Vector4(4.0, 0.0, 0.0, 0.0)));
+    TandemVmTestRamming.Round(moves, 10.2);
+    TandemVmEqualInt(moves.m_movers[0].ram, 1, "not hit by us");
+    TandemVmEqualInt(TandemVmGetInt("vmBumps"), 0, "nothing told");
     moves = TandemVmTestRamming.Moves();
     TandemVmSetInt("vmRams", 1);
     moves.VmDrives(null, 10.0);
