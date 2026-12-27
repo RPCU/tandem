@@ -90,7 +90,8 @@ TEST_CASE("block: what each fix mended is seen before it, and gone after it") {
                     .plan = {{4., 1, What::Walk, kAtCorner}},
                     .starts = {kBeside, {140.f, -7.f, 0.f}},
                     .drops = false},
-                   {.lateCar = false},
+                   // (The spot rule, a later fix, mends it too: off as it was.)
+                   {.lateCar = false, .yieldsSpot = false},
                    "block: car twice"});
   // Two saves: the host has cleared the corner; one of the story's people is
   // the guest's alone. Neither is shared where the host's world decides.
