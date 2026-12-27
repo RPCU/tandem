@@ -266,6 +266,13 @@ Respawned RespawnSaid(bool first, bool rebuilt, std::int32_t tries) {
 
 bool RemoveAsked(bool removeMode, bool playerMounted) { return removeMode && !playerMounted; }
 
+Fade FadeStep(float stood, bool parked, float nearest, float fading) {
+  if (fading >= 0.f)
+    return fading >= kFadeFor ? Fade::Go : Fade::Wait;
+  return stood >= (parked ? kFadeParked : kFadeStood) && nearest >= kFadeNear ? Fade::Out
+                                                                              : Fade::Wait;
+}
+
 bool RemoveTimed(float density, float removedAt, float now) {
   if (density < kDensityQuiet)
     return false;

@@ -376,6 +376,19 @@ public abstract class VmStubsTraffic {
     return removeMode && !playerMounted;
   }
 
+  // No dissolve here: it goes at its time all the same.
+  public static func TandemWheels_DissolveEvent(visible: Bool) -> ref<IScriptable> {
+    return null;
+  }
+
+  // Core's (tests/traffic_rules_test.cpp).
+  public static func TandemTrafficRules_FadeStep(stood: Float, parked: Bool, nearest: Float, fading: Float) -> Int32 {
+    if fading >= 0.0 {
+      return fading >= 1.0 ? 2 : 0;
+    }
+    return stood >= (parked ? 10.0 : 4.0) && nearest >= 4.0 ? 1 : 0;
+  }
+
   public static func TandemTrafficRules_RemoveTimed(density: Float, removedAt: Float, now: Float) -> Bool {
     if density < 5.0 {
       return false;
@@ -1044,6 +1057,31 @@ public class TandemVmTestTraffic {
     traffic.VmTestStart(10.6, 7u);
     traffic.VmTestShare(system);
     TandemVmEqualInt(TandemVmGetInt("disposed"), 2, "the second, 0.6 s on");
+  }
+
+  // One that stands in our V's sight and goes nowhere: drawn out after 10 s
+  // (parked; 4 s in a lane), then removed. It stayed for as long as our V
+  // looked, 96 s on our screen alone (pair-near-cars, 2026-12-27).
+  public static func TestShareFadesOneThatStaysInSight() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetInt("notOurArea", 1);
+    TandemVmSetInt("disposed", 0);
+    TandemVmSetStr("setting:overlap_despawn", "remove");
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    traffic.VmTestLive(VmTraffic.Parked(8704ul, new Vector4(0.0, 20.0, 0.0, 1.0)));
+    traffic.VmTestShare(system);
+    traffic.VmTestNow(19.0);
+    traffic.VmTestShare(system);
+    TandemVmEqualInt(TandemVmGetInt("disposed"), 0, "it may drive off yet");
+    traffic.VmTestNow(20.1);
+    traffic.VmTestShare(system);
+    TandemVmEqualInt(TandemVmGetInt("disposed"), 0, "drawn out, not gone at once");
+    traffic.VmTestNow(21.2);
+    traffic.VmTestShare(system);
+    TandemVmEqualInt(TandemVmGetInt("disposed"), 1, "gone, our V looking still");
   }
 
   public static func TestShareRemovesAbandonedTraffic() -> Void {

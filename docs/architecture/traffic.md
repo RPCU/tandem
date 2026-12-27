@@ -354,7 +354,11 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   freed behind a manager, `../research/engine/vehicles.md` §13.192; never while
   the scene detaches: the dispose gate, `../research/engine/vehicles.md`
   §13.157), two a second and never in the player's sight
-  (within 50 m in the camera's view: it waits; 27 disposed in one tick,
+  (within 50 m in the camera's view: it waits; one that stands there, 4 s, a
+  parked one 10 s, with our V 4 m off or more, is drawn out by the game's dissolve
+  and gone 1 s later, `FadesOut`, `traffic::FadeStep`: it stayed for as long as our V
+  looked, 96 s in the middle of a road on the guest's screen alone, pair-near-cars
+  2026-12-27; not run in game; 27 disposed in one tick,
   a burning wreck among them, and the game died, and again at 30 a second,
   2026-11-23), with whoever
   sits in them. No proxy is spawned within 5 m of one of ours still there
