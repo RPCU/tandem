@@ -111,9 +111,6 @@ public class TandemWheelsSync {
   // Bumps already told, by player: one per contact.
   private let m_bumpPlayers: array<Uint32>;
   private let m_bumpAt: array<Float>;
-  // Our push on that player's standing car, its copy's to take on the tick
-  // (Shoves): fixed slots too, W 1.0 while it waits.
-  private let m_bumpPush: array<Vector4>;
   // Area owner: the chases we said, by shared vehicle.
   private let m_chaseIds: array<Uint32>;
   private let m_chaseTargets: array<Uint32>;
@@ -281,7 +278,6 @@ public class TandemWheelsSync {
     // (two vehicles' at once may; AGENTS.md, hooks on job threads).
     ArrayResize(this.m_bumpPlayers, 8);
     ArrayResize(this.m_bumpAt, 8);
-    ArrayResize(this.m_bumpPush, 8);
     // Said, as Activities.reds Start: loaded out of a gunfight in a car.
     TandemWheels.SendCombat(0, 0u, TDBID.None());
   }
@@ -338,7 +334,6 @@ public class TandemWheelsSync {
     this.TakeEvents(system);
     this.Drove();
     this.Pushes();
-    this.Shoves(system);
     if now - this.m_lastSample >= 0.25 || this.m_dirty {
       this.m_lastSample = now;
       this.m_dirty = false;
@@ -367,7 +362,6 @@ public class TandemWheelsSync {
     while slot < ArraySize(this.m_bumpPlayers) {
       this.m_bumpPlayers[slot] = 0u;
       this.m_bumpAt[slot] = 0.0;
-      this.m_bumpPush[slot] = Vector4(0.0, 0.0, 0.0, 0.0);
       slot += 1;
     }
     ArrayClear(this.m_chaseIds);
@@ -1154,7 +1148,15 @@ public class TandemWheelsSync {
     if player == 0u {
       return; // a shared world vehicle's is Traffic.reds's
     }
-    TandemWheels.NoteContact(player);
+    // (Each of the two cars says the contact: ours, how hard it was pushed.)
+    if mine == vehicle {
+      TandemWheels.NoteContact(player, impact);
+    }
+    // One that has its weight here: what it took is read from its speed
+    // (TandemVehicleMoves.Ramming).
+    if system.Moves().HasWeight(theirs.GetEntityID()) {
+      return;
+    }
     // One per contact, by player: its slot, else a free one (0), else the
     // first (more drivers than slots: a bump told once more).
     let i = ArrayFindFirst(this.m_bumpPlayers, player);
@@ -1175,24 +1177,8 @@ public class TandemWheelsSync {
     let way = theirs.GetWorldPosition() - mine.GetWorldPosition();
     way.Z = 0.0;
     way = Vector4.Normalize(way) * impact;
-    this.m_bumpPush[i] = Vector4(way.X, way.Y, way.Z, 1.0);
     TandemWheels.SendBump(player, way, theirs.GetWorldPosition());
     TandemNative.Log(s"wheels: our car pushed player \(player)'s car at \(impact) m/s");
-  }
-
-  // A partner's standing car takes our push here too, at once, as its own game
-  // will (TandemVehicleMoves.Shove): on our screen it stood like a wall, and
-  // moved half a second later, if at all.
-  private func Shoves(system: ref<TandemSystem>) -> Void {
-    let i = 0;
-    while i < ArraySize(this.m_bumpPush) {
-      let push = this.m_bumpPush[i];
-      if push.W > 0.0 {
-        this.m_bumpPush[i] = Vector4(0.0, 0.0, 0.0, 0.0);
-        system.Moves().Shove(TandemTraffic.Body(this.m_game, system.LastCarOf(this.m_bumpPlayers[i])), push);
-      }
-      i += 1;
-    }
   }
 
   // Pushes the others' cars gave ours that our game did not feel itself.

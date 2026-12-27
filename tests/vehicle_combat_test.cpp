@@ -428,6 +428,22 @@ TEST_CASE("a push between players' cars is applied once: not when our game felt 
   ledger.Contact(4, t + 3'200'000);
   CHECK(ledger.Due(t + 3'600'000).empty());
 
+  // Felt weaker than it was (the copy had slowed on us by the time it came):
+  // the rest, a moment after our last contact, and no more of it after.
+  ledger.Contact(10, t + 1'000'000, 1.5f);
+  ledger.Contact(10, t + 1'050'000, 0.5f);
+  ledger.Receive({.player = 10, .impulse = {6, 0, 0}, .atUs = t + 900'000}, t + 1'060'000);
+  CHECK(ledger.Due(t + 1'100'000).empty());
+  due = ledger.Due(t + 1'160'000);
+  REQUIRE(due.size() == 1);
+  CHECK(due[0].impulse.x == doctest::Approx(4.f));
+  ledger.Receive({.player = 10, .impulse = {6, 0, 0}, .atUs = t + 1'000'000}, t + 1'200'000);
+  CHECK(ledger.Due(t + 1'900'000).empty());
+  // Felt as hard, or all but: nothing.
+  ledger.Contact(11, t + 1'000'000, 5.5f);
+  ledger.Receive({.player = 11, .impulse = {6, 0, 0}, .atUs = t + 1'000'000}, t + 1'060'000);
+  CHECK(ledger.Due(t + 1'900'000).empty());
+
   // Too old (behind a loading screen), or absurd: nothing; too strong: clamped.
   ledger.Receive({.player = 5, .impulse = {1, 0, 0}, .atUs = t}, t + 5'000'000);
   ledger.Receive({.player = 6, .impulse = {300, 0, 0}, .atUs = t + 6'000'000}, t + 6'000'000);
