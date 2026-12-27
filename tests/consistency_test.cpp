@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -608,6 +609,31 @@ std::set<proto::NpcId> Keys(const std::map<proto::NpcId, proto::NpcSpawn> &npcs)
 // Quick digests and resyncs: the same rules, scaled down.
 constexpr Timing kQuick{.digest = 100ms, .resyncCooldown = 200ms};
 } // namespace
+
+TEST_CASE(
+    "a guest that joins in a change of weather hears where it is now, not where it was said") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kQuick);
+  REQUIRE_MESSAGE(host, error);
+  // The host's game says its world every 10 s: the word kept for a newcomer
+  // is as old as that (here 4 s, of a change of 40 s).
+  host->SetWorld(
+      {.weather = 0x77, .weatherFrom = 0x78, .weatherBlend = 40.f, .weatherProgress = 0.25f});
+  Pump({host.get()}, [](std::size_t, const auto &) { return false; }, 4s);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error, kQuick);
+  REQUIRE_MESSAGE(guest, error);
+  std::optional<proto::World> heard;
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *world = std::get_if<events::HostWorld>(&event); world && i == 1 && !heard)
+        heard = world->world;
+    return heard.has_value();
+  }));
+  CHECK(heard->weatherFrom == 0x78);
+  CHECK(heard->weatherProgress >= 0.34f);
+  CHECK(heard->weatherProgress < 1.f);
+}
 
 TEST_CASE("a guest converges on the host's world although a third of what the host sends is lost") {
   // Lost and doubled on purpose: an NPC's word whose spawn was lost, a state twice.

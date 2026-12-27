@@ -2097,6 +2097,7 @@ private:
   void SendLocalRadioNow();
   std::optional<proto::World> m_world;
   std::uint32_t m_worldRevision{};
+  std::uint64_t m_worldAtUs{}; // when our game (the host) said m_world
   std::map<proto::NpcId, proto::NpcSpawn> m_npcs;
   std::map<proto::NpcId, proto::NpcHealth> m_npcHealth;
   std::map<proto::NpcId, proto::NpcHold> m_npcHolds;

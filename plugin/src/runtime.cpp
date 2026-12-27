@@ -31,6 +31,7 @@
 #include "tandem/session.hpp"
 #include "tandem/settings.hpp"
 #include "tandem/takedowns.hpp"
+#include "tandem/weather.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -1379,13 +1380,18 @@ std::optional<proto::World> Runtime::TakeWorld() {
 void Runtime::PushHostWorld(const proto::World &world) {
   std::lock_guard _(m_lock);
   m_hostWorld = world;
+  m_hostWorldAtUs = net::PeekNowUs();
   ++m_hostWorldChanges;
 }
 
 std::optional<proto::World> Runtime::HostWorld(std::uint32_t &changes) {
   std::lock_guard _(m_lock);
   changes = m_hostWorldChanges;
-  return m_hostWorld;
+  if (!m_hostWorld)
+    return std::nullopt;
+  // As of now: a change of weather has gone on since the word came (a load of
+  // ours stood in between, a tick of the script every 2 s).
+  return weather::AsOf(*m_hostWorld, static_cast<float>(net::PeekNowUs() - m_hostWorldAtUs) / 1e6f);
 }
 
 void Runtime::SubmitLocalPaused(bool paused) {

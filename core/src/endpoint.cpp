@@ -15,6 +15,7 @@
 #include "tandem/progress.hpp"
 #include "tandem/timebubble.hpp"
 #include "tandem/traffic.hpp"
+#include "tandem/weather.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -2030,8 +2031,11 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
         Send(peer, vitals);
   }
   if (domains & proto::kDomainWorld) {
+    // (Said when our game last spoke of it, up to 10 s ago: a change of
+    // weather has gone on since.)
     if (m_world)
-      Send(peer, *m_world);
+      Send(peer,
+           weather::AsOf(*m_world, static_cast<float>(net::PeekNowUs() - m_worldAtUs) / 1e6f));
     if (m_difficulty)
       Send(peer, *m_difficulty);
     if (m_rules)
@@ -3407,6 +3411,7 @@ void Endpoint::SetWorld(proto::World world) {
     return; // a guest's world is the host's
   world.revision = ++m_worldRevision;
   m_world = world;
+  m_worldAtUs = net::PeekNowUs();
   Broadcast(world);
 }
 

@@ -1196,14 +1196,15 @@ private:
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::VehicleRadio>> m_radios; // m_lock
   std::optional<proto::World> m_localWorld;                                          // m_lock
   std::optional<proto::World> m_hostWorld;                                           // m_lock
-  std::uint32_t m_hostWorldChanges{};                                                // m_lock
-  std::vector<proto::Message> m_npcOutbox;                                           // m_lock
-  std::vector<NpcStatesOut> m_npcStates;                                             // m_lock
-  std::vector<proto::Message> m_streetOutbox;                                        // m_lock
-  std::set<proto::TrafficId> m_racerSpawns;                                          // m_lock
-  std::vector<proto::TrafficStates> m_trafficStates;                                 // m_lock
-  std::vector<StreetEvent> m_streetEvents;                                           // m_lock
-  std::vector<proto::TrafficLights> m_lightsIn;                                      // m_lock
+  std::uint64_t m_hostWorldAtUs{};                   // m_lock: when it came
+  std::uint32_t m_hostWorldChanges{};                // m_lock
+  std::vector<proto::Message> m_npcOutbox;           // m_lock
+  std::vector<NpcStatesOut> m_npcStates;             // m_lock
+  std::vector<proto::Message> m_streetOutbox;        // m_lock
+  std::set<proto::TrafficId> m_racerSpawns;          // m_lock
+  std::vector<proto::TrafficStates> m_trafficStates; // m_lock
+  std::vector<StreetEvent> m_streetEvents;           // m_lock
+  std::vector<proto::TrafficLights> m_lightsIn;      // m_lock
   mutable std::mutex m_lightsLock;               // a light's hook: never held across an engine call
   std::vector<proto::TrafficLight> m_lightsSaid; // m_lightsLock
   std::vector<std::uint64_t> m_lightsFollowed; // sorted                             // m_lightsLock
