@@ -422,8 +422,11 @@ What is shared, in short:
   bar, markers on the HUD, minimap and map. Pings and scanner tags reach
   your partners. Partners are in your phone's contacts: call them. To stop
   sharing scans with one, pick their name there, then **Hang up**; **Call**
-  shares again. The game closes the phone in combat and in scenes: hang up
-  before or after. A partner who leaves is no longer linked.
+  shares again. With a cyberdeck, scan a partner's V: the quickhack panel
+  offers the same as the phone (trade, join, ask to join you, see through
+  their optics, call), at no cost and with no harm to them. The game closes the
+  phone in combat and in scenes; the panel still offers the call in combat.
+  A partner who leaves is no longer linked.
 - **Down, not dead**: a V that would die while a partner is up goes down,
   a partner revives it by holding the interact key on it for 10 seconds. If nobody comes within 2 minutes
   (counted on your screen), it is out: it gets up beside a partner once

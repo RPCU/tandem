@@ -1,0 +1,26 @@
+# The game's quickhack panel on the partner our V looks at (the scenario
+# turned it there, aim_at_partner): the scanner held (LB, Tab), the entry the
+# scenario asked for reached (its `press down` lines go at "# DOWNS"), accepted
+# (X, F). The scanner's key is still held then: ours must close it by itself.
+limit 40
+sim npc neutral 0 3
+act equip holster
+# The first pad step nudges the view until the game takes input.
+stick right 0 0 0.1
+wait 0.5
+act target view
+check tid != 0
+act look target 9
+wait 0.8
+hold lb
+wait 1.5
+cmd test query scan
+say SCANNING
+# The scenario's screenshots: the panel up, nothing accepted yet.
+wait 1.2
+# DOWNS
+press x 0.1
+wait 1
+cmd test query scan
+release lb
+wait 0.5
