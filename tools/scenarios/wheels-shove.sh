@@ -1,15 +1,17 @@
 # As host, our car driven into a partner's car that stands, its V at the wheel: it gives way on our screen, then is led back to where its own game has it
 # shellcheck shell=bash disable=SC2317,SC2154
-# vehicle-combat.md, "Two players' cars" (TandemVehicleMoves.Shove): held
-# where its owner says, it was a wall. The mock player's car stands (0 m/s)
-# and never moves for a push, so the copy goes and comes back.
-# To look at: wheels-shove-hit: the partner's car knocked aside, its V in it.
+# vehicle-combat.md, "Two players' cars" (TandemVehicleMoves.Ramming): held
+# where its driver's game says, it was a wall. The mock player's car stands
+# (0 m/s) and never moves for a push, so the copy goes and comes back.
+# RAM_VEHICLE: what the partner sits on (wheels-shove-bike: a bike).
+# To look at: wheels-shove-hit: the partner's car knocked aside, its V in it;
+# ours slowed by it, not stopped dead.
 ensure host
 cmd god on
 cmd police off
 at jumps-street
 # (It stands 18 m east of our V, up the street, across it.)
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-speed 0 --drive-radius 18 --drive-seconds 240 --body female
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --vehicle "${RAM_VEHICLE:-Vehicle.v_standard2_archer_hella_player}" --drive-speed 0 --drive-radius 18 --drive-seconds 240 --body female
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect 'seated in seat_front_left' 40
@@ -25,18 +27,19 @@ query stood car player "$pid"
 mark
 $game pilot run "$out/shove.pilot" >"$out/pilot-shove.log" 2>&1 &
 driver=$!
-expect "wheels: our car pushed player [0-9]+'s car at [0-9.]+ m/s" 30
-expect "vehicles: a partner's standing car takes our push here \([0-9.]+ m/s\)" 3
+expect "vehicles: our car hit player [0-9]+'s (car|bike): it gives way here \([0-9.]+ m/s\)" 30
 query hit car player "$pid"
 shot wheels-shove-hit
 wait "$driver" || true
-pause 3 # settle: led back (1.5 s after the push)
+pause 5 # settle: led back (at most 4 s once free for 0.6 s)
 query back car player "$pid"
 metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'; }
-note "the partner's car: $(metres "$stood" "$hit") m off as it was hit, $(metres "$stood" "$back") m off 3 s later"
+note "the partner's car: $(metres "$stood" "$hit") m off as it was hit, $(metres "$stood" "$back") m off 5 s later"
 expect_value "$(metres "$stood" "$hit")" '>=' 0.1
 expect_value "$(metres "$stood" "$back")" '<=' 0.5
 await_value rider '~' ' seat_front_left ' 5 mounted puppet
-happened 1 "a partner's standing car pushed by ours"
+hits=$(since | grep -c 'vehicles: our car hit player' || true)
+note "$hits hit(s) told"
+happened "$hits" "hits of ours on a partner's standing car or bike"
 cmd god off
 reject 'watchdog: game thread silent'
