@@ -33,6 +33,11 @@ bool ConversationClosed(std::uint64_t scene);
 // our V (a quest's, or its options not closed): its shop's vendor record
 // kept while the freeze lasts, for the notice at its vendor.
 void NoteRefusedConversation(std::uint64_t scene);
+// A shop's conversation not started for our V because the character is the
+// host's where it stands (`hosts`), or started: its last word (any thread).
+// Withheld: that, or refused as above, for the shop's vendor record.
+void NoteHostsConversation(std::uint64_t scene, bool hosts);
+bool ShopTalkWithheld(std::uint64_t record);
 // Game thread: whether the shop of that vendor record (a TweakDBID) had its
 // conversation refused on our V in this freeze.
 bool ShopTalkRefused(std::uint64_t record);

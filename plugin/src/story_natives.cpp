@@ -728,6 +728,11 @@ struct TandemStory : Red::IScriptable {
     return tandem::conversations::TellRefusedShop(
         entity, entity != 0 && engine::ShopTalkRefused(vendor.value), told);
   }
+  // A shop's record: its conversation did not start for our V here, the last
+  // time it would have (the host's, or a quest's).
+  static bool ShopTalkWithheld(Red::TweakDBID vendor) {
+    return engine::ShopTalkWithheld(vendor.value);
+  }
   // Spike C2: log phases and their journal nodes.
   static void QuestTrace(bool on) { engine::SetQuestTrace(on); }
   static Red::CString FreezeReport() { return Red::CString(engine::QuestFreezeReport().c_str()); }
@@ -3181,6 +3186,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ActivitiesGrouped);
   RTTI_METHOD(KeepConversations);
   RTTI_METHOD(TellRefusedShop);
+  RTTI_METHOD(ShopTalkWithheld);
   RTTI_METHOD(ActivitiesSend);
   RTTI_METHOD(ActivitiesSteps);
   RTTI_METHOD(ActivitiesLift);

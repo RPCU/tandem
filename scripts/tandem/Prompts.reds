@@ -734,9 +734,11 @@ public class TandemPrompts {
     if !IsDefined(player) {
       return false;
     }
-    if PlayerPuppet.GetSceneTier(player) >= 2 {
-      return true;
-    }
+    return PlayerPuppet.GetSceneTier(player) >= 2 || TandemPrompts.DialogUp(game);
+  }
+
+  // A dialogue's choices on screen.
+  public static func DialogUp(game: GameInstance) -> Bool {
     let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIInteractions);
     if !IsDefined(board) {
       return false;
