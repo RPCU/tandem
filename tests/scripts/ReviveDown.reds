@@ -250,6 +250,23 @@ public class TandemVmTestReviveDown {
     TandemVmEqualStr(TandemVmGetStr("revive sent"), "2 1", "told to the one we held");
   }
 
+  // A menu seen for a second: too short for the clock to tell, its key let go
+  // unheard all the same.
+  public static func TestOurMenuEndsOurHold() -> Void {
+    let revive = VmRevive.Scene(1);
+    let system = TandemVmGet("system:TandemSystem") as TandemSystem;
+    system.m_revive = revive;
+    revive.VmTestClock(100.0);
+    revive.VmTestHolding(2u);
+    system.NotePauseMenu(true);
+    TandemVmEqualInt(Cast<Int32>(revive.m_holding), 0, "it ends as the menu opens");
+    TandemVmEqualStr(TandemVmGetStr("revive sent"), "2 1", "told to the one we held");
+    revive.VmTestClock(101.0);
+    revive.VmTestHolding(2u);
+    system.NotePauseMenu(false);
+    TandemVmEqualInt(Cast<Int32>(revive.m_holding), 2, "its close ends nothing");
+  }
+
   // Her puppet is to lie and never gets into the workspot: said once, 8 s
   // later, as a fallback; without a body of hers here, nothing is.
   public static func TestADownedPuppetThatWouldNotLie() -> Void {

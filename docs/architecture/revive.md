@@ -108,7 +108,8 @@
   120 s start again when it stops; with nobody up there is nothing to count.
   Nor do they, a hold or the 5-minute cooldown run while a pause menu, ours
   or a partner's, holds the world (`Follow`); a hold of ours over 2 s of
-  pause is given up: its key was let go under the menu, unheard.
+  pause is given up: its key was let go under the menu, unheard. Our own menu, the
+  pause or the hub, ends our hold as it opens, however short.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
   (`HUDProgressBarController`), for two minutes here. **Out is explained** (2026-12-26, not
   run in game): the revive says the 5 minutes, and down again within them
