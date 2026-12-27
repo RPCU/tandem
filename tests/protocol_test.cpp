@@ -694,8 +694,9 @@ TEST_CASE("an appearance past its limits is refused") {
   CHECK_FALSE(Decode(Encode(big)).has_value());
   big.armColours = kArmColoursOn; // black and black
   CHECK(Decode(Encode(big)).has_value());
-  // A whole V's shape is sent with its look, never streamed: some bytes.
-  CHECK(Encode(Appearance{.shape = std::vector<ShapePart>(8, {1, 2})}).size() <= 160);
+  // A whole V's shape is sent with its look, never streamed: some bytes (8 of
+  // them the arms' two colours, there or not).
+  CHECK(Encode(Appearance{.shape = std::vector<ShapePart>(8, {1, 2})}).size() <= 168);
   CHECK(IsReliable(Appearance{}));
   CHECK(IsReliable(Held{}));
   CHECK(ChannelOf(Shot{}) == Channel::State);
