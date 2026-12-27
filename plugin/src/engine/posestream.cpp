@@ -1259,6 +1259,7 @@ struct SleeveSlot {
   std::uintptr_t rigAt = 0;
   std::uint32_t count = 0;
   std::array<std::uint32_t, sleeves::kBones> at{};
+  std::array<std::array<float, 2>, sleeves::kBones> aside{}; // where each is under a sleeve
 };
 std::array<SleeveSlot, 8> g_sleeves;
 std::atomic_int g_sleeveCount{0};
@@ -1267,8 +1268,9 @@ std::atomic_int g_sleeveCount{0};
 bool MapForearms(std::uintptr_t address, SleeveSlot &slot) {
   if (!IsRig(address))
     return false;
-  const auto &names = reinterpret_cast<const RED4ext::anim::Rig *>(address)->boneNames;
-  if (names.Size() == 0 || names.Size() > kMaxBones)
+  const auto *resource = reinterpret_cast<const RED4ext::anim::Rig *>(address);
+  const auto &names = resource->boneNames;
+  if (names.Size() == 0 || names.Size() > kMaxBones || !resource->referencePoseLS)
     return false;
   for (std::size_t b = 0; b < sleeves::kBones; ++b) {
     const RED4ext::CName wanted(sleeves::kForearms[b].name.data());
@@ -1278,13 +1280,17 @@ bool MapForearms(std::uintptr_t address, SleeveSlot &slot) {
     if (i == names.Size())
       return false;
     slot.at[b] = i;
+    // (Along x is the forearm's length, for all that these hang from.)
+    const auto &rest = resource->referencePoseLS[i].Translation;
+    slot.aside[b] = {rest.Y * sleeves::kForearms[b].out, rest.Z * sleeves::kForearms[b].out};
   }
   slot.rigAt = address;
   slot.count = names.Size();
   return true;
 }
 
-// Set, not multiplied: the graph has each at 1, and nothing hangs from them.
+// Set, not multiplied: the graph has each at 1. A plate that opens for a blow
+// stays shut under the sleeve.
 void CommitSleeves(std::uintptr_t instance, void *sampled) {
   if (g_sleeveCount.load(std::memory_order_acquire) <= 0)
     return;
@@ -1308,9 +1314,13 @@ void CommitSleeves(std::uintptr_t instance, void *sampled) {
     Transform last;
     if (!CopyOut(&bones[slot.count - 1], &last, sizeof(last)))
       return;
-    for (std::size_t b = 0; b < sleeves::kBones; ++b)
+    for (std::size_t b = 0; b < sleeves::kBones; ++b) {
+      auto &bone = bones[slot.at[b]];
+      bone.translation[1] = slot.aside[b][0];
+      bone.translation[2] = slot.aside[b][1];
       for (int axis = 0; axis < 3; ++axis)
-        bones[slot.at[b]].scale[axis] = sleeves::kForearms[b].scale;
+        bone.scale[axis] = sleeves::kForearms[b].scale;
+    }
     return;
   }
 }
@@ -1787,6 +1797,7 @@ bool SlimForearms(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Enti
       slot->rigAt = found.rigAt;
       slot->count = found.count;
       slot->at = found.at;
+      slot->aside = found.aside;
     }
     slot->instance.store(instance, std::memory_order_release);
     g_sleeveCount.fetch_add(1);
