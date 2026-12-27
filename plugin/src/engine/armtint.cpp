@@ -108,6 +108,39 @@ RED4ext::Color ColorOf(std::uint32_t rgb) {
           static_cast<std::uint8_t>(rgb), 255};
 }
 
+Token Load(std::uint64_t path) {
+  Token token;
+  RED4ext::ResourceRequest request;
+  request.path = RED4ext::ResourcePath(path);
+  g_known.load(RED4ext::ResourceLoader::Get(), token, request);
+  return token;
+}
+
+// (test) The plates in one colour with no part of theirs in the scene's pair:
+// their mask of what the pair colours is black, their own picture times this.
+constexpr RED4ext::ResourcePath kNothingMasked("engine\\textures\\editor\\black.xbm");
+Token g_black;
+
+bool OneColour(CMaterialInstance *made, std::uint32_t rgb) {
+  struct Reference { // the engine's rRef
+    std::uint64_t path;
+    Token token;
+  };
+  for (auto &parameter : made->params)
+    if (parameter.name == "CWCustomizationMask") {
+      auto *mask = static_cast<Reference *>(parameter.data.GetDataPtr());
+      if (!mask)
+        return false;
+      mask->path = kNothingMasked;
+      mask->token = g_black;
+      const RED4ext::Vector4 colour(((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f,
+                                    (rgb & 255) / 255.f, 0.f);
+      SetParameter(made, "BaseColorScale", "Vector4", colour);
+      return true;
+    }
+  return false;
+}
+
 RED4ext::Handle<RED4ext::IMaterial> Tinted(const CMaterialInstance &from, std::uint32_t first,
                                            std::uint32_t second) {
   auto *made = static_cast<CMaterialInstance *>(g_known.material->CreateInstance(true));
@@ -120,6 +153,8 @@ RED4ext::Handle<RED4ext::IMaterial> Tinted(const CMaterialInstance &from, std::u
   made->audioTag = from.audioTag;
   for (const auto &parameter : from.params)
     made->params.PushBack(parameter);
+  if (second == kOneColour)
+    return OneColour(made, first) ? copy : RED4ext::Handle<RED4ext::IMaterial>();
   SetParameter(made, "CWCustomizationDebug", "Float", 1.0f);
   SetParameter(made, "CWCustomizationDebugPrimary", "Color", ColorOf(first));
   SetParameter(made, "CWCustomizationDebugSecondary", "Color", ColorOf(second));
@@ -181,12 +216,15 @@ CName ArmTint(RED4ext::ent::IComponent *component, std::uint32_t first, std::uin
   if (!path || !*path || !shown)
     return {};
   // On the body already, so loaded: the token has it at once.
-  Token token;
-  RED4ext::ResourceRequest request;
-  request.path = RED4ext::ResourcePath(*path);
-  g_known.load(RED4ext::ResourceLoader::Get(), token, request);
+  const auto token = Load(*path);
   if (!token || !token->IsLoaded())
     return {};
+  if (second == kOneColour) {
+    if (!g_black)
+      g_black = Load(kNothingMasked);
+    if (!g_black || !g_black->IsLoaded())
+      return {};
+  }
   auto *resource = token->resource.GetPtr();
   if (!resource || resource->GetType()->GetName() != "CMesh")
     return {};
@@ -209,7 +247,7 @@ CName ArmTint(RED4ext::ent::IComponent *component, std::uint32_t first, std::uin
     for (const auto chunk : from->chunkMaterials) {
       auto name = chunk;
       for (std::uint32_t i = 0; i < mesh->materialEntries.Size(); ++i) {
-        const auto &entry = mesh->materialEntries[i];
+        auto &entry = mesh->materialEntries[i];
         if (entry.name != chunk)
           continue;
         const auto material = entry.materialWeak.Lock();
@@ -218,6 +256,7 @@ CName ArmTint(RED4ext::ent::IComponent *component, std::uint32_t first, std::uin
           const auto text = std::format("{}_tandem_{:06x}_{:06x}", chunk.ToString(), first, second);
           name = RED4ext::CNamePool::Add(text.c_str());
           ++plates;
+          entry.material = material; // else let go once nobody shows it: copied from again
           bool there = false;
           for (const auto &other : mesh->materialEntries)
             there = there || other.name == name;

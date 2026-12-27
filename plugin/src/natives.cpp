@@ -1120,7 +1120,8 @@ struct TandemNative : Red::IScriptable {
   static Red::CName ArmTint(Red::Handle<Red::ent::IComponent> component, std::int32_t first,
                             std::int32_t second) {
     return engine::ArmTint(component.GetPtr(), static_cast<std::uint32_t>(first) & 0xFFFFFF,
-                           static_cast<std::uint32_t>(second) & 0xFFFFFF);
+                           second < 0 ? engine::kOneColour
+                                      : static_cast<std::uint32_t>(second) & 0xFFFFFF);
   }
   inline static puppets::SceneArmColours s_armColours;
 

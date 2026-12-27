@@ -21,6 +21,8 @@
 namespace tandem::plugin::engine {
 // At the first frame (access.hpp): the feature "arm tint".
 void CheckArmTint();
+// (test) As `second`: the plates in `first` alone.
+constexpr std::uint32_t kOneColour = 0x1000000;
 // The appearance of this mesh component's mesh that has its plates in these two
 // colours (0xRRGGBB, linear), made the first time. None: no plate in it, or its
 // mesh is not loaded yet, or the feature is off. Game thread only.
