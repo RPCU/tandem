@@ -133,7 +133,17 @@ public abstract class VmStubsSeatHacks {
   public static func TandemOpticsRules_View(player: Uint32) -> TandemOpticsView {
     let none: TandemOpticsView;
     none.age = Cast<Float>(TandemVmGetInt("viewAge"));
+    none.on = TandemVmGetInt("viewOn") == 1;
     return none;
+  }
+
+  public static func TandemOpticsRules_EyeOf(x: Float, y: Float, z: Float, i: Float, j: Float, k: Float, r: Float, yaw: Float, pitch: Float) -> TandemOpticsEye {
+    let eye: TandemOpticsEye;
+    eye.x = x;
+    eye.y = y;
+    eye.z = z;
+    eye.r = 1.0;
+    return eye;
   }
 
   // Core's (core/src/optics.cpp KeepLooking, MayLook): 0 yes, else Why.
@@ -211,6 +221,18 @@ public func TandemVmPress() -> Bool {
 @addMethod(TandemOptics)
 public func TandemVmRules(player: Uint32) -> Int32 {
   return this.RulesSay(player, false);
+}
+
+@addMethod(TandemOptics)
+public func TandemVmSince(at: Float) -> Void {
+  this.m_since = at;
+}
+
+// Whether a frame of the look asks for its camera, at the partner's view.
+@addMethod(TandemOptics)
+public func TandemVmPictured() -> Bool {
+  this.Frame();
+  return this.m_cameraAsked;
 }
 
 @addMethod(TandemOptics)
@@ -436,6 +458,41 @@ public class TandemVmTestSeatHacks {
     TandemVmAssert(!seat.HasCurrentTarget(), "the session over, no tick after: nothing kept");
   }
 
+  // A second look at the same partner: the last view of the first one, long
+  // ago, does not end it; no view for 3 s of this look does.
+  public static func TestOpticsLooksAgain() -> Void {
+    TandemVmTestSeatHacks.BehindBody();
+    let system = TandemVmTestSeatHacks.System() as VmRideSystem;
+    system.m_inGame = true;
+    TandemVmSetInt("link:1", 3);
+    VmSession.Join(1u, "Judy");
+    VmSession.At(1u, new Vector4(100.0, 0.0, 0.0, 1.0));
+    TandemVmSetTime(100.0);
+    TandemVmSetInt("viewAge", 15);
+    system.vmOptics.TandemVmSince(99.7);
+    TandemVmEqualInt(system.vmOptics.TandemVmRules(1u), 0, "just begun: goes on");
+    system.vmOptics.TandemVmSince(96.0);
+    TandemVmEqualInt(system.vmOptics.TandemVmRules(1u), 7, "4 s and no view: silent");
+    TandemVmSetInt("viewAge", 1);
+    system.vmOptics.TandemVmSince(10.0);
+    TandemVmEqualInt(system.vmOptics.TandemVmRules(1u), 0, "a view a second ago: goes on");
+    // What is drawn meanwhile: never the look before's last view.
+    TandemVmSetInt("viewOn", 1);
+    TandemVmSetInt("viewAge", 1);
+    system.vmOptics.TandemVmSince(99.7);
+    TandemVmAssert(!system.vmOptics.TandemVmPictured(), "a view from before: our own eyes");
+    TandemVmSetInt("viewAge", 0);
+    TandemVmAssert(system.vmOptics.TandemVmPictured(), "a view of this look: theirs");
+    TandemVmSetInt("viewOn", 0);
+    TandemVmSetInt("viewAge", -1);
+    system.vmOptics.TandemVmSince(10.0);
+    TandemVmEqualInt(system.vmOptics.TandemVmRules(1u), 7, "none ever: silent");
+    system.vmOptics.TandemVmSince(98.0);
+    TandemVmEqualInt(system.vmOptics.TandemVmRules(1u), 0, "none yet, 2 s: goes on");
+    TandemVmSetInt("viewAge", 0);
+    TandemVmSetInt("link:1", 0);
+  }
+
   // `optics hack` between two hits of the look: what it found last, 1.5 s.
   public static func TestOpticsHackKeeps() -> Void {
     let hud = TandemVmTestSeatHacks.Through();
@@ -582,6 +639,7 @@ public class TandemVmTestSeatHacks {
     TandemVmTestSeatHacks.BehindBody();
     let system = TandemVmTestSeatHacks.System() as VmRideSystem;
     let optics = system.vmOptics;
+    optics.TandemVmSince(-100.0); // (looking for a while)
     let mounting = GameInstance.GetMountingFacility(GetGameInstance()) as VmHackMounting;
     system.m_inGame = true;
     TandemVmSetInt("viewAge", 0);

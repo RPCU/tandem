@@ -62,7 +62,7 @@ for _ in 1 2 3 4 5 6; do
   pause 4 # measure: the picture's place, along the walk
   pquery at optics eyes
   expect_value "$at" '~' '^[0-9.]+ m on foot$'
-  worst=$(awk -v a="$worst" -v b="${at%% *}" 'BEGIN { print a > b + 0 ? a : b }')
+  worst=$(awk -v a="$worst" -v b="${at%% *}" 'BEGIN { print (a + 0 > b + 0 ? a : b) }')
 done
 wait "$walker" || note "our V's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-walk.log" | tail -2 | tr '\n' ' ')"
 reject_partner 'optics: our own eyes again'
@@ -71,6 +71,18 @@ expect_partner 'optics: our own eyes again \(Optics-Left\)' 5
 judged 'on foot' "$jolt"
 note "on foot the picture at most $worst m from the head (0.3 m ahead of it by design)"
 expect_value "$worst" '<=' "$off"
+# ---- a second look at the same partner, 12 s after ----
+# (The first look's last view, 12 s old, ended it as it began, 2026-12-27.)
+pause 12 # measure: past the 3 s a look waits for a view
+pmark
+pcmd optics look
+expect_partner 'optics: watching through the partner.s camera \(fov [0-9.]+\)' 10
+pause 4 # measure: past the 3 s, its rules asked 4 times a second
+reject_partner 'optics: our own eyes again'
+pquery at optics eyes
+expect_value "$at" '~' '^[0-9.]+ m on foot$'
+pcmd optics off
+expect_partner 'optics: our own eyes again \(Optics-Left\)' 5
 # ---- our car, off at speed until the look ends by the distance ----
 take_car
 await_value driver '~' ' seat_front_left ' 30 mounted
