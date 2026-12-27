@@ -61,38 +61,44 @@ cmd god on
 pcmd god on
 pcmd police off
 pause 16 # settle: time-based: past the 15 s a copy is watched and put back
-# pushed ours|partner blast|shove VAR: how far that game's first body moves (its
-# chest, metres): the partner's a copy we laid, ours one nobody ever laid.
-pushed() {
-  local _who=$1 _what=$2 _say=cmd _log=since _mark=mark _wait=expect _from _to
+# A blast beside a laid copy moves one of them (whichever its place and the
+# ground let it: 0.49 m the next one, 0 the one aimed beside, 2026-12-27).
+was=$(sed -En 's/.*corpse: proxy [0-9]+ (now|last read) ([-0-9.]*) m.*/\2/p' <<<"$now" | sort -g | tail -1)
+pmark
+pcmd test query corpses blast
+expect_partner 'corpse test: a blast beside proxy [0-9]+, started true' 5
+pause 3 # settle: thrown, and down again
+pmark
+pcmd test query corpses
+expect_partner 'corpse: proxy [0-9]+ (now|last read|not readable)' 6
+off=$(psince | sed -En 's/.*corpse: proxy [0-9]+ (now|last read) ([-0-9.]*) m.*/\2/p' | sort -g | tail -1)
+happened 1 "blast beside a laid copy (the farthest ${off:-?} m from where it was laid, ${was:-?} m before)"
+awk -v m="${off:-0}" -v w="${was:-0}" 'BEGIN { exit !(m > w + 0.05) }' ||
+  miss "the blast moved none of the laid copies (${was:-?} m before, ${off:-not read} m after)"
+# shoved ours|partner VAR: how far that game's first body moves (its chest,
+# metres) for a shot's shove: the partner's a copy we laid, ours one nobody did.
+shoved() {
+  local _who=$1 _say=cmd _log=since _mark=mark _wait=expect _from _to
   if [ "$_who" = partner ]; then _say=pcmd _log=psince _mark=pmark _wait=expect_partner; fi
   $_mark
   $_say test query corpses first
   $_wait 'corpse test: proxy [0-9]+ lies at ' 5
   _from=$($_log | tr -d '\r' | sed -En 's/.*corpse test: proxy [0-9]+ lies at ([-0-9. ]+)$/\1/p' | tail -1)
-  $_say test query corpses "$_what"
-  $_wait 'corpse test: (a blast beside proxy [0-9]+, started true|proxy [0-9]+ shoved)' 5
-  pause 3 # settle: thrown, and down again
+  $_say test query corpses shove
+  $_wait 'corpse test: proxy [0-9]+ shoved' 5
+  pause 3 # settle: down again
   $_mark
   $_say test query corpses first
   $_wait 'corpse test: proxy [0-9]+ lies at ' 5
   _to=$($_log | tr -d '\r' | sed -En 's/.*corpse test: proxy [0-9]+ lies at ([-0-9. ]+)$/\1/p' | tail -1)
-  printf -v "$3" '%s' "$(awk -v a="$_from" -v b="$_to" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2 + (p[3] - q[3]) ^ 2) }')"
+  printf -v "$2" '%s' "$(awk -v a="$_from" -v b="$_to" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2 + (p[3] - q[3]) ^ 2) }')"
 }
-# The same push on both: a sleeping copy moves as the game's own body does (half
-# as far at least: they lie on other ground after the first push).
-for push in blast shove; do
-  pushed ours "$push" own
-  pushed partner "$push" copy
-  note "a $push: our own body moved $own m, the partner's laid copy $copy m"
-  if awk -v o="$own" 'BEGIN { exit !(o < 0.05) }'; then
-    note "a $push does not move the game's own body here either: nothing to judge"
-    continue
-  fi
-  happened 1 "$push that moves the game's own body ($own m)"
-  awk -v o="$own" -v c="$copy" 'BEGIN { exit !(c >= o / 2) }' ||
-    miss "a $push moves our own body $own m and the laid copy $copy m"
-done
+# A sleeping copy gives way to it as the game's own body does (0.06 m both).
+shoved ours own
+shoved partner copy
+note "a shove: our own body moved $own m, the partner's laid copy $copy m"
+awk -v o="$own" -v c="$copy" 'BEGIN { exit !(c >= o / 2) }' ||
+  miss "a shove moves our own body $own m and the laid copy $copy m"
 # ---- a pick-up from too far: its owner refuses, and it lies where it lay ----
 pmark
 pcmd test query corpses where
