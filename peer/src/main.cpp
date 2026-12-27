@@ -810,6 +810,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --public           host: listed in the relay's lobby list (the co-op menu's\n"
          "                     Public sessions), by our --name and players\n"
          "  --code CODE        join: the host's join code (needs --relay)\n"
+         "  --host-id HEX      join: by the host's ID, as a past guest with no code\n"
+         "                     (needs --relay; an invite-only host's relay refuses it)\n"
          "  --mode M           mirror | ghost | front | drive | course | path | metro |\n"
          "                     watch | region | show | idle (default mirror)\n"
          "  --region-far M     region: start this far from the other V (default 1000)\n"
@@ -2677,6 +2679,13 @@ Options Parse(int argc, char **argv) {
       if (!code)
         Usage(std::format("not a join code: {}", value));
       options.code = *code;
+    } else if (flag == "--host-id") {
+      const auto id = tandem::net::ParseHostId(value);
+      if (!id)
+        Usage("--host-id is 32 hex digits");
+      if (!options.relay)
+        options.relay.emplace();
+      options.relay->hostId = *id;
     } else if (flag == "--story") {
       options.storyFile = value;
     } else if (flag == "--restrict") {
@@ -2790,7 +2799,10 @@ Options Parse(int argc, char **argv) {
   if (options.mode == Mode::Path && options.pathFile.empty() && !options.check)
     Usage("--mode path needs --path FILE");
   if (!options.host && !options.check) {
-    if (options.address.empty() && options.code.empty())
+    const bool byId = options.relay && options.relay->hostId;
+    if (byId && (options.relay->address.empty() || !options.code.empty()))
+      Usage("--host-id needs --relay, and goes without --code");
+    if (options.address.empty() && options.code.empty() && !byId)
       Usage("join needs an address or --code");
     if (!options.code.empty() && (!options.relay || options.relay->address.empty()))
       Usage("--code needs --relay");
@@ -5858,9 +5870,11 @@ int main(int argc, char **argv) {
 
   std::string error;
   // A guest with a code but no address goes through the relay only.
-  const tandem::JoinTarget target{.address = options.address,
-                                  .port = options.port,
-                                  .relay = options.code.empty() ? std::nullopt : options.relay};
+  const tandem::JoinTarget target{
+      .address = options.address,
+      .port = options.port,
+      .relay = options.code.empty() && !(options.relay && options.relay->hostId) ? std::nullopt
+                                                                                 : options.relay};
   // A bad network: the shaper takes the public side of the direct link
   // (host: the port the others join; guest: a local port the endpoint joins),
   // the endpoint sits behind it on loopback. The relay path is not shaped.
@@ -6038,6 +6052,9 @@ int main(int argc, char **argv) {
         options.relay
             ? std::format(", and on relay {}:{}", options.relay->address, options.relay->port)
             : "");
+  else if (options.address.empty() && options.relay->hostId)
+    Log("joining by a host ID through relay {}:{} as {}", options.relay->address,
+        options.relay->port, options.name);
   else if (options.address.empty())
     Log("joining code {} through relay {}:{} as {}", tandem::net::DisplayJoinCode(options.code),
         options.relay->address, options.relay->port, options.name);
