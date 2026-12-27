@@ -538,9 +538,10 @@ struct NetThread::Impl {
                                               : SessionStatus::State::Connecting,
             {}, endpoint.get());
     std::string endReason, refusal;
-    bool wasIn = false;          // hosting, or welcomed by a host
-    bool clockUnsure = false;    // `host clock` registered (Endpoint::ClockUnsure)
-    netcode::FrozenWatch frozen; // our game frozen while our car moves
+    bool wasIn = false;                        // hosting, or welcomed by a host
+    std::optional<std::uint32_t> tradesOfLoad; // our save's trades at the table (TradeLink)
+    bool clockUnsure = false;                  // `host clock` registered (Endpoint::ClockUnsure)
+    netcode::FrozenWatch frozen;               // our game frozen while our car moves
     // Host: our new world is asked about the old record's devices (its log
     // line once it is over).
     bool devicesAnew = false;
@@ -2269,6 +2270,20 @@ struct NetThread::Impl {
         }
       for (auto &message : TradeLink::Get().TakeOutbound())
         endpoint->SendTrade(message);
+      // Host: the trades a guest's game ended in, kept in our save for its
+      // return another evening; those of our save, once a session and load.
+      if (endpoint->IsHost() && endpoint->IsJoined()) {
+        auto &link = TradeLink::Get();
+        if (tradesOfLoad != link.LeftOverLoad()) {
+          const auto saved = link.SavedLeftOver();
+          tradesOfLoad = saved.load;
+          endpoint->KeepTrades(saved.words);
+          if (const auto kept = endpoint->Trades().Count(); !saved.words.empty())
+            log::Info("trade: our save holds trades a guest has yet to answer: {} at the table",
+                      kept);
+        }
+        link.PublishLeftOver(*tradesOfLoad, endpoint->TradesLeftOver());
+      }
       for (auto &message : Combat::Get().TakeOutbound()) {
         // A race's moments, from our own clock (StageRaceStandings, SendRace).
         if (auto *race = std::get_if<proto::Race>(&message)) {

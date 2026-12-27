@@ -352,6 +352,16 @@ struct TandemTrade : Red::IScriptable {
   // give-back (kind 9) nothing more is returned in the same call: their
   // sides (3 take, 6 remove; 5 given back) are read before the next one can
   // replace them.
+  static void LeftOverLoaded(Red::DynArray<std::uint64_t> words) {
+    TradeLink::Get().SetLeftOver(std::vector<std::uint64_t>(words.begin(), words.end()));
+  }
+  static std::uint32_t LeftOverSeq() { return TradeLink::Get().LeftOverSeq(); }
+  static Red::DynArray<std::uint64_t> LeftOver() {
+    Red::DynArray<std::uint64_t> words;
+    for (const auto word : TradeLink::Get().LeftOver())
+      words.PushBack(word);
+    return words;
+  }
   static Red::DynArray<TandemTradeEvent> TradeTakeEvents() {
     Red::DynArray<TandemTradeEvent> out;
     auto &table = TheTable();
@@ -544,6 +554,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTradeRules, "TandemTradeRules", {
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemTrade, "TandemTrade", {
+  RTTI_METHOD(LeftOverLoaded);
+  RTTI_METHOD(LeftOverSeq);
+  RTTI_METHOD(LeftOver);
   RTTI_METHOD(TradeEnabled);
   RTTI_METHOD(TradeAsk);
   RTTI_METHOD(TradeAnswer);

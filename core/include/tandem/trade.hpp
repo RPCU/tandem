@@ -27,6 +27,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -61,6 +62,25 @@ struct Settled {
 };
 Settled Settle(const proto::TradeOffer &held, const proto::TradeOffer &give);
 
+// A committed trade a side has not answered yet, as the host's own save keeps
+// it (trade.md, "Another evening"): that side's game ended in that moment,
+// and only the host can say the commit again. `applied`: that side is done;
+// else `name`: the seat it is said to at its return (Table::Back). A side's
+// player is the host's id or none (ids are a session's).
+struct Unsettled {
+  proto::TradeCommit commit;
+  bool applied[2]{};
+  std::string name[2];
+  friend bool operator==(const Unsettled &, const Unsettled &) = default;
+};
+inline constexpr std::size_t kUnsettledSaved = 8; // the newest
+// As the save's words (TandemStorySystem's persistent field): of this very
+// protocol version, or nothing (what a commit holds may have changed).
+std::vector<std::uint64_t> PackedUnsettled(const std::vector<Unsettled> &list,
+                                           proto::PlayerId host);
+std::vector<Unsettled> UnpackedUnsettled(const std::vector<std::uint64_t> &words,
+                                         proto::PlayerId host);
+
 // A message for a player (the host's own included).
 struct Out {
   proto::PlayerId to{};
@@ -87,6 +107,16 @@ public:
   // id: the commits it never answered, said again. Its game knows by its V's
   // record whether they are its V's to apply (trade_keeper.hpp).
   std::vector<Out> Back(proto::PlayerId player, const std::string &name, std::uint64_t nowUs);
+  // The committed trades a side has yet to answer, oldest first, the newest
+  // kUnsettledSaved. `nameOf`: the seat of a player that is still here (""
+  // when its game would not know its trades again). One `host` has not
+  // applied itself is none: a save made now holds its V as before it.
+  std::vector<Unsettled> LeftOver(proto::PlayerId host,
+                                  const std::function<std::string(proto::PlayerId)> &nameOf) const;
+  // Those of a session before this one, from the host's save: kept for that
+  // side's return, as if it had left just now. One known here, or over, is not
+  // taken again.
+  void Keep(const std::vector<Unsettled> &list);
   // Requests that lapsed, trades left open too long, commits to send again.
   std::vector<Out> Tick(std::uint64_t nowUs);
 

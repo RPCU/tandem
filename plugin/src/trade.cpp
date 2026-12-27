@@ -42,4 +42,38 @@ void TradeLink::Send(const std::vector<proto::Message> &messages) {
   for (const auto &message : messages)
     Send(message);
 }
+
+void TradeLink::SetLeftOver(std::vector<std::uint64_t> words) {
+  std::lock_guard _(m_lock);
+  m_leftOver = std::move(words);
+  ++m_leftOverLoad;
+}
+
+std::uint32_t TradeLink::LeftOverSeq() {
+  std::lock_guard _(m_lock);
+  return m_leftOverSeq;
+}
+
+std::vector<std::uint64_t> TradeLink::LeftOver() {
+  std::lock_guard _(m_lock);
+  return m_leftOver;
+}
+
+TradeLink::Saved TradeLink::SavedLeftOver() {
+  std::lock_guard _(m_lock);
+  return {m_leftOverLoad, m_leftOver};
+}
+
+std::uint32_t TradeLink::LeftOverLoad() {
+  std::lock_guard _(m_lock);
+  return m_leftOverLoad;
+}
+
+void TradeLink::PublishLeftOver(std::uint32_t load, std::vector<std::uint64_t> words) {
+  std::lock_guard _(m_lock);
+  if (load != m_leftOverLoad || words == m_leftOver)
+    return;
+  m_leftOver = std::move(words);
+  ++m_leftOverSeq;
+}
 } // namespace tandem::plugin

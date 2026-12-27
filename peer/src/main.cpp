@@ -503,6 +503,10 @@ struct Options {
   // once the other side does.
   bool tradeOffer{false};
   bool tradeAccept{false};
+  // As a game that keeps a record answers a commit itself (Identity::
+  // settlesTrades): never, or once its items have moved.
+  bool tradeSilent{false};
+  bool tradeSettles{false};
   // --race-join S: join every street race another game starts while it is
   // on its grid, pass a checkpoint every S seconds once it runs.
   double raceEvery{0.0};
@@ -1249,6 +1253,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --trade-offer      ask the first other player to trade, every 20 s until one\n"
          "                     trade is done; we agree once they do\n"
          "  --trade-accept     accept whoever asks us to trade; we agree once they do\n"
+         "  --trade-silent     never answer a commit (our game ended in that moment)\n"
+         "  --trade-settles    answer a commit ourselves, one of an earlier session too\n"
          "  --race-join S      join every street race another game starts on its grid\n"
          "                     (activities.md, \"Races\"), pass a checkpoint every S s once\n"
          "                     it runs, finish at its last\n"
@@ -1784,6 +1790,14 @@ Options Parse(int argc, char **argv) {
     }
     if (flag == "--trade-accept") {
       options.tradeAccept = true;
+      continue;
+    }
+    if (flag == "--trade-silent") {
+      options.tradeSilent = true;
+      continue;
+    }
+    if (flag == "--trade-settles") {
+      options.tradeSettles = true;
       continue;
     }
     if (flag == "--breach-failed") {
@@ -5709,7 +5723,8 @@ int main(int argc, char **argv) {
   const tandem::Identity identity{.name = options.name,
                                   .body = options.body,
                                   .protocol = options.protocol,
-                                  .oldHelloLayout = options.oldHelloLayout};
+                                  .oldHelloLayout = options.oldHelloLayout,
+                                  .settlesTrades = options.tradeSilent || options.tradeSettles};
   if (options.protocol != tandem::proto::kProtocolVersion || options.oldHelloLayout)
     Log("we speak protocol {}{} (this build: {})", options.protocol,
         options.oldHelloLayout ? ", our Hello laid out as protocol 6's" : "",
@@ -7225,6 +7240,9 @@ int main(int argc, char **argv) {
                       "stacks and {} eddies",
                       event.with, tradeSeat.Give().items.size(), tradeSeat.Give().money,
                       tradeSeat.Take().items.size(), tradeSeat.Take().money);
+                  if (options.tradeSettles)
+                    tradeSend({tandem::proto::Trade{.id = tradeSeat.Give().id,
+                                                    .verb = tandem::proto::TradeVerb::Applied}});
                   break;
                 case Kind::Returned:
                   Log("trade: what we held for the table is ours again: {} stacks and {} eddies",

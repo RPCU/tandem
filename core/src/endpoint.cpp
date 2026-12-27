@@ -1890,6 +1890,21 @@ void Endpoint::TradesBack(proto::PlayerId player, bool settles, std::vector<Sess
   RouteTrade(m_trades.Back(player, TradeNameOf(player), net::NowUs()), out);
 }
 
+std::vector<std::uint64_t> Endpoint::TradesLeftOver() const {
+  if (!IsHost())
+    return {};
+  return trade::PackedUnsettled(
+      m_trades.LeftOver(m_you, [this](proto::PlayerId player) { return TradeNameOf(player); }),
+      m_you);
+}
+
+void Endpoint::KeepTrades(const std::vector<std::uint64_t> &words) {
+  if (m_tracer)
+    m_tracer->Invoke("KeepTrades", {TraceList(words)});
+  if (IsHost())
+    m_trades.Keep(trade::UnpackedUnsettled(words, m_you));
+}
+
 std::size_t Endpoint::Slots() const {
   return std::clamp<std::size_t>(m_timing.guests, 1, kMaxGuests);
 }

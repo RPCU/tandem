@@ -1367,6 +1367,8 @@ bool ApplyInvoke(Endpoint &endpoint, std::string_view method,
     endpoint.TellSilent(static_cast<proto::PlayerId>(n(0)), n(1) != 0);
   else if (method == "SetLocalStatusVisuals")
     endpoint.SetLocalStatusVisuals(args.empty() ? std::vector<std::uint64_t>{} : args[0].list);
+  else if (method == "KeepTrades")
+    endpoint.KeepTrades(args.empty() ? std::vector<std::uint64_t>{} : args[0].list);
   else if (method == "AskGunner")
     endpoint.AskGunner(static_cast<proto::VehicleRef>(n(0)), n(1), n(2) != 0);
   else if (method == "FreeGunner")
