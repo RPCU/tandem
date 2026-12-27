@@ -5531,7 +5531,7 @@ public class TandemNpcs {
       // A takedown still playing on it (Takedowns.reds) lays it down itself.
       let takedowns = TandemTakedowns.Get(this.m_game);
       if !IsDefined(takedowns) || !takedowns.Holds(npc) {
-        body.QueueEvent(CreateForceRagdollEvent(n"tandem_knocked_out"));
+        this.LiesLimp(npc, body, n"tandem_knocked_out");
       }
     }
     let player = GetPlayer(this.m_game);
@@ -6114,7 +6114,7 @@ public class TandemNpcs {
     if shown == 1 {
       let takedowns = TandemTakedowns.Get(this.m_game);
       if IsDefined(body) && (!IsDefined(takedowns) || !takedowns.Holds(proxy.npc)) {
-        body.QueueEvent(CreateForceRagdollEvent(n"tandem_defeated"));
+        this.LiesLimp(proxy.npc, body, n"tandem_defeated");
       }
       TandemNative.Log(s"npcs: proxy \(proxy.npc) lies defeated, as on its owner's game");
     } else if shown == 0 && defeated {
@@ -6148,7 +6148,15 @@ public class TandemNpcs {
     proxy.layTries += 1;
     proxy.laidAt = now;
     StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.Unconscious");
-    npc.QueueEvent(CreateForceRagdollEvent(n"tandem_knocked_out"));
+    this.LiesLimp(proxy.npc, npc, n"tandem_knocked_out");
+  }
+
+  // Down on its owner's game, alive: slumped in its seat, else a ragdoll.
+  private func LiesLimp(npc: Uint32, body: ref<ScriptedPuppet>, why: CName) -> Void {
+    let reactions = TandemReactionsSync.Of(this.m_game);
+    if !IsDefined(reactions) || !reactions.KnockedOut(npc, body as NPCPuppet) {
+      body.QueueEvent(CreateForceRagdollEvent(why));
+    }
   }
 
   // The body a new one replaces: out of its seat first, as Remove's. Its

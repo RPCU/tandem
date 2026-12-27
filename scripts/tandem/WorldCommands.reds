@@ -525,6 +525,11 @@ public abstract class TandemWorldCommands {
       let ganger = Equals(command, "npc punch ganger");
       let byNpc = StrEndsWith(command, " by npc");
       let rest = StrAfterFirst(byNpc ? StrBeforeLast(command, " by npc") : command, "punch ");
+      // "npc punch soft N npc ID": the same, non-lethal (it knocks out).
+      let soft = StrBeginsWith(rest, "soft ");
+      if soft {
+        rest = StrAfterFirst(rest, "soft ");
+      }
       let on = 0u;
       if StrContains(rest, " npc ") {
         on = Cast<Uint32>(StringToInt(StrAfterFirst(rest, " npc "), 0));
@@ -562,6 +567,9 @@ public abstract class TandemWorldCommands {
         hit.attackData.SetSource(striker);
         hit.attackData.SetInstigator(striker);
         hit.attackData.SetAttackDefinition(IAttack.Create(context));
+        if soft {
+          hit.attackData.AddFlag(hitFlag.Nonlethal, n"tandem_test");
+        }
         if byNpc {
           // Forced whatever the two think of each other: the pipeline drops
           // a hit between friends before its damage (CheckForQuickExit), and
