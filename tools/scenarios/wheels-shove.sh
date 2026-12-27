@@ -3,7 +3,6 @@
 # vehicle-combat.md, "Two players' cars" (TandemVehicleMoves.Ramming): held
 # where its driver's game says, it was a wall. The mock player's car stands
 # (0 m/s) and never moves for a push, so the copy goes and comes back.
-# RAM_VEHICLE: what the partner sits on (wheels-shove-bike: a bike).
 # To look at: wheels-shove-hit: the partner's car knocked aside, its V in it;
 # ours slowed by it, not stopped dead.
 ensure host
@@ -17,11 +16,14 @@ pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect 'seated in seat_front_left' 40
 take_car
 query stood car player "$pid"
+query ours position
 {
   echo 'limit 30'
   echo 'needs veh == 1'
   echo 'calibrate steer'
-  echo "drive $(awk '{ print $1, $2 }' <<<"$stood") speed 9"
+  # (10 m beyond it: `drive` stops steering 6 m short of its place, and our car
+  # went past, 2026-12-27.)
+  echo "drive $(awk -v a="$ours" -v b="$stood" 'BEGIN { split(a, p, " "); split(b, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy) + 0.01; printf "%.2f %.2f", q[1] + 10 * dx / d, q[2] + 10 * dy / d }') speed 9"
   echo 'trigger lt 1 2'
 } >"$out/shove.pilot"
 mark
