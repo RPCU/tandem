@@ -874,7 +874,8 @@ TEST_CASE("an enemy a partner brought down pays who took part, once") {
 }
 
 TEST_CASE("our V is out of a combat nobody holds it in") {
-  using enum HuntWord;
+  using namespace combat;
+  using enum combat::HuntWord;
   // The engine counts: its word, however long the fight; ten seconds of
   // nobody found are a count that is wrong.
   for (const bool tracked : {false, true})
