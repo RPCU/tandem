@@ -293,6 +293,10 @@ constexpr Info kCatalogue[] = {
     {"rain wetness", Degraded, State,
      "a guest's streets are as wet and its puddles as big as its own rain made them since it "
      "joined, not the host's"},
+    // Where a change of weather is (engine/weather.cpp).
+    {"weather change", Degraded, State,
+     "a guest whose own weather was changing as it joined may see another sky than the host's for "
+     "a minute, and blends into the host's changes at its own pace"},
     // A vehicle's lamps (engine/lamps.cpp).
     {"vehicle lamps", Degraded, State,
      "the brake and reverse lamps and the indicators of a vehicle another game runs stay dark "

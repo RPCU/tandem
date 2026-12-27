@@ -21,16 +21,42 @@ inline constexpr float kWetnessSlack = 0.02f;
 // (0..1), and they are more than kWetnessSlack apart.
 bool SetsWetness(float ours, float hosts);
 
-// What a guest whose weather is not the host's does (World.reds Follow):
-// Blend into the host's when the host's changed since we last set it
-// (`hostChanged`: by its name, not by a word of the host's coming, which the
-// unchanged 10 s repeat does too) or we never set it (`set` false); SetBack
-// (at once, above the usual priority) when ours left it with no change of
-// the host's, kSettle s after we set it (another mod: WeatherSwitcher, a
-// console call); else Wait: still blending. A repeat landing in the check of
-// another mod's change counted it as a blend (mods-weather, 1 in 7 per
-// change, 2026-12-20).
+// Where a sky is: the state it goes to, the one it leaves, how long the
+// change takes (real seconds) and how far it is (0..1; 1: there). The game
+// names a state from the first instant of the change to it, and the change
+// takes minutes: two skies of one name can look nothing alike (fog on a
+// guest for a minute after its join, the host's sky clear: 2026-12-27).
+struct Sky {
+  std::uint64_t to{}, from{};
+  float blend{};
+  float progress{1.f};
+};
+// A change's length in real seconds: the game's own cycle counts in game
+// hours, of a day that runs kDayRate times as fast; a set weather in seconds.
+inline constexpr float kDayRate = 8.f;
+float BlendSeconds(float blend, bool gameHours);
+// What the host says of its sky: its change, or none when it is over or its
+// numbers are no change's.
+Sky Said(Sky sky);
+
+// What a guest does about its sky (World.reds Follow). Lay: the host's put
+// here as it stands, in the middle of its change if it is in one. SetBack:
+// the same, and another mod changed ours (WeatherSwitcher, a console call):
+// it left the host's kSettle s after we set it, with no change of the host's
+// name. Wait: ours is the host's, or its next word tells.
+struct Seen {
+  bool first{};       // nothing laid yet: a join, a load of ours, a loading screen since
+  bool hostChanged{}; // the host's name is not the one we laid
+  bool same{};        // ours goes to the host's state
+  bool fresh{};       // a word of the host's just came (its progress is of now)
+  float ours{-1.f};   // how far ours is (below 0: not readable)
+  float hosts{1.f};
+  float sinceSet{};
+};
 inline constexpr float kSettle = 15.f;
-enum class Follow : std::int32_t { Wait = 0, Blend = 1, SetBack = 2 };
-Follow FollowHost(bool hostChanged, bool set, float sinceSet);
+// How far apart two skies of one change may be before a guest lays the
+// host's again: a word is up to 2 s old, and seen as a jump past this.
+inline constexpr float kSkySlack = 0.15f;
+enum class Follow : std::int32_t { Wait = 0, Lay = 1, SetBack = 2 };
+Follow FollowHost(const Seen &seen);
 } // namespace tandem::weather

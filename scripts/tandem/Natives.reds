@@ -590,9 +590,14 @@ public native class TandemNative extends IScriptable {
   public static native func HostWorldChanges() -> Int32
   public static native func HostGameTime() -> Int32
   public static native func HostWeather() -> CName
-  // Our weather not the host's: 0 wait (blending), 1 blend into it, 2 set
-  // it back at once (another mod changed ours; core weather::FollowHost).
-  public static native func FollowHostWeather(hostChanged: Bool, set: Bool, sinceSet: Float) -> Int32
+  // About our sky: 0 leave it, 1 lay the host's, 2 the same, another mod
+  // having changed ours (core weather::FollowHost).
+  public static native func FollowHostWeather(weatherSystem: ref<IScriptable>, same: Bool, fresh: Bool, first: Bool, hostChanged: Bool, sinceSet: Float) -> Int32
+  // The host's sky put here as it stands, in the middle of its change if it
+  // is in one (false: the engine's feature is off, or a state we have not).
+  public static native func LayHostWeather(weatherSystem: ref<IScriptable>) -> Bool
+  // (test) Our sky: "TO PERCENT FROM SECONDS" ("none": not readable).
+  public static native func SkySays(weatherSystem: ref<IScriptable>) -> String
   public static native func SendPaused(paused: Bool)
   public static native func PausedPlayers() -> array<Uint32>
   public static native func PausedChanges() -> Int32

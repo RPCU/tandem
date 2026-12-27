@@ -12,9 +12,28 @@ bool SetsWetness(float ours, float hosts) {
   return std::fabs(ours - hosts) > kWetnessSlack;
 }
 
-Follow FollowHost(bool hostChanged, bool set, float sinceSet) {
-  if (hostChanged || !set)
-    return Follow::Blend;
-  return sinceSet > kSettle ? Follow::SetBack : Follow::Wait;
+float BlendSeconds(float blend, bool gameHours) {
+  return gameHours ? blend * 3600.f / kDayRate : blend;
+}
+
+Sky Said(Sky sky) {
+  if (sky.from == 0 || sky.from == sky.to || !(sky.blend > 0.f) || !(sky.progress >= 0.f) ||
+      !(sky.progress < 1.f))
+    return {.to = sky.to};
+  sky.blend = std::fmin(sky.blend, proto::kMaxWeatherBlend);
+  return sky;
+}
+
+Follow FollowHost(const Seen &seen) {
+  if (!seen.same) {
+    if (seen.first || seen.hostChanged)
+      return Follow::Lay;
+    return seen.sinceSet > kSettle ? Follow::SetBack : Follow::Wait;
+  }
+  if (seen.ours < 0.f)
+    return Follow::Wait; // the same name is all we can tell
+  if (seen.first)
+    return Follow::Lay;
+  return seen.fresh && std::fabs(seen.ours - seen.hosts) > kSkySlack ? Follow::Lay : Follow::Wait;
 }
 } // namespace tandem::weather

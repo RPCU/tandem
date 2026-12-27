@@ -3822,6 +3822,12 @@ TEST_CASE("referee: the host's rain wetness is 0..1 or none") {
       1, proto::World{.revision = 4, .rainMoisture = std::numeric_limits<float>::quiet_NaN()},
       kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.not-finite"});
+  // Its change of weather: 0..1 of it done, over a time.
+  guest.Received(1, proto::World{.revision = 5, .weatherBlend = 60.f, .weatherProgress = 0.5f},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::World{.revision = 6, .weatherProgress = 2.f}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
 }
 
 TEST_CASE("referee: the objectives are the host's story, each once") {
