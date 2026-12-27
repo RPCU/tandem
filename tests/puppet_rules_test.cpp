@@ -1003,3 +1003,29 @@ TEST_CASE("the scene's arm colours are a partner's only while our V has no style
   CHECK(scene.Next(false, false, one) == Step::Theirs);
   CHECK(scene.Next(false, true, one) == Step::Theirs);
 }
+
+TEST_CASE("puppets: another arm alone is changed on the body it is on") {
+  const auto head = Key("h0_000_base__basehead.app", "pale"),
+             torso = Key("t0_000_base__full.app", "pale"),
+             plain = Key("a0_000_base__full.app", "pale"),
+             nails = Key("a0_000_base__nails.app", "one"),
+             fists = Key("arms\\strong_arms\\mox_tpp.app", "male");
+  const std::vector was{head, torso, plain, nails}, now{head, torso, fists, nails};
+  const auto swap = puppets::ArmsAlone(was, now);
+  REQUIRE(swap);
+  CHECK(swap->off == std::vector{plain});
+  CHECK(swap->on == std::vector{fists});
+  // Two parts in the place of one, and back.
+  const auto more = puppets::ArmsAlone(was, {head, torso, fists, plain, nails});
+  CHECK_FALSE(more); // nothing goes: never one arm on top of another
+  const auto both = puppets::ArmsAlone(was, {head, torso, fists, head, nails});
+  REQUIRE(both);
+  CHECK(both->on.size() == 2);
+  // Another head, another skin, no torso, the same look, an arm less.
+  CHECK_FALSE(puppets::ArmsAlone(was, {fists, torso, fists, nails}));
+  CHECK_FALSE(puppets::ArmsAlone(was, {head, Key("t0_000_base__full.app", "dark"), fists, nails}));
+  CHECK_FALSE(puppets::ArmsAlone({head, plain}, {head, fists}));
+  CHECK_FALSE(puppets::ArmsAlone(was, was));
+  CHECK_FALSE(puppets::ArmsAlone(was, {head, torso, plain}));
+  CHECK_FALSE(puppets::ArmsAlone({}, now));
+}

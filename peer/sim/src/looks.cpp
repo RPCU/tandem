@@ -297,6 +297,16 @@ std::vector<proto::AppearanceKey> BrandArms(const proto::Appearance &look) {
   return keys;
 }
 
+proto::Appearance StyledFists(proto::Appearance look) {
+  const std::string bodies = "base\\characters\\common\\player_base_bodies\\appearances\\";
+  for (auto &key : look.look)
+    if (key.resource == Hash(bodies + "a0_000_base__full.app"))
+      key = {Hash(bodies + "arms\\strong_arms\\pimp_chrome\\mox\\tpp\\"
+                           "a0_000_holstered_strong_arms_mox__cyberware_01_tpp.app"),
+             Hash(look.body == proto::Body::Male ? "male" : "female")};
+  return look;
+}
+
 proto::Appearance OtherClothes(proto::Appearance look, bool whole) {
   for (auto &item : look.items)
     for (std::size_t s = 0; s < Pieces().size(); ++s) {

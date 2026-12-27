@@ -208,7 +208,14 @@ std::int32_t Schedule(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
 // a head group's keys, from the state's getter, into the old or the new list
 // by a flag). A second, different look on the same entity would be worn over
 // the first (puppets::RelookStep).
-std::map<std::uint64_t, std::uint64_t> g_applied;
+// The keys themselves for a player's look (empty for a state's), and the change
+// that put its last ones on.
+struct WornLook {
+  std::uint64_t hash;
+  std::vector<proto::AppearanceKey> keys;
+  std::shared_ptr<PendingChange> change;
+};
+std::map<std::uint64_t, WornLook> g_applied;
 // The parts on each entity beside its look that change while it lives
 // (ScheduleParts, game thread), by which they are.
 struct WornParts {
@@ -260,26 +267,69 @@ std::uint64_t HashOf(const RED4ext::DynArray<AppearanceKey> &keys) {
   return hash;
 }
 
+void Fill(const std::vector<proto::AppearanceKey> &from, RED4ext::DynArray<AppearanceKey> &to) {
+  for (const auto &key : from) {
+    AppearanceKey k{};
+    k.resource.hash = key.resource;
+    k.definition = RED4ext::CName(key.definition);
+    to.EmplaceBack(k);
+  }
+}
+
+// The arms of the look `worn` exchanged for the other's on the body it is on
+// (puppets::ArmsAlone); None: not possible. puppets::kLookArmsOut: a drawn arm
+// is on it; kLookLoading: the last change is not done: ask again.
+std::optional<std::int32_t> SwapArms(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
+                                     WornLook &worn, std::uint64_t hash,
+                                     const std::vector<proto::AppearanceKey> &keys) {
+  const auto swap = puppets::ArmsAlone(worn.keys, keys);
+  if (!swap)
+    return std::nullopt;
+  if (const auto drawn = g_parts.find({entity->entityID.hash, Parts::Arms});
+      drawn != g_parts.end()) {
+    if (!drawn->second.keys.empty())
+      return puppets::kLookArmsOut;
+    if (!drawn->second.change->done)
+      return puppets::kLookLoading;
+  }
+  if (worn.change && !worn.change->done)
+    return puppets::kLookLoading;
+  auto pending = std::make_shared<PendingChange>();
+  Fill(swap->off, pending->old);
+  Fill(swap->on, pending->keys);
+  const auto scheduled = Schedule(entity, pending);
+  if (scheduled < 0)
+    return std::nullopt;
+  worn = {hash, keys, std::move(pending)};
+  log::Info("look: entity {:x}: its arms alone are others, {} keys for {}, on the same body",
+            entity->entityID.hash, swap->on.size(), swap->off.size());
+  return scheduled;
+}
+
 // `pending`'s keys on `entity`, unless it wears a look already: the same one
 // is kept (0), another is refused (puppets::kLookWearsAnother: its body is
-// built again). The look is remembered once the engine has it.
+// built again) unless its arms alone differ (SwapArms). The look is remembered
+// once the engine has it.
 std::int32_t Wear(const RED4ext::Handle<RED4ext::ent::Entity> &entity, std::uint64_t hash,
-                  std::shared_ptr<PendingChange> pending) {
+                  std::shared_ptr<PendingChange> pending,
+                  const std::vector<proto::AppearanceKey> &keys = {}) {
   const auto id = entity->entityID.hash;
   const auto worn = g_applied.find(id);
   const bool wears = worn != g_applied.end();
-  switch (puppets::RelookStep(wears, wears ? worn->second : 0, hash)) {
+  switch (puppets::RelookStep(wears, wears ? worn->second.hash : 0, hash)) {
   case puppets::Relook::Keep:
     return 0;
   case puppets::Relook::Rebuild:
+    if (const auto swapped = SwapArms(entity, worn->second, hash, keys))
+      return *swapped;
     log::Info("look: entity {:x} wears another look: not given this one on top", id);
     return puppets::kLookWearsAnother;
   case puppets::Relook::Schedule:
     break;
   }
-  const auto scheduled = Schedule(entity, std::move(pending));
+  const auto scheduled = Schedule(entity, pending);
   if (scheduled >= 0)
-    g_applied[id] = hash;
+    g_applied[id] = {hash, keys, std::move(pending)};
   return scheduled;
 }
 
@@ -427,13 +477,8 @@ std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
   if (keys.empty())
     return -1;
   auto pending = std::make_shared<PendingChange>();
-  for (const auto &key : keys) {
-    AppearanceKey k{};
-    k.resource.hash = key.resource;
-    k.definition = RED4ext::CName(key.definition);
-    pending->keys.EmplaceBack(k);
-  }
-  const auto scheduled = Wear(entity, HashOf(keys), std::move(pending));
+  Fill(keys, pending->keys);
+  const auto scheduled = Wear(entity, HashOf(keys), std::move(pending), keys);
   Release(keys);
   return scheduled;
 }
@@ -452,22 +497,17 @@ std::int32_t ScheduleParts(const RED4ext::Handle<RED4ext::ent::Entity> &entity, 
   const auto worn = g_parts.find(id);
   if (worn == g_parts.end() ? keys.empty() : worn->second.keys == keys)
     return 0;
+  // (Its look's own arms still on their way: a drawn one's come after them.)
+  if (const auto look = g_applied.find(entity->entityID.hash);
+      look != g_applied.end() && look->second.change && !look->second.change->done)
+    return kPartsBusy;
   auto pending = std::make_shared<PendingChange>();
-  const auto fill = [](const std::vector<proto::AppearanceKey> &from,
-                       RED4ext::DynArray<AppearanceKey> &to) {
-    for (const auto &key : from) {
-      AppearanceKey k{};
-      k.resource.hash = key.resource;
-      k.definition = RED4ext::CName(key.definition);
-      to.EmplaceBack(k);
-    }
-  };
   if (worn != g_parts.end()) {
     if (!worn->second.change->done)
       return kPartsBusy;
-    fill(worn->second.keys, pending->old);
+    Fill(worn->second.keys, pending->old);
   }
-  fill(keys, pending->keys);
+  Fill(keys, pending->keys);
   const auto scheduled = Schedule(entity, pending);
   if (scheduled >= 0)
     g_parts[id] = {keys, std::move(pending)};

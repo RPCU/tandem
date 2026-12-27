@@ -54,8 +54,10 @@ public class TandemPuppet {
   public let armsDrawnAt: Float;
   public let armsSeen: Int32;
   public let armsMissing: Bool;
-  // The drawn arms we put on its body ourselves (TandemArms.Other; 0 none).
+  // The drawn arms we put on its body ourselves (TandemArms.Other; 0 none),
+  // and that they wait for another look's arms under them (MakeRoom).
   public let armsPut: Int32;
+  public let armsWait: Bool;
   // Its feet as its look goes on: 0 not asked yet, 1 flat, 2 in shoes; and as
   // they are on its body (TandemOutfit.Feet).
   public let feet: Int32;
@@ -4553,6 +4555,14 @@ public class TandemSystem extends ScriptableSystem {
       puppet.appearanceChanges = -1;
       return;
     }
+    if keys == -4 {
+      // Its arms alone are others (a glamdoc's style), exchanged on this body:
+      // the drawn ones go first, and come back in the new style.
+      TandemArms.MakeRoom(puppet, entity as ScriptedPuppet);
+      puppet.appearanceChanges = -1;
+      return;
+    }
+    puppet.armsWait = false;
     if keys == -2 {
       // Another look than the one this body wears (their hair after a
       // mirror, an arm after a ripperdoc, their own after a stand-in's): the

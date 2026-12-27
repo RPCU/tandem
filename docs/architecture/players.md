@@ -87,7 +87,7 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   in its own clothes), built again as their V once their look has keys.
   A body wears one look for its life: the engine's appearance change only
   adds the keys it is given (research `appearance.md` §5), so a puppet whose
-  player's keys change (a mirror's hair, a ripperdoc's arms, their own look
+  player's keys change (a mirror's hair, their own look
   after a stand-in's) is built again and the new body dressed
   (`ApplyRemoteLook` -2, `puppets::RelookStep`; the same keys again are
   skipped; a new body's entity id forgets what an earlier entity of that id
@@ -325,8 +325,11 @@ arms area holds, never the game's `GetActiveMeleeWare`, weapons only, which
 left the launcher out, its category Cyberware), any
 other the plain `holstered_default`; a group our V's state gives no keys
 for sends the plain arms (fallback `arms look`). A change of arms at a
-ripperdoc is a change of look: the puppet is built again with it
-(`puppets::RelookStep`). Drawn: the cyberware's weapon item in the puppet's
+ripperdoc or a glamdoc is a change of look whose arms alone differ
+(`puppets::ArmsAlone`: what comes after the torso): taken off and put on in one
+change on the same body (`engine/look.cpp` `SwapArms`), where a new body is gone
+for 1.5 s; drawn arms go first and come back after (`ApplyRemoteLook` -4,
+`TandemArms.MakeRoom`). Scenario `arms-swap`, not yet run in game. Drawn: the cyberware's weapon item in the puppet's
 hand brings arms and hands of its own, whose meshes the engine puts on the
 body's own list of components, named as its own are. The puppet's own arms
 (its look's: the plain arms, the holstered cyberware's, kind 1 of
