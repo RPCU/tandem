@@ -346,7 +346,13 @@ bool ShownLongEnough(std::uint64_t shownSinceUs, std::uint64_t nowUs) {
 
 bool GoesBackToGiver(bool inherited, bool giverHere) { return !inherited && giverHere; }
 
-bool DrivesOn(std::int32_t flags, bool remote) { return (flags & 5) == 0 && !remote; }
+bool DrivesOn(std::int32_t flags, bool remote) {
+  if (remote || (flags & proto::kTrafficDestroyed) != 0)
+    return false;
+  return (flags & proto::kTrafficParked) == 0 ||
+         ((flags & proto::kTrafficLane) != 0 &&
+          (flags & (proto::kTrafficAbandoned | proto::kTrafficPolice)) == 0);
+}
 
 bool LooksAt(const proto::Vec3 &from, float yaw, const proto::Vec3 &at) {
   const float dx = at.x - from.x, dy = at.y - from.y;

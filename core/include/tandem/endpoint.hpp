@@ -2330,6 +2330,9 @@ private:
                      std::vector<SessionEvent> &out);
   void MoveTraffic(proto::TrafficId id, proto::PlayerId now, proto::TrafficHandoverState state,
                    std::vector<SessionEvent> &out);
+  // (host) What its next owner hears of it: a car of the lanes stays one, as
+  // it was announced (kTrafficLane), unless its driver died at the wheel.
+  std::uint16_t LaneFlags(proto::TrafficId id, std::uint16_t flags) const;
   // `giver` gave it to a player never told of it (state.to): it stays the
   // giver's, and nothing of it goes to that player.
   void ReturnTraffic(proto::TrafficId id, proto::PlayerId giver, proto::TrafficHandoverState state,
