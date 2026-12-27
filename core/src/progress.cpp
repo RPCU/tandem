@@ -415,7 +415,19 @@ bool LockLasts(std::string_view reason) {
 }
 
 JoinHold JoinHoldOf(const JoinHoldInput &input) {
-  return input.blocked ? JoinHold::Without : JoinHold::Save; // one look, as it was
+  const bool lasting = input.session || (input.lasting && input.sinceLoad >= kJustLoaded);
+  const bool home = input.home == HomeStep::Giving || input.home == HomeStep::Saving ||
+                    (input.home == HomeStep::Settling && input.pending);
+  // (Given, its save held by a fight: the record stays on disk until a save
+  // has it, and the join has no save of its own to hope for either.)
+  if (home && input.waited < kJoinHomeBy && !(lasting && input.home == HomeStep::Saving))
+    return JoinHold::Wait;
+  if (!input.blocked && !home)
+    return JoinHold::Save;
+  if (!home && !lasting && input.waited < kJoinHomeBy &&
+      (input.waited < kJoinLockBy || input.sinceLoad < kJustLoaded))
+    return JoinHold::Wait;
+  return JoinHold::Without;
 }
 
 bool ExitOwes(bool guest, LeaveStep step, bool owed) {

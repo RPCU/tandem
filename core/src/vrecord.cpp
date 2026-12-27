@@ -676,10 +676,10 @@ std::optional<std::size_t> Pick(const std::vector<Shelved> &shelf, const Snapsho
 
 std::vector<std::string> Taken(const std::vector<Shelved> &shelf, const Stamps &stamps,
                                const Hand &hand) {
-  (void)hand; // as it was
   std::vector<std::string> files;
   for (const auto &shelved : shelf)
-    if (!shelved.record.applied && Judge(shelved.record, {}, stamps) == Verdict::Done)
+    if (!shelved.record.applied && !(hand.owing && shelved.file == hand.file) &&
+        Judge(shelved.record, {}, stamps) == Verdict::Done)
       files.push_back(shelved.file);
   return files;
 }
@@ -691,9 +691,10 @@ bool KeepsHand(const Hand &hand, bool giving) {
 }
 
 void Begins(Hand &hand, std::uint64_t &joinStamp, bool loaded) {
-  (void)loaded; // as it was: every beginning taken for a load
-  joinStamp = 0;
-  hand = {};
+  if (loaded)
+    joinStamp = 0;
+  if (loaded || !KeepsHand(hand, false))
+    hand = {};
 }
 
 Fix RestoreFor(const Hand &hand, const Snapshot &actual) {
