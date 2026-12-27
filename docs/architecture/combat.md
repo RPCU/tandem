@@ -245,7 +245,7 @@
   owner hears it as `Defended`, and a deflected bullet that hits the copy
   is our strike (`pair-blade-deflect`; test commands `test give`, `test
 perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
-  cyberware: `test arms RECORD|holster|report`, scenarios `arms-host`,
+  cyberware: `test arms RECORD|holster|report` (the test reset puts back what V wore before), scenarios `arms-host`,
   `arms-guest`, `pair-arms`). Open: aggro of NPCs not yet hostile to
   them, loot, the proxy's own weapon (armour needs an attacking weapon
   object: the proxy's if it holds one, else the guest's own stands in; with

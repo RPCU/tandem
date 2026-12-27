@@ -193,6 +193,7 @@ public class TandemTestReset {
       gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
       gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
       TandemGodMode.Set(system.GetGameInstance(), player, 0);
+      TandemBladeTest.ArmsReset(player);
       let shed = TandemGrabs.ShedVictimEffects(player);
       if shed > 0 {
         TandemNative.Log(s"test reset: \(shed) boss grab effect(s) off our V (solo)");
@@ -549,6 +550,7 @@ public class TandemTestReset {
       }
     }
     TandemTestReset.CloseTutorial(this.m_game);
+    TandemBladeTest.ArmsReset(player);
     let corpses = TandemCorpses.Of(this.m_game);
     if IsDefined(corpses) {
       corpses.ClearTest();
