@@ -1011,6 +1011,18 @@ ToHash` with bit 0 of its parameter flags set (frame +0x60, a bitmask:
   pipelines' (564, 7 deep) `DamageSystem.m_previewTarget` alone, a wref
   written under the game's own `RWLock`. Not followed: natives, and what
   the events they queue run. [2.51-offline]
+- **And in the handlers of entities, components, persistent states and AI
+  tasks** (4314 entries of the 2.51 scripts, 9 calls deep, by name;
+  2026-12-27): what attach, detach and delete run writes a handle only into
+  objects the entity made itself, so bodies removed in numbers and a loaded
+  save meet none of this. No handler that several devices receive with one
+  action writes a handle into it. Three writes into the police system are
+  left, all the game's: `m_lastKnownVehicle` (`SetLastKnownPosition.Activate`,
+  each officer's, when our V has changed vehicle), `m_heatChangeReason` (a
+  String) and `m_preventionDataTable` (two civilian vehicles exploding at
+  once as the heat rises). A session runs them no more often per officer or
+  car. Not followed: natives, blackboards, one object's field read while its
+  owner writes it. [2.51-offline]
 - Read and found right, for that crash: every ref and wref write of the
   scripts compiled from 6afe17098 (three `c ? w : null` left, into empty
   slots), the handle kinds of our natives against their C++, and of 3285
