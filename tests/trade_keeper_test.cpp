@@ -618,15 +618,16 @@ TEST_CASE("trade keeper: items alike on both sides: none merged, none lost, none
   };
   CHECK(orders(hasOne, 1, 2) == 0);
   CHECK(orders(same, 0, 2) == 0);
-  // The model notices both faults: an item taken in under a seed V has (its
+  // The model notices a fault: an item taken in under a seed V has (its
   // record keeps one of the two)...
   auto merged = hasOne;
   merged.anew = false;
   CHECK(orders(merged, 1, 2) > 100);
   // ...and a return that never finds V's own item, by an id made again (until
-  // #1274: a weapon or a garment then stayed with both, or with none).
+  // #1274: a weapon or a garment then stayed with both, or with none), is no
+  // fault of the count any more: nothing moves, each keeps its own.
   const Goods lost{.finds = false};
-  CHECK(orders(lost, 1, 1) > 20);
+  CHECK(orders(lost, 1, 1) == 0);
 }
 
 TEST_CASE("trade keeper: P never back, or its side sold at home: what is left is what was before") {
@@ -695,7 +696,7 @@ TEST_CASE("trade keeper: P back with a save older than the trade: each keeps its
   CHECK(m.Of(kSword) == 1);
   CHECK(m.Of(kCoat) == 1);
   CHECK(m.p->bag[kSword] == 1);
-  CHECK(m.refused == 1);
+  CHECK(m.refused >= 1); // (said again before its refusal was heard)
   CHECK_FALSE(m.q.Holding());
 }
 
@@ -1120,7 +1121,10 @@ TEST_CASE("trade keeper: a V with no record says and answers at once, and applie
   a.seat.SetYou(proto::kNoPlayer);
   a.seat.Tick(0);
   REQUIRE_FALSE(a.seat.Holding());
-  CHECK(a.keeper.Judge(commit, a.seat, 2, true, false, a.lines).verdict == Verdict::Apply);
+  CHECK(a.keeper.Judge(commit, a.seat, 2, true, true, a.lines).verdict == Verdict::Apply);
+  // Not all there any more: none of it is taken.
+  CHECK(a.keeper.Judge(commit, a.seat, 2, true, false, a.lines).verdict == Verdict::NotOurs);
+  CHECK(a.keeper.Judge(commit, a.seat, 2, true, false, a.lines).lacks);
   const auto answer = a.keeper.Applied(commit, 2, false, a.lines);
   REQUIRE(answer.size() == 1);
   CHECK(std::get<proto::Trade>(answer[0]).verb == TradeVerb::Applied);
@@ -1144,9 +1148,18 @@ TEST_CASE("trade keeper: an agreement taken back is no agreement; the other line
   a.seat.SetYou(proto::kNoPlayer);
   a.seat.Tick(0); // (our hold is back)
   // Agreed to in this run and its line still there: its commit gives it.
-  CHECK(a.keeper.Judge(commit, a.seat, 2, true, false, a.lines).verdict == Verdict::Apply);
+  CHECK(a.keeper.Judge(commit, a.seat, 2, true, true, a.lines).verdict == Verdict::Apply);
+  // The other party gone is no word against it: it may be back.
+  a.keeper.TakenBack(commit.id, a.lines, TradeReason::Gone);
+  CHECK(a.lines.size() == 3);
+  using Hold = Keeper::Hold;
+  CHECK(a.keeper.JudgeHold(commit, 2, false, true, false, a.lines) == Hold::Wait);
+  CHECK(a.keeper.JudgeHold(commit, 2, true, true, false, a.lines) == Hold::Hold);
+  CHECK(a.keeper.JudgeHold(commit, 2, true, false, false, a.lines) == Hold::Lacks);
   a.keeper.TakenBack(commit.id, a.lines);
   REQUIRE(a.lines.size() == 2);
+  CHECK(a.keeper.JudgeHold(commit, 2, true, true, false, a.lines) == Hold::NotOurs);
+  CHECK(a.keeper.JudgeHold(commit, 2, true, true, true, a.lines) == Hold::Hold); // our own table's
   CHECK(a.lines[0].id == 77);
   CHECK(a.lines[1].id == 78);
   CHECK(a.keeper.Judge(commit, a.seat, 2, true, true, a.lines).verdict == Verdict::NotOurs);

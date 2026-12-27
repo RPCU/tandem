@@ -1561,7 +1561,7 @@ TEST_CASE("trade messages: encoding, limits, one-shots") {
 
   // Out of range: refused at the door.
   CHECK_FALSE(Decode(Encode(Trade{.verb = static_cast<TradeVerb>(6)})).has_value());
-  CHECK_FALSE(Decode(Encode(Trade{.reason = static_cast<TradeReason>(13)})).has_value());
+  CHECK_FALSE(Decode(Encode(Trade{.reason = static_cast<TradeReason>(14)})).has_value());
   TradeOffer big;
   big.items.resize(kMaxTradeItems + 1);
   CHECK_FALSE(Decode(Encode(big)).has_value());
