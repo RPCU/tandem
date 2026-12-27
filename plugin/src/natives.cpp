@@ -18,6 +18,7 @@
 #include "engine/look.hpp"
 #include "engine/lookkind.hpp"
 #include "engine/ownlook.hpp"
+#include "engine/partsguard.hpp"
 #include "engine/physics.hpp"
 #include "engine/pose.hpp"
 #include "engine/posescan.hpp"
@@ -1086,6 +1087,14 @@ struct TandemNative : Red::IScriptable {
   // arms neither (engine/ownlook.hpp).
   static bool HasOwnLook(Red::Handle<Red::ent::Entity> entity) {
     return entity && engine::HasOwnLook(entity->entityID.hash);
+  }
+
+  // (tests) engine/partsguard.hpp: a body's parts that hang from no other.
+  static std::int32_t LooseParts(Red::Handle<Red::ent::Entity> entity) {
+    return engine::LooseParts(entity.GetPtr());
+  }
+  static Red::CString LoosePartNames(Red::Handle<Red::ent::Entity> entity) {
+    return Red::CString(engine::LoosePartNames(entity.GetPtr()).c_str());
   }
 
   // The arm cyberware drawn in this puppet's hand (`arms`:
@@ -3325,6 +3334,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ArmColoursWhose);
   RTTI_METHOD(TakeShape);
   RTTI_METHOD(HasOwnLook);
+  RTTI_METHOD(LooseParts);
+  RTTI_METHOD(LoosePartNames);
   RTTI_METHOD(WearFeet);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);

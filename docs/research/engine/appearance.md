@@ -693,3 +693,22 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   0.446 and from 0.451. `Coat_04_rich_02` ends at the elbow with a wide cuff
   (0.458, 0.416) and is tagged `LongSleeve`. A shirt under a coat may have its
   sleeves not drawn, its measure the same. [2.51-offline]
+
+### 13.533 The parts of a body that hang from no other are gathered in a list of 192, with no check (2026-12-27, a dump of two games' styled arms at 16:56, 2.51 read)
+
+- **The crash**: a write in `0x1417AD4E0` (2098209992), at `0x1417AD605`. As
+  parts are put on an entity (its caller `0x1417A9FB0`) it goes through the
+  entity's components (+0xA0, count +0xAC) and gathers each placed one
+  (`entIPlacedComponent`) that hangs from no other (`0x1417A9040`, 2134974303: no
+  `entITransformAttachment` that is on), to hang it from the body's root or
+  skeleton: 16 bytes each on its stack, the count right behind the 192nd. The
+  193rd overwrites the count with its own address, the 194th is written wherever
+  that points. [2.51-offline]
+- What an earlier pass hung (an attachment's +0x50, bit 2) is taken off first
+  (`0x1417A9140`, 4011596609), so all of them are gathered each time. Both read
+  the entity's list and nothing else of it; each part is looked at by itself. So
+  a list can be handed over in stretches, and no part is left out. [2.51-offline]
+- In the dump the 192 are 192 different parts, the count is the 193rd's address,
+  27 more components were to come. By the timing it was our V, 0.17 s after a
+  third glamdoc's style was put on it, its gorilla arms just drawn. What fills
+  the list: `test query loose`. [unverified]
