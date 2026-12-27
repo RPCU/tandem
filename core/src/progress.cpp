@@ -88,7 +88,9 @@ bool Leave::Locked() const {
          m_step == LeaveStep::Dirty || (m_mode == LeaveMode::Home && m_step == LeaveStep::Loading);
 }
 
-bool WritesNow(double since, double sinceMoved) {
+bool WritesNow(double since, double sinceMoved, double sinceGain) {
+  if (sinceGain < since && since >= kGainWriteEvery && sinceMoved >= kPackSettle)
+    return true;
   return since >= 5.0 && (sinceMoved >= kPackSettle || since >= 5.0 + kPackWriteBy);
 }
 

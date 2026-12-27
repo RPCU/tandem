@@ -166,9 +166,13 @@ struct LeaveInput {
 inline constexpr double kPackSettle = 0.5;
 inline constexpr double kLeavePackBy = 1.5;
 inline constexpr double kPackWriteBy = 2.0;
-// Whether the 5 s write is made now: `since` the last one, `sinceMoved` the
-// pack's last change.
-bool WritesNow(double since, double sinceMoved);
+// Something our V gained (an item, eddies, a level) is not in the last write:
+// written as soon as the pack rests, writes this far apart at least. A crash
+// then loses half a second of gains, two in a stream of them, not 5 to 7.
+inline constexpr double kGainWriteEvery = 2.0;
+// Whether the record is written now: `since` the last write, `sinceMoved` the
+// pack's last change, `sinceGain` the last gain.
+bool WritesNow(double since, double sinceMoved, double sinceGain);
 inline constexpr double kLeaveSettle = 2.0;   // out of a session this long before a verdict
 inline constexpr double kLeaveCleanBy = 20.0; // still not clean then: Dirty
 inline constexpr double kLeaveSaveBy = 120.0; // the game still locked then: GaveUp

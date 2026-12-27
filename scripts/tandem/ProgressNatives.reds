@@ -127,9 +127,10 @@ public native class TandemProgress extends IScriptable {
   // save: a save is wanted whatever `leave` says, and no load (the pause
   // menu's Exit, a checkpoint).
   public static native func LeaveTick(now: Float, session: Bool, chosen: Bool, left: Int32, blocked: Bool, saved: Int32, save: Bool, settling: Bool, joining: Bool, hosting: Bool) -> Int32
-  // Our V's record: whether its 5 s write is made now (`since` the last one),
-  // and whether the pack changed too lately to be read (`settling` above).
-  public static native func RecordWritesNow(since: Float, sinceMoved: Float) -> Bool
+  // Our V's record: whether it is written now (`since` the last write: every
+  // 5 s, sooner after a gain), and whether the pack changed too lately to be
+  // read (`settling` above).
+  public static native func RecordWritesNow(since: Float, sinceMoved: Float, sinceGain: Float) -> Bool
   public static native func PackSettling(sinceMoved: Float) -> Bool
   public static native func LeaveLocked() -> Bool
   // 0 solo, 1 session, 2 cleaning, 3 waiting, 4 saving, 5 loading, 6 dirty.

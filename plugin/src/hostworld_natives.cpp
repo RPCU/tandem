@@ -916,7 +916,7 @@ vrecord::Writer *g_writer = nullptr;
 struct Posted {
   std::uint64_t seq = 0;
   std::string file;
-  vrecord::Record record;
+  std::shared_ptr<const vrecord::Record> record; // the writer's thread reads it too
 };
 Posted g_posted;
 // The writes' failures in a row: said at the first and when the reason
@@ -967,7 +967,7 @@ void ReportVRecordWrites() {
                 file, result.bytes, static_cast<double>(result.us) / 1000.0);
     }
     if (result.seq == g_posted.seq)
-      vrecord::Put(story.VShelf(), g_posted.file, g_posted.record);
+      vrecord::Put(story.VShelf(), g_posted.file, *g_posted.record);
   }
 }
 
@@ -988,16 +988,18 @@ std::uint64_t PostVRecord() {
     Failed(story.VRecordFile(), "our V read with no item at all");
     return 0;
   }
-  std::string text;
+  // (Copied here, made text by the writer's thread.)
+  std::shared_ptr<const vrecord::Record> record;
   {
     Perf::Scope timed(Work::VRecordText);
-    text = vrecord::Write(story.VRecord());
+    record = std::make_shared<const vrecord::Record>(story.VRecord());
   }
   if (!g_writer)
     g_writer = new vrecord::Writer(vrecord::RecordFiles());
-  const auto seq = g_writer->Post(dir / story.VRecordFile(), std::move(text));
+  const auto seq =
+      g_writer->Post(dir / story.VRecordFile(), [record] { return vrecord::Write(*record); });
   if (seq)
-    g_posted = {.seq = seq, .file = story.VRecordFile(), .record = story.VRecord()};
+    g_posted = {.seq = seq, .file = story.VRecordFile(), .record = std::move(record)};
   if (seq)
     TradeRecordPosted(seq);
   return seq;

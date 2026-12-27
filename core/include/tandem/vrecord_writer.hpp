@@ -78,6 +78,10 @@ public:
   // text posted before and not begun is dropped. The post's number (counts
   // from 1). 0: stopped, nothing posted.
   std::uint64_t Post(std::filesystem::path path, std::string text);
+  // The same, its text made by the writer's thread (`make` owns all it reads):
+  // a V's record is 3 to 5 ms of text (instance c, 2026-12-27), once every
+  // 5 s, and now sooner after a gain.
+  std::uint64_t Post(std::filesystem::path path, std::function<std::string()> make);
   // Any thread: the result of post `seq`, or of a newer post that replaced
   // it, once written; nullopt when `limit` ran out first (the write goes on).
   std::optional<WriteResult> Wait(std::uint64_t seq, std::chrono::milliseconds limit);
@@ -91,7 +95,7 @@ private:
   struct Job {
     std::uint64_t seq = 0;
     std::filesystem::path path;
-    std::string text;
+    std::function<std::string()> make;
   };
   struct Shared {
     FileOps ops;

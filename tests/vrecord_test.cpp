@@ -747,10 +747,52 @@ TEST_CASE("home: our V is not read in the frames after its pack changed") {
   CHECK(back.Tick({.now = 1.2, .session = true}) == LeaveAction::None);
   CHECK(back.Tick({.now = 9.0, .settling = true}) == LeaveAction::None);
   // The 5 s write waits for it too, 2 s at most.
-  CHECK_FALSE(WritesNow(4.9, 100.0));
-  CHECK(WritesNow(5.0, 0.6));
-  CHECK_FALSE(WritesNow(5.0, 0.1));
-  CHECK(WritesNow(7.0, 0.1));
+  CHECK_FALSE(WritesNow(4.9, 100.0, 100.0));
+  CHECK(WritesNow(5.0, 0.6, 100.0));
+  CHECK_FALSE(WritesNow(5.0, 0.1, 100.0));
+  CHECK(WritesNow(7.0, 0.1, 100.0));
+}
+
+TEST_CASE("v record: a gain is written as soon as the pack rests, not at the next 5 s") {
+  // The longest a gain waits, whenever it comes after a write: the pack's
+  // rest, or the writes' distance. (A story tick is 0.1 s.)
+  const auto waits = [](double at) {
+    for (double now = at; now < at + 10; now += 0.1)
+      if (WritesNow(now, now - at, now - at))
+        return now - at;
+    return 10.0;
+  };
+  CHECK(waits(4.0) <= kPackSettle + 0.11);
+  CHECK(waits(2.0) <= kPackSettle + 0.11);
+  CHECK(waits(0.1) <= kGainWriteEvery + 0.11);
+  // One already in the last write asks for none.
+  CHECK_FALSE(WritesNow(3.0, 3.1, 3.1));
+  // Our V using or losing things, no gain: the steady write.
+  CHECK_FALSE(WritesNow(3.0, 0.6, 50.0));
+  // A stream of gains, one every 0.7 s for a minute: 2 s apart at least, none
+  // waits longer than that and the pack's rest.
+  double last = 0, gain = 0, unwritten = -1, worst = 0;
+  int writes = 0;
+  for (double now = 0.1; now < 60; now += 0.1) {
+    if (now - gain >= 0.7) {
+      gain = now;
+      if (unwritten < 0)
+        unwritten = now;
+    }
+    if (WritesNow(now - last, now - gain, now - gain)) {
+      if (unwritten >= 0)
+        worst = std::max(worst, now - unwritten);
+      unwritten = -1;
+      CHECK(now - last >= kGainWriteEvery - 1e-9);
+      last = now;
+      ++writes;
+    }
+  }
+  CHECK(worst <= kGainWriteEvery + 0.8);
+  CHECK(writes <= 30);
+  // A pack that never rests: 7 s, as before.
+  CHECK_FALSE(WritesNow(6.9, 0.1, 0.1));
+  CHECK(WritesNow(7.0, 0.1, 0.1));
 }
 
 TEST_CASE("leave, home: no save of the host's world, our own save loaded at once") {

@@ -51,7 +51,11 @@ public abstract class VmStubsHostWorld {
 
   // The 5 s write; put off while the pack has just changed (core
 // progress::WritesNow).
-public static func TandemProgress_RecordWritesNow(since: Float, sinceMoved: Float) -> Bool {
+public static func TandemProgress_RecordWritesNow(since: Float, sinceMoved: Float, sinceGain: Float) -> Bool {
+    TandemVmSetInt("gainAsked", sinceGain < since ? 1 : 0);
+    if sinceGain < since && since >= 2.0 && sinceMoved >= 0.5 {
+      return true;
+    }
     return since >= 5.0 && (sinceMoved >= 0.5 || since >= 7.0);
 }
 

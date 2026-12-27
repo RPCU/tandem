@@ -427,10 +427,10 @@ struct TandemProgress : Red::IScriptable {
                 left != 0 ? ", left: " : "", progress::LeftNames(static_cast<std::uint32_t>(left)));
     return static_cast<std::int32_t>(action);
   }
-  // The V's record: whether its 5 s write is made now, and whether the pack
+  // The V's record: whether it is written now, and whether the pack
   // changed too lately to be read (progress::kPackSettle).
-  static bool RecordWritesNow(float since, float sinceMoved) {
-    return progress::WritesNow(since, sinceMoved);
+  static bool RecordWritesNow(float since, float sinceMoved, float sinceGain) {
+    return progress::WritesNow(since, sinceMoved, sinceGain);
   }
   static bool PackSettling(float sinceMoved) {
     return static_cast<double>(sinceMoved) < progress::kPackSettle;
