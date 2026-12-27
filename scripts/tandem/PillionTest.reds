@@ -89,7 +89,9 @@ public abstract class TandemPillionTest {
   // (test, crowd-car) "vehicle inside": the people on foot whose feet are in
   // the body of the vehicle of the test (`vehicle pillion solo RECORD`), else
   // of the one our V sits in: its middle, 1.5 m wide and 3.6 long; and how
-  // many are within 3 and 20 m of it.
+  // many are within 3 and 20 m of it. On its level: feet no more than 0.8 m
+  // over or under its own (2.5 m counted one of the floor below, or a body
+  // nobody saw, going to and fro in it for 80 s, 2026-12-27).
   // script logic: a test command's count, no co-op rule
   public static func Inside(system: ref<TandemSystem>) -> Void {
     let game = system.GetGameInstance();
@@ -114,12 +116,12 @@ public abstract class TandemPillionTest {
       if IsDefined(npc) && !VehicleComponent.IsMountedToVehicle(game, npc.GetEntityID()) && ScriptedPuppet.IsAlive(npc) {
         let at = TandemVehicles.InCar(car, npc.GetWorldPosition());
         let flat = SqrtF(at.X * at.X + at.Y * at.Y);
-        if AbsF(at.Z) < 2.5 && flat < 20.0 {
+        if AbsF(at.Z) < 0.8 && flat < 20.0 {
           around += 1;
           near += flat < 3.0 ? 1 : 0;
           if AbsF(at.X) < 0.75 && AbsF(at.Y) < 1.8 {
             inside += 1;
-            who += s" \(EntityID.ToDebugStringDecimal(npc.GetEntityID())) at \(FloatToStringPrec(at.X, 1)) \(FloatToStringPrec(at.Y, 1))";
+            who += s" \(EntityID.ToDebugStringDecimal(npc.GetEntityID())) at \(FloatToStringPrec(at.X, 1)) \(FloatToStringPrec(at.Y, 1)) \(FloatToStringPrec(at.Z, 1)) (\(NameToString(npc.GetCurrentAppearanceName())), away \(TandemVisibility.IsAway(npc)))";
           }
         }
       }
