@@ -1304,11 +1304,13 @@ BG3, Diablo): nothing is carried, nothing moved after the load. Without it
 (`host_world = off`, or no join's save) the guest stays where it stands,
 which may be where its own story has nothing: past a gate its story keeps
 shut (in Dogtown, out of Watson in the lockdown: ridden there in the host's
-car) or in a host's quest prefab our world dropped at the leave (no ground
-under it a second after). Then (`StoryWorld.StrandTick`, core
+car) or in a host's quest prefab our world dropped at the leave (a second
+after, no ground traced under it, `Static` or `Terrain`, and its movement
+not standing: `gates::Grounded`). Then (`StoryWorld.StrandTick`, core
 `gates::Stranded` and `gates::Back`, `tests/prefabs_test.cpp`) it goes back
 behind the fast travel's loading screen to where it joined from (kept at
-the join), else to the nearest fast-travel point of its own on its open
+the join; within 40 m a plain move: no loading screen comes there and the
+screen stayed black), else to the nearest fast-travel point of its own on its open
 side (vanilla's fast travel), with one notice (`Strand-Back`); with
 neither, the fallback `stranded`. A V on the same sides of the gates as
 at its join is never stranded by a gate, and the join spot is taken

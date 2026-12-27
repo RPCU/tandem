@@ -1730,10 +1730,19 @@ public class TandemTravel {
 
   // Back to `spot` (point -1) behind the fast travel's loading screen, as
   // the arrival goes; or to our fast-travel point `point` (PointsForStrand's
-  // index), vanilla's own fast travel.
+  // index), vanilla's own fast travel. A spot PlainHopMetres near is a
+  // plain move: the world there is loaded, no loading screen comes, and the
+  // fast travel's black stayed until the game was restarted (prefabs-guest,
+  // 0 m, 2026-12-26 and 27: every still after it black).
   public func GoBack(spot: Vector4, point: Int32) -> Void {
     let local = GetPlayer(this.m_game);
     if !IsDefined(local) {
+      return;
+    }
+    if point < 0 && Vector4.Distance(local.GetWorldPosition(), spot) <= TandemTravel.PlainHopMetres() {
+      this.Expect();
+      GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(local.GetWorldYaw()));
+      TandemLanding.Guard(this.m_game, spot, "the way back", true, 0u);
       return;
     }
     if point < 0 {
