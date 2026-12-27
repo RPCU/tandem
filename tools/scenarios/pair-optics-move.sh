@@ -105,7 +105,7 @@ walker=$!
 pause 5 # measure: at speed by then
 over=''
 for n in 1 2 3 4 5 6 7 8; do
-  if psince | grep -q 'optics: our own eyes again'; then
+  if psince | has 'optics: our own eyes again'; then
     over=1
     break
   fi

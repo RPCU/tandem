@@ -4414,6 +4414,7 @@ public class TandemSystem extends ScriptableSystem {
 
   // The player's own look: face and body (skipped by the plugin when
   // unchanged), then their clothes in place of the previous ones.
+  // script logic: a chain of the natives' answers (puppets::RelookStep, PieceStep), each with its engine call
   public func Redress(puppet: ref<TandemPuppet>) -> Void {
     let entity = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
     if !IsDefined(entity) {
