@@ -21,6 +21,10 @@ expect 'joined \(player [0-9]+' 20
 expect 'seated in seat_front_left' 40
 expect "wheels: our car pushed player [0-9]+'s car at [0-9.]+ m/s" 40
 pause 20 # measure: time-based: some five turns of 4 s, a jump at each
+cmd perf
+expect 'perf: script tick [0-9.]+ ms mean' 5
+# (`drive`: the partners' cars, moved; `puppets street`: the street and its proxies.)
+note "frame cost: $(since | grep -oE 'script tick [0-9.]+ ms mean' | tail -1), $(since | grep -oE '(puppets street|, drive) [0-9.]+ \(max [0-9.]+\)' | tail -2 | tr -d ',' | tr '\n' ' ')"
 shot wheels-copy-jumps
 note "jumps: $(since | grep -oE '[0-9.]+ m from its place: teleported' | grep -oE '^[0-9]+' | tr '\n' ' ')m; hits: $(since | grep -oE "our car pushed player [0-9]+'s car at [0-9.]+" | grep -oE '[0-9.]+$' | tr '\n' ' ')m/s"
 happened "$(since | grep -c 'm from its place: teleported' || true)" "jumps of the bike's copy"
