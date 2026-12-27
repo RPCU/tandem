@@ -93,6 +93,8 @@ public class TandemPuppet {
   // again (0: not).
   public let footAt: Float;
   public let footAgain: Float;
+  // The watch (`footAt`) in which the idle controller gave way to ours (TakesIdle).
+  public let footIdle: Float;
   // Out of its seat, its body seen free of the seat's controller since.
   public let footFree: Bool;
   // On its feet without our controller, no seat in it, since then

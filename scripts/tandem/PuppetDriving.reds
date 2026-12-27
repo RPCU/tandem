@@ -207,12 +207,15 @@ public abstract class TandemPuppetDriving {
 
   // The game's idle controller, of no priority, on a body about to be built again:
   // the reaction ended since ours was refused (traffic-hack, 2026-12-27). Handed over
-  // once more; true if it took (OnFoot goes on watching it).
+  // once more; true if it took (OnFoot goes on watching it). Once for each watch
+  // (`footAt`): the idle one back after that, its body is built again and said.
   private static func TakesIdle(puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>, driver: Int32) -> Bool {
-    if driver == 2 {
-      TandemPuppetDriving.Attach(puppet, entities);
+    if driver != 2 || puppet.footIdle == puppet.footAt {
+      return false;
     }
-    return driver == 2 && puppet.controlled;
+    puppet.footIdle = puppet.footAt;
+    TandemPuppetDriving.Attach(puppet, entities);
+    return puppet.controlled;
   }
 
   // Out of its seat and on foot: watched until our controller is seen on its

@@ -429,6 +429,37 @@ public class TandemVmTestPuppets {
     TandemVmSetStr("driver", "");
   }
 
+  // The idle one back on it at once after that: handed over no second time, a new
+  // body, said.
+  public static func TestTheIdleOneBackAgain() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmScene.Player(9104ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(5u, body);
+    puppet.controlled = true;
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmSetInt("fallbacks", 0);
+    TandemVmSetInt("attached", 0);
+    TandemVmSetInt("idle gives way", 1);
+    TandemVmSetStr("driver", "3");
+    let t = 20.0;
+    while t < 40.0 && ArraySize(system.VmTestRebuilds()) == 0 {
+      if puppet.footAgain > 0.0 {
+        TandemVmSetStr("driver", "2");
+      }
+      TandemVmSetTime(t);
+      TandemPuppetDriving.WatchLost(system, puppet, entities, false);
+      TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+      t += 0.25;
+    }
+    TandemVmAssert(ArrayContains(system.VmTestRebuilds(), 5u), "a new body in the end");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said once");
+    TandemVmEqualInt(TandemVmGetInt("attached"), 2, "at first, and once for the idle one");
+    TandemVmSetInt("idle gives way", 0);
+    TandemVmSetStr("driver", "");
+  }
+
   // The idle controller on it and ours still not taken: not forgotten.
   public static func TestIdleAndRefusedIsStillWatched() -> Void {
     VmScene.Reset();
