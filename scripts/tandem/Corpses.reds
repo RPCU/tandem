@@ -387,6 +387,11 @@ public class TandemCorpses {
       // Killed on our own game alone (Outcomes.reds IsChild): it has neither a
       // death animation nor a ragdoll, on any game.
       TandemNative.Log(s"corpse: npc \(watch.npc) is a child: the game has no death for it on any game, nothing to send");
+    } else if Equals(body.GetNPCType(), gamedataNPCType.Cerberus) {
+      // The game never kills it (immortal, no health; q305 ends with V's
+      // escape: research combat.md §13.241): dead only by a test's `boss
+      // kill`, with no ragdoll and no death told to its copies.
+      TandemNative.Log(s"corpse: npc \(watch.npc) is Cerberus, which the game never kills (\(why)): its body is not told");
     } else if TandemPresence.UnreadLiesAsCopies(watch.npc, inSeat) {
       TandemNative.Log(s"corpse: npc \(watch.npc) lies in its death animation, never ragdolled (\(why); \(state)): its copies play the same death, nothing to send");
     } else {
@@ -614,7 +619,7 @@ public class TandemCorpses {
     if shown.ended || now - shown.laidAt < 0.2 {
       return;
     }
-    let apart = TandemPresence.CorpseApart(shown.npc, body);
+    let apart = TandemPresence.CorpseApart(shown.npc, body, this.Limbs(shown.npc));
     if apart >= 0.0 {
       shown.lastApart = apart;
       shown.lastReadAt = now;
@@ -657,9 +662,27 @@ public class TandemCorpses {
     return true;
   }
 
+  // The limbs its owner had cut off it, a bit each (TandemOutcomes.PartOf's
+  // indices): 0 for none, or a copy gone.
+  private func Limbs(npc: Uint32) -> Int32 {
+    let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
+    let npcs = IsDefined(system) ? system.NpcsSync() : null;
+    let proxy = IsDefined(npcs) ? npcs.ProxyOf(npc) : null;
+    return IsDefined(proxy) ? TandemCorpses.LimbsOf(proxy.wounds) : 0;
+  }
+
+  // (A wound's packing: TandemOutcomes, the part its lowest three bits.)
+  public static func LimbsOf(wounds: array<Int32>) -> Int32 {
+    let limbs = 0;
+    for packed in wounds {
+      limbs = limbs | TandemStealth.BitOf(Cast<Uint32>(packed % 8) + 1u);
+    }
+    return limbs;
+  }
+
   // "" when laid, else why not.
   private func Lay(shown: ref<TandemCorpseShown>, body: ref<ScriptedPuppet>, now: Float) -> String {
-    let why = TandemPresence.LayCorpse(shown.npc, body);
+    let why = TandemPresence.LayCorpse(shown.npc, body, this.Limbs(shown.npc));
     if NotEquals(why, "") {
       return why;
     }
@@ -788,7 +811,7 @@ public class TandemCorpses {
     for shown in this.m_shown {
       let id = npcs.ProxyEntity(shown.npc);
       let body = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
-      let apart = IsDefined(body) ? TandemPresence.CorpseApart(shown.npc, body) : -1.0;
+      let apart = IsDefined(body) ? TandemPresence.CorpseApart(shown.npc, body, this.Limbs(shown.npc)) : -1.0;
       if apart >= 0.0 {
         TandemNative.Log(s"corpse: proxy \(shown.npc) now \(FloatToStringPrec(apart, 2)) m from its owner's body (laid \(shown.lays) times)");
       } else if IsDefined(body) && shown.lastApart >= 0.0 {
@@ -809,9 +832,27 @@ public class TandemCorpses {
 
 // (test) "test query corpses kill": the test gangers ("npc spawn") die, each
 // thrown its own way (a ragdoll with an impulse) by our V: bodies for two
-// games to compare. "test query corpses": the report.
+// games to compare. "test query corpses cut": each of them, dead, loses a
+// limb, another each (left arm, right arm, left leg, right leg, head): what
+// presence::CutBodies is read from. "test query corpses": the report.
 public class TandemCorpsesTest {
+  private static func Cut(game: GameInstance) -> Void {
+    let n = 0;
+    for id in GameInstance.GetDynamicEntitySystem().GetTaggedIDs(n"Tandem.Test") {
+      let npc = GameInstance.FindEntityByID(game, id) as NPCPuppet;
+      if IsDefined(npc) && npc.IsDead() {
+        DismembermentComponent.RequestDismemberment(npc, TandemOutcomes.PartOf(n % 5), gameDismWoundType.CLEAN, npc.GetWorldPosition());
+        n += 1;
+      }
+    }
+    TandemNative.Log(s"corpse test: \(n) dead ganger(s) lose a limb each");
+  }
+
   public static func Command(game: GameInstance, command: String) -> Void {
+    if StrBeginsWith(command, "test query corpses cut") {
+      TandemCorpsesTest.Cut(game);
+      return;
+    }
     if !StrBeginsWith(command, "test query corpses kill") {
       let corpses = TandemCorpses.Of(game);
       if IsDefined(corpses) {

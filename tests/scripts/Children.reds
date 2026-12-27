@@ -135,6 +135,19 @@ public class TandemVmTestChildCorpse {
     return TandemVmGetInt("fallbacks");
   }
 
+  // Cerberus: dead by a test alone.
+  public static func TestCerberus() -> Void {
+    VmScene.Reset();
+    TandemVmSet("system:AnimationSystemForcedVisibilityManager", new VmSeenBodies());
+    TandemVmSetInt("fallbacks", 0);
+    let corpses = new TandemCorpses();
+    corpses.Start(GetGameInstance());
+    let body = VmScene.Npc(9402ul, t"Character.Test", new Vector4(2.0, 0.0, 0.0, 1.0));
+    body.vmType = gamedataNPCType.Cerberus;
+    TandemVmAssert(!corpses.VmTestUnread(41u, body), "watched no more");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "no lesser path");
+  }
+
   public static func TestUnread() -> Void {
     TandemVmEqualInt(TandemVmTestChildCorpse.Fallbacks(true), 0, "a child: none");
     TandemVmEqualInt(TandemVmTestChildCorpse.Fallbacks(false), 1, "a grown one: the fallback");

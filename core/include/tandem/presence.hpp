@@ -467,6 +467,22 @@ struct BodyPose {
 // it is.
 inline constexpr std::size_t kMaxMissingBodies = 4;
 inline constexpr float kBodyMatchM = 0.03f;
+//
+// Drops often tie (a forearm and its hand, or a forearm and the foot beside
+// it in the rig's order: one pair of joints tells them apart, and one joint
+// stretched past kBodyMatchM is enough: pair-arms npc 50, 2026-12-27). `cut`,
+// the bodies its known cuts take (CutBodies), settles a tie it is one of; it
+// never beats a better drop. Over 362 pairs of real corpses, a left arm or a
+// right leg cut: right 361 times, 253 without it, wrong never.
 std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> owner,
-                                                    std::span<const BodyPose> copy);
+                                                    std::span<const BodyPose> copy,
+                                                    std::span<const std::size_t> cut = {});
+
+// The bodies of a whole human ragdoll (kHumanBodies) that cut limbs take, in
+// order; `limbs`: bit 1 << a limb's index (proto::NpcWound::part: left arm 0,
+// right arm 1, left leg 2, right leg 3, head 4, body 5). Read off the owners'
+// corpses in the logs: the left arm's forearm and hand (9 corpses), the right
+// leg's foot (1). Empty for another rig, or with a limb no log has shown.
+inline constexpr std::size_t kHumanBodies = 22;
+std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs);
 } // namespace tandem::presence

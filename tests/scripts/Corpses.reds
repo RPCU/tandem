@@ -14,11 +14,11 @@ public func VmTestWent(tries: Int32) -> Void {
 
 // The copy's ragdoll: how far off it is read (cm), and each lay counted.
 public abstract class VmStubsCorpses {
-  public static func TandemPresence_CorpseApart(npc: Uint32, entity: ref<Entity>) -> Float {
+  public static func TandemPresence_CorpseApart(npc: Uint32, entity: ref<Entity>, limbs: Int32) -> Float {
     return Cast<Float>(TandemVmGetInt("apartCm")) / 100.0;
   }
 
-  public static func TandemPresence_LayCorpse(npc: Uint32, entity: ref<Entity>) -> String {
+  public static func TandemPresence_LayCorpse(npc: Uint32, entity: ref<Entity>, limbs: Int32) -> String {
     TandemVmSetInt("lays", TandemVmGetInt("lays") + 1);
     return "";
   }
@@ -36,6 +36,14 @@ private func Recuts(shown: ref<TandemCorpseShown>, body: ref<ScriptedPuppet>, np
 }
 
 public class TandemVmTestCorpses {
+  // The limbs a copy lost, told to the match: a left arm, cut by our own hit
+  // (64) and coarsely (8), and a right leg.
+  public static func TestTheLimbsCut() -> Void {
+    TandemVmEqualInt(TandemCorpses.LimbsOf([]), 0, "none");
+    TandemVmEqualInt(TandemCorpses.LimbsOf([64]), 1, "the left arm");
+    TandemVmEqualInt(TandemCorpses.LimbsOf([72, 3]), 9, "and the right leg");
+  }
+
   // Laid twice and measured 0.10 m off, a copy slid on to 0.51 m and nothing
   // looked at it any more (pair-corpse-pose, 2026-12-25).
   public static func TestACopyThatSlidesOnIsLaidAgain() -> Void {
