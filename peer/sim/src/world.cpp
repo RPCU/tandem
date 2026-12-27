@@ -326,7 +326,7 @@ void HostWorld::Spawn(std::uint64_t nowUs, const p::Vec3 &anchor, Outbox &out, b
     // twins that never gave way: sim-fuzz --players 3).
     npc.entity = (m_config.host ? 0x0E57'0000'0000'0000ull
                                 : 0x0E58'0000'0000'0000ull + (std::uint64_t{m_self} << 32)) +
-                 ++m_nextEntity;
+                 (++m_nextEntity << 20); // (each an entry's id: regions::OfEntry)
     out.push_back({p::NpcPlaced{.npc = npc.id, .entity = npc.entity}});
     Hit("npc.placed");
     if (npc.spec.kind == NpcKind::Civilian && m_random.Chance(0.6)) {

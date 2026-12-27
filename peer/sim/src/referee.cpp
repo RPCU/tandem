@@ -466,6 +466,9 @@ constexpr std::uint64_t kTraceEndUs = 90'000'000;
 // link in game: soak-guest 2026-12-02; the proxy's spawn and the NpcGone
 // back on the link's way).
 constexpr std::uint64_t kTwinMergeUs = 3'000'000;
+// One post: each world's own copy of a placed person stands a step from the
+// next one's, and an entry's several people further apart than this (metres).
+constexpr float kSamePost = 1.f;
 
 // A car driven remotely is its driver's own (Seat's slot tandemRemote).
 bool RemoteSeatOfAnother(const p::Seat &seat) {
@@ -3297,6 +3300,7 @@ void Referee::Note(const p::Message &message, bool sent) {
           // and its next absence is not the one an early word was of.
           // sim-fuzz --mix, seed 61083.)
           m_notShownEarly.erase(m.npc);
+          m_npcs[m.npc].position = m.position;
         } else if constexpr (std::is_same_v<M, p::NpcOwner>) {
           if (!sent)
             m_gaveAway.erase(m.npc);
@@ -3521,9 +3525,12 @@ void Referee::Note(const p::Message &message, bool sent) {
           // one owner; of two, only while they are apart (Tick: twins).
           const auto [it, fresh] = m_placed.try_emplace(m.entity, m.npc);
           if (!fresh && it->second != m.npc) {
-            const auto other = m_npcs.find(it->second);
-            if (other != m_npcs.end() && other->second.live) {
-              if (OwnerOf(it->second) == OwnerOf(m.npc))
+            if (Shared(it->second)) {
+              // (One handed to a game that runs its own of it: as between two
+              // games, one gives way in time.)
+              const auto owner = OwnerOf(m.npc);
+              if (OwnerOf(it->second) == owner && regions::Announcer(it->second) == owner &&
+                  regions::Announcer(m.npc) == owner)
                 Add("ids.reused", std::format("placed entity {:#x} is npc {} and npc {} at once",
                                               m.entity, it->second, m.npc));
               else {
@@ -3535,6 +3542,20 @@ void Referee::Note(const p::Message &message, bool sent) {
               }
             }
             it->second = m.npc;
+          }
+          // One person, one place: another member of its entry, alive, at
+          // its very post (Tick: samePost).
+          const auto named = m_npcs.find(m.npc);
+          const auto first = m.entity / regions::kEntryMembers * regions::kEntryMembers;
+          for (auto near = m_placed.lower_bound(first); // (0: no entry's id)
+               m_options.limits.onePostUs != 0 && first != 0 && near != m_placed.end() &&
+               regions::OfEntry(near->first, first);
+               ++near) {
+            const auto other = m_npcs.find(near->second);
+            if (near->first != m.entity && near->second != m.npc && named != m_npcs.end() &&
+                Shared(near->second) && named->second.live &&
+                regions::Distance(other->second.position, named->second.position) < kSamePost)
+              m_samePost.try_emplace(std::minmax(near->second, m.npc), 0);
           }
         } else if constexpr (std::is_same_v<M, p::Throw>) {
           m_thrown.insert({m.player != p::kNoPlayer ? m.player : m_self, m.id});
@@ -3548,6 +3569,12 @@ void Referee::Note(const p::Message &message, bool sent) {
         }
       },
       message);
+}
+
+bool Referee::Shared(p::NpcId npc) const {
+  const auto known = m_npcs.find(npc);
+  return known != m_npcs.end() && known->second.live &&
+         (!m_endpoint || m_endpoint->SharedNpcs().contains(npc));
 }
 
 void Referee::Tick(std::uint64_t nowUs) {
@@ -3630,8 +3657,7 @@ void Referee::Tick(std::uint64_t nowUs) {
   // way once their owners are linked (regions.md, section 3).
   for (auto it = m_twins.begin(); it != m_twins.end();) {
     auto &twin = it->second;
-    const auto a = m_npcs.find(twin.a), b = m_npcs.find(twin.b);
-    if (a == m_npcs.end() || b == m_npcs.end() || !a->second.live || !b->second.live) {
+    if (!Shared(twin.a) || !Shared(twin.b)) {
       it = m_twins.erase(it);
       continue;
     }
@@ -3643,7 +3669,12 @@ void Referee::Tick(std::uint64_t nowUs) {
     }
     if (!twin.linkedUs)
       twin.linkedUs = nowUs;
-    if (ownerA != ownerB && nowUs - twin.linkedUs <= kTwinMergeUs) {
+    // (One owner running both: told at once, unless one of them was handed
+    // to it: its own copy gives way as between two games, the block, sim.md,
+    // 2026-12-24.)
+    const bool handed =
+        regions::Announcer(twin.a) != ownerA || regions::Announcer(twin.b) != ownerB;
+    if ((ownerA != ownerB || handed) && nowUs - twin.linkedUs <= kTwinMergeUs) {
       ++it;
       continue;
     }
@@ -3654,6 +3685,27 @@ void Referee::Tick(std::uint64_t nowUs) {
                     static_cast<double>(nowUs - twin.linkedUs) / 1e6));
     it = m_twins.erase(it);
   }
+  // Two members of one entry at one post, once both are in one place's
+  // screens: their owners linked, or one owner running both.
+  std::erase_if(m_samePost, [&](auto &post) {
+    const auto &[first, second] = post.first;
+    if (!Shared(first) || !Shared(second))
+      return true;
+    const auto ownerA = OwnerOf(first), ownerB = OwnerOf(second);
+    if (ownerA != ownerB && !m_regionLinks.Linked(ownerA, ownerB)) {
+      post.second = 0;
+      return false;
+    }
+    if (post.second == 0)
+      post.second = nowUs;
+    if (nowUs - post.second <= m_options.limits.onePostUs)
+      return false;
+    Add("ids.one-person",
+        std::format("npc {} (player {}) and npc {} (player {}) are one person of a community "
+                    "entry, at one post, for {:.1f} s: two bodies on every screen near",
+                    first, ownerA, second, ownerB, static_cast<double>(nowUs - post.second) / 1e6));
+    return true;
+  });
   const auto &limits = m_options.limits;
   const auto seconds = [&](std::uint64_t sinceUs) {
     return static_cast<double>(nowUs - sinceUs) / 1e6;

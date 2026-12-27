@@ -1,4 +1,5 @@
 #include "tandem/sim/game.hpp"
+#include "tandem/sim/block.hpp"
 #include "tandem/sim/golden.hpp"
 #include "tandem/sim/looks.hpp"
 #include "tandem/sim/virtual_clock.hpp"
@@ -2247,6 +2248,9 @@ int SimUsage(std::string_view error) {
                "                     guest joining in it, the host quitting or loading a save\n"
                "                     as they come back\n"
                "  --real-time        sim-fuzz: on the machine's clock, not a simulated one\n"
+               "  --block            sim-fuzz: the block instead (sim.md): the same people and\n"
+               "                     parked cars in every game's world, every screen compared,\n"
+               "                     --players games, all the seeds side by side\n"
                "  --quiet            sim-fuzz: only each pair's result and what it found\n"
                "  --keep-failed DIR  sim-fuzz: each seed's golden traces and its whole log, the\n"
                "                     games' wire journals in it, under DIR/seed-N, kept for a\n"
@@ -2261,13 +2265,83 @@ template <class T> std::optional<T> NumberOf(std::string_view text) {
     return std::nullopt;
   return value;
 }
+
+// sim-fuzz --block: every seed's block side by side, a failed one with its
+// plan and the command that plays it again.
+int FuzzBlocks(std::size_t players, std::uint64_t first, std::uint64_t seeds, double seconds,
+               bool quiet) {
+  std::vector<BlockOptions> blocks;
+  for (std::uint64_t seed = first; seed < first + seeds; ++seed) {
+    // (Three games and more settle who names whom between each two of them in
+    // turn: six seconds. One seed in five each: the worlds differ, block.hpp.)
+    BlockOptions block{.games = players,
+                       .seed = seed,
+                       .seconds = seconds,
+                       .grace = 6.,
+                       .differ = seed % 5 < 3 ? static_cast<int>(seed % 5) : 0};
+    // One seed in three on a link of the parties'.
+    if (seed % 3 == 0)
+      block.link = kPartyLinks[seed / 3 % std::size(kPartyLinks)].second;
+    if (!quiet && seeds == 1)
+      block.log = [](const std::string &line) { Log("{}", line); };
+    blocks.push_back(std::move(block));
+  }
+  SimulateTime();
+  const auto results = RunBlocks(blocks);
+  std::uint32_t failed = 0;
+  std::map<std::string, std::uint32_t> counts;
+  double inSight = 0.;
+  // Before a V's eyes, over every seed: twice, missing (sum, the longest),
+  // and how many of either lasted over a second, over two.
+  double twice = 0., missing = 0., longestTwice = 0., longestMissing = 0.;
+  std::size_t overOne = 0, overTwo = 0;
+  for (std::size_t i = 0; i < results.size(); ++i) {
+    const auto &result = results[i];
+    for (const auto &[what, count] : result.counts)
+      counts[what] += count;
+    inSight = std::max(inSight, result.longestInSight);
+    twice += result.doubledSeen;
+    missing += result.missingSeen;
+    longestTwice = std::max(longestTwice, result.longestDoubledSeen);
+    longestMissing = std::max(longestMissing, result.longestMissingSeen);
+    for (const auto &[lasted, what] : result.seen) {
+      overOne += lasted > 1. ? 1 : 0;
+      overTwo += lasted > 2. ? 1 : 0;
+      if (!quiet)
+        Log("sim-fuzz:   seen {:.1f} s, seed {}, {}", lasted, blocks[i].seed, what);
+    }
+    Log("sim-fuzz: block seed {}, {} games: {} ({} violation(s), {} finding(s){})", blocks[i].seed,
+        players, result.Clean() ? "ok" : "FAILED", result.violations, result.findings.size(),
+        result.joined ? "" : ", never joined");
+    if (result.Clean())
+      continue;
+    ++failed;
+    for (const auto &finding : result.findings)
+      Log("sim-fuzz:   {}", finding);
+    for (const auto &step : BlockPlan(blocks[i]))
+      Log("sim-fuzz:   plan: {}", Describe(step));
+    Log("sim-fuzz:   again: tandem-peer sim-fuzz --block --players {} --seeds 1 --first {} "
+        "--seconds {}",
+        players, blocks[i].seed, seconds);
+  }
+  std::string what;
+  for (const auto &[name, count] : counts)
+    what += std::format("{}{} {}", what.empty() ? "" : ", ", name, count);
+  Log("sim-fuzz: block: {}; a twin waited {:.1f} s at most before a V's eyes", what, inSight);
+  Log("sim-fuzz: block: seen by a V: twice {:.1f} s ({:.1f} at most), missing {:.1f} s ({:.1f} at "
+      "most), {} over a second, {} over two",
+      twice, longestTwice, missing, longestMissing, overOne, overTwo);
+  Log("sim-fuzz: {} of {} seed(s) failed", failed, seeds);
+  return failed == 0 ? 0 : 1;
+}
 } // namespace
 
 int SimMain(std::string_view command, const std::vector<std::string_view> &args) {
   GameOptions options;
   double minutes = 5., seconds = 60.;
   std::uint64_t seeds = 10, first = 1;
-  bool roleGiven = false, quiet = false, realTime = false, mix = false, storm = false;
+  bool roleGiven = false, quiet = false, realTime = false, mix = false, storm = false,
+       block = false;
   std::string pairHost, pairGuest; // sim-fuzz --pair HOST:GUEST
   std::size_t players = 2;         // sim-fuzz --players N
   std::optional<proto::Body> body; // sim --body
@@ -2297,6 +2371,10 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     }
     if (flag == "--real-time") {
       realTime = true;
+      continue;
+    }
+    if (flag == "--block") {
+      block = true;
       continue;
     }
     if (!flag.starts_with("--")) {
@@ -2378,6 +2456,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
 
   if ((mix || storm) && (command != "sim-fuzz" || players < 3 || (mix && storm)))
     return SimUsage("--mix and --storm are sim-fuzz's, one of them, with --players 3 or 4");
+  if (command == "sim-fuzz" && block)
+    return FuzzBlocks(players, first, seeds, seconds, quiet);
   if (command == "sim-fuzz") {
     if (!realTime)
       SimulateTime();
