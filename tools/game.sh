@@ -1105,7 +1105,8 @@ saves_end() {
   read -r loaded log < <(remote "cat '$mark/run/save-loaded' 2>/dev/null; echo own -" | head -1) || true
   [ "$loaded" != own ] && running && [ "$log" = "$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log | head -1")" ] || return 0
   echo "saves: $instance still plays $loaded: stopped, its next start plays its own save"
-  stop
+  stop || return 1
+  remote "echo own - >'$mark/run/save-loaded'"
 }
 # load_save: the save in place now, loaded in the running game: out to the main
 # menu and the game's own Continue (its newest), by commands (about 30 s; a
