@@ -32,6 +32,9 @@ public class TandemVehicleMoves {
   // Its speed last frame, whose it was, and the last partner's copy by it.
   private let m_oursSpeed: Vector4;
   private let m_oursSpeedOf: EntityID;
+  // How fast it went last frame and the one before (OursBefore).
+  private let m_oursLast: Float;
+  private let m_oursLast2: Float;
   private let m_byAt: Float;
   private let m_byTold: Float;
   private let m_wheelsAt: Float;
@@ -619,8 +622,21 @@ public class TandemVehicleMoves {
         TandemNative.LogDebug(s"vehicles: our car was pushed: its speed changed by \(change) m/s in a frame, by a copy that went at \(this.m_byTold) m/s");
       }
     }
+    this.m_oursLast2 = this.m_oursSpeedOf == this.m_oursIs ? this.m_oursLast : 0.0;
+    this.m_oursLast = Vector4.Length(speed);
     this.m_oursSpeed = speed;
     this.m_oursSpeedOf = this.m_oursIs;
+  }
+
+  // How fast our V's vehicle came at what it just touched: the bump's event may
+  // be read once the hit has slowed it (`reads`), and a frame's watch may have run
+  // between the two, so the fastest of these. (Two numbers and an id read off
+  // any thread.)
+  public func OursBefore(ours: EntityID, reads: Float) -> Float {
+    if this.m_oursSpeedOf != ours {
+      return reads;
+    }
+    return MaxF(reads, MaxF(this.m_oursLast, this.m_oursLast2));
   }
 
   // How fast a copy's owner goes (0.0: not known).

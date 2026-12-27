@@ -23,6 +23,12 @@ public abstract class VmStubsJumps {
     return is;
   }
 
+  public static func TandemWheels_NoteContact(player: Uint32, strength: Float) -> Void {}
+
+  public static func TandemBesideRules_Push(impact: Float, ours: Float, told: Float) -> Float {
+    return MinF(impact, (ours + told) * 1.2);
+  }
+
   public static func TandemBesideRules_Thrown(change: Float, before: Float, told: Float) -> Bool {
     return change > (before + told) * 1.2 + 3.0;
   }
@@ -196,6 +202,34 @@ public class TandemVmTestJumps {
     TandemVmSetTime(10.1);
     moves.MoveBody(moved, copy, new Vector4(9.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
     TandemVmAssert(moved.held, "held again after");
+  }
+
+  // Our car at 20 m/s hits a partner's standing one and is at 6 as the bump is
+  // told, a frame's watch in between or not: the push told is by the 20.
+  public static func TestAHardRamIsToldWhole() -> Void {
+    for watched in [false, true] {
+      let moves = TandemVmTestJumps.Moves(4.0, true);
+      let system = moves.system as VmTandemSystem;
+      system.m_moves = moves;
+      system.VmParks(5u, EntityID.FromHash(9600ul));
+      let copy = TandemVmTestJumps.Copy() as VehicleObject;
+      let ours = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9601ul)) as VehicleObject;
+      let wheels = new TandemWheelsSync();
+      wheels.m_you = 1u;
+      wheels.m_now = 10.0;
+      wheels.m_bumpPlayers = [0u];
+      wheels.m_bumpAt = [0.0];
+      wheels.VmTestOwn(ours);
+      TandemVmSetNative(ours, "velocity", ToVariant(new Vector4(20.0, 0.0, 0.0, 0.0)));
+      moves.VmBy(copy, 10.0);
+      TandemVmSetNative(ours, "velocity", ToVariant(new Vector4(6.0, 0.0, 0.0, 0.0)));
+      if watched {
+        moves.VmBy(copy, 10.1);
+      }
+      TandemVmSetInt("vmBumpX", 0);
+      wheels.Bumped(ours, copy, 18.0, system);
+      TandemVmEqualInt(TandemVmGetInt("vmBumpX"), 1800, watched ? "a frame after the hit" : "read once it had slowed us");
+    }
   }
 
   // Our car's own speed, beside a partner's copy: a push, or thrown.

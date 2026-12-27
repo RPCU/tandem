@@ -1194,7 +1194,7 @@ public class TandemWheelsSync {
     this.m_bumpAt[i] = this.m_now;
     let way = theirs.GetWorldPosition() - mine.GetWorldPosition();
     way.Z = 0.0;
-    let push = TandemBesideRules.Push(impact, Vector4.Length(mine.GetLinearVelocity()), system.Moves().ToldOf(theirs.GetEntityID()));
+    let push = TandemBesideRules.Push(impact, system.Moves().OursBefore(mine.GetEntityID(), Vector4.Length(mine.GetLinearVelocity())), system.Moves().ToldOf(theirs.GetEntityID()));
     way = Vector4.Normalize(way) * push;
     TandemWheels.SendBump(player, way, theirs.GetWorldPosition());
     TandemNative.Log(s"wheels: our car pushed player \(player)'s car at \(push) m/s (the engine's figure: \(impact))");
