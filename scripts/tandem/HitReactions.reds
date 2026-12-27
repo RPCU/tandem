@@ -24,7 +24,13 @@ public class TandemPendingDeath {
   public let at: Float;
   // Its seat's death was played: how it sits is said once that is over.
   public let seated: Bool;
+  // Knocked out there, not dead (KnockedOut).
+  public let knockedOut: Bool;
 }
+
+// Slumped in its seat, its ragdoll off (SeatedDeath): it falls once out of it.
+@addField(NPCPuppet)
+public let tandemSlumped: Bool;
 
 public class TandemReactionsSync {
   private let m_game: GameInstance;
@@ -230,21 +236,25 @@ public class TandemReactionsSync {
   // 2026-12-26). 0: it sits nowhere, or is thrown; 1: looked at again; 2: over,
   // how it sits said.
   private func SeatedDeath(death: ref<TandemPendingDeath>, body: ref<NPCPuppet>, now: Float) -> Int32 {
-    if !body.IsDead() || TandemReactionsSync.SeatDeath(this.m_game, body) == 3 {
+    if !body.IsDead() && !death.knockedOut || TandemReactionsSync.SeatDeath(this.m_game, body) == 3 {
       return 0;
     }
     body.SetDisableRagdoll(true);
     if !death.seated {
       death.seated = true;
       death.at = now;
-      this.DiesSeated(death.npc, body);
+      // (Killed as it lay knocked out there: it lies so already.)
+      if !body.tandemSlumped {
+        this.DiesSeated(death.npc, body, death.knockedOut);
+      }
+      body.tandemSlumped = true;
       return 1;
     }
     if now - death.at < 1.5 {
       return 1;
     }
     let bones = TandemNpcs.Bones(body);
-    TandemNative.LogDebug(s"reaction: proxy \(death.npc) dead in its seat: hips \(bones.X) m over its root, head \(bones.Y) m, ragdoll \(body.IsRagdolling())");
+    TandemNative.LogDebug(s"reaction: proxy \(death.npc) \(death.knockedOut ? "knocked out" : "dead") in its seat: hips \(bones.X) m over its root, head \(bones.Y) m, ragdoll \(body.IsRagdolling())");
     return 2;
   }
 
@@ -254,6 +264,7 @@ public class TandemReactionsSync {
       return;
     }
     body.SetDisableRagdoll(false);
+    body.tandemSlumped = false;
     body.QueueEvent(CreateForceRagdollEvent(n"tandem_dead"));
     TandemNative.Log(s"reaction: proxy \(death.npc) died with no death reaction from the host: ragdoll");
   }
@@ -273,7 +284,7 @@ public class TandemReactionsSync {
   // A proxy dead in a seat: the seat's own death animation, as
   // VehicleDeathTask.Activate and SendVehNPCDeathData play it (final-2.51.reds
   // 469553, 469612), its type by presence::SeatDeathType.
-  private func DiesSeated(npc: Uint32, body: ref<NPCPuppet>) -> Void {
+  private func DiesSeated(npc: Uint32, body: ref<NPCPuppet>, knockedOut: Bool) -> Void {
     let type = TandemReactionsSync.SeatDeath(this.m_game, body);
     // Its seat's workspot from its start, as VehicleDeathTask.Activate.
     let spots = GameInstance.GetWorkspotSystem(this.m_game);
@@ -288,6 +299,10 @@ public class TandemReactionsSync {
     data.side = 3;
     AnimationControllerComponent.ApplyFeatureToReplicate(body, n"VehicleNPCDeathData", data);
     AnimationControllerComponent.PushEventToReplicate(body, n"VehicleNPCDeathData");
+    if knockedOut {
+      TandemNative.Log(s"reaction: proxy \(npc) knocked out in its seat \(NameToString(slot)): the seat's death (type \(type)), no ragdoll");
+      return;
+    }
     TandemNative.Log(s"reaction: proxy \(npc) died in its seat \(NameToString(slot)) with no death reaction from the host: the seat's death (type \(type))");
   }
 
@@ -304,10 +319,26 @@ public class TandemReactionsSync {
     VehicleComponent.GetPassengersSlotNames(seats);
     let states = body.GetStatesComponent();
     let high = IsDefined(states) ? states.GetCurrentHighLevelState() : gamedataNPCHighLevelState.Relaxed;
-    if Equals(high, gamedataNPCHighLevelState.Dead) && IsDefined(states) {
+    if IsDefined(states) && (Equals(high, gamedataNPCHighLevelState.Dead) || Equals(high, gamedataNPCHighLevelState.Unconscious)) {
       high = states.GetPreviousHighLevelState();
     }
     return TandemPresence.SeatDeathType(Equals(kind, "Bike"), ArrayContains(seats, slot), Equals(slot, n"seat_front_left"), Equals(high, gamedataNPCHighLevelState.Combat));
+  }
+
+  // The proxy is knocked out (Npcs.reds LiesLimp). In a seat that has a death of
+  // its own it slumps there as one killed does, its ragdoll off: ours made one
+  // half through its car, which the game does not (HandleRagdollOnDeath: none
+  // for one in a vehicle). False: it lies as any other.
+  public func KnockedOut(npc: Uint32, body: ref<NPCPuppet>) -> Bool {
+    if !IsDefined(body) || TandemReactionsSync.SeatDeath(this.m_game, body) == 3 {
+      return false;
+    }
+    let death = new TandemPendingDeath();
+    death.npc = npc;
+    death.at = this.Now();
+    death.knockedOut = true;
+    ArrayPush(this.m_deaths, death);
+    return true;
   }
 
   // The proxy died (Npcs.reds): its death reaction is the host's.
@@ -336,6 +367,11 @@ public class TandemReactionsSync {
       ArrayPush(this.m_played, reaction.npc);
       ArrayPush(this.m_playedAt, this.Now());
       if !body.IsRagdolling() {
+        if body.tandemSlumped {
+          // (Its owner's fell after all.)
+          body.tandemSlumped = false;
+          body.SetDisableRagdoll(false);
+        }
         body.QueueEvent(CreateForceRagdollEvent(n"tandem_host"));
         if !Vector4.IsZero(way) {
           // The throw, a moment after the body went limp, as the game's
