@@ -35,6 +35,8 @@
 //                         Sandevistan, a deflect's bullet time), else no
 //   item RECORD           how many of RECORD our inventory holds (0: none)
 //   money                 our eddies
+//   xp | cred             all the level XP, or street cred, our V ever earned
+//                         (each level's and this one's so far)
 //   fact NAME             a quest fact's value (0: never set)
 //   journal PATH [CLASS]  a journal entry's state (Inactive, Active, ...)
 //   position              our V's X Y Z (2 decimals)
@@ -288,6 +290,11 @@ public class TandemTestQuery {
     } else if Equals(what, "money") {
       if IsDefined(player) {
         value = IntToString(GameInstance.GetTransactionSystem(game).GetItemQuantity(player, MarketSystem.Money()));
+      }
+    } else if Equals(what, "xp") || Equals(what, "cred") {
+      let growth = IsDefined(player) ? PlayerDevelopmentSystem.GetData(player) : null;
+      if IsDefined(growth) {
+        value = IntToString(growth.TandemEarned(Equals(what, "xp") ? gamedataProficiencyType.Level : gamedataProficiencyType.StreetCred));
       }
     } else if Equals(what, "fact") && count > 3 {
       value = IntToString(GameInstance.GetQuestsSystem(game).GetFactStr(arg));
@@ -739,4 +746,22 @@ public abstract class TandemTestPopup {
 @addMethod(TutorialPopupDisplayController)
 public final func TandemTitle() -> String {
   return inkTextRef.GetText(this.m_title);
+}
+
+// (test) All the experience of `type` our V ever earned: a level's own count
+// starts again at 0 (AddExperience), so what each level it passed took, by the
+// game's own curve (GetExperienceForNextLevel), and what it has in this one.
+@addMethod(PlayerDevelopmentData)
+public final func TandemEarned(type: gamedataProficiencyType) -> Int32 {
+  let curves = n"None";
+  let column = n"None";
+  this.GetProficiencyExpCurveNames(type, curves, column);
+  let stats = GameInstance.GetStatsDataSystem(this.m_owner.GetGame());
+  let earned = this.GetCurrentLevelProficiencyExp(type);
+  let level = this.GetProficiencyLevel(type);
+  while level > 1 {
+    earned += Cast<Int32>(stats.GetValueFromCurve(curves, Cast<Float>(level), column));
+    level -= 1;
+  }
+  return earned;
 }
