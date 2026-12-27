@@ -17,11 +17,19 @@ namespace tandem::sleeves {
 struct Bone {
   std::string_view name;
   float scale; // under a sleeve, about the bone itself
+  // How far from the forearm's axis it is, of what it was: a plate's bone is at
+  // the skin, and what hangs on it alone comes in with it.
+  float out;
 };
-// Each a leaf of the rig: nothing hangs from it. At these the forearm is 14 mm
-// or more inside a coat's sleeve where it was 8 mm, measured on the game's own
-// meshes in their bind pose, and nothing past the wrist moves.
-inline constexpr std::size_t kBones = 18;
+// Leaves of the rig but one, whose pistons are here too, and none the body's rig
+// has: a bone of that name is one with the body's, and the sleeve on it goes
+// along (the elbow's made every sleeve a waist, 2026-12-27). At these the
+// forearm is 17 mm or more inside a man's coat and 12 inside a woman's suit,
+// the tightest sleeve looked at, from a hand's breadth below the elbow to the
+// cuff, measured on the game's own meshes in their bind pose. Below nought a
+// bone's share is turned inward: what hangs on the forearm's own bone, which
+// the sleeve is on too, comes in by the others alone.
+inline constexpr std::size_t kBones = 28;
 extern const std::array<Bone, kBones> kForearms;
 
 // A garment's mesh in its bind pose: how far to the side it goes, and how high;

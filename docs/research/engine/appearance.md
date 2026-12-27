@@ -670,10 +670,20 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   skin is on them (the plates all of it from a quarter of the way down), the
   coat's on the body rig's (`l_Wrist_0_JNT`…). [2.51-offline]
 - At 0.7 (plates) and 0.3 (twist, elbow) of their size the least room under
-  that coat goes from 8 to 17 mm below the elbow, from 8 to 14 mm further
-  down, and the styled plate is 3 to 7 mm inside; past the wrist nothing
-  moves. [2.51-offline] In game the arms are drawn so, and nothing comes
-  through three long sleeves (`arms-sleeves` 14:04). [2.51-tested]
+  that coat goes from 8 to 17 mm below the elbow; past the wrist nothing moves.
+  In game the arms are drawn so, and nothing comes through a man's three long
+  sleeves (`arms-sleeves` 14:04). [2.51-tested] A woman's sleeves are tighter:
+  her suit's (`t2_103_pwa_jacket__agent`) is 38 to 45 mm from the axis, a man's
+  coat 50 to 64, and at those sizes 6 to 9 mm were left: skin and the
+  mechanism inside (`…_int_l`) came through it. [2.51-tested] The plates'
+  bones are brought to the axis too, and the twist's turned inward
+  (`sleeves::kForearms`): 17 mm in his coat and 12 in her suit from below the
+  elbow to the cuff, 14 and 2 to 6 at the elbow itself. [2.51-offline] In game:
+  not seen. [unverified]
+- **A bone the body's rig has by the same name is one with the body's**: the
+  elbow's (`l_elbow_bend_A_mscl_JNT`, `_B`) turned inward pinched every sleeve
+  to half its width there (14:58). The plates, the twist, the pistons and the
+  muscles are the arms' own. [2.51-tested]
 - **A garment's reach** to the side (`CMesh.boundingBox` in the bind pose; the
   elbow at 0.36 m): of the 112 torso garments with sleeves, a man's to the elbow
   or a little past it 0.38 to 0.474, to the wrist from 0.489; a woman's 0.38 to
