@@ -166,32 +166,62 @@ TEST_CASE("a partner's attack and all it leaves burning take one hit's share tog
   using Leaves = combat::PartnerShots::Leaves;
   combat::PartnerShots shots;
   // The fire blast of 2026-12-27: 10 % of a V's 250, then 18 ticks of 10.5.
+  float now = 100.f;
   const auto blast = shots.Arrived(1, false);
   float taken = shots.Lands(blast, 25.f, 150.f, false);
-  shots.Left(blast, 1, Leaves::Burn, taken);
+  shots.Left(blast, 1, Leaves::Burn, taken, now);
   for (int i = 0; i < 18; ++i)
-    taken += shots.Ticks(1, Leaves::Burn, 10.5f, 150.f);
+    taken += shots.Ticks(1, Leaves::Burn, 10.5f, 150.f, now += 0.5f);
   CHECK(taken == doctest::Approx(150.f));
-  CHECK(shots.Ticks(1, Leaves::Burn, 10.5f, 150.f) == 0.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.5f, 150.f, now) == 0.f);
   // Another partner's fire on the same V has a share of its own.
   const auto other = shots.Arrived(4, false);
-  shots.Left(other, 4, Leaves::Burn, shots.Lands(other, 100.f, 150.f, false));
-  CHECK(shots.Ticks(4, Leaves::Burn, 40.f, 150.f) == 40.f);
-  CHECK(shots.Ticks(4, Leaves::Burn, 40.f, 150.f) == doctest::Approx(10.f));
-  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f) == 0.f);
+  shots.Left(other, 4, Leaves::Burn, shots.Lands(other, 100.f, 150.f, false), now);
+  CHECK(shots.Ticks(4, Leaves::Burn, 40.f, 150.f, now) == 40.f);
+  CHECK(shots.Ticks(4, Leaves::Burn, 40.f, 150.f, now) == doctest::Approx(10.f));
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now) == 0.f);
   // Shots that leave nothing do not give the fire a new share, however many
   // (the shots' own counts are the last 32's); poison is another attack's.
   for (int i = 0; i < 40; ++i)
     shots.Lands(shots.Arrived(1, false), 5.f, 150.f, false);
-  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f) == 0.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now) == 0.f);
   const auto knife = shots.Arrived(1, false);
-  shots.Left(knife, 1, Leaves::Poison, shots.Lands(knife, 20.f, 150.f, false));
-  CHECK(shots.Ticks(1, Leaves::Poison, 10.f, 150.f) == 10.f);
-  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f) == 0.f);
+  shots.Left(knife, 1, Leaves::Poison, shots.Lands(knife, 20.f, 150.f, false), now);
+  CHECK(shots.Ticks(1, Leaves::Poison, 10.f, 150.f, now) == 10.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now) == 0.f);
   // A second fire blast: a new share.
   const auto again = shots.Arrived(1, false);
-  shots.Left(again, 1, Leaves::Burn, shots.Lands(again, 25.f, 150.f, false));
-  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f) == 10.f);
+  shots.Left(again, 1, Leaves::Burn, shots.Lands(again, 25.f, 150.f, false), now);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now) == 10.f);
+}
+
+TEST_CASE("a burn's share ends with it: a later one that names no attack hurts") {
+  using Leaves = combat::PartnerShots::Leaves;
+  combat::PartnerShots shots;
+  const auto burnt = [&](float now) {
+    const auto blast = shots.Arrived(1, false);
+    shots.Left(blast, 1, Leaves::Burn, shots.Lands(blast, 150.f, 150.f, false), now);
+    CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now + 0.5f) == 0.f);
+  };
+  // Its share used up, 10 s of quiet: each tick alone, held to one hit's.
+  burnt(100.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, 110.5f) == 10.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 200.f, 150.f, 111.f) == 150.f);
+  // The slowest effect's gap is no quiet, and a tick that takes nothing keeps
+  // its fire's share as one that hurts does.
+  burnt(200.f);
+  for (float now = 203.f; now < 230.f; now += 2.5f)
+    CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now) == 0.f);
+  // One that starts while a known one runs counts to that one: a tick does not
+  // say whose it is.
+  burnt(300.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, 300.6f) == 0.f);
+  // Down, or up again: over. So is one of another world's time.
+  burnt(400.f);
+  shots.Forget();
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, 401.f) == 10.f);
+  burnt(500.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, 3.f) == 10.f);
 }
 
 TEST_CASE("a burn left by a shotgun's pellets counts them all; one left by nobody, each tick") {
@@ -201,21 +231,21 @@ TEST_CASE("a burn left by a shotgun's pellets counts them all; one left by nobod
   const auto shell = shots.Arrived(2, false);
   shots.Lands(shell, 40.f, 150.f, false);
   shots.Lands(shots.Arrived(2, true), 40.f, 150.f, false);
-  shots.Left(shell, 2, Leaves::Burn, shots.Lands(shell, 40.f, 150.f, false));
-  shots.Left(shell, 2, Leaves::Burn, shots.Lands(shell, 40.f, 150.f, false));
-  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f) == 0.f);
+  shots.Left(shell, 2, Leaves::Burn, shots.Lands(shell, 40.f, 150.f, false), 1.f);
+  shots.Left(shell, 2, Leaves::Burn, shots.Lands(shell, 40.f, 150.f, false), 1.f);
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f, 1.5f) == 0.f);
   // An explosion the game sets the damage of landed whole, over the share: its
   // fire takes no more.
   const auto grenade = shots.Arrived(2, false);
-  shots.Left(grenade, 2, Leaves::Burn, shots.Lands(grenade, 200.f, 150.f, true));
-  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f) == 0.f);
+  shots.Left(grenade, 2, Leaves::Burn, shots.Lands(grenade, 200.f, 150.f, true), 2.f);
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f, 2.5f) == 0.f);
   // No attack known to have left it, or no share known.
-  CHECK(shots.Ticks(3, Leaves::Burn, 200.f, 150.f) == 150.f);
-  CHECK(shots.Ticks(3, Leaves::Burn, 200.f, 150.f) == 150.f);
-  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 0.f) == 10.f);
+  CHECK(shots.Ticks(3, Leaves::Burn, 200.f, 150.f, 2.5f) == 150.f);
+  CHECK(shots.Ticks(3, Leaves::Burn, 200.f, 150.f, 3.f) == 150.f);
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 0.f, 3.f) == 10.f);
   // The next session starts anew.
   shots.Clear();
-  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f) == 10.f);
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f, 3.f) == 10.f);
 }
 
 TEST_CASE("a copy of a thrown object is put on the real one's path only when it strayed") {

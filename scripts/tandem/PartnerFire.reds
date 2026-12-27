@@ -128,13 +128,14 @@ public abstract class TandemPartnerFire {
     let player = TandemCombat.PuppetPlayer(game, hitEvent.attackData.GetInstigator());
     let shot = TandemPartnerFire.HasShot(hitEvent) ? hitEvent.tandemForwarded.shot : 0u;
     let cap = TandemCombat.OneShotCap(game, hitEvent.target);
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
     let lands = 0.0;
     if shot == 0u {
-      lands = TandemFight.PartnerTicks(player, TandemPartnerFire.KindOfTick(hitEvent.attackComputed), had, cap);
+      lands = TandemFight.PartnerTicks(player, TandemPartnerFire.KindOfTick(hitEvent.attackComputed), had, cap, now);
       TandemNative.LogDebug(s"combat: player \(player)'s effect on our V ticks: \(lands) damage, health \(TandemCombat.Health(game, hitEvent.target)) (\(had) by itself; its attack may take \(cap) in all)");
     } else {
       lands = TandemFight.PartnerLands(shot, had, cap, whole);
-      TandemPartnerFire.Leaves(shot, player, definition, lands);
+      TandemPartnerFire.Leaves(shot, player, definition, lands, now);
     }
     if lands < had {
       hitEvent.attackComputed.MultAttackValue(lands / had);
@@ -142,14 +143,19 @@ public abstract class TandemPartnerFire {
     }
   }
 
-  // The effects this attack puts on our V, said to be this shot's.
-  private static func Leaves(shot: Uint32, player: Uint32, definition: ref<IAttack>, lands: Float) -> Void {
+  // The effects this attack puts on our V, said to be this shot's: those its
+  // record names, the only ones a partner's hit brings here (one its weapon's
+  // mods or ammunition add stays on its game). The game's grenades name theirs
+  // (2.51's TweakDB: incendiary, biohazard, EMP), and an incendiary's fire is
+  // no ground that burns by itself: its cloud strikes a body once, the rest is
+  // that effect.
+  private static func Leaves(shot: Uint32, player: Uint32, definition: ref<IAttack>, lands: Float, now: Float) -> Void {
     let effects: array<wref<StatusEffectAttackData_Record>>;
     if IsDefined(definition) && IsDefined(definition.GetRecord()) {
       definition.GetRecord().StatusEffects(effects);
     }
     for effect in effects {
-      TandemFight.PartnerLeft(shot, player, TandemPartnerFire.KindOfEffect(effect.StatusEffect().StatusEffectType().Type()), lands);
+      TandemFight.PartnerLeft(shot, player, TandemPartnerFire.KindOfEffect(effect.StatusEffect().StatusEffectType().Type()), lands, now);
     }
   }
 
@@ -162,6 +168,7 @@ public abstract class TandemPartnerFire {
       case gamedataStatusEffectType.Poisoned:
         return 2;
       case gamedataStatusEffectType.Electrocuted:
+      case gamedataStatusEffectType.EMP:
         return 3;
       case gamedataStatusEffectType.Bleeding:
         return 4;

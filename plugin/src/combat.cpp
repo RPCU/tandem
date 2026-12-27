@@ -291,15 +291,20 @@ float Combat::PartnerLands(std::uint32_t shot, float damage, float cap, bool who
 }
 
 void Combat::PartnerLeft(std::uint32_t shot, proto::PlayerId from,
-                         combat::PartnerShots::Leaves kind, float lands) {
+                         combat::PartnerShots::Leaves kind, float lands, float now) {
   std::lock_guard _(m_lock);
-  m_partnerShots.Left(shot, from, kind, lands);
+  m_partnerShots.Left(shot, from, kind, lands, now);
 }
 
 float Combat::PartnerTicks(proto::PlayerId from, combat::PartnerShots::Leaves kind, float damage,
-                           float cap) {
+                           float cap, float now) {
   std::lock_guard _(m_lock);
-  return m_partnerShots.Ticks(from, kind, damage, cap);
+  return m_partnerShots.Ticks(from, kind, damage, cap, now);
+}
+
+void Combat::PartnerForget() {
+  std::lock_guard _(m_lock);
+  m_partnerShots.Forget();
 }
 
 void Combat::Queue(proto::Message message) {

@@ -121,29 +121,40 @@ float PartnerShots::Lands(std::uint32_t shot, float damage, float cap, bool whol
   return lands;
 }
 
-void PartnerShots::Left(std::uint32_t shot, proto::PlayerId from, Leaves kind, float lands) {
+void PartnerShots::Left(std::uint32_t shot, proto::PlayerId from, Leaves kind, float lands,
+                        float now) {
   if (shot == 0 || kind == Leaves::None)
     return;
   auto &left = m_left[{from, kind}];
-  if (left.shot != shot) {
+  left.at = now;
+  if (left.taken.shot != shot) {
     // (Its earlier pellets too, one that left nothing among them.)
     const auto &taken = m_taken[shot % m_taken.size()];
-    left = {.shot = shot, .damage = taken.shot == shot ? taken.damage : lands};
+    left.taken = {.shot = shot, .damage = taken.shot == shot ? taken.damage : lands};
   } else {
-    left.damage += lands;
+    left.taken.damage += lands;
   }
 }
 
-float PartnerShots::Ticks(proto::PlayerId from, Leaves kind, float damage, float cap) {
+float PartnerShots::Ticks(proto::PlayerId from, Leaves kind, float damage, float cap, float now) {
   if (!(cap > 0.f) || !(damage > 0.f))
     return damage;
   const auto left = m_left.find({from, kind});
-  if (left == m_left.end())
-    return std::min(damage, cap);
-  const float lands = std::min(damage, std::max(cap - left->second.damage, 0.f));
-  left->second.damage += lands;
-  return lands;
+  if (left != m_left.end()) {
+    // (Below 0: another world's time.)
+    if (const float quiet = now - left->second.at; quiet >= 0.f && quiet <= kQuiet) {
+      auto &taken = left->second.taken;
+      const float lands = std::min(damage, std::max(cap - taken.damage, 0.f));
+      taken.damage += lands;
+      left->second.at = now;
+      return lands;
+    }
+    m_left.erase(left);
+  }
+  return std::min(damage, cap);
 }
+
+void PartnerShots::Forget() { m_left.clear(); }
 
 void PartnerShots::Clear() { *this = {}; }
 

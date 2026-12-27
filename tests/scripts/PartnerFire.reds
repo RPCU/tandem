@@ -38,14 +38,18 @@ public abstract class VmStubsPartnerFire {
   }
 
   // (Core's own tests have the sums: here, which shot and which kind.)
-  public static func TandemFight_PartnerLeft(shot: Uint32, player: Uint32, kind: Int32, lands: Float) -> Void {
+  public static func TandemFight_PartnerLeft(shot: Uint32, player: Uint32, kind: Int32, lands: Float, now: Float) -> Void {
     if kind != 0 {
       TandemVmSetInt(s"left:\(player):\(kind)", RoundF(lands));
       TandemVmSetStr("left", TandemVmGetStr("left") + s"shot \(shot) of \(player) kind \(kind);");
     }
   }
 
-  public static func TandemFight_PartnerTicks(player: Uint32, kind: Int32, damage: Float, cap: Float) -> Float {
+  public static func TandemFight_PartnerForget() -> Void {
+    TandemVmSetInt("burns forgotten", TandemVmGetInt("burns forgotten") + 1);
+  }
+
+  public static func TandemFight_PartnerTicks(player: Uint32, kind: Int32, damage: Float, cap: Float, now: Float) -> Float {
     let key = s"left:\(player):\(kind)";
     let taken = Cast<Float>(TandemVmGetInt(key));
     let lands = MinF(damage, MaxF(cap - taken, 0.0));
@@ -362,6 +366,7 @@ public class TandemVmTestPartnerFire {
     }
     TandemVmEqualStr(said, "40 40 20 0 ", "100 more for all its ticks");
     TandemVmEqualInt(TandemPartnerFire.KindOfEffect(gamedataStatusEffectType.Poisoned), 2, "poison");
+    TandemVmEqualInt(TandemPartnerFire.KindOfEffect(gamedataStatusEffectType.EMP), 3, "an EMP grenade's shocks");
     TandemVmEqualInt(TandemPartnerFire.KindOfEffect(gamedataStatusEffectType.Knockdown), 0, "no damage of its own");
   }
 
