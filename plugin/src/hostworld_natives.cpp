@@ -381,18 +381,18 @@ struct TandemWorldOverlay : Red::IScriptable {
       log::Info("home: {} -> {}", progress::NameOf(before), progress::NameOf(home.Step()));
     return static_cast<std::int32_t>(action);
   }
-  // A world was loaded: the host's world is gone with the old one.
-  static void HomeLoaded(float now) {
+  // The story side begins: in a world just loaded (the host's is gone with the
+  // old one), or again in this one (`loaded` false: vrecord::Begins).
+  static void HomeLoaded(float now, bool loaded) {
     auto &story = Story::Get();
     // The record in force as this load began (the host's world applied):
     // whose our bags of the world before are (OwnBagsAnew).
     story.VBagsRecord() = story.Home().Overlay() ? story.VRecordFile() : std::string();
     story.VLockersCarried().clear();
     story.Home().Loaded(now);
-    // The V in memory is the save's: no record is in hand, no join's save
-    // under way.
-    story.VHand() = {};
-    story.VJoinStamp() = 0;
+    vrecord::Begins(story.VHand(), story.VJoinStamp(), loaded);
+    if (loaded)
+      story.VSaveTold() = false;
     story.HostWorldUsed() = false;
     // A save loaded by the player as we waited for a lost line: no waiting in
     // place any more, its saves are the game's (the tries go on, 5 s apart).
@@ -490,6 +490,12 @@ struct TandemWorldOverlay : Red::IScriptable {
   static void SaveStamps(std::uint64_t owed, std::uint64_t took) {
     auto &story = Story::Get();
     story.VStamps() = {.owed = owed, .took = took};
+    // The first told since a load are the save's: only those say what a save
+    // on disk holds (RecordLoad); the later ones are the running game's.
+    if (!story.VSaveTold()) {
+      story.VSaveTold() = true;
+      story.VSaveStamps() = story.VStamps();
+    }
   }
   // The trades it says our V agreed to (trade::Packed), told with them; and
   // those of the record just given, for the next save.
@@ -690,7 +696,7 @@ struct TandemWorldOverlay : Red::IScriptable {
       if (loaded.record)
         story.VShelf().push_back({file, std::move(*loaded.record)});
     }
-    for (const auto &file : vrecord::Taken(story.VShelf(), story.VStamps())) {
+    for (const auto &file : vrecord::Taken(story.VShelf(), story.VSaveStamps(), story.VHand())) {
       log::Info("home: {} is in this save already: done with", file);
       remove(dir / file);
       std::erase_if(story.VShelf(),
@@ -918,7 +924,7 @@ vrecord::Writer *g_writer = nullptr;
 struct Posted {
   std::uint64_t seq = 0;
   std::string file;
-  vrecord::Record record;
+  std::shared_ptr<const vrecord::Record> record; // the writer's thread reads it too
 };
 Posted g_posted;
 // The writes' failures in a row: said at the first and when the reason
@@ -969,7 +975,7 @@ void ReportVRecordWrites() {
                 file, result.bytes, static_cast<double>(result.us) / 1000.0);
     }
     if (result.seq == g_posted.seq)
-      vrecord::Put(story.VShelf(), g_posted.file, g_posted.record);
+      vrecord::Put(story.VShelf(), g_posted.file, *g_posted.record);
   }
 }
 
@@ -990,16 +996,18 @@ std::uint64_t PostVRecord() {
     Failed(story.VRecordFile(), "our V read with no item at all");
     return 0;
   }
-  std::string text;
+  // (Copied here, made text by the writer's thread.)
+  std::shared_ptr<const vrecord::Record> record;
   {
     Perf::Scope timed(Work::VRecordText);
-    text = vrecord::Write(story.VRecord());
+    record = std::make_shared<const vrecord::Record>(story.VRecord());
   }
   if (!g_writer)
     g_writer = new vrecord::Writer(vrecord::RecordFiles());
-  const auto seq = g_writer->Post(dir / story.VRecordFile(), std::move(text));
+  const auto seq =
+      g_writer->Post(dir / story.VRecordFile(), [record] { return vrecord::Write(*record); });
   if (seq)
-    g_posted = {.seq = seq, .file = story.VRecordFile(), .record = story.VRecord()};
+    g_posted = {.seq = seq, .file = story.VRecordFile(), .record = std::move(record)};
   if (seq)
     TradeRecordPosted(seq);
   return seq;

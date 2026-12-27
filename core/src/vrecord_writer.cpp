@@ -113,13 +113,17 @@ Writer::Writer(FileOps ops) : m_shared(std::make_shared<Shared>()) {
 Writer::~Writer() { Stop(); }
 
 std::uint64_t Writer::Post(std::filesystem::path path, std::string text) {
+  return Post(std::move(path), [text = std::move(text)] { return text; });
+}
+
+std::uint64_t Writer::Post(std::filesystem::path path, std::function<std::string()> make) {
   std::uint64_t seq = 0;
   {
     std::scoped_lock lock(m_shared->lock);
     if (m_shared->stopping)
       return 0;
     seq = ++m_shared->posted;
-    m_shared->waiting = Job{.seq = seq, .path = std::move(path), .text = std::move(text)};
+    m_shared->waiting = Job{.seq = seq, .path = std::move(path), .make = std::move(make)};
   }
   m_shared->changed.notify_all();
   return seq;
@@ -169,7 +173,7 @@ void Writer::Run(const std::shared_ptr<Shared> &shared) {
       shared->waiting.reset();
       shared->busy = true;
       lock.unlock();
-      auto result = WriteFile(job.path, job.text, shared->ops);
+      auto result = WriteFile(job.path, job.make(), shared->ops);
       result.seq = job.seq;
       lock.lock();
       shared->busy = false;

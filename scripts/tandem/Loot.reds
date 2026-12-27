@@ -1648,7 +1648,7 @@ protected cb func OnCloseMenu(userData: ref<IScriptable>) -> Bool {
 // enqueues (TandemObjectKind.ItemAdded); the loot tick acts on it.
 @wrapMethod(PlayerPuppet)
 protected cb func OnItemAddedToInventory(evt: ref<ItemAddedEvent>) -> Bool {
-  this.m_tandemPackMoved = true; // (UsedForGood.reds)
+  this.TandemPackCame(evt.itemData);
   let result = wrappedMethod(evt);
   TandemLoot.Added(this, evt.itemID, evt.itemData);
   return result;

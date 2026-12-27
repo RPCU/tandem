@@ -167,6 +167,35 @@ TEST_CASE("vrecord writer: the newest text reaches the disk, the ones it replace
   CHECK(writer.TakeResults().empty());
 }
 
+TEST_CASE("vrecord writer: a record's text is made on its thread, one dropped is not made") {
+  FakeDisk disk;
+  const tandem::sim::RealTime real;
+  vrecord::Writer writer(disk.Ops());
+  disk.Hold(true);
+  writer.Post("r.txt", "a");
+  for (int i = 0; i < 2000 && disk.begun.load() == 0; ++i)
+    std::this_thread::sleep_for(1ms);
+  REQUIRE(disk.begun.load() == 1);
+  std::atomic<int> dropped{0};
+  std::atomic<bool> here{true};
+  const auto us = std::this_thread::get_id();
+  writer.Post("r.txt", [&]() -> std::string {
+    ++dropped;
+    return "b";
+  });
+  const auto last = writer.Post("r.txt", [&]() -> std::string {
+    here = std::this_thread::get_id() == us;
+    return "c";
+  });
+  disk.Hold(false);
+  const auto result = writer.Wait(last, 2000ms);
+  REQUIRE(result);
+  CHECK(result->bytes == 1);
+  CHECK(disk.files["r.txt"] == "c");
+  CHECK_FALSE(here.load());
+  CHECK(dropped.load() == 0);
+}
+
 TEST_CASE("vrecord writer: the stop writes what waits") {
   FakeDisk disk;
   {

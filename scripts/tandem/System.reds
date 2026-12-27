@@ -1175,6 +1175,7 @@ public class TandemSystem extends ScriptableSystem {
   // Host this game now (port 0: tandem.ini's), out of any session it was in.
   public func CoopHost(port: Int32) -> Bool {
     this.PendingJoin().Drop();
+    this.JoinSave().Drop();
     if this.AfterHome(1, "", port) {
       return true;
     }
@@ -1279,7 +1280,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_joinSaved = false;
       return false;
     }
-    return this.JoinSave().SaveThenJoin(kind, target, this.Now());
+    return this.JoinSave().SaveThenJoin(this, kind, target, this.Now());
   }
 
   // The save before a join is written (or not): the join now. Without it
@@ -1325,6 +1326,7 @@ public class TandemSystem extends ScriptableSystem {
   // checkpoint: Saves.reds).
   public func CoopLeaveSaying(notice: String) -> Void {
     this.PendingJoin().Drop();
+    this.JoinSave().Drop();
     if IsDefined(this.m_saves) {
       this.m_saves.Chosen();
     }
@@ -1400,12 +1402,7 @@ public class TandemSystem extends ScriptableSystem {
   // wrap asks it). Our own locks (a session's, scripts': reason Script) are
   // not counted: the leave steps take them off.
   public func SaveBlocker() -> String {
-    let locks: array<gameSaveLock>;
-    GameInstance.IsSavingLocked(this.GetGameInstance(), locks);
-    let reasons: array<String>;
-    for lock in locks {
-      ArrayPush(reasons, EnumValueToString("gameSaveLockReason", Cast<Int64>(EnumInt(lock.reason))));
-    }
+    let reasons = this.SaveLockReasons();
     switch TandemSaveRules.SaveBlockerOf(TandemProgress.LeaveStep() == 6, this.m_leftDown, this.ReviveDown(), TandemPilotNative.SavesLocked(), reasons) {
       case 1:
         return "Exit-Why-Dirty";
@@ -1421,6 +1418,22 @@ public class TandemSystem extends ScriptableSystem {
         break;
     }
     return "";
+  }
+
+  // The game's save locks now, by their gameSaveLockReason's names.
+  public func SaveLockReasons() -> array<String> {
+    let locks: array<gameSaveLock>;
+    GameInstance.IsSavingLocked(this.GetGameInstance(), locks);
+    let reasons: array<String>;
+    for lock in locks {
+      ArrayPush(reasons, EnumValueToString("gameSaveLockReason", Cast<Int64>(EnumInt(lock.reason))));
+    }
+    return reasons;
+  }
+
+  // The world's time since our V came into it, or a session last began in it.
+  public func SinceAttach() -> Float {
+    return this.WorldNow() - this.m_attachedAt;
   }
 
   // The game's save locks, named (for the log: `cmd exit check`).

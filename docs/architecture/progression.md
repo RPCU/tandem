@@ -393,7 +393,7 @@ exact.
 When you join someone, your game is saved. While you play in their world
 everything your V has (level and XP, street cred, skills, perks and
 attributes, eddies, items and what is on them, cyberware and its capacity,
-crafting specs, vehicles) is written down every 5 seconds. When the session
+crafting specs, vehicles) is written down every 5 seconds, sooner after a gain. When the session
 ends, however it ends (you leave, the host quits, either game crashes, you
 close the game), your own save loads and your V has all of it, once. Join
 again before going home and you play with it. Your own story, quests and
@@ -407,7 +407,7 @@ plays and saves as in solo.
 | --- | --- |
 | Carried | XP per proficiency (level, street cred, the five skills, Espionage), perks, attributes, unspent points, eddies, every item by record and seed with quantity, each unique item's 17 saved stats and its parts, the loadout, crafting specs, the reward ledger and the guest's own content (`quest-carryover.md`). Not: vehicles unlocked in the session, cyberware or carry capacity from shards, the stash |
 | Mechanism | `vrecord` (core): a snapshot of the V at the join (baseline) and now; at home the gains by `Diff`, then `Restore` round by round until the V is the record's |
-| Written | every 5 s in the session, whole at the guest's save keys and on the way out; to a temporary file, then renamed |
+| Written | every 5 s in the session, and once the pack has rested 0.5 s after a gain (an item, eddies, a level), 2 s apart at least; whole at the guest's save keys and on the way out; to a temporary file, then renamed |
 | Where | `vrecord-<stamp>.txt` beside `tandem.ini`, one file a session; the join's save in the game's own saves; nothing in the host's save |
 | Whose record | by content: the loaded V's XP, eddies, perks, attributes and items equal the baseline (`Matches`) |
 | Applied | marked applied on disk when the giving began, before the save |
@@ -474,7 +474,7 @@ until a save of the game holds it.**
   once) or before a mod gave its item held the gains for good: a V's first
   frames read otherwise in 1 of 5 runs, 2026-11-30. The token and the gains are in one file, written at
   once: that is what makes "exactly once" hold over any crash.
-- **Written**: the record every 5 s, at the save keys and on the way out,
+- **Written**: the record every 5 s, soon after a gain (`progress::WritesNow`; its text made off the game thread since 2026-12-27), at the save keys and on the way out,
   to `.new` then renamed over the file, the write before copied to `.bak`
   first, in the order of `vrecord::kWriteSteps`: killed at any moment, the
   disk holds the write before or the new one whole (`vrecord_test.cpp`, a
@@ -680,10 +680,16 @@ and `VRecord.reds`:
    `TandemSystem`'s tick, solo too; until 2026-12-21 it was the story
    side's (`TandemHostWorld.SaveThenJoin`), which runs only in a
    session: from a solo world no save, after a leave a join that waited
-   for ever, `hostworld-saved-home`; under a save
-   lock, as the game's quick save key, none is asked, and one unanswered
-   in 30 s counts as failed: the join goes on, our own world that
-   session, `host world`), unless its world
+   for ever, `hostworld-saved-home`). None is asked under a save lock,
+   as the game's quick save key: the join waits (`progress::JoinHoldOf`),
+   first for the last session's gains to be given and saved (30 s at
+   most), then for the lock: any lock until 15 s after a load, else 10 s
+   for one that passes, none for one that lasts (combat, a scene, no room).
+   Asked again meanwhile, the last join is made; a leave, or hosting,
+   drops it. Until 2026-12-27 one look decided: joined 0.9 s after the
+   load, the whole session had no host's world. Not saved in the end, or
+   unanswered in 30 s: the join goes on, our own world that
+   session (`host world`), unless its world
    was loaded for this join (the co-op menu's join, `HoldEarly`: the save
    it loaded is that world) **and the game has a checkpoint of its
    playthrough** (`HasLastCheckpoint`, the death menu's own test before
@@ -759,9 +765,19 @@ record failed`, with its count. The V now's unique items' own state is
    until 2026-12-14 a Relic perk gave a spare Primary point at each trip
    home). Known limits: `story.md`, "What is not overlaid, and why".
 5. **A crash** (either game, any moment): the disk has the join's save
-   and the last record (at most 5 s old). The next load of that V runs
+   and the last record (about 0.6 s behind a gain). The next load of that V runs
    step 4. A record that is not the loaded V's waits (`v record
 held` at each load, its notice once a game run) until that V is loaded.
+
+Gains given with no save since (`owing`: a session that had no host's
+world, a save that failed) have one copy on disk, their record. A session
+begun again in the same world, no load between, keeps that record in hand
+(`vrecord::Begins`), and a record's file goes only by the stamps the loaded
+save had (`vrecord::Taken`, `VSaveStamps`): until 2026-12-27 it went
+by the running game's stamps, and a crash before any save lost the gains.
+The join's save, once written, applies it (`TandemVRecord.JoinSaved`), and
+its stamp is the new session's record's (cleared in between until
+2026-12-27: the record was then known by its V alone).
 
 #### The records waiting
 
@@ -1099,7 +1115,7 @@ NPCs through it like any hitch.
 <!-- prettier-ignore -->
 | Who crashes | What is left |
 | --- | --- |
-| A guest, mid-session | Its newest save is from before the session (the join's save with the host's world), or its last checkpoint: its story is intact. With the host's world on, its V's record (at most 5 s old) is given at its next load (The trip home), before the host's world when that load is a join; off, **what its V earned since is lost**, and the reward ledger entries with it (paid once or never). The host's world is untouched; the guest's revive, hold, pause, trade and seat end within 5 s. |
+| A guest, mid-session | Its newest save is from before the session (the join's save with the host's world), or its last checkpoint: its story is intact. With the host's world on, its V's record (about 0.6 s behind a gain, 2.5 s in a stream of them; 7 s for XP alone and while the pack never rests) is given at its next load (The trip home), before the host's world when that load is a join; off, **what its V earned since is lost**, and the reward ledger entries with it (paid once or never). The host's world is untouched; the guest's revive, hold, pause, trade and seat end within 5 s. |
 | A guest, after leaving with `stay` and before any save | The same loss: `leave = save` closes this window, and the pause menu's Exit saves first (`Leave::Owed`). |
 | The host | Its last autosave: the world goes back to it for everyone. The guests' session ends; their own worlds come back (the leave steps), their Vs keep what they earned since joining, **including rewards of quest steps the host's save no longer has**. When the host replays those steps, the guests' ledger pays nothing twice. Kill XP and loot from the lost stretch stay with whoever got them: a few minutes of gains, the price of no shared ledger. |
 | The host exits (the pause menu) | Not a crash: its guests hear its goodbye at once (`Bye` "left the session", sent as its world detaches, `EndSession` then `TandemNative.Stop`, or at the latest as the plugin unloads on quit); a guest that hears nothing ends 5 s later all the same. Their leave steps run as for a lost host: their Vs keep what they earned in the running game, and their own Exit saves it first. Checked in the code, unchanged; scenario `exit-host`. |
