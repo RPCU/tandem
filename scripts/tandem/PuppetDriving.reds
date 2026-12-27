@@ -269,6 +269,20 @@ public abstract class TandemPuppetDriving {
     }
   }
 
+  // A partner's body never ragdolls: a car it touches (a parked van, traffic-hack
+  // 2026-12-27) throws it down here alone, its ragdoll takes it from ours by its
+  // priority, and with its brain off nothing gets it up in time: frozen 8 s, then
+  // built again. Falls are its player's word (their poses). Asked each tick: the
+  // game turns the component on again (an effect's end, OnGodModeChanged). One in a
+  // ragdoll already is let end (WatchLost). Set for as long as it is a partner's body,
+  // never set back: such a body is deleted as it stops being one (System.reds Leave).
+  private static func NoRagdoll(puppet: ref<TandemPuppet>, body: ref<NPCPuppet>) -> Void {
+    if IsDefined(body) && body.TandemRagdollOn() && !body.IsRagdolling() && !body.IsDead() {
+      body.SetDisableRagdoll(true);
+      TandemNative.LogDebug(s"player \(puppet.player): its body's ragdoll off");
+    }
+  }
+
   // Its body kept by our controller against the game's own controllers
   // (core puppets::KeepsBody; the plugin's AttachController hook refuses
   // one of no priority, and lets one in while the puppet is seated, riding
@@ -281,6 +295,7 @@ public abstract class TandemPuppetDriving {
     let body = entities.GetEntity(puppet.id) as ScriptedPuppet;
     let keep = false;
     if IsDefined(body) {
+      TandemPuppetDriving.NoRagdoll(puppet, body as NPCPuppet);
       let mounted = GameInstance.GetMountingFacility(system.GetGameInstance()).IsMountedToAnything(puppet.id);
       let inSpot = GameInstance.GetWorkspotSystem(system.GetGameInstance()).IsActorInWorkspot(body);
       let busy = IsDefined(system.m_activities) && system.m_activities.Busy(puppet.player);

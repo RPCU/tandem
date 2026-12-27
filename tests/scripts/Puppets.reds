@@ -429,6 +429,28 @@ public class TandemVmTestPuppets {
     TandemVmSetStr("driver", "");
   }
 
+  // Its ragdoll off, and off again when the game turns it on; not in the middle
+  // of one.
+  public static func TestAPartnersBodyNeverRagdolls() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(5u, body);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmSetInt("ragdoll", 2);
+    TandemPuppetDriving.KeepBody(system, puppet, entities, false);
+    TandemVmEqualInt(TandemVmGetInt("ragdoll"), 1, "off");
+    TandemVmSetInt("ragdoll", 2);
+    TandemPuppetDriving.KeepBody(system, puppet, entities, false);
+    TandemVmEqualInt(TandemVmGetInt("ragdoll"), 1, "off again");
+    TandemVmSetInt("ragdoll", 2);
+    body.m_isRagdolling = true;
+    TandemPuppetDriving.KeepBody(system, puppet, entities, false);
+    TandemVmEqualInt(TandemVmGetInt("ragdoll"), 2, "in one: let end");
+    body.m_isRagdolling = false;
+    TandemVmSetInt("ragdoll", 0);
+  }
+
   // The idle controller on it and ours still not taken: not forgotten.
   public static func TestIdleAndRefusedIsStillWatched() -> Void {
     VmScene.Reset();
@@ -806,4 +828,19 @@ public static func On(body: ref<GameObject>, worn: array<TweakDBID>) -> Bool {
 @addMethod(TandemSystem)
 public func VmFollowNudity(nudity: Int32) -> Void {
   this.FollowNudity(nudity);
+}
+
+// A body's ragdoll component ("ragdoll": 0 as the scene has it, 1 off, 2 on).
+@wrapMethod(NPCPuppet)
+public func TandemRagdollOn() -> Bool {
+  return TandemVmGetInt("ragdoll") == 0 ? wrappedMethod() : TandemVmGetInt("ragdoll") == 2;
+}
+
+@wrapMethod(NPCPuppet)
+public final func SetDisableRagdoll(disableRagdoll: Bool, opt force: Bool, opt leaveRagdollEnabled: Bool) -> Void {
+  if TandemVmGetInt("ragdoll") == 0 {
+    wrappedMethod(disableRagdoll, force, leaveRagdollEnabled);
+  } else {
+    TandemVmSetInt("ragdoll", disableRagdoll ? 1 : 2);
+  }
 }
