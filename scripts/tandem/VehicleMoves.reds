@@ -18,6 +18,10 @@ public class TandemVehicleMoves {
   public let m_moveAsked: String;
   private let m_rideParent: EntityID;
   private let m_rideParentAt: Float;
+  // A copy our car is about to hit gets its weight back (Ramming). Off: held as
+  // before, a wall (wheels-shove-bike, 2026-12-27: a bike let loose for no hit
+  // drifted off, and blew up at the first one). Nothing sets it but the tests.
+  public let m_letsLoose: Bool;
   private let m_wheels: wref<VehicleObject>;
   private let m_wheelsAt: Float;
   // How the vehicles other games run are moved here (MoveBody): the path
@@ -283,7 +287,7 @@ public class TandemVehicleMoves {
     let to = Vector4(position.X, position.Y, position.Z, 1.0);
     if first {
       moved.said = to;
-    } else if moved.players && this.Ramming(moved, car, is, to, orientation, now, exact, step) {
+    } else if moved.players && this.m_letsLoose && this.Ramming(moved, car, is, to, orientation, now, exact, step) {
       return;
     }
     let gap = Vector4.Distance(is, to);

@@ -214,7 +214,8 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   sender's car has slowed by then). 1 m/s or more missing is given 0.1 s after
   our last contact. One hit counts once: never more than it was; a push older
   than 1.5 s or above 25 m/s is dropped.
-- **A partner's car, or bike, gives way to ours** (`tandem/ramming.hpp`,
+- **A partner's car, or bike, gives way to ours: off** (`m_letsLoose`; held, a wall, as before 2026-12-27; what
+  follows is how it goes once on) (`tandem/ramming.hpp`,
   `TandemVehicleMoves.Ramming`, in place of
   `TandemVehicleMoves.Shove`, which knew a standing car only; each game for the other's car). Held where its
   driver's game says, a copy has no weight: a wall, twice the hit for our

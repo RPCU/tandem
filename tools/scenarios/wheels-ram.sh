@@ -1,4 +1,5 @@
 # As host, a partner's car drives into ours at 12 m/s, our V at the wheel: both take the hit as two cars do, on our screen; its V stays in it, and it is on its own game's way again
+# (off: `m_letsLoose`, a copy is held as before: fails until it is on)
 # shellcheck shell=bash disable=SC2317,SC2154
 # vehicle-combat.md, "Two players' cars" (TandemVehicleMoves.Ramming): a car
 # that drives was a wall at speed. The mock player's car goes back and forth
