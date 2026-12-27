@@ -6,16 +6,16 @@
 # from the save's own hour: alone (tandem idle, no session), then hosting with
 # a player beside.
 # To look at: crowd-car-alone, crowd-car-host: the people at the car.
-CROWD_AT=${CROWD_AT:--1006.5 1856.7 39.7 0}
+# stands: six street walkers did, on the ground, in the partners' logs of 2026-12-26 and 27
+CROWD_AT=${CROWD_AT:--1006.5 1859.2 39.7 90}
 CROWD_S=${CROWD_S:-80}
-# watched NAME: the car put 2.5 m north of the spot, facing north, across the
-# pavement; our V steps back 7 m; then a look a second.
+# watched NAME: our V on the walkers' way (they go east and west there), the
+# car 2.5 m before it, facing north: across it; then a look a second.
 watched() {
   local name=$1 looks=0 in=0 near=0 line n
   at "$CROWD_AT"
   cmd vehicle pillion solo Vehicle.v_standard2_archer_hella_player
   expect 'vehicle pillion solo: Vehicle.v_standard2_archer_hella_player spawning \(true\)' 5
-  at "$(awk '{ print $1, $2 - 7, $3, 0 }' <<<"$CROWD_AT")"
   pause 5 # settle: the car on its wheels, the crowd there
   mark
   while ((looks < CROWD_S)); do
