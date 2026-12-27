@@ -1146,17 +1146,11 @@ public class TandemCorpses {
       TandemNative.Log("corpse test: the body put down");
       return;
     }
-    let system = TandemSystem.Of(this.m_game);
-    let npcs = IsDefined(system) ? system.NpcsSync() : null;
-    let count = ArraySize(this.m_shown);
-    if !IsDefined(npcs) || count == 0 {
-      TandemNative.Log("corpse test: no copy of a body here");
-      return;
-    }
-    let shown = this.m_shown[Equals(what, "blast") || Equals(what, "shove") ? 0 : count - 1];
-    let body = GameInstance.FindEntityByID(this.m_game, npcs.ProxyEntity(shown.npc)) as NPCPuppet;
+    let first = Equals(what, "blast") || Equals(what, "shove") || Equals(what, "first");
+    let npc = 0u;
+    let body = this.TestBody(first, npc);
     if !IsDefined(body) {
-      TandemNative.Log(s"corpse test: proxy \(shown.npc) has no copy here");
+      TandemNative.Log("corpse test: no body here");
       return;
     }
     if Equals(what, "blast") {
@@ -1168,24 +1162,51 @@ public class TandemCorpses {
       at.Z += 0.6;
       let attack = RPGManager.PrepareGameEffectAttack(this.m_game, player, player, t"Attacks.FragGrenade", at, flags);
       let started = IsDefined(attack) && attack.StartAttack();
-      TandemNative.Log(s"corpse test: a blast beside proxy \(shown.npc), started \(started)");
+      TandemNative.Log(s"corpse test: a blast beside proxy \(npc), started \(started)");
       return;
     }
     if Equals(what, "shove") {
       body.QueueEvent(CreateRagdollApplyImpulseEvent(body.GetWorldPosition(), Vector4(0.0, 6.0, 3.0, 0.0), 5.0));
-      TandemNative.Log(s"corpse test: proxy \(shown.npc) shoved");
+      TandemNative.Log(s"corpse test: proxy \(npc) shoved");
       return;
     }
-    if Equals(what, "where") {
+    if Equals(what, "where") || Equals(what, "first") {
       let lies = body.GetWorldPosition();
-      TandemNative.Log(s"corpse test: proxy \(shown.npc) lies at \(FloatToStringPrec(lies.X, 2)) \(FloatToStringPrec(lies.Y, 2)) \(FloatToStringPrec(lies.Z, 2))");
+      let chest: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+      let slots = body.GetSlotComponent();
+      if IsDefined(slots) && slots.GetSlotTransform(n"Chest", chest) {
+        lies = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(chest));
+      }
+      TandemNative.Log(s"corpse test: proxy \(npc) lies at \(FloatToStringPrec(lies.X, 2)) \(FloatToStringPrec(lies.Y, 2)) \(FloatToStringPrec(lies.Z, 2))");
       return;
     }
     let carry = new PSMAddOnDemandStateMachine();
     carry.owner = body;
     carry.stateMachineName = n"CarriedObject";
     player.QueueEvent(carry);
-    TandemNative.Log(s"corpse test: proxy \(shown.npc) taken on our V's shoulder");
+    TandemNative.Log(s"corpse test: proxy \(npc) taken on our V's shoulder");
+  }
+
+  // The first or last copy laid here, else of the test's own bodies.
+  private func TestBody(first: Bool, out npc: Uint32) -> ref<NPCPuppet> {
+    let system = TandemSystem.Of(this.m_game);
+    let npcs = IsDefined(system) ? system.NpcsSync() : null;
+    let count = ArraySize(this.m_shown);
+    if IsDefined(npcs) && count > 0 {
+      npc = this.m_shown[first ? 0 : count - 1].npc;
+      return GameInstance.FindEntityByID(this.m_game, npcs.ProxyEntity(npc)) as NPCPuppet;
+    }
+    let found: ref<NPCPuppet> = null;
+    for id in GameInstance.GetDynamicEntitySystem().GetTaggedIDs(n"Tandem.Test") {
+      let own = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
+      if IsDefined(own) && own.IsDead() && (!first || !IsDefined(found)) {
+        found = own;
+      }
+    }
+    if IsDefined(found) && IsDefined(system) {
+      npc = system.SharedNpcOf(found.GetEntityID());
+    }
+    return found;
   }
 
   private func Now() -> Float {
@@ -1201,7 +1222,9 @@ public class TandemCorpses {
 // "drop": a grenade of ours goes off beside the first copy laid here; our V
 // takes the last one on its shoulder as the game's own pick-up does, and puts
 // it down: what a laid body must still do. "shove": the first is pushed as the
-// game pushes a dead body that is shot; "where": where the last lies.
+// game pushes a dead body that is shot; "where", "first": where the last, the
+// first lies (its chest). Where no copy is laid (their owner's game), the first
+// and last of the test's own bodies: what the game's own do.
 // "test query corpses": the report.
 public class TandemCorpsesTest {
   private static func Cut(game: GameInstance) -> Void {
@@ -1224,7 +1247,7 @@ public class TandemCorpsesTest {
     if !StrBeginsWith(command, "test query corpses kill") {
       let corpses = TandemCorpses.Of(game);
       let what = StrAfterFirst(command, "corpses ");
-      if IsDefined(corpses) && (Equals(what, "blast") || Equals(what, "shove") || Equals(what, "where") || Equals(what, "pickup") || Equals(what, "drop")) {
+      if IsDefined(corpses) && (Equals(what, "blast") || Equals(what, "shove") || Equals(what, "where") || Equals(what, "first") || Equals(what, "pickup") || Equals(what, "drop")) {
         corpses.TestTouch(what);
       } else if IsDefined(corpses) {
         corpses.Report();

@@ -153,7 +153,34 @@ public abstract class VmTakedowns {
   }
 }
 
+@wrapMethod(TandemCorpses)
+public static func Watch(game: GameInstance, npc: Uint32, id: EntityID) -> Void {
+  TandemVmSetStr("read anew", TandemVmGetStr("read anew") + s"\(npc) ");
+  wrappedMethod(game, npc, id);
+}
+
+@addMethod(TandemTakedowns)
+public func VmTestOwn(npc: Uint32, kind: Int32) -> Void {
+  this.LiesAnew(npc, kind);
+}
+
 public class TandemVmTestTakedowns {
+  // A body of ours carried off and put down, long after its death: where it
+  // then lies is read and told anew; not one that lives.
+  public static func TestADroppedBodyIsReadAnew() -> Void {
+    let takedowns = VmTakedowns.Scene();
+    TandemVmSetStr("read anew", "");
+    takedowns.VmTestOwn(40u, 8);
+    TandemVmEqualStr(TandemVmGetStr("read anew"), "", "it lives");
+    let body = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9401ul));
+    VmScene.Pools().Set(body.GetEntityID(), gamedataStatPoolType.Health, 0.0);
+    takedowns.VmTestOwn(40u, 7);
+    TandemVmEqualStr(TandemVmGetStr("read anew"), "", "picked up: not yet");
+    takedowns.VmTestOwn(40u, 8);
+    takedowns.VmTestOwn(40u, 9);
+    TandemVmEqualStr(TandemVmGetStr("read anew"), "40 40 ", "put down, thrown");
+  }
+
   // No puppet of that player here: not possible (1).
   public static func TestNoPuppet() -> Void {
     let takedowns = VmTakedowns.Scene();

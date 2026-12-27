@@ -430,6 +430,7 @@ and apply, research `engine/presence.md` §13.162).
   sent again (`CorpseDrift`, 3 times at most). A body held (carried on a
   shoulder, grappled; not a vehicle's seat, which its copies take too) is
   watched while held, 2 minutes at most, then anew from where it is let go
+  (one put down or thrown long after its death too: `Takedowns.reds` `LiesAnew`)
   (pass 5: a stash's carry past 20 s left it unposed, with nothing said);
   one never read when its watch ends: `corpse pose` fallback, unless it
   is still in a vehicle's seat (`corpse: npc N dead in a vehicle seat`:
