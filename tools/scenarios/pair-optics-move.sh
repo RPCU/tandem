@@ -118,7 +118,7 @@ eyes 'on foot' 1.0
 $game pilot run tools/pilot/routines/mount-car.pilot >"$out/pilot-back.log" 2>&1 ||
   fail "not staged: our V did not get back in: $(tail -2 "$out/pilot-back.log" | tr '\n' ' ')"
 expect_partner "optics: the look passes through the partner's vehicle" 10
-pause 2 # settle: the seat's entry animation ends (no line says it)
+pause 5 # settle: the seat's entry animation ends (no line says it; at 2 s the picture still leant)
 reject_partner 'optics: our own eyes again'
 eyes seated 1.0
 shotpair pair-optics-seat
@@ -132,7 +132,8 @@ for n in 1 2 3 4 5 6 7 8; do
     break
   fi
   eyes seated 1.5
-  [ "$n" != 1 ] || shotpair pair-optics-drive
+  # Three: the wheel and the dash lie alike in each when the picture keeps to its seat.
+  case $n in 1) shotpair pair-optics-drive ;; 4 | 7) shotpair "pair-optics-drive-$n" ;; esac
 done
 wait "$walker" || note "our V's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-drive.log" | tail -2 | tr '\n' ' ')"
 if [ -n "$over" ]; then
