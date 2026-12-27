@@ -3,8 +3,7 @@
 # needs two games
 # regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: GLASS_AT (as pair-glass; unset: found in game, find_glass). Our
-# V then stands GLASS_FAR m (150) south of it (else north, west or east),
-# the partner beside it.
+# V then stands at a fixture 100 to 250 m from it, the partner beside it.
 # Verdict: the partner's game breaks the entity found, our game triggers
 # its part while our V is far (the entity streamed in) and shows it
 # fractured within seconds; never "which waited for us". Our game may not
@@ -20,40 +19,21 @@ partner_join
 read -r gx gy gz <<<"$glass_spot"
 py=$(awk -v y="$gy" 'BEGIN { print y - 2.0 }')
 pat "$gx $py $gz 0"
-far=${GLASS_FAR:-150}
-# Our V far south of it, looking north at it; else north, west or east,
-# facing it. Each spot at the glass spot's height: at the test field's
-# glass, nothing is under west or east at that height (the sectors' nodes:
-# west under Kabuki's street, 2 to 7 m higher; east beside an onramp, its
-# ground 9 m lower and not under the spot): our V fell through, was put
-# back once and fell again (`landing lost`, 2026-12-22; five put-backs in
-# 17 s found no ground there either, the sweep before), and west of the
-# barrel spot's glass was inside the ground (2026-12-20); south stands
-# each time.
+# Our V far from it, looking at it, at a fixture 100 to 250 m off: each has
+# ground. (A spot reckoned at the glass's own height had none on any side of
+# the test field's glass: our V fell for a minute at each, 2026-12-22 and 27.)
 stood=''
-for side in "0 -1 0" "0 1 180" "-1 0 270" "1 0 90"; do
-  read -r sx sy yaw <<<"$side"
-  fx=$(awk -v x="$gx" -v d="$far" -v s="$sx" 'BEGIN { print x + s * d }')
-  fy=$(awk -v y="$gy" -v d="$far" -v s="$sy" 'BEGIN { print y + s * d }')
-  if at "$fx $fy $gz $yaw" try; then
-    stood=1
+for name in $(fixtures); do
+  read -r fx fy fz _ <<<"$(spot "$name")"
+  read -r way yaw <<<"$(awk -v x="$fx" -v y="$fy" -v a="$gx" -v b="$gy" 'BEGIN { dx = a - x; dy = b - y; d = sqrt(dx * dx + dy * dy); if (d < 1) d = 1; printf "%.0f %.1f", d, atan2(-dx, dy) * 45 / atan2(1, 1) }')"
+  ((way >= 100 && way <= 250)) || continue
+  if at "$fx $fy $fz $yaw" try; then
+    stood=1 far=$way
+    note "our V at $name, $way m from the glass"
     break
   fi
 done
-# Else a fixture 100 to 250 m from it: each has ground.
-if [ -z "$stood" ]; then
-  for name in $(fixtures); do
-    read -r fx fy fz _ <<<"$(spot "$name")"
-    read -r way yaw sx sy <<<"$(awk -v x="$fx" -v y="$fy" -v a="$gx" -v b="$gy" 'BEGIN { dx = a - x; dy = b - y; d = sqrt(dx * dx + dy * dy); if (d < 1) d = 1; printf "%.0f %.1f %.4f %.4f", d, atan2(-dx, dy) * 45 / atan2(1, 1), -dx / d, -dy / d }')"
-    ((way >= 100 && way <= 250)) || continue
-    if at "$fx $fy $fz $yaw" try; then
-      stood=1 far=$way
-      note "our V at $name, $way m from the glass"
-      break
-    fi
-  done
-fi
-[ -n "$stood" ] || fail "our V could not stand $far m from the glass (west, east, south or north, nor at a fixture)"
+[ -n "$stood" ] || fail "our V could not stand at a fixture 100 to 250 m from the glass"
 pause 4 # settle: our world streamed round our V's new place
 mark
 pmark
