@@ -20,6 +20,16 @@
 //
 // Solo or in a session; nothing here is saved (a test game never saves).
 
+// The arms our V had before the tests' (NoteArms), until the test reset.
+@addField(PlayerPuppet)
+public let tandemTestArms: Bool;
+
+@addField(PlayerPuppet)
+public let tandemArmsBefore: ItemID;
+
+@addField(PlayerPuppet)
+public let tandemButtonBefore: ItemID;
+
 public abstract class TandemBladeTest {
   // True: the command was one of ours (TandemSystem.RunCommand returns).
   public static func Command(game: GameInstance, command: String) -> Bool {
@@ -56,6 +66,70 @@ public abstract class TandemBladeTest {
     return false;
   }
 
+  // What our V wore on its arms, and what was on the gadget button, before the
+  // first `test arms` since it came into this world.
+  public static func NoteArms(player: ref<PlayerPuppet>, data: ref<EquipmentSystemPlayerData>) -> Void {
+    if player.tandemTestArms || !IsDefined(data) {
+      return;
+    }
+    player.tandemTestArms = true;
+    player.tandemArmsBefore = TandemArms.Worn(data);
+    player.tandemButtonBefore = data.GetItemIDFromHotkey(EHotkey.RB);
+  }
+
+  public static func ArmsReset(player: ref<PlayerPuppet>) -> Void {
+    let equipment = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"EquipmentSystem") as EquipmentSystem;
+    TandemBladeTest.ArmsBack(player, equipment, EquipmentSystem.GetData(player));
+  }
+
+  // Our V's weapon put away, and what its left hand holds.
+  private static func PutAway(player: ref<PlayerPuppet>, equipment: ref<EquipmentSystem>) -> Void {
+    let away = new EquipmentSystemWeaponManipulationRequest();
+    away.owner = player;
+    away.requestType = EquipmentManipulationAction.UnequipWeapon;
+    equipment.QueueRequest(away);
+    // A launcher is the left hand's: put away by its own action (the game
+    // drops it when that hand holds none).
+    let left = new EquipmentSystemWeaponManipulationRequest();
+    left.owner = player;
+    left.requestType = EquipmentManipulationAction.UnequipLeftHandCyberware;
+    equipment.QueueRequest(left);
+  }
+
+  // The test reset: the arms our V had before the tests' (none: bare), its
+  // gadget button too. Not told of a V no `test arms` touched.
+  public static func ArmsBack(player: ref<PlayerPuppet>, equipment: ref<EquipmentSystem>, data: ref<EquipmentSystemPlayerData>) -> Void {
+    if !IsDefined(player) || !player.tandemTestArms || !IsDefined(equipment) || !IsDefined(data) {
+      return;
+    }
+    player.tandemTestArms = false;
+    let worn = TandemArms.Worn(data);
+    let before = player.tandemArmsBefore;
+    TandemBladeTest.PutAway(player, equipment);
+    if ItemID.IsValid(before) {
+      let own = new EquipRequest();
+      own.owner = player;
+      own.itemID = before;
+      equipment.QueueRequest(own);
+    } else if ItemID.IsValid(worn) {
+      let off = new UnequipRequest();
+      off.owner = player;
+      off.areaType = gamedataEquipmentArea.ArmsCW;
+      off.slotIndex = data.GetSlotIndex(worn, gamedataEquipmentArea.ArmsCW);
+      off.force = true;
+      equipment.QueueRequest(off);
+    }
+    if data.GetItemIDFromHotkey(EHotkey.RB) != player.tandemButtonBefore {
+      if ItemID.IsValid(player.tandemButtonBefore) {
+        equipment.QueueRequest(HotkeyAssignmentRequest.Construct(player.tandemButtonBefore, EHotkey.RB, player, EHotkeyRequestType.Assign));
+      } else {
+        data.ClearItemFromHotkey(EHotkey.RB);
+      }
+    }
+    // (Not "test reset:": the harness leaves those lines out of what it reads.)
+    TandemNative.Log(s"test arms: the tests' off our V (\(ItemID.IsValid(worn) ? TandemNames.Of(ItemID.GetTDBID(worn)) : "none")), its own back (\(ItemID.IsValid(before) ? TandemNames.Of(ItemID.GetTDBID(before)) : "none"))");
+  }
+
   // Arm cyberware (combat-coverage.md, "Arm cyberware"): installed as a
   // build installs it (EquipRequest into its equipment area, what the
   // ripperdoc's equip does, final.reds ProcessBuildCyberware), then drawn:
@@ -85,16 +159,7 @@ public abstract class TandemBladeTest {
       return;
     }
     if Equals(what, "holster") {
-      let away = new EquipmentSystemWeaponManipulationRequest();
-      away.owner = player;
-      away.requestType = EquipmentManipulationAction.UnequipWeapon;
-      equipment.QueueRequest(away);
-      // A launcher is the left hand's: put away by its own action (the game
-      // drops it when that hand holds none).
-      let left = new EquipmentSystemWeaponManipulationRequest();
-      left.owner = player;
-      left.requestType = EquipmentManipulationAction.UnequipLeftHandCyberware;
-      equipment.QueueRequest(left);
+      TandemBladeTest.PutAway(player, equipment);
       TandemNative.Log("test arms: holstered");
       return;
     }
@@ -104,6 +169,7 @@ public abstract class TandemBladeTest {
       TandemNative.Log(s"test arms: no item record \(what)");
       return;
     }
+    TandemBladeTest.NoteArms(player, EquipmentSystem.GetData(player));
     let id = ItemID.FromTDBID(record);
     let install = new EquipRequest();
     install.owner = player;

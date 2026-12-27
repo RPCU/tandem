@@ -375,6 +375,87 @@ public class TandemVmTestArms {
   }
 }
 
+// The equipment system, what it is asked kept: its requests in a word each.
+public class VmArmsEquipment extends EquipmentSystem {
+  public let vmData: ref<EquipmentSystemPlayerData>;
+  public let vmAsked: String;
+
+  public final func QueueRequest(request: ref<ScriptableSystemRequest>) -> Void {
+    let equip = request as EquipRequest;
+    let unequip = request as UnequipRequest;
+    let button = request as HotkeyAssignmentRequest;
+    if IsDefined(equip) {
+      this.vmAsked += s"equip \(TDBID.ToStringDEBUG(ItemID.GetTDBID(equip.itemID))); ";
+    } else if IsDefined(unequip) {
+      this.vmAsked += s"take off \(EnumValueToString("gamedataEquipmentArea", Cast<Int64>(EnumInt(unequip.areaType)))) slot \(unequip.slotIndex); ";
+    } else if IsDefined(button) {
+      this.vmAsked += s"button \(TDBID.ToStringDEBUG(ItemID.GetTDBID(button.ItemID()))); ";
+    } else {
+      this.vmAsked += "put away; ";
+    }
+  }
+}
+
+@addMethod(EquipmentSystemPlayerData)
+public func VmButton(item: ItemID) -> Void {
+  let key = Hotkey.Construct(EHotkey.RB, item);
+  while ArraySize(this.m_hotkeys) <= EnumInt(EHotkey.RB) {
+    ArrayPush(this.m_hotkeys, new Hotkey());
+  }
+  this.m_hotkeys[EnumInt(EHotkey.RB)] = key;
+}
+
+// What the tests put on our V's arms comes off with the test reset: the next
+// scenario played with the last one's mantis blades (2026-12-26).
+public class TandemVmTestArmsReset {
+  private static func Worn(before: ItemID) -> ref<VmArmsEquipment> {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let equipment = new VmArmsEquipment();
+    equipment.vmData = new EquipmentSystemPlayerData();
+    equipment.vmData.VmWearArms(before);
+    equipment.vmData.VmButton(ItemID.FromTDBID(t"Items.GrenadeFragRegular"));
+    TandemVmSet("system:EquipmentSystem", equipment);
+    return equipment;
+  }
+
+  private static func V() -> ref<PlayerPuppet> {
+    return GetPlayer(GetGameInstance());
+  }
+
+  // None before: the area is emptied, after what is drawn is put away; once.
+  public static func TestNoneBefore() -> Void {
+    let equipment = TandemVmTestArmsReset.Worn(ItemID.None());
+    TandemBladeTest.NoteArms(TandemVmTestArmsReset.V(), equipment.vmData);
+    equipment.vmData.VmWearArms(ItemID.FromTDBID(t"Items.MantisBlades"));
+    TandemBladeTest.NoteArms(TandemVmTestArmsReset.V(), equipment.vmData);
+    TandemBladeTest.ArmsBack(TandemVmTestArmsReset.V(), equipment, equipment.vmData);
+    TandemVmEqualStr(equipment.vmAsked, "put away; put away; take off ArmsCW slot 0; ", "the tests' arms off");
+    equipment.vmAsked = "";
+    TandemBladeTest.ArmsBack(TandemVmTestArmsReset.V(), equipment, equipment.vmData);
+    TandemVmEqualStr(equipment.vmAsked, "", "once");
+  }
+
+  // The save's own come back, whatever the tests put on after the first.
+  public static func TestTheSavesOwn() -> Void {
+    let equipment = TandemVmTestArmsReset.Worn(ItemID.FromTDBID(t"Items.StrongArms"));
+    TandemBladeTest.NoteArms(TandemVmTestArmsReset.V(), equipment.vmData);
+    equipment.vmData.VmWearArms(ItemID.FromTDBID(t"Items.MantisBlades"));
+    TandemBladeTest.NoteArms(TandemVmTestArmsReset.V(), equipment.vmData);
+    equipment.vmData.VmWearArms(ItemID.FromTDBID(t"Items.ProjectileLauncher"));
+    equipment.vmData.VmButton(ItemID.FromTDBID(t"Items.ProjectileLauncher"));
+    TandemBladeTest.ArmsBack(TandemVmTestArmsReset.V(), equipment, equipment.vmData);
+    TandemVmEqualStr(equipment.vmAsked, "put away; put away; equip Items.StrongArms; button Items.GrenadeFragRegular; ", "its own arms back, its grenade on the button");
+  }
+
+  // No test touched them: the reset leaves V's arms alone.
+  public static func TestAnUntouchedV() -> Void {
+    let equipment = TandemVmTestArmsReset.Worn(ItemID.FromTDBID(t"Items.StrongArms"));
+    TandemBladeTest.ArmsBack(TandemVmTestArmsReset.V(), equipment, equipment.vmData);
+    TandemVmEqualStr(equipment.vmAsked, "", "nothing asked");
+  }
+}
+
 // The mirror's system, no look in it (SubmitAppearance is stubbed).
 public class VmCustomization extends gameuiICharacterCustomizationSystem {
   public func GetState() -> ref<gameuiICharacterCustomizationState> {
