@@ -5788,9 +5788,9 @@ int main(int argc, char **argv) {
   // --protocol, --hello-layout: a game of another release.
   const tandem::Identity identity{.name = options.name,
                                   .body = options.body,
+                                  .settlesTrades = options.tradeSilent || options.tradeSettles,
                                   .protocol = options.protocol,
-                                  .oldHelloLayout = options.oldHelloLayout,
-                                  .settlesTrades = options.tradeSilent || options.tradeSettles};
+                                  .oldHelloLayout = options.oldHelloLayout};
   if (options.protocol != tandem::proto::kProtocolVersion || options.oldHelloLayout)
     Log("we speak protocol {}{} (this build: {})", options.protocol,
         options.oldHelloLayout ? ", our Hello laid out as protocol 6's" : "",

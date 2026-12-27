@@ -197,8 +197,8 @@ struct TandemPresence : Red::IScriptable {
   static bool RecordNear(bool was, bool plays, float metres) {
     return presence::RecordNear(was, plays, metres);
   }
-  static std::int32_t RecordStep(std::int32_t was, bool ours, bool near) {
-    const auto now = presence::RecordStep({.theirs = was == 1, .hushed = was == 2}, ours, near);
+  static std::int32_t RecordStep(std::int32_t was, bool ours, bool beside) {
+    const auto now = presence::RecordStep({.theirs = was == 1, .hushed = was == 2}, ours, beside);
     return now.theirs ? 1 : now.hushed ? 2 : 0;
   }
 

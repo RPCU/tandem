@@ -145,7 +145,7 @@ public native class TandemPresence extends IScriptable {
   // partner's music, 2 hushed until none plays, 0 neither.
   public static native func PlaysRecord(fact: Int32, at: Vector4) -> Bool;
   public static native func RecordNear(was: Bool, plays: Bool, metres: Float) -> Bool;
-  public static native func RecordStep(was: Int32, ours: Bool, near: Bool) -> Int32;
+  public static native func RecordStep(was: Int32, ours: Bool, beside: Bool) -> Int32;
   public static native func Health(player: Uint32) -> Float;
   public static native func Flags(player: Uint32) -> Int32;
   public static native func SendCue(kind: Int32, arg: Int32, at: Vector4) -> Void;
