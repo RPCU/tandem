@@ -410,6 +410,9 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // death and a V revived in a session needs (engine/stealth.md §13.527).
     // A pass-through without a session.
     const auto hunterCount = engine::InstallHunterCount(sdk, handle);
+    // Every platform: V's own shots and blows find another V's body while
+    // friendly fire is on (engine/combat.md §13.562). A pass-through without one.
+    const auto partnerHits = engine::InstallPartnerHits(sdk, handle);
     // Every platform: V's vehicle camera placed for a vehicle that is gone
     // (engine/vehicles.md §13.474). Whatever the role: solo too.
     const auto vehicleCamera = engine::InstallVehicleCameraGuard(sdk, handle);
@@ -515,7 +518,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
           "guard {}; kinematic force guard {}; targeting guard {}; crowd spawn {}; node props {}; "
           "partner riders {}; turret aim {}; radio song {}; vehicle camera guard {}; hunter count "
-          "{}; "
+          "{}; partner hits {}; "
           "bike seat {}; own look {}; look variants {}",
           runtime.config.role == Config::Role::Off
               ? std::string("solo, passive")
@@ -523,7 +526,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           hooks,
           runtime.config.recorder ? (runtime.config.recorderFull ? "on (full)" : "on") : "off",
           guard, dismemberment, slide, vehicleTeleport, forceGuard, targeting, crowdSpawn,
-          nodeProps, partnerRiders, turretAim, radioSong, vehicleCamera, hunterCount,
+          nodeProps, partnerRiders, turretAim, radioSong, vehicleCamera, hunterCount, partnerHits,
           bikeSeat ? "on" : "off", ownLook, lookVariants);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).

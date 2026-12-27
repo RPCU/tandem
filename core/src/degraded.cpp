@@ -273,6 +273,10 @@ constexpr Info kCatalogue[] = {
     {"hunter count", Degraded, State,
      "after our V went down, the engine no longer says who hunts it: tandem looks for its hunters "
      "around it instead"},
+    // V's own fire on another V's body (engine/guards.cpp).
+    {"partner hits", Degraded, State,
+     "with friendly fire on, our V's guns and most of its blows pass a partner by, as they do any "
+     "friend: only grenades, explosions, thrown blades and some melee weapons hurt them"},
     // An engine guard (engine/guards.cpp), off when its code is not 2.50's.
     {"targeting guard", Degraded, State,
      "the engine's crash on V taking control before the targeting system is attached to the "

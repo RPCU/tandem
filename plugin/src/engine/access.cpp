@@ -109,6 +109,7 @@ constexpr std::string_view kOrder[] = {
     feature::kKinematicForceGuard,
     feature::kTargetingGuard,
     feature::kHunterCount,
+    feature::kPartnerHits,
     feature::kRainWetness,
     feature::kWeatherChange,
     feature::kVehicleLamps,

@@ -68,6 +68,7 @@ GunnerEvents < VehicleEventsTransition < VehicleTransition < DefaultTransition <
 HUDManager < NativeHudManager < ScriptableSystem < IScriptableSystem < IScriptable
 HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 HitReactionComponent < AIMandatoryComponents < AIRelatedComponents < ScriptableComponent < GameComponent < IComponent < IScriptable
+IgnoreFriendlyTargets < EffectObjectSingleFilter_Scripted < EffectObjectSingleFilter < EffectObjectFilter < EffectNode < IScriptable
 ImmediateExitWithForceEvents < ExitingEventsBase < VehicleEventsTransition < VehicleTransition < DefaultTransition < StateFunctor < IScriptable
 InVehicleCombatDecorator < AIVehicleTaskAbstract < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 IncomingCallGameController < gameuiNewPhoneRelatedHUDGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable

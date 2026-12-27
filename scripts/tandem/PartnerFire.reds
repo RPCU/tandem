@@ -20,6 +20,11 @@ public abstract class TandemPartnerFire {
     return TandemCombat.PuppetPlayer(game, target) != 0u && TandemFight.FriendlyFire();
   }
 
+  // Our V's own attack finds a partner, friend as they are.
+  public static func Finds(by: wref<GameObject>, target: wref<GameObject>) -> Bool {
+    return IsDefined(by) && by.IsPlayer() && TandemPartnerFire.IsTarget(by.GetGame(), target);
+  }
+
   // A V has to aim to hurt a partner (the user, 2026-12-27): a hit the game
   // aimed by itself does not. A quickhack's: none can be cast on a partner,
   // so one there spread to them (its blast's radius is no choice: as any
@@ -128,6 +133,20 @@ private final func UpdateLookAtObject(target: ref<GameObject>) -> Void {
   if this.m_isAimingAtFriendly && TandemPartnerFire.IsTarget(this.GetGame(), target) {
     this.m_isAimingAtFriendly = false;
   }
+}
+
+// What V's own attack struck is sifted before a hit is made of it, and its
+// friends left out: by the engine for its guns and most of its blows (the
+// plugin lets a partner through: engine/guards.cpp, "partner hits"; research
+// engine/combat.md §13.562), by this filter of the game's scripts for the
+// rest (melee.es' swings, the monowire, an explosive round's blast).
+// job thread safe: it only reads
+@wrapMethod(IgnoreFriendlyTargets)
+public final func Process(ctx: EffectScriptContext, filterCtx: EffectSingleFilterScriptContext) -> Bool {
+  if wrappedMethod(ctx, filterCtx) {
+    return true;
+  }
+  return TandemPartnerFire.Finds(EffectScriptContext.GetInstigator(ctx) as GameObject, EffectSingleFilterScriptContext.GetEntity(filterCtx) as GameObject);
 }
 
 // ---- what the game aims by itself: never at a partner, whatever the rule ----

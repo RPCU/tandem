@@ -41,9 +41,12 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "../combat.hpp"
 #include "../log.hpp"
 #include "access.hpp"
 #include "guards.hpp"
+
+#include "tandem/combat.hpp"
 
 #include <windows.h>
 
@@ -697,6 +700,59 @@ void TrackerEndDetour(void *tracker) {
   g_trackerEndOriginal(tracker);
 }
 
+// gameEffectObjectFilter_PlayerIgnoreFriendlyAndAlive (research
+// engine/combat.md §13.562): in the effects of V's guns and most of its
+// blows, it drops from what was struck every living friend of V, before any
+// hit is made: a partner's body among them. What it asks of each target
+// (0x141E4E620 on 2.51, called at its two places alone: 0x1402D4DF4 on 2.50)
+// is `bool (asked, target)`, true to drop: false at once for the one
+// character record the filter names (+0x40: Silverhand), else whether the
+// target is friendly and alive. `asked` holds the filter, V and the stat
+// pools; of the filter it reads +0x40 alone (its whole code compared). So a
+// target it drops is asked about again, naming each record a partner's body
+// has: false then says it is one.
+constexpr std::uint32_t kIgnoreFriend = 2574981144;
+constexpr std::size_t kIgnoreFriendSize = 0x2BC;
+constexpr std::uint64_t kIgnoreFriendDigest = 0x70bcc879391d134full;
+constexpr std::size_t kFilterRecord = 0x40;
+constexpr std::size_t kFilterSize = 0x48;
+struct FriendAsked {
+  const void *filter;
+  void *player, *playerCount;
+  void *pools, *poolsCount;
+};
+using IgnoreFriend = bool (*)(const FriendAsked *, void *);
+IgnoreFriend g_ignoreFriendOriginal = nullptr;
+void *g_ignoreFriendTarget = nullptr;
+std::atomic<std::uint64_t> g_partnersKept{0};
+// The records of a player's body here (tweaks/tandem/puppet.tweak).
+constexpr std::array kPartnerRecords{"Character.TandemPuppetWa", "Character.TandemPuppetMa",
+                                     "Character.TandemPuppetWaPlain",
+                                     "Character.TandemPuppetMaPlain", "Character.TandemJohnny"};
+struct alignas(8) NamedFilter {
+  std::array<std::uint8_t, kFilterSize> bytes{};
+};
+std::array<NamedFilter, kPartnerRecords.size()> g_partnerFilters{};
+
+// On engine job threads, for each living friend V's own attack struck: the
+// engine's own reads again, one count. No lock, no allocation, no log.
+// alone: nothing: only another V's body has these records.
+bool IgnoreFriendDetour(const FriendAsked *asked, void *target) {
+  if (!g_ignoreFriendOriginal(asked, target))
+    return false;
+  if (!combat::FriendlyFire(Combat::Get().Rules()))
+    return true;
+  auto named = *asked;
+  for (const auto &filter : g_partnerFilters) {
+    named.filter = filter.bytes.data();
+    if (!g_ignoreFriendOriginal(&named, target)) {
+      g_partnersKept.fetch_add(1, std::memory_order_relaxed);
+      return false;
+    }
+  }
+  return true;
+}
+
 template <std::size_t N>
 bool Matches(const char *guard, const char *what, std::uintptr_t at,
              const std::array<std::uint8_t, N> &expected) {
@@ -1025,6 +1081,32 @@ std::string InstallHunterCount(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginH
   return "on (a pass-through without a session)";
 }
 
+std::string InstallPartnerHits(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  const auto f = feature::kPartnerHits;
+  const auto ask = Follow(FindAddress(f, "what leaves a friend out of V's hits", kIgnoreFriend));
+  if (!ask)
+    return "off (not found)";
+  if (!DigestIs("partner hits", "what leaves a friend out of V's hits", ask, kIgnoreFriendSize,
+                kIgnoreFriendDigest)) {
+    FeatureOff(f, "what leaves a friend out of V's hits differs from 2.51");
+    return "off (code differs from 2.51)";
+  }
+  for (std::size_t i = 0; i < kPartnerRecords.size(); ++i) {
+    const std::uint64_t record = RED4ext::TweakDBID(kPartnerRecords[i]).value;
+    std::memcpy(g_partnerFilters[i].bytes.data() + kFilterRecord, &record, sizeof record);
+  }
+  g_ignoreFriendTarget = reinterpret_cast<void *>(ask);
+  if (!sdk->hooking->Attach(handle, g_ignoreFriendTarget,
+                            reinterpret_cast<void *>(&IgnoreFriendDetour),
+                            reinterpret_cast<void **>(&g_ignoreFriendOriginal))) {
+    FeatureOff(f, "could not hook what leaves a friend out of V's hits");
+    g_ignoreFriendTarget = nullptr;
+    return "off (hook refused)";
+  }
+  FeatureOn(f);
+  return "on (a pass-through without a partner's body)";
+}
+
 bool KeepHunterCount(std::uint64_t entity) {
   if (!FeatureIsOn(feature::kHunterCount))
     return false;
@@ -1217,6 +1299,14 @@ void ReportCrashGuards() {
     s_countSaid = counts;
     log::Info("hunter count: our V went down and still counts who hunts it, {} so far", counts);
   }
+  // (Said at the first, then as the count doubles: an automatic gun's every
+  // round is one.)
+  static std::uint64_t s_keptSaid = 0;
+  if (const auto found = g_partnersKept.load(std::memory_order_relaxed);
+      found && found >= s_keptSaid * 2) {
+    s_keptSaid = found;
+    log::Info("partner hits: our V's own fire or blow found a partner's body, {} so far", found);
+  }
   static std::uint64_t s_teleportSaid = 0;
   const auto n = g_notifySkipped.load(std::memory_order_relaxed);
   const auto slides = g_slideSkipped.load(std::memory_order_relaxed);
@@ -1248,6 +1338,10 @@ void RemoveCrashGuards(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle ha
     g_countedV.store(0, std::memory_order_relaxed);
     sdk->hooking->Detach(handle, g_trackerEndTarget);
     g_trackerEndTarget = nullptr;
+  }
+  if (g_ignoreFriendTarget) {
+    sdk->hooking->Detach(handle, g_ignoreFriendTarget);
+    g_ignoreFriendTarget = nullptr;
   }
   if (g_cameraTarget) {
     sdk->hooking->Detach(handle, g_cameraTarget);
