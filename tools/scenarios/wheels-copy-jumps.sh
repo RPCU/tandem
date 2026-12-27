@@ -1,0 +1,29 @@
+# As host, at the wheel of our standing car: a partner's bike rides through it and its owner's word jumps each time it turns; our car is pushed by its speed at most, never thrown or wrecked
+# shellcheck shell=bash disable=SC2317,SC2154
+# vehicles.md, "A copy beside us". The mock player's bike goes back and forth
+# through our V at 12 m/s (--drive-through) and stops for nothing; each time it
+# turns it aims at where our V is by then, so its place jumps by as far as our
+# car was pushed (17 to 24 m). The copy, touching our car, hit it with that
+# way as its speed: 433 m/s (wheels-shove-bike 2026-12-27). With the ramming on or off.
+# To look at: wheels-copy-jumps: our car whole, on the road.
+ensure host
+cmd god on
+cmd police off
+at jumps-street
+take_car
+mark
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --vehicle Vehicle.v_sportbike2_arch_player --drive-seconds 60 --body female
+expect 'joined \(player [0-9]+' 20
+expect 'seated in seat_front_left' 40
+expect "wheels: our car pushed player [0-9]+'s car at [0-9.]+ m/s" 40
+pause 20 # measure: time-based: some five turns of 4 s, a jump at each
+shot wheels-copy-jumps
+note "jumps: $(since | grep -oE '[0-9.]+ m from its place: teleported' | grep -oE '^[0-9]+' | tr '\n' ' ')m; hits: $(since | grep -oE "our car pushed player [0-9]+'s car at [0-9.]+" | grep -oE '[0-9.]+$' | tr '\n' ' ')m/s"
+happened "$(since | grep -c 'm from its place: teleported' || true)" "jumps of the bike's copy"
+reject "our car pushed player [0-9]+'s car at ([3-9][0-9]|[0-9]{3,})\."
+reject 'wheels: our car is a wreck'
+reject 'vehicle [0-9]+ blows up'
+query seated mounted
+expect_value "$seated" '~' ' seat_front_left '
+cmd god off
+reject 'watchdog: game thread silent'

@@ -371,6 +371,19 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
     against that move's target). Scenarios
     `ride-traffic`, `ride-kinematic`.
 
+- **A copy beside us** (`tandem::beside`, `TandemVehicleMoves.Beside`): the
+  engine pushes what a kinematic body touches by the way it is moved over the
+  step. A bike's copy put 23.77 m on from our standing car's bonnet hit it at
+  433 m/s (`wheels-shove-bike` with the ramming off, 2026-12-27; the cause is
+  inferred: that way over the 55 ms frame is that speed). So a copy that
+  jumps (over the 8 m snap) has its hold let go for that tick (not a crowd car
+  of our own: its lane would take it back); one put down (a first placement, a
+  jump) lands `beside::kClear` beside our V's vehicle or our V on foot, never
+  inside, and stays out of our V until its place is clear; and within
+  `beside::kNear` of our V's vehicle it goes at its owner's speed and
+  `beside::kOver` at most, pressed in no deeper than `beside::kPress`. A jump of
+  the word is no speed (`beside::Told`). Our V on foot is run over as before.
+  Scenario `wheels-copy-jumps`.
 - **A puppet in its seat** (`TandemSeats.CheckSeat`, `Remount`). Measured on two games (`vehicle ride watch`,
   `scripts/tandem/RideWatch.reds`: a seated puppet's origin and hips in its
   car's frame): on the driver's game the rider's puppet, in the real car,

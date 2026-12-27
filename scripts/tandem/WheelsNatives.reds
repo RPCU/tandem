@@ -259,6 +259,15 @@ public native class TandemMoveRules extends IScriptable {
   public static native func RideTeleports(holdOff: Bool, waiting: Int32, frames: Int32) -> Bool
 }
 
+// Where a copy may be put beside our V's vehicle or our V (tandem/beside.hpp,
+// its doctests in tests/beside_test.cpp; plugin/src/wheels_natives.cpp).
+// Kinds: 0 a car, 1 a bike, 2 our V on foot. Pure: any thread.
+public native class TandemBesideRules extends IScriptable {
+  public static native func Landing(ourKind: Int32, ours: Vector4, ourYaw: Float, kind: Int32, it: Vector4, yaw: Float) -> Vector4
+  public static native func Step(ourKind: Int32, ours: Vector4, ourYaw: Float, is: Vector4, kind: Int32, it: Vector4, yaw: Float, told: Float, seconds: Float) -> Vector4
+  public static native func Told(before: Float, known: Bool, went: Float, seconds: Float) -> Float
+}
+
 // A partner's car our car runs into (tandem/ramming.hpp, its doctests in
 // tests/ramming_test.cpp; plugin/src/wheels_natives.cpp). Pure: any thread.
 public native class TandemRamRules extends IScriptable {
