@@ -379,15 +379,25 @@ sleeve and a launcher under one are the game's own look, as in photo mode:
 nothing read in it changes a coat for a drawn arm (research §13.521; our V
 in photo mode, in a coat, not looked at yet).
 A style's
-two colours are one pair a scene, the renderer's, read by a style's plates
-alone: `Appearance.armColours` says its player's, and while our own V has no
-style the first partner there with one has theirs on (`TandemArmColours`, core
-`puppets::SceneArmColours`), ours back as they leave, as we choose a style, as
-the session or the world ends, and looked at again when the game hands ours
-over (`tandemSetOurs`); nothing of it is saved, and nothing is asked of the
-engine without such a partner. With a style on both, each game shows its own
-V's colours on both. Lines: `arm colours: player N's, our V has no style`,
-`arm colours: our own V's again` (`arms-colours`, not run yet). Scenario `pair-arms`: a
+two colours are one pair a scene, the renderer's, our own V's, read by a style's
+plates alone; `Appearance.armColours` says each player's. **A partner's plates
+have a picture of their own**: made on the file thread from the arm's own two
+pictures (light grey where a colour goes, a mask of which; `armpaint::Paint`,
+some 30 ms and 1 MB of video memory a picture of 512 a side), given to the
+engine as an image (`engine/armpicture.*`) and put on a copy of the plates'
+material, in an appearance added to the loaded mesh for that pair
+(`engine/armtint.*`; research appearance.md §13.532). Looked at once a second
+and each tick while an arm is drawn: the drawn arm's parts are off, its own arms
+on, until theirs is there, 1.5 s at most (`TandemArms.Painted`). A pair nobody
+here wears is let go after 10 s, all at once with the last. A picture that cannot
+be made: `arm tint` is degraded, and the scene's pair is the first styled
+partner's while our own V has no style (`TandemArmColours`, core
+`puppets::SceneArmColours`), looked at again when the game hands ours over
+(`tandemSetOurs`), ours for all otherwise (`arm colours: player N's, our V has no
+style`, `arm colours: our own V's again`). Lines: `arm tint: a picture
+of …`, `arm tint: PART of LOOK in A and B: …`, `arm tint: N look(s) nobody wears
+let go`. Scenarios `arms-colours`, `pair-arms-colours`; tests: `test style KIND N
+A B`, `test scene A B` (`StyleTest.reds`). Scenario `pair-arms`: a
 close-up of each arm, drawn and put away, before any fight; a line missing
 is judged once every arm has its pictures. The launcher is drawn only while
 its button is held (`launcher.pilot`). Its clips move V's left arm alone and

@@ -1,45 +1,60 @@
-# A partner with a glamdoc's arms in colours of their own, green and magenta, on our game whose V has no style: the plates in their colours while they are here, ours handed back as they leave, nothing asked for a partner without a style
-# shellcheck shell=bash disable=SC2034
-# The renderer has one pair of colours for the scene (research appearance.md
-# §13.462): core's puppets::SceneArmColours says whose. Our V must have no
-# glamdoc style on.
-# To look at (arms-colours-*): `with`, green and magenta on the Mox's fists;
-# `again`, blue and yellow; `plain`, neither; our own hands and the world the
-# same in all, `after` as `before`.
+# A partner with a glamdoc's arms in colours of its own, green and magenta, while the scene's pair says blue and yellow: the plates in the partner's colours, no blue nor yellow on them; another pair on the next partner; nothing done for a partner without a style; all let go once they left
+# shellcheck shell=bash disable=SC2154
+# (players.md "Arm cyberware"; research appearance.md §13.532.) The scene's
+# pair stands for our own V's style (`test scene`). To look at
+# (arms-colours-*), the Mox's fists 2 m away: `own` green and magenta where
+# the game puts them, `other` red and white, `plain` the usual dark plates;
+# never blue or yellow, bare metal and skin as ever. The colours are judged
+# by the pixels too.
+# share NAME CONDITION: that picture's middle, pixels in 10,000 that meet it.
+share() {
+  magick "$out/arms-colours-$1.png" -gravity center -crop 40%x80%+0+0 +repage -alpha off -channel RGB \
+    -fx "$2 ? 1 : 0" -colorspace gray -format '%[fx:round(10000*mean)]' info:
+}
+magenta='r > 0.45 && b > 0.45 && g < 0.6 * r && g < 0.6 * b'
+blue='b > 0.45 && r < 0.5 * b && g < 0.5 * b'
 ensure host
 address="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450
 cmd weather mod 24h_weather_sunny
 cmd test arms holster
-pause 6 # settle: the sun out, our hands empty
-shot arms-colours-before
-joins() { # NAME ARGS...
-  local name=$1
-  shift
-  peer join "$address" --mode front --body male --look random --seed 7 --arms gorilla "$@" --ahead 3
+cmd test scene 255 16776960
+expect "test style: the scene's pair is 255 and 16776960" 5
+joins() { # ARGS...
+  mark
+  peer join "$address" --mode front --body male --look random --seed 7 --arms gorilla --ahead 2 "$@"
   expect "arms: player [0-9]+'s Items.StrongArms on its body: [1-9][0-9]* keys" 40
-  pause 3 # settle: the arms out, a look at the colours each second
+}
+shown() {
+  pause 2 # settle: the arms out
   aim_at_partner ours tandem-peer
-  shot "arms-colours-$name"
+  shot "arms-colours-$1"
 }
 leaves() {
   pkill -x tandem-peer || true
   expect 'marker: player [0-9]+ removed' 45
 }
-# No style: nothing is handed to the game.
-mark
-joins plain --arms-style plain
-reject 'arm colours:'
+joins --arms-style brand
+expect 'arm tint: a picture of 512x512 in 00ff00 and ff00ff' 15
+expect 'arm tint: a0_005_ma__strongarms_l of default in 00ff00 and ff00ff: 4 of 18 materials' 5
+shown own
+seen=$(share own "$magenta") scene=$(share own "$blue")
+note "the partner's own: $seen magenta, $scene of the scene's blue"
+[ "$seen" -ge 3 ] || fail "the partner's magenta is not on its plates ($seen)"
+[ "$scene" -le 1 ] || fail "the scene's blue is on the partner's plates ($scene)"
 leaves
-mark
-joins with --arms-style brand
-expect "arm colours: player [0-9]+'s, our V has no style" 5
+expect 'arm tint: [1-9][0-9]* look.s. nobody wears let go, 0 kept, 0 picture' 15
+joins --arms-style brand --arms-colours FF0000,FFFFFF
+expect 'arm tint: a0_005_ma__strongarms_l of default in ff0000 and ffffff: 4 of 18 materials' 15
+shown other
+[ "$(share other "$magenta")" -le 1 ] || fail "the last partner's magenta is on this one's plates"
+[ "$(share other "$blue")" -le 1 ] || fail "the scene's blue is on this partner's plates"
 leaves
-expect "arm colours: our own V's again" 10
-mark
-joins again --arms-style brand --arms-colours 0000FF,FFFF00
-expect "arm colours: player [0-9]+'s, our V has no style" 5
+expect 'arm tint: [1-9][0-9]* look.s. nobody wears let go, 0 kept, 0 picture' 15
+# No style: nothing is made.
+joins --arms-style plain
+shown plain
+reject 'arm tint:'
 leaves
-expect "arm colours: our own V's again" 10
-shot arms-colours-after
+cmd test style off
 happened 2 "partners' styled arms in their own colours"
 reject 'watchdog: game thread silent'

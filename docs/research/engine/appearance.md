@@ -680,3 +680,28 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   0.446 and from 0.451. `Coat_04_rich_02` ends at the elbow with a wide cuff
   (0.458, 0.416) and is tagged `LongSleeve`. A shirt under a coat may have its
   sleeves not drawn, its measure the same. [2.51-offline]
+
+### 13.532 A styled arm's plates: their picture is light grey where a colour goes, and the engine takes one made at run time (2026-12-27, the files, 2.50 and 2.51 read; `arm-tint` 13:08 and 13:47)
+
+- **The material's own pair is read by nothing**: `CWCustomizationDebug` 1 with
+  a `…Primary` and a `…Secondary` on a copy of the material leaves the plates in
+  the scene's pair, while the same copy with `CWCustomizationMask` black and a
+  `BaseColorScale` shows it. So a material added to a loaded mesh, under a name
+  an added `meshMeshAppearance` has for its chunks, is drawn. [2.51-tested]
+- A mesh finds a material by name in `materialEntries` (its lock +0x218), first
+  the entry's weak handle (`0x140DA4960`); an appearance has its mesh at +0x50.
+  The mesh's own materials are let go when nobody shows their look. [2.51-offline]
+- **The plates** (42 pairs of picture and mask, every brand): `BaseColor` is grey
+  (140 to 254) wherever a colour goes, to be multiplied by it; the mask is red
+  for the first, green for the second, black on bare metal, skin and print, both
+  sRGB. One piece mostly has both. [2.51-offline]
+- **A texture from an image in memory**: `DynamicTexture` (width +0x40, height
+  +0x44, `dataFormat` +0x58, 6 is sRGB RGBA) with an `ImageTextureGenerator`
+  (+0x88). Its PostLoad makes the texture and starts the generator (vtable
+  +0xF8: the texture to +0x38, the size to +0x58 and +0x5C); +0x110 (2.51
+  `0x1434613D0`, 3750239561) takes a PNG in an array of bytes, refuses another
+  size or depth, and the next frame uploads it (+0x108). One size, no smaller
+  ones. [2.51-offline] In game: not seen. [unverified]
+- A `CBitmapTexture`'s data can be asked for again once it is on the video card:
+  its blob (+0x88) has a deferred buffer (+0x78), `LoadRefAsync` (3857663888)
+  gives a copy, whose +0x18 is set when it is there. [2.51-offline]
