@@ -56,6 +56,8 @@ public class TandemAbsentBody {
   // Shown again: those, looked at a second later, and tried once more.
   public let wasOn: array<wref<IComponent>>;
   public let again: Bool;
+  // The game keeps its targeting parts off in its seat (CheckBack).
+  public let seatKeeps: Bool;
   // Out of the way still (NoteAbsent), and its turns among those just hidden.
   public let away: Bool;
   public let turns: Int32;
@@ -509,7 +511,12 @@ public class TandemVisibility {
 
   // One shown again a second ago: what of it is still switched off, once more;
   // still off a second later, it would stand there untouchable: reported.
-  // (Its hit shapes' size cannot be read back.)
+  // (Its hit shapes' size cannot be read back.) What the game keeps off is not
+  // what we left off: it switches the targeting parts of a player's passenger
+  // off again within a second of our Toggle (the host's Johnny in the seat
+  // beside them, twice on 2026-12-27: a false notice each). In a vehicle they
+  // are the game's, not asked for again, so that our V's aim help finds no
+  // friend there; looked at once it is out.
   // script logic: reads each part of one body back from the engine.
   private func CheckBack(now: Float) -> Void {
     if ArraySize(this.m_back) == 0 || now < this.m_backAt[0] {
@@ -523,10 +530,16 @@ public class TandemVisibility {
       return;
     }
     let off = "";
+    let kept = false;
+    let seated = TandemVisibility.Sits(npc);
     for part in back.wasOn {
-      if IsDefined(part) && !part.IsEnabled() {
-        off += " " + NameToString(part.GetName());
-        part.Toggle(true);
+      if IsDefined(part) && !TandemVisibility.PartIsOn(part) {
+        if seated && IsDefined(part as TargetingComponent) {
+          kept = true;
+        } else {
+          off += " " + NameToString(part.GetName());
+          TandemVisibility.PartOn(part);
+        }
       }
     }
     if TandemVisibility.IsFrozen(npc) {
@@ -542,6 +555,7 @@ public class TandemVisibility {
       off += " its hits, talk or sight";
     }
     if Equals(off, "") {
+      this.AfterItsSeat(back, npc, kept, now);
       return;
     }
     if !back.again {
@@ -553,6 +567,29 @@ public class TandemVisibility {
       return;
     }
     TandemDegraded.Fallback("held back stays away", s"npc \(EntityID.ToDebugString(back.id)) \(TandemNames.Of(npc.GetRecordID()))\(VehicleComponent.IsMountedToVehicle(this.m_game, npc) ? " in a vehicle" : "") shown again stays switched off:\(off)");
+    this.AfterItsSeat(back, npc, kept, now);
+  }
+
+  // Its targeting parts the game keeps off in its seat (`kept`): asked about
+  // again each second, until it is out of the vehicle or gone.
+  private func AfterItsSeat(back: ref<TandemAbsentBody>, npc: ref<NPCPuppet>, kept: Bool, now: Float) -> Void {
+    if NotEquals(kept, back.seatKeeps) {
+      back.seatKeeps = kept;
+      TandemNative.LogDebug(s"visibility: npc \(EntityID.ToDebugString(back.id)) \(TandemNames.Of(npc.GetRecordID())): its targeting parts are \(kept ? "off in its seat: the game's, looked at again once it is out" : "on again")");
+    }
+    if kept {
+      back.again = false;
+      ArrayPush(this.m_back, back);
+      ArrayPush(this.m_backAt, now + 1.0);
+    }
+  }
+
+  private static func Sits(npc: ref<NPCPuppet>) -> Bool {
+    return VehicleComponent.IsMountedToVehicle(npc.GetGame(), npc);
+  }
+
+  private static func PartIsOn(part: ref<IComponent>) -> Bool {
+    return part.IsEnabled();
   }
 
   // Its hit shapes as large as a point, or their own size again: the component
