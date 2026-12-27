@@ -16,6 +16,9 @@
 //                         (EquipRequest), then drawn
 //   test gadget RECORD    three of a grenade, on the gadget button (thrown by
 //                         a hold and a release of it: throw-gadget.pilot)
+//   test gadget ready RECORD  what the game made of them on the button, a
+//                         moment later: the grenade in the bag of the same
+//                         attack
 //   test stat TYPE        gamedataStatType TYPE of our V one more, until the
 //                         test reset (a perk's switch: CanMeleeLeap)
 //   test effector RECORD  an effector on our V, as a perk's package puts it,
@@ -70,6 +73,10 @@ public abstract class TandemBladeTest {
     }
     if Equals(command, "test blade report") {
       TandemNative.Log(s"test blade: \(TandemBladeTest.Report(game, player))");
+      return true;
+    }
+    if StrBeginsWith(command, "test gadget ready ") {
+      TandemBladeTest.GadgetReady(game, player, StrAfterFirst(command, "ready "));
       return true;
     }
     if StrBeginsWith(command, "test gadget ") {
@@ -291,6 +298,43 @@ public abstract class TandemBladeTest {
     equipment.QueueRequest(wear);
     equipment.QueueRequest(HotkeyAssignmentRequest.Construct(own, EHotkey.RB, player, EHotkeyRequestType.Assign));
     TandemNative.Log(s"test gadget: \(name) on the gadget button, in the bag \(ItemID.IsValid(own)), the button restricted \(PlayerGameplayRestrictions.IsHotkeyRestricted(game, EHotkey.RB))");
+  }
+
+  // The game upgrades a grenade it is given ("Grenade upgraded"): the one asked
+  // for is gone the next moment, and its button took the next grenade in the
+  // bag (a smoke grenade, thrown for a frag's all along: pair-friendly-fire-rest
+  // 2026-12-27). So the one there now whose attack is of the same kind.
+  private static func GadgetReady(game: GameInstance, player: ref<PlayerPuppet>, name: String) -> Void {
+    let data = IsDefined(player) ? EquipmentSystem.GetData(player) : null;
+    let wanted = TandemBladeTest.BlastOf(TDBID.Create(name));
+    let found = ItemID.None();
+    let items: array<wref<gameItemData>>;
+    if IsDefined(data) {
+      GameInstance.GetTransactionSystem(game).GetItemList(player, items);
+    }
+    for item in items {
+      if IsNameValid(wanted) && Equals(TandemBladeTest.BlastOf(ItemID.GetTDBID(item.GetID())), wanted) {
+        found = item.GetID();
+      }
+    }
+    if !ItemID.IsValid(found) {
+      TandemNative.Log(s"test gadget: no grenade of \(NameToString(wanted)) in the bag");
+      return;
+    }
+    data.AssignItemToHotkey(found, EHotkey.RB);
+    let button = data.GetItemIDFromHotkey(EHotkey.RB);
+    TandemNative.Log(s"test gadget: ready: \(TandemNames.Of(ItemID.GetTDBID(button))) on the button, its attack \(NameToString(TandemBladeTest.BlastOf(ItemID.GetTDBID(button)))), \(GameInstance.GetTransactionSystem(game).GetItemQuantity(player, button)) in the bag");
+  }
+
+  // What a grenade's attack is (its effect's tag: frag_explosion), None for
+  // another item.
+  public static func BlastOf(record: TweakDBID) -> CName {
+    let grenade = TweakDBInterface.GetGrenadeRecord(record);
+    let attack: wref<Attack_GameEffect_Record> = null;
+    if IsDefined(grenade) {
+      attack = grenade.Attack() as Attack_GameEffect_Record;
+    }
+    return IsDefined(attack) ? attack.EffectTag() : n"None";
   }
 
   private static func Stat(game: GameInstance, player: ref<PlayerPuppet>, name: String) -> Void {

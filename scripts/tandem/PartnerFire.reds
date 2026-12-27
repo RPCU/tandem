@@ -297,3 +297,19 @@ public final func ApplyRelicMeleewareDamageToTarget(scriptInterface: ref<StateGa
     wrappedMethod(scriptInterface, playerPuppet, takes);
   }
 }
+
+// (debug, pair-friendly-fire-rest) Why a charged blow of our V's leapt at
+// nobody: whom the game found, and what of it a leap asks.
+// job thread safe: our V's melee state; it only reads and logs
+@wrapMethod(MeleeLeapDecisions)
+protected final const func EnterCondition(stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  let leaps = wrappedMethod(stateContext, scriptInterface);
+  if this.IsInMeleeState(stateContext, n"meleeChargedHold") && MeleeTransition.MeleeAttackReleased(scriptInterface) {
+    let owner = scriptInterface.executionOwner;
+    let weapon = MeleeTransition.GetWeaponObject(scriptInterface);
+    let angle: EulerAngles; // assigned on every path: the search fills it
+    let near = GameInstance.GetTargetingSystem(owner.GetGame()).GetObjectClosestToCrosshair(owner, angle, TSQ_NPC()) as ScriptedPuppet;
+    TandemNative.LogDebug(s"partner fire: our V's charged blow \(leaps ? "leaps" : "does not leap"): the nearest the crosshair \(IsDefined(near) ? s"\(TandemNames.Of(near.GetRecordID())) \(FloatToStringPrec(Vector4.Distance(near.GetWorldPosition(), owner.GetWorldPosition()), 1)) m off, player \(TandemCombat.PuppetPlayer(owner.GetGame(), near)), civilian \(near.IsCivilian()), attitude \(EnumInt(GameObject.GetAttitudeTowards(near, owner)))" : "nobody"); on the ground \(scriptInterface.IsOnGround()), may leap \(scriptInterface.HasStatFlag(gamedataStatType.CanMeleeLeap)), a blade \(IsDefined(weapon) && WeaponObject.IsBlade(weapon.GetItemID())), charged \(IsDefined(weapon) && weapon.IsCharged()) of \(IsDefined(weapon) ? GameInstance.GetStatsSystem(owner.GetGame()).GetStatValue(Cast<StatsObjectID>(weapon.GetEntityID()), gamedataStatType.ChargeTime) : 0.0) s");
+  }
+  return leaps;
+}
