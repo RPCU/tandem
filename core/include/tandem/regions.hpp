@@ -202,6 +202,9 @@ using Views = std::map<proto::PlayerId, proto::Vec3>;
 // A view farther than this from its V counts for nothing: no remote view
 // reaches that far (a car's remote range, a building's chain of cameras).
 inline constexpr float kViewReach = 200.f;
+// How far from its V a game's own people see another: past the reach the game
+// streams them in, and more (police.md, "Crimes").
+inline constexpr float kWitnessReach = 400.f;
 // How far apart two players are: the nearest of their V's and their view's
 // places (`views` may name neither).
 float Apart(proto::PlayerId a, const Place &atA, proto::PlayerId b, const Place &atB,
