@@ -316,6 +316,10 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::WantsRiders(true, traffic::kRiderReach + 0.1f));
   CHECK_FALSE(traffic::WantsRiders(false, 5.f));
   CHECK(traffic::kRiderReach < traffic::kRiderKeep);
+  // A car the crowd puts 81 m away (a quarter come nearer) has its riders at once,
+  // and at 14 m/s they are seen on the partner's game (2.9 s on) before it is within 30 m.
+  CHECK(traffic::WantsRiders(true, 81.f));
+  CHECK(traffic::kRiderReach - 2.9f * 14.f > 30.f);
   // A rider the population system holds: within a place's radius, an
   // attached one kRiderHoldMargin farther; the driver at 85.2 m of a sphere
   // of 85 m (pair-glass, 2026-12-07) stays once attached, and is not

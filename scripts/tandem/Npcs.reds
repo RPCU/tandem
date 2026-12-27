@@ -3490,6 +3490,13 @@ public class TandemNpcs {
       TandemRiderProbe.Command(this.m_game, this, StrAfterFirst(command, "npc rider "));
       return;
     }
+    if Equals(command, "npc riders near") {
+      let street = TandemTraffic.Of(this.m_game);
+      if IsDefined(street) {
+        street.RidersNear(this);
+      }
+      return;
+    }
     if Equals(command, "npc riders") {
       this.RidersReport();
       return;
@@ -3582,6 +3589,26 @@ public class TandemNpcs {
       }
     }
     TandemNative.Log(s"npc riders: \(said) said to sit: \(sits) seen seated, \(away) out of sight (\(kept) upright in their seat), \(fights) fighting unseated, \(count) seen standing\(standing)");
+  }
+
+  // (test: `npc riders near`) Who its owner says sits in this street car, as our
+  // V sees it: 2 somebody is there, 1 told and nobody is seen (`why`), 0 nobody told.
+  // script logic: a test's reading of one rider's state, in words
+  public func SeenIn(car: Uint32, body: ref<GameObject>, out why: String) -> Int32 {
+    let best = 0;
+    for proxy in this.m_proxies {
+      if proxy.seatOwner == TandemStreet.SeatOwner(car) && !proxy.dead {
+        let rider = this.ProxyBody(proxy.id) as GameObject;
+        let off = IsDefined(rider) ? Vector4.Distance(rider.GetWorldPosition(), body.GetWorldPosition()) : -1.0;
+        let state = !IsDefined(rider) ? "no body" : proxy.seatChanged || !EntityID.IsDefined(proxy.seatedIn) ? "no seat yet" : proxy.seatWaits ? "waits for its pose" : rider.tandemMeshesHidden ? "hidden" : off > 4.0 ? s"\(off) m from its car" : "";
+        if Equals(state, "") {
+          return 2;
+        }
+        best = 1;
+        why += s" \(proxy.npc) \(state)";
+      }
+    }
+    return best;
   }
 
   // (test: `npc list`, tools/npc-compare.py) every NPC our game has within

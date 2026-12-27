@@ -147,8 +147,12 @@ bool Afoot(bool mounted, bool hidden);
 // round it comes, not up to kRiderInterval later (a car the crowd spawned
 // 29 m from the partner had its riders asked 0.54 s after its copy came
 // there: pair-partner-riders, 2026-12-06).
-inline constexpr float kRiderReach = 45.f;
-inline constexpr float kRiderKeep = 50.f;
+// 85 m: the crowd puts a street's cars some 80 m from us, and their riders are
+// seen on the partner's game 2.9 s after they exist here. Asked for at 45 m, 4 s
+// after their car was told, they came as it drove past (pair-near-cars, 2026-12-27:
+// 6.9 s in the median of 100, 3 of 12 cars gone by with nobody at the wheel).
+inline constexpr float kRiderReach = 85.f;
+inline constexpr float kRiderKeep = 90.f;
 inline constexpr float kRiderInterval = 0.5f;
 // While we keep a place, a rider already attached is held kRiderHoldMargin
 // past each place's radius and past its own range (its kind's sphere, about
