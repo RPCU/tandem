@@ -453,6 +453,8 @@ public class TandemVmTestPuppets {
     TandemVmEqualInt(TandemVmGetInt("ragdoll"), 2, "in one: let end");
     body.m_isRagdolling = false;
     TandemVmSetInt("ragdoll", 0);
+  }
+
   // The idle one back on it at once after that: handed over no second time, a new
   // body, said.
   public static func TestTheIdleOneBackAgain() -> Void {
