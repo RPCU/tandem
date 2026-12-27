@@ -399,6 +399,36 @@ public class TandemVmTestPuppets {
     TandemVmAssert(FromVariant<Int32>(TandemVmNative(body, "teleports")) == 2, "once");
   }
 
+  // The reaction over just as a new body is asked for, the idle controller on it
+  // (traffic-hack, 2026-12-27): ours taken, no new body.
+  public static func TestReactionOverAtTheLast() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmScene.Player(9104ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(5u, body);
+    puppet.controlled = true;
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmSetInt("fallbacks", 0);
+    TandemVmSetInt("idle gives way", 1);
+    TandemVmSetStr("driver", "3");
+    let t = 20.0;
+    while t < 34.0 {
+      if puppet.footAgain > 0.0 && Equals(TandemVmGetStr("driver"), "3") {
+        TandemVmSetStr("driver", "2");
+      }
+      TandemVmSetTime(t);
+      TandemPuppetDriving.WatchLost(system, puppet, entities, false);
+      TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+      t += 0.25;
+    }
+    TandemVmAssert(ArraySize(system.VmTestRebuilds()) == 0, "no new body");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing said");
+    TandemVmAssert(puppet.controlled && puppet.footAt == 0.0, "ours, and no longer watched");
+    TandemVmSetInt("idle gives way", 0);
+    TandemVmSetStr("driver", "");
+  }
+
   // The idle controller on it and ours still not taken: not forgotten.
   public static func TestIdleAndRefusedIsStillWatched() -> Void {
     VmScene.Reset();

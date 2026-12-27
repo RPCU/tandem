@@ -1413,6 +1413,16 @@ public class TandemPresenceSync {
           this.Hurt(this.Known(player), body, 2, this.m_last);
         }
       }
+    } else if Equals(command, "ragdoll") {
+      // (test, puppet-no-ragdoll) What a car's touch does to a body: the engine's
+      // own ragdoll asked for, on each partner's.
+      for player in system.PuppetPlayers() {
+        let body = system.PuppetOf(player);
+        if IsDefined(body) {
+          body.QueueEvent(CreateForceRagdollEvent(n"tandem_test"));
+          TandemNative.Log(s"presence: player \(player)'s puppet asked to ragdoll");
+        }
+      }
     } else if Equals(command, "tracer both") {
       this.m_tracerMode = 0;
       TandemNative.Log("presence: the others' shots: the drawn bullet and the weapon's trail");

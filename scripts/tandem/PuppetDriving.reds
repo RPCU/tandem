@@ -141,6 +141,12 @@ public abstract class TandemPuppetDriving {
     return driver == 1 ? "" : driver == 0 ? ", none on its body" : s", the game's own on its body (type \(driver - 2))";
   }
 
+  // (the log) Whether the engine has it in a ragdoll.
+  private static func Fallen(body: ref<ScriptedPuppet>) -> String {
+    let npc = body as NPCPuppet;
+    return IsDefined(npc) && npc.IsRagdolling() ? ", ragdolling" : "";
+  }
+
   // How long a reaction of the game's may have the body before it is taken for
   // stuck, in seconds: a car's touch had it for under 4.9 (garage-summon,
   // 2026-12-26).
@@ -188,7 +194,7 @@ public abstract class TandemPuppetDriving {
       puppet.footFree = false;
       puppet.footAt = now;
       puppet.footAgain = 0.0;
-      TandemNative.Log(s"player \(puppet.player): our controller gone from its body\(TandemPuppetDriving.DriverText(driver)): watched until it is back");
+      TandemNative.Log(s"player \(puppet.player): our controller gone from its body\(TandemPuppetDriving.DriverText(driver))\(TandemPuppetDriving.Fallen(body)): watched until it is back");
     }
   }
 
@@ -197,6 +203,16 @@ public abstract class TandemPuppetDriving {
   private static func Placed(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<ScriptedPuppet>) -> Bool {
     let game = system.GetGameInstance();
     return TandemSeats.Wants(puppet) != 0 || GameInstance.GetMountingFacility(game).IsMountedToAnything(puppet.id) || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(body) || IsDefined(system.m_activities) && system.m_activities.Busy(puppet.player);
+  }
+
+  // The game's idle controller, of no priority, on a body about to be built again:
+  // the reaction ended since ours was refused (traffic-hack, 2026-12-27). Handed over
+  // once more; true if it took (OnFoot goes on watching it).
+  private static func TakesIdle(puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>, driver: Int32) -> Bool {
+    if driver == 2 {
+      TandemPuppetDriving.Attach(puppet, entities);
+    }
+    return driver == 2 && puppet.controlled;
   }
 
   // Out of its seat and on foot: watched until our controller is seen on its
@@ -241,9 +257,11 @@ public abstract class TandemPuppetDriving {
       TandemNative.Log(s"player \(puppet.player): on foot, not moved by our controller\(TandemPuppetDriving.DriverText(driver)): handed over again");
       puppet.reattachAt = now;
       TandemPuppetDriving.Attach(puppet, entities);
+    } else if act == 2 && TandemPuppetDriving.TakesIdle(puppet, entities, driver) {
+      TandemNative.Log(s"player \(puppet.player): the game's idle controller alone on its body: ours again, no new body");
     } else if act == 2 {
       puppet.footAt = 0.0;
-      TandemDegraded.Fallback("seat stuck", s"player \(puppet.player): on foot, its body frozen\(TandemPuppetDriving.DriverText(driver)): its body built again");
+      TandemDegraded.Fallback("seat stuck", s"player \(puppet.player): on foot, its body frozen\(TandemPuppetDriving.DriverText(driver))\(TandemPuppetDriving.Fallen(body)): its body built again");
       system.AskRebuild(puppet.player);
     } else if act == 3 {
       puppet.footAt = 0.0;
