@@ -455,7 +455,7 @@ again`): out and in. The driver of the car our V rides in too: its empty
   2026-12-26). Looked at twice a second. While the reaction's controller is on
   the body the engine refuses ours: waited for, 8 s at most (a summoned car's
   touch: under 4.9 s, garage-summon 2026-12-26), just out of a seat too, once
-  ours was on (police-host-roadblock 2026-12-26). Then the idle one is left there,
+  the seat's was off (police-host-roadblock, wheels-guest). Then the idle one is left there,
   of no priority: ours is handed over at once, the engine's offer or not. Lost
   for good (3 s with none or the idle one, or those 8), the watch above starts.
   Not yet run in game.

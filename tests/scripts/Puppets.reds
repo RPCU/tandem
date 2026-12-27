@@ -330,10 +330,16 @@ public class TandemVmTestPuppets {
     TandemVmSetStr("driver", "");
   }
 
-  // Out of its seat, ours on its body, then a reaction takes it (its own car's
-  // touch: police-host-roadblock, 2026-12-26, built again after 1.5 s): waited
-  // for, no new body.
+  // Out of its seat, the seat's controller gone from it, then a reaction takes
+  // it (a car's touch) before ours is on (wheels-guest, 2026-12-27) or after
+  // (police-host-roadblock, 2026-12-26): waited for, no new body.
   public static func TestReactionJustOutOfASeat() -> Void {
+    TandemVmTestPuppets.ReactionOutOfASeat("2");
+    TandemVmTestPuppets.ReactionOutOfASeat("");
+  }
+
+  // `first`: whose controller is on it as it stands up.
+  private static func ReactionOutOfASeat(first: String) -> Void {
     VmScene.Reset();
     let system = VmTandemSystem.Register();
     VmScene.Player(9104ul, new Vector4(0.0, 0.0, 0.0, 1.0));
@@ -341,16 +347,14 @@ public class TandemVmTestPuppets {
     let puppet = system.VmTestPuppet(5u, body);
     let entities = GameInstance.GetDynamicEntitySystem();
     TandemVmSetInt("fallbacks", 0);
-    TandemVmSetStr("driver", "");
-    TandemVmSetTime(20.5);
-    puppet.footAt = 20.0;
-    puppet.reattachAt = 20.5;
-    TandemPuppetDriving.Attach(puppet, entities);
-    TandemVmAssert(puppet.controlled, "ours is on it");
     TandemVmSetInt("attached", 0);
     TandemVmSetInt("idle gives way", 1);
+    puppet.footAt = 20.0;
+    TandemVmSetStr("driver", first);
+    TandemVmSetTime(20.05);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
     TandemVmSetStr("driver", "3");
-    let t = 20.75;
+    let t = 20.25;
     while t < 30.0 {
       if t == 25.0 {
         TandemVmSetStr("driver", "2");
