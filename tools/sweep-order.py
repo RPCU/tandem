@@ -97,6 +97,8 @@ def main():
 
     # (Those of one save together: each loaded once, tools/saves.sh.)
     def saves(name):
+        if os.environ.get("TANDEM_USE_SAVES") != "1":
+            return []
         return re.findall(r"^# (?:partner )?save: .*", text_of(name), re.M)
 
     groups = collections.defaultdict(list)

@@ -212,6 +212,9 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   within that window either side cancels it (the copy is drawn a little in
   the past, so our side may come first or second). One push per contact,
   never two; a push older than 1.5 s or above 25 m/s is dropped.
+  So a partner's car stands like a wall for the one who hits it, and moves on
+  both screens once its own game has had the push or felt the contact.
+  Scenario `wheels-pushed` (not run).
 - **A car into an NPC.** On the driver's game the proxy is hit by the
   game's own vehicle hit (the damage goes to the NPC's owner as
   `NpcStrike`, as any hit on a proxy); the physical half goes as `NpcRam`
@@ -360,6 +363,11 @@ copy; `scripts/tandem/SeatHacks.reds`):
   our car, a turn): 1.5 s at most (`kSeatHoldSeconds`), while it stands,
   within 100 m, and another target looked at takes its place at once. The
   view is never turned.
+
+- **It is said**: the game's hint bar tells a passenger only how to get out
+  (seen, 2026-12-24), so ours adds "Scan and quickhack" with the player's
+  binding (`VisionHold`) while our V rides so with a cyberdeck, off while it
+  scans (`TandemSeatHacks.Hint`; not run in game).
 
 A target dead or gone from this game during the upload loses the hack and
 its RAM, as on foot. The tick says which vehicle we ride

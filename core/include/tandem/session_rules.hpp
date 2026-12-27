@@ -20,6 +20,13 @@ inline constexpr std::int32_t kInSession = 3, kRetrying = 4, kFailed = 5;
 // knows no session by that code.
 bool JoinRefused(std::string_view detail);
 
+// How a session we were in ended, by its reason (events::Ended), for what a
+// guest reads once home: its scripts are made anew by the load between.
+// Nothing of it a goodbye says is a lost line ("the host is gone": nothing
+// heard for 5 s; the relay gone under it).
+enum class End : std::int32_t { WeLeft = 0, Lost = 1, HostEnded = 2 };
+End EndOf(std::string_view reason);
+
 // What a join by code given up after its last try says (net_thread.cpp): why
 // that try failed (no answer from the relay, the host silent, too many
 // tries). A code nobody has is a refusal, said at its first answer; told of

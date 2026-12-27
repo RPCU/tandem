@@ -90,7 +90,9 @@
 #   expect_story_lost      the guest's story may not be put back at the
 #                          session's end (leave_checks: any other scenario
 #                          fails on it)
-# The save it starts from ("# save: NAME [fresh]" in its header; the partner's:
+# With TANDEM_USE_SAVES=1 only (off: no such line is read, every scenario
+# starts as it always did):
+# the save it starts from ("# save: NAME [fresh]" in its header; the partner's:
 # "# partner save: NAME [fresh]"; tools/saves.sh, saves-library.md): loaded in
 # the running game unless that game plays it already; fresh: loaded again for
 # this scenario (what a load alone forgets: a network once scanned). The test
@@ -510,6 +512,27 @@ misses_end() {
   [ "$n" -gt 0 ] || return 0
   fail "$n check(s) did not hold, the rest ran: $(paste -sd'|' "$out/misses.txt" | sed 's/|/ | /g')"
 }
+# judge_logs OURS [PARTNER]: what a player saw go wrong in them, whatever the
+# scenario was about (tools/run-judge.py). It says so ("  JUDGE: …", counted
+# in a sweep's summary); the scenario's verdict stays its own.
+judge_logs() {
+  local logs=("$1")
+  [ ! -s "${2:-}" ] || logs+=("$2")
+  timeout 60 python3 tools/run-judge.py --brief "${logs[@]}" 2>/dev/null | sed -n 's/^FAIL /  JUDGE: /p' || true
+}
+# judge_pass: a scenario that held its checks; the logs are kept only when the
+# judge has something to say.
+judge_pass() {
+  local said slices=$cache/judge
+  mkdir -p "$slices" && rm -f "$slices"/*.log
+  since >"$slices/game.log" 2>/dev/null || true
+  [ -z "${partnered:-}" ] || psince >"$slices/partner.log" 2>/dev/null || true
+  said=$(judge_logs "$slices/game.log" "$slices/partner.log")
+  [ -n "$said" ] || return 0
+  mkdir -p "$out" && cp "$slices"/*.log "$out/"
+  echo "$said"
+  echo "  JUDGE: the logs: $out"
+}
 fail() {
   local _staging=''
   ! in_staging || _staging=1
@@ -540,6 +563,7 @@ fail() {
     [ -s "$out/bt.txt" ] || { $game bt >/dev/null 2>&1 && cp "$cache/re/bt.txt" "$out/bt.txt"; } || true
     echo "  the game thread stopped: backtraces in $out/bt.txt"
   fi
+  judge_logs "$out/game.log" "$out/partner.log"
   echo "  evidence: $out"
   # Ends the scenario (it runs in a subshell of its own); 4: before its test.
   [ -z "$_staging" ] || exit 4
@@ -1264,7 +1288,7 @@ new_game() {
     fi
     expect "newv: page $page ready" 120
     case $page in
-    start) arg=${START:-} ;; # (expansion: straight to Phantom Liberty)
+    start) arg=${NEW_GAME_START:-} ;; # (expansion: straight to Phantom Liberty)
     difficulty) arg=${DIFFICULTY:-normal} ;;
     lifepath) arg=${LIFEPATH:-nomad} ;;
     body) arg=${BODY:-male} ;;
@@ -1405,7 +1429,7 @@ break_prop() {
   local file=$cache/spots.txt saved place px py pz line hex start=$SECONDS tries=0
   local budget=${PROPS_SEARCH:-720} radius=${PROPS_RADIUS:-30} unmarked=0
   local -a places=() searched=() breakables=()
-  saved=$(awk '$1 == "breakprop" { print $2, $3, $4 }' "$file" 2>/dev/null | tail -1)
+  saved=$(awk '$1 == "breakprop" { print $2, $3, $4 }' "$file" 2>/dev/null | tail -1 || true)
   [ -z "$saved" ] || places+=("$saved")
   while read -r place; do places+=("$(spot "$place")"); done < <(fixtures)
   mark
@@ -1508,7 +1532,7 @@ find_glass() {
     given=$(spot "$GLASS_AT") || fail "no fixture '$GLASS_AT' in $fixture_file"
     places+=("$given")
   fi
-  saved=$(awk '$1 == "glass" { print $2, $3, $4 }' "$file" 2>/dev/null | tail -1)
+  saved=$(awk '$1 == "glass" { print $2, $3, $4 }' "$file" 2>/dev/null | tail -1 || true)
   [ -z "$saved" ] || places+=("$saved")
   while read -r place; do places+=("$(spot "$place")"); done < <(fixtures)
   mark
@@ -1608,7 +1632,7 @@ find_spot() {
   local kind=$1 min=$2 max=$3 file=$cache/spots.txt saved place status line w px py
   local start=$SECONDS budget=${SPOT_SEARCH:-600} pins="${SPOT_TRIES:-16}"
   local -a places=() searched=()
-  saved=$(awk -v k="$kind" -v lo="$min" -v hi="$max" '$1 == k && $2 == lo && $3 == hi { print $4, $5, $6 }' "$file" 2>/dev/null | tail -1)
+  saved=$(awk -v k="$kind" -v lo="$min" -v hi="$max" '$1 == k && $2 == lo && $3 == hi { print $4, $5, $6 }' "$file" 2>/dev/null | tail -1) || true
   [ -z "$saved" ] || places+=("$saved")
   # The game's own data (placed_file: KIND MIN MAX X Y Z, written from
   # `task re:sectors -- stand`): a stand MIN to MAX m from a device the
@@ -1695,7 +1719,11 @@ at_device() {
     find_spot "$2" "$3" "$4"
   fi
 }
-shot() { mkdir -p "$out" && $game shot "$1" >/dev/null && cp "$cache/shots/$1.png" "$out/"; }
+# (No picture is said, and is no failure: what a scenario proves is in the
+# logs. One whose verdict is the picture asks for the file.)
+shot() {
+  mkdir -p "$out" && $game shot "$1" >/dev/null && cp "$cache/shots/$1.png" "$out/" || echo "  (no picture $1)"
+}
 
 # A vehicle record in a log line whatever it is (the save's own car): its
 # name when our sources name it or CET gives it, else its id
@@ -1997,8 +2025,10 @@ on_game_thread() {
 # game's registry, then what the game told the mock player.
 # Allowed everywhere: the mock player sends no look unless --look, so its
 # puppet wears the stand-in body ("look not received", and "stand-in look"
-# when no V body is at hand).
-degraded_expected=() degraded_allowed=('look not received' 'stand-in look')
+# when no V body is at hand). "rider upright": any scenario with the other
+# game's traffic in sight, until the seat's pose takes for every rider;
+# pair-riders-seated and run-judge.py count them.
+degraded_expected=() degraded_allowed=('look not received' 'stand-in look' 'rider upright')
 expect_degraded() {
   degraded_expected+=("$1")
   echo "  declared: the game runs without '$1'"
@@ -2091,7 +2121,7 @@ psynced() { mirror_sync "$pdir/$pmark_file"; }
 # (Its path as said: the partner's own folder, never ours.)
 pshot() {
   local taken
-  mkdir -p "$out" && taken=$(pgame shot "$1") && cp "$(tail -1 <<<"$taken")" "$out/$1.png"
+  mkdir -p "$out" && taken=$(pgame shot "$1") && cp "$(tail -1 <<<"$taken")" "$out/$1.png" || echo "  (no picture $1)"
 }
 pcmd() {
   local text="$*"
@@ -3482,13 +3512,14 @@ others_now() {
 save_place=''
 save_of() { sed -nE "s/^# ${2:+partner }save: ([a-z][a-z0-9-]*)( fresh)?$/\1\2/p" "$1" | head -1; }
 save_ready() {
+  save_place=''
+  [ "${TANDEM_USE_SAVES:-0}" = 1 ] || return 0
   local file=$1 who=$2 of=$instance folder=$dir play=$game want fresh='' now loaded log role=''
   if [ "$who" = partner ]; then
     of=$partner folder=$pdir play=pgame
     want=$(save_of "$file" partner)
   else
     want=$(save_of "$file")
-    save_place=''
   fi
   [ -n "$of" ] && [ "$of" != main ] || return 0
   if [ "${want#* }" = fresh ]; then fresh=1 want=${want% fresh}; fi
@@ -3525,18 +3556,15 @@ save_ready() {
     $play stop >/dev/null 2>&1 || true
   fi
 }
-# saves_back: both games' own saves in their folders again (what they play
-# stays as it is until their next scenario or start). A sweep does it once, at
-# its end (TANDEM_SAVES_KEEP).
+# saves_back: both games' own saves in their folders again, a game that still
+# plays a library save stopped. A sweep does it once, at its end
+# (TANDEM_SAVES_KEEP).
 saves_back() {
-  [ -z "${TANDEM_SAVES_KEEP:-}" ] || return 0
-  local of folder
-  for of in "$instance" "$partner"; do
-    [ -n "$of" ] && [ "$of" != main ] || continue
-    folder=$dir
-    [ "$of" = "$instance" ] || folder=$pdir
-    remote "[ ! -e '$folder/../run/save-now' ]" || TANDEM_INSTANCE=$of GAME_DIR=$folder tools/saves.sh back
-  done
+  [ "${TANDEM_USE_SAVES:-0}" = 1 ] && [ -z "${TANDEM_SAVES_KEEP:-}" ] || return 0
+  local status=0
+  $game saves-end || status=1
+  [ -z "$partner" ] || pgame saves-end || status=1
+  return "$status"
 }
 alone_checked='' scenario_file=''
 alone() {
@@ -3594,6 +3622,23 @@ spent() {
     "$cache/phases" >>"$HOME/.cache/tandem/run-times.tsv"
 }
 
+# gave_up STATUS COMMAND: a command of a scenario failed that no `if`, `||` or
+# `fail` looked at. One that does not exist, or a judge of its own (python3, a
+# tool), ends the scenario: its status was the check. Any other is said and
+# passed over: a search that finds nothing, a test at the end of a function
+# (set -e would end some hundred scenarios on one of those). Not in a $(...),
+# whose caller judges.
+declare -A gave_up_at=()
+gave_up() {
+  local at="${BASH_SOURCE[1]##*/} line ${BASH_LINENO[0]}" what=${2%%$'\n'*}
+  [ "$BASH_SUBSHELL" = "${run_depth:-1}" ] || return 0
+  case $1:$what in
+  12[67]:* | *:python3\ * | *:tools/*) fail "a command failed ($1) at $at: $what" ;;
+  esac
+  [ -z "${gave_up_at[$at]:-}" ] || return 0
+  gave_up_at[$at]=1
+  echo "  (went on past a status of $1 at $at: ${what:0:120})"
+}
 run() {
   local name=$1 file=${TANDEM_SCENARIO_DIR:-tools/scenarios}/$1.sh
   [ -f "$file" ] || {
@@ -3615,14 +3660,15 @@ run() {
     runs_from=$(remote 'date +%s%3N' 2>/dev/null) || runs_from=''
     [ ! -s "$cache/run-record.log" ] || echo "  (last $(tail -1 "$cache/run-record.log"))"
   fi
-  # The first failed step ends the scenario (fail exits this subshell; set -e
-  # stops it on any other failing command). Not run as an if condition or
-  # on the left of ||: bash ignores set -e there, in the whole subshell.
+  # The first failed step ends the scenario: fail exits this subshell, and
+  # gave_up looks at any other failing command. Not run as an if condition or on
+  # the left of ||: bash runs no ERR trap there, in the whole subshell.
   local status
   rm -f "$cache/phases"
   set +e
   (
-    set -e
+    set -E
+    trap 'gave_up $? "$BASH_COMMAND"' ERR
     trap 'phase_report; early_stop; mirrors_stop; relay_stop' EXIT
     scenario_file=$file phase_ms=() phase_depth=0 phase_test=''
     phase before
@@ -3657,7 +3703,7 @@ run() {
     fi
     referee_from=$(wc -l <"$peer_log" 2>/dev/null || echo 0)
     scenario_file=$file
-    degraded_expected=() degraded_allowed=('look not received' 'stand-in look')
+    degraded_expected=() degraded_allowed=('look not received' 'stand-in look' 'rider upright')
     story_lost=''
     phase test
     # shellcheck source=/dev/null
@@ -3669,6 +3715,8 @@ run() {
     # And the game ran on no lesser path the scenario did not declare.
     no_silent_fallback
     partner_checks
+    # (Before the leave: it moves the partner's mark.)
+    judge_pass
     # The session ends here: the guest's story back as it was.
     leave_checks
     misses_end
@@ -3733,7 +3781,12 @@ list)
   for name in "${names[@]}"; do
     total=$((total + 1))
     status=0
-    run "$name" || status=$?
+    # (On the left of || a misspelt helper or a failed check was passed over
+    # in all of it, set -e or not, until 2026-12-26.)
+    set +e
+    run "$name"
+    status=$?
+    set -e
     if [ "$status" = 0 ]; then passed=$((passed + 1)); else failures+=("$name"); fi
     [ "$status" = 3 ] && break
   done

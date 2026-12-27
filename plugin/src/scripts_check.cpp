@@ -4,6 +4,7 @@
 
 #include "degradations.hpp"
 #include "log.hpp"
+#include "tandem/compat.hpp"
 #include "tandem/natives_contract.hpp"
 
 #include <RedLib.hpp>
@@ -32,7 +33,7 @@ natives::Signature SignatureOf(const Red::CBaseFunction *function) {
 } // namespace
 
 void CheckInstalledNatives(const std::filesystem::path &game) {
-  const auto folder = game / "r6" / "scripts" / "tandem";
+  const auto folder = compat::ScriptsFolder(game);
   natives::Contract scripts;
   std::error_code ec;
   std::size_t files = 0;
@@ -49,7 +50,7 @@ void CheckInstalledNatives(const std::filesystem::path &game) {
   }
   if (files == 0) {
     // No scripts at all is the startup check's (compat: tandem scripts missing).
-    log::Info("scripts natives: no *Natives.reds under r6/scripts/tandem, not compared");
+    log::Info("scripts natives: no *Natives.reds under {}, not compared", log::Shown(folder));
     return;
   }
   // What this DLL registered for the classes and structs the scripts name.
@@ -95,7 +96,7 @@ void CheckInstalledNatives(const std::filesystem::path &game) {
     log::Warn("scripts natives: {}", line);
   Degradations::Get().Start(
       "scripts natives",
-      std::format("{} difference(s) between r6/scripts/tandem and this DLL, first: {}",
+      std::format("{} difference(s) between the installed scripts and this DLL, first: {}",
                   differences.size(), differences.front()));
 }
 } // namespace tandem::plugin

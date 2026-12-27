@@ -18,4 +18,6 @@ keep() {
   done
   [ "$after" != "$before" ] || fail "no new save in the instance's folder"
   saves take "$1" | sed 's/^/  /'
+  # (This V is not the instance's own: tools/game.sh saves-end stops the game.)
+  remote "cd '$dir'; echo '$1' \"\$(ls -t red4ext/logs/tandem-*.log | head -1)\" >../run/save-loaded"
 }

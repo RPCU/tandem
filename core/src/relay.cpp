@@ -4,6 +4,7 @@
 #include "sha256.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstring>
 #include <random>
@@ -53,6 +54,7 @@ enum : std::uint8_t {
   kListed = 30,
   kListSessions = 31,
   kSessionList = 32,
+  kResolveCodeProved = 33,
 };
 // Announce's flags (relay.ListPublic, ListExpansion).
 constexpr std::uint8_t kListPublic = 1;
@@ -84,6 +86,9 @@ constexpr enet_uint32 kCheckEveryMs = 300;
 // An open relay's proof of work: hashes tried per Pump (about a
 // millisecond's), so the net thread's loop is never held up.
 constexpr int kPowSlice = 2048;
+// A code asked for: a relay's challenges answered at most, one after the
+// other (one is enough: the next says our proof came late).
+constexpr int kMaxCodeChallenges = 3;
 
 // Direct paths: punches every 100 ms for 3 s (RelayTimes::punchMs); a path
 // silent for 1.5 s (directSilentMs) while we send on it is dropped (the
@@ -435,6 +440,42 @@ std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t p
   return out;
 }
 
+namespace {
+// A proof of work's first bytes: the challenge's MAC, then what it is for.
+std::array<std::uint8_t, 40> ProofOf(const std::uint8_t *mac, const std::uint8_t *key) {
+  std::array<std::uint8_t, 40> message{};
+  std::copy_n(mac, 16, message.begin());
+  std::copy_n(key, 16, message.begin() + 16);
+  return message;
+}
+
+// `nonce` in it: does it hold?
+bool ProofHolds(std::array<std::uint8_t, 40> &message, std::uint64_t nonce, std::uint8_t bits) {
+  for (std::size_t j = 0; j < 8; ++j)
+    message[32 + j] = static_cast<std::uint8_t>(nonce >> (56 - 8 * j));
+  return LeadingZeroBits(Sha256(message)) >= bits;
+}
+
+// What a code lookup's proof is for (relay.CodeProofKey): the code, zeros.
+RelaySecret CodeProofKey(std::string_view code) {
+  RelaySecret key{};
+  std::ranges::copy(code.substr(0, kJoinCodeSize), key.begin());
+  return key;
+}
+
+// The code asked for again with its proof: `challenge` is the Challenge's
+// body (stamp 4, bits 1, MAC 16).
+std::vector<std::uint8_t> ResolveProved(std::string_view code, const std::uint8_t *challenge,
+                                        std::uint64_t nonce) {
+  auto bytes = Header(kResolveCodeProved);
+  bytes.insert(bytes.end(), code.begin(), code.end());
+  bytes.insert(bytes.end(), challenge, challenge + 4 + 1 + 16);
+  for (int shift = 56; shift >= 0; shift -= 8)
+    bytes.push_back(static_cast<std::uint8_t>(nonce >> shift));
+  return Padded(std::move(bytes));
+}
+} // namespace
+
 CodeState CheckCode(const std::vector<std::string> &relays, std::string_view typed,
                     std::uint32_t timeoutMs, std::string *why) {
   const auto say = [why](std::string text) {
@@ -458,7 +499,7 @@ CodeState CheckCode(const std::vector<std::string> &relays, std::string_view typ
   }
   auto bytes = Header(kResolveCode);
   bytes.insert(bytes.end(), code->begin(), code->end());
-  const auto request = Padded(std::move(bytes));
+  const auto plain = Padded(std::move(bytes));
   constexpr std::uint8_t kErrNoCode = 6; // relay.ErrNoCode
   const auto start = enet_time_get();
   // One relay's word.
@@ -471,7 +512,8 @@ CodeState CheckCode(const std::vector<std::string> &relays, std::string_view typ
       return CodeState::Unknown;
     }
     to.port = port;
-    int redirects = 0;
+    int redirects = 0, challenges = 0;
+    auto request = plain;
     for (int tries = 0; tries < 2 && Since(enet_time_get(), start) < timeoutMs; ++tries) {
       SendTo(socket, to, request.data(), request.size());
       const auto sent = enet_time_get();
@@ -491,7 +533,22 @@ CodeState CheckCode(const std::vector<std::string> &relays, std::string_view typ
           std::memcpy(&to.host, buffer + kHeader + 1, 4); // network order already
           to.port = Be16(buffer + kHeader + 5);
           ++redirects;
+          request = plain;
           tries = -1; // asked again there
+          break;
+        }
+        if (buffer[4] == kChallenge && size == kHeader + 4 + 1 + 16 &&
+            challenges < kMaxCodeChallenges) {
+          // Wrong codes keep the relay busy: ours with a proof of work.
+          ++challenges;
+          const auto *challenge = buffer + kHeader;
+          auto proof = ProofOf(challenge + 5, CodeProofKey(*code).data());
+          std::uint64_t nonce = 0;
+          while (!ProofHolds(proof, nonce, challenge[4]))
+            if ((++nonce & 0xFFF) == 0 && Since(enet_time_get(), start) >= timeoutMs)
+              break;
+          request = ResolveProved(*code, challenge, nonce);
+          tries = -1; // asked again with it
           break;
         }
         if (buffer[4] == kError) {
@@ -893,6 +950,8 @@ bool RelayLink::NextHome(enet_uint32 now) {
     return false;
   m_home = m_relay = m_homes[++m_homeIndex];
   m_redirects = 0;
+  m_solving = m_solved = false; // another relay, another challenge
+  m_codeChallenges = 0;
   m_phase = Phase::Resolving;
   SendRequest(now);
   return true;
@@ -942,6 +1001,14 @@ void RelayLink::SendRequest(enet_uint32 now) {
   if (m_phase == Phase::Resolving && m_options.hostId) {
     bytes = Header(kJoinHost);
     bytes.insert(bytes.end(), m_options.hostId->begin(), m_options.hostId->end());
+  } else if (m_phase == Phase::Resolving && m_solving) {
+    return; // the solver asks once it holds
+  } else if (m_phase == Phase::Resolving && m_solved) {
+    std::uint8_t challenge[4 + 1 + 16];
+    std::memcpy(challenge, m_challenge.stamp, 4);
+    challenge[4] = m_challenge.bits;
+    std::memcpy(challenge + 5, m_challenge.mac, 16);
+    bytes = ResolveProved(m_options.code, challenge, m_powNonce);
   } else if (m_phase == Phase::Resolving) {
     bytes = Header(kResolveCode);
     bytes.insert(bytes.end(), m_options.code.begin(), m_options.code.end());
@@ -988,12 +1055,22 @@ void RelayLink::SendRequest(enet_uint32 now) {
 // such that SHA-256(mac | secret | nonce) starts with `bits` zero bits
 // (relay/internal/relay/open.go). A new challenge (ours was refused: stale,
 // or used) starts over; a late copy of the one being solved is ignored.
+// A guest's code is asked one for while wrong codes keep the relay busy
+// (relay/internal/relay/codes.go): the same work, for the code.
 void RelayLink::OnChallenge(const std::uint8_t *body, std::size_t length, enet_uint32 now) {
-  if (m_role != Role::Host || length != 4 + 1 + 16 ||
-      (m_phase != Phase::Registering && m_phase != Phase::Ready))
+  const bool code = m_role == Role::Guest && m_phase == Phase::Resolving && !m_options.hostId;
+  if (length != 4 + 1 + 16 || (!code && (m_role != Role::Host || (m_phase != Phase::Registering &&
+                                                                  m_phase != Phase::Ready))))
     return;
   if ((m_solving || m_solved) && std::memcmp(body + 5, m_challenge.mac, 16) == 0)
     return;
+  if (code) {
+    // (Another one while we solve: our first request, sent twice.)
+    if (m_solving || m_codeChallenges >= kMaxCodeChallenges)
+      return;
+    ++m_codeChallenges;
+    m_startMs = now; // it answers: the work is ours
+  }
   std::memcpy(m_challenge.stamp, body, 4);
   m_challenge.bits = body[4];
   std::memcpy(m_challenge.mac, body + 5, 16);
@@ -1006,15 +1083,12 @@ void RelayLink::OnChallenge(const std::uint8_t *body, std::size_t length, enet_u
 // A slice of the search, about a millisecond: Pump runs it each time until
 // it holds, then the registration goes out at once.
 void RelayLink::Solve(enet_uint32 now) {
-  if (!m_solving)
+  if (!m_solving || (m_role == Role::Guest && m_phase != Phase::Resolving))
     return;
-  std::uint8_t message[16 + 16 + 8];
-  std::memcpy(message, m_challenge.mac, 16);
-  std::copy(m_secret.begin(), m_secret.end(), message + 16);
+  auto message = ProofOf(m_challenge.mac,
+                         (m_role == Role::Host ? m_secret : CodeProofKey(m_options.code)).data());
   for (int i = 0; i < kPowSlice; ++i, ++m_powNonce) {
-    for (int j = 0; j < 8; ++j)
-      message[32 + j] = static_cast<std::uint8_t>(m_powNonce >> (56 - 8 * j));
-    if (LeadingZeroBits(Sha256(message)) >= m_challenge.bits) {
+    if (ProofHolds(message, m_powNonce, m_challenge.bits)) {
       m_solving = false;
       m_solved = true;
       SendRequest(now);
@@ -1589,6 +1663,8 @@ void RelayLink::OnError(std::uint8_t code) {
       m_phase = Phase::Resolving;
       m_relay = m_home;
       m_redirects = 0;
+      m_solving = m_solved = false;
+      m_codeChallenges = 0;
       SendRequest(enet_time_get());
     } else {
       Fail(std::string(kRelayNoSession));

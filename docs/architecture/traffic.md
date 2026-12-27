@@ -172,6 +172,15 @@ copy cannot fly`): inherited it goes for everyone, else back to its
   free (`TandemDriveOn`: an impulse, then `AIVehicleJoinTrafficCommand`,
   research §13.70). A parked car or a wreck stays where it stands. Its driver
   wakes up in its seat (Npcs.reds keeps a rider seated on `Take`).
+  **A standing one waits for the way ahead** (`JoinLane`, `traffic::JoinsNow`):
+  the engine puts a joining car on its lane some way ahead of where it stood
+  (162 taken standing, 2026-12-24 to 26: 4.0 m in the middle, 17 at most),
+  whoever stands there. One put 6.9 m on stood 14 s in the car before it, on
+  the taker's game (`pair-traffic-drivers` 17:33, 16777289 in 16777284; the only
+  such pair of the 252 takes in the kept logs), and the other game, which gives no
+  body within 2.5 m of another, had none of it. So it joins once no car we
+  know and no V stands within `kJoinReach` (16 m) ahead in its lane, asked twice a
+  second; a wreck, an abandoned or a taken one never does. Not run in game.
 - **Coming into sight** (not yet run in game). A link that forms sends
   the newly linked game every vehicle of the owner's at once, and a car
   newly shared near a V comes as its owner announces it: a proxy whose
@@ -265,7 +274,14 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   stood, it is given to the nearest such partner as it last stood
   (`traffic::StreamedHeir`, `TandemTraffic.HandsLost`: `street: vehicle N
 … left our world by itself: handed to player P`): that partner's proxy
-  body stays and runs on, and ours is a proxy asked for as any other. Both
+  body stays and runs on, and ours is a proxy asked for as any other. **Only
+  to a player told of it**: the host moves no car (nor its riders, nor an NPC
+  given on foot) to one that is not linked with its giver (`Sees`): a partner
+  who has just joined, one that parted meanwhile. The car stays its
+  giver's (`ReturnTraffic`), or goes when the giver has no body of it either;
+  its riders never moved; an NPC on foot goes. A guest was given a car and
+  two riders 1.4 s after it joined, before its first word of the street
+  (`ids.unknown-npc`, outcomes-defeat-credit-host 2026-12-26). Both
   lines say what the car was at its last state (`LastSeen`: a lane car of
   the traffic, one the crowd parked, or neither; in our view or not; our
   V's distance; its speed). "No driver" (`CarFlags`' 1) is not "parked":
@@ -330,7 +346,9 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   record of ours nobody is shown takes it as its body
   (`traffic::AdoptsOwn`, `street: vehicle N … takes our unshared copy`):
   before, OwnNear put the proxy off for good and the owner's car stood still
-  here. Shared on both sides after a join, each showed twice on both screens
+  here. So does one that has stood for 3 s with somebody at its wheel (`StandsThere`):
+  one placed with its driver is not parked by its flags, and its driver waited for a
+  seat for good (`workspot not entered`, two drives 2026-12-26). Shared on both sides after a join, each showed twice on both screens
   (16777608 and 67109536, proof-dents 2026-12-21); pair-devices-mine checks both
   lists for a proxy beside ours or a bodiless one beside our unshared copy. **Our own copy that
   streams in after** a body we spawned for that car (a partner's car shown
@@ -431,7 +449,18 @@ world with it`). A guest's driver who walked to its own crowd car held
   road behind it, until its turn, 2 to 3 s for most and 17 s at worst (405
   seated in six games, rideseat 2026-12-24). It is told to sit as it is
   mounted and again once its rig has loaded (`npcs::kRigLoad`), then seen
-  0.3 s later (`ShowSitting`); its car looks driverless meanwhile. Seen at
+  0.3 s later (`ShowSitting`) if its bones say that it sits; its car looks
+  driverless meanwhile. **By its bones** (`npcs::ReadHips`, `DrawsRider`): told
+  alike, 28 of 31 riders in view stood in their seat through the roof (two
+  games through Watson, 2026-12-26: hips 0.86 to 1.01 m over the body's root,
+  0.65 to 0.68 sitting, 0.04 to 0.16 in the seat's workspot); their stance and our own flags said they sat. One that
+  does not sit is never drawn, animated for 10 s whether our camera sees it or
+  not so that its pose can be read, looked at still, and drawn should it sit
+  (`rider upright`, once a session); one drawn that turns upright in view goes
+  out of sight again. Anew for another seat, car or body. Not judged: a
+  player's passenger, a quest's or the story's, a bike's rider (not measured),
+  one that fights or acts in a scene. Each one drawn is said for the run's
+  judge (`npcs: proxy N drawn in …`, debug; `tools/run-judge.py`). Seen at
   once all the same: one in a fight, in a scene here (not a crowd
   driver's own voice set's, a scene to the engine while it says a line) or in a
   conversation we listen in on; dead, knocked out, on foot or handed to us,
@@ -444,14 +473,19 @@ entered`, and still seated when it can be; a street car's rider out of sight
   pair-riders-seated.
   With the guard off (degraded `slide guard`) or `npc seats hold`, a seated proxy
   waits out of sight and the car has nobody at the wheel (`npc-compare`:
-  "its proxy is held"). Seated, a proxy sits the game's way (the seat's
-  animset override its AI would set, the stance `Vehicle`), never its
-  owner's stance or workspot (engine facts §13.154: drivers stood upright
+  "its proxy is held"). Seated, a proxy sits the game's way: 0.3 s after its
+  mount, its rig loaded, it is put in the seat's own workspot (the car's
+  `OccupantSlots`, `TandemVehicles.SeatSpot`), as the engine has each of its
+  riders, and out of it before its mount is let go (`LeaveSeatSpot`). With
+  the mount, the seat's animset override and the stance `Vehicle` alone it
+  stood in its seat, but for a few men's records (engine facts §13.154). Never
+  its owner's stance or workspot (engine facts §13.154: drivers stood upright
   through their seat, or were put out of it). A seat is a mount request
   nothing answers: a seated proxy is looked at every 0.5 s, and one out of
   its seat of the body its car has here for a second (the mount undone or
   never taken, the copy's body replaced) is seated again through the same
-  gates, five times in a row at most (`npcs::SeatLost`, `Npcs.reds`
+  gates, a street rider out of sight from the first look (`HideSlipped`), five
+  times in a row at most (`npcs::SeatLost`, `Npcs.reds`
   `CheckSeated`: "was out of its seat … seated again"). Two riders seated in
   a street car's copy were out of its seats 4 s on with nothing said, the
   copy empty while its owner's car had both (proof-seated, 2026-12-05).

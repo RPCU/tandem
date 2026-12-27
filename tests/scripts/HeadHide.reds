@@ -66,6 +66,22 @@ public func VmTestShow(player: Uint32) -> Void {
 }
 
 public class TandemVmTestHeadHide {
+  // Two looks one over the other: our own V's under a partner's of its sex
+  // (own-sex-parts, 2026-12-26: these are its log's names).
+  public static func TestTwoHeadsAreCounted() -> Void {
+    let one = TandemVmTestHeadHide.Puppet(4001ul);
+    TandemVmEqualStr(TandemPuppetParts.TwoHeads(one), "", "a woman's own head and hair");
+    let two = new VmMeshedPuppet();
+    two.VmWear(["hh_089_ma__thompson_common", "MorphTargetSkinnedMesh7243", "ht_000_pma__basehead", "t0_000_pma_base__full"], false);
+    TandemVmEqualStr(TandemPuppetParts.TwoHeads(two), "", "a man's");
+    two.VmWear(["MorphTargetSkinnedMesh7243", "ht_000_pma__basehead", "hh_089_ma__thompson_common", "t0_000_pma_base__full"], false);
+    TandemVmEqualStr(TandemPuppetParts.TwoHeads(two), " MorphTargetSkinnedMesh7243 ht_000_pma__basehead hh_089_ma__thompson_common", "ours under it");
+    // A hair whose own parts share a name is not a second head.
+    let mod = new VmMeshedPuppet();
+    mod.VmWear(["ht_000_pma__basehead", "hh_999_mod", "hh_999_mod"], false);
+    TandemVmEqualStr(TandemPuppetParts.TwoHeads(mod), "", "one head");
+  }
+
   private static func Puppet(id: Uint64) -> ref<VmMeshedPuppet> {
     let puppet = new VmMeshedPuppet();
     TandemVmPlace(puppet, EntityID.FromHash(id), new Vector4(0.0, 0.0, 0.0, 1.0), 0.0);
@@ -134,5 +150,32 @@ public class TandemVmTestHeadHide {
     optics.VmTestShow(2u);
     TandemVmEqualStr(anew.VmDrawn(false), "", "shown again whole on leaving");
     TandemVmEqualStr(optics.QueryHead(), "none", "no view any more");
+  }
+}
+
+public class VmListener extends AudioSystem {
+  public let vmOnCamera: Bool;
+
+  public func SetBDCameraListenerOverride(value: Bool) -> Void {
+    this.vmOnCamera = value;
+  }
+}
+
+public class TandemVmTestOpticsLoad {
+  // A save loaded while our V looks through a partner's optics: the old world's
+  // scripts hear only its end. What V hears is its own again.
+  public static func TestTheListenerIsGivenBack() -> Void {
+    VmScene.Reset();
+    let audio = new VmListener();
+    audio.vmOnCamera = true;
+    TandemVmSet("GetAudioSystem", audio);
+    let system = VmTandemSystem.Register();
+    system.m_optics = new TandemOptics();
+    system.m_optics.m_game = GetGameInstance();
+    system.OnDetach();
+    TandemVmAssert(audio.vmOnCamera, "not looking: the game's own is left");
+    system.m_optics.m_held = true;
+    system.OnDetach();
+    TandemVmAssert(!audio.vmOnCamera, "looking: given back");
   }
 }

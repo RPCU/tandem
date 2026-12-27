@@ -105,12 +105,15 @@ public class TandemSpectate {
   private let m_finishEnded: Bool;
   private let m_told: Bool;
   private let m_testMissing: Bool;
+  // Guest: the ping key on the host's picture (WatchPing.reds).
+  private let m_ping: ref<TandemWatchPing>;
   // Everyone: the other guests that watch now (their puppets hidden here).
   private let m_spectators: array<Uint32>;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
     this.m_story = story;
+    this.m_ping = TandemWatchPing.New(game);
   }
 
   // ---- which effects ----
@@ -323,6 +326,9 @@ public class TandemSpectate {
       if this.m_headHidden {
         this.HideHead(true);
       }
+      if this.m_cameraLive {
+        this.KeepPing(host);
+      }
     } else if !this.m_finishing && (flags & 16) == 0 && !cannotLoad {
       this.m_told = false; // the next moment may say it again
     }
@@ -377,6 +383,21 @@ public class TandemSpectate {
   // Our V is parked (Story.reds adds the spectating holds while this says so).
   public func Watching() -> Bool {
     return this.m_watching;
+  }
+
+  private func KeepPing(host: Uint32) -> Void {
+    let puppet = this.m_story.PuppetOf(host);
+    let through = this.m_headHidden && IsDefined(puppet) ? puppet.GetEntityID() : EntityID.FromHash(0ul);
+    this.m_ping.Keep(this.m_why, this.m_story.NameOf(host), through);
+  }
+
+  // What the ping key marks now (Comms.reds): 0 what our V looks at, 1 what
+  // the host's picture shows, 2 nothing (our V parked, no picture to mark).
+  public func PingFrom() -> Int32 {
+    if this.m_ping.On() {
+      return 1;
+    }
+    return this.m_watching || this.m_finishing ? 2 : 0;
   }
 
   private func Begin(player: ref<PlayerPuppet>) -> Void {
@@ -1027,6 +1048,7 @@ public class TandemSpectate {
 
   // Our own eyes again; the camera body goes.
   private func ReleaseCamera() -> Void {
+    this.m_ping.End();
     if this.m_cameraLive {
       this.m_cameraLive = false;
       let body = GameInstance.FindEntityByID(this.m_game, this.m_camera);

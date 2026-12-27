@@ -556,6 +556,21 @@ public class VmCar extends WheeledObject {
     return this.vmRemote;
   }
 
+  // Woken for our traffic (TandemDriveOn): counted.
+  public let vmWoken: Int32;
+
+  public func PhysicsWakeUp() -> Void {
+    this.vmWoken += 1;
+  }
+
+  public func GetAIComponent() -> ref<AIVehicleAgent> {
+    return null;
+  }
+
+  public func GetTotalMass() -> Float {
+    return 1500.0;
+  }
+
   public func IsPlayerVehicle() -> Bool {
     return this.vmPlayers;
   }

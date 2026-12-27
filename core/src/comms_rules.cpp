@@ -92,4 +92,12 @@ Tip TipStep(bool owed, bool shown, bool calm, bool pressed, float now, float sin
     return now - since >= kTipFor ? Tip::Seen : Tip::Keep;
   return now - since >= kTipCalm ? Tip::Show : Tip::Keep;
 }
+
+Follow FollowStep(bool taken, bool stands, bool busy, float now, float since) {
+  if (!stands || busy)
+    return Follow::Over;
+  if (taken)
+    return Follow::Track;
+  return now - since >= kFollowFor || now < since ? Follow::Over : Follow::Keep;
+}
 } // namespace tandem::comms

@@ -414,13 +414,23 @@ check() { # NAME WANT-REGEX... : the run's output has each
 check passes '^  PASS \([0-9]+ s\): its subject is not counted' '^  game: running this build as host' '^  time: before [0-9]+, reset [1-9][0-9]*, start [0-9]+, join 0, staging [0-9]+, test [1-4], end [0-9]+ s' '^== tested: [1-3] s of [0-9]+ s'
 own_state() { (cd "$box" && find "${own_saves[@]}" -type f -exec sha256sum {} + | sort -k2); }
 own_before=$(own_state)
+# (Off: the header is not read.)
+check save-of-partner '^  PASS \('
+! grep -q 'harness: .*save' <<<"$got" || { echo "tools_scenario: a save was used without TANDEM_USE_SAVES" && exit 1; }
+[ ! -e "$box/$theirs/run/save-loaded" ] && [ ! -e "$box/$theirs/run/saves-kept" ] || { echo "tools_scenario: something of the saves was written without TANDEM_USE_SAVES" && exit 1; }
+export TANDEM_USE_SAVES=1
 check save-absent 'harness: save nowhere is not here' '^  PASS \('
-check save-loads '^  harness: ours: save loaded in the running game: spot$' '^  at 70 80 9' '^  PASS \('
+# (Each list ends with a game that plays a library save stopped.)
+check save-loads '^saves: fake-a still plays spot: stopped' '^  harness: ours: save loaded in the running game: spot$' '^  at 70 80 9' '^  PASS \('
 [ "$(own_state)" = "$own_before" ] || { echo "tools_scenario: a game's own saves are not as they were" && own_state && exit 1; }
-# (The library's still plays: the next one without it has its own loaded back.)
+exe "$ours"
+# (In one list, as in a sweep: the next one without a save has its own loaded back.)
+TANDEM_SAVES_KEEP=1 check save-loads 'save loaded in the running game: spot$' '^  PASS \('
 check passes '^  harness: ours: save loaded in the running game: own$' '^  PASS \('
-check save-of-partner '^  harness: partner: save loaded in the running game: rich$' '^  PASS \('
+check save-of-partner '^saves: fake-c still plays rich: stopped' '^  harness: partner: save loaded in the running game: rich$' '^  PASS \('
 [ "$(own_state)" = "$own_before" ] || { echo "tools_scenario: the partner's own saves are not as they were" && own_state && exit 1; }
+unset TANDEM_USE_SAVES
+exe "$theirs"
 echo 1 >"$box/$ours.falls"
 check falls-once 'ours V not at 10 20 30, settled at 510.00' '^  at 10 20 30' '^  PASS \('
 echo 9 >"$box/$ours.falls"
@@ -526,7 +536,7 @@ check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the pa
 echo '55.00 20.00 30.00' >"$box/$theirs.car"
 check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
 rm "$box/$theirs.car"
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL12 PASS15 STAGING9 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL12 PASS17 STAGING9 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1

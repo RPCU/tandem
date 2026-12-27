@@ -43,6 +43,7 @@
 //	ListSessions  (31) region (1) | shard (1) | after code (6) | zero padding to 64..1200 bytes
 //	SessionList   (32) region (1) | shard (1) | next region (1) | next shard (1) | label length (1) | label | count (1) |
 //	                   count x (code (6) | flags (1) | players (1) | max (1) | protocol (2) | game (2) | release (3) | name length (1) | name)  relay -> anyone
+//	ResolveCodeProved (33) code (6) | stamp (4) | bits (1) | mac (16) | nonce (8) | zero padding to 64 bytes
 //
 // The lobby list (lobby.go): a registered host whose player chose "public"
 // lists its session (Announce, every refresh; flags 0 takes it off), shown
@@ -119,7 +120,9 @@
 // (RequestCode, from the host's own address, with its secret; renew 1 asks
 // for a new one). A guest trades the code for the session's secret
 // (ResolveCode -> Secret), then registers with the secret as usual, and
-// joins again with it later, after the code expired. A code is 6 characters
+// joins again with it later, after the code expired. While too many codes
+// are wrong, a ResolveCode is answered with a Challenge, as a host with no
+// token gets, and the guest asks again with its proof (ResolveCodeProved). A code is 6 characters
 // of Crockford's base32 (ASCII, upper case; see NormalizeCode), lives
 // CodeTTL, and dies with its session.
 //
@@ -186,6 +189,8 @@ const (
 	// An open host's registration asking for its kept code (KeepSecretSize
 	// bytes derived from its host key and salt in place of a token).
 	typeRegisterHostOpenKeep msgType = 28
+	// A guest's code lookup with its proof of work (29 to 32: lobby.go).
+	typeResolveCodeProved msgType = 33
 )
 
 // KeepSecretSize: an open host's kept-code secret (RegisterHostOpenKeep),
@@ -373,6 +378,16 @@ func parse(b []byte) (datagram, error) {
 			return d, errMalformed
 		}
 		copy(d.code[:], body[:CodeSize])
+	case typeResolveCodeProved:
+		if len(b) != registerSize {
+			return d, errMalformed
+		}
+		copy(d.code[:], body[:CodeSize])
+		copy(d.secret[:], body[:CodeSize]) // what the proof is for (CodeProofKey)
+		at := body[CodeSize:]
+		d.stamp, d.bits = binary.BigEndian.Uint32(at), at[4]
+		copy(d.mac[:], at[5:5+ChallengeMACSize])
+		d.powNonce = binary.BigEndian.Uint64(at[5+ChallengeMACSize:])
 	case typeRejoinGuest:
 		if len(b) != registerSize {
 			return d, errMalformed
@@ -471,6 +486,24 @@ func RegisterHostOpenKeep(secret [SecretSize]byte, c Reply, nonce uint64,
 	b[4] = byte(typeRegisterHostOpenKeep)
 	copy(b[headerSize+SecretSize+5+ChallengeMACSize+8:], keep[:])
 	return b
+}
+
+// CodeProofKey stands for the session's secret in a code lookup's proof of
+// work: the code as it is sent, then zeros. A proof is good for one code.
+func CodeProofKey(code string) (key [SecretSize]byte) {
+	copy(key[:], ResolveCode(code)[headerSize:headerSize+CodeSize])
+	return key
+}
+
+// ResolveCodeProved builds a guest's ResolveCode with the challenge it was
+// given and the nonce that solves it (SolveChallenge, for CodeProofKey).
+func ResolveCodeProved(code string, c Reply, nonce uint64) []byte {
+	b := ResolveCode(code)[:headerSize+CodeSize]
+	b[4] = byte(typeResolveCodeProved)
+	b = append(binary.BigEndian.AppendUint32(b, c.Stamp), c.Bits)
+	b = append(b, c.MAC[:]...)
+	b = binary.BigEndian.AppendUint64(b, nonce)
+	return append(b, make([]byte, registerSize-len(b))...)
 }
 
 // KeepSecret is an open host's kept-code secret for its host key and salt:

@@ -1,6 +1,6 @@
 # Makes the other saves of the library from "field", each saved in turn: crowd, sentry, car-road, netrunner, rich (docs/architecture/saves-library.md)
 # shellcheck shell=bash disable=SC2154
-# save: field
+# save: field fresh
 # After make-base (it loads field in the running game: that way of loading a
 # save is tried here first). MAKE="crowd rich": only these.
 # To look at: save-NAME.png for each.

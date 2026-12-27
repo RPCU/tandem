@@ -71,7 +71,7 @@ compat::Facts GatherFacts(const std::filesystem::path &game,
   std::error_code ec;
   facts.redscript = std::filesystem::exists(Under(game, compat::kRedscript), ec);
   facts.expansionFiles = HasFiles(game / "archive" / "pc" / "ep1");
-  facts.scripts = HasFiles(game / "r6" / "scripts" / "tandem");
+  facts.scripts = HasFiles(compat::ScriptsFolder(game));
   facts.tweaks = HasFiles(game / "r6" / "tweaks" / "tandem");
   return facts;
 }

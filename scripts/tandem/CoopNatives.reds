@@ -35,6 +35,12 @@ public native class TandemCoopRules extends IScriptable {
 public native class TandemSessionRules extends IScriptable {
   // A reason no retry changes (a refusal, a code the relay does not know).
   public static native func JoinRefused(detail: String) -> Bool
+  // How our last session as a guest ended, kept while the game runs (our
+  // scripts are made anew by the load that takes us home): NoteEnd its
+  // reason ("": we left, or a new one began), LastEnd as sessionrules::EndOf
+  // (0 we left, 1 the connection was lost, 2 the host ended it).
+  public static native func NoteEnd(reason: String)
+  public static native func LastEnd() -> Int32
   // The join's watch, as bits: 1 the host could not open, 2 give up (the
   // reason given), 4 a retry said, 8 the reason noted, 16 no answer for a
   // minute: give up.

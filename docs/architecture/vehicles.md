@@ -149,7 +149,11 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     time went 3.5 m through the wall; paced by the frame's pair alone, it
     went 3.8 m in once that pair had passed; a car scraping on or rolling
     back is never braked past what its states show; a frozen driver's chord, which no state shows, is
-    owed back as it ends: none taken; a frame the engine moved 2 ms or
+    owed back as it ends: none taken; a pair no frame of ours fell into,
+    stepped over whole, counts as shown too: a scan's end, 0.5 to 17 m/s
+    within 34 ms, was taken for a correction on a passenger at 28 fps, its
+    copy 6.75 m behind and 2.5 s in coming back (`pair-scan-bubble-driver`,
+    2026-12-26; 16.9 m at most over simulated scans at 20 and 28 fps); a frame the engine moved 2 ms or
     more less than its real time owes nothing, its rest goes to the
     correction); the rest (leaving a
     guess, a hitch of the driver's game that froze its car while the clock
@@ -428,12 +432,23 @@ again`): out and in. The driver of the car our V rides in too: its empty
   from 1.5 s on out of our V's view, by 2.5 s in it. "stands on foot, our
   controller on its body" is the line to wait for. Its stance, left a
   vehicle's by its mind, is set right meanwhile. Not yet run in game.
+  **Out at once** (`Dismount`: a car still rolling, a change of seat, a hard way
+  out): out of the seat's workspot first (`TandemVehicles.LeaveSeatSpot`), then
+  its mount let go. By the mount alone the game's controller stayed on the body,
+  with a priority ours has not: three partners of three out of a rolling car stood
+  frozen until built again (`seat stuck`, 2026-12-26; none of eight the engine's
+  way out). That it is the workspot's controller is deduced; not yet run in game.
   **Lost with no seat in it** (`WatchLost`, core `puppets::LostController`): a
   hit's reaction can take the slot from ours too, by its priority; the script
   went on taking the body for ours and refused the engine's offer: a partner
   back from death stood frozen 115 s, then 39 s, of its time on foot (soak-guest
-  2026-12-26). Looked at twice a second; the offer is taken again, and after 3 s
-  the watch above starts.
+  2026-12-26). Looked at twice a second. While the reaction's controller is on
+  the body the engine refuses ours: waited for, 8 s at most (a summoned car's
+  touch: under 4.9 s, garage-summon 2026-12-26), just out of a seat too, once
+  the seat's was off (police-host-roadblock, wheels-guest). Then the idle one is left there,
+  of no priority: ours is handed over at once, the engine's offer or not. Lost
+  for good (3 s with none or the idle one, or those 8), the watch above starts.
+  Not yet run in game.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck
@@ -616,7 +631,9 @@ seat|stream` (a seated puppet's hips: their height only, or its
   player's; an owner getting back into a car it left takes that parked
   copy (within 30 m) rather than spawning a second one.
 - **Radio** (`scripts/tandem/Radio.reds`, engine-knowledge §13.43): the
-  driver owns the car's radio. While our V drives its own car, our game
+  driver owns the car's radio: who sits at the wheel, a partner's lent car
+  too (until 2026-12-26 that copy's radio was switched off under its driver
+  four times a second, read in the code). While our V drives, our game
   reads the car's receiver four times a second (on, station as an
   `ERadioStationList` index, song name) and sends `VehicleRadio`
   (reliable, kept by the host for late joiners) when it changes and when
@@ -638,8 +655,11 @@ song's point still unread after 10 s: …`), else the moment a song
   popup does), checks a second later and falls back to the receiver
   natives (twice at most; a station the passenger picked on its own radio
   wheel since, `QuickSlotsManager.SendRadioEvent` wrapped and queued,
-  `TandemStreamKind.RadioPick`, is kept until the driver changes theirs,
-  scenario `radio-wheel`; any other change is set back as before), and asks its own copy of the station for the
+  `TandemStreamKind.RadioPick`, is told to the driver's game 0.5 s later, as a
+  `VehicleRadio` of the passenger's, and becomes the car's for all aboard
+  (`TakePicks`; what a rider said before it got in is no pick; `pair-radio-pick`,
+  not run); until the driver's next word it is kept here, scenario
+  `radio-wheel`; any other change is set back as before), and asks its own copy of the station for the
   driver's song when another plays
   (`AudioSystem.RequestSongOnRadioStation`). The track a car's radio names
   is its song's key (`primaryLocKey`, what `GetRadioReceiverTrackName`

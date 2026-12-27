@@ -354,7 +354,8 @@ duration)`, `final.reds (2.50):208539`, `:64190`, and
    and never got up, `boss-cerberus` 2026-12-21); `grabs: … let our V
 go` says how. Its twin on the owner (`combat::OwnersPairEnd`,
    `TandemGrabs.EndPairs`) takes the boss out of its half
-   (`StopNpcInWorkspot`) once that V's game is done with it: its V down
+   (`StopNpcInWorkspot`), and the puppet out of its own first, once that V's
+   game is done with it: its V down
    or out (`RemoteLife`), out of its half after it was in it (its
    activity, after 1 s), its half never begun (4 s), or past 20 s; `grabs:
 our npc's pair with player N's puppet is over …` says how. Left there,

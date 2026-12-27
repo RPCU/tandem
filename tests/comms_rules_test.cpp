@@ -119,6 +119,22 @@ TEST_CASE("comms rules: the call view's time, by its mode") {
   CHECK_FALSE(comms::CallLapsed(1, 100.f, 10.f, false));
 }
 
+TEST_CASE("a passenger's waypoint offered to the driver") {
+  using comms::Follow;
+  using comms::FollowStep;
+  CHECK(FollowStep(false, true, false, 10.f, 10.f) == Follow::Keep);
+  CHECK(FollowStep(false, true, false, 24.9f, 10.f) == Follow::Keep);
+  CHECK(FollowStep(false, true, false, 25.f, 10.f) == Follow::Over);
+  CHECK(FollowStep(true, true, false, 12.f, 10.f) == Follow::Track);
+  // Pressed on its last frame: taken.
+  CHECK(FollowStep(true, true, false, 25.f, 10.f) == Follow::Track);
+  // The pin gone, its player out of the car, a call on the key: no answer.
+  CHECK(FollowStep(true, false, false, 12.f, 10.f) == Follow::Over);
+  CHECK(FollowStep(true, true, true, 12.f, 10.f) == Follow::Over);
+  // A new world's clock.
+  CHECK(FollowStep(false, true, false, 5.f, 10.f) == Follow::Over);
+}
+
 TEST_CASE("comms rules: the ping key's hint shows once, in a quiet moment") {
   using comms::Tip;
   using comms::TipStep;

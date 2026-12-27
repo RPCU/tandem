@@ -64,6 +64,8 @@ public class TandemAttitudes {
   // Each NPC around and each puppet, with the NPC's attitudes to and from V
   // as last copied onto that puppet.
   private let m_pairs: array<ref<TandemNpcAttitude>>;
+  // Where the last one was found (Pair).
+  private let m_pairAt: Int32;
   // NPCs that came into the world next to a puppet, by what the engine's
   // own relations gave the puppet on our first tick with them: V's
   // attitudes, or not (then copied).
@@ -368,7 +370,8 @@ public class TandemAttitudes {
     return now;
   }
 
-  // Every 2 s while there are puppets: new groups around V and the puppets,
+  // Every 2 s while there are puppets (or our V is drawn into a fight of one
+  // that left, Anger.reds): new groups around V and the puppets,
   // and V's relations that changed.
   public func Tick(now: Float, bodies: array<ref<GameObject>>) -> Void {
     if now - this.m_lastScan < 2.0 {
@@ -463,7 +466,7 @@ public class TandemAttitudes {
       }
     }
     for group in groups {
-      if IsNameValid(group) && !TandemAttitudes.IsOurs(group) && NotEquals(group, vGroup) && NotEquals(group, n"police") && !ArrayContains(this.m_seen, group) {
+      if IsNameValid(group) && !ArrayContains(this.m_seen, group) && !TandemAttitudes.IsOurs(group) && NotEquals(group, vGroup) && NotEquals(group, n"police") {
         ArrayPush(this.m_seen, group);
         ArrayPush(this.m_vTowards, -1);
         ArrayPush(this.m_towardsV, -1);
@@ -521,6 +524,7 @@ public class TandemAttitudes {
     // A proxy takes its owner's word instead (Mirror): its attitude to our
     // V is the owner's NPC's to our puppet there, not to theirs.
     let ours = this.Ours(around);
+    this.m_pairAt = -1;
     for body in bodies {
       let bodyAgent = body.GetAttitudeAgent();
       if IsDefined(bodyAgent) && TandemAttitudes.IsOurs(bodyAgent.GetAttitudeGroup()) {
@@ -562,11 +566,22 @@ public class TandemAttitudes {
   }
 
   private func Pair(npc: EntityID, body: EntityID) -> ref<TandemNpcAttitude> {
-    for pair in this.m_pairs {
-      if pair.npc == npc && pair.body == body {
-        return pair;
-      }
+    // The one after the last found first: the scan asks in the list's own
+    // order, nearly always.
+    let next = this.m_pairAt + 1;
+    if next < ArraySize(this.m_pairs) && this.m_pairs[next].npc == npc && this.m_pairs[next].body == body {
+      this.m_pairAt = next;
+      return this.m_pairs[next];
     }
+    let i = 0;
+    for known in this.m_pairs {
+      if known.npc == npc && known.body == body {
+        this.m_pairAt = i;
+        return known;
+      }
+      i += 1;
+    }
+    this.m_pairAt = ArraySize(this.m_pairs);
     let pair = new TandemNpcAttitude();
     pair.npc = npc;
     pair.body = body;

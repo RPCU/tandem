@@ -37,10 +37,28 @@ TEST_CASE("a reward is paid once per quest, whoever hosts, however often it is s
   CHECK(ledger.PayInOwnStory(0, 7)); // no quest known: the game pays
 }
 
-TEST_CASE("a quest the guest finished on its own pays nothing with a host that is behind") {
+TEST_CASE("a quest the guest finished on its own pays its helper once with a host that is behind") {
   Ledger ledger;
   ledger.NoteQuest(200, QuestKind::SideQuest, OwnState::Done, 1);
-  CHECK(ledger.PayReward(200, 5) == Pay::DoneAlone);
+  CHECK(ledger.PayReward(200, 5) == Pay::Helper);
+  CHECK(ledger.PayReward(200, 6) == Pay::Helper);      // another record of it
+  CHECK(ledger.PayReward(200, 5) == Pay::AlreadyPaid); // the host plays its end again
+  Ledger later;
+  later.Unpack(ledger.Pack());
+  CHECK(later == ledger);
+  later.NoteQuest(200, QuestKind::SideQuest, OwnState::Done, 2);
+  CHECK(later.PayReward(200, 5) == Pay::AlreadyPaid); // with another host, another evening
+  // Helped as a new player first, done at home since: paid that first time.
+  ledger.NoteQuest(201, QuestKind::SideQuest, OwnState::NotStarted, 1);
+  CHECK(ledger.PayReward(201, 5) == Pay::Yes);
+  ledger.NoteQuest(201, QuestKind::SideQuest, OwnState::Done, 2);
+  CHECK(ledger.PayReward(201, 5) == Pay::AlreadyPaid);
+  // A gig of our own done apart, then the host's own of it: helped, once.
+  ledger.NoteOwn(202, true, true);
+  ledger.NoteOwnReward(202, 5);
+  ledger.NoteQuest(202, QuestKind::StreetStory, OwnState::Done, 1);
+  CHECK(ledger.PayReward(202, 5) == Pay::Helper);
+  CHECK(ledger.PayReward(202, 5) == Pay::AlreadyPaid);
   CHECK(ledger.PayInOwnStory(200, 5)); // nothing was recorded as paid
   // A reward with no quest known is paid, once.
   CHECK(ledger.PayReward(0, 5) == Pay::Yes);
@@ -258,4 +276,28 @@ TEST_CASE("the ledger keeps its hosts' names, packed in its words") {
     full.NoteHostName("host " + std::to_string(i));
   CHECK(full.HostName(HostHash("host 0")) == "host 0");
   CHECK(full.HostName(HostHash("host " + std::to_string(kMaxHostNames))).empty());
+}
+
+TEST_CASE("a host that never stops naming quests, rewards and vehicles does not fill our save") {
+  Ledger ledger;
+  std::size_t paid = 0, helped = 0, cars = 0;
+  ledger.NoteQuest(1, QuestKind::SideQuest, OwnState::Done, 1);
+  for (std::uint32_t i = 0; i < 20000; ++i) {
+    ledger.NoteQuest(100 + i, QuestKind::Unknown, OwnState::Unknown, 1);
+    paid += ledger.PayReward(100 + i, 7) == Pay::Yes ? 1 : 0;
+    helped += ledger.PayReward(1, 100 + i) == Pay::Helper ? 1 : 0;
+    cars += ledger.NoteVehicle(100 + i, 1, false) ? 1 : 0;
+  }
+  CHECK(ledger.Entries().size() == kMaxEntries);
+  CHECK(paid + helped == kMaxPaid);
+  CHECK(cars == kMaxVehicles);
+  CHECK(ledger.Pack().size() == 2 * (kMaxEntries + kMaxPaid + kMaxVehicles));
+  // Full: what it has still stands, a quest known goes on, and a save is read whole.
+  CHECK(ledger.PayReward(100, 7) == Pay::AlreadyPaid);
+  CHECK_FALSE(ledger.PayInOwnStory(100, 7));
+  ledger.NoteCompleted(100);
+  CHECK(ledger.Find(100)->completed);
+  Ledger back;
+  back.Unpack(ledger.Pack());
+  CHECK(back == ledger);
 }

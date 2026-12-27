@@ -135,7 +135,9 @@ BRANCH`; `.github/workflows/bench.yaml`, artifact `script-bench`);
   (`ReliableLag`), the session moving on between two natives of one tick
   (`NetBetweenNatives`) or after each list they answer (`NetAfterLists`);
   each says its V's place, its cars and NPCs, answers
-  hand-overs and trades, and has a referee.
+  hand-overs and trades, and has a referee. `PartnerStreet` has one run a street a
+  real run saw (testing.md, "A recorded street"); with `TANDEM_BENCH_LOGS=FOLDER`
+  both games' logs are written as files.
 - **After every frame** (`VmBench.Check`), whatever the test: no finding of
   a referee, no degradation the bench's missing engine does not explain, the
   scripts and the engine's hook agree on the freeze, each vehicle the
@@ -203,6 +205,13 @@ the counts; a section that grows by more than 10% fails. `write` keeps new
 ones, `show` names the heaviest functions, `callers` who
 makes each engine call and who asks each function, `read FILE...` compares counts
 kept with `VM_COST_OUT`.
+
+`TandemVmTestRealWhole` (`task scripts:sessions -- TandemVmTestRealWhole`)
+counts the whole tick of a guest on the plugin's own code, alone and among
+110 people and ten cars; with `VM_COST_OUT=FILE` its counts are kept, for
+`tools/scripts-cost.py callers FILE`. In the VM the texts are not merged into
+the game's: `TandemText.Get` builds the English ones at each call there
+(`revive`, `time`), not in game.
 
 A count is not a time: it leaves out what the engine does inside a call. A
 cheaper count is a gain only once `perf:` lines in game say so. How far the

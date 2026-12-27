@@ -30,7 +30,6 @@ Comms.reds TandemComms.Word
 Contests.reds TandemContests.Tick
 Coop.reds PauseMenuGameController.TandemActivate
 Coop.reds SingleplayerMenuGameController.TandemActivate
-Coop.reds TandemCoop.StatusLines
 Coop.reds TandemCoopMenu.CreatePanel
 Coop.reds TandemCoopMenu.LogShown
 Coop.reds TandemCoopMenu.Offered

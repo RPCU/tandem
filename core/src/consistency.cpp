@@ -186,6 +186,9 @@ std::uint32_t PlayersDigest(const PlayersView &players, proto::PlayerId self) {
         hash.Add(item);
       for (const auto &part : a.shape)
         hash.Add(part.region).Add(part.target);
+      hash.Add(std::uint64_t{a.drawnArms});
+      for (const auto &key : a.drawn)
+        hash.Add(key.resource).Add(key.definition);
     }
   hash.Add(std::uint64_t{0xA1});
   for (const auto &[id, h] : players.held)
