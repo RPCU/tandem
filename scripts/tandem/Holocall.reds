@@ -171,17 +171,33 @@ public class TandemHolocall {
 
   // The name the HUD phone's incoming-call widget shows ("" when none rings).
   public static func Ringing() -> String {
+    let phone = TandemHolocall.HudPhone();
+    return IsDefined(phone) ? phone.TandemRinging() : "";
+  }
+
+  private static func HudPhone() -> ref<NewHudPhoneGameController> {
     let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
     if !IsDefined(layer) {
-      return "";
+      return null;
     }
     for controller in layer.GetGameControllers() {
       let phone = controller as NewHudPhoneGameController;
       if IsDefined(phone) {
-        return phone.TandemRinging();
+        return phone;
       }
     }
-    return "";
+    return null;
+  }
+
+  // The HUD phone's "no answer" timer of a ring that ended: the game stops it
+  // at the next call only while its call view is up, else it ended a ring
+  // that came within its time (asked, taken back, asked again: 0.4 s of ring,
+  // pair-phone-call 2026-12-27).
+  private static func StopTimeout() -> Void {
+    let phone = TandemHolocall.HudPhone();
+    if IsDefined(phone) {
+      phone.CancelTimeoutFailsafe();
+    }
   }
 
   // The partner's contact the call UI looks up (GetIncomingContact).
@@ -471,6 +487,7 @@ public class TandemHolocall {
       request.showAvatar = true;
       request.visuals = questPhoneCallVisuals.Default;
       GameInstance.QueueScriptableSystemRequest(this.m_game, n"PhoneSystem", request);
+      TandemHolocall.StopTimeout();
     }
     if this.m_mode == 4 {
       let status = new questSetPhoneStatusRequest();

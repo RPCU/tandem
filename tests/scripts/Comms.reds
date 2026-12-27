@@ -173,9 +173,22 @@ public func VmTestMode() -> Int32 {
   return this.m_mode;
 }
 
+// The HUD phone's "no answer" timer, stopped.
+@replaceMethod(NewHudPhoneGameController)
+public final func CancelTimeoutFailsafe() -> Void {
+  TandemVmSetInt("timeouts stopped", TandemVmGetInt("timeouts stopped") + 1);
+}
+
 public class TandemVmTestComms {
+  private static func Hud() -> Void {
+    TandemVmSet("hudPhone", new NewHudPhoneGameController());
+    TandemVmSet("hudLayer", new VmHudLayer());
+    TandemVmSet("GetInkSystem", new VmInk());
+  }
+
   private static func Comms() -> ref<TandemComms> {
     VmScene.Reset();
+    TandemVmTestComms.Hud();
     VmSession.Join(2u, "Judy");
     let comms = new TandemComms();
     comms.VmTestStart();
@@ -286,6 +299,7 @@ public class TandemVmTestComms {
   // 20 s; a call not taken shown 2 s; a clock gone back ends it.
   public static func TestCallLapses() -> Void {
     VmScene.Reset();
+    TandemVmTestComms.Hud();
     let calling = new TandemHolocall();
     calling.VmTestSet(2u, "Judy", 2, 10.0);
     calling.Tick(31.0, false);
@@ -302,6 +316,22 @@ public class TandemVmTestComms {
     back.VmTestSet(2u, "Judy", 4, 10.0);
     back.Tick(5.0, false);
     TandemVmEqualInt(back.VmTestMode(), 0, "a clock gone back: over");
+  }
+
+  // Their ring taken back: the phone's own end, and its "no answer" timer with
+  // it, or it ended their next ring (pair-phone-call, 2026-12-27). One never
+  // placed ends nothing of the phone's.
+  public static func TestARingTakenBackLeavesNoTimer() -> Void {
+    VmScene.Reset();
+    TandemVmTestComms.Hud();
+    TandemVmSetInt("timeouts stopped", 0);
+    let call = new TandemHolocall();
+    call.VmTestSet(2u, "Judy", 1, 10.0);
+    call.RingStopped(2u);
+    TandemVmEqualInt(TandemVmGetInt("requests"), 1, "the phone's own end");
+    TandemVmEqualInt(TandemVmGetInt("timeouts stopped"), 1, "its timer stopped");
+    call.Stop();
+    TandemVmEqualInt(TandemVmGetInt("timeouts stopped"), 1, "nothing placed: nothing stopped");
   }
 
   // A ping answered (comms::Board): what its mark says.

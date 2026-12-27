@@ -406,7 +406,10 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
   `UI_ComDevice` call information, and the HUD phone shows its own
   incoming-call widget (their name, hold-to-decline), its call view
   connecting, then on the call (`StartCall`), and ends it (`EndCall`, its
-  own disconnect), with its own timeout failsafe. Its call UI finds the
+  own disconnect), with its own timeout failsafe (stopped by us as a call
+  of ours ends: the game leaves it running for a ring withdrawn, and it cut
+  the next one short, `pair-phone-call` 2026-12-27; not yet seen mended in
+  game). Its call UI finds the
   caller among journal contacts by name (`GetIncomingContact`): a partner
   is a `gameJournalContact` of our own, never in the journal
   (`TandemCommsNative.PartnerContact`: id, their name as the entry's text,
