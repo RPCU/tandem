@@ -6023,6 +6023,10 @@ public class TandemNpcs {
         if IsDefined(body) && !proxy.dead && TandemSight.Seen(this.m_game, body, 1.8, 0.5) {
           this.m_popOut += 1;
         }
+        if proxy.seatWaits {
+          // (read by tools/run-judge.py)
+          TandemNative.LogDebug(s"npcs: proxy \(npc) gone, not seen in a seat");
+        }
         if proxy.native {
           this.Dispose(proxy);
         } else if EntityID.IsDefined(proxy.seatedIn) && IsDefined(body) {

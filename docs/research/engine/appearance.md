@@ -500,6 +500,48 @@ tandem puppet]
   (§13.503), left out since that evening; the head's and hair's since: not
   looked at. [unverified]
 
+### 13.521 A thing in a slot puts its customizable parts' look on the body from our own V's customization (2026-12-27, the 2.51 exe read; two games' logs)
+
+- **An arm cyberware's meshes are its parts'**: part records with
+  `isCustomizable` and an `appearanceName` that is a customization group:
+  `unholstered_mantis`, `elemental_mantis_base`… (TweakDB). [2.51-offline]
+- **Where**: `0x142565630` (3484229115), the step of a slot's thing that puts
+  its look on the holder, and takes it off (its second argument). The job has
+  the groups' names (+0xB8, count +0xC4; gathered by `0x1424F16F0`, a part at a
+  time), its sex (+0x118) and the holder (its vtable +0x58: a handle). For
+  each: the state of that sex (vtable +0x1F0) and the group's keys; on null
+  the game's default arms (+0x290: a pale plain pair, §13.517's second set) or
+  head (+0x280). With no group: neither. [2.51-offline]
+- **So** a body of our V's sex gets our drawn arms by this way too, whatever
+  its controllers were given (§13.520); the other sex gets plain pale arms and
+  no blade, no cable. [2.51-offline]
+- **Seen**, with §13.520's hooks and our own keys on a dark man of a brand
+  (`arms-man`, 2026-12-26 19:25, 2026-12-27 06:34): `whip1_l` and every part of three arms
+  twice, a brand's set and a plain one; of the monowire our V's hands alone
+  shown (`a0_002_ma__monowire_whip_l`), his (`a0_002_wa__…_cableless`) hidden as
+  his own: pale. A woman's blades: hands, no `_blade` part. [2.51-tested]
+- **With the step hooked** (its count set to 0 for a partner's puppet): one
+  set on a man and a woman, plain and of a brand, on a man's game; blades and
+  cable there, a dark man's plain arms dark (`arms-man`, `arms-woman`,
+  2026-12-27 06:54 to 07:01). [2.51-tested]
+- **A holstered monowire's hands and a brand's drawn ones have one name**
+  (`a0_002_wa__monowire_whip_{l,r}_cableless`), two meshes: the plain
+  holstered `.ent` also has `…_l_cableless4788`, a brand's `…1231`. Both showed
+  on a branded man (`arms-respawn`, 2026-12-27 07:19). [2.51-tested]
+- **A brand's plates hide the skin**: Arasaka's blade arms, the Mox's fists
+  and Darra's launcher have appearances `male` and `female` alone, no skin's
+  (the Mox's mesh names `arm_01_ca_pale` itself); a brand's monowire has one a
+  skin. [2.51-offline]
+- **V's own third-person double** (`gameTPPRepresentationComponent`) asks the
+  same of the customization by code of its own (`0x141F81F80`, 3921300146, and
+  `0x141F7F930`): only our V has that component; a hook there did nothing for a
+  puppet (2026-12-27). [2.51-tested]
+- **`elemental_*`**: a group an arm and a damage, each with a brand's variants;
+  resources `a0_003__mantisblade\appearances\a0_003_wa__mantisblades_edge.app`,
+  `a0_002_wa__monowire_whip_cable.app`, `a0_005_wa_strongarms_knuckles.app`,
+  `a0_006_ma__launcher_fragment.app`, appearances `male_base`,
+  `female_thermal`… [2.51-offline]
+
 ### 13.516 The meshes of a V's head, by component name and class (2026-12-24, every option of both creators read offline, up to four appearances of each `.app`; two puppets' logs)
 
 - **Where**: the puppets' templates (`player_{ma,wa}_tpp_cutscene.ent`) have
