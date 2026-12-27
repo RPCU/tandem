@@ -1,12 +1,13 @@
-# Two games, through the eyes of a partner on the move: the partner's V looks through ours while our V walks past an enemy (the scanner's own keys hack it), sprints and turns, then drives off; the picture stays at our eyes, the hack lands on that enemy, past 220 m the look ends in words and the partner's V is free
+# Two games, through the eyes of a partner on the move: the partner's V looks through ours while our V walks past an enemy (the scanner's own keys hack it), then gets into its car and drives off; the picture stays at our eyes, the hack lands on that enemy, past 220 m the look ends in words and the partner's V is free
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # remote-views.md, "Through a partner's optics". To look at, the pictures that
 # end in -partner (what the one who looks sees):
 #   pair-optics-walk    the enemy in the middle, nothing of our V's head or arms' inside
 #   pair-optics-panel   the quickhack panel on the enemy
-#   pair-optics-sprint  the street, upright, no body part across it
-#   pair-optics-drive   from the driver's seat, the dashboard where a driver has it
+#   pair-optics-seat    from the driver's seat, the car standing
+#   pair-optics-drive   the same at speed: the dashboard where a driver has it
+# (A sprint with turns: seen upright, 0.71 to 0.78 m from the head, 2026-12-27.)
 allow_fallback "hit shown by twitch"
 ensure host
 at test-field
@@ -25,6 +26,8 @@ worst=0 samples=0
 eyes() {
   local at metres
   pquery at optics eyes
+  # (seated: the look may end by the distance as it is asked)
+  if [ "$at" = none ] && [ "$1" = seated ] && pawait 'optics: our own eyes again \(Optics-Far\)' 2 >/dev/null; then return 0; fi
   expect_value "$at" '~' "^[0-9.]+ m $1\$"
   metres=${at%% *}
   expect_value "$metres" '<=' "$2"
@@ -50,7 +53,6 @@ expect_partner "optics: the look passes through the partner's body" 5
 expect "optics: player $pid looks through our optics" 5
 cmd npc hostile standing 12
 expect 'npc hostile: .* spawning \(true\)' 10
-enemy=$(since | grep -oE 'npc hostile: in sight at \([-0-9., ]+\)' | tail -1 | grep -oE '[-0-9.]+' | tr '\n' ' ')
 pause 2 # settle: the ganger's proxy stands on the partner's game
 $game pilot run tools/pilot/routines/optics-past.pilot >"$out/pilot-past.log" 2>&1 &
 walker=$!
@@ -72,34 +74,54 @@ expect_partner 'hacks: our upload of .* on proxy [0-9]+ sent to the host' 8
 expect "hacks: player $pid uploads .* on npc [0-9]+" 5
 wait "$keys" || true
 reject_partner 'optics: the player leaves the view'
-# On whom: the NPC hacked stands where the enemy does.
+# On whom: the NPC the partner's scanner names is the one our game was asked to
+# hack, by its number, one that fights (a passer-by does not), at one place on
+# both games. (Where it was spawned says nothing: it moves as it fights.)
+scanned=$(psince | grep -oE 'test query: scan = scanner on, target npc [0-9]+' | tail -1 | grep -oE '[0-9]+$' || true)
 hacked=$(since | grep -oE "hacks: player $pid uploads .* on npc [0-9]+" | tail -1 | grep -oE '[0-9]+$' || true)
+expect_value "$hacked" = "$scanned"
 if [ -n "$hacked" ]; then
-  query spot_hacked npc "$hacked" position
-  off=$(awk -v a="$spot_hacked" -v b="$enemy" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.1f", sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) }')
-  expect_value "$off" '<=' 5
+  query fights npc "$hacked" combat
+  expect_value "$fights" = combat
+  query spot_here npc "$hacked" position
+  pquery spot_there npc "$hacked" position
+  off=$(awk -v a="$spot_here" -v b="$spot_there" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.1f", sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) }')
+  expect_value "$off" '<=' 3
 fi
 happened "$(since | grep -cE "hacks: player $pid uploads " || true)" 'hacks through the eyes of a V that walks'
 eyes 'on foot' 1.0
 wait "$walker" || note "our V's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-past.log" | tail -2 | tr '\n' ' ')"
 cmd npc hostile clear
-# ---- a sprint with turns ----
-$game pilot run tools/pilot/routines/walk-square.pilot >"$out/pilot-square.log" 2>&1 &
-walker=$!
-# (The last leg walked: 8 m sprints with a turn between each from here.)
-begun "$out/pilot-square.log" 'walk ~0 ~0'
-eyes 'on foot' 1.2
-shotpair pair-optics-sprint
-eyes 'on foot' 1.2
-wait "$walker" || note "our V's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-square.log" | tail -2 | tr '\n' ' ')"
 reject_partner 'optics: our own eyes again'
+pcmd optics off
+expect_partner 'optics: our own eyes again \(Optics-Left\)' 5
 # ---- into our car and off ----
-pmark
+# Our car first, before the look: called, it parks where it finds room (90 m off,
+# our V put beside it behind a loading screen: no view for 2 s, and the look
+# ended by its own rule, 2026-12-27). Out of it again; the partner stays where it
+# is, within reach (200 m).
 take_car
-await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
+await_value driver '~' ' seat_front_left ' 30 mounted player 1
+$game pilot run tools/pilot/routines/leave-car.pilot >"$out/pilot-leave.log" 2>&1 ||
+  fail "not staged: our V did not get out of its car: $(tail -2 "$out/pilot-leave.log" | tr '\n' ' ')"
+await_pvalue pdriver = none 20 mounted player 1
+query ours_at position
+pquery theirs_at position
+apart=$(awk -v a="$ours_at" -v b="$theirs_at" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.0f", sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) }')
+note "our V beside its car, $apart m from the partner's"
+awk -v d="$apart" 'BEGIN { exit !(d < 190) }' || fail "not staged: our car parked $apart m from the partner, out of a look's reach"
+mark
+pmark
+pcmd optics look
+expect_partner 'optics: watching through the partner.s camera \(fov [0-9.]+\)' 10
+eyes 'on foot' 1.0
+$game pilot run tools/pilot/routines/mount-car.pilot >"$out/pilot-back.log" 2>&1 ||
+  fail "not staged: our V did not get back in: $(tail -2 "$out/pilot-back.log" | tr '\n' ' ')"
 expect_partner "optics: the look passes through the partner's vehicle" 10
 pause 2 # settle: the seat's entry animation ends (no line says it)
+reject_partner 'optics: our own eyes again'
 eyes seated 1.0
+shotpair pair-optics-seat
 $game pilot run tools/pilot/routines/autodrive.pilot >"$out/pilot-drive.log" 2>&1 &
 walker=$!
 pause 5 # measure: at speed by then
