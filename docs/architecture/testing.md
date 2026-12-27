@@ -1751,6 +1751,12 @@ the judge of a run (`tools/run-judge.py`).
 When the queue grows it is harsher than the game by some seconds; when it
 does not, the two agree. One drive, one place, one time of day.
 
+- **A car handed to us** (`handed-over-queue`, `M` in a case): the engine puts a
+  standing car on its lane some metres ahead as it joins, and the case's
+  `# joins:` says where it did in that run. Wrong on 94b1bcb0f (before #1446):
+  two cars 1.1 m apart, as in the game at 17:33; right after it, the second
+  waiting behind the first. It shows that the car waits, not where the engine
+  would put it.
 - **What the living world makes up**: a body comes 0.23 s after it is asked for, a
   seat is taken at once and kept, every car is one record, the frames are 30 a
   second, no ground, no crowd of our own.
@@ -1758,6 +1764,44 @@ does not, the two agree. One drive, one place, one time of day.
   2026-12-26, were mounted), an engine that refuses a seat, a slow frame.
 - It needs the game's script bundle and CI's bench library; without them it says
   so and exits 3. So it is not in CI.
+
+### A scenario rehearsed
+
+`task rehearse -- NAME…` (`tests/harness/rehearse.py`): a scenario's own steps, by
+the real `tools/scenario.sh` and `game.sh`, against programs that stand in for
+the games, before it takes a game. A run is some 5 s here, whatever its waits
+say (`vclock.c`: the waits are skipped, the clock goes on). In CI: the
+scenarios of a push, a dozen at most.
+
+- It learns what a healthy game says there: a real line of this machine's kept
+  logs where one fits (`corpus.py`), else the shortest the wait takes. Nothing
+  learnt is kept in the repository.
+- The scenario must pass on that, and must not on a game that says nothing, is
+  gone or frozen half-way, is gone as the last line has come, or whose pilot
+  does not get going: `WRONG` otherwise, exit 1. A line or an answer that never
+  comes, and it passes all the same: `blind to`, told only.
+- **Caught**: the harness before 9d694506e, where a game that died after the last
+  awaited line was a pass: `markers` is WRONG there and holds since. **Not
+  caught**: `combat-friendly-fire-off` and `session-load-npcs` before their
+  mends of 2026-12-24 (b6cb1a8ce, 27837e932): a scenario that never asks whether
+  its subject happened looks well here (`happened N WHAT` is for that).
+- About two in three can be learnt. The others compare measures with one another
+  (two places, a car's speed on both games, a sum of money, where texts lie):
+  numbers made up for them would prove nothing, and they read `not rehearsed`.
+  A mistake of bash in one is `WRONG` all the same, as far as it came.
+- A command that fails with nobody looking at its status ends a scenario when it
+  is none (a misspelt helper) or a judge of its own (python3, a tool); any other
+  is said, `(went on past a status of …)`, and passed over (`gave_up`,
+  `tools/scenario.sh`). Until 2026-12-26 all were passed over unsaid. The
+  rehearsal's controls plant a misspelt helper each time.
+- A story must not rest on the speed of the machine that learnt it: the answer a
+  wait wants is put at its second ask, and the two controls play on a game that
+  answers 0.4 s late as well (`laggy`). At a wait's last ask, as until
+  2026-12-27, `drive` was red in CI now and then.
+- It has no engine and runs none of our scripts. A pass says nothing about the
+  mod, nor that a real game ever says the line (`tools/scenarios-seen.py`).
+- It plays in a process namespace of its own, on instances named `fake-…`, and
+  refuses to run without one: it can neither see nor stop a real game.
 
 ### Replay-proven
 
@@ -1989,6 +2033,11 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   ended (16:06). Quiet on the 339 other partners' bodies, 71 other rider
   counts and 49 other loading screens. With the riders' mend (#1409) the same drive is right
   (17:23). Not shown: `standing` red on a real log (its line came with #1423).
+  Added that evening, each red on its real log: two unlike cars standing in one
+  another (17:33, mended by #1446), a scene's prop off its hand (`soak-guest`,
+  three runs; #1461), a copy killed in its seat that is a ragdoll there (18:32,
+  18:33; #1464). `coming back` (a guest whose line is lost) has only made-up
+  logs: its lines come with that change.
   Not every finding was looked at, and of the older boss runs the cause is
   not proven. It reads what the mod says: a fault no line tells (a body drawn
   wrong, a sound) it does not see, and "--" means nothing to judge by.

@@ -292,4 +292,12 @@ public native class TandemCombatRules extends IScriptable {
   // mark with no gameplay (no stats, stat pools, items, non-visual
   // effectors or AI data): what NPCs read on their target (a boss's grab).
   public static native func WornForReal(known: Bool, stats: Int32, statPools: Int32, items: Int32, otherEffectors: Int32, aiData: Bool) -> Bool
+  // Our V's part in an enemy a player brought down (Assists.reds): 0 none, 1
+  // damage, 2 an effect of ours, 3 in the same car, 4 it fought beside.
+  // share: percent; foughtAgo: it had our V for an enemy; deedAgo, deedMetres:
+  // our V's part in another enemy, that far from it; helpAgo: our V reviving
+  // or down. Seconds, < 0 never.
+  public static native func TookPart(byPlayer: Bool, paid: Bool, elsewhere: Bool, metres: Float, boss: Bool, fighter: Bool, share: Float, hurtAgo: Float, effectAgo: Float, sameCar: Bool, foughtAgo: Float, deedAgo: Float, deedMetres: Float, helpAgo: Float) -> Int32
+  // The share of its health (percent) that is a part.
+  public static native func PartShare(boss: Bool) -> Float
 }

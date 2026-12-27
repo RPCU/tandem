@@ -5,7 +5,7 @@
 #include <filesystem>
 
 namespace tandem::plugin {
-// Reads r6/scripts/tandem/*Natives.reds under `game`, compares them with the
+// Reads the *Natives.reds of `game` (compat::ScriptsFolder), compares them with the
 // RTTI this DLL registered, logs each difference and registers `scripts
 // natives` when there is one.
 void CheckInstalledNatives(const std::filesystem::path &game);

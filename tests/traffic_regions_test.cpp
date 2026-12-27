@@ -757,6 +757,107 @@ TEST_CASE("a give sent again after our game took the car and gave it on is not t
   CHECK(s->host->TrafficOwnerOf(car) == s->host->You());
 }
 
+namespace {
+// A car of `game`'s with two riders in it, announced; its id.
+proto::TrafficId WithRiders(Game &game, proto::Vec3 at) {
+  game.Announce(1, at);
+  const auto car = MakeTrafficId(game.endpoint->You(), 1);
+  for (const std::uint32_t n : {1u, 2u}) {
+    const auto rider = regions::MakeNpcId(game.endpoint->You(), n);
+    game.endpoint->SendNpcSpawn({.npc = rider, .record = 9, .position = at});
+    game.endpoint->SendNpcSeat(
+        {.npc = rider, .owner = proto::TrafficSeatOwner(car), .seat = 6 + n});
+    game.npcs.insert(rider);
+  }
+  return car;
+}
+} // namespace
+
+TEST_CASE("a car and its riders are given only to a player that was told of them") {
+  // outcomes-defeat-credit-host, 2026-12-26: a street car of the host's left
+  // its world by itself 1.4 s after a guest joined, before the link that tells
+  // the guest of the host's street, and was given to it with its two riders
+  // (ids.unknown-npc). The referee watches both endpoints.
+  for (const bool bodyLeft : {true, false}) {
+    CAPTURE(bodyLeft);
+    const auto port = NextPort();
+    std::string error;
+    auto s = std::make_unique<Session>();
+    s->host = Endpoint::Host({"host"}, port, error, kQuick);
+    REQUIRE(s->host);
+    s->h.endpoint = s->host.get();
+    // The host plays, its street shared, before the guest joins: linked with
+    // nobody until it says where it is (regions::Links::Wait).
+    Place(*s->host, 0);
+    const auto car = WithRiders(s->h, {30.f, 0.f, 0.f});
+    s->For(400ms);
+    s->a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kQuick);
+    REQUIRE(s->a);
+    s->ga.endpoint = s->a.get();
+    REQUIRE(s->Until([&] { return s->a->Players().size() == 2; }));
+    REQUIRE(s->host->Linked().empty());
+    REQUIRE(s->ga.proxies.empty());
+    // Traffic.reds HandsLost: its body is gone here, a partner's V near it.
+    s->h.fail = bodyLeft;
+    s->h.Give({.id = car, .to = s->a->You()});
+    s->For(500ms);
+    // Nothing of it reaches the guest.
+    CHECK(s->ga.took.empty());
+    CHECK(s->ga.left.empty());
+    CHECK(s->ga.npcs.empty());
+    CHECK(s->ga.npcProxies.empty());
+    // As with nobody near: gone when its giver has no body of it any more,
+    // else its giver's still. Its riders were never anybody else's.
+    CHECK(s->host->SharedTraffic().contains(car) == !bodyLeft);
+    CHECK(s->h.running.contains(car) == !bodyLeft);
+    for (const std::uint32_t n : {1u, 2u}) {
+      const auto rider = regions::MakeNpcId(s->host->You(), n);
+      CHECK(s->host->NpcOwner(rider) == s->host->You());
+      CHECK(s->h.npcs.contains(rider));
+      s->host->SendNpcGone({.npc = rider}); // the host's game says so itself
+    }
+    CHECK(s->host->SharedNpcs().empty());
+    // Told of them, it is given what stands: the link, the shown while.
+    if (!bodyLeft) {
+      Place(*s->a, 45);
+      REQUIRE(s->Until([&] { return s->ga.proxies.contains(car); }));
+      s->h.Give({.id = car, .to = s->a->You()});
+      REQUIRE(s->Until([&] { return s->ga.running.contains(car); }));
+      CHECK(s->host->TrafficOwnerOf(car) == s->a->You());
+    }
+  }
+}
+
+TEST_CASE("a guest gives a car to a third player that was not told of it: it stays the giver's") {
+  auto s = Start(true);
+  Place(*s->host, 0);
+  Place(*s->a, 120);
+  Place(*s->b, 900);
+  REQUIRE(s->Until([&] { return s->a->Linked().size() == 1 && s->a->OwnsArea(); }));
+  const auto car = WithRiders(s->ga, {125.f, 0.f, 0.f});
+  const auto rider = regions::MakeNpcId(s->a->You(), 1);
+  REQUIRE(s->Until([&] { return s->h.proxies.contains(car) && s->h.npcProxies.size() == 2; }));
+  s->ga.Give({.id = car, .to = s->b->You()});
+  REQUIRE(s->Until([&] { return s->ga.running.contains(car); }));
+  s->For(300ms);
+  CHECK(s->a->OwnsTraffic(car));
+  CHECK(s->host->TrafficOwnerOf(car) == s->a->You());
+  CHECK(s->host->NpcOwner(rider) == s->a->You());
+  CHECK(s->ga.npcs.contains(rider));
+  CHECK(s->h.proxies == std::set<proto::TrafficId>{car}); // the host shows it all along
+  CHECK(s->gb.took.empty());
+  CHECK(s->gb.left.empty());
+  CHECK(s->gb.npcs.empty());
+  CHECK(s->h.duplicateSpawns + s->ga.duplicateSpawns == 0);
+  // An NPC on foot the same: with nobody to run it, it goes.
+  s->a->GiveNpc({.npc = rider, .to = s->b->You()});
+  REQUIRE(s->Until([&] { return !s->host->SharedNpcs().contains(rider); }));
+  CHECK(s->gb.npcs.empty());
+  // And given again later, to one that was: its give is heard.
+  s->ga.Give({.id = car, .to = s->host->You()});
+  REQUIRE(s->Until([&] { return s->h.running.contains(car); }));
+}
+
 TEST_CASE("an owner that vanishes: its vehicles go to the player near them, the rest go") {
   auto s = Start(true);
   Place(*s->host, 0);

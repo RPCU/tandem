@@ -2762,7 +2762,7 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // Guest: a reward of the host's quest for our own V, once (the ledger:
   // a resend, a rejoin or another host pays nothing again; a quest we
-  // finished alone before pays nothing either).
+  // finished alone before pays our help: its XP and eddies, once).
   private func OnReward(reward: TweakDBID, questHash: Uint32) -> Void {
     if this.m_isHost {
       return;
@@ -2774,8 +2774,19 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     if pay == 2 {
-      TandemNative.Log(s"reward: \(TandemNames.Of(reward)) (quest \(questHash)): we finished that quest alone, not paid again");
-      this.Notice("Reward-DoneAtHome");
+      this.Persist();
+      let help = TandemHelperPay.Of(reward);
+      if !TDBID.IsValid(help) {
+        TandemDegraded.Fallback("helper pay", s"\(TandemNames.Of(reward)): its items could not be left out");
+        return;
+      }
+      TandemStory.OwnHostGave(reward, this.Now());
+      RPGManager.GiveReward(this.GetGameInstance(), help);
+      let pays = TandemHelperPay.Pays(GetPlayer(this.GetGameInstance()), help);
+      TandemNative.Log(s"reward: helped with \(TandemNames.Of(reward)) (quest \(questHash)), a quest we finished alone: \(pays ? "its XP and eddies, no items" : "worth nothing by itself")");
+      if pays {
+        this.Notice("Reward-Helped");
+      }
       return;
     }
     this.Persist();
@@ -3016,6 +3027,8 @@ public class TandemStorySystem extends ScriptableSystem {
       evt.rewardName = TDBID.Create(StrAfterFirst(command, "reward "));
       GetPlayer(game).QueueEvent(evt);
       TandemNative.Log(s"story: reward \(StrAfterFirst(command, "reward ")) queued on our V");
+    } else if Equals(command, "story helper") || StrBeginsWith(command, "story helper ") {
+      TandemHelperPay.Command(game, Equals(command, "story helper") ? "" : StrAfterFirst(command, "story helper "));
     } else if Equals(command, "story dump") {
       let hashes: array<Uint32>;
       let states: array<Int32>;

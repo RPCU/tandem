@@ -596,6 +596,12 @@ public class TandemVmTestVRecord {
     VmCoop.Get().recent = recent;
     TandemVRecord.SayHome(GetGameInstance());
     TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-HomeFrom: Back in your own world. Your V keeps what it earned in co-op: saved. To go back to Rook: pause menu, Co-op, Join a game", "the last host joined");
+    TandemSessionRules.NoteEnd("the host is gone");
+    TandemVRecord.SayHome(GetGameInstance());
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "HostWorld-HomeLost: The connection to Rook was lost. "), "why, where it can be read: " + TandemVmGetStr("notice"));
+    TandemSessionRules.NoteEnd("Rook stopped");
+    TandemVRecord.SayHome(GetGameInstance());
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "HostWorld-HomeEnded: Rook ended the session. "), "the host's own end: " + TandemVmGetStr("notice"));
   }
 
   public static func TestAllGivenSaysNothingLeft() -> Void {

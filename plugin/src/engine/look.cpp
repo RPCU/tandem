@@ -14,6 +14,7 @@
 #include <RED4ext/SharedSpinLock.hpp>
 #include <RedLib.hpp>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstring>
@@ -367,6 +368,23 @@ CollectLook(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationStat
   std::vector<proto::AppearanceKey> out;
   for (const auto &key : keys)
     out.push_back({key.resource.hash, key.definition.hash});
+  return out;
+}
+
+std::vector<proto::AppearanceKey>
+CollectDrawn(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
+             bool male, std::string_view group) {
+  std::vector<proto::AppearanceKey> out;
+  if (group.empty() || !UsableState(state, male))
+    return out;
+  RED4ext::DynArray<AppearanceKey> keys;
+  const void *raw = state.GetPtr();
+  Slot<GetKeysFn>(raw, kGetArmsKeys)(raw, RED4ext::CName(std::string(group).c_str()), true, keys);
+  for (const auto &key : keys) {
+    const proto::AppearanceKey k{key.resource.hash, key.definition.hash};
+    if (std::ranges::find(out, k) == out.end() && out.size() < proto::kMaxDrawnKeys)
+      out.push_back(k);
+  }
   return out;
 }
 

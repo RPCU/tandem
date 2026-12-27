@@ -109,6 +109,7 @@ add_library(tandem SHARED
   src/objects_natives.cpp
   src/degradations.cpp
   src/scripts_check.cpp
+  src/enums_check.cpp
   src/exceptions.cpp
   src/degraded_natives.cpp
   src/body_natives.cpp
@@ -138,6 +139,7 @@ add_library(tandem SHARED
   src/engine/riders.cpp
   src/engine/nodeprops.cpp
   src/engine/look.cpp
+  src/engine/ownlook.cpp
   src/engine/trace.cpp
   src/engine/boundary.cpp
   src/engine/pose.cpp

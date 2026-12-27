@@ -40,6 +40,8 @@ public class TandemTravelOffer {
   public let yaw: Float;
   public let label: String;
   public let shownAt: Float;
+  // Our player's own choice (JoinHow's limits hold it).
+  public let chosen: Bool;
 }
 
 // Where a player last arrived by fast travel: joining them later goes to
@@ -49,6 +51,12 @@ public class TandemTravelArrival {
   public let point: TweakDBID;
   public let marker: Uint64;
   public let position: Vector4;
+}
+
+// A fast travel point of ours, and how far it is from a place.
+public class TandemTravelPoint {
+  public let point: ref<FastTravelPointData>;
+  public let away: Float;
 }
 
 public class TandemTravel {
@@ -107,6 +115,9 @@ public class TandemTravel {
   private let m_joinYaw: Float;
   // The offer on screen, and the phone key while it is.
   private let m_offer: ref<TandemTravelOffer>;
+  // An offer that came under a full screen of ours (a shop, the map, the hub
+  // menu): shown once that closes (ShowOnceFree), its 15 s from then.
+  private let m_offerHeld: ref<TandemTravelOffer>;
   // A guest: when our V was last beside the host (TakenAlong), and the
   // host's offer we follow without a question, on the next tick.
   private let m_besideHostAt: Float;
@@ -148,6 +159,16 @@ public class TandemTravel {
   // What the arrival waits for, said as it changes (pair-aggro's partner
   // waited 90 s for an unsaid reason, 2026-11-29).
   private let m_arrivalWhy: String;
+  // The same said to the player, once an arrival (TellArrivalWait).
+  private let m_arrivalTold: Bool;
+  // The player we asked to join us (the phone's row), since when: with no
+  // answer once their offer has lapsed, we are told (TellNoAnswer).
+  // Our last join of our own choice (real time; 0: none), and whom the
+  // trip under way goes near, not to (they stand past guards; 0: nobody).
+  private let m_chosenAt: Float;
+  private let m_near: Uint32;
+  private let m_asked: Uint32;
+  private let m_askedAt: Float;
   // Our world stands still in the session, as System.WatchStill says it
   // ("": it runs).
   private let m_stillWhy: String;
@@ -192,6 +213,9 @@ public class TandemTravel {
     this.m_alongLater = null;
     this.m_alongSay = 0u;
     this.m_jumpedAt = 0.0;
+    this.m_asked = 0u;
+    this.m_near = 0u;
+    this.m_offerHeld = null;
     TandemNative.TakenFarClear();
     this.m_arrival = 0u;
     this.m_arriving = false;
@@ -225,9 +249,10 @@ public class TandemTravel {
   }
 
   // The phone key is not a story offer's to take now (TandemOfferKey): our
-  // regroup offer is on it, or a call rings.
+  // regroup offer is on it, a call rings, or a passenger's waypoint is offered.
   public func KeyTaken() -> Bool {
-    return IsDefined(this.m_offer) || this.CallRinging();
+    let comms = TandemComms.Of(this.m_game);
+    return IsDefined(this.m_offer) || this.CallRinging() || IsDefined(comms) && comms.FollowOffered();
   }
 
   public static func Of(game: GameInstance) -> ref<TandemTravel> {
@@ -278,6 +303,20 @@ public class TandemTravel {
     return IsDefined(travel) && travel.JoinPlayer(player);
   }
 
+  // The same by our player's choice (the phone, the map): not into a fight
+  // or past guards, nor again at once (travel::HowToJoin). The story's own
+  // (its offers, a watch that ended far off) are RegroupTo.
+  public static func ChooseJoin(game: GameInstance, player: Uint32) -> Bool {
+    let travel = TandemTravel.Of(game);
+    return IsDefined(travel) && travel.JoinPlayer(player, true);
+  }
+
+  // No wait for the next chosen join: a session anew, a respawn. (A load
+  // makes this system anew.)
+  public func ForgetChosen() -> Void {
+    this.m_chosenAt = 0.0;
+  }
+
   public func Offer(player: Uint32, reason: Int32, label: String) -> Uint32 {
     let local = GetPlayer(this.m_game);
     if !IsDefined(local) || this.m_you == 0u {
@@ -295,12 +334,17 @@ public class TandemTravel {
     if player == 0u {
       this.m_offeredAt = this.m_now;
     }
+    // (Together already, it is not shown to them: no answer to wait for.)
+    if player != 0u && reason == 1 && Vector4.Distance(at, TandemNative.RemotePosition(player)) >= TandemTravel.TogetherMetres() {
+      this.m_asked = player;
+      this.m_askedAt = this.m_now;
+    }
     let whom = player == 0u ? "everyone" : this.NameOf(player);
     TandemNative.Log(s"travel: offered \(whom) to join us (offer \(offer), reason \(reason))");
     return offer;
   }
 
-  public func JoinPlayer(player: Uint32) -> Bool {
+  public func JoinPlayer(player: Uint32, opt chosen: Bool) -> Bool {
     let at = TandemNative.RemotePosition(player);
     if at.W == 0.0 {
       TandemNative.Log(s"travel: player \(player) is nowhere yet");
@@ -316,7 +360,7 @@ public class TandemTravel {
         marker = arrival.marker;
       }
     }
-    return this.Join(player, 0u, at, TandemNative.RemoteYaw(player), point, marker, false);
+    return this.Join(player, 0u, at, TandemNative.RemoteYaw(player), point, marker, false, chosen);
   }
 
   // ---- every tick (TandemSystem, once the world plays) ----
@@ -347,6 +391,8 @@ public class TandemTravel {
       TandemNative.Log(s"travel: offer \(this.m_offer.offer) of \(this.NameOf(this.m_offer.player)) lapsed");
       this.Hide();
     }
+    this.TellNoAnswer();
+    this.ShowOnceFree();
     if !this.ArrivalHeld() {
       this.TryArrival();
     }
@@ -397,6 +443,7 @@ public class TandemTravel {
   public func ArriveBeside(host: Uint32) -> Void {
     this.m_arrival = host;
     this.m_arrivalSince = 0.0;
+    this.m_arrivalTold = false;
     TandemNative.Log(s"arrival: to \(this.NameOf(host)) once our V is free to go");
   }
 
@@ -479,6 +526,36 @@ public class TandemTravel {
     return "";
   }
 
+  // The arrival waits for our V: the player is told what for, once it has
+  // lasted 3 s (a save made in a car, a stool, a scene of our own): nothing on
+  // screen said that a join was waiting, for up to 90 s.
+  private func TellArrivalWait(wait: String, name: String) -> Void {
+    if this.m_arrivalTold || this.m_now - this.m_arrivalSince < 3.0 {
+      return;
+    }
+    let key = TandemTravel.ArrivalWaitKey(wait);
+    if StrLen(key) == 0 {
+      return;
+    }
+    this.m_arrivalTold = true;
+    this.Notice(key, 8.0, name);
+  }
+
+  // What the player reads for a wait they can end, or that ends by itself
+  // ("": nothing to say).
+  public static func ArrivalWaitKey(wait: String) -> String {
+    switch wait {
+      case "in a vehicle":
+        return "Travel-WaitVehicle";
+      case "in a workspot":
+        return "Travel-GetUp";
+      case "in a scene":
+        return "Travel-WaitScene";
+      default:
+        return "";
+    }
+  }
+
   private func SayArrivalWait(wait: String) -> Void {
     if NotEquals(wait, this.m_arrivalWhy) {
       this.m_arrivalWhy = wait;
@@ -520,10 +597,12 @@ public class TandemTravel {
     let wait = this.ArrivalWait(local, host, at);
     this.SayArrivalWait(wait);
     if StrLen(wait) > 0 {
+      this.TellArrivalWait(wait, name);
       if this.m_now - this.m_arrivalSince > TandemTravel.ArrivalSeconds() {
         this.m_arrival = 0u;
         TandemNative.Log(s"arrival: given up (\(wait)): \(name)'s marker and Join \(name) bring us there");
-        TandemText.Notice(this.m_game, "Session-JoinedOf", name);
+        // (Not beside them: how to get there.)
+        this.Notice("Session-JoinedApart", 8.0, name);
       }
       return;
     }
@@ -756,7 +835,7 @@ public class TandemTravel {
       yaw = offer.yaw;
     }
     at.W = 1.0;
-    let joined = this.Join(offer.player, offer.offer, at, yaw, offer.point, offer.marker, true);
+    let joined = this.Join(offer.player, offer.offer, at, yaw, offer.point, offer.marker, true, false);
     if !joined {
       this.Show(offer);
     }
@@ -865,6 +944,7 @@ public class TandemTravel {
 
   private func BeginTrip(point: TweakDBID, marker: Uint64, joining: Uint32) -> Void {
     this.m_tripAlong = false; // (Join says so after, when it is)
+    this.m_near = 0u; // (JoinNear, too)
     let local = GetPlayer(this.m_game);
     if !IsDefined(local) {
       return;
@@ -936,6 +1016,13 @@ public class TandemTravel {
       this.SayAlong(player, hidden);
       return;
     }
+    if this.m_near != 0u {
+      // Outside, on our way to them: no offer to come here.
+      this.Notice("Travel-Nearby", 6.0, this.NameOf(this.m_near));
+      TandemNative.Log(s"travel: arrived near \(this.NameOf(this.m_near)), who stands past guards");
+      this.m_near = 0u;
+      return;
+    }
     if this.m_you == 0u && !this.m_recording {
       return; // not in a session: nobody to offer it to
     }
@@ -986,6 +1073,36 @@ public class TandemTravel {
     if this.TakenOn(offer) || this.TakenAlong(e, offer) {
       return;
     }
+    if TandemScreens.Up(this.m_game) {
+      this.m_offerHeld = offer;
+      TandemNative.Log(s"travel: offer \(e.offer) of \(name) waits for our screen to close");
+      return;
+    }
+    this.Show(offer);
+  }
+
+  // How long an offer under a screen of ours is worth showing.
+  public static func OfferKeptSeconds() -> Float {
+    return 120.0;
+  }
+
+  // The screen over our world is closed: the offer it hid, unless its maker is
+  // gone or beside us, we are on our way, or it is two minutes old. It ran out
+  // unseen under a shop's screen, and nothing said that they had left.
+  private func ShowOnceFree() -> Void {
+    let offer = this.m_offerHeld;
+    if !IsDefined(offer) || TandemScreens.Up(this.m_game) {
+      return;
+    }
+    this.m_offerHeld = null;
+    let local = GetPlayer(this.m_game);
+    let at = TandemNative.RemotePosition(offer.player);
+    let near = !IsDefined(local) || at.W == 0.0 || Vector4.Distance(local.GetWorldPosition(), at) < TandemTravel.TogetherMetres();
+    if near || this.m_trip || this.m_now - offer.shownAt > TandemTravel.OfferKeptSeconds() {
+      TandemNative.Log(s"travel: offer \(offer.offer) not shown after our screen: past, or together already");
+      return;
+    }
+    offer.shownAt = this.m_now;
     this.Show(offer);
   }
 
@@ -1023,8 +1140,25 @@ public class TandemTravel {
     TandemNative.Log(s"travel: offer \(offer.offer) of \(name) not shown: on our way somewhere");
   }
 
+  // Asked to join us, they let it lapse: said, or we wait for nobody. (An
+  // offer to everyone is news on their screens, no question of ours.)
+  private func TellNoAnswer() -> Void {
+    if this.m_asked == 0u || this.m_now - this.m_askedAt < TandemTravel.OfferSeconds() + 2.0 {
+      return;
+    }
+    let player = this.m_asked;
+    this.m_asked = 0u;
+    if StrLen(TandemNative.PlayerName(player)) > 0 {
+      TandemNative.Log(s"travel: \(this.NameOf(player)) did not answer our offer");
+      this.Notice("Phone-NoAnswer", 4.0, this.NameOf(player));
+    }
+  }
+
   private func Answered(e: TandemRegroup) -> Void {
     this.m_partner = e.player;
+    if e.player == this.m_asked {
+      this.m_asked = 0u;
+    }
     let name = this.NameOf(e.player);
     // Their answer may be their pick on our call ("Join NAME"): the call is
     // over here too (as their regroup offer and trade picks, #163); left, it
@@ -1059,6 +1193,7 @@ public class TandemTravel {
   // The game's own on-screen message, and an input hint on the phone key.
   private func Show(offer: ref<TandemTravelOffer>) -> Void {
     this.Hide();
+    this.m_offerHeld = null;
     this.m_offer = offer;
     let name = this.NameOf(offer.player);
     let key: String;
@@ -1132,6 +1267,15 @@ public class TandemTravel {
       return false;
     }
     let offer = this.m_offer;
+    // Held by a fight, a vehicle, the police: said why, and the offer stays
+    // for the rest of its time (out of the car, the key joins). Answered no
+    // here, their screen said that we stay where we are.
+    // Asked to come (reason 1), we choose to: a choice's limits. A fast travel
+    // to a point, the story's: as they come.
+    let chosen = offer.reason == 1;
+    if this.JoinHeld(offer.player, chosen) {
+      return false;
+    }
     this.Hide();
     TandemNative.Log(s"travel: joining \(this.NameOf(offer.player)) (offer \(offer.offer))");
     // Where they are now, if they moved on since.
@@ -1142,7 +1286,7 @@ public class TandemTravel {
       yaw = offer.yaw;
     }
     at.W = 1.0;
-    if !this.Join(offer.player, offer.offer, at, yaw, offer.point, offer.marker, false) {
+    if !this.Join(offer.player, offer.offer, at, yaw, offer.point, offer.marker, false, chosen) {
       TandemNative.SendRegroupAnswer(offer.player, offer.offer, false);
       return false;
     }
@@ -1160,20 +1304,109 @@ public class TandemTravel {
 
   // ---- getting there ----
 
+  // The game's own locks hold a join too (combat, a vehicle, the police, a
+  // call; a quest's of our game's), but our own story's while it waits in the
+  // session: no quest of ours runs to lift them (story::JoinHeldBy). True:
+  // held, and the player told by what.
+  private func JoinHeld(player: Uint32, chosen: Bool) -> Bool {
+    let travel = this.FastTravel();
+    if !IsDefined(travel) {
+      return false;
+    }
+    let lock = travel.TandemJoinLock();
+    if !IsNameValid(lock) {
+      return chosen && this.ChoiceHeld(player);
+    }
+    let name = this.NameOf(player);
+    this.Notice(TandemTravel.HeldKey(lock), 5.0, name);
+    TandemNative.Log(s"travel: cannot join \(name): fast travel is locked here (\(travel.TandemLocks()))");
+    return true;
+  }
+
+  // What holds a join of our own choice, said (true); 0 and 4 go.
+  private func ChoiceHeld(player: Uint32) -> Bool {
+    let how = this.HowToJoin(player);
+    let keys = ["", "Travel-TheyFight", "Travel-TheyHunted", "Travel-Again", "", "Travel-OnFoot"];
+    if StrLen(keys[how]) == 0 {
+      return false;
+    }
+    let name = this.NameOf(player);
+    this.Notice(keys[how], 5.0, how == 3 ? s"\(TandemNative.JoinAgainIn(this.SinceChosen()))" : name);
+    TandemNative.Log(s"travel: not joining \(name): held (\(how): 1 they fight, 2 hunted, 3 again too soon, 5 past guards and no point of ours near)");
+    return true;
+  }
+
+  private func SinceChosen() -> Float {
+    return this.m_chosenAt <= 0.0 ? -1.0 : MaxF(this.m_now - this.m_chosenAt, 0.0);
+  }
+
+  // travel::HowToJoin of `player` as their game says them.
+  private func HowToJoin(player: Uint32) -> Int32 {
+    let flags = TandemPresence.Flags(player);
+    let story = TandemStorySystem.Get(this.m_game);
+    let lockedIn = IsDefined(story) && (story.StoryFlagsOf(player) & 128) != 0;
+    let at = TandemNative.RemotePosition(player);
+    let point = this.PointNear(at);
+    let local = GetPlayer(this.m_game);
+    let away = IsDefined(local) ? Vector4.Distance(local.GetWorldPosition(), at) : 0.0;
+    return TandemNative.HowToJoin((flags & 4) != 0, TandemStreet.HeatStage(player) > 0, (flags & 32) != 0, lockedIn, this.SinceChosen(), IsDefined(point) ? point.away : -1.0, away);
+  }
+
+  // Our own fast travel point nearest to `at` (null: none).
+  private func PointNear(at: Vector4) -> ref<TandemTravelPoint> {
+    let travel = this.FastTravel();
+    let best: ref<TandemTravelPoint>;
+    if !IsDefined(travel) {
+      return best;
+    }
+    let mappins = GameInstance.GetMappinSystem(this.m_game);
+    let points = travel.GetFastTravelPoints();
+    for known in points {
+      let mappin = IsDefined(known) ? mappins.GetMappin(known.mappinID) : null;
+      if IsDefined(mappin) {
+        let away = Vector4.Distance(mappin.GetWorldPosition(), at);
+        if !IsDefined(best) || away < best.away {
+          best = new TandemTravelPoint();
+          best.point = known;
+          best.away = away;
+        }
+      }
+    }
+    return best;
+  }
+
+  // Past guards: to our point near them, outside, by our own fast travel.
+  private func JoinNear(local: ref<PlayerPuppet>, player: Uint32, near: ref<TandemTravelPoint>) -> Void {
+    let point = near.point.GetPointRecord();
+    this.BeginTrip(point, TandemNative.NodeRefHash(near.point.GetMarkerRef()), 0u);
+    this.m_near = player;
+    this.RequestFastTravel(local, near.point);
+    TandemNative.Log(s"travel: \(this.NameOf(player)) stands past guards: to \(this.PointName(point)), \(RoundF(near.away)) m from them");
+  }
+
+  // What the player reads for a lock (its {1}: whom they were to join).
+  public static func HeldKey(lock: CName) -> String {
+    switch lock {
+      case n"InCombat":
+        return "Travel-InFight";
+      case n"InVehicle":
+        return "Travel-InVehicle";
+      case n"PreventionSystem":
+        return "Travel-Hunted";
+      default:
+        return "Travel-Blocked";
+    }
+  }
+
   // `along`: taken along (TakenAlong), every move hidden.
-  private func Join(player: Uint32, offer: Uint32, at: Vector4, yaw: Float, point: TweakDBID, marker: Uint64, along: Bool) -> Bool {
+  private func Join(player: Uint32, offer: Uint32, at: Vector4, yaw: Float, point: TweakDBID, marker: Uint64, along: Bool, chosen: Bool) -> Bool {
     let local = GetPlayer(this.m_game);
     let travel = this.FastTravel();
     if !IsDefined(local) || !IsDefined(travel) || this.m_trip {
       return false;
     }
     let name = this.NameOf(player);
-    // The game's own locks hold for us too (combat, a vehicle, the police, a
-    // call; a quest's of our game's), but our own story's while it waits in
-    // the session: no quest of ours runs to lift them (story::JoinHeldBy).
-    if IsNameValid(travel.TandemJoinLock()) {
-      this.Notice("Travel-Blocked", 4.0);
-      TandemNative.Log(s"travel: cannot join \(name): fast travel is locked here (\(travel.TandemLocks()))");
+    if this.JoinHeld(player, chosen) {
       return false;
     }
     if !travel.IsFastTravelEnabled() {
@@ -1186,13 +1419,13 @@ public class TandemTravel {
     if TandemTravel.Seated(this.m_game, local) {
       this.Notice("Travel-GetUp", 5.0, name);
       TandemNative.Log(s"travel: the join of \(name) waits for our V to get up (in a workspot)");
-      this.WaitToJoin(player, offer, at, yaw, point, marker, along);
+      this.WaitToJoin(player, offer, at, yaw, point, marker, along, chosen);
       return true;
     }
     // A screen over our world (a shop, the hub menu, the map we joined
     // from): once it is gone (JoinWhenFree), never under it.
     if !TandemScreens.FreeToMove(this.m_game, false, s"the join of \(name)") {
-      this.WaitToJoin(player, offer, at, yaw, point, marker, along);
+      this.WaitToJoin(player, offer, at, yaw, point, marker, along, chosen);
       return true;
     }
     this.m_joinAt = at;
@@ -1202,6 +1435,14 @@ public class TandemTravel {
       TandemNative.SendRegroupAnswer(player, offer, true);
     }
     this.m_joinAnswered = false;
+    let near = chosen && this.HowToJoin(player) == 4 ? this.PointNear(TandemNative.RemotePosition(player)) : null;
+    if chosen {
+      this.m_chosenAt = MaxF(this.m_now, 0.001);
+    }
+    if IsDefined(near) {
+      this.JoinNear(local, player, near);
+      return true;
+    }
     let distance = Vector4.Distance(local.GetWorldPosition(), at);
     let ours = this.OwnPoint(point);
     if IsDefined(ours) && distance > TandemTravel.HopMetres() {
@@ -1231,8 +1472,9 @@ public class TandemTravel {
   }
 
   // Accepted (its answer sent now), gone once the screen is.
-  private func WaitToJoin(player: Uint32, offer: Uint32, at: Vector4, yaw: Float, point: TweakDBID, marker: Uint64, along: Bool) -> Void {
+  private func WaitToJoin(player: Uint32, offer: Uint32, at: Vector4, yaw: Float, point: TweakDBID, marker: Uint64, along: Bool, chosen: Bool) -> Void {
     let waiting = new TandemTravelOffer();
+    waiting.chosen = chosen;
     waiting.player = player;
     waiting.position = at;
     waiting.yaw = yaw;
@@ -1269,7 +1511,7 @@ public class TandemTravel {
       yaw = waiting.yaw;
     }
     at.W = 1.0;
-    this.Join(waiting.player, 0u, at, yaw, waiting.point, waiting.marker, this.m_waitingAlong);
+    this.Join(waiting.player, 0u, at, yaw, waiting.point, waiting.marker, this.m_waitingAlong, waiting.chosen);
     this.m_joinAnswered = false;
   }
 
@@ -1437,7 +1679,7 @@ public class TandemTravel {
       return;
     }
     if point < 0 {
-      this.TeleportHidden(local, spot, local.GetWorldYaw(), 0u);
+      this.TeleportHidden(local, spot, Deg2Rad(local.GetWorldYaw()), 0u);
       return;
     }
     let points = this.PointsForStrand();
@@ -1542,6 +1784,14 @@ public class TandemTravel {
       let lock = Equals(command, "regroup lock");
       FastTravelSystem.ManageFastTravelLock(!lock, n"tandem_test_lock", this.m_game);
       TandemNative.Log(s"travel: (test) our quest's fast travel lock \(lock ? "on" : "off")");
+    } else if StrBeginsWith(command, "regroup choose") {
+      // (test) regroup choose [PLAYER]: as the phone's row and the map's marker.
+      let player = this.PlayerNamed(StrAfterFirst(StrAfterFirst(command, " "), " "));
+      let going = player != 0u && this.JoinPlayer(player, true);
+      TandemNative.Log(s"travel: our own choice to join \(this.NameOf(player)): \(going ? "on the way" : "held")");
+    } else if Equals(command, "regroup fresh") {
+      // (test) the 3 minutes since our last chosen join forgotten.
+      this.ForgetChosen();
     } else if StrBeginsWith(command, "regroup jump ") {
       // (test) regroup jump X Y Z: our V taken there as a quest's teleport
       // would (no travel of ours to explain it).
@@ -1628,7 +1878,7 @@ private final func TryFastTravel() -> Void {
     let mappin = this.selectedMappin.GetMappin();
     if IsDefined(mappin) && TandemMarkers.IsOurs(mappin.GetVariant()) {
       let player = TandemMarkers.PlayerOf(mappin);
-      if player != 0u && TandemTravel.RegroupTo(this.GetOwner().GetGame(), player) {
+      if player != 0u && TandemTravel.ChooseJoin(this.GetOwner().GetGame(), player) {
         this.m_menuEventDispatcher.SpawnEvent(n"OnBack");
       }
       return;
@@ -1645,7 +1895,8 @@ private final func RefreshInputHints() -> Void {
   if this.HasSelectedMappin() {
     name = TandemMarkers.NameOf(this.selectedMappin.GetMappin());
   }
-  let ours = NotEquals(name, "") && this.GetFastTravelSystem().IsFastTravelEnabled();
+  // As the join itself has it: a guest's own story's locks do not hold it.
+  let ours = NotEquals(name, "") && !IsNameValid(this.GetFastTravelSystem().TandemJoinLock());
   // Solo: no marker of ours, no hint to show or take back.
   if !ours && !TandemNative.IsStarted() {
     return;
