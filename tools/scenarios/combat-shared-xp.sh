@@ -3,7 +3,8 @@
 # progression.md, "XP rules" (combat::TookPartIn, Assists.reds). A mock guest
 # has no XP of its own: our V stands on both sides in turn, the one who
 # finished it and the one who only helped. Gangers of one record, so the
-# game's own reward for each is the same XP; street cred is drawn at random.
+# game's own reward for each is the same XP; street cred is drawn at random for
+# each enemy (its bounty), and what is paid is that enemy's own.
 # The mock guest's hits name no attack record: the game stands one in.
 allow_fallback "record substituted"
 ganger=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
@@ -81,6 +82,8 @@ query cred2 cred
 happened 1 'enemy both hit, brought down by the guest'
 expect_changed "$xp1" "$xp2" up
 expect_changed "$cred1" "$cred2" up
+query worth npc "$npc" bounty
+expect_value "$((cred2 - cred1))" = "$worth"
 [ "$(since | grep -acE "$paid" || true)" = 1 ] || miss "paid $(since | grep -acE "$paid" || true) times for one enemy"
 cmd npc hostile clear
 
@@ -95,6 +98,8 @@ query cred3 cred
 happened 1 'enemy the guest hit, killed by our V with no hit'
 expect_changed "$xp2" "$xp3" up
 expect_changed "$cred2" "$cred3" up
+query worth npc "$npc" bounty
+expect_value "$((cred3 - cred2))" = "$worth"
 reject "$paid"
 note "level XP: helping $((xp2 - xp1)), finishing $((xp3 - xp2)); street cred: $((cred2 - cred1)), $((cred3 - cred2))"
 # The same reward, whoever finished it (a tenth apart at most: our V may have
