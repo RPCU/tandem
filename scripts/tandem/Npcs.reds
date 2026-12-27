@@ -4740,19 +4740,26 @@ public class TandemNpcs {
       this.ReadHips(proxy, body, now);
     }
     let draws = TandemNpcRules.DrawsRider(proxy.hips, judged, this.MustBeSeen(proxy), now - proxy.seatSatAt);
-    if draws == 2 && proxy.seatSpot && IsDefined(TandemTraffic.Body(this.m_game, proxy.seatedIn) as BikeObject) {
-      // (A bike with nobody on it is worse than how it may stand there.)
-      this.SayUpright(proxy, "on a bike: drawn as it is");
-      proxy.seatAsIs = true;
-      draws = 1;
+    if draws == 2 {
+      draws = this.NeverSits(proxy);
     }
     if draws == 1 && proxy.seatSpot {
       this.Awake(proxy, body, false);
       this.ShowSeatless(proxy, body);
       TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) seen in its seat");
-    } else if draws == 2 {
-      this.SayUpright(proxy, "out of sight, as any other like it");
     }
+  }
+
+  // Its hips did not say that it sits in 5 s: out of sight still (2), but on a
+  // bike drawn as it is (1): one that rides with nobody on it is worse.
+  private func NeverSits(proxy: ref<TandemNpcProxy>) -> Int32 {
+    if proxy.seatSpot && IsDefined(TandemTraffic.Body(this.m_game, proxy.seatedIn) as BikeObject) {
+      this.SayUpright(proxy, "on a bike: drawn as it is");
+      proxy.seatAsIs = true;
+      return 1;
+    }
+    this.SayUpright(proxy, "out of sight, as any other like it");
+    return 2;
   }
 
   // The first upright in its seat this session, and what is done with it.
