@@ -88,6 +88,10 @@ bool Leave::Locked() const {
          m_step == LeaveStep::Dirty || (m_mode == LeaveMode::Home && m_step == LeaveStep::Loading);
 }
 
+bool WritesNow(double since, double sinceMoved) {
+  return since >= 5.0 && (sinceMoved >= kPackSettle || since >= 5.0 + kPackWriteBy);
+}
+
 LeaveAction Leave::Tick(const LeaveInput &input) {
   // The load is on its way: nothing else is ours to decide (Reset follows).
   // Home after an exit or a checkpoint loads nothing: a session again is
@@ -99,6 +103,7 @@ LeaveAction Leave::Tick(const LeaveInput &input) {
     // already asked for is the game's own, of a clean world.
     m_step = LeaveStep::Session;
     m_save = false;
+    m_packSince = -1.0;
     return LeaveAction::None;
   }
   switch (m_step) {
@@ -118,7 +123,15 @@ LeaveAction Leave::Tick(const LeaveInput &input) {
   case LeaveStep::Session:
     if (m_mode == LeaveMode::Home) {
       // Nothing of this world may be saved: home by our own save at once,
-      // or (an exit, a checkpoint) by the record alone, at the next load.
+      // or (an exit, a checkpoint) by the record alone, at the next load. Our
+      // V is read as it goes: not in the frames after its pack changed.
+      if (input.settling) {
+        if (m_packSince < 0.0)
+          m_packSince = input.now;
+        if (input.now - m_packSince < kLeavePackBy)
+          return LeaveAction::None;
+      }
+      m_packSince = -1.0;
       m_step = LeaveStep::Loading;
       m_owed = false;
       return input.save ? LeaveAction::Saved : LeaveAction::Load;

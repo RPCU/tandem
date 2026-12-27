@@ -49,7 +49,13 @@ public abstract class VmStubsHostWorld {
     return 0;
   }
 
-  public static func TandemWorldOverlay_Overlay() -> Bool {
+  // The 5 s write; put off while the pack has just changed (core
+// progress::WritesNow).
+public static func TandemProgress_RecordWritesNow(since: Float, sinceMoved: Float) -> Bool {
+    return since >= 5.0 && (sinceMoved >= 0.5 || since >= 7.0);
+}
+
+public static func TandemWorldOverlay_Overlay() -> Bool {
     return TandemVmGetInt("hwOverlay") != 0;
   }
 

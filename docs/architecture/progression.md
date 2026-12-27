@@ -550,16 +550,18 @@ record write` time each side.
   on, its share would stay in the boost for good. No other item, worn or in
   the pack, keeps a boost back; what cannot be settled is said by name
   (`home: left: …`).
-- **What is lost, never given twice** (known: the journeys' model): of what
-  the game uses as it comes, only one V picked up in the frames around the
-  record's last write, a leave or a crash right there: a carry shard whose
-  effect had not come; a cyberware capacity or point shard still in the
-  pack, when the session gave other capacity or points too (its own is hidden
-  by that lack; the capacity shard's only where XP or perks came home as
-  well: the boosts wait for those); every boost of the session where the
-  capacity booster's own slot cannot be settled at home (`v record failed`,
-  the slot named: given anyway, the booster's share would stay for good); the components of junk V's perk takes apart, and the eddies
-  of a money shard, still in the pack. A skill shard's XP is not lost.
+- **What the game uses as it comes, or as V uses it** (a carry, capacity or
+  skill shard, a permanent food, a money shard, junk a perk takes apart) is
+  out of the pack some frames before its effect is on V. V's record is not
+  read in those frames (2026-12-27, not run in game; until then a leave or a
+  crash right there lost it): not for 0.5 s after the pack last changed
+  (`progress::kPackSettle`, `UsedForGood.reds`), at the way home waited for
+  1.5 s at most, the 5 s write put off 2 s at most. A crash takes what came
+  since the last write, as of anything.
+- **What is lost, never given twice** (known: the journeys' model): every
+  boost of the session where the capacity booster's own slot cannot be
+  settled at home (`v record failed`, the slot named: given anyway, the
+  booster's share would stay for good).
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
   `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last
