@@ -233,6 +233,7 @@ struct Options {
   std::string lookKeys; // --look-keys DIR ("": the default)
   std::optional<unsigned> lookSeed;
   int armsChangeSeconds{-1};    // --arms-change: a glamdoc's fists this long after we joined
+  int armsAgainSeconds{0};      // --arms-again: plain and styled in turn, this often after
   int lookChangeSeconds{-1};    // --look-change: another look this long after we joined
   std::string shape, shapeThen; // --shape, --shape-then ("": the default's)
   int shapeAtSeconds{-1};       // --shape-at: --shape-then's, this long after we joined
@@ -865,6 +866,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     last body key left out (as after a mirror), once\n"
          "  --arms-change S    --look random: S seconds after we joined our V has the Mox's\n"
          "                     gorilla arms from a glamdoc, once\n"
+         "  --arms-again S     --arms-change: every S seconds after it, plain again and\n"
+         "                     back in turn, for the rest of the session\n"
          "  --barefoot S       --look random: S seconds after we joined our V takes its\n"
          "                     shoes off\n"
          "  --skin NAME        --look random: our V in that skin of the creator's\n"
@@ -2443,6 +2446,8 @@ Options Parse(int argc, char **argv) {
       options.shapeAtSeconds = std::max(0, Number<int>(value));
     } else if (flag == "--arms-change") {
       options.armsChangeSeconds = std::max(0, Number<int>(value));
+    } else if (flag == "--arms-again") {
+      options.armsAgainSeconds = std::max(1, Number<int>(value));
     } else if (flag == "--look-change") {
       options.lookChangeSeconds = Number<int>(value);
     } else if (flag == "--dress") {
@@ -6523,6 +6528,7 @@ int main(int argc, char **argv) {
   // --arms-change: the same.
   std::optional<std::chrono::steady_clock::time_point> armsChangeFrom;
   bool armsChanged = false;
+  int armsChanges = 0;
   // --look-change: since when we are in, and whether it was sent.
   std::optional<std::chrono::steady_clock::time_point> lookChangeFrom;
   bool lookChanged = false;
@@ -8468,21 +8474,26 @@ int main(int argc, char **argv) {
           Log("summon: we get in our car");
         }
       }
-      // --arms-change: a glamdoc's style, once: our look's arms alone.
+      // --arms-change: a glamdoc's style: our look's arms alone; --arms-again:
+      // off and on in turn.
       if (options.armsChangeSeconds >= 0 && !armsChanged && endpoint->IsJoined()) {
         if (!armsChangeFrom)
           armsChangeFrom = now;
         if (now >= *armsChangeFrom + std::chrono::seconds(options.armsChangeSeconds)) {
-          armsChanged = true;
+          armsChanged = options.armsAgainSeconds == 0;
+          *armsChangeFrom += std::chrono::seconds(options.armsAgainSeconds);
           const auto plain = RandomLook(options.body, options.voice, lookSeed, ownKeys,
                                         options.lookPieces, ourShape);
           auto styled = tandem::sim::StyledFists(plain);
           if (styled.look == plain.look) {
+            armsChanged = true;
             Log("arms change: no plain arms in our look to change (--look random, --look-keys)");
           } else {
-            options.brandArms = true;
-            Log("arms change: our look sent again with a glamdoc's fists");
-            endpoint->SetLocalAppearance(withArms(std::move(styled)));
+            ++armsChanges;
+            options.brandArms = armsChanges % 2 == 1;
+            Log("arms change: our look sent again with {} ({})",
+                options.brandArms ? "a glamdoc's fists" : "its plain arms", armsChanges);
+            endpoint->SetLocalAppearance(withArms(options.brandArms ? std::move(styled) : plain));
           }
         }
       }
