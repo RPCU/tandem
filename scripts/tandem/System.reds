@@ -60,6 +60,9 @@ public class TandemPuppet {
   // they are on its body (TandemOutfit.Feet).
   public let feet: Int32;
   public let feetPut: Int32;
+  // The holstered monowire's hands its look has, by the parts themselves:
+  // a drawn one's may have their very names (TandemArms.KindOn).
+  public let armsOwn: array<wref<IComponent>>;
   // TandemArms.Reach as its hands were first seen.
   public let armsReach: Float;
   // Its mantis blades' bones are held out (TandemArms.Blades).

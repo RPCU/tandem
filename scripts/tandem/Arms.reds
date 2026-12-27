@@ -122,6 +122,32 @@ public abstract class TandemArms {
     return TandemArms.Hand(name) ? 2 : 3;
   }
 
+  // As Kind, of a part on a body: `own` are the hands of the holstered
+  // monowire its look has (OwnWires). Theirs and a brand's drawn ones have the
+  // same names: both showed, one in another (arms-respawn, 2026-12-27).
+  public static func KindOn(component: ref<IComponent>, wires: Bool, own: array<wref<IComponent>>) -> Int32 {
+    for part in own {
+      if part == component {
+        return 1;
+      }
+    }
+    return TandemArms.Kind(NameToString(component.GetName()), wires);
+  }
+
+  // The monowire hands on a body before a drawn arm's parts are asked for: its
+  // look's own, as the drawn ones come by that ask alone (Other), and another
+  // look is another body.
+  public static func OwnWires(body: ref<GameObject>) -> array<wref<IComponent>> {
+    let own: array<wref<IComponent>>;
+    let components = body.GetComponents();
+    for component in components {
+      if TandemArms.Kind(NameToString(component.GetName()), true) == 2 && TandemArms.Kind(NameToString(component.GetName()), false) == 1 {
+        ArrayPush(own, component);
+      }
+    }
+    return own;
+  }
+
   // In the files of holstered and of drawn arms alike.
   private static func Shared(name: String) -> Bool {
     return Equals(name, "a0_003_ma__mantisblade_holstered_left4371") || Equals(name, "a0_003_ma__mantisblade_holstered_right4021") || Equals(name, "a0_006_wa__launcher_holstered_right");
@@ -162,12 +188,12 @@ public abstract class TandemArms {
   }
 
   // How many hands of the item's the body shows.
-  public static func ItemHands(body: ref<GameObject>) -> Int32 {
+  public static func ItemHands(body: ref<GameObject>, own: array<wref<IComponent>>) -> Int32 {
     let hands = 0;
     let components = body.GetComponents();
     let wires = TandemArms.HasWires(body, components);
     for component in components {
-      if TandemArms.Kind(NameToString(component.GetName()), wires) == 2 && TandemArms.Shows(component) {
+      if TandemArms.KindOn(component, wires, own) == 2 && TandemArms.Shows(component) {
         hands += 1;
       }
     }
@@ -205,7 +231,7 @@ public abstract class TandemArms {
     let wires = TandemArms.HasWires(body, components);
     for component in components {
       let name = NameToString(component.GetName());
-      if TandemArms.Kind(name, wires) >= 2 {
+      if TandemArms.KindOn(component, wires, puppet.armsOwn) >= 2 {
         ArrayPush(names, name);
         said += " " + name;
       }
@@ -219,13 +245,13 @@ public abstract class TandemArms {
   // parts on the body" (the engine put no mesh there), or each with why it is
   // not seen. (A woman's monowire and launcher showed no hand on a man's
   // game, 2026-12-25, and nothing said which.)
-  public static func ItemParts(body: ref<GameObject>) -> String {
+  public static func ItemParts(body: ref<GameObject>, own: array<wref<IComponent>>) -> String {
     let components = body.GetComponents();
     let wires = TandemArms.HasWires(body, components);
     let parts = "";
     for component in components {
       let name = NameToString(component.GetName());
-      if TandemArms.Kind(name, wires) >= 2 {
+      if TandemArms.KindOn(component, wires, own) >= 2 {
         parts += (Equals(parts, "") ? "" : ", ") + name + (TandemArms.Shows(component) ? "" : component.IsEnabled() ? " masked" : " off");
       }
     }
@@ -306,6 +332,9 @@ public abstract class TandemArms {
     }
     if wanted != 0 && Equals(body.GetResolvedGenderName(), player.GetResolvedGenderName()) && !TandemNative.HasOwnLook(body) {
       return;
+    }
+    if wanted != 0 {
+      puppet.armsOwn = TandemArms.OwnWires(body);
     }
     let keys = TandemNative.DrawArms(body, puppet.player, wanted, Equals(body.GetResolvedGenderName(), n"Male"));
     if keys == -2 {
@@ -437,7 +466,7 @@ public abstract class TandemArms {
     if !TDBID.IsValid(drawn) || system.Now() < puppet.armsCheckAt {
       return;
     }
-    let hands = TandemArms.ItemHands(body);
+    let hands = TandemArms.ItemHands(body, puppet.armsOwn);
     let need = TandemArms.HandsOf(drawn);
     puppet.armsSeen = TandemArms.Looks(puppet.armsSeen, hands, need);
     TandemArms.Tell(puppet, body, drawn);
@@ -451,7 +480,7 @@ public abstract class TandemArms {
       puppet.armsDrawnAt = system.Now();
     } else if !puppet.armsMissing && system.Now() - puppet.armsDrawnAt >= 5.0 {
       puppet.armsMissing = true;
-      TandemDegraded.Fallback("arms look", s"player \(puppet.player): \(TandemNames.Of(drawn)) in its hand shows \(hands) of its \(need) hands: its own arms stay (\(TandemArms.ItemParts(body)))");
+      TandemDegraded.Fallback("arms look", s"player \(puppet.player): \(TandemNames.Of(drawn)) in its hand shows \(hands) of its \(need) hands: its own arms stay (\(TandemArms.ItemParts(body, puppet.armsOwn)))");
     }
   }
 
@@ -467,9 +496,14 @@ public abstract class TandemArms {
         let names = "";
         let components = body.GetComponents();
         let wires = TandemArms.HasWires(body, components);
+        let own: array<wref<IComponent>>;
+        let puppet = system.PuppetFor(player);
+        if IsDefined(puppet) {
+          own = puppet.armsOwn;
+        }
         for component in components {
           let name = NameToString(component.GetName());
-          let kind = TandemArms.Kind(name, wires);
+          let kind = TandemArms.KindOn(component, wires, own);
           if (kind > 0 || TandemArms.Shared(name)) && TandemArms.Shows(component) {
             shown[kind] += 1;
             names += s" \(name)";
@@ -497,7 +531,7 @@ public abstract class TandemArms {
     let wires = TandemArms.HasWires(body, components);
     for component in components {
       let name = component.GetName();
-      if component.IsEnabled() && TandemArms.Kind(NameToString(name), wires) == 1 {
+      if component.IsEnabled() && TandemArms.KindOn(component, wires, puppet.armsOwn) == 1 {
         component.Toggle(false);
         if !ArrayContains(puppet.armsOff, name) {
           ArrayPush(puppet.armsOff, name);

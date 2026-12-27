@@ -88,6 +88,30 @@ public static func VmTestOther(puppet: ref<TandemPuppet>, body: ref<ScriptedPupp
   TandemArms.Other(puppet, body, drawn);
 }
 
+// The parts Hide takes for its own (the VM has no Toggle).
+@addMethod(TandemArms)
+public static func VmTestOwn(puppet: ref<TandemPuppet>, body: ref<GameObject>) -> Int32 {
+  let own = 0;
+  let components = body.GetComponents();
+  for component in components {
+    own += TandemArms.KindOn(component, true, puppet.armsOwn) == 1 ? 1 : 0;
+  }
+  return own;
+}
+
+// How often the count of sets speaks up on this body: 0 or 1.
+@addMethod(TandemArms)
+public static func VmTestSets(puppet: ref<TandemPuppet>, body: ref<GameObject>) -> Int32 {
+  let names: array<String>;
+  let components = body.GetComponents();
+  for component in components {
+    if TandemArms.KindOn(component, true, puppet.armsOwn) >= 2 {
+      ArrayPush(names, NameToString(component.GetName()));
+    }
+  }
+  return TandemArms.TwoSets(names, 3, true) ? 1 : 0;
+}
+
 @replaceMethod(TandemArms)
 public static func Number(drawn: TweakDBID) -> Int32 {
   return drawn == t"Items.NanoWires" ? 3 : drawn == t"Items.MantisBlades" ? 1 : drawn == t"Items.ProjectileLauncher" ? 4 : 0;
@@ -105,21 +129,22 @@ public class TandemVmTestArms {
   // its log's names).
   public static func TestAWomansOwnArmsAndHerMonowire() -> Void {
     let her = new VmMeshedPuppet();
+    let none: array<wref<IComponent>>;
     her.VmWear(["a0_001_pwa_base_hq__full", "a0_001_pwa_base_hq__full8640", "a0_001__personal_link_tpp4537", "a0_000_pwa_base_nails_l", "a0_000_pwa_base_nails_r"], false);
     for name in ["a0_001_pwa_base_hq__full", "a0_001_pwa_base_hq__full8640"] {
       TandemVmEqualInt(TandemArms.Kind(name, false), 1, name + ": her own");
     }
     TandemVmSetInt("monowire", 1);
-    TandemVmEqualInt(TandemArms.ItemHands(her), 0, "drawn, its meshes not there yet");
+    TandemVmEqualInt(TandemArms.ItemHands(her, none), 0, "drawn, its meshes not there yet");
     her.VmWear(["a0_002_wa__monowire_whip_l_cableless", "a0_002_wa__monowire_whip_r_cableless"], false);
-    TandemVmEqualInt(TandemArms.ItemHands(her), 2, "her monowire's two hands");
+    TandemVmEqualInt(TandemArms.ItemHands(her, none), 2, "her monowire's two hands");
     TandemVmSetInt("monowire", 0);
-    TandemVmEqualInt(TandemArms.ItemHands(her), 0, "holstered: her own");
+    TandemVmEqualInt(TandemArms.ItemHands(her, none), 0, "holstered: her own");
     // A man's plain one, a holstered monowire in his look.
     let him = new VmMeshedPuppet();
     him.VmWear(["a0_002_wa__monowire_whip_l_cableless", "a0_002_wa__monowire_whip_r_cableless", "a0_002_ma__monowire_whip_l", "a0_002_ma__monowire_whip_r"], false);
     TandemVmSetInt("monowire", 1);
-    TandemVmEqualInt(TandemArms.ItemHands(him), 2, "the two with their cable, not the holstered ones");
+    TandemVmEqualInt(TandemArms.ItemHands(him, none), 2, "the two with their cable, not the holstered ones");
     TandemVmSetInt("monowire", 0);
   }
 
@@ -208,6 +233,33 @@ public class TandemVmTestArms {
     TandemVmAssert(!TandemArms.TwoSets(["a0_003_wa__mantisblade_upperarm_left", "a0_003_wa__mantisblade_right", "a0_003_wa__mantisblade_left", "a0_003_wa__mantisblade_right_blade", "a0_003_wa__mantisblade_left_blade"], 1, false), "a woman's blades");
   }
 
+  // His own holstered monowire has the very names of a brand's drawn one
+  // (arms-respawn, 2026-12-27: these are its log's): told apart by which were
+  // there first, his own go, the drawn pair alone is seen and counted.
+  public static func TestHisOwnHolsteredWireUnderABrands() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let him = new VmMeshedPuppet();
+    let puppet = new TandemPuppet();
+    puppet.bodyOn = true;
+    him.VmWear(["a0_000_pma_base__nails_l", "a0_000_pma_base__nails_r", "a0_002_wa__monowire_whip_l_cableless", "a0_002_wa__monowire_whip_r_cableless", "a0_002_wa__monowire_whip_l_cableless4788", "a0_001__personal_link_default_holstered"], false);
+    TandemVmSetInt("drawAnswer", 2);
+    TandemVmSetInt("monowire", 1);
+    TandemArms.VmTestOther(puppet, him, t"Items.NanoWires");
+    TandemVmEqualInt(ArraySize(puppet.armsOwn), 2, "his own two, before the drawn ones came");
+    TandemVmEqualInt(TandemArms.ItemHands(him, puppet.armsOwn), 0, "none of the item's yet: his own stay");
+    him.VmWear(["a0_002_wa__monowire_whip_l_cableless", "a0_002_wa__monowire_whip_r_cableless", "a0_002_wa__monowire_whip_whip1_l", "a0_002_wa__monowire_whip_whip1_r"], false);
+    TandemArms.VmTestOther(puppet, him, t"Items.NanoWires");
+    TandemVmEqualInt(ArraySize(puppet.armsOwn), 2, "kept while it is drawn");
+    TandemVmEqualInt(TandemArms.ItemHands(him, puppet.armsOwn), 2, "the drawn pair alone");
+    TandemVmEqualInt(TandemArms.VmTestOwn(puppet, him), 6, "his own six go (Hide takes these)");
+    TandemVmEqualInt(TandemArms.VmTestSets(puppet, him), 0, "one set: nothing said");
+    // A second pair that is not his own is still said.
+    him.VmWear(["a0_002_wa__monowire_whip_l_cableless", "a0_002_wa__monowire_whip_r_cableless"], false);
+    TandemVmEqualInt(TandemArms.VmTestSets(puppet, him), 1, "another pair over the drawn one");
+    TandemVmSetInt("monowire", 0);
+  }
+
   private static func Both(a: array<String>, b: array<String>) -> array<String> {
     let all = a;
     for name in b {
@@ -230,10 +282,11 @@ public class TandemVmTestArms {
   // What the fallback says of an item whose hands are not seen.
   public static func TestTheItemsPartsAreSaid() -> Void {
     let body = new VmMeshedPuppet();
+    let none: array<wref<IComponent>>;
     body.VmWear(["a0_000_pwa_base__nails_l", "t0_000_pwa_base__full"], false);
-    TandemVmEqualStr(TandemArms.ItemParts(body), "none of its parts on the body", "its own arms alone");
+    TandemVmEqualStr(TandemArms.ItemParts(body, none), "none of its parts on the body", "its own arms alone");
     body.VmWear(["a0_006_wa__launcher_shells8722"], false);
-    TandemVmEqualStr(TandemArms.ItemParts(body), "its parts: a0_006_wa__launcher_shells8722", "the launcher's hand");
+    TandemVmEqualStr(TandemArms.ItemParts(body, none), "its parts: a0_006_wa__launcher_shells8722", "the launcher's hand");
   }
 
   // Whatever its item category: the launcher's is Cyberware, not Weapon, and
