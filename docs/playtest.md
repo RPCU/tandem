@@ -26,7 +26,7 @@ On **both** machines:
 - [ ] A copy of the save folder
       (`Saved Games/CD Projekt Red/Cyberpunk 2077`).
 - [ ] The **same** `tandem-<build>.zip`, checked against `SHA256SUMS`,
-      extracted into the game's folder (`r6/scripts/tandem` and
+      extracted into the game's folder (`red4ext/plugins/tandem/scripts` and
       `r6/tweaks/tandem` deleted first if tandem was there before).
 - [ ] The saves to use: H a save in the open world, after the prologue,
       with a car; G any save after the prologue. Both standing in the

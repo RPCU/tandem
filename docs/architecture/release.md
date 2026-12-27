@@ -57,8 +57,8 @@ must look at.
 ```
 red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
                           exceptions.txt, INSTALL.md, INSTALL.fr.md, NOTICE.txt,
-                          THIRD-PARTY-LICENSES.txt, LICENSE.txt
-r6/scripts/tandem/        *.reds
+                          THIRD-PARTY-LICENSES.txt, LICENSE.txt,
+                          scripts/tandem/*.reds
 r6/tweaks/tandem/         *.tweak
 bin/x64/winmm.dll, red4ext/RED4ext.dll, red4ext/plugins/Codeware/,
 red4ext/plugins/TweakXL/  the mods tandem needs, as their authors released them
@@ -187,7 +187,7 @@ logs what it found, and keeps it in `Runtime::installation`.
 | Codeware ≥ 1.22.3                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                                                                                                                          |
 | TweakXL ≥ 1.13.1                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                                                                                                                          |
 | redscript is installed            | `engine/tools/scc.exe` exists (it has no version to read)                   | a line in the log (no script runs to say more)                                                                                                     |
-| tandem's scripts and tweaks exist | `r6/scripts/tandem`, `r6/tweaks/tandem` hold files                          | co-op off                                                                                                                                          |
+| tandem's scripts and tweaks exist | `compat::ScriptsFolder`, `r6/tweaks/tandem` hold files                          | co-op off                                                                                                                                          |
 | a version that cannot be read     | a DLL without a version resource                                            | a line in the log                                                                                                                                  |
 
 ArchiveXL is read and reported, never required: tandem ships no archive.
@@ -256,6 +256,28 @@ version itself (the same number RED4ext compares) and stays inert. What
 still runs on a foreign version is RedLib's RTTI registration, which goes
 through the address library like Codeware's; every address tandem itself
 resolves is behind a function that a blocked plugin never calls.
+
+**The scripts are the plugin's own** (`red4ext/plugins/tandem/scripts`,
+2026-12-26; `r6/scripts/tandem` until then): the DLL names them to RED4ext
+(`sdk->scripts->Add`, `AddScripts` in `main.cpp`), as Codeware does its own.
+RED4ext checks every native the scripts declare and, one missing, shows
+"The following scripts contain invalid native definitions and will prevent
+your game from starting" and ends the game (its `Hooks/ValidateScripts.cpp`,
+1.32.3, read). With the scripts in `r6/scripts`, redscript compiled them
+whether or not the DLL was there: an antivirus that took `tandem.dll`, or a
+RED4ext that refused it, took the player's whole game. Now they are compiled
+only when the DLL is loaded.
+
+- **An older release's** in `r6/scripts/tandem` would define every class
+  twice: moved to `red4ext/plugins/tandem/old-scripts` before anything
+  compiles (`compat::SetOldScriptsAside`); not movable, ours are not added
+  and the log says so.
+- **Codeware or TweakXL missing or too old**: our scripts use both and would
+  not compile, and one error stops every mod's. They are not added
+  (`compat::ScriptsCanCompile`), and a window says which mod and what to do
+  (no menu of ours is there to): the game and the other mods run.
+- `scripts:check` compiles them the same way, through scc's paths file.
+  **Not run in the game** (`Not yet verified`, 5 and 7).
 
 **A redscript compile error** is redscript's own business: it shows its
 popup at launch and the game runs no script at all. tandem can only
@@ -515,14 +537,13 @@ Everything above was built and unit-tested; the game has not run it.
    `tools/game.sh cmd`.
 4. The notices at a join between two real games (two notices at most in a
    normal case: other mods; the same release otherwise).
-5. A blocked start: set `compat::kGame` wrong in a test build, or move
-   TweakXL away, and check the game runs untouched and the popup reads
-   well.
+5. A blocked start: set `compat::kGame` wrong in a test build, and check the
+   game runs untouched and the popup reads well; move TweakXL, then Codeware
+   away: the window at the start, then the game and the other mods' scripts.
 6. `tandem-report.exe` on Windows and under Proton (it is a console
    program linked like the DLL; it was only ever compiled).
-7. What a game without the DLL does with tandem's scripts installed (the
-   case the runtime-independent load avoids, but a player can still delete
-   the DLL alone).
+7. The DLL alone deleted: the game starts, with no Co-op entry. An older
+   release's `r6/scripts/tandem` beside this one: moved, and co-op there.
 8. Phantom Liberty: the log says `Phantom Liberty: enabled` on a game that
    has it, as soon as the main menu shows. On a game without it (or with
    the DLC unticked in the store's client): `not owned` or `owned, not
