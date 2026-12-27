@@ -9,11 +9,13 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <functional>
 #include <map>
 #include <optional>
+#include <random>
 #include <vector>
 
 using namespace std::chrono_literals;
@@ -276,6 +278,138 @@ TEST_CASE("optics: the eyes are drawn at their body's moment, whatever the line'
   const auto far = RunEyes(7.f, 90'000);
   CHECK(far.still > 30);
   CHECK(RunEyes(25.f, 90'000).byOwnDelay > 0.5f);
+}
+
+// The same V over a line that loses datagrams in bursts, delays each its own
+// time and so brings some after later ones; states and views apart, each its
+// own fate. It walks to and fro (a turn every 2 s), 20 s.
+namespace {
+struct Line {
+  const char *name;
+  std::uint64_t latencyUs, jitterUs;
+  int lossPercent, burst;
+};
+struct Look {
+  optics::LookStats stats;
+  float off{}; // the eyes from the body's, at worst (m)
+};
+Look RunLine(const Line &line, float speed, std::uint64_t carryUs) {
+  constexpr std::uint64_t kStart = 100'000'000, kEnd = kStart + 20'000'000, kFrame = 16'667;
+  std::mt19937 random(7);
+  const auto draw = [&](std::uint32_t below) { return below == 0 ? 0u : random() % below; };
+  struct Sent {
+    std::uint64_t at, told;
+    std::uint32_t seq;
+  };
+  const auto where = [&](std::uint64_t us) {
+    const float legs = static_cast<float>(us - kStart) / 2e6f;
+    const float in = legs - std::floor(legs);
+    return speed * 2.f * (static_cast<int>(legs) % 2 == 0 ? in : 1.f - in);
+  };
+  const auto send = [&](std::uint64_t everyUs) {
+    std::vector<Sent> out;
+    int losing = 0;
+    std::uint32_t seq = 0;
+    for (auto told = kStart; told < kEnd; told += everyUs) {
+      ++seq;
+      if (losing == 0 &&
+          draw(1000) < static_cast<std::uint32_t>(line.lossPercent * 10 / line.burst))
+        losing = line.burst;
+      if (losing > 0) {
+        --losing;
+        continue;
+      }
+      out.push_back(
+          {told + line.latencyUs + draw(static_cast<std::uint32_t>(line.jitterUs) + 1), told, seq});
+    }
+    std::ranges::stable_sort(out, {}, &Sent::at);
+    return out;
+  };
+  // (Views as anya sends them: some 22 a second.)
+  const auto states = send(33'333), views = send(45'000);
+  sync::Track body;
+  scene::CameraTrack eyes;
+  Look out;
+  std::size_t s = 0, v = 0;
+  for (std::uint64_t now = kStart; now < kEnd; now += kFrame) {
+    for (; s < states.size() && states[s].at <= now; ++s) {
+      proto::PlayerState state;
+      state.seq = states[s].seq;
+      state.timeUs = states[s].told;
+      state.position = {where(states[s].told), 0.f, 0.f};
+      state.velocity = {(where(states[s].told + 1'000) - where(states[s].told)) * 1000.f, 0.f, 0.f};
+      body.Push(state, states[s].at);
+    }
+    for (; v < views.size() && views[v].at <= now; ++v) {
+      auto camera = scene::PackCamera(
+          1, {{where(views[v].told), 0.f, 1.7f}, {0.f, 0.f, 0.f, 1.f}, 70.f}, false);
+      camera.seq = views[v].seq;
+      camera.timeUs = views[v].told;
+      const bool kept = eyes.Push(camera);
+      if (now > kStart + 2'000'000)
+        out.stats.Heard(camera.seq, now, kept);
+    }
+    const auto drawn = body.At(now);
+    const auto moment = now - body.DelayUs();
+    scene::CameraView view;
+    if (now < kStart + 2'500'000 || !drawn.valid || !eyes.AtMoment(moment, view, carryUs))
+      continue;
+    out.stats.Drawn(moment, eyes.NewestUs(), view.position);
+    out.off = std::max(out.off, std::abs(view.position.x - drawn.position.x));
+  }
+  return out;
+}
+constexpr Line kGood{"good", 15'000, 5'000, 0, 1}, kOrdinary{"ordinary", 45'000, 15'000, 2, 2},
+    kBad{"bad", 80'000, 30'000, 8, 3};
+} // namespace
+
+TEST_CASE("optics: the eyes stay in their head over a line that delays, shakes and loses") {
+  for (const auto &line : {kGood, kOrdinary, kBad})
+    for (const float speed : {4.f, 7.f}) {
+      const auto held = RunLine(line, speed, 0), now = RunLine(line, speed, optics::kCarryUs);
+      MESSAGE(line.name, " at ", speed, " m/s: ", now.stats.Text(), ", off by ", now.off * 100.f,
+              " cm (a held picture: jolt ", held.stats.Jolt() * 100.f, " cm, off by ",
+              held.off * 100.f, " cm)");
+      CAPTURE(line.name);
+      CAPTURE(speed);
+      CHECK(now.stats.Held() == 0);
+      CHECK(now.stats.Jolt() <= held.stats.Jolt() + 0.01f);
+      CHECK(now.stats.Jolt() < (line.lossPercent > 5 ? 0.6f : 0.25f));
+      CHECK(now.off < (line.lossPercent > 5 ? 0.8f : 0.3f));
+    }
+}
+
+TEST_CASE("optics: a look's numbers, one line as it ends") {
+  optics::LookStats stats;
+  stats.Drawn(1, 1, {}); // before any view: nothing
+  CHECK(stats.Frames() == 0);
+  std::uint64_t now = 1'000'000;
+  for (const std::uint32_t seq : {5u, 6u, 9u}) { // 7 came late, 8 never
+    stats.Heard(seq, now, true);
+    now += seq == 6u ? 140'000 : 40'000;
+  }
+  stats.Heard(7, now, false);
+  CHECK(stats.Views() == 3);
+  CHECK(stats.Late() == 1);
+  CHECK(stats.Lost() == 1);
+  CHECK(stats.LongGaps() == 1);
+  CHECK(stats.LongestGapUs() == 140'000);
+  // 2 m/s, a frame each 20 ms, the newest view at 2.1 s.
+  const auto frame = [&](std::uint64_t us, float x) { stats.Drawn(us, 2'100'000, {x, 0.f, 0.f}); };
+  for (std::uint64_t us = 2'000'000; us <= 2'400'000; us += 20'000)
+    frame(us, static_cast<float>(us - 2'000'000) / 500'000.f);
+  frame(2'400'000, 0.8f); // asked again in the frame
+  CHECK(stats.Frames() == 21);
+  CHECK(stats.Carried() == 15);
+  CHECK(stats.Held() == 3); // 2.36, 2.38, 2.4
+  CHECK(stats.Jolt() < 0.001f);
+  frame(2'420'000, 1.04f); // 20 cm past where it was going
+  CHECK(stats.Jolt() == doctest::Approx(0.2f).epsilon(0.02));
+  frame(2'440'000, 40.f); // a teleport is no jolt
+  CHECK(stats.Jolt() == doctest::Approx(0.2f).epsilon(0.02));
+  CHECK(stats.Text() == "3 over 0.2 s (16.7 a second), 1 lost, 1 late, 1 gaps over 100 ms "
+                        "(longest 140 ms); 23 frames, 17 past the newest view (longest 340 ms), "
+                        "5 held, largest jolt 20 cm");
 }
 
 TEST_CASE("optics in a session: a view goes to those who look through it alone, paced, and "

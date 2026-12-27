@@ -71,8 +71,7 @@ hosts::Joined JoinedOf(const Config &config) {
 
 // A partner's stream of views through its optics ended: its one line.
 void OpticsEnded(const Optics::Ended &ended, const char *why) {
-  log::Info("optics: player {}'s views end ({}): {} over {:.1f} s", ended.player, why, ended.views,
-            ended.seconds);
+  log::Info("optics: player {}'s views end ({}): {}", ended.player, why, ended.stats.Text());
 }
 } // namespace
 

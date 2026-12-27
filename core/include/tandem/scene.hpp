@@ -423,8 +423,13 @@ public:
   bool At(std::uint64_t nowUs, CameraView &out) const;
   // The view of host clock `momentUs`, whatever the stream's own delay: eyes
   // drawn at the moment the body they look from is drawn at (its transit and
-  // jitter are in that body's delay, not in DelayUs). False as At.
-  bool AtMoment(std::uint64_t momentUs, CameraView &out) const;
+  // jitter are in that body's delay, not in DelayUs). False as At. Past the
+  // newest view (a view lost or late) the place goes on as it went, for
+  // `carryUs` at most, where it looks held: a body and a car are drawn on
+  // so too (sync::Track), and eyes that stood still fell behind their head.
+  bool AtMoment(std::uint64_t momentUs, CameraView &out, std::uint64_t carryUs = 0) const;
+  // The newest view's moment (0: none).
+  std::uint64_t NewestUs() const { return m_samples.empty() ? 0 : m_samples.back().timeUs; }
   // How far in the past it is drawn: a frame and a half of the stream, and no
   // less than what keeps the next view on hand (its way here, twice that way's
   // jitter, one interval): short of it the picture held each view, then stepped.
