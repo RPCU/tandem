@@ -8,7 +8,9 @@
 allow_fallback "corpse pose"
 ensure host
 partner_join
+# no ground: both stood here in game, 2026-12-27
 pat "${CARS_AT:--912 1850 36.2 180}"
+# no ground: both stood here in game, 2026-12-27
 at "${CARS_HOST:--915 1850 36.2 180}"
 pause 15 # settle: the street full
 pmark
