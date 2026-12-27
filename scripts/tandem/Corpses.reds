@@ -387,6 +387,11 @@ public class TandemCorpses {
       // Killed on our own game alone (Outcomes.reds IsChild): it has neither a
       // death animation nor a ragdoll, on any game.
       TandemNative.Log(s"corpse: npc \(watch.npc) is a child: the game has no death for it on any game, nothing to send");
+    } else if Equals(body.GetNPCType(), gamedataNPCType.Cerberus) {
+      // The game never kills it (immortal, no health; q305 ends with V's
+      // escape: research combat.md §13.241): dead only by a test's `boss
+      // kill`, with no ragdoll and no death told to its copies.
+      TandemNative.Log(s"corpse: npc \(watch.npc) is Cerberus, which the game never kills (\(why)): its body is not told");
     } else if TandemPresence.UnreadLiesAsCopies(watch.npc, inSeat) {
       TandemNative.Log(s"corpse: npc \(watch.npc) lies in its death animation, never ragdolled (\(why); \(state)): its copies play the same death, nothing to send");
     } else {
