@@ -845,6 +845,9 @@ SLOTS = [
     ("scenetest.cpp", "scnSceneSystem", "kRequestSlot", "kRequest", "reaches"),
     ("worldstate.cpp", "questWorldStateSystem", "kSetNodeSlot * 8", "kSetNode", "is"),
     ("worldstate.cpp", "questWorldStateSystem", "kSetVariantsSlot * 8", "kSetVariants", "is"),
+    ("communities.cpp", "gameCommunitySystem", "kCommunityOnSlot", "kCommunityOn", "is"),
+    ("communities.cpp", "gameCommunitySystem", "kCommunityOffSlot", "kCommunityOff", "is"),
+    ("communities.cpp", "gameCommunitySystem", "kSpawnerOffSlot", "kSpawnerOff", "is"),
     ("quests.cpp", "questPhaseInstance", "kExecutePathSlot * 8", "kPhaseExecutePath", "is"),
     ("quests.cpp", None, "kExecutePathSlot * 8", "kRootExecutePath", "is"),
     # The scene node hook's function (hooked by hash, its bytes compared): scnQuestNode's own.
@@ -894,14 +897,15 @@ def check_slots(run: Run, src: Source):
         for row in rows:
             slot_is(run, src, "gameuiCharacterCustomizationState", src.value(row[0]), src.value(row[1]),
                     "is", f"g_slots {row[0].strip()}")
-    if src.name == "worldstate.cpp":
+    if src.name in ("worldstate.cpp", "communities.cpp"):
         g = run.game
+        cls = "questWorldStateSystem" if src.name == "worldstate.cpp" else "gameCommunitySystem"
         if g is not None and g.rtti is not None:
             at = g.hashes.get(src.consts["kVtable"])
-            if at not in g.rtti["questWorldStateSystem"]["vtables"]:
-                run.fail(src, None, f"kVtable is {at}, not questWorldStateSystem's vtable")
+            if at not in g.rtti[cls]["vtables"]:
+                run.fail(src, None, f"kVtable is {at}, not {cls}'s vtable")
             else:
-                run.ok("layout", src, f"kVtable is questWorldStateSystem's vtable {at:#x}")
+                run.ok("layout", src, f"kVtable is {cls}'s vtable {at:#x}")
     if src.name == "nodeprops.cpp":
         # Each class's own attach and detach in its vtable (+0x168, +0x170).
         slot = src.consts["kAttachSlot"] * 8

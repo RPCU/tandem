@@ -152,6 +152,7 @@ add_library(tandem SHARED
   src/engine/storychoices.cpp
   src/engine/prefabs.cpp
   src/engine/worldstate.cpp
+  src/engine/communities.cpp
   src/engine/poses.cpp
   src/engine/scenes.cpp
   src/engine/slots.cpp

@@ -98,6 +98,11 @@ public abstract class VmStubsOwnContent {
     return people;
   }
 
+  // own::PeopleGo.
+  public static func TandemStory_OwnPeopleGo(bodies: Int32, nearest: Float, seen: Bool) -> Bool {
+    return bodies <= 0 || !seen && nearest >= 40.0;
+  }
+
   // own::HomeHolds.
   public static func TandemStory_OwnHomeHolds(sinceApplied: Float, distance: Float) -> Bool {
     if sinceApplied >= 0.0 && sinceApplied <= 120.0 {
@@ -107,21 +112,23 @@ public abstract class VmStubsOwnContent {
   }
 }
 
-// Their state as the test says ("people": 0 in our world, 1 away, 2 to go),
-// and who was sent away.
+// How they stand as the test says ("people": entries on, "bodies", how near
+// and seen), and who was asked off.
 @replaceMethod(TandemOwnContent)
-private func PeopleState(world: ref<WorldStateSystem>, people: String) -> Int32 {
-  return TandemVmGetInt("people");
+private func LookAt(people: String) -> ref<TandemPeopleLook> {
+  let look = new TandemPeopleLook();
+  look.on = TandemVmGetInt("people");
+  look.ids = 5;
+  look.bodies = TandemVmGetInt("bodies");
+  look.nearest = Cast<Float>(TandemVmGetInt("nearest"));
+  look.seen = TandemVmGetInt("seen") == 1;
+  return look;
 }
 
 @replaceMethod(TandemOwnContent)
-private func PeopleWhy(world: ref<WorldStateSystem>, people: String) -> String {
-  return "out";
-}
-
-@replaceMethod(TandemOwnContent)
-private func Dismiss(world: ref<WorldStateSystem>, people: String) -> Void {
+private func SwitchOff(people: String) -> Bool {
   TandemVmSetStr("sent away", TandemVmGetStr("sent away") + people + "; ");
+  return TandemVmGetInt("switch off") == 0;
 }
 
 @addMethod(TandemOwnContent)
@@ -216,29 +223,57 @@ public class TandemVmTestOwnContent {
     TandemVmSetInt("own gig holds", 0);
   }
 
-  // An activity done in co-op stands at home: its people are sent away, once,
-  // and never while they are in our world.
-  public static func TestItsPeopleAreSentAwayOnce() -> Void {
+  // An activity done in co-op stands at home: its people are asked off while
+  // our V cannot see them vanish, whatever the engine's ids say, and until
+  // they are off.
+  public static func TestItsPeopleAreSentAwayUnseen() -> Void {
     VmScene.Reset();
     TandemVmSetStr("sent away", "");
     TandemVmSetInt("own people", 1);
-    TandemVmSetInt("wsReady", 1);
-    TandemVmSet("system:WorldStateSystem", new WorldStateSystem());
+    TandemVmSetInt("people", 5);
+    TandemVmSetInt("bodies", 5);
+    TandemVmSetInt("nearest", 74);
+    TandemVmSetInt("seen", 1);
     let own = new TandemOwnContent();
     own.Start(GetGameInstance(), new VmOwnStory());
-    TandemVmSetInt("people", 0);
     own.VmPeople("ma_vm", 1.0);
-    TandemVmEqualStr(TandemVmGetStr("sent away"), "", "out in our world: left");
-    TandemVmSetInt("people", 2);
-    own.VmPeople("ma_vm", 3.0);
-    TandemVmEqualStr(TandemVmGetStr("sent away"), "", "looked at every 5 s");
-    own.VmPeople("ma_vm", 6.5);
-    TandemVmEqualStr(TandemVmGetStr("sent away"), "s #vm_car; c #vm_com; ", "streamed out: sent away");
-    TandemVmSetInt("people", 1);
-    own.VmPeople("ma_vm", 12.0);
-    TandemVmEqualStr(TandemVmGetStr("sent away"), "s #vm_car; c #vm_com; ", "away already: nothing");
+    TandemVmEqualStr(TandemVmGetStr("sent away"), "", "in the picture: left");
+    TandemVmSetInt("seen", 0);
+    own.VmPeople("ma_vm", 2.0);
+    TandemVmEqualStr(TandemVmGetStr("sent away"), "", "looked at every 2 s");
+    own.VmPeople("ma_vm", 3.5);
+    TandemVmEqualStr(TandemVmGetStr("sent away"), "s #vm_car; c #vm_com; ", "our V turned its back: asked off");
+    // The engine's ids stay 5 with no body here (own-hustle-gone 2026-12-27):
+    // no sign, so still asked while it is on.
+    TandemVmSetInt("bodies", 0);
+    own.VmPeople("ma_vm", 6.0);
+    TandemVmEqualStr(TandemVmGetStr("sent away"), "s #vm_car; c #vm_com; s #vm_car; c #vm_com; ", "still on: asked again");
+    TandemVmSetInt("people", 0);
+    own.VmPeople("ma_vm", 8.5);
+    own.VmPeople("ma_vm", 11.0);
+    TandemVmEqualStr(TandemVmGetStr("sent away"), "s #vm_car; c #vm_com; s #vm_car; c #vm_com; ", "off: nothing more");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "2 community(ies) and spawner(s) switched off, 0 still to see to"), "said: " + TandemVmGetStr("log"));
     TandemVmSetInt("own people", 0);
-    TandemVmSetInt("wsReady", 0);
+  }
+
+  // One the engine never lets go is left, said, not asked for ever.
+  public static func TestOneThatStaysIsSaid() -> Void {
+    VmScene.Reset();
+    TandemVmSetStr("sent away", "");
+    TandemVmSetStr("fallback", "");
+    TandemVmSetInt("own people", 1);
+    TandemVmSetInt("people", 1);
+    TandemVmSetInt("bodies", 0);
+    let own = new TandemOwnContent();
+    own.Start(GetGameInstance(), new VmOwnStory());
+    let i = 0;
+    while i < 20 {
+      own.VmPeople("ma_vm", Cast<Float>(i) * 2.5 + 1.0);
+      i += 1;
+    }
+    TandemVmEqualInt(StrLen(TandemVmGetStr("sent away")), 15 * StrLen("s #vm_car; c #vm_com; "), "asked 15 times each");
+    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "asked off 15 times"), TandemVmGetStr("fallback"));
+    TandemVmSetInt("own people", 0);
   }
 
   // What our own game completed while ours led is noted once, as an

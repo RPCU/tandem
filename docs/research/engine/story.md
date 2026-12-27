@@ -1940,6 +1940,34 @@ exports. Used by `docs/architecture/story.md`, "The host's world".
   crashed either: the facts take no part). tandem switches an entry only
   while none of its community's entities exist, one every 0.25 s.
   [broken-on-2.5] (dumps, the runs; the job's own hold inferred)
+- **What that crash read is a stub's state, not a body** (2.50's exe,
+  2026-12-27): `0x1404d2254` calls `0x1404d0e94` on `*(stub + 0x30)`, the
+  state §13.192's crowd walk reads (lock `+0xD1`, entity `+0xA8`), null in
+  both dumps. `0x1404d0e94` has a branch for a state with no entity
+  (`+0xA8` null: its own place, `+0x80`), so a missing body is no fault
+  there; a stub whose state is gone is. A community's
+  `GetActiveEntityIDs` keeps its ids with our V 1.7 km off and no body in
+  the world, while an entry's spawned, spawning, restored and reserved
+  lists were empty with five bodies 74 m from us (`own-hustle-gone`,
+  2.51, one community, a minute). So "nobody stands there" does not show
+  that a switch is safe, and a rule that waits for the active ids to end
+  never switches off an entry that is on. That those ids are the stubs is
+  inferred; whether a switch without bodies crashes was not tried.
+  [2.5-static] (the ids: read in game)
+- **How the game's quest node switches a community** (2.50's exe decompiled,
+  2.51's read by its hashes): `questCommunityTemplate_NodeType`'s execute
+  (hash 3875743817) calls the community system's slots: activate +0x1C0
+  (phase, if one) and +0x1B0; deactivate +0x1D0 (takes that community's
+  pending requests off a list) and +0x1B8; a spawner's node (hash 2280466276)
+  +0x1D8 and +0x1E0. +0x1B0, +0x1B8 and +0x1C0 append to a queue at +0x48
+  under the lock at +0xA0 (0x20 a request: entry, phase, id, kind), and the
+  node ends there. The queue is taken out by `0x1404676dc` (hash 1559565515),
+  whose only direct caller in 2.50 is the system's own update (`0x14071edd0`,
+  hash 975442861, between its other passes). Codeware's calls push the same
+  request, then run that pass themselves on the script's thread: it swaps the
+  queue under the lock and works through it with none, so it can run beside
+  the system's own. That this is what crashed is inferred. tandem's
+  (`communities.cpp`) push and leave it. [2.51-offline]
 - **What firing the open world costs.** A running phase that a host's
   fact wakes goes on: it sets its own facts, switches its communities and
   variants, can start a fixer's call or a street story. None of it can

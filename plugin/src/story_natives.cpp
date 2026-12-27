@@ -10,6 +10,7 @@
 #include "degradations.hpp"
 #include "engine/access.hpp"
 #include "engine/casts.hpp"
+#include "engine/communities.hpp"
 #include "engine/conversations.hpp"
 #include "engine/journal.hpp"
 #include "engine/lipsync.hpp"
@@ -1148,6 +1149,16 @@ struct TandemStory : Red::IScriptable {
     for (const auto ref : own::PeopleOf(id.c_str()))
       out.EmplaceBack(Red::CString(std::string(ref).c_str()));
     return out;
+  }
+  // Whether they are switched off now (own::PeopleGo).
+  static bool OwnPeopleGo(std::int32_t bodies, float nearest, bool seen) {
+    return own::PeopleGo(bodies, nearest, seen);
+  }
+  // A community (its one `entry`, or all) or a spawner switched as the
+  // game's quest nodes do (engine/communities.hpp). False: nothing asked.
+  static bool SwitchPeople(std::uint64_t node, Red::CName entry, bool spawner, bool on) {
+    return spawner ? engine::SwitchSpawner(node, on)
+                   : engine::SwitchCommunity(node, entry.hash, on);
   }
   static Red::CString OwnPinPath(Red::CString id) {
     const auto *content = own::Find(id.c_str());
@@ -3150,6 +3161,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(OwnGigsReport);
   RTTI_METHOD(OwnFacts);
   RTTI_METHOD(OwnPeople);
+  RTTI_METHOD(OwnPeopleGo);
+  RTTI_METHOD(SwitchPeople);
   RTTI_METHOD(OwnPinPath);
   RTTI_METHOD(OwnQuestPath);
   RTTI_METHOD(SendEffect);

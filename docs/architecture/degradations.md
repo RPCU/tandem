@@ -169,6 +169,7 @@ names of `engine-access.md`.
 | `look shape` | degraded | state | `engine/look.cpp` `CheckLookShape` | the shape of our V's face and its breast size are not sent: the others see the default ones |
 | `third-person mark` | degraded | state | `engine/access.cpp` | a puppet's clothes may stay first-person ones |
 | `quest prefabs` | degraded | state | `engine/prefabs.cpp` | a guest does not see the host's quest interiors |
+| `community switch` | degraded | state | `engine/communities.cpp` | the people of an activity our own game finished in a session are not sent away at home: the fight stands there again under a done pin (`quest-carryover.md`) |
 | `world nodes` | degraded | state | `engine/worldstate.cpp` | a guest in the host's world keeps its own story's world nodes and prefab variants (a quest's barricades, set dressing) |
 | `workspots` | degraded | state | `engine/workspots.cpp` | an NPC's workspot is not read |
 | `physics watch` | degraded | state | `engine/physics.cpp` | a long physics pause is not watched |

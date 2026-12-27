@@ -484,16 +484,17 @@ long before a V comes by, and deactivates them at its end, so the join's save
 has them out and the fight stood there again under a done pin. The pass sends
 away each of them its phase switches both ways (`own::PeopleOf`,
 `core/src/own_people.inc`: 416 of 154 of the 160 NCPD activities with a phase
-of their own, by the same tool), as its phase does (Codeware's
-`WorldStateSystem`), once none of them is in our world, at every load until
-they are away: far from it, at the first look after the load; loaded beside
-it, they stand there until our V has gone far enough for them to stream out,
-then they are gone for good (`own-hustle-home`, 2026-12-27: home at the
-nearest one, nothing sent in 80 s, no crash; which wait it was,
-`own-hustle-gone` is to say). Why they still wait is a debug line each 5 s
-(`own: people not sent away yet`), how they are now `cmd story own people`;
-that every reference is a node of the world: `owncontent.py --offline
---check-people`. Its loot stays; taking it runs the graph's end, which pays
+of their own, by the same tool), at every load until each is off, asked the
+way the game's own quest node asks (`People.reds`,
+`plugin/src/engine/communities.cpp`: queued for the community system's own
+pass; Codeware's call runs that pass beside it, and crashed the game with
+people out). Never before our V's eyes (`own::PeopleGo`): none of them stands
+as a body, or none within 40 m nor in its picture. The engine's active ids
+say nothing of it: they stay with our V 1.7 km off and every body gone. That
+every reference is a node of the world: `owncontent.py --offline
+--check-people`; how they are now: `cmd story own people`; why they wait: a
+debug line at each look (`own: people not sent away yet`; `own-hustle-home`,
+2026-12-27: home near one, nothing sent in 80 s while the ids were asked). Its loot stays; taking it runs the graph's end, which pays
 nothing and tidies up. A completed activity's phase refused as a gig's is
 would leave its people out for good: not done. **Dogtown's airdrops** have no
 such state: they come again by design, in solo as at home. A gig's own quest phase is

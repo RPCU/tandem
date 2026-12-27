@@ -246,6 +246,10 @@ constexpr Info kCatalogue[] = {
     {"world nodes", Degraded, State,
      "a guest in the host's world keeps its own story's world nodes and prefab variants (a "
      "quest's barricades and set dressing)"},
+    // The engine's community system (engine/communities.cpp).
+    {"community switch", Degraded, State,
+     "the people of an activity our own game finished in a session are not sent away at home: "
+     "the fight stands there again, though its pin says done"},
     {"host world node", Degraded, Fallback,
      "one of the host's story world nodes or prefab variants is not set in a guest's world: it "
      "stands as the guest's own story has it, for now or for good"},

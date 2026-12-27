@@ -302,6 +302,12 @@ public native class TandemStory extends IScriptable {
   public static native func OwnFacts(id: String) -> array<String>;
   // An activity's communities ("c REF") and spawners ("s REF").
   public static native func OwnPeople(id: String) -> array<String>;
+  // Whether they are switched off now: none stands as a body, or none in
+  // our V's picture nor near it (own::PeopleGo).
+  public static native func OwnPeopleGo(bodies: Int32, nearest: Float, seen: Bool) -> Bool;
+  // A community (its one `entry`, n"None": all) or a spawner switched the
+  // quest nodes' way: asked of the engine, done by its own next pass.
+  public static native func SwitchPeople(node: Uint64, entry: CName, spawner: Bool, on: Bool) -> Bool;
   public static native func OwnPinPath(id: String) -> String;
   public static native func OwnQuestPath(id: String) -> String;
   // The gigs done apart that stand in this world (catalogue ids): their own

@@ -257,6 +257,10 @@ bool GigDone(std::int32_t kind, std::int32_t state, bool apart) {
   return apart && gig && state == 3;
 }
 
+bool PeopleGo(std::int32_t bodies, float nearest, bool seen) {
+  return bodies <= 0 || (!seen && nearest >= kPeopleUnseen);
+}
+
 bool GigMoved(std::int32_t kind, std::int32_t objectiveState, bool apart) {
   return GigDone(kind, objectiveState, apart);
 }

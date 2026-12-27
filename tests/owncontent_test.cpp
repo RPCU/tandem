@@ -444,6 +444,15 @@ TEST_CASE("a gig of ours under way holds the region until it is over, left or fo
   CHECK(hold.Quest() == 8);
 }
 
+TEST_CASE("an activity's people go while nobody can see them vanish") {
+  CHECK(own::PeopleGo(0, -1.f, false)); // none stands here
+  CHECK(own::PeopleGo(5, 74.f, false)); // our V has its back to them
+  CHECK_FALSE(own::PeopleGo(5, 74.f, true));
+  CHECK_FALSE(own::PeopleGo(1, 39.f, false)); // heard and felt, if not seen
+  CHECK(own::PeopleGo(1, own::kPeopleUnseen, false));
+  CHECK_FALSE(own::PeopleGo(1, -1.f, false)); // how far is not known
+}
+
 TEST_CASE("only a gig's objective done while apart is one under way") {
   CHECK(own::GigMoved(3, 3, true));        // a street story's, succeeded
   CHECK(own::GigMoved(4, 3, true));        // a cyberpsycho's
