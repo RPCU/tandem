@@ -25,7 +25,8 @@ public class TandemHostWorld {
   private let m_refusedAt: array<Float>;
   private let m_refusedSaid: array<Int32>;
   // Entries switched no faster than one each 0.25 s (m_nextChange), and
-  // none while its people are in our world (said once a session).
+  // none off while its people stand near our V or in its picture (said once a
+  // session).
   private let m_now: Float;
   private let m_nextChange: Float;
   // Of this session: entries switched off and on, those that wait for their
@@ -425,40 +426,15 @@ public class TandemHostWorld {
     }
   }
 
-  // An entry whose people are in our world (spawned, spawning, restored or
-  // reserved): switched off under them, a job thread still reading one of
-  // them read a freed entity (exe+0x22ca442 under 0x1404d2254, the
-  // 2026-11-29 crash, 2 s after a run of entries off). Such an entry is
-  // left until its people have streamed out; the engine spawns an entry
-  // switched on by itself, as a quest's node does.
-  private func EntryLive(world: ref<WorldStateSystem>, index: Int32) -> Bool {
-    let community = world.GetCommunity(CreateNodeRef(TandemWorldOverlay.EntryRef(index)));
-    return IsDefined(community) && TandemHostWorld.PeopleOut(community);
-  }
-
-  // Some of a community's people are in our world, or on their way in or out
-  // (OwnContent.reds asks too).
-  public static func PeopleOut(community: ref<CommunityWrapper>) -> Bool {
-    // Any people of the community, not only the entry's: its entries share
-    // their spots and areas (the crash came again on entries whose own lists
-    // were empty, 2026-11-29 18:04 and 18:07).
-    let active = community.GetActiveEntityIDs();
-    if ArraySize(active) > 0 {
-      return true;
-    }
-    let entries = community.GetEntries();
-    for entry in entries {
-      if IsDefined(entry) {
-        let spawned = entry.GetSpawnedEntityIDs();
-        let spawning = entry.GetSpawningEntityIDs();
-        let restored = entry.GetRestoredEntityIDs();
-        let reserved = entry.GetReservedEntityIDs();
-        if ArraySize(spawned) > 0 || ArraySize(spawning) > 0 || ArraySize(restored) > 0 || ArraySize(reserved) > 0 {
-          return true;
-        }
-      }
-    }
-    return false;
+  // An entry to switch off whose people would vanish before our V's eyes:
+  // one of its community near our V or in its picture (own::PeopleGo). The
+  // engine's ids for them are no sign (they stay with every body gone), and
+  // no crash hangs on it any more: the switch is queued for the community
+  // system's own pass (People.reds), not run beside it as Codeware's, which
+  // read a stub gone (2026-11-29).
+  private func EntryLive(index: Int32) -> Bool {
+    let look = TandemPeople.Look(this.m_game, s"c \(TandemWorldOverlay.EntryRef(index))");
+    return !TandemStory.OwnPeopleGo(look.bodies, look.nearest, look.seen);
   }
 
   // script logic: engine glue (what to do is core's, WantEntry; the rest
@@ -472,17 +448,17 @@ public class TandemHostWorld {
     let phase = "";
     let ours = this.EntryActive(world, index, phase);
     let act = TandemWorldOverlay.WantEntry(index, ours);
-    this.NoteWait(index, act != 0 && this.EntryLive(world, index));
+    this.NoteWait(index, act == 2 && this.EntryLive(index));
     if act == 0 {
       return;
     }
     let ref = CreateNodeRef(TandemWorldOverlay.EntryRef(index));
     let name = TandemWorldOverlay.EntryName(index);
     if ArrayContains(this.m_waits, index) {
-      // Asked again at its next pass (about 7 s), until its people are gone.
+      // Asked again at its next pass (about 7 s), until our V cannot see it.
       if !this.m_liveSaid {
         this.m_liveSaid = true;
-        TandemDegraded.Fallback("host entry", s"\(TandemWorldOverlay.EntryRef(index)) \(name) and others: their people are in our world, switched once they stream out");
+        TandemDegraded.Fallback("host entry", s"\(TandemWorldOverlay.EntryRef(index)) \(name) and others: their people stand near our V or in its picture, switched off once they do not");
       }
       return;
     }
@@ -505,22 +481,11 @@ public class TandemHostWorld {
       ArrayErase(this.m_refused, refused);
       ArrayErase(this.m_refusedAt, refused);
     }
-    if act == 1 {
-      if StrLen(name) == 0 {
-        world.ActivateCommunity(ref);
-      } else {
-        world.ActivateCommunity(ref, StringToName(name));
-        let wantedPhase = TandemWorldOverlay.WantPhase(index);
-        if StrLen(wantedPhase) > 0 {
-          world.SetCommunityPhase(ref, StringToName(name), StringToName(wantedPhase));
-        }
-      }
-    } else {
-      if StrLen(name) == 0 {
-        world.DeactivateCommunity(ref);
-      } else {
-        world.DeactivateCommunity(ref, StringToName(name));
-      }
+    let people = s"c \(TandemWorldOverlay.EntryRef(index))\(StrLen(name) > 0 ? s" \(name)" : "")";
+    let wanted = act == 1 && StrLen(name) > 0 ? TandemWorldOverlay.WantPhase(index) : "";
+    let phase = StrLen(wanted) > 0 ? StringToName(wanted) : n"None";
+    if !TandemPeople.Switch(people, act == 1, phase) {
+      return; // (the entry "community switch" says why)
     }
     this.m_entriesOn += act == 1 ? 1 : 0;
     this.m_entriesOff += act == 1 ? 0 : 1;

@@ -1249,16 +1249,18 @@ the engine's way and the game does the rest:
    story put them. One that does not take is the fallback `host entry`
    (no such community here: tried again 30 s later, said once a session;
    until 2026-12-14 never again in the session).
-   An entry of a community any of whose people are in our world (active,
-   or any entry's spawned, spawning, restored or reserved: its entries
-   share spots and areas) is not switched: it waits until they have
-   streamed out (the fallback `host entry`, said once a session); at most
-   one entry changes every 0.25 s. Switched off under its people, a job
-   thread still reading one of them read a freed entity (the 2026-11-29
-   crash, §13.191); it came again in 2 of 5 runs with the entry's own
-   people checked alone, and in none of 26 since the whole community is
-   (#349: `hostworld-leave` and `hostworld-crash` 20 runs, entries on;
-   `hostworld-crash-facts` 6, facts alone; instance a, 2026-11-29).
+   Asked the way the game's own quest nodes ask (`People.reds`,
+   `engine/communities.cpp`): queued for the community system's own pass. An
+   entry is not switched off before our V's eyes: it waits while anyone of its
+   community stands within 40 m of our V or in its picture
+   (`own::PeopleGo`; the fallback `host entry`, said once a session); at most
+   one entry changes every 0.25 s. Until 2026-12-27 Codeware's calls did it,
+   which run that pass beside the system's own: with people out a job thread
+   read a stub gone (the 2026-11-29 crash, §13.191: `hostworld-leave` and
+   `hostworld-crash` in 2 of 5 runs), so any entry whose engine ids were not
+   empty waited, and those stay with every body gone: some never went off. The
+   session's end says how many were asked, off, on and waiting (`host world:
+story entries of this session`). Not run in game since.
    `host_entries = off` (tandem.ini, the chosen state `host entries`,
    said from the world's start) sets the facts alone:
    `hostworld-crash-facts` tells the entries' part of a crash from the

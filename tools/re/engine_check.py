@@ -847,6 +847,7 @@ SLOTS = [
     ("worldstate.cpp", "questWorldStateSystem", "kSetVariantsSlot * 8", "kSetVariants", "is"),
     ("communities.cpp", "gameCommunitySystem", "kCommunityOnSlot", "kCommunityOn", "is"),
     ("communities.cpp", "gameCommunitySystem", "kCommunityOffSlot", "kCommunityOff", "is"),
+    ("communities.cpp", "gameCommunitySystem", "kCommunityPhaseSlot", "kCommunityPhase", "is"),
     ("communities.cpp", "gameCommunitySystem", "kSpawnerOffSlot", "kSpawnerOff", "is"),
     ("quests.cpp", "questPhaseInstance", "kExecutePathSlot * 8", "kPhaseExecutePath", "is"),
     ("quests.cpp", None, "kExecutePathSlot * 8", "kRootExecutePath", "is"),

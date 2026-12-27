@@ -128,7 +128,7 @@ public class TandemPeople {
 
   // Asked of the engine. False: nothing asked (no such node in our world, or
   // the engine is not laid out as we know it: the entry "community switch").
-  public static func Switch(people: String, on: Bool) -> Bool {
+  public static func Switch(people: String, on: Bool, opt phase: CName) -> Bool {
     let world = GameInstance.GetWorldStateSystem();
     if !IsDefined(world) || !world.IsReady() {
       return false;
@@ -140,7 +140,7 @@ public class TandemPeople {
     }
     let spawner = StrBeginsWith(people, "s ") || !IsDefined(world.GetCommunity(ref));
     let id = Cast<EntityID>(global);
-    return TandemStory.SwitchPeople(EntityID.ToHash(id), TandemPeople.EntryOf(people), spawner, on);
+    return TandemStory.SwitchPeople(EntityID.ToHash(id), TandemPeople.EntryOf(people), spawner, on, phase);
   }
 }
 

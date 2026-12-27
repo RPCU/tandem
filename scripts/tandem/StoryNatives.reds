@@ -307,7 +307,9 @@ public native class TandemStory extends IScriptable {
   public static native func OwnPeopleGo(bodies: Int32, nearest: Float, seen: Bool) -> Bool;
   // A community (its one `entry`, n"None": all) or a spawner switched the
   // quest nodes' way: asked of the engine, done by its own next pass.
-  public static native func SwitchPeople(node: Uint64, entry: CName, spawner: Bool, on: Bool) -> Bool;
+  // `phase` (on): the one that entry is to play, n"None" as it is. A spawner
+  // goes on in a test game alone.
+  public static native func SwitchPeople(node: Uint64, entry: CName, spawner: Bool, on: Bool, phase: CName) -> Bool;
   public static native func OwnPinPath(id: String) -> String;
   public static native func OwnQuestPath(id: String) -> String;
   // The gigs done apart that stand in this world (catalogue ids): their own

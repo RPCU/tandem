@@ -21,6 +21,9 @@ bool CheckCommunities();
 // hash, 0: all). False: nothing asked (the feature is off, no system yet).
 // True says no more than asked: a node the system does not know is dropped
 // there, and the people go with its next passes.
-bool SwitchCommunity(std::uint64_t node, std::uint64_t entry, bool on);
+// `phase`: the one the entry is to play (a CName's hash, 0: as it is).
+bool SwitchCommunity(std::uint64_t node, std::uint64_t entry, bool on, std::uint64_t phase = 0);
+// On: for a test alone (own-switch-soak; the caller asks): that slot's
+// function has no hash to check it by.
 bool SwitchSpawner(std::uint64_t node, bool on);
 } // namespace tandem::plugin::engine
