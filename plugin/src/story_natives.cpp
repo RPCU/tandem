@@ -1156,9 +1156,13 @@ struct TandemStory : Red::IScriptable {
   }
   // A community (its one `entry`, or all) or a spawner switched as the
   // game's quest nodes do (engine/communities.hpp). False: nothing asked.
-  static bool SwitchPeople(std::uint64_t node, Red::CName entry, bool spawner, bool on) {
-    return spawner ? engine::SwitchSpawner(node, on)
-                   : engine::SwitchCommunity(node, entry.hash, on);
+  // `phase` (switched on): the one that entry is to play. A spawner goes on
+  // in a test game alone (its slot has no hash to be checked by).
+  static bool SwitchPeople(std::uint64_t node, Red::CName entry, bool spawner, bool on,
+                           Red::CName phase) {
+    if (spawner)
+      return (!on || Runtime::Get().config.test) && engine::SwitchSpawner(node, on);
+    return engine::SwitchCommunity(node, entry.hash, on, phase.hash);
   }
   static Red::CString OwnPinPath(Red::CString id) {
     const auto *content = own::Find(id.c_str());

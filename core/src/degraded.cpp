@@ -248,8 +248,9 @@ constexpr Info kCatalogue[] = {
      "quest's barricades and set dressing)"},
     // The engine's community system (engine/communities.cpp).
     {"community switch", Degraded, State,
-     "the people of an activity our own game finished in a session are not sent away at home: "
-     "the fight stands there again, though its pin says done"},
+     "people whom the story has moved on are not switched on or off: an activity our own game "
+     "finished in a session stands there again at home, and a guest's own story people stay in "
+     "the host's world"},
     {"host world node", Degraded, Fallback,
      "one of the host's story world nodes or prefab variants is not set in a guest's world: it "
      "stands as the guest's own story has it, for now or for good"},
