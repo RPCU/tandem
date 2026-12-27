@@ -115,6 +115,10 @@ public native class TandemProgress extends IScriptable {
   // name, for the log; how close our V stands to trade.
   public static native func VendorShop(vendorRecord: Bool, entity: EntityID, distance: Float, proxyDead: Bool, sessionDead: Bool, free: Bool, ownFound: Bool, ownVendor: Bool, ownAlive: Bool, accessible: Bool) -> Int32
   public static native func VendorPrompts(shop: Int32, talking: Bool) -> Bool
+  // Whether what holds our V talks (`talking`): a dialogue's choices up, or a
+  // scene at tier 2 and up whose choices were up `quiet` s ago (`hadHub`) or
+  // that began `quiet` s ago.
+  public static native func VendorTalks(hub: Bool, tier: Int32, hadHub: Bool, quiet: Float) -> Bool
   public static native func VendorShopName(shop: Int32) -> String
   public static native func VendorReach() -> Float
   // tandem.ini `leave`: 0 stay, 1 save, 2 reload.

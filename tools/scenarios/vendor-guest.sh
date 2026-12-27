@@ -56,7 +56,8 @@ cmd vendor
 expect 'vendor: 1 vendors. proxies' 10
 note "$(since | grep -E '  npc [0-9]+: .*entity' | tail -1)"
 # Beside it: the prompt, or, while the vendor's own conversation holds our V,
-# none (vendors::Prompts: its choices own the key) and its shop's choice.
+# none (vendors::Prompts: its choices own the key) and its shop's choice, or
+# the prompt after all where that scene offers a guest no choice.
 # Viktor's dialogue takes our V as it arrives, before the join (`story: our
 # own scene (tier 2) is playing as we join`), and runs on a guest, its quest
 # options closed (pair-listen-vendor): his ripperdoc's choice, SHOP_CHOICE,
@@ -67,17 +68,28 @@ expect 'vendor: beside .*: (trade prompt shown|no trade prompt while a conversat
 note "$(since | grep -E 'vendor: .* greets our V' | tail -1)"
 if since | has -E 'vendor: beside .*: no trade prompt while a conversation holds our V'; then
   shop_choice=${SHOP_CHOICE:-Need to think on replacing my implants.}
-  hub=''
+  # Its choices come up, or it has none for a guest (beside the host Viktor's
+  # own dialogue is the host's; a quest's scene waits there with its options
+  # closed): then the trade prompt comes within 10 s (vendors::Talks). One of
+  # the two, always: with neither a player has no way into the shop.
+  hub='' prompt=''
   for _ in $(seq 1 15); do
+    prompt=$(await 'vendor: beside .*: trade prompt shown \(a scene holds our V and offers it no choice' 1 || true)
+    [ -z "$prompt" ] || break
     cmd test choice
     hub=$(await 'test choice: [1-9][0-9]* hub\(s\) up' 2 || true)
     [ -z "$hub" ] || break
-    pause 1 # settle: the vendor's greeting before its talk choice (no line says when)
   done
-  [ -n "$hub" ] || fail "a conversation holds our V beside the vendor, and no hub of it is up"
-  note "the conversation's hub: ${hub#*test choice: }"
-  # ChoiceApply (F, key code 33) takes the first option, as the game selects it.
-  has -F ": \"$shop_choice\"" <<<"$hub" || fail "the conversation's first option is not its shop's (\"$shop_choice\"): ${hub#*test choice: }"
+  [ -n "$hub$prompt" ] || fail "a scene holds our V beside the vendor, and neither its choices nor the trade prompt came: no way into the shop"
+  if [ -n "$prompt" ]; then
+    note "no choice of the scene's: ${prompt#*vendor: }"
+    shot vendor-guest-prompt-in-scene
+  else
+    note "the conversation's hub: ${hub#*test choice: }"
+    # ChoiceApply (F, key code 33) takes the first option, as the game selects it.
+    has -F ": \"$shop_choice\"" <<<"$hub" || fail "the conversation's first option is not its shop's (\"$shop_choice\"): ${hub#*test choice: }"
+  fi
+  # The key: the conversation's first option, or the prompt's Trade.
   $game key 33 >/dev/null
   expect 'vendor: the shop.s screen is up' 15
   expect 'activities: our V is busy in a shop' 10

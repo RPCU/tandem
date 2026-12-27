@@ -130,8 +130,14 @@ starting again after it: no layer of a vendor's proxy ever activated then
   `VendorPrompts`), offered every tick between scans; `TakePress` opens
   (`TandemVendors.Open`, which says why a shop stays shut). None, the
   game's or ours, while a conversation holds our V (`vendors::Prompts`,
-  `TandemPrompts.Talking`): its choices own the key, and a vendor's own
-  dialogue carries its shop (Viktor's on a guest, pair-listen-guest).
+  `vendors::Talks`): its choices own the key, and a vendor's own
+  dialogue carries its shop (Viktor's on a guest, pair-listen-guest). A
+  scene may hold our V at tier 2 and offer it nothing, for as long as it
+  stays: beside the host Viktor's dialogue is the host's, and a quest's scene
+  waits there with its options closed to a guest (`vendor-guest` and three
+  two-game runs, 2026-12-27: no way into his shop). So a scene whose choices
+  never came for 10 s, or were last up 45 s ago, holds the prompt no longer:
+  the drawn one then (not run in game).
 
 ## Tests
 

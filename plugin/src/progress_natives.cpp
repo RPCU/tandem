@@ -366,6 +366,9 @@ struct TandemProgress : Red::IScriptable {
     return shop >= 0 && shop <= static_cast<std::int32_t>(vendors::Shop::Locked) &&
            vendors::Prompts(static_cast<vendors::Shop>(shop), talking);
   }
+  static bool VendorTalks(bool hub, std::int32_t tier, bool hadHub, float quiet) {
+    return vendors::Talks(hub, tier, hadHub, quiet);
+  }
   static Red::CString VendorShopName(std::int32_t shop) {
     if (shop < 0 || shop > static_cast<std::int32_t>(vendors::Shop::Locked))
       return Red::CString("?");
@@ -665,6 +668,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemProgress, "TandemProgress", {
   RTTI_METHOD(VendorsReset);
   RTTI_METHOD(VendorShop);
   RTTI_METHOD(VendorPrompts);
+  RTTI_METHOD(VendorTalks);
   RTTI_METHOD(VendorShopName);
   RTTI_METHOD(VendorReach);
   RTTI_METHOD(LeaveMode);

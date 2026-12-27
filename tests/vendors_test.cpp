@@ -63,6 +63,18 @@ TEST_CASE("a shop opens on our own world's vendor, and says why when it does not
                           Shop::Busy, Shop::NotHere, Shop::Locked})
     CHECK_FALSE(vendors::Prompts(shop, true));
   CHECK(Decide(Beside()) == Shop::Open);
+  // Which holds talk: choices up now; a scene just begun, its choices still to
+  // come; one between two of its choices.
+  CHECK(vendors::Talks(true, 1, true, 0.f));
+  CHECK(vendors::Talks(true, 2, true, 0.f));
+  CHECK_FALSE(vendors::Talks(false, 1, false, 0.f));
+  CHECK_FALSE(vendors::Talks(false, 1, true, 1.f));
+  CHECK(vendors::Talks(false, 2, false, 8.f)); // Viktor's: up 8 s after we came
+  CHECK(vendors::Talks(false, 2, true, 37.f)); // the longest of his lines
+  // One that never offers a choice holds the shop no longer (vendor-guest,
+  // 2026-12-27: tier 2 for 35 s and more, no hub).
+  CHECK_FALSE(vendors::Talks(false, 2, false, vendors::kTalkBegins));
+  CHECK_FALSE(vendors::Talks(false, 2, true, vendors::kTalkGoesOn));
 
   // Dead: the owner's NPC, the session's word, or our own world's copy.
   ask = Beside();
