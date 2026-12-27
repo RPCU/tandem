@@ -121,6 +121,10 @@ public class TandemWheelsSync {
   // last request; shots played for gunners.
   private let m_gunnerFiredBody: array<EntityID>;
   private let m_gunnerFiredAt: array<Float>;
+  // The vehicles whose guns fired a shot told us (FireAt), and when last:
+  // their NPC combat is taken off again once they rest (RestGuns).
+  private let m_firedBodies: array<wref<VehicleObject>>;
+  private let m_firedAt: array<Float>;
   // The vehicle of ours whose guns follow a remote gunner's aim now.
   private let m_gunsAimed: wref<VehicleObject>;
   private let m_lastTurret: Float;
@@ -343,6 +347,7 @@ public class TandemWheelsSync {
     this.FollowRollers(system);
     this.Aim();
     this.Turret(system);
+    this.RestGuns(3.0);
     if now - this.m_lastCheck >= 1.0 {
       this.m_lastCheck = now;
       this.Check(system);
@@ -368,6 +373,7 @@ public class TandemWheelsSync {
     ArrayClear(this.m_putBack);
     ArrayClear(this.m_putBackAt);
     this.StopGuns();
+    this.RestGuns(-1.0);
     this.m_rolling = null;
     this.m_gunnerOf = 0u;
     this.m_sent = false;
@@ -1505,7 +1511,7 @@ public class TandemWheelsSync {
         return;
       }
       this.NoteGunnerFired(body);
-      TandemWheelsSync.FireAt(body, target);
+      this.Fires(body, target);
       this.m_turretShots += 1;
       if this.m_turretShots == 1 || this.m_turretShots % 10 == 0 {
         TandemNative.Log(s"wheels: our vehicle \(event.vehicle) fires for its gunner, player \(event.player) (\(this.m_turretShots) shot(s), armed \(body.IsArmedVehicle()))");
@@ -1513,7 +1519,41 @@ public class TandemWheelsSync {
       return;
     }
     // A copy's shot: cosmetic here (CausedElsewhere drops what it hits).
+    this.Fires(body, target);
+  }
+
+  private func Fires(body: ref<VehicleObject>, target: Vector4) -> Void {
     TandemWheelsSync.FireAt(body, target);
+    let i = 0;
+    while i < ArraySize(this.m_firedBodies) {
+      if this.m_firedBodies[i] == body {
+        this.m_firedAt[i] = this.m_now;
+        return;
+      }
+      i += 1;
+    }
+    ArrayPush(this.m_firedBodies, body);
+    ArrayPush(this.m_firedAt, this.m_now);
+  }
+
+  // NPC combat off again on those that fired none for `after` seconds, or it
+  // stayed on for good and the game went on running their weapons. Not our
+  // vehicle while it aims for its gunner (StopGuns); one in a burst: later,
+  // or never at the session's end (`after` below 0), as StopGuns.
+  private func RestGuns(after: Float) -> Void {
+    let i = ArraySize(this.m_firedBodies) - 1;
+    while i >= 0 {
+      let body = this.m_firedBodies[i];
+      let bursts = IsDefined(body) && body.IsNPCShooting();
+      if after < 0.0 || !IsDefined(body) || (!bursts && this.m_now - this.m_firedAt[i] >= after) {
+        if IsDefined(body) && !bursts && body != this.m_gunsAimed {
+          body.EnableNPCCombat(false);
+        }
+        ArrayErase(this.m_firedBodies, i);
+        ArrayErase(this.m_firedAt, i);
+      }
+      i -= 1;
+    }
   }
 
   // A vehicle's own guns at a point, the way vanilla's armed cars fire at

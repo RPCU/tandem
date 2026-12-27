@@ -413,3 +413,65 @@ public class TandemVmTestCarShots {
     TandemVmEqualInt(TandemVmTestCarShots.On(1u, 2u, 4, false, false, shot), 2, "an NPC of ours not shared yet: told");
   }
 }
+
+// ---- a partner's shots on its copy (OnFire, RestGuns) ----
+
+public class VmGunCar extends VmCar {
+  public let vmCombat: Bool;
+  public let vmBurst: Bool;
+  public let vmShots: Int32;
+
+  public func IsNPCShooting() -> Bool {
+    return this.vmBurst;
+  }
+
+  public func EnableNPCCombat(enable: Bool) -> Void {
+    this.vmCombat = enable;
+  }
+
+  public func NPCShoot(target: Vector4, shots: Uint32) -> Void {
+    this.vmShots += 1;
+  }
+}
+
+@addMethod(TandemWheelsSync)
+public func VmFires(body: ref<VehicleObject>, now: Float) -> Void {
+  this.m_now = now;
+  this.Fires(body, new Vector4(50.0, 0.0, 0.0, 1.0));
+}
+
+@addMethod(TandemWheelsSync)
+public func VmRest(now: Float, after: Float) -> Int32 {
+  this.m_now = now;
+  this.RestGuns(after);
+  return ArraySize(this.m_firedBodies);
+}
+
+public class TandemVmTestCopyGuns {
+  // NPC combat goes on for a shot told us, and off again 3 s after the last.
+  public static func TestACopysGunsRest() -> Void {
+    VmScene.Reset();
+    let wheels = new TandemWheelsSync();
+    let car = new VmGunCar();
+    wheels.VmFires(car, 10.0);
+    wheels.VmFires(car, 12.0);
+    TandemVmAssert(car.vmCombat && car.vmShots == 2, "it fires");
+    TandemVmEqualInt(wheels.VmRest(14.9, 3.0), 1, "between two bursts: kept");
+    TandemVmAssert(car.vmCombat, "still on");
+    car.vmBurst = true;
+    TandemVmEqualInt(wheels.VmRest(16.0, 3.0), 1, "in a burst: later");
+    car.vmBurst = false;
+    TandemVmEqualInt(wheels.VmRest(16.1, 3.0), 0, "at rest");
+    TandemVmAssert(!car.vmCombat, "off again");
+  }
+
+  // The session ends between two shots: off at once.
+  public static func TestTheSessionsEndRestsThem() -> Void {
+    VmScene.Reset();
+    let wheels = new TandemWheelsSync();
+    let car = new VmGunCar();
+    wheels.VmFires(car, 10.0);
+    TandemVmEqualInt(wheels.VmRest(10.1, -1.0), 0, "forgotten");
+    TandemVmAssert(!car.vmCombat, "off");
+  }
+}
