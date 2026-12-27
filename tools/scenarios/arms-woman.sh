@@ -52,6 +52,15 @@ for arm in mantis gorilla monowire launcher; do
   synced
   since | grep -a "'s parts shown:" | tail -1 >"$out/parts-$arm.txt"
   [ "$arm" != mantis ] || grep -q 'mantisblade_left_blade' "$out/parts-$arm.txt" || missed+=("$record drawn: no blade on the body")
+  # Whose hands they are, by name: a brand's monowire and a woman's are the ones
+  # without a cable of their own, a man's plain one has none of those.
+  if [ "$arm" = monowire ]; then
+    if [ "$body" = female ] || [ "${STYLE:-plain}" = brand ]; then
+      grep -q 'monowire_whip_l_cableless' "$out/parts-$arm.txt" || missed+=("$record drawn: not the partner's hands, our V's")
+      ! grep -q '_ma__monowire_whip_l ' "$out/parts-$arm.txt" || missed+=("$record drawn: our V's plain hands on the body")
+    fi
+    [ "$(grep -o '_whip1_l' "$out/parts-$arm.txt" | wc -l)" -le 1 ] || missed+=("$record drawn: its cables twice")
+  fi
   [ "$arm" != monowire ] || grep -q '_whip1_l' "$out/parts-$arm.txt" || missed+=("$record drawn: no cable on the body")
   pause 3 # settle: she stands with them drawn
   aim_at_partner ours tandem-peer
