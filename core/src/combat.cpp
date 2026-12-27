@@ -131,6 +131,16 @@ OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechan
   return nonlethal && defeatMechanic ? OwnBlow::KnockOut : OwnBlow::Kill;
 }
 
+HuntWord HuntWordOf(const Hunt &hunt) {
+  if (hunt.found)
+    return hunt.countLost && !hunt.held ? HuntWord::In : HuntWord::Keep;
+  // (A bad time: no word.)
+  if (!hunt.held || hunt.others ||
+      !(hunt.quietFor >= (hunt.countLost ? kHuntQuietLost : kHuntQuiet)))
+    return HuntWord::Keep;
+  return hunt.countLost ? HuntWord::Out : HuntWord::Odd;
+}
+
 bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
   return (stealthFlags & 2) == 0 && !spectating;
 }
@@ -443,5 +453,27 @@ std::vector<proto::NpcStrike> NpcStrikeMerger::Due(std::uint64_t nowUs) {
 std::size_t NpcStrikeMerger::Held() const {
   return static_cast<std::size_t>(
       std::ranges::count_if(m_pairs, [](const auto &entry) { return entry.second.held; }));
+}
+
+float PartShare(bool boss) { return boss ? kPartBossShare : kPartShare; }
+
+TookPart TookPartIn(const Fallen &fallen) {
+  const auto within = [](float ago, float most) { return ago >= 0.f && ago <= most; };
+  if (!fallen.byPlayer || fallen.paid || fallen.elsewhere || !within(fallen.metres, kPartReach))
+    return TookPart::None;
+  if (fallen.share >= PartShare(fallen.boss) && within(fallen.hurtAgo, kPartHurtFor))
+    return TookPart::Damage;
+  if (within(fallen.effectAgo, kPartEffectFor))
+    return TookPart::Effect;
+  if (fallen.sameCar)
+    return TookPart::Car;
+  if (!fallen.fighter || fallen.metres > kPartBesideReach)
+    return TookPart::None;
+  if (within(fallen.helpAgo, kPartHelpFor) && within(fallen.foughtAgo, kPartFoughtHelping))
+    return TookPart::Beside;
+  if (within(fallen.foughtAgo, kPartFoughtFor) && within(fallen.deedAgo, kPartDeedFor) &&
+      within(fallen.deedMetres, kPartDeedReach))
+    return TookPart::Beside;
+  return TookPart::None;
 }
 } // namespace tandem::combat

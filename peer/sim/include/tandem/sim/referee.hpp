@@ -68,6 +68,10 @@ public:
     // Sizes (encoded bytes).
     std::size_t playerStateBytes{64};
     std::size_t stateBytes{1372}; // beyond it ENet fragments, reliably
+    // Two members of one community entry at one post, told after this long
+    // (0: never, ids.one-person): the block's games alone (block.cpp), whose
+    // worlds stand a step apart; in a real world two posts may be as near.
+    std::uint64_t onePostUs{};
     // A state held and never released.
     std::uint64_t takedownHoldUs{30'000'000};
     std::uint64_t grappleHoldUs{300'000'000};

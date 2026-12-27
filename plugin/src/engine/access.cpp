@@ -18,6 +18,7 @@
 #include "look.hpp"
 #include "mappins.hpp"
 #include "nodeprops.hpp"
+#include "ownlook.hpp"
 #include "physics.hpp"
 #include "poses.hpp"
 #include "posestream.hpp"
@@ -69,6 +70,7 @@ constexpr std::string_view kOrder[] = {
     feature::kLooks,
     feature::kLookKeys,
     feature::kLookShape,
+    feature::kOwnLook,
     feature::kThirdPerson,
     feature::kPoseStream,
     feature::kQuestNodes,
@@ -102,6 +104,7 @@ constexpr std::string_view kOrder[] = {
     feature::kNpcRarity,
     feature::kKinematicForceGuard,
     feature::kTargetingGuard,
+    feature::kHunterCount,
     feature::kRainWetness,
     feature::kVehicleLamps,
     feature::kLipsync,
@@ -362,6 +365,7 @@ void CheckAccess() {
   CheckClipLengths();
   CheckLooks();
   CheckLookShape();
+  CheckOwnLook();
   CheckThirdPerson();
   CheckPoseStream();
   CheckQuests();

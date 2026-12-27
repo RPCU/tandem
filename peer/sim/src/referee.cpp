@@ -1699,11 +1699,15 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
                       std::ranges::find(m.shape.begin(), m.shape.begin() + static_cast<long>(i),
                                         m.shape[i].region, &p::ShapePart::region) ==
                           m.shape.begin() + static_cast<long>(i);
+          // Drawn arms are of an arm cyberware the game has.
+          inRange =
+              inRange && m.drawnArms <= p::kMaxDrawnArms && (m.drawnArms != 0 || m.drawn.empty());
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = m.Fits();
         } else if constexpr (std::is_same_v<M, p::Presence>) {
-          inRange = (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat |
-                                 p::kPresenceLoading)) == 0;
+          inRange =
+              (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat |
+                           p::kPresenceLoading | p::kPresenceNoticed | p::kPresenceGuarded)) == 0;
         } else if constexpr (std::is_same_v<M, p::StatusVisuals>) {
           // The whole set, sorted, each record once, bounded (StatusSet).
           inRange = m.records.size() <= p::kMaxStatusVisuals &&
@@ -3544,7 +3548,8 @@ void Referee::Note(const p::Message &message, bool sent) {
           const auto named = m_npcs.find(m.npc);
           const auto first = m.entity / regions::kEntryMembers * regions::kEntryMembers;
           for (auto near = m_placed.lower_bound(first); // (0: no entry's id)
-               first != 0 && near != m_placed.end() && regions::OfEntry(near->first, first);
+               m_options.limits.onePostUs != 0 && first != 0 && near != m_placed.end() &&
+               regions::OfEntry(near->first, first);
                ++near) {
             const auto other = m_npcs.find(near->second);
             if (near->first != m.entity && near->second != m.npc && named != m_npcs.end() &&
@@ -3693,7 +3698,7 @@ void Referee::Tick(std::uint64_t nowUs) {
     }
     if (post.second == 0)
       post.second = nowUs;
-    if (nowUs - post.second <= kTwinMergeUs)
+    if (nowUs - post.second <= m_options.limits.onePostUs)
       return false;
     Add("ids.one-person",
         std::format("npc {} (player {}) and npc {} (player {}) are one person of a community "

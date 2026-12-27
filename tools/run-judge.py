@@ -19,7 +19,9 @@ pass). Exit 1 on a FAIL, 2 when no watch had anything to judge.
 - loading (each): our V behind a loading screen for LOADING seconds.
 - riders (both logs): of the people one game says sit in its cars and who have a body
   on the other, those not in their seat RIDER seconds later. The body is out
-  of sight meanwhile: what is seen is a car nobody drives.
+  of sight meanwhile: what is seen is a car nobody drives. So counted from
+  their car's body there, never one whose car has none, and no longer than
+  they and their car are shared.
 - empty cars (both, with `street list` in them): moving cars near V that stay
   without anybody inside while the game that runs them has somebody in them.
 - no body (each, `street list`): a car the session shares near our V that has
@@ -27,6 +29,13 @@ pass). Exit 1 on a FAIL, 2 when no watch had anything to judge.
 - standing (each, `npcs: proxy N drawn in`): a rider in our view, in its
   seat, drawn upright: its hips over STANDS m from its body's root. (Out of
   view it is not animated and reads the same: not counted.)
+- in one another (each, `street list`): two unlike cars standing with their
+  middles under INSIDE m apart, for INSIDE_FOR seconds (two alike: doubles).
+- coming back (each): a guest whose line is lost waits in the host's world, and
+  neither comes back nor goes home in the time it said.
+- prop (each): a scene's prop that stays over PROP_OFF m off the hand's grip.
+- dead in a seat (each): a copy killed in its seat that is a ragdoll there and
+  not the seat's own death.
 - and tools/soak-watch.py's: records, controller (after a seat), doubles.
 
 What it was proven on, its false alarms and what it cannot see:
@@ -58,6 +67,9 @@ BODILESS = 10.0
 BODILESS_NEAR = 60.0
 # Hips over the body's root, m: 0.66 sitting, 0.95 to 1.01 upright, by riders
 # looked at in pictures (2026-12-26); nobody looked at those between.
+INSIDE, INSIDE_FOR = 1.7, 4.0  # (two of one record are parked 1.73 m apart by the city)
+WAIT_OVER = 10.0  # s past the time the waiting guest gave itself
+PROP_OFF = 0.05
 STANDS, MAYBE_STANDS = 0.91, 0.80
 
 PLAYER = re.compile(r"(?:puppet|player|puppet for player) (\d{1,4})\b:? (.*)")
@@ -175,14 +187,31 @@ def loading(log):
     return ("ok" if times else "--"), f"{times} loading screen(s), the longest {worst[0]:.0f} s"
 
 
+def car_bodies(shows):
+    """The cars announced to `shows`: when the body of each was there (None: never)."""
+    here, asked, said = {}, {}, False
+    for now, line in shows.lines:
+        if match := re.match(r"street: vehicle (\d+)'s body is here", line):
+            said = True
+            if here.get(match[1]) is None:
+                here[match[1]] = now
+        elif match := re.match(r"street: vehicle (\d+) .*spawning at", line):
+            here.setdefault(match[1], None)
+            asked.setdefault(match[1], now)
+        elif match := re.match(r"street: check: vehicle (\d+)'s body asked for \(put off", line):
+            asked[match[1]] = now
+    # A log older than that line: from when it was asked for.
+    return here if said else asked
+
+
 def waits(runs, shows):
-    """Those `runs` says sit in its cars with a body on `shows`: each one's
-    seconds from that body to its seat (or its end) and whether it sat, by
-    length; how many never sat."""
-    told, here, sat, gone = {}, {}, {}, {}
+    """Those `runs` says sit in its cars with a body on `shows`, and their
+    car's there too: each one's seconds from the last of these to its seat (or
+    its end, or its car's) and whether it sat, by length; how many never sat."""
+    told, here, sat, gone, away = {}, {}, {}, {}, {}
     for now, said in runs.lines:
         if match := re.match(r"npcs: (\d+) sits in \S+ of shared vehicle (\d+)", said):
-            told.setdefault(match[1], now)
+            told.setdefault(match[1], (now, match[2]))
     for now, said in shows.lines:
         if match := re.match(r"levels: proxy (\d+) ", said):
             here.setdefault(match[1], now)
@@ -190,11 +219,21 @@ def waits(runs, shows):
             sat.setdefault(match[1], now)
         elif match := re.match(r"npcs: proxy (\d+)\b.*(?:gone|leaves its seat|no longer shared|removed|died)", said):
             gone.setdefault(match[1], now)
+    for log in (runs, shows):
+        for now, said in log.lines:
+            if match := re.match(r"street: (?:check: )?vehicle (\d+) .*no longer shared", said):
+                away[match[1]] = min(now, away.get(match[1], now))
+    bodies = car_bodies(shows)
     out = []
-    for npc, at in told.items():
-        if npc in here:
-            end = sat.get(npc, gone.get(npc, shows.end))
-            out.append((max(0.0, end - max(at, here[npc])), npc in sat))
+    for npc, (at, car) in told.items():
+        # (One never announced there is a car of that game's own.)
+        there = bodies.get(car, at)
+        if npc not in here or there is None:
+            continue
+        since = max(at, here[npc], there)
+        end = sat.get(npc, min(gone.get(npc, shows.end), away.get(car, shows.end)))
+        if npc in sat or end > since:
+            out.append((max(0.0, end - since), npc in sat))
     return sorted(out), sum(not done for _, done in out)
 
 
@@ -285,6 +324,68 @@ def no_body(all_lists):
     return ("ok" if len(all_lists) > 1 else "--"), f"{len(all_lists)} car list(s)"
 
 
+def in_one_another(all_lists):
+    since, found = {}, {}
+    for now, _, cars in all_lists:
+        stand = [(car, one) for car, one in cars.items() if one["body"] and one["v"] < MOVING / 2]
+        close = {
+            (a, b)
+            for i, (a, one) in enumerate(stand)
+            for b, other in stand[i + 1 :]
+            if one["record"] != other["record"] and math.dist(one["at"], other["at"]) < INSIDE
+        }
+        since = {pair: since.get(pair, now) for pair in close}
+        for (a, b), first in since.items():
+            if now - first >= INSIDE_FOR:
+                found[a, b] = (math.dist(cars[a]["at"], cars[b]["at"]), now - first, first)
+    if found:
+        return "FAIL", f"{len(found)} pair(s) of cars stand in one another: " + ", ".join(
+            f"{a} and {b}, {apart:.1f} m apart for {d:.0f} s from {clock(t)}" for (a, b), (apart, d, t) in list(found.items())[:4]
+        )
+    return ("ok" if len(all_lists) > 1 else "--"), f"{len(all_lists)} car list(s)"
+
+
+def coming_back(log):
+    """(The session's words, not the notices': one language, whatever the game's.)"""
+    since = most = None
+    waits, home, wrong = 0, 0, []
+    for now, said in log.lines + [(log.end, "")]:
+        if since is not None and now - since > most + WAIT_OVER:
+            wrong.append(f"{clock(since)}: neither back nor home {now - since:.0f} s later ({most:.0f} s at most)")
+            since = None
+        if match := re.match(r"session: waiting for the host, (\d+) s at most", said):
+            # (Said again as it tries again: one wait.)
+            if since is None:
+                since, most, waits = now, float(match[1]), waits + 1
+        elif said.startswith("session: back by itself"):
+            since = None
+        elif said.startswith("session: waited for the host in vain"):
+            since, home = None, home + 1
+    if wrong:
+        return "FAIL", f"{len(wrong)} of {waits} wait(s) for a lost host went wrong: " + ", ".join(wrong[:3])
+    return ("ok" if waits else "--"), f"{waits} wait(s) for a lost host, {home} ended at home"
+
+
+def prop(log):
+    off = [(float(match[2]), match[1], now) for now, said in log.lines if (match := re.match(r"scene: prop (\d+) did not take the host's grip \((-?[\d.]+) m off", said))]
+    held = sum(bool(re.match(r"scene: prop \d+ set to the host's grip", said)) for _, said in log.lines)
+    far = [one for one in off if one[0] > PROP_OFF]
+    if far:
+        return "FAIL", f"{len(far)} prop(s) of a scene off their hand: " + ", ".join(f"prop {n} {d:.2f} m, {clock(t)}" for d, n, t in far[:4])
+    return ("ok" if held else "--"), f"{held} prop(s) set in a hand"
+
+
+def dead_in_seat(log):
+    last = {}
+    for now, said in log.lines:
+        if match := re.match(r"reaction: proxy (\d+) dead in its seat: .*ragdoll (\w+)", said):
+            last[match[1]] = (match[2] == "true", now)
+    limp = {npc: t for npc, (ragdoll, t) in last.items() if ragdoll}
+    if limp:
+        return "FAIL", f"{len(limp)} of {len(last)} killed in a seat are ragdolls in it: " + ", ".join(f"proxy {npc} {clock(t)}" for npc, t in list(limp.items())[:4])
+    return ("ok" if last else "--"), f"{len(last)} killed in a seat"
+
+
 def two_there(what, other):
     """The two cars soak-watch names as one twice are two on the other game
     as well (its traffic drove two of a record a metre apart,
@@ -332,6 +433,10 @@ def judge(game, partner=None):
             out.append((*empty_cars(streets[who], streets[other]), who, "empty cars"))
         out.append((*no_body(streets[who]), who, "no body"))
         out.append((*standing(log), who, "standing"))
+        out.append((*in_one_another(streets[who]), who, "in one another"))
+        out.append((*coming_back(log), who, "coming back"))
+        out.append((*prop(log), who, "prop"))
+        out.append((*dead_in_seat(log), who, "dead in a seat"))
         for verdict, name, what in watch(log.raw):
             if name == "doubles" and verdict == "FAIL" and len(logs) == 2 and two_there(what, streets[logs[1 - i][0]]):
                 verdict, what = "ok", "two of one record side by side, on both games"

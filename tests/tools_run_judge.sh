@@ -54,6 +54,42 @@ riders 10 10 10 10 11 11 11 12 12 12 | sed 's/x/x/' >"$dir/ours"
 sed -i 's/01:1[0-9]\.000/01:03.000/' "$dir/theirs"
 want 'riders seated in time' 0 '^ok   partner: riders: 0 of 10 ' "$dir/theirs"
 
+# Ten riders as slow, their cars there as WHAT says.
+cars() { # WHAT
+  riders 10 11 12 13 14 15 16 17 18 19 >"$dir/ours"
+  local i
+  {
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      at 01:00 "[script] street: vehicle 1677$i Vehicle.x of player 1 (flags 33) spawning at (1, 2, 3)"
+      case $1 in
+      come) at 01:02 "[script] street: vehicle 1677$i's body is here" ;;
+      late) at "01:$((9 + i))" "[script] street: vehicle 1677$i's body is here" ;;
+      older) at "01:$(printf %02d $((8 + i)))" "[script] street: check: vehicle 1677$i's body asked for (put off before)" ;;
+      esac
+    done
+    [ "$1" != never ] || at 01:02 "[script] street: vehicle 9's body is here"
+    cat "$dir/theirs"
+  } | sort -s -k2,2 >"$dir/cars"
+  mv "$dir/cars" "$dir/theirs"
+}
+cars come && want 'their cars there with nobody in them' 1 '^FAIL partner: riders: 10 of 10 ' "$dir/theirs"
+cars late && want 'their cars came as late as they sat' 0 '^ok   partner: riders: 0 of 10 ' "$dir/theirs"
+cars older && want 'the same, a log without the line' 0 '^ok   partner: riders: 0 of 10 ' "$dir/theirs"
+cars never && want 'their cars never there' 2 '^--   partner: riders: nobody ' "$dir/theirs"
+# Never seated: themselves gone 3 s after their cars came, or their cars.
+left() { # LINE, # its rider
+  cars come
+  sed -i '/ seated in /d' "$dir/theirs"
+  for i in 1 2 3 4 5 6 7 8 9 10; do at 01:05 "${1//#/$i}" >>"$dir/theirs"; done
+  sort -s -k2,2 -o "$dir/theirs" "$dir/theirs"
+}
+left '[script] npcs: proxy # gone, not seen in a seat'
+want 'riders who left' 0 '^ok   partner: riders: 0 of 10 .*10 never' "$dir/theirs"
+left '[script] street: vehicle 1677# Vehicle.x no longer shared: out of every V.s reach'
+want 'their cars left' 0 '^ok   partner: riders: 0 of 10 .*10 never' "$dir/theirs"
+left x
+want 'neither, and never seated' 1 '^FAIL partner: riders: 10 of 10 .*10 never' "$dir/theirs"
+
 # Six lists 2 s apart, two cars driving by, with SEATS each.
 street() { # KIND SEATS
   local t
@@ -99,5 +135,31 @@ drawn 0.98 1.64 true | judge 'a rider drawn upright' 1 '^FAIL ours: standing: 1 
 drawn 0.66 0.97 true | judge 'a rider sitting' 0 '^ok   ours: standing: 1 '
 drawn 0.85 1.30 true | judge 'one between' 0 'standing: .*1 neither sitting nor upright'
 drawn 0.98 1.64 false | judge 'one nobody saw' 2 '^--   ours: standing: 1 measure\(s\), none in view'
+# Two unlike cars standing, METRES apart (1.63 m, 2026-12-26 17:33).
+inside() { # METRES RECORD
+  for t in 10 16; do
+    at "01:$t" '[script] street list: our V at 0 0 0'
+    at "01:$t" "[script] street list: 7 proxy Vehicle.x default at 9 9 0 yaw 0 flags 0 off -1 v 0 0 lamps 0 wreck 0 detached 0 waiting 0 seats 0 dents 0 parts 0"
+    at "01:$t" "[script] street list: 8 proxy $2 default at $1 9 0 yaw 0 flags 0 off -1 v 0 0 lamps 0 wreck 0 detached 0 waiting 0 seats 0 dents 0 parts 0"
+    at "01:$t" '[script] street list: 2 vehicle(s), 2 with a body'
+  done
+}
+inside 10.63 Vehicle.y | judge 'two cars in one another' 1 '^FAIL ours: in one another: 1 pair\(s\) .*7 and 8, 1.6 m apart for 6 s'
+inside 11.3 Vehicle.y | judge 'two cars side by side' 0 '^ok   ours: in one another: '
+
+waits() { at 01:00 'session: waiting for the host, 30 s at most, trying again' && at 01:10 'session: waiting for the host, 30 s at most, trying again'; }
+{ waits && at 01:55 x; } | judge 'a guest left waiting' 1 '^FAIL ours: coming back: 1 of 1 .*neither back nor home 55 s later \(30 s at most\)'
+{ waits && at 01:20 '[script] session: back by itself, in place' && at 01:55 x; } | judge 'back by itself' 0 '^ok   ours: coming back: 1 wait\(s\) for a lost host, 0 ended'
+{ waits && at 01:32 '[script] session: waited for the host in vain: home' && at 01:55 x; } | judge 'home in the end' 0 '^ok   ours: coming back: .* 1 ended at home'
+
+at 01:00 "[script] scene: prop 1 set to the host's grip (-1.000000 m off before)" >"$dir/ours"
+want 'a prop in its hand' 0 '^ok   ours: prop: 1 '
+at 01:01 "[script] scene: prop 1 did not take the host's grip (0.132825 m off)" >>"$dir/ours"
+want 'a prop off its hand' 1 '^FAIL ours: prop: 1 .*prop 1 0.13 m'
+
+dead() { at 01:00 "[script] reaction: proxy 50002 dead in its seat: hips 0.513748 m over its root, head 0.979919 m, ragdoll $1"; }
+dead true | judge 'a ragdoll in a seat' 1 '^FAIL ours: dead in a seat: 1 of 1 .*proxy 50002'
+dead false | judge 'the death of a seat' 0 '^ok   ours: dead in a seat: 1 '
+
 at 01:00 x | judge 'nothing to judge by is no pass' 2 'run-judge: 0 wrong, 0 right'
 echo "tools_run_judge: all passed"

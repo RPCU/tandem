@@ -229,6 +229,9 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::KeepsSeat(seated, street, mine);
   }
   static bool RestoreEffect(bool valid, bool worn) { return npcs::RestoreEffect(valid, worn); }
+  static std::int32_t RestoreFromWhom(bool damageOverTime, bool giverHere) {
+    return static_cast<std::int32_t>(npcs::RestoreFromWhom(damageOverTime, giverHere));
+  }
   static bool RestoreTime(bool valid, float remaining) {
     return npcs::RestoreTime(valid, remaining);
   }
@@ -480,6 +483,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(JoinsCrowd);
   RTTI_METHOD(KeepsSeat);
   RTTI_METHOD(RestoreEffect);
+  RTTI_METHOD(RestoreFromWhom);
   RTTI_METHOD(RestoreTime);
   RTTI_METHOD(HostileTo);
   RTTI_METHOD(AttitudeMask);

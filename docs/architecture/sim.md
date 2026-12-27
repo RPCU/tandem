@@ -73,7 +73,7 @@ say a host's or a guest's message.
 | `revision.backwards`, `revision.reused` | a player's kept word numbered by its game (`Presence`, `Heat`, `Link`, `Waypoint`, `StatusVisuals`, `Stealth`, `VehicleCombat`; a player's car's `VehicleDamage`, `Gunner`) older than the last, or one number saying two things (a game that starts again counts from 1; 0 is the host's "none" for a leaver) |
 | `reply.unasked`, `authority.own-state-back` (answers) | a guest's block or parry of an NPC that did not attack its V in the last 5 s (`Defended`), a trace's end that was never uploaded to it (`HackTraced`), a trade applied that was never committed to it; a vote or an end of our time skip we never asked; a guest reporting its own V's crime |
 | `ids.unknown-trade`, `authority.misdelivered` (trades), `authority.not-yours` | an offer, an accept or a commit of a trade we are not in (a close may answer a request that never reached us), a commit naming neither of us, a request to another; a trade numbered as another player's (`MakeTradeId`) |
-| `ids.one-person` | two living NPCs named as members of one community entry (`regions::OfEntry`) and announced within 1 m of each other, for over 3 s with their owners linked, or one owner running both: one person, two bodies |
+| `ids.one-person` | two living NPCs named as members of one community entry (`regions::OfEntry`) and announced within 1 m of each other, for over `Limits::onePostUs` with their owners linked, or one owner running both: one person, two bodies. Asked by the block alone (3 s with two games, 6 s with more); off elsewhere |
 | `authority.not-linked`, `ids.reused` (placed), `oneshot.install-twice`, `ids.unknown-throw` (hint) | a tag from a player we are not linked with, both consents settled for 2 s; one placed entity for two living NPCs of one owner, or of two linked owners 3 s after their link (twins: `regions.md`, "Who owns an NPC"; apart, each world its own); the other game's `Install` twice; a throw's path or end of a throw never thrown |
 | `value.range` (social) | levels outside 1..100, a scale of no player, rules a version does not know, presence flags, an unsorted or too long set of visuals, a link of an unknown mode or too many players, a ping of an unknown kind, too many tag targets, a reason no version knows, an invalid offer (`trade::Valid`), a vendor's death naming an NPC |
 | `stuck.hold`, `stuck.after-leave`, `stuck.after-return`, `stuck.time-effect`, `stuck.revive`, `stuck.life` (hint), `stuck.call` (hint) | a takedown held 30 s; a hold, time bubble or revive of a player that left 2 s ago; a hold its old game made 2 s after a new game of that player came back under its id; a summoned car or an activity of a player who left (they go with it); slowed time for 3 min; a revive held 30 s; a V down 10 min; a call ringing 2 min |
@@ -638,7 +638,11 @@ flags 0x0 | npc 5: player 3's, shown`): the roster, welcome and goodbye;
 `tandem-peer sim-fuzz --block [--players N] [--seeds K] [--first N]
 [--seconds S]`: the block, all the seeds side by side in one process, a
 failed one's plan printed with the command that plays it again; in the Fuzz
-workflow, 8 seeds a shard (120 s each at night).
+workflow, 8 seeds a shard (120 s each at night): with two games a failed seed
+fails the shard, with more it is in the summary alone. `seen by a V`, in
+the last lines: how long someone was twice or missing before a V's eyes. On
+2026-12-26, 100 seeds of 40 s each: two games 0 failed, three 1, four 3 (a
+person twice for 3 to 5 s, one living person too few after a kill).
 
 ## Coverage
 

@@ -38,8 +38,9 @@ bool Broke(Referee &referee, std::string_view rule, bool hint = false) {
 
 // A guest's referee, welcomed as player 2 by host 1, with a roster.
 // `silence`: a host that stops sending digests is told too.
-Referee Guest(bool silence = false, std::uint64_t now = kSecond) {
+Referee Guest(bool silence = false, std::uint64_t now = kSecond, std::uint64_t onePostUs = 0) {
   Referee::Options options;
+  options.limits.onePostUs = onePostUs;
   if (!silence)
     options.limits.digestSilenceUs = 1'000'000 * kSecond;
   Referee referee(false, options);
@@ -98,6 +99,16 @@ TEST_CASE("referee: a region of a V's shape has one target, never none") {
   CHECK(Rules(referee).empty());
   referee.Received(2, proto::Appearance{.revision = 2, .shape = {{1, 2}, {1, 3}}}, kSecond);
   referee.Received(2, proto::Appearance{.revision = 3, .shape = {{1, 0}}}, kSecond);
+  CHECK(Rules(referee) == std::vector<std::string>(2, "value.range"));
+}
+
+TEST_CASE("referee: drawn arms are of an arm cyberware the V wears") {
+  auto referee = Host();
+  referee.Received(2, proto::Appearance{.revision = 1, .drawnArms = 1, .drawn = {{1, 2}}}, kSecond);
+  referee.Received(2, proto::Appearance{.revision = 2, .drawnArms = 4}, kSecond); // not read
+  CHECK(Rules(referee).empty());
+  referee.Received(2, proto::Appearance{.revision = 3, .drawn = {{1, 2}}}, kSecond);
+  referee.Received(2, proto::Appearance{.revision = 4, .drawnArms = 5}, kSecond);
   CHECK(Rules(referee) == std::vector<std::string>(2, "value.range"));
 }
 
@@ -3609,7 +3620,7 @@ TEST_CASE(
 TEST_CASE("referee: two members of one community entry at one post are one person twice") {
   // A guest linked with the host; three alike at a corner, each named under
   // an id of its own (regions::PlacedMember).
-  auto guest = Guest();
+  auto guest = Guest(false, kSecond, 3 * kSecond);
   guest.Received(1, proto::Regions{.revision = 1, .pairs = {1, 1, 2, 2, 3, 3, 1, 2, 1, 3, 2, 3}},
                  kSecond);
   const auto placed = [&](proto::NpcId npc, std::uint64_t entity, float x, std::uint64_t atUs) {
@@ -3644,11 +3655,14 @@ TEST_CASE("referee: levels, rules, visuals and links carry values their versions
   host.Received(2, proto::Link{.revision = 1, .mode = proto::LinkMode::Listed, .players = {1}},
                 kSecond);
   host.Received(2, proto::Install{.build = "0.2.0"}, kSecond);
+  host.Received(
+      2, proto::Presence{.revision = 1, .flags = proto::kPresenceNoticed | proto::kPresenceGuarded},
+      kSecond);
   CHECK(Rules(host).empty());
   host.Received(2, proto::PlayerLevel{.level = 0}, kSecond);
   host.Received(2, proto::StatusVisuals{.revision = 2, .records = {9, 5}}, kSecond);
   host.Received(2, proto::Link{.revision = 2, .mode = static_cast<proto::LinkMode>(7)}, kSecond);
-  host.Received(2, proto::Presence{.revision = 1, .flags = 0x80}, kSecond);
+  host.Received(2, proto::Presence{.revision = 2, .flags = 0x80}, kSecond);
   CHECK(Rules(host) == std::vector<std::string>(4, "value.range"));
 
   auto guest = Guest();

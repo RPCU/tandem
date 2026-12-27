@@ -147,6 +147,29 @@ ShotAim AimOf(bool named, bool combatTarget, bool point, float distance);
 enum class OwnBlow : std::uint8_t { NotLast = 0, Kill = 1, KnockOut = 2 };
 OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechanic);
 
+// ---- Every game: our V in combat with nobody who hunts it (Hunted.reds) ----
+
+// The game's combat state is a switch: "started being tracked as hostile"
+// from the first tracker that holds V, "stopped" from the last to let go, by
+// the engine's own count (research stealth.md §13.527). While it counts, its
+// word is left alone: a hunter this game cannot see hunts all the same (a host's
+// NPC in a fist fight, its proxy no hunter here: let out of it after 10 s, with
+// a notice, pair-arms 2026-12-27). Only what looks wrong is said in the log.
+// Once the count is lost (a death it was not kept through: until a load), who is
+// found around our V decides, with the other games' word.
+struct Hunt {
+  bool held{};      // in combat, for a tracker of this game
+  bool others{};    // another game's NPC hunts our V (its owner's word)
+  bool found{};     // somebody of this game that hunts it was found
+  bool countLost{}; // the engine counts our V's trackers no more
+  float quietFor{}; // seconds since it was held with nobody's word nor sight
+};
+// Keep: as it is. In, Out: the switch. Odd: as it is, a line in the log.
+enum class HuntWord : std::uint8_t { Keep = 0, In = 1, Out = 2, Odd = 3 };
+inline constexpr float kHuntQuiet = 10.f;
+inline constexpr float kHuntQuietLost = 2.f;
+HuntWord HuntWordOf(const Hunt &hunt);
+
 // ---- Every game: whether our NPCs see a remote V's puppet (Stealth.reds KeepSeen) ----
 
 // NPC senses see a puppet through its grafted visible object (Body.reds).
@@ -547,4 +570,47 @@ bool Special(const proto::NpcStrike &strike);
 inline bool FriendlyFire(const proto::Rules &rules) {
   return (rules.flags & proto::kRuleFriendlyFire) != 0;
 }
+
+// ---- an enemy a player brought down: who else is paid for it ----
+// (progression.md, "XP rules": the user, 2026-12-26: every player who took
+// part, not the killer alone.) Each game asks it for its own V when an NPC is
+// dead, knocked out or defeated by another player's hand (or by its own V's
+// with nobody paid by the game), and pays the level XP and street cred the
+// game pays its killer: whole, once per NPC; a bounty's eddies stay the
+// killer's. Times are seconds ago, < 0: never.
+struct Fallen {
+  bool byPlayer{};    // a player brought it down (an NPC's or an accident's end: nothing, as alone)
+  bool paid{};        // our V was paid for it already (a defeat, then a kill)
+  bool elsewhere{};   // our V is in another world
+  float metres{-1.f}; // our V from it (< 0: unknown)
+  bool boss{};
+  bool fighter{}; // no civilian (kBeside alone asks)
+  float share{};  // of its health our V's own hits took, percent
+  float hurtAgo{-1.f};
+  float effectAgo{-1.f};  // a harmful effect of our V's on it (npcs::EffectIsHit)
+  bool sameCar{};         // our V sits in the car of who brought it down
+  float foughtAgo{-1.f};  // it had our V for an enemy, detected (NpcEntry::detected)
+  float deedAgo{-1.f};    // our V did its part in another enemy (kPartShare, an effect)...
+  float deedMetres{-1.f}; // ...that far from this one
+  float helpAgo{-1.f};    // our V was reviving somebody, or lay down itself
+};
+enum class TookPart : std::uint8_t { None = 0, Damage = 1, Effect = 2, Car = 3, Beside = 4 };
+inline constexpr float kPartReach = 100.f;   // metres, whatever the part
+inline constexpr float kPartShare = 10.f;    // percent of its health...
+inline constexpr float kPartBossShare = 5.f; // ...a boss's
+inline constexpr float kPartHurtFor = 120.f;
+inline constexpr float kPartEffectFor = 60.f;
+inline constexpr float kPartBesideReach = 50.f;
+// Beside: the same fight, not any near one. It fought our V as well, and our V
+// had its hands full there: a part (never a stray bullet) in another enemy
+// close to it, or a revive. One that lies down or revives is let go by the
+// enemies: longer.
+inline constexpr float kPartFoughtFor = 10.f;
+inline constexpr float kPartFoughtHelping = 120.f;
+inline constexpr float kPartDeedFor = 20.f;
+inline constexpr float kPartDeedReach = 30.f;
+inline constexpr float kPartHelpFor = 10.f;
+// The share of its health that is a part.
+float PartShare(bool boss);
+TookPart TookPartIn(const Fallen &fallen);
 } // namespace tandem::combat

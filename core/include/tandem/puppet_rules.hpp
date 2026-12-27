@@ -10,6 +10,8 @@
 #include "tandem/protocol.hpp"
 
 #include <cstdint>
+#include <functional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -79,12 +81,10 @@ bool ArmsPart(std::string_view component);
 enum class Arms : std::uint8_t { Keep = 0, Hide = 1, Show = 2 };
 Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now);
 // The item in its hand has no mesh of its own: the engine's arms controller
-// puts the drawn arms on the body from our own V's customization, and has
-// none for a body of the other sex (research appearance.md §13.517): a
-// woman partner on a man's game, and the reverse, drew nothing. For those
-// alone we ask the engine for them ourselves: the keys of the drawn arms
-// (the game's plain style) in the skin and nails of the look its player
-// sent. Empty: the look names no skin the game has them in.
+// puts the drawn arms on the body from our own V's customization, in our
+// skin and style, and has none for a body of the other sex (research
+// appearance.md §13.517). It is silenced on a puppet (engine::QuietArms) and
+// we ask the engine for its player's ourselves (DrawnArmsToWear).
 enum class DrawnArms : std::uint8_t {
   None = 0,
   Mantis = 1,
@@ -92,6 +92,24 @@ enum class DrawnArms : std::uint8_t {
   Nanowire = 3,
   Launcher = 4
 };
+// Which one a look's arms group is (ArmsGroup), and the group of the V's
+// customization its drawn arms are ("unholstered_mantis"; none: "").
+DrawnArms DrawnArmsOf(std::string_view armsGroup);
+std::string_view DrawnGroup(DrawnArms arms);
+// The group of what strikes, by the cyberware's damage: its blades, its cable,
+// its knuckles, its round ("elemental_mantis_thermal"). `element` "base",
+// "chemical", "electric" or "thermal"; any other is the base.
+std::string ElementGroup(DrawnArms arms, std::string_view element);
+// What the drawn arms are made of: what its player's game said of them
+// (Appearance::drawn), when it said it of these arms and our game `has` every
+// file of it; else the plain style (DrawnArmsKeys), else what we have. Never
+// one the look wears already (its nails: taken off with the arms, they would
+// be gone from the body).
+std::vector<proto::AppearanceKey>
+DrawnArmsToWear(const proto::Appearance &appearance, bool male, DrawnArms arms,
+                const std::function<bool(std::uint64_t resource)> &has);
+// The plain style, in the skin and nails of the look its player sent. Empty:
+// the look names no skin the game has them in.
 std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::AppearanceKey> &look,
                                                 bool male, DrawnArms arms);
 // Its seat: changed (once dressed), then tried until it sits, checked while

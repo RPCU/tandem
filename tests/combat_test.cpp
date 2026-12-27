@@ -775,3 +775,138 @@ TEST_CASE("who struck a proxy, by what the hit says; the bits that name it") {
   CHECK(combat::StrikerBy(ProxyHitReport::OurVehicle, true) ==
         (proto::kStrikeByVehicle | proto::kStrikeByNpc));
 }
+
+TEST_CASE("an enemy a partner brought down pays who took part, once") {
+  using combat::Fallen;
+  using combat::TookPart;
+  using combat::TookPartIn;
+  const Fallen near{.byPlayer = true, .metres = 20.f, .fighter = true};
+  CHECK(TookPartIn(near) == TookPart::None); // standing by
+
+  // A tenth of its health; a stray bullet in a big one is none, a boss's
+  // twentieth is.
+  auto hurt = near;
+  hurt.share = 10.f;
+  hurt.hurtAgo = 5.f;
+  CHECK(TookPartIn(hurt) == TookPart::Damage);
+  hurt.share = 9.9f;
+  CHECK(TookPartIn(hurt) == TookPart::None);
+  hurt.boss = true;
+  CHECK(TookPartIn(hurt) == TookPart::Damage);
+  hurt.share = 4.9f;
+  CHECK(TookPartIn(hurt) == TookPart::None);
+  hurt.share = 40.f;
+  hurt.hurtAgo = 121.f; // another fight of it
+  CHECK(TookPartIn(hurt) == TookPart::None);
+  hurt.hurtAgo = -1.f;
+  CHECK(TookPartIn(hurt) == TookPart::None);
+
+  // The netrunner, the driver.
+  auto hack = near;
+  hack.effectAgo = 60.f;
+  CHECK(TookPartIn(hack) == TookPart::Effect);
+  hack.effectAgo = 61.f;
+  CHECK(TookPartIn(hack) == TookPart::None);
+  auto car = near;
+  car.sameCar = true;
+  CHECK(TookPartIn(car) == TookPart::Car);
+
+  // The same fight: it fought our V too, which did its part in another enemy
+  // close by.
+  auto beside = near;
+  beside.foughtAgo = 0.f;
+  CHECK(TookPartIn(beside) == TookPart::None); // seen, idle
+  beside.deedAgo = 20.f;
+  beside.deedMetres = 30.f;
+  CHECK(TookPartIn(beside) == TookPart::Beside);
+  for (const auto change :
+       {+[](Fallen &f) { f.metres = 51.f; }, +[](Fallen &f) { f.fighter = false; },
+        +[](Fallen &f) { f.foughtAgo = 11.f; }, +[](Fallen &f) { f.foughtAgo = -1.f; },
+        +[](Fallen &f) { f.deedAgo = 21.f; }, +[](Fallen &f) { f.deedMetres = 31.f; },
+        +[](Fallen &f) { f.deedMetres = -1.f; }}) {
+    auto no = beside;
+    change(no);
+    CHECK(TookPartIn(no) == TookPart::None);
+  }
+  // The one who revives, or lies there: the enemies let it go.
+  auto help = near;
+  help.foughtAgo = 120.f;
+  help.helpAgo = 0.f;
+  CHECK(TookPartIn(help) == TookPart::Beside);
+  help.helpAgo = 11.f;
+  CHECK(TookPartIn(help) == TookPart::None);
+  help.helpAgo = 0.f;
+  help.foughtAgo = -1.f; // no fight of ours
+  CHECK(TookPartIn(help) == TookPart::None);
+
+  // Two players at a camp of ten, one clears it, the other hurts something
+  // now and then: nothing for an enemy that never fought it, whatever it does.
+  auto camp = near;
+  camp.metres = 45.f;
+  for (float ago = 0.f; ago < 30.f; ago += 5.f) {
+    camp.deedAgo = ago;
+    camp.deedMetres = 45.f;
+    camp.foughtAgo = -1.f;
+    CHECK(TookPartIn(camp) == TookPart::None);
+    camp.foughtAgo = 0.f; // seen, but its deed is elsewhere
+    CHECK(TookPartIn(camp) == TookPart::None);
+  }
+
+  // Whatever the part: once, by a player's hand, in reach, in our world.
+  hurt.hurtAgo = 0.f;
+  for (const auto &part : {hurt, car}) {
+    CHECK(TookPartIn(part) != TookPart::None);
+    auto no = part;
+    no.paid = true;
+    CHECK(TookPartIn(no) == TookPart::None);
+    no = part;
+    no.byPlayer = false;
+    CHECK(TookPartIn(no) == TookPart::None);
+    no = part;
+    no.elsewhere = true;
+    CHECK(TookPartIn(no) == TookPart::None);
+    for (const float metres : {100.5f, -1.f, std::nanf("")}) {
+      no = part;
+      no.metres = metres;
+      CHECK(TookPartIn(no) == TookPart::None);
+    }
+  }
+}
+
+TEST_CASE("our V's combat: the engine's count, and what decides once it is lost") {
+  using namespace combat;
+  using enum combat::HuntWord;
+  // The engine counts: never in, never out, whoever is seen and however long.
+  for (const bool held : {false, true})
+    for (const bool others : {false, true})
+      for (const bool found : {false, true})
+        for (const float quiet : {0.f, 2.f, 10.f, 60.f}) {
+          const auto word =
+              HuntWordOf({.held = held, .others = others, .found = found, .quietFor = quiet});
+          CHECK(word != In);
+          CHECK(word != Out);
+          // Odd: in combat, and nobody known for ten seconds.
+          CHECK((word == Odd) == (held && !others && !found && quiet >= kHuntQuiet));
+        }
+  // Lost: in and out by who is found, and by the others' word.
+  Hunt lost{.countLost = true};
+  lost.found = true;
+  CHECK(HuntWordOf(lost) == In);
+  lost.held = true;
+  CHECK(HuntWordOf(lost) == Keep);
+  lost.found = false;
+  lost.quietFor = kHuntQuietLost - 0.5f;
+  CHECK(HuntWordOf(lost) == Keep);
+  lost.quietFor = kHuntQuietLost;
+  CHECK(HuntWordOf(lost) == Out);
+  // pair-arms, 2026-12-27: the host's NPC holds our V, nobody of ours does.
+  lost.others = true;
+  lost.quietFor = 60.f;
+  CHECK(HuntWordOf(lost) == Keep);
+  // No time read: nothing.
+  lost.others = false;
+  lost.quietFor = std::nanf("");
+  CHECK(HuntWordOf(lost) == Keep);
+  lost.countLost = false;
+  CHECK(HuntWordOf(lost) == Keep);
+}

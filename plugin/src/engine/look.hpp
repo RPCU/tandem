@@ -14,6 +14,7 @@
 #include "tandem/protocol.hpp"
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -43,6 +44,12 @@ std::vector<proto::ShapePart>
 CollectShape(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
              bool male, std::string_view arms);
 
+// The keys `state`'s own V puts on as an arm cyberware is drawn: of its groups
+// (puppets::DrawnGroup, ElementGroup). Empty when it has none or is unusable.
+std::vector<proto::AppearanceKey>
+CollectDrawn(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
+             bool male, const std::vector<std::string> &groups);
+
 // What `entity`'s morph target manager is still to be asked for `shape`
 // (puppets::ShapeSteps), taken as worn from now on.
 std::vector<proto::ShapePart> TakeShapeSteps(std::uint64_t entity,
@@ -57,8 +64,8 @@ std::vector<proto::ShapePart> TakeShapeSteps(std::uint64_t entity,
 std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
                           const std::vector<proto::AppearanceKey> &keys);
 
-// The arms of the cyberware drawn in the hand of a body of the other sex
-// (puppets::DrawnArmsKeys; empty: put away): the ones there before taken off
+// The arms of the cyberware drawn in the hand of a puppet
+// (puppets::DrawnArmsToWear; empty: put away): the ones there before taken off
 // and these put on in one change, as the engine's own arms controller does.
 // The number of keys put on; 0 when it wears just these; -1 on failure
 // (logged); kArmsBusy while its last change is not done: ask again.

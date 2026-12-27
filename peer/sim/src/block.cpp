@@ -188,7 +188,12 @@ public:
     if (!m_endpoint)
       return false;
     ++m_joins;
-    m_referee = std::make_unique<Referee>(m_index == 0);
+    // Two games merge in the twins' time; three and four at one corner take
+    // a few seconds more now and then (4.3 s, seed 2): told past the block's
+    // own six, as its bodies are.
+    Referee::Options judged;
+    judged.limits.onePostUs = m_options.games > 2 ? 6'000'000 : 3'000'000;
+    m_referee = std::make_unique<Referee>(m_index == 0, judged);
     m_referee->Attach(*m_endpoint);
     return true;
   }

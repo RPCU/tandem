@@ -20,7 +20,7 @@ declare -A value=(
   ["--strike"]=nonlethal ["--difficulty"]=veryhard ["--area-hit"]=5
   ["--friendly-fire"]=on ["--enemy-scaling"]=on ["--enemy-damage"]=2 ["--enemy-scaling-health"]=0.8 ["--near-npc"]=--check ["--throw"]=5 ["--throw-item"]=Items.x ["--smart"]=5 ["--defend"]=5
   ["--hit-you-melee"]=on ["--hit-you-kind"]=explosion ["--hit-record"]=Character.x
-  ["--throw-kind"]=knife ["--arms"]=mantis ["--strike-attack"]=Attacks.x ["--strike-you"]=4
+  ["--throw-kind"]=knife ["--arms"]=mantis ["--arms-style"]=brand ["--skin"]=05_bl_espresso ["--strike-attack"]=Attacks.x ["--strike-you"]=4
   ["--drive-through"]=--check ["--protocol"]=26 ["--hello-layout"]=old
   ["--region-placed"]=a0b1c2d3e4f5 ["--region-kill-at"]=10 ["--region-npc-strike"]=45 ["--region-immortal"]=said ["--hack-interrupt"]=3 ["--reveal-device"]=a0b1c2d3e4f5@6 ["--contest"]=duel
   ["--fracture"]="a0b1c2d3e4f5:glass:1,2,3@4" ["--prop"]="a0b1c2d3e4f5:1,2,3@4" ["--push-prop"]="a0b1c2d3e4f5:1,2,3@4" ["--turret-seen"]=a0b1c2d3e4f5@3 ["--turret-shots"]=2 ["--turret-hands"]="a0b1c2d3e4f5:1,2,3@4" ["--turret-hands-for"]=20
@@ -77,6 +77,11 @@ for flag in $flags; do
     status=1
   elif ! "$peer" host --check "$flag" "${value[$flag]}" >/dev/null 2>&1; then
     echo "$flag: listed in the usage, rejected by the parser" >&2
+    status=1
+  # A flag takes nothing: the option after it is its own (--echo-pose took the
+  # next one as its value, and --body with it, unseen).
+  elif [ "${value[$flag]}" = --check ] && ! "$peer" host --check "$flag" --name test >/dev/null 2>&1; then
+    echo "$flag: takes no value in the usage, and the parser takes the option after it" >&2
     status=1
   fi
 done

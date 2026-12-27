@@ -136,8 +136,8 @@ ce patch.
    ```
    red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
                              exceptions.txt, INSTALL.md, INSTALL.fr.md,
-                             LICENSE.txt, NOTICE.txt, THIRD-PARTY-LICENSES.txt
-   r6/scripts/tandem/        les scripts (*.reds)
+                             LICENSE.txt, NOTICE.txt, THIRD-PARTY-LICENSES.txt,
+                             scripts/ (*.reds)
    r6/tweaks/tandem/         les fiches (*.tweak)
    bin/x64/winmm.dll         le chargeur de RED4ext
    red4ext/RED4ext.dll       RED4ext
@@ -167,9 +167,11 @@ pas, installez à la main comme ci-dessus.
 
 ## Mettre à jour
 
-Supprimez `r6/scripts/tandem` et `r6/tweaks/tandem` (un fichier oublié
-d'une ancienne version peut empêcher tous les mods de scripts de se
-charger), puis extrayez le nouveau zip par-dessus l'ancien. Votre
+Supprimez `red4ext/plugins/tandem/scripts` et `r6/tweaks/tandem` (un fichier
+oublié d'une ancienne version peut empêcher tous les mods de scripts de se
+charger), puis extrayez le nouveau zip par-dessus l'ancien. (Jusqu'à 0.4.0,
+les scripts étaient dans `r6/scripts/tandem` : tandem les écarte lui-même.)
+Votre
 `tandem.ini` est conservé : une version ne contient jamais ce fichier.
 **Tous les joueurs passent à la même version.** Un gestionnaire de mods
 fait les deux étapes lui-même quand vous installez la nouvelle version
@@ -181,16 +183,12 @@ désactivé.
 
 ## Désinstaller
 
-Supprimez ces trois dossiers (ou retirez le mod dans votre gestionnaire) :
+Supprimez ces deux dossiers (ou retirez le mod dans votre gestionnaire) :
 
 ```
 red4ext/plugins/tandem
-r6/scripts/tandem
 r6/tweaks/tandem
 ```
-
-Supprimez les trois : les scripts restés seuls, sans `tandem.dll`, peuvent
-empêcher le jeu de démarrer.
 
 Les mods venus avec tandem (RED4ext, redscript, Codeware, TweakXL) servent
 peut-être à vos autres mods : gardez-les, ou retirez-les comme leurs pages
@@ -411,6 +409,8 @@ off`, sauvegarder quitte la session un instant, sauvegarde votre propre
   étaient. Les quêtes faites avec l'hôte sont notées dans votre sauvegarde,
   pour que leurs récompenses ne soient pas payées deux fois quand votre
   propre histoire y arrivera.
+- **Aider un ami dans une quête que vous avez déjà faite** vous rapporte
+  son XP et ses eddies une fois, pas ses objets.
 - **Vous rendez les objets de quête de l'hôte** (cartes d'accès, fragments
   et objets de quête) en partant, pour qu'ils ne débloquent pas vos propres
   quêtes dans le désordre.
@@ -491,7 +491,11 @@ Ce qui est partagé, en bref :
   quand tous les V sont à terre en même temps que le jeu de l'hôte affiche
   l'écran de mort.
 - **Les déplacements** : quand un joueur fait un voyage rapide, les autres
-  se voient proposer de le suivre ; vous pouvez monter dans la voiture d'un
+  se voient proposer de le suivre. **Rejoindre NOM** (son nom dans votre
+  téléphone, son repère sur la carte) vous mène à ses côtés, une fois toutes les
+  3 minutes, sauf si l'un de vous est en plein combat ou recherché ; dans un
+  lieu gardé, vous arrivez dehors, à votre point de voyage rapide le plus
+  proche ; vous pouvez monter dans la voiture d'un
   partenaire quand une place est libre. Vos partenaires peuvent conduire
   vos voitures (`lend` dans `tandem.ini`).
 - **Montrer** : la touche de marquage du scanner (le bouton du milieu de la
@@ -615,7 +619,7 @@ bug qui les contient est bienvenu.
   scripts (pas seulement tandem). `r6/logs/redscript_rCURRENT.log` dit où :
 
   ```
-  [ERROR - Thu, 19 Nov 2026 12:14:43 +0100] [UNRESOLVED_REF] At …\r6\scripts\tandem\Coop.reds:71:13:
+  [ERROR - Thu, 19 Nov 2026 12:14:43 +0100] [UNRESOLVED_REF] At …\red4ext\plugins\tandem\scripts\tandem\Coop.reds:71:13:
       let x = Missing.Thing();
               ^^^^^^^
   unresolved reference 'Missing'
@@ -625,10 +629,9 @@ bug qui les contient est bienvenu.
   - tandem
   ```
 
-  Quand le mod nommé est tandem : Codeware manque ou est plus ancien que
-  1.22.3 (des références à ses types non résolues), ou des fichiers d'une
-  ancienne version de tandem restent dans `r6/scripts/tandem` (supprimez ce
-  dossier et extrayez la version de nouveau). Quand un autre mod est nommé,
+  Quand le mod nommé est tandem : des fichiers d'une ancienne version de
+  tandem restent dans `red4ext/plugins/tandem/scripts` (supprimez ce dossier
+  et extrayez la version de nouveau). Quand un autre mod est nommé,
   c'est lui qu'il faut mettre à jour ou retirer : tandem ne peut pas se
   charger tant que tous les mods de scripts ne compilent pas.
 
@@ -640,14 +643,16 @@ bug qui les contient est bienvenu.
   lancement ci-dessus manque), ou `tandem.dll` n'est pas à
   `red4ext/plugins/tandem/tandem.dll` (le zip a été extrait ailleurs, ou
   dans un dossier à lui).
-- **Une fenêtre au lancement liste des lignes « Missing native function » avec
-  des noms qui commencent par `Tandem`** : les scripts sont là et
-  `tandem.dll` n'y est pas (ou RED4ext ne le charge pas) :
-  [ci-dessous](#votre-antivirus-a-retiré-un-fichier), ou extrayez le zip de
-  nouveau. En attendant, supprimer `r6/scripts/tandem` vous rend votre jeu
-  solo.
+- **Une fenêtre de tandem dit que Codeware ou TweakXL n'est pas installé ou
+  est trop ancien** : extrayez de nouveau tout le zip de tandem, ils sont
+  dedans. D'ici là tandem reste à l'écart, et le jeu et vos autres mods
+  tournent.
+- **`tandem.dll` a disparu** : [un antivirus l'a peut-être
+  retiré](#votre-antivirus-a-retiré-un-fichier). Le jeu tourne sans tandem
+  jusqu'à son retour.
 - **Pas de fenêtre, le journal de tandem existe** : redscript n'est pas
-  installé (`engine/tools/scc.exe` manque), ou `r6/scripts/tandem` est vide.
+  installé (`engine/tools/scc.exe` manque), ou
+  `red4ext/plugins/tandem/scripts` est vide.
 
 ### Votre antivirus a retiré un fichier
 
@@ -664,8 +669,8 @@ et au relais de `tandem.ini`.
    Sinon, supprimez-le.
 2. Si c'est le cas, restaurez le fichier depuis la quarantaine et autorisez
    ce seul fichier ; inutile de couper l'antivirus.
-3. Si vous préférez ne pas le faire, [désinstallez](#désinstaller) les trois
-   dossiers : ce sont les scripts sans la DLL qui arrêtent un jeu.
+3. Si vous préférez ne pas le faire, le jeu tourne tel quel, sans tandem ;
+   [désinstallez](#désinstaller) le reste quand vous voulez.
 
 ### La page Coop dit « Coop désactivée »
 
@@ -676,8 +681,9 @@ fenêtre, par exemple :
   version 3.0.80.51928._ Mettez le jeu à jour, ou installez la version de
   tandem faite pour votre patch. Après une mise à jour du jeu, attendez que
   RED4ext, redscript, Codeware, TweakXL **et** tandem soient mis à jour.
-- _Codeware est trop ancien : tandem a besoin de la version 1.22.3 ou plus
-  récente._ Extrayez de nouveau tout le zip de tandem : le bon est
+- _Codeware est trop ancien : tandem a besoin de la version 1.22.3.1604 ou
+  plus récente._ (Les premières 1.22.3, des 19 et 20 décembre 2026,
+  bloquaient le jeu.) Extrayez de nouveau tout le zip de tandem : le bon est
   dedans (le vôtre est fait pour le patch 2.50).
 - _TweakXL n'est pas installé : tandem en a besoin, en version 1.13.1 ou
   plus récente._ Extrayez de nouveau tout le zip de tandem : il est dedans.
@@ -742,7 +748,8 @@ n'est pas touché.
 tandem joue à côté des autres mods, et ne refuse jamais une session à
 cause d'eux. Il range les mods de chaque jeu selon ce qu'ils ajoutent
 (seulement à votre écran, de nouveaux objets, véhicules, personnages ou
-apparences, des changements de jeu) et vous dit ce qui diffère, par exemple
+apparences, des changements de jeu), vous dit en rejoignant s'ils diffèrent, et
+en donne la liste, par exemple
 « Judy a des mods que vous n'avez pas (3) : 2 avec de nouveaux objets
 (montrés comme des objets d'origine proches), 1 qui changent le jeu ». Seuls
 un numéro pour chaque mod et ce qu'il ajoute quittent votre PC ; son nom ne
@@ -753,7 +760,7 @@ menu pause, et seulement pour les mods qu'il n'a pas.
   risque.
 - Une arme, un vêtement, une voiture ou un personnage d'un mod absent de
   l'autre jeu s'y affiche comme un équivalent du jeu de base (ou pas du
-  tout), et vous êtes tous deux prévenus. Un objet d'un tel mod ne peut
+  tout), et qui le voit ainsi est prévenu. Un objet d'un tel mod ne peut
   être ni échangé, ni lâché, ni donné à un joueur qui ne l'a pas : il reste
   chez vous.
 - Les mods qui changent le jeu (statistiques des armes, santé des ennemis,

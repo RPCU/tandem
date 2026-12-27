@@ -8,6 +8,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -27,6 +28,9 @@ void Say(const sim::BlockResult &result) {
     counts += what + " " + std::to_string(count) + ", ";
   std::cout << "block: " << counts << "longest in sight " << result.longestInSight << " s\n";
 }
+
+// How many seeds the rules of before a fix are played with.
+constexpr std::uint64_t kBefore = 8;
 
 // One plan under the rules as they are, and under `before`.
 struct Case {
@@ -96,7 +100,7 @@ TEST_CASE("block: what each fix mended is seen before it, and gone after it") {
                    "block: cleared"});
   cases.push_back(
       {"one of the story's people",
-       {.seconds = 16., .starts = {{-92.f, -7.f, 0.f}, kAtCorner}, .differ = 2, .drops = false},
+       {.seconds = 16., .starts = {{-74.f, -7.f, 0.f}, kAtCorner}, .differ = 2, .drops = false},
        {.theirWorld = false},
        "block: story"});
 
@@ -105,15 +109,22 @@ TEST_CASE("block: what each fix mended is seen before it, and gone after it") {
     if (one.options.plan.empty()) // (none: the seed's own)
       one.options.plan = {{0.5, 1, What::Walk, one.options.starts[1]}};
     runs.push_back(one.options);
-    runs.push_back(one.options);
-    runs.back().rules = one.before;
+    // (Whose body streams in first is the seed's: a fault that needs the
+    // other order shows in one of a few.)
+    for (std::uint64_t k = 0; k < kBefore; ++k) {
+      runs.push_back(one.options);
+      runs.back().seed += k;
+      runs.back().rules = one.before;
+    }
   }
   const auto results = sim::RunBlocks(runs);
   for (std::size_t i = 0; i < cases.size(); ++i) {
     INFO(std::string(cases[i].name));
-    Say(results[2 * i]);
-    CHECK(results[2 * i].Clean());
-    CHECK(results[2 * i + 1].Found(cases[i].finds));
+    const auto *result = &results[(1 + kBefore) * i];
+    Say(*result);
+    CHECK(result->Clean());
+    CHECK(std::any_of(result + 1, result + 1 + kBefore,
+                      [&](const auto &before) { return before.Found(cases[i].finds); }));
   }
 }
 
