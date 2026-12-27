@@ -19,6 +19,15 @@ pause 3 # settle: each puppet at its spot on the other's screen; no line shows i
 pid=$(since | grep -aoE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$' || true)
 mkdir -p "$out"
 
+# Each a gun in hand: a V whose save had just loaded raised its fists
+# (`act equip weapon` draws the last thing held), and its pulls hit nothing.
+gun=Items.Preset_Lexington_Default
+cmd test give "$gun"
+expect "test give: $gun given" 10
+pcmd test give "$gun"
+expect_partner "test give: $gun given" 10
+pause 2 # settle: drawn on both
+
 sent="outcomes: our hit \(type [0-9]+\) on player [0-9]+'s puppet: .*sent to their game"
 landed="outcomes: player [0-9]+'s area effect on our V: "
 

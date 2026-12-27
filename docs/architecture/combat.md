@@ -215,9 +215,9 @@
     guns and most blows is told a partner is none (`engine/guards.cpp`,
     `partner hits`), the scripts' for the rest (`IgnoreFriendlyTargets`,
     `PartnerFire.reds`); any other friend is passed by as alone. Research
-    `combat.md` §13.562. Mended, not run again yet
-    (`pair-friendly-fire-kinds`: a gun, a shotgun, a smart gun, a blade, a
-    thrown knife).
+    `combat.md` §13.562. Mended: a pistol, a
+    shotgun, a smart gun, a blade and a thrown knife all land (2026-12-27,
+    host to guest, `pair-friendly-fire-kinds`).
   - _Only what V aims._ A search of the game's own never picks a partner,
     whatever the rule: chain lightning's next targets
     (`TriggerAttackOnNearbyEnemiesEffector.GetClosestEnemies`, which asks no
