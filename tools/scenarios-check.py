@@ -132,6 +132,11 @@ def check_peer_flags() -> int:
         if path.name != "main.cpp":
             rest += path.read_text(errors="replace")
     parsed = set(re.findall(r'"(--[a-z0-9][a-z0-9-]*)"', rest))
+    # A flag whose usage names no value, parsed where values are taken: it
+    # swallows the option after it.
+    flags = set(re.findall(r'"  (--[a-z0-9-]+)  +[^A-Z ]', main_cpp[start:end]))
+    alone = main_cpp[main_cpp.index('if (flag == "--check") {') : main_cpp.index("const auto value = args[++i];")]
+    swallows = sorted(flags - set(re.findall(r'flag == "(--[a-z0-9-]+)"', alone)))
     values = set(re.findall(r'\["(--[a-z0-9-]+)"\]=', (ROOT / "tests/peer_flags.sh").read_text()))
     problems = 0
     if not usage:
@@ -142,6 +147,9 @@ def check_peer_flags() -> int:
         problems += 1
     for flag in sorted(usage - parsed):
         print(f"peer/src/main.cpp: {flag} is in the usage, parsed nowhere", file=sys.stderr)
+        problems += 1
+    for flag in swallows:
+        print(f"peer/src/main.cpp: {flag} takes no value in the usage, but is parsed among those that do: it swallows the option after it", file=sys.stderr)
         problems += 1
     return problems
 
