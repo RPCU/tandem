@@ -2005,7 +2005,7 @@ RelayStatus RelayLink::Status() const {
 }
 
 std::optional<RelaySecret> RelayLink::Secret() const {
-  if (m_role != Role::Guest || !m_haveSecret)
+  if (!m_haveSecret)
     return std::nullopt;
   return m_secret;
 }
