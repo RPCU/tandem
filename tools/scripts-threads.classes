@@ -25,6 +25,7 @@ BaseGrenade < WeaponGrenade < ItemObject < TimeDilatable < GameObject < GameEnti
 BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
 BaseWorldMapMappinController < BaseInteractionMappinController < BaseMappinBaseController < inkLogicController < inkILogicController < IScriptable
 BillboardDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
+BountyManager < IScriptable
 CallPolice < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 CarriedObjectEvents < CarriedObjectTransition < DefaultTransition < StateFunctor < IScriptable
 CerberusComponent < ScriptableComponent < GameComponent < IComponent < IScriptable

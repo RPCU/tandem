@@ -48,17 +48,19 @@ public abstract class TandemPartnerPanel {
     return out;
   }
 
-  // An icon of the game's own for each: what its prompts show for a call, a
-  // vendor, a fast travel, a talk, a scan.
+  // An icon of the game's own for each: what its prompts show for a vendor, a
+  // fast travel, a talk, a scan; its map's for a call (the prompts' one names
+  // the part `Call` of the same atlas, which has `call`: an empty box).
   public static func IconOf(action: Int32) -> TweakDBID {
+    if action == 1 {
+      return t"MappinIcons.PhoneCallMappin";
+    }
     let part = TweakDBInterface.GetChoiceCaptionIconPartRecord(TandemPartnerPanel.PartOf(action));
     return IsDefined(part) && IsDefined(part.TexturePartID()) ? part.TexturePartID().GetID() : TDBID.None();
   }
 
   private static func PartOf(action: Int32) -> TweakDBID {
     switch action {
-      case 1:
-        return t"ChoiceCaptionParts.PhoneCall";
       case 2:
         return t"ChoiceCaptionParts.OpenVendorIcon";
       case 3:
@@ -93,13 +95,34 @@ public abstract class TandemPartnerPanel {
     wheel.shouldReveal = ArraySize(wheel.commands) > 0;
   }
 
+  // The list cuts a title at some 26 capitals, and the partner's name stands
+  // over it: the panel's own short words, the name in the description.
+  public static func TitleOf(phone: ref<TandemPhoneContacts>, player: Uint32, action: Int32) -> String {
+    switch action {
+      case 3:
+        return TandemText.Get("Panel-Join");
+      case 4:
+        return TandemText.Get("Panel-Invite");
+      case 5:
+        return TandemText.Get("Panel-Optics");
+      default:
+        return phone.Label(player, action, false);
+    }
+  }
+
+  // The phone's own words; its label first where they do not say who.
+  public static func AboutOf(phone: ref<TandemPhoneContacts>, player: Uint32, action: Int32) -> String {
+    let about = phone.About(player, action, false);
+    return action == 5 ? phone.Label(player, action, false) + ". " + about : about;
+  }
+
   private static func Entry(phone: ref<TandemPhoneContacts>, body: ref<GameObject>, player: Uint32, action: Int32) -> ref<QuickhackData> {
     let data = new QuickhackData();
     data.m_tandemPlayer = player;
     data.m_tandemAction = action;
     data.m_actionOwner = body.GetEntityID();
-    data.m_title = phone.Label(player, action, false);
-    data.m_description = phone.About(player, action, false);
+    data.m_title = TandemPartnerPanel.TitleOf(phone, player, action);
+    data.m_description = TandemPartnerPanel.AboutOf(phone, player, action);
     data.m_icon = TandemPartnerPanel.IconOf(action);
     data.m_type = gamedataObjectActionType.PuppetQuickHack;
     data.m_actionState = EActionInactivityReson.Ready;
@@ -123,6 +146,55 @@ public abstract class TandemPartnerPanel {
     }
     phone.QueueFromPanel(data.m_tandemPlayer, data.m_tandemAction);
     v.DisableScanningFromInput();
+  }
+
+  // What the scanner tells of a partner's V: who it is, in a friend's colour.
+  // Their body is an NPC's to the game, which gave it a citizen's name drawn at
+  // random, a past of crimes with its bounty, its record's affiliation,
+  // abilities and resistances: none of it theirs, so none of it said.
+  public static func Tell(game: GameInstance, player: Uint32) -> Bool {
+    let defs = GetAllBlackboardDefs().UI_ScannerModules;
+    let board = GameInstance.GetBlackboardSystem(game).Get(defs);
+    if !IsDefined(board) {
+      return false;
+    }
+    board.SetInt(defs.ObjectType, EnumInt(ScannerObjectType.PUPPET), true);
+    let name = new ScannerName();
+    name.Set(TandemPartnerPanel.NameOf(player));
+    board.SetVariant(defs.ScannerName, ToVariant(name));
+    let attitude = new ScannerAttitude();
+    attitude.Set(EAIAttitude.AIA_Friendly);
+    board.SetVariant(defs.ScannerAttitude, ToVariant(attitude));
+    return true;
+  }
+
+  public static func NameOf(player: Uint32) -> String {
+    let name = TandemNative.PlayerName(player);
+    return StrLen(name) > 0 ? name : TandemText.Unnamed(player);
+  }
+
+  // (test) `test query scanned`: what the scanner's data tab says now.
+  public static func Scanned(game: GameInstance) -> String {
+    let defs = GetAllBlackboardDefs().UI_ScannerModules;
+    let board = GameInstance.GetBlackboardSystem(game).Get(defs);
+    let name = FromVariant<ref<ScannerName>>(board.GetVariant(defs.ScannerName));
+    let says = "";
+    if IsDefined(FromVariant<ref<ScannerFaction>>(board.GetVariant(defs.ScannerFaction))) {
+      says += ", affiliation";
+    }
+    if IsDefined(FromVariant<ref<ScannerBountySystem>>(board.GetVariant(defs.ScannerBountySystem))) {
+      says += ", crimes";
+    }
+    if IsDefined(FromVariant<ref<ScannerAbilities>>(board.GetVariant(defs.ScannerAbilities))) {
+      says += ", abilities";
+    }
+    if IsDefined(FromVariant<ref<ScannerResistances>>(board.GetVariant(defs.ScannerResistances))) {
+      says += ", resistances";
+    }
+    if IsDefined(FromVariant<ref<ScannerRarity>>(board.GetVariant(defs.ScannerRarity))) {
+      says += ", rarity";
+    }
+    return (IsDefined(name) ? s"name \(name.GetDisplayName())" : "no name") + (StrLen(says) > 0 ? says : ", nothing else");
   }
 
   // (test) `phone panel`: what the panel would list on that player's body now,
@@ -178,6 +250,24 @@ protected func SendQuickhackCommands(shouldOpen: Bool) {
     TandemPartnerPanel.Fill(wheel, this, player);
   }
   GameInstance.GetUISystem(this.GetGame()).QueueEvent(wheel);
+}
+
+// What the scanner's data tab says of a partner's V (Tell). A real NPC's is the
+// game's own.
+// job thread safe: it reads (TandemCombat.PuppetPlayer) and writes the scanner's blackboard where the game's own does
+@wrapMethod(NPCPuppet)
+public const func CompileScannerChunks() -> Bool {
+  let player = TandemNative.IsStarted() ? TandemCombat.PuppetPlayer(this.GetGame(), this) : 0u;
+  return player != 0u ? TandemPartnerPanel.Tell(this.GetGame(), player) : wrappedMethod();
+}
+
+// No bounty is paid for a partner's V, whatever happens to its body here.
+@wrapMethod(BountyManager)
+public final static func CompleteBounty(target: wref<NPCPuppet>) -> Void {
+  if IsDefined(target) && TandemNative.IsStarted() && TandemCombat.PuppetPlayer(target.GetGame(), target) != 0u {
+    return;
+  }
+  wrappedMethod(target);
 }
 
 // Ours, chosen: the game's accept animation, then the phone's act. Nothing

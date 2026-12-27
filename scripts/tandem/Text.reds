@@ -1075,6 +1075,11 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     // Through a partner's optics (Optics.reds).
     this.Text("Tandem-Phone-Optics", "See through {1}'s optics");
     this.Text("Tandem-Phone-OpticsAbout", "Look and scan through their eyes, quickhack what they see");
+    // The quickhack panel's titles (PartnerPanel.reds): 26 letters at most, the
+    // partner's name stands over them.
+    this.Text("Tandem-Panel-Join", "Join them");
+    this.Text("Tandem-Panel-Invite", "Ask them to join you");
+    this.Text("Tandem-Panel-Optics", "See through their eyes");
     this.Text("Tandem-Optics-Looking", "Through {1}'s optics.");
     this.Text("Tandem-Optics-Leave", "Back to your own eyes");
     this.Text("Tandem-Optics-Left", "Your own eyes again.");
@@ -1990,6 +1995,9 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Phone-Unreachable", "{1} est injoignable pour l'instant");
     this.Text("Tandem-Phone-Optics", "Voir à travers les optiques de {1}");
     this.Text("Tandem-Phone-OpticsAbout", "Regarder et scanner par ses yeux, pirater ce qu'il voit");
+    this.Text("Tandem-Panel-Join", "Rejoindre");
+    this.Text("Tandem-Panel-Invite", "Faire venir");
+    this.Text("Tandem-Panel-Optics", "Voir par ses yeux");
     this.Text("Tandem-Optics-Looking", "À travers les optiques de {1}.");
     this.Text("Tandem-Optics-Leave", "Revenir à vos propres yeux");
     this.Text("Tandem-Optics-Left", "Vos propres yeux à nouveau.");

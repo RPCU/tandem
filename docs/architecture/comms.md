@@ -538,12 +538,21 @@ since we can't do the regular quickhack on them anyway" (the user,
   `SendQuickhackCommands` sends the panel the phone's list
   (`TandemPhoneContacts.Actions`, `Label`, `About`) in place of the game's:
   Trade, Join NAME, Ask NAME to join you, See through NAME's optics, and the
-  call. No program in the deck is needed, and none is listed. Each entry shows
-  an icon the game's own prompts use (`ChoiceCaptionParts`), costs nothing and
+  call. No program in the deck is needed, and none is listed. A title has
+  some 26 capitals before the list cuts it: short ones without the name
+  (`Panel-*`), the name over the panel and in the description. Each entry shows
+  an icon of the game's own (its prompts', `ChoiceCaptionParts`; the map's for a
+  call: `ChoiceIcons.PhoneCallIcon` names a part its atlas has not), costs nothing and
   has no action behind it: nothing is uploaded, nothing reaches their body.
   "Mark target" stays last while linked.
 - **Hang up goes last**, as on the call: the panel opens with its first entry
   chosen, and a press ended the link (decision 2). Not linked, Call is first.
+- **The scanner's data tab** tells who it is and nothing else (`Tell`, the wrap
+  of `NPCPuppet.CompileScannerChunks`; seen in game 2026-12-27 without it: a
+  citizen's name drawn at random, "Wanted in Night City: smuggling…", the
+  record's abilities and resistances). The name over the panel comes from the same
+  place. No bounty is ever paid for a partner's V (`BountyManager
+.CompleteBounty`). `test query scanned` says what the tab says.
 - **A pick** puts the scanner off first, by the game's own way
   (`PlayerPuppet.DisableScanningFromInput`: the panel and the slowed time go
   with it), then runs the phone's own act on a tick

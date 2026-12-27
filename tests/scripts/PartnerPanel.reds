@@ -92,14 +92,51 @@ public class TandemVmTestPartnerPanel {
     let i = 0;
     while i < ArraySize(wheel.commands) {
       let entry = wheel.commands[i];
-      TandemVmEqualStr(entry.m_title, phone.Label(5u, actions[i], false), "its label");
-      TandemVmEqualStr(entry.m_description, phone.About(5u, actions[i], false), "what it does");
+      TandemVmAssert(!StrContains(entry.m_title, "Rook") && StrLen(entry.m_title) <= 26, "short, without the name over it: " + entry.m_title);
+      TandemVmAssert(StrContains(entry.m_description, phone.About(5u, actions[i], false)), "what it does, as the phone says it");
       TandemVmAssert(TandemPartnerPanel.IsOurs(entry) && !IsDefined(entry.m_action), "ours, no action behind it");
       TandemVmAssert(entry.m_cost == 0 && entry.m_isInstant && !entry.m_isLocked, "free, at once");
       TandemVmEqualStr(NameToString(entry.m_actionOwnerName), "Rook", "whose");
       i += 1;
     }
     TandemVmEqualStr(wheel.commands[0].m_title, "Call", "not linked");
+  }
+
+  // The longest name: every title still fits, in both languages, and the
+  // description says who for each that is about them.
+  public static func TestTheTitlesFit() -> Void {
+    let phone = TandemVmTestPartnerPanel.Scene();
+    TandemVmSetStr("name:5", "WWWWWWWWWWWWWWWW");
+    let states = [0, 1, 2, 3];
+    for state in states {
+      TandemVmSetInt("link:5", state);
+      for action in phone.Actions() {
+        let title = TandemPartnerPanel.TitleOf(phone, 5u, action);
+        TandemVmAssert(StrLen(title) <= 26, "fits: " + title);
+      }
+    }
+    let keys = ["Panel-Join", "Panel-Invite", "Panel-Optics", "Trade-Prompt", "Phone-Call", "Phone-Answer", "Phone-Cancel", "Phone-HangUp", "Comms-MarkTitle"];
+    for key in keys {
+      let french = TandemText.FF(true, key, "");
+      TandemVmAssert(StrLen(french) <= 26 && !StrContains(french, "{1}"), "fits in French: " + french);
+    }
+    let named = [3, 4, 5];
+    for action in named {
+      TandemVmAssert(StrContains(TandemPartnerPanel.AboutOf(phone, 5u, action), "WWWWWWWWWWWWWWWW"), "who: " + TandemPartnerPanel.AboutOf(phone, 5u, action));
+    }
+    TandemVmAssert(TandemPartnerPanel.IconOf(1) == t"MappinIcons.PhoneCallMappin", "a call's icon that is in the atlas");
+  }
+
+  // The scanner tells their name and nothing the game makes up of an NPC;
+  // nobody is paid for them.
+  public static func TestAScanTellsWhoAlone() -> Void {
+    TandemVmTestPartnerPanel.Scene();
+    let game = GetGameInstance();
+    let rook = TandemVmTestPartnerPanel.Body(7002ul) as NPCPuppet;
+    TandemVmAssert(rook.CompileScannerChunks(), "told");
+    TandemVmEqualStr(TandemPartnerPanel.Scanned(game), "name Rook, nothing else", "Rook, no crime, no affiliation, no ability");
+    BountyManager.CompleteBounty(rook);
+    TandemVmAssert(!rook.GetBounty().m_awarded, "no bounty of theirs");
   }
 
   // In a fight and linked: Mark target first, then Hang up.

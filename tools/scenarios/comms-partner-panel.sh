@@ -2,8 +2,9 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # comms.md, "The quickhack panel on a partner". Our V needs a cyberdeck, with
 # or without programs. To look at: comms-partner-panel-open: five entries with
-# an icon each, their words whole, the partner's name over them, none of the
-# deck's programs. PANEL_LANGUAGE=fr-fr: that picture in French, nothing else.
+# an icon each, their words whole, tandem-peer over them and alone in the data
+# tab (no stranger's name, crime, affiliation or ability), none of the deck's
+# programs. PANEL_LANGUAGE=fr-fr: that picture in French, nothing else.
 panel_language=${PANEL_LANGUAGE:-}
 if [ -n "$panel_language" ]; then
   $game stop >/dev/null 2>&1 || true
@@ -37,6 +38,8 @@ pick() {
   fi
   wait "$pilot" || fail "the pilot: $(grep -E 'FAIL|WARN' "$out/pilot-$downs.log" | tail -2 | tr '\n' ' ')"
   expect 'test query: scan = scanner on, target player [0-9]+ [0-9.]+ m, panel open' 5
+  # Their name, and nothing the game makes up of an NPC.
+  expect 'test query: scanned = name tandem-peer, nothing else' 5
   [ -z "$panel_language" ] || return 0
   expect "phone: tandem-peer: action $2 chosen on the panel" 5
   # Closed by the choice, the key still held; the slowed time gone with it.
@@ -46,6 +49,7 @@ pick() {
 }
 if [ -n "$panel_language" ]; then
   pick 0 2
+  happened 1 "panel opened in $panel_language"
   $game stop >/dev/null 2>&1 || true
   INSTANCE_LANGUAGE=en-us tools/instance.sh settings "$TANDEM_INSTANCE" >/dev/null || note "the language was not put back to English"
 else

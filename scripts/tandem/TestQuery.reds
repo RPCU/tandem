@@ -365,6 +365,8 @@ public class TandemTestQuery {
       } else if IsDefined(optics) && Equals(arg, "eyes") {
         value = optics.QueryEyes();
       }
+    } else if Equals(what, "scanned") {
+      value = TandemPartnerPanel.Scanned(system.GetGameInstance());
     } else if Equals(what, "scan") {
       value = TandemSeatHacks.Query(system);
     } else if Equals(what, "weapons") {

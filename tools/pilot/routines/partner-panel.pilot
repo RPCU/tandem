@@ -15,6 +15,7 @@ wait 0.8
 hold lb
 wait 1.5
 cmd test query scan
+cmd test query scanned
 say SCANNING
 # The scenario's screenshots: the panel up, nothing accepted yet.
 wait 1.2

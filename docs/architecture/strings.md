@@ -744,6 +744,9 @@ in either: `TandemText.Said`, above.
 | `Phone-HangUpAbout` | Break the link with {1} | Rompre le lien avec {1} | PhoneContacts.reds |
 | `Phone-TradeAbout` | Give, swap or sell items and eddies, wherever you both are | Donner, échanger ou vendre objets et eddies, où que vous soyez | PhoneContacts.reds |
 | `Phone-JoinAbout` | Fast travel to {1} | Voyage rapide jusqu'à {1} | PhoneContacts.reds |
+| `Panel-Join` | Join them | Rejoindre | PartnerPanel.reds |
+| `Panel-Invite` | Ask them to join you | Faire venir | PartnerPanel.reds |
+| `Panel-Optics` | See through their eyes | Voir par ses yeux | PartnerPanel.reds |
 | `Phone-Invite` | Ask {1} to join you | Proposer à {1} de vous rejoindre | PhoneContacts.reds |
 | `Phone-InviteAbout` | {1} is offered a fast travel to you | {1} se voit proposer un voyage rapide jusqu'à vous | PhoneContacts.reds |
 | `Phone-Cancelled` | Call to {1} cancelled | Appel à {1} annulé | Comms.reds |

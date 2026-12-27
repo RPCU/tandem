@@ -31,6 +31,7 @@ BaseProjectile.OnProjectileInitialize e5ea347ba96a 2.51
 BaseWorldMapMappinController.GetDesiredOpacityAndInteractivity 32604a6d0e8c 2.51
 BaseWorldMapMappinController.UpdateIcon 039a3d7ae768 2.51
 BillboardDevice.OnPhysicalDestructionEvent ba6d095d624f 2.51
+BountyManager.CompleteBounty c085c048afec 2.51
 CallPolice.Activate d1d9af8df994 2.51
 CarriedObjectEvents.CleanUpCarryStateMachine d16aed5089e1 2.51
 CerberusComponent.OnAIEvent 9b32e7548e32 2.51
@@ -166,6 +167,7 @@ MinimapContainerController.CreateMappinUIProfile 4a9a11acc54b 2.51
 MinimapPOIMappinController.Update 2b41376be0f0 2.51
 MinimapPOIMappinController.UpdateIcon 85f27a59e444 2.51
 NPCPoiseListener.OnStatPoolMinValueReached 7da1597a30c6 2.51
+NPCPuppet.CompileScannerChunks 012ac202dd31 2.51
 NPCPuppet.KillIfUnderwater 3c95c9e41f6f 2.51
 NPCPuppet.OnGameAttached 4bc6ccd3ac71 2.51
 NPCPuppet.OnItemAddedToSlot 599b18e631dd 2.51
