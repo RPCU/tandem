@@ -6,11 +6,11 @@
 # from the save's own hour: alone (tandem idle, no session), then hosting with
 # a player beside.
 # To look at: crowd-car-alone, crowd-car-host: the people at the car.
-# stands: six street walkers did, on the ground, in the partners' logs of 2026-12-26 and 27
-CROWD_AT=${CROWD_AT:--1006.5 1859.2 39.7 90}
+# (CROWD_AT='X Y Z YAW': our V there, the car 2.5 m before it, facing north.)
+CROWD_AT=${CROWD_AT:-$(spot kabuki-market | awk '{ print $1, $2, $3, 90 }')}
 CROWD_S=${CROWD_S:-80}
-# watched NAME: our V on the walkers' way (they go east and west there), the
-# car 2.5 m before it, facing north: across it; then a look a second.
+# watched NAME: our V among the market's walkers, the car 2.5 m before it; then
+# a look a second.
 watched() {
   local name=$1 looks=0 in=0 near=0 line n
   at "$CROWD_AT"
