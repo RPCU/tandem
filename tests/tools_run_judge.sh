@@ -54,6 +54,42 @@ riders 10 10 10 10 11 11 11 12 12 12 | sed 's/x/x/' >"$dir/ours"
 sed -i 's/01:1[0-9]\.000/01:03.000/' "$dir/theirs"
 want 'riders seated in time' 0 '^ok   partner: riders: 0 of 10 ' "$dir/theirs"
 
+# Ten riders as slow, their cars there as WHAT says.
+cars() { # WHAT
+  riders 10 11 12 13 14 15 16 17 18 19 >"$dir/ours"
+  local i
+  {
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      at 01:00 "[script] street: vehicle 1677$i Vehicle.x of player 1 (flags 33) spawning at (1, 2, 3)"
+      case $1 in
+      come) at 01:02 "[script] street: vehicle 1677$i's body is here" ;;
+      late) at "01:$((9 + i))" "[script] street: vehicle 1677$i's body is here" ;;
+      older) at "01:$(printf %02d $((8 + i)))" "[script] street: check: vehicle 1677$i's body asked for (put off before)" ;;
+      esac
+    done
+    [ "$1" != never ] || at 01:02 "[script] street: vehicle 9's body is here"
+    cat "$dir/theirs"
+  } | sort -s -k2,2 >"$dir/cars"
+  mv "$dir/cars" "$dir/theirs"
+}
+cars come && want 'their cars there with nobody in them' 1 '^FAIL partner: riders: 10 of 10 ' "$dir/theirs"
+cars late && want 'their cars came as late as they sat' 0 '^ok   partner: riders: 0 of 10 ' "$dir/theirs"
+cars older && want 'the same, a log without the line' 0 '^ok   partner: riders: 0 of 10 ' "$dir/theirs"
+cars never && want 'their cars never there' 2 '^--   partner: riders: nobody ' "$dir/theirs"
+# Never seated: themselves gone 3 s after their cars came, or their cars.
+left() { # LINE, # its rider
+  cars come
+  sed -i '/ seated in /d' "$dir/theirs"
+  for i in 1 2 3 4 5 6 7 8 9 10; do at 01:05 "${1//#/$i}" >>"$dir/theirs"; done
+  sort -s -k2,2 -o "$dir/theirs" "$dir/theirs"
+}
+left '[script] npcs: proxy # gone, not seen in a seat'
+want 'riders who left' 0 '^ok   partner: riders: 0 of 10 .*10 never' "$dir/theirs"
+left '[script] street: vehicle 1677# Vehicle.x no longer shared: out of every V.s reach'
+want 'their cars left' 0 '^ok   partner: riders: 0 of 10 .*10 never' "$dir/theirs"
+left x
+want 'neither, and never seated' 1 '^FAIL partner: riders: 10 of 10 .*10 never' "$dir/theirs"
+
 # Six lists 2 s apart, two cars driving by, with SEATS each.
 street() { # KIND SEATS
   local t

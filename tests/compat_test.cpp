@@ -161,6 +161,27 @@ TEST_CASE("missing tandem files turn co-op off; a missing redscript is only said
   CHECK(Mentions(startup.warnings, "redscript"));
 }
 
+TEST_CASE("our scripts stay out without the mods they are written on") {
+  CHECK(compat::ScriptsCanCompile(Good()));
+  for (const std::string_view name : {"Codeware", "TweakXL"}) {
+    auto facts = Good();
+    const auto mod = std::ranges::find(facts.mods, name, &compat::Found::name);
+    REQUIRE(mod != facts.mods.end());
+    mod->version = compat::Version{1, 0, 0, 0};
+    CHECK_FALSE(compat::ScriptsCanCompile(facts));
+    mod->version.reset(); // there, its version unread: tried
+    CHECK(compat::ScriptsCanCompile(facts));
+    mod->present = false;
+    CHECK_FALSE(compat::ScriptsCanCompile(facts));
+  }
+  // Ours to say in the menu, not theirs: another game version, no tweaks.
+  auto facts = Good();
+  facts.game = compat::Version{3, 0, 80, 51928};
+  facts.tweaks = false;
+  CHECK(compat::Check(facts).Blocked());
+  CHECK(compat::ScriptsCanCompile(facts));
+}
+
 TEST_CASE("a folder's hash follows names and contents, not line endings or order") {
   const Scratch a("hash-a"), b("hash-b");
   CHECK(compat::HashTree(a.root) == 0);
@@ -176,6 +197,37 @@ TEST_CASE("a folder's hash follows names and contents, not line endings or order
   CHECK(compat::HashTree(b.root) != hash);
   a.Put("Three.reds", "");
   CHECK(compat::HashTree(a.root) != hash);
+}
+
+TEST_CASE("our scripts are the plugin's own; an older release's are moved out of their way") {
+  const Scratch game("scripts");
+  const auto own = game.root / "red4ext/plugins/tandem/scripts";
+  const auto shared = game.root / "r6/scripts/tandem";
+  // None, then where 0.4.0 has them: nothing to move.
+  CHECK(compat::SetOldScriptsAside(game.root) == compat::OldScripts::None);
+  game.Put("r6/scripts/tandem/System.reds", "old");
+  CHECK(compat::ScriptsFolder(game.root) == shared);
+  CHECK(compat::SetOldScriptsAside(game.root) == compat::OldScripts::None);
+  const auto before = compat::LocalInstall(game.root, compat::kGame).scripts;
+  CHECK(before != 0);
+
+  // This release extracted over it.
+  game.Put("red4ext/plugins/tandem/scripts/tandem/System.reds", "new");
+  game.Put("r6/scripts/Other/Other.reds", "another mod's");
+  CHECK(compat::SetOldScriptsAside(game.root) == compat::OldScripts::SetAside);
+  CHECK(compat::ScriptsFolder(game.root) == own);
+  CHECK_FALSE(std::filesystem::exists(shared));
+  CHECK(std::filesystem::exists(game.root / "red4ext/plugins/tandem/old-scripts/System.reds"));
+  CHECK(std::filesystem::exists(game.root / "r6/scripts/Other/Other.reds"));
+  CHECK(compat::LocalInstall(game.root, compat::kGame).scripts != before);
+  CHECK(compat::SetOldScriptsAside(game.root) == compat::OldScripts::None);
+
+  // And again, the ones moved before still there.
+  game.Put("r6/scripts/tandem/Older.reds", "older");
+  CHECK(compat::SetOldScriptsAside(game.root) == compat::OldScripts::SetAside);
+  CHECK(std::filesystem::exists(game.root / "red4ext/plugins/tandem/old-scripts/Older.reds"));
+  CHECK_FALSE(
+      std::filesystem::exists(game.root / "red4ext/plugins/tandem/old-scripts/System.reds"));
 }
 
 TEST_CASE("the other mods are listed by name, tandem's own left out") {

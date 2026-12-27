@@ -88,6 +88,19 @@ public class TandemVmTestWorkspots {
     TandemVmEqualStr(TandemVmGetStr("fallback"), "workspot not entered: proxy 92 has no workspot component: left standing", "another spot: tried, no component of ours");
   }
 
+  // A boss's pair over: the puppet taken out of its half, once, and only if it
+  // is in one (Grabs.reds).
+  public static func TestPuppetOutOfItsHalf() -> Void {
+    let spot = new TandemSpot();
+    let body = VmSpot.Seated(spot);
+    TandemVmAssert(TandemGrabs.OutOfHalf(GetGameInstance(), body), "it was in it");
+    TandemVmEqualStr(VmSpot.Workspots().Said(), "stop;", "taken out");
+    TandemVmSetNative(body, "workspot", ToVariant(false));
+    TandemVmAssert(!TandemGrabs.OutOfHalf(GetGameInstance(), body), "in none");
+    TandemVmAssert(!TandemGrabs.OutOfHalf(GetGameInstance(), null), "no body");
+    TandemVmEqualStr(VmSpot.Workspots().Said(), "stop;", "nothing more asked");
+  }
+
   // Its owner gets up first: the game's own spot is left by its exit, and
   // our controller takes the body once it is out.
   public static func TestOwnSpotOwnerFirst() -> Void {

@@ -147,8 +147,9 @@ Startup Check(const Facts &facts) {
         "tandem's menu and scripts do not load",
         kRedscript, kRedscriptVersion));
   if (!facts.scripts)
-    out.problems.push_back("tandem's scripts are missing (r6/scripts/tandem): install the whole "
-                           "release again. Co-op is off.");
+    out.problems.push_back(
+        "tandem's scripts are missing (red4ext/plugins/tandem/scripts): install the whole "
+        "release again. Co-op is off.");
   if (!facts.tweaks)
     out.problems.push_back("tandem's tweaks are missing (r6/tweaks/tandem): install the whole "
                            "release again. Co-op is off.");
@@ -179,6 +180,51 @@ std::uint64_t HashTree(const std::filesystem::path &folder) {
   return hash == 0 ? 1 : hash;
 }
 
+namespace {
+std::filesystem::path OwnScripts(const std::filesystem::path &game) {
+  return game / "red4ext" / "plugins" / "tandem" / "scripts";
+}
+
+std::filesystem::path SharedScripts(const std::filesystem::path &game) {
+  return game / "r6" / "scripts" / "tandem";
+}
+
+bool HoldsScripts(const std::filesystem::path &folder) {
+  std::error_code ec;
+  for (std::filesystem::recursive_directory_iterator it(folder, ec), end; !ec && it != end;
+       it.increment(ec))
+    if (it->path().extension() == ".reds")
+      return true;
+  return false;
+}
+} // namespace
+
+std::filesystem::path ScriptsFolder(const std::filesystem::path &game) {
+  const auto own = OwnScripts(game);
+  return HoldsScripts(own) ? own : SharedScripts(game);
+}
+
+bool ScriptsCanCompile(const Facts &facts) {
+  return std::ranges::all_of(kRequirements, [&](const Requirement &need) {
+    if (!need.needed || need.name == "RED4ext") // (it loaded us)
+      return true;
+    const auto found = std::ranges::find(facts.mods, need.name, &Found::name);
+    return found != facts.mods.end() && found->present &&
+           (!found->version || !(*found->version < need.minimum));
+  });
+}
+
+OldScripts SetOldScriptsAside(const std::filesystem::path &game) {
+  const auto old = SharedScripts(game);
+  if (!HoldsScripts(OwnScripts(game)) || !HoldsScripts(old))
+    return OldScripts::None;
+  const auto aside = OwnScripts(game).parent_path() / "old-scripts";
+  std::error_code ec;
+  std::filesystem::remove_all(aside, ec);
+  std::filesystem::rename(old, aside, ec);
+  return ec ? OldScripts::Stuck : OldScripts::SetAside;
+}
+
 Mods InstalledMods(const std::filesystem::path &game) {
   Mods mods;
   List(game / "red4ext" / "plugins", "red4ext", true, "", mods.names);
@@ -205,7 +251,7 @@ proto::Install LocalInstall(const std::filesystem::path &game, std::optional<Ver
     install.game = Format(*gameVersion);
   if (game.empty())
     return install;
-  install.scripts = HashTree(game / "r6" / "scripts" / "tandem");
+  install.scripts = HashTree(ScriptsFolder(game));
   install.tweaks = HashTree(game / "r6" / "tweaks" / "tandem");
   const auto mods = InstalledMods(game);
   install.mods = mods.hash;

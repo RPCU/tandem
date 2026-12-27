@@ -76,7 +76,7 @@ struct Facts {
   std::optional<Version> game;
   std::vector<Found> mods; // one per kRequirements entry found or not
   bool redscript{true};
-  bool scripts{true}; // r6/scripts/tandem has files
+  bool scripts{true}; // tandem's scripts are there (ScriptsFolder)
   bool tweaks{true};  // r6/tweaks/tandem has files
   // archive/pc/ep1 has files: Phantom Liberty's data is on the disk. Only
   // reported: whether it is owned and enabled is the game's to say (Expansion).
@@ -101,6 +101,26 @@ Startup Check(const Facts &facts);
 // case) and contents (carriage returns left out, so a checkout with other
 // line endings is the same). 0: no file there.
 std::uint64_t HashTree(const std::filesystem::path &folder);
+
+// tandem's scripts in a game's folder. In the plugin's own, where only the
+// DLL tells RED4ext of them: without it (an antivirus took it) nothing
+// compiles them and the game starts as if tandem were not there. Else in
+// r6/scripts/tandem, where releases up to 0.4.0 put them and redscript
+// compiles them whatever happens: RED4ext then ends the game on natives
+// nobody registered.
+// (In a folder of their own in it, scripts/tandem: redscript's window names
+// the mod to blame by the first folder under the path it was given.)
+std::filesystem::path ScriptsFolder(const std::filesystem::path &game);
+
+// Our scripts use Codeware's and TweakXL's: with one missing or too old they do
+// not compile, and one error stops every mod's scripts. False: they stay out.
+bool ScriptsCanCompile(const Facts &facts);
+
+// Both there (a release extracted over 0.4.0): every class of ours would be
+// defined twice, and no script of any mod would compile. The old ones move to
+// the plugin's old-scripts, before anything compiles them.
+enum class OldScripts { None, SetAside, Stuck };
+OldScripts SetOldScriptsAside(const std::filesystem::path &game);
 
 // The other mods of a game, by name only: RED4ext plugins, archives,
 // script and tweak folders, CET and REDmod mods. tandem's own are left out.
