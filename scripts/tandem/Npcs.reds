@@ -184,6 +184,8 @@ public class TandemNpcProxy {
   public let seatSatAt: Float;
   // Asked into its seat's workspot (TandemVehicles.SeatSpot).
   public let seatSpot: Bool;
+  // On a bike and its hips never said that it sits: drawn all the same, as it is.
+  public let seatAsIs: Bool;
   // In its seat by its bones (npcs::ReadHips): what the last look read, when
   // the next is, whether it is animated out of our camera for it, and the
   // reading it was last said drawn with (0: none).
@@ -4738,20 +4740,26 @@ public class TandemNpcs {
       this.ReadHips(proxy, body, now);
     }
     let draws = TandemNpcRules.DrawsRider(proxy.hips, judged, this.MustBeSeen(proxy), now - proxy.seatSatAt);
+    if draws == 2 && proxy.seatSpot && IsDefined(TandemTraffic.Body(this.m_game, proxy.seatedIn) as BikeObject) {
+      // (A bike with nobody on it is worse than how it may stand there.)
+      this.SayUpright(proxy, "on a bike: drawn as it is");
+      proxy.seatAsIs = true;
+      draws = 1;
+    }
     if draws == 1 && proxy.seatSpot {
       this.Awake(proxy, body, false);
       this.ShowSeatless(proxy, body);
       TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) seen in its seat");
     } else if draws == 2 {
-      this.SayUpright(proxy);
+      this.SayUpright(proxy, "out of sight, as any other like it");
     }
   }
 
-  // The first kept out of sight upright in its seat this session.
-  private func SayUpright(proxy: ref<TandemNpcProxy>) -> Void {
+  // The first upright in its seat this session, and what is done with it.
+  private func SayUpright(proxy: ref<TandemNpcProxy>, how: String) -> Void {
     if !this.m_uprightSaid {
       this.m_uprightSaid = true;
-      TandemDegraded.Fallback("rider upright", s"proxy \(proxy.npc) (\(TandemNames.Of(proxy.record))) does not sit in \(NameToString(proxy.seatedSlot)) of player \(proxy.seatOwner)'s vehicle: out of sight, as any other like it");
+      TandemDegraded.Fallback("rider upright", s"proxy \(proxy.npc) (\(TandemNames.Of(proxy.record))) does not sit in \(NameToString(proxy.seatedSlot)) of player \(proxy.seatOwner)'s vehicle: \(how)");
     }
   }
 
@@ -4815,10 +4823,10 @@ public class TandemNpcs {
 
   // Whether its bones decide: a rider of the street's traffic, a bike's too (hips
   // 0.07 and 0.15 m over its root in the saddle, 2026-12-27). Not a player's own
-  // passenger, nor a quest's or the story's.
+  // passenger, nor a quest's or the story's; nor one drawn as it is (seatAsIs).
   private func HipsJudged(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>) -> Bool {
     let car = TandemTraffic.Body(this.m_game, proxy.seatedIn);
-    return TandemStreet.IsStreetSeat(proxy.seatOwner) && IsDefined(car) && !TandemLedger.QuestNpc(body);
+    return TandemStreet.IsStreetSeat(proxy.seatOwner) && IsDefined(car) && !proxy.seatAsIs && !TandemLedger.QuestNpc(body);
   }
 
   // Its hips and its head over its root (X, Y; W 0: none), read twice a second,
@@ -4946,6 +4954,7 @@ public class TandemNpcs {
     proxy.seatSatAt = TandemNpcRules.ControllerDue(proxy.seenAt, now) ? now : 0.0;
     // (Another seat, car or body: looked at anew.)
     proxy.seatSpot = false;
+    proxy.seatAsIs = false;
     proxy.hips = 0;
     proxy.hipsAt = 0.0;
     proxy.hipsSaid = 0;

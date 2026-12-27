@@ -31,4 +31,5 @@ for n in $(seq 1 16); do
 done
 happened 16 'stills across the way of a street bike'
 reject 'npcs: proxy 50002 not taken by the workspot'
+reject 'on a bike: drawn as it is'
 reject 'watchdog: game thread silent'

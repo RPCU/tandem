@@ -552,7 +552,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-pose-data-unread", "a player's pose read from the game's data");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "a third-person animation of a player's scene pose");
     this.Text("Tandem-Degraded-Id-seat-move", "another player getting into a vehicle seat");
-    this.Text("Tandem-Degraded-Id-rider-upright", "someone in a street car: not shown, the car looks empty");
+    this.Text("Tandem-Degraded-Id-rider-upright", "someone in a street car or on a bike: not shown, or shown standing");
     this.Text("Tandem-Degraded-Id-seat-stuck", "another player's body stuck, in or out of a seat or after a hit");
     this.Text("Tandem-Degraded-Id-game-key", "this game's key file (it cannot be read or kept: after a crash, this game comes back as a new player)");
     this.Text("Tandem-Degraded-Id-v-lipsync", "a player's mouth moving with their lines");
@@ -1472,7 +1472,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-pose-data-unread", "la pose d'un joueur lue dans les données du jeu");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "l'animation à la troisième personne d'une pose de scène d'un joueur");
     this.Text("Tandem-Degraded-Id-seat-move", "un autre joueur qui monte sur un siège de véhicule");
-    this.Text("Tandem-Degraded-Id-rider-upright", "une personne dans une voiture de la rue : pas montrée, la voiture paraît vide");
+    this.Text("Tandem-Degraded-Id-rider-upright", "une personne dans une voiture ou sur une moto de la rue : pas montrée, ou montrée debout");
     this.Text("Tandem-Degraded-Id-seat-stuck", "le corps d'un autre joueur bloqué, dans un siège, en dehors ou après un coup");
     this.Text("Tandem-Degraded-Id-game-key", "le fichier de clé de ce jeu (illisible, ou impossible à garder : après un plantage, ce jeu revient comme un nouveau joueur)");
     this.Text("Tandem-Degraded-Id-v-lipsync", "la bouche d'un joueur qui bouge avec ses répliques");

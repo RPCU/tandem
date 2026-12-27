@@ -457,7 +457,8 @@ world with it`). A guest's driver who walked to its own crowd car held
   0.15); their stance and our own flags said they sat. One that
   does not sit is never drawn, animated for 10 s whether our camera sees it or
   not so that its pose can be read, looked at still, and drawn should it sit
-  (`rider upright`, once a session); one drawn that turns upright in view goes
+  (`rider upright`, once a session); on a bike it is drawn as it is after those 5 s
+  (`seatAsIs`), so that none rides with nobody on it; one drawn that turns upright in view goes
   out of sight again. Anew for another seat, car or body. Not judged (`HipsJudged`): a
   player's passenger, a quest's or the story's,
   one that fights or acts in a scene. Each one drawn is said for the run's

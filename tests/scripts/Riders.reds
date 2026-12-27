@@ -498,7 +498,8 @@ public class TandemVmTestRiders {
   }
 
   // A bike's rider is judged as a car's: drawn in the saddle (0.15 m,
-  // street-biker 2026-12-27), never upright on it.
+  // street-biker 2026-12-27) as soon. One whose hips never say so is drawn all
+  // the same after 5 s, and stays: no bike rides with nobody on it.
   public static func TestABikersHipsDecideToo() -> Void {
     let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
     let n = 1u;
@@ -510,13 +511,23 @@ public class TandemVmTestRiders {
     }
     TandemVmTestRiders.Hips(1u, 15);
     TandemVmTestRiders.Hips(2u, 95);
+    let first = -1.0;
+    let second = -1.0;
     let t = 100.0;
-    while t < 112.0 {
+    while t < 125.0 {
       npcs.VmTestSeats(t);
-      TandemVmAssert(TandemVmTestRiders.Away(2u), s"upright on it: out of sight at \(t)");
+      if first < 0.0 && !TandemVmTestRiders.Away(1u) {
+        first = t;
+      }
+      if second < 0.0 && !TandemVmTestRiders.Away(2u) {
+        second = t;
+      }
+      TandemVmAssert(second < 0.0 || !TandemVmTestRiders.Away(2u), s"drawn once, it stays: \(t)");
       t += 0.25;
     }
-    TandemVmAssert(!TandemVmTestRiders.Away(1u), "in the saddle: drawn");
+    TandemVmAssert(first > 0.0 && first < 104.0, s"in the saddle: drawn at \(first)");
+    TandemVmAssert(second >= first + 3.0 && second < 112.0, s"never said to sit: drawn later, at \(second)");
+    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "on a bike: drawn as it is"), "said");
     TandemVmTestRiders.Hips(1u, 0);
     TandemVmTestRiders.Hips(2u, 0);
     TandemVmTestRiders.Done();
