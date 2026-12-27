@@ -38,6 +38,15 @@ public class VmHudLayer extends inkLayerWrapper {
   public func GetVirtualWindow() -> ref<inkVirtualWindow> {
     return TandemVmGet("hudWindow") as VmHudWindow;
   }
+
+  public func GetGameControllers() -> array<ref<inkGameController>> {
+    let all: array<ref<inkGameController>>;
+    let phone = TandemVmGet("hudPhone") as NewHudPhoneGameController;
+    if IsDefined(phone) {
+      ArrayPush(all, phone);
+    }
+    return all;
+  }
 }
 
 public class VmInk extends inkSystem {
