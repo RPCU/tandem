@@ -3,6 +3,9 @@
 # attack; the view left alone.
 limit 25
 needs veh == 0
+if weapon == 0
+  act equip weapon
+end
 until weapon == 1 timeout 8
 trigger lt 1
 wait 1.2
