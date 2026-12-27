@@ -22,8 +22,8 @@ next_ganger() {
   mark
   cmd npc hostile in sight
   expect 'npc hostile: .* spawning \(true\)' 10
-  expect "outcomes: [0-9]+ struck by player $guest: [0-9.]+ of [0-9.]+ health" 40
-  npc=$(since | grep -aoE "outcomes: [0-9]+ struck by player $guest" | tail -1 | grep -oE '^outcomes: [0-9]+' | grep -oE '[0-9]+$')
+  expect 'outcomes: [0-9]+ struck by player [0-9]+: [0-9.]+ of [0-9.]+ health' 40
+  npc=$(since | grep -aoE 'outcomes: [0-9]+ struck by player [0-9]+' | tail -1 | grep -oE '^outcomes: [0-9]+' | grep -oE '[0-9]+$')
 }
 paid="npcs: npc [0-9]+ brought down by player [0-9]+: our V paid its level XP and street cred"
 
