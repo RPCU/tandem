@@ -659,8 +659,8 @@ public native class TandemNative extends IScriptable {
   public static native func TakeShots() -> array<TandemShot>
   // voiceMale: the voice tone chosen at the V's creation (the state's brain
   // gender), sent with the look; arms: the arms group of the arm cyberware
-  // worn (TandemArms.Ours).
-  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, element: String, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
+  // worn (TandemArms.Ours); the colours: its style's (TandemArmColours.Ours).
+  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, element: String, firstColour: Int32, secondColour: Int32, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
   public static native func RemoteAppearanceChanges(player: Uint32) -> Int32
   public static native func RemoteItems(player: Uint32) -> array<TweakDBID>
   // The keys scheduled (0: what it wears already), -1 none or failed, -2 it
@@ -696,6 +696,12 @@ public native class TandemNative extends IScriptable {
   // in its player's own skin and style. The keys put on, 0 nothing to change,
   // -1 none, -2 busy: ask again.
   public static native func DrawArms(entity: ref<Entity>, player: Uint32, arms: Int32, male: Bool) -> Int32
+  // The colours of styled arms, one pair a scene (TandemArmColours alone): 0
+  // as they are, 1 a partner's to put on (ArmColour, 0xRRGGBB, of
+  // ArmColoursWhose), 2 our own V's again. `there`: the partners with a body.
+  public static native func ArmColoursStep(ours: Bool, gameSet: Bool, there: array<Uint32>) -> Int32
+  public static native func ArmColour(second: Bool) -> Int32
+  public static native func ArmColoursWhose() -> Uint32
   // This player's puppet holds mantis blades (`entity`: its body, or the
   // item): put out while their own graph has them folded. True: found on it;
   // null: let go.

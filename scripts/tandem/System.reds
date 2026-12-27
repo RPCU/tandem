@@ -437,6 +437,8 @@ public class TandemSystem extends ScriptableSystem {
   // Our game's nudity setting as the partners were dressed by it (0: not read
   // yet, 1 shown, 2 hidden).
   private let m_nudity: Int32;
+  // When whose colours the styled arms are in is looked at next (ArmColours.reds).
+  public let armColoursAt: Float;
   private let m_sentAppearance: Bool;
   private let m_lastAppearanceCheck: Float;
   // What our V holds, as last sent.
@@ -561,6 +563,7 @@ public class TandemSystem extends ScriptableSystem {
   // frames disposed of them (or of a body of its own under the same id).
   public func OnDetach() -> Void {
     TandemWheels.ForgetDisposals();
+    TandemArmColours.End(this.GetGameInstance());
     this.Leftovers().Forget();
     if IsDefined(this.m_optics) {
       this.m_optics.WorldGoes();
@@ -873,6 +876,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_travel.WorldStill("");
     }
     this.RemoveAllPuppets();
+    TandemArmColours.End(this.GetGameInstance());
     TandemPillion.TakeBack(this, worldStays);
     this.ForgetCarOwners();
     this.EndStreet();
@@ -2098,6 +2102,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.PerfMark(10);
     TandemPuppetDriving.DrivePuppets(this);
+    TandemArmColours.Tick(this, this.m_puppets);
     // What the puppets are heard doing, their flinches, the party HUD
     // (Presence.reds), on real time as the NPCs are.
     TandemNative.PerfMark(55);
@@ -3184,7 +3189,7 @@ public class TandemSystem extends ScriptableSystem {
     // which the game keeps in play (the mirror reads it, final.reds 378326).
     let state = GameInstance.GetCharacterCustomizationSystem(game).GetState();
     let voiceMale = IsDefined(state) ? state.IsBrainGenderMale() : male;
-    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, TandemArms.Element(player), shown, TandemMods.ItemHints(shown));
+    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, TandemArms.Element(player), TandemArmColours.Ours(game, false), TandemArmColours.Ours(game, true), shown, TandemMods.ItemHints(shown));
     this.m_sentItems = shown;
     this.m_sentArms = arms;
     this.m_sentStyle = style;

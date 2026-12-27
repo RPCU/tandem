@@ -17,7 +17,7 @@ public abstract class TandemArms {
     return TandemArms.GroupOf(ItemID.GetTDBID(TandemArms.Worn(data)));
   }
 
-  // The glamdoc's style of our V's arms ("": none). The game swaps it for one
+  // The glamdoc's style of our V's arms and its two colours ("": none). The game swaps it for one
   // that fits long sleeves, and back, only once the garment is on or off
   // (PlayerPuppet.OnItemAddedToSlot, OnItemRemovedFromSlot): after our look
   // may have gone with the clothes, so a change of it sends our look too.
@@ -27,7 +27,7 @@ public abstract class TandemArms {
       return "";
     }
     let saved = system.GetSavedData();
-    return saved.enabled ? s"\(NameToString(saved.switcherName)) \(saved.switcherIndex)" : "";
+    return saved.enabled ? s"\(NameToString(saved.switcherName)) \(saved.switcherIndex) \(Cast<Int32>(saved.primaryColorIndex)) \(Cast<Int32>(saved.secondaryColorIndex))" : "";
   }
 
   // What the arm cyberware worn strikes with, by its damage: "base",

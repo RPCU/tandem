@@ -388,5 +388,29 @@ float ReattachDelay(float sinceHardExit) {
   return sinceHardExit >= 0.f && sinceHardExit < kHardExitSeconds ? 0.1f : 0.5f;
 }
 
+std::uint64_t ArmColoursOf(int first, int second) {
+  if (first < 0 || second < 0)
+    return 0;
+  return proto::kArmColoursOn | (static_cast<std::uint64_t>(first) & 0xFFFFFF) << 24 |
+         (static_cast<std::uint64_t>(second) & 0xFFFFFF);
+}
+
+SceneArmColours::Step SceneArmColours::Next(bool ours, bool gameSet,
+                                            std::span<const Partner> there) {
+  if (gameSet)
+    m_on = 0;
+  const auto styled = [](const Partner &partner) { return partner.colours != 0; };
+  auto worn = std::ranges::find_if(
+      there, [&](const Partner &partner) { return styled(partner) && partner.player == m_whose; });
+  if (worn == there.end())
+    worn = std::ranges::find_if(there, styled);
+  const auto wanted = ours || worn == there.end() ? 0 : worn->colours;
+  m_whose = wanted ? worn->player : proto::kNoPlayer;
+  if (wanted == m_on)
+    return Step::Keep;
+  m_on = wanted;
+  return wanted ? Step::Theirs : Step::Ours;
+}
+
 bool ObstacleOn(bool mounted, bool away) { return !mounted && !away; }
 } // namespace tandem::puppets
