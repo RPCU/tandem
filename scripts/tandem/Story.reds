@@ -272,6 +272,13 @@ public class TandemStorySystem extends ScriptableSystem {
     this.Begin();
   }
 
+  // No session has begun in this world yet: a load, not one after another
+  // (this system is new at each world, research §13.349).
+  private let m_begunHere: Bool;
+  public func FirstInWorld() -> Bool {
+    return !this.m_begunHere;
+  }
+
   // At the load, or when the co-op menu starts a session in a loaded game
   // (TandemSystem.BeginSession): either way after the session was chosen.
   // Also with no session when a co-op record of our V waits on disk: the
@@ -368,6 +375,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_own.Start(this.GetGameInstance(), this);
     this.m_hostWorld = new TandemHostWorld();
     this.m_hostWorld.Start(this.GetGameInstance(), this);
+    this.m_begunHere = true;
     this.m_curtain = new TandemCurtain();
     this.m_curtain.Start(this.GetGameInstance());
     // Journal changes: the host sends them; every game keeps the last quest

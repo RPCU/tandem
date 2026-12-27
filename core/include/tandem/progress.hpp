@@ -150,6 +150,11 @@ struct LeaveInput {
   bool blocked{};       // the game's own save locks are on
   std::int8_t saved{};  // since Save: 0 no word yet, 1 written, -1 failed
   bool settling{};      // our V's pack changed a moment ago (kPackSettle)
+  // Another session is being joined and has not let us in yet: what it holds
+  // meanwhile (our quests, from the start) is not the last one's. No verdict
+  // that co-op state stayed before it is in, or given up.
+  bool joining{};
+  bool hosting{}; // we host a session of our own now: no load under it
 };
 
 // What the game uses as it comes into the pack, or as the player uses it,
@@ -294,10 +299,14 @@ bool SavingLocked(bool pilot, bool leftDown, bool down, bool inGame, std::uint32
 // What a session left in our game (kLeft*, added to the story's own bits):
 // the host's difficulty, bodies (puppets, puppets leaving, shared NPCs),
 // level and scaling modifiers on NPCs, the host's world or our crowd off, our
-// V down.
+// V down. Hosting a session of our own already (`hosting`): only what the one
+// before left. Its puppets, shared NPCs, borrowed world and V down went or
+// were given back as it ended, those there now are the new session's; of the
+// puppets leaving, the ones that began before it (`leavingBefore`).
 std::uint32_t LeftOver(std::uint32_t story, bool followsHost, std::int32_t puppets,
                        std::int32_t leaving, std::int32_t npcs, std::int32_t levels,
-                       std::int32_t scaling, bool borrowed, bool quiet, bool leftDown, bool down);
+                       std::int32_t scaling, bool borrowed, bool quiet, bool leftDown, bool down,
+                       bool hosting = false, std::int32_t leavingBefore = 0);
 // Why our V cannot be saved once out of the session (Text.reds'
 // "Exit-Why-*"; None: it can). Our world did not come back (`dirty`), our V
 // down, the pilot; then the game's save locks by their gameSaveLockReason's

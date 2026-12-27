@@ -633,6 +633,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Session-OpeningGoesOn", "Your V's opening goes on: once it lets you go, Join {1} brings you there");
     this.Text("Tandem-Session-Joined", "Joined the co-op session");
     this.Text("Tandem-Session-YouLeft", "You left the co-op session");
+    this.Text("Tandem-Session-HomeFirst", "Your own save loads first, then the session you chose starts");
     this.Text("Tandem-Session-PlayerJoined", "{1} joined the session");
     this.Text("Tandem-Session-PlayerLeft", "{1} left the session");
     this.Text("Tandem-Session-PlayerAway", "{1} lost the connection: their place is kept for 3 minutes");
@@ -1562,6 +1563,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Session-OpeningGoesOn", "L'introduction de votre V continue : une fois libre, Rejoindre {1} vous y amène");
     this.Text("Tandem-Session-Joined", "Vous avez rejoint la session coop");
     this.Text("Tandem-Session-YouLeft", "Vous avez quitté la session coop");
+    this.Text("Tandem-Session-HomeFirst", "Votre sauvegarde se charge d'abord, puis la session choisie commence");
     this.Text("Tandem-Session-PlayerJoined", "{1} a rejoint la session");
     this.Text("Tandem-Session-PlayerLeft", "{1} a quitté la session");
     this.Text("Tandem-Session-PlayerAway", "{1} a perdu la connexion : sa place est gardée 3 minutes");

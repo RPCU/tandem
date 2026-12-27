@@ -57,9 +57,39 @@ public abstract class VmStubsSavesTick {
     return !(now - at < Cast<Float>(minutes) * 60.0);
   }
 
-  public static func TandemProgress_LeaveTick(now: Float, session: Bool, chosen: Bool, left: Int32, blocked: Bool, saved: Int32, save: Bool, settling: Bool) -> Int32 {
+  public static func TandemProgress_LeaveTick(now: Float, session: Bool, chosen: Bool, left: Int32, blocked: Bool, saved: Int32, save: Bool, settling: Bool, joining: Bool, hosting: Bool) -> Int32 {
+    TandemVmSetStr("leaveAgain", s"\(joining) \(hosting)");
     TandemVmSetStr("leaveTick", s"\(session) \(chosen) \(left) \(blocked) \(saved) \(save)");
     return TandemVmGetInt("leaveAction");
+  }
+
+  // The host's world stands on this one ("tripHome"), and the session chosen.
+  public static func TandemWorldOverlay_TripHome() -> Bool {
+    return TandemVmGetInt("tripHome") != 0;
+  }
+
+  public static func TandemNative_StartHost(port: Int32) -> Bool {
+    TandemVmSetStr("chose", TandemVmGetStr("chose") + s"host \(port);");
+    return true;
+  }
+
+  public static func TandemNative_Join(address: String, port: Int32) -> Bool {
+    TandemVmSetStr("chose", TandemVmGetStr("chose") + s"join \(address);");
+    return true;
+  }
+
+  public static func TandemNative_JoinByCode(code: String) -> Bool {
+    TandemVmSetStr("chose", TandemVmGetStr("chose") + s"code \(code);");
+    return TandemVmGetInt("noRelay") == 0;
+  }
+
+  public static func TandemNative_JoinByHost(id: String) -> Bool {
+    TandemVmSetStr("chose", TandemVmGetStr("chose") + s"id \(id);");
+    return TandemVmGetInt("noRelay") == 0;
+  }
+
+  public static func TandemNative_ChooseArrival() -> Void {
+    TandemVmSetStr("chose", TandemVmGetStr("chose") + "arrive;");
   }
 
   public static func TandemProgress_LeaveLocked() -> Bool {
@@ -408,5 +438,50 @@ public class TandemVmTestSavesTick {
     TandemVmAssert(!solo.ExitOwes(), "loading: nothing owed");
     TandemVmSetInt("leaveOwed", 1);
     TandemVmAssert(solo.ExitOwes(), "a session's save owed");
+  }
+
+  // Hosting begun before our world is back, or another join tried: the steps
+  // know, and no offer to save comes over a session.
+  public static func TestASessionAtOnce() -> Void {
+    let saves = TandemVmTestSavesTick.Saves(0u);
+    let system = TandemVmGet("vmSavesSystem") as VmSavesSystem;
+    TandemVmSetInt("leaveStep", 2);
+    TandemVmTestSavesTick.Tick(saves, 1.0);
+    TandemVmEqualStr(TandemVmGetStr("leaveAgain"), "false false", "no session");
+    system.m_inGame = true;
+    TandemVmTestSavesTick.Tick(saves, 2.0);
+    TandemVmEqualStr(TandemVmGetStr("leaveAgain"), "true false", "a join not in yet");
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("leaveAction", 1);
+    TandemVmTestSavesTick.Tick(saves, 3.0);
+    TandemVmEqualStr(TandemVmGetStr("leaveAgain"), "false true", "hosting");
+    TandemVmEqualInt(TandemVmGetInt("notices"), 0, "clean, no offer");
+    TandemVmSetInt("host", 0);
+  }
+
+  // A guest of a world the host's stands on, who hosts or joins at once: out of
+  // it, and nothing begins before our own save is asked to load.
+  public static func TestHomeFirst() -> Void {
+    let saves = TandemVmTestSavesTick.Saves(2u);
+    let system = TandemVmGet("vmSavesSystem") as VmSavesSystem;
+    TandemVmSetInt("tripHome", 1);
+    TandemVmSetInt("leaveStep", 1);
+    TandemVmSetInt("noRelay", 0);
+    TandemVmSetStr("chose", "");
+    TandemVmAssert(system.CoopHost(27550), "taken");
+    TandemVmEqualInt(ArraySize(system.vmAsked), 1, "one leave");
+    TandemVmEqualStr(system.vmAsked[0], "leave Session-HomeFirst", "out of the session, said");
+    TandemVmEqualStr(TandemVmGetStr("chose"), "", "nothing chosen in the host's world");
+    system.HomeLoads();
+    TandemVmEqualStr(TandemVmGetStr("chose"), "host 27550;", "chosen with the load");
+    system.HomeLoads();
+    TandemVmEqualStr(TandemVmGetStr("chose"), "host 27550;", "once");
+    // The load on its way already (left, then hosting in the same menu).
+    TandemVmSetInt("leaveStep", 5);
+    TandemVmSetStr("chose", "");
+    TandemVmAssert(system.CoopJoinHost("abc"), "taken");
+    TandemVmEqualStr(TandemVmGetStr("chose"), "id abc;arrive;", "chosen at once, begun by the load");
+    TandemVmSetInt("tripHome", 0);
+    TandemVmSetInt("leaveStep", 0);
   }
 }

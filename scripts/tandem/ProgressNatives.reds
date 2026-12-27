@@ -126,7 +126,7 @@ public native class TandemProgress extends IScriptable {
   // now, 3 saved, 4 load now, 5 the save failed, 6 gave up, 7 dirty.
   // save: a save is wanted whatever `leave` says, and no load (the pause
   // menu's Exit, a checkpoint).
-  public static native func LeaveTick(now: Float, session: Bool, chosen: Bool, left: Int32, blocked: Bool, saved: Int32, save: Bool, settling: Bool) -> Int32
+  public static native func LeaveTick(now: Float, session: Bool, chosen: Bool, left: Int32, blocked: Bool, saved: Int32, save: Bool, settling: Bool, joining: Bool, hosting: Bool) -> Int32
   // Our V's record: whether its 5 s write is made now (`since` the last one),
   // and whether the pack changed too lately to be read (`settling` above).
   public static native func RecordWritesNow(since: Float, sinceMoved: Float) -> Bool
@@ -166,7 +166,7 @@ public native class TandemProgress extends IScriptable {
 public native class TandemSaveRules extends IScriptable {
   public static native func SavingLocked(pilot: Bool, leftDown: Bool, down: Bool, inGame: Bool, you: Uint32, host: Bool, cleaning: Bool, followsHost: Bool) -> Bool
   // What a session left in our game (progress.hpp kLeft*).
-  public static native func LeftOverBits(story: Int32, followsHost: Bool, puppets: Int32, leaving: Int32, npcs: Int32, levels: Int32, scaling: Int32, borrowed: Bool, quiet: Bool, leftDown: Bool, down: Bool) -> Int32
+  public static native func LeftOverBits(story: Int32, followsHost: Bool, puppets: Int32, leaving: Int32, npcs: Int32, levels: Int32, scaling: Int32, borrowed: Bool, quiet: Bool, leftDown: Bool, down: Bool, hosting: Bool, leavingBefore: Int32) -> Int32
   // Why our V cannot be saved: 0 it can, 1 our world did not come back, 2
   // our V down, 3 another lock, 4 combat, 5 a scene; `locks`: the game's
   // save locks' gameSaveLockReason names.
