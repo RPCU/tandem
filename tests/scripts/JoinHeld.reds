@@ -117,6 +117,17 @@ public func VmAnswer(player: Uint32) -> Void {
   this.Answered(e);
 }
 
+// Our tick at `now`, its clock alone.
+@addMethod(TandemTravel)
+public func VmStoodStill(now: Float) -> Void {
+  this.Follow(now);
+}
+
+@addMethod(TandemTravel)
+public func VmOfferAge() -> Float {
+  return this.m_now - this.m_offer.shownAt;
+}
+
 public class TandemVmTestJoinHeld {
   private static func Scene() -> ref<TandemTravel> {
     VmScene.Reset();
@@ -239,6 +250,22 @@ public class TandemVmTestJoinHeld {
     TandemVmTestJoinHeld.Screen(false);
     VmSession.At(5u, new Vector4(20.0, 0.0, 0.0, 1.0));
     TandemVmAssert(!travel.VmFree(310.0), "beside us already");
+  }
+
+  // A pause menu holds both worlds and their ticks: the offer's 15 s and the
+  // wait for its answer stand still with them.
+  public static func TestAPauseTakesNoTimeOfAnOffer() -> Void {
+    let travel = TandemVmTestJoinHeld.Scene();
+    travel.VmStoodStill(100.0);
+    travel.VmOffered(100.0);
+    travel.VmAsked(5u, 100.0);
+    travel.VmStoodStill(100.25);
+    travel.VmStoodStill(160.25);
+    travel.VmNoAnswer(160.25);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "", "a minute's pause: still asked");
+    TandemVmEqualInt(RoundF(travel.VmOfferAge() * 100.0), 25, "the offer a quarter of a second old");
+    travel.VmStoodStill(160.5);
+    TandemVmEqualInt(RoundF(travel.VmOfferAge() * 100.0), 50, "and it runs again");
   }
 
   public static func TestNoAnswerIsSaid() -> Void {
