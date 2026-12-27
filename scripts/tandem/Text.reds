@@ -475,6 +475,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "the guard against an engine crash when a car is moved as it appears or goes");
     this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "the guard against an engine crash when the car you sit in is gone");
     this.Text("Tandem-Degraded-Id-seat-lost", "getting out of a car that is gone");
+    this.Text("Tandem-Degraded-Id-parts-guard", "the guard against an engine crash on a body wearing too many parts");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "the guard against a physics crash on a held car or prop");
     this.Text("Tandem-Degraded-Id-hunter-count", "the engine's own word on who hunts your V after it went down");
     this.Text("Tandem-Degraded-Id-partner-hits", "your V's shots and blows on another player");
@@ -1417,6 +1418,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "la protection contre un plantage du moteur quand une voiture est déplacée au moment où elle apparaît ou disparaît");
     this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "la protection contre un plantage du moteur quand la voiture où vous êtes disparaît");
     this.Text("Tandem-Degraded-Id-seat-lost", "sortir d'une voiture qui a disparu");
+    this.Text("Tandem-Degraded-Id-parts-guard", "la protection contre un plantage du moteur sur un corps qui porte trop de pièces");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "la protection contre un plantage de la physique sur une voiture ou un objet tenu");
     this.Text("Tandem-Degraded-Id-hunter-count", "ce que dit le moteur de qui traque votre V après sa mise à terre");
     this.Text("Tandem-Degraded-Id-partner-hits", "les tirs et les coups de votre V sur un autre joueur");

@@ -13,6 +13,7 @@
 #include "engine/lipsync.hpp"
 #include "engine/nodeprops.hpp"
 #include "engine/ownlook.hpp"
+#include "engine/partsguard.hpp"
 #include "engine/pose.hpp"
 #include "engine/posestream.hpp"
 #include "engine/quests.hpp"
@@ -416,6 +417,9 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // Every platform: V's vehicle camera placed for a vehicle that is gone
     // (engine/vehicles.md §13.474). Whatever the role: solo too.
     const auto vehicleCamera = engine::InstallVehicleCameraGuard(sdk, handle);
+    // Every platform: a body with more parts than the engine has room for
+    // (engine/appearance.md §13.533). Whatever the role: solo too.
+    const auto partsGuard = engine::InstallPartsGuard(sdk, handle);
     // Every platform: the crowd managers' spawn, held while another game
     // runs our street (engine/vehicles.md §13.192). A pass-through until then.
     const auto crowdSpawn = engine::InstallCrowdSpawnHook(sdk, handle);
@@ -517,8 +521,9 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           "tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
           "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
           "guard {}; kinematic force guard {}; targeting guard {}; crowd spawn {}; node props {}; "
-          "partner riders {}; turret aim {}; radio song {}; vehicle camera guard {}; hunter count "
-          "{}; partner hits {}; "
+          "partner riders {}; turret aim {}; radio song {}; vehicle camera guard {}; parts guard "
+          "{}; "
+          "hunter count {}; partner hits {}; "
           "bike seat {}; own look {}; look variants {}",
           runtime.config.role == Config::Role::Off
               ? std::string("solo, passive")
@@ -526,8 +531,8 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           hooks,
           runtime.config.recorder ? (runtime.config.recorderFull ? "on (full)" : "on") : "off",
           guard, dismemberment, slide, vehicleTeleport, forceGuard, targeting, crowdSpawn,
-          nodeProps, partnerRiders, turretAim, radioSong, vehicleCamera, hunterCount, partnerHits,
-          bikeSeat ? "on" : "off", ownLook, lookVariants);
+          nodeProps, partnerRiders, turretAim, radioSong, vehicleCamera, partsGuard, hunterCount,
+          partnerHits, bikeSeat ? "on" : "off", ownLook, lookVariants);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;
@@ -545,6 +550,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     Recording::Get().Shutdown();
     engine::RemoveHooks(g_sdk, handle);
     engine::RemoveCrashGuards(g_sdk, handle);
+    engine::RemovePartsGuard(g_sdk, handle);
     engine::RemoveForceGuard(g_sdk, handle);
     engine::RemoveCrowdSpawnHook(g_sdk, handle);
     engine::RemoveBikeSeat(g_sdk, handle);

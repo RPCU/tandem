@@ -706,6 +706,13 @@ public native class TandemNative extends IScriptable {
   // Whether this puppet took nothing of our V's look as its body started: all
   // it wears is ours to put on, its drawn arms too (DrawArms).
   public static native func HasOwnLook(entity: ref<Entity>) -> Bool
+  // (tests) A body's parts that hang from no other, which the engine has room
+  // for 192 of (the plugin's engine/partsguard.hpp): how many (-1: not known),
+  // and their names, each once with how often.
+  public static native func LooseParts(entity: ref<Entity>) -> Int32
+  public static native func LoosePartNames(entity: ref<Entity>) -> String
+  // (tests) How many of them the guard hands over at once (0: its own number).
+  public static native func TestPartsStretch(most: Int32) -> Void
   // The arm cyberware drawn in a puppet's hand (arms: 0 none, 1 mantis
   // blades, 2 gorilla arms, 3 monowire, 4 launcher): its meshes on the body,
   // in its player's own skin and style. The keys put on, 0 nothing to change,
