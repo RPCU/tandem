@@ -11,7 +11,55 @@
 // Each id has its words in Text.reds (`Degraded-Id-<id with dashes>`,
 // English and French: `task degraded:check`).
 
+// Another player's game back to normal: told once that player has stayed a
+// moment. What a game ran without is forgotten as it leaves, crashes or loses its
+// line, which reads the same here, and "NAME's game is back to normal" came up
+// beside "NAME left the session" (2026-12-27).
+public class TandemDegradedBack {
+  public let player: Uint32;
+  public let at: Float; // real time
+  public let what: String;
+  public let english: String;
+}
+
 public class TandemDegradedSay {
+  // How long that player must have stayed.
+  public static func BackAfter() -> Float {
+    return 2.0;
+  }
+
+  private static func Stays(system: ref<TandemSystem>, player: Uint32) -> Bool {
+    for away in system.m_away {
+      if away.player == player {
+        return false;
+      }
+    }
+    return TandemSync.InSession(player);
+  }
+
+  // The games back to normal whose player is still here after that moment;
+  // one who left meanwhile is forgotten at once. (Ten seconds on: another
+  // session's.)
+  private static func TellBack(game: GameInstance, system: ref<TandemSystem>) -> Void {
+    if ArraySize(system.m_degradedBack) == 0 {
+      return;
+    }
+    let now = TandemClock.Real(game);
+    let waits: array<ref<TandemDegradedBack>>;
+    for back in system.m_degradedBack {
+      let since = now - back.at;
+      if !TandemDegradedSay.Stays(system, back.player) || since < 0.0 || since > 10.0 {
+        TandemNative.LogDebug(s"degraded: player \(back.player) left: its game's end of \(back.english) is not told");
+      } else if since < TandemDegradedSay.BackAfter() {
+        ArrayPush(waits, back);
+      } else {
+        let who = TandemCoop.NameOf(back.player);
+        TandemText.Say(game, SimpleMessageType.Neutral, 6.0, "Degraded-OtherBack", TandemText.F("Degraded-OtherBack", who, back.what), TandemText.FE(true, "Degraded-OtherBack", who, back.english));
+      }
+    }
+    system.m_degradedBack = waits;
+  }
+
   // What an id means, for the player; the id itself when a newer build's
   // game said one we have no words for.
   public static func Name(id: String, opt english: Bool) -> String {
@@ -24,6 +72,7 @@ public class TandemDegradedSay {
   // last one, on screen. A core feature that goes off while we play ends the
   // session, with the reason (co-op cannot be right without it).
   public static func Tick(game: GameInstance, system: ref<TandemSystem>) -> Void {
+    TandemDegradedSay.TellBack(game, system);
     // One notice's worth: entries of one kind about one game (the plugin
     // hands out the next ones a few seconds later: the HUD's line shows one
     // message at a time).
@@ -51,13 +100,21 @@ public class TandemDegradedSay {
     let notice = TandemDegradedRules.NoticeOf(first.player != 0u, first.over, first.fallback, first.chosen);
     if first.many {
       // A bad day (degraded::Pacer): the rest at once, as a count; the
-      // status panel lists them.
-      let count = s"\(ArraySize(news))";
-      TandemText.Say(game, SimpleMessageType.Negative, 10.0, "Degraded-Many", TandemText.F("Degraded-Many", count), TandemText.FE(true, "Degraded-Many", count));
-    } else if notice <= 1 {
+      // status panel lists them. (What is over is no limit.)
+      let count = TandemDegradedSay.StillOff(news);
+      if count > 0 {
+        TandemText.Say(game, SimpleMessageType.Negative, 10.0, "Degraded-Many", TandemText.F("Degraded-Many", s"\(count)"), TandemText.FE(true, "Degraded-Many", s"\(count)"));
+      }
+    } else if notice == 1 {
+      let back = new TandemDegradedBack();
+      back.player = first.player;
+      back.at = TandemClock.Real(game);
+      back.what = what;
+      back.english = english;
+      ArrayPush(system.m_degradedBack, back);
+    } else if notice == 0 {
       let who = TandemCoop.NameOf(first.player);
-      let key = notice == 1 ? "Degraded-OtherBack" : "Degraded-Other";
-      TandemText.Say(game, SimpleMessageType.Negative, 10.0, key, TandemText.F(key, who, what), TandemText.FE(true, key, who, english));
+      TandemText.Say(game, SimpleMessageType.Negative, 10.0, "Degraded-Other", TandemText.F("Degraded-Other", who, what), TandemText.FE(true, "Degraded-Other", who, english));
     } else if notice == 2 {
       TandemText.Say(game, SimpleMessageType.Neutral, 6.0, "Degraded-Back", TandemText.F("Degraded-Back", what), TandemText.FE(true, "Degraded-Back", english));
     } else if notice == 3 {
@@ -74,6 +131,14 @@ public class TandemDegradedSay {
       TandemNative.Log(s"degraded: \(leave) went off in a session: leaving it (co-op cannot run without it)");
       system.CoopLeaveSaying("Degraded-CoreEnded");
     }
+  }
+
+  private static func StillOff(news: array<TandemDegradedEntry>) -> Int32 {
+    let count = 0;
+    for entry in news {
+      count += entry.over ? 0 : 1;
+    }
+    return count;
   }
 
   // A session tandem.ini or the menu chose was dropped because a core
