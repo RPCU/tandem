@@ -2894,3 +2894,21 @@ projectile `bullet` (`57b463d5fad1e4c7`), all root `gameEffectSet`;
   shotgun's, a smart gun's, a katana's and a thrown knife's hits the same way
   (`pair-friendly-fire-kinds`, 16:26). A blast's ten pellets carry one
   `GetAttackTime`: held together at one hit's share
+
+### 13.563 A kill with no hit is paid to whoever did the body its last damage, not to the V `Kill` names (2026-12-27, combat-shared-xp's first run, 2.51's scripts read)
+
+- `GameObject.FindAndRewardKiller(type, instigator)` reads
+  `m_receivedDamageHistory` first, and `instigator` only when it is empty.
+  The history is that of the last frame the body took damage: emptied by the
+  next frame's damage alone, whatever its age. [2.51-offline]
+- So `Kill(V)` 0.34 s after a partner's strike named and paid the partner's
+  puppet (`RewardKiller`: no `PlayerPuppet`, no `CompleteBounty`): our V got
+  neither XP nor street cred. The same after our V's shot and a partner's
+  takedown: our V was paid. [2.51-tested] the first, [2.51-offline] the second
+- With no hit of their own: a kill effect (`OnStatusEffectApplied`, `Kill`
+  and `SoftKill`), the blunt hold finisher, a body put in a container, a
+  thrown body (`ThrowEvents`). Not: the hit reaction's kills
+  (`ProcessDefeated`, `ProcessMechDeath`, dismemberment), which come with
+  the hit, and most say so with `Record1DamageInHistory` before. [2.51-offline]
+- Used: `Kill` and `SoftKill` wrapped note the player they name (a V or its
+  puppet); `RewardKiller` within 2 s pays that one (`Assists.reds`).
