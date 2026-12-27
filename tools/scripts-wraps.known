@@ -225,6 +225,7 @@ PlayerPuppet.OnStartedBeingTrackedAsHostile 96cd182103a4 2.51
 PlayerPuppet.OnStatusEffectApplied ad85bba5a2ec 2.51
 PlayerPuppet.OnStatusEffectRemoved 959d1150bdf6 2.51
 PlayerPuppet.OnStoppedBeingTrackedAsHostile 7a9cd0c33099 2.51
+PlayerPuppet.UpdateLookAtObject e75f488bb95f ?
 PoliceAgentRegistry.IsPoliceInCombatWithPalyer 91ee7e8a34f3 2.51
 PopupsManager.OnSpawnPonRRewardsScreen 1dcf1c8fb381 2.51
 PreventionSystem.ChangeHeatStage 00bb5ed017a3 2.51
