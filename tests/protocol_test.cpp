@@ -97,6 +97,17 @@ TEST_CASE("every message survives encoding") {
   CHECK_FALSE(
       Decode(Encode(World{.rainPuddles = std::numeric_limits<float>::quiet_NaN()})).has_value());
   CHECK(Decode(Encode(World{})).has_value());
+  // A change of weather, from where to where and how far (57).
+  RoundTrips(World{.revision = 4,
+                   .weather = 0x1234,
+                   .weatherFrom = 0x99,
+                   .weatherBlend = 112.5f,
+                   .weatherProgress = 0.25f});
+  CHECK_FALSE(Decode(Encode(World{.weatherBlend = -1.f})).has_value());
+  CHECK_FALSE(Decode(Encode(World{.weatherBlend = kMaxWeatherBlend * 2.f})).has_value());
+  CHECK_FALSE(Decode(Encode(World{.weatherProgress = 1.5f})).has_value());
+  CHECK_FALSE(Decode(Encode(World{.weatherProgress = std::numeric_limits<float>::quiet_NaN()}))
+                  .has_value());
   RoundTrips(Pause{.player = 3, .paused = true});
   RoundTrips(Pause{.player = 2, .paused = false});
   RoundTrips(TimeEffect{.player = 2, .abilities = kTimeSandevistan, .scale = 0.25f});
@@ -155,7 +166,11 @@ TEST_CASE("every message survives encoding") {
   RoundTrips(
       Seat{.player = 2, .vehicle = 5, .seat = 6, .owner = 2, .hint = {.type = 9, .size = 4}});
   RoundTrips(Appearance{.player = 2, .items = {1, 2}, .hints = {{.type = 3}}});
-  RoundTrips(NpcSpawn{.npc = 7, .record = 8, .hint = {.type = 1, .tag = 2}});
+  RoundTrips(NpcSpawn{.npc = 7,
+                      .record = 8,
+                      .appearance = 9,
+                      .hint = {.type = 1, .tag = 2},
+                      .variant = 0xABCDEFULL});
   CHECK(std::string(NameOf(ModList{})) == "ModList");
   CHECK(std::string(NameOf(Substitutes{})) == "Substitutes");
   CHECK(IsReliable(ModList{}));

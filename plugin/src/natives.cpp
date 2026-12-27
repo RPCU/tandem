@@ -26,6 +26,7 @@
 #include "engine/rarity.hpp"
 #include "engine/record_watch.hpp"
 #include "engine/trace.hpp"
+#include "engine/variants.hpp"
 #include "engine/weather.hpp"
 #include "file_work.hpp"
 #include "log.hpp"
@@ -967,6 +968,7 @@ struct TandemNative : Red::IScriptable {
     log::Info("pose stream: loopback {}", player ? std::format("to player {}", player) : "off");
   }
   static void PoseStreamReport() { engine::PoseStreamReport(); }
+  static void LookVariantsReport() { engine::LookVariantsReport(); }
   static void PoseSeatedHips(std::int32_t mode) { engine::PoseSeatedHips(mode); }
   static bool PoseBlades(std::uint32_t player, Red::Handle<Red::ent::Entity> entity) {
     return engine::HoldBladesOut(player, entity);
@@ -1487,6 +1489,15 @@ struct TandemNative : Red::IScriptable {
       world.rainMoisture = moisture;
       world.rainPuddles = puddles;
     }
+    // The sky as it stands, its change's length and how far it is (none when
+    // the feature "weather change" is off: the state's name alone).
+    if (weather::Sky sky; engine::ReadSky(weatherSystem.GetPtr(), sky)) {
+      sky = weather::Said(sky);
+      world.weather = sky.to;
+      world.weatherFrom = sky.from;
+      world.weatherBlend = sky.blend;
+      world.weatherProgress = sky.progress;
+    }
     Runtime::Get().SubmitWorld(world);
   }
 
@@ -1529,10 +1540,66 @@ struct TandemNative : Red::IScriptable {
     const auto world = Runtime::Get().HostWorld(changes);
     return world ? Red::CName(world->weather) : Red::CName();
   }
-  // What a guest whose weather is not the host's does (core's
-  // weather::FollowHost): 0 wait, 1 blend into it, 2 set it back at once.
-  static std::int32_t FollowHostWeather(bool hostChanged, bool set, float sinceSet) {
-    return static_cast<std::int32_t>(weather::FollowHost(hostChanged, set, sinceSet));
+  // What a guest does about its sky (core's weather::FollowHost): 0 wait, 1
+  // lay the host's, 2 the same, another mod having changed ours. `same`: ours
+  // goes to the host's state, by its name (read here when we can).
+  static std::int32_t FollowHostWeather(Red::Handle<Red::IScriptable> weatherSystem, bool same,
+                                        bool fresh, bool first, bool hostChanged, float sinceSet) {
+    std::uint32_t changes = 0;
+    const auto world = Runtime::Get().HostWorld(changes);
+    if (!world || world->weather == 0)
+      return 0;
+    weather::Seen seen{.first = first,
+                       .hostChanged = hostChanged,
+                       .same = same,
+                       .fresh = fresh,
+                       .hosts = world->weatherProgress,
+                       .sinceSet = sinceSet};
+    if (weather::Sky ours; engine::ReadSky(weatherSystem.GetPtr(), ours)) {
+      seen.same = ours.to == world->weather;
+      seen.ours = ours.progress;
+    }
+    return static_cast<std::int32_t>(weather::FollowHost(seen));
+  }
+  // The host's sky put here as it stands (engine::LaySky). False: not ours
+  // to put (the feature is off, or our game has not that state).
+  static bool LayHostWeather(Red::Handle<Red::IScriptable> weatherSystem) {
+    std::uint32_t changes = 0;
+    const auto world = Runtime::Get().HostWorld(changes);
+    weather::Sky ours;
+    if (!world || !engine::ReadSky(weatherSystem.GetPtr(), ours))
+      return false;
+    if (!engine::LaySky(weatherSystem.GetPtr(), {.to = world->weather,
+                                                 .from = world->weatherFrom,
+                                                 .blend = world->weatherBlend,
+                                                 .progress = world->weatherProgress}))
+      return false;
+    const auto name = [](std::uint64_t hash) {
+      const auto *text = Red::CName(hash).ToString();
+      return std::string(text ? text : "?");
+    };
+    log::Info("world: the host's sky laid: {} {:.0f} % there{} (ours was {} {:.0f} % there)",
+              name(world->weather), world->weatherProgress * 100.f,
+              world->weatherFrom ? std::format(", from {} over {:.0f} s", name(world->weatherFrom),
+                                               world->weatherBlend)
+                                 : "",
+              name(ours.to), ours.progress * 100.f);
+    return true;
+  }
+
+  // (test) Our sky as the engine has it: "TO PERCENT FROM SECONDS" (none:
+  // not readable).
+  static Red::CString SkySays(Red::Handle<Red::IScriptable> weatherSystem) {
+    weather::Sky sky;
+    if (!engine::ReadSky(weatherSystem.GetPtr(), sky))
+      return "none";
+    const auto name = [](std::uint64_t hash) {
+      const auto *text = Red::CName(hash).ToString();
+      return std::string(hash && text ? text : "none");
+    };
+    return std::format("{} {:.0f} {} {:.0f}", name(sky.to), sky.progress * 100.f, name(sky.from),
+                       sky.blend)
+        .c_str();
   }
 
   // The pause menu pauses everyone: ours opened (true) or closed.
@@ -1809,14 +1876,21 @@ struct TandemNative : Red::IScriptable {
   // Host: its NPCs.
   static void SendNpcSpawn(std::uint32_t npc, Red::TweakDBID record, Red::CName appearance,
                            Red::Vector4 position, Red::Quaternion orientation,
-                           TandemRecordHint hint) {
+                           TandemRecordHint hint, Red::EntityID entity) {
     Runtime::Get().SubmitNpcSpawn({.npc = npc,
                                    .record = record.value,
                                    .appearance = appearance.hash,
                                    .position = {position.X, position.Y, position.Z},
                                    .yaw = YawOfQuaternion(orientation),
-                                   .hint = HintOf(hint)});
+                                   .hint = HintOf(hint),
+                                   .variant = engine::VariantOf(entity.hash)});
   }
+  // A copy just asked for under this id: built in the variant of its look its
+  // owner draws it in (engine/variants.hpp; 0: as the engine likes).
+  static void WantVariant(Red::EntityID entity, std::uint64_t variant) {
+    engine::WantVariant(entity.hash, variant);
+  }
+  static std::uint64_t LookVariant(Red::EntityID entity) { return engine::VariantOf(entity.hash); }
   static proto::NpcStates NpcStatesOf(const Red::DynArray<std::uint32_t> &npcs,
                                       const Red::DynArray<Red::Vector4> &positions,
                                       const Red::DynArray<Red::Quaternion> &orientations,
@@ -2059,7 +2133,9 @@ struct TandemNative : Red::IScriptable {
                                      event.direction.y,
                                      event.direction.z,
                                      event.attacker,
-                                     event.source});
+                                     !spawn               ? event.source
+                                     : record == s.record ? s.variant
+                                                          : 0});
     }
     return out;
   }
@@ -3067,6 +3143,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PoseCopy);
   RTTI_METHOD(PoseReport);
   RTTI_METHOD(SendNpcSpawn);
+  RTTI_METHOD(WantVariant);
+  RTTI_METHOD(LookVariant);
   RTTI_METHOD(SendNpcStates);
   RTTI_METHOD(SendNearNpcStates);
   RTTI_METHOD(SendNpcGone);
@@ -3156,6 +3234,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(HostGameTime);
   RTTI_METHOD(HostWeather);
   RTTI_METHOD(FollowHostWeather);
+  RTTI_METHOD(LayHostWeather);
+  RTTI_METHOD(SkySays);
   RTTI_METHOD(SendPaused);
   RTTI_METHOD(PausedPlayers);
   RTTI_METHOD(SilentPlayers);
@@ -3249,6 +3329,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PoseBind);
   RTTI_METHOD(PoseLoop);
   RTTI_METHOD(PoseStreamReport);
+  RTTI_METHOD(LookVariantsReport);
   RTTI_METHOD(PoseSeatedHips);
   RTTI_METHOD(PoseBlades);
   RTTI_METHOD(PoseLauncher);

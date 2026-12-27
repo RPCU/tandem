@@ -88,7 +88,7 @@ std::uint32_t NpcDigest(const std::map<proto::NpcId, proto::NpcSpawn> &npcs,
     if (only && !only(id, owner))
       continue;
     ++counted;
-    hash.Add(std::uint64_t{id}).Add(spawn.record).Add(spawn.appearance);
+    hash.Add(std::uint64_t{id}).Add(spawn.record).Add(spawn.appearance).Add(spawn.variant);
     // Health of the NPCs shared now only: what the host said of one that
     // died or went is no one's business.
     if (const auto it = health.find(id); it != health.end()) {

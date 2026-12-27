@@ -173,12 +173,15 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // (the Vs a gang's anger drew in, npcs.md "Whom a provoked gang fights"); TimeEffect.beat (a slow
 // motion's sign of life); Appearance.shape (the face's shape and the breast size of the V's
 // creation), .drawnArms and .drawn (its arm cyberware as it is drawn, in its own skin and style),
-// .armColours (that style's two colours); Hello.seat (whose place a return takes); the host time a
+// .armColours (that style's two colours); NpcSpawn.variant (which of its look's variants an NPC is
+// drawn in); Hello.seat (whose place a return takes); the host time a
 // one-shot with an age limit was made at (PlayerHit, PlayerHack, NpcHack,
 // NpcAction, VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs);
 // VehicleState's, VehicleMotion's and TrafficStates' worldRate (how fast the
 // world of the game that runs the car goes); TradeCommit.hold and
-// TradeReason::Short (a trade cut off, trade.md). A game of 56 cannot read them.
+// TradeReason::Short (a trade cut off, trade.md); World.weatherFrom, .weatherBlend
+// and .weatherProgress (where the host's change of weather is). A game of 56
+// cannot read them.
 inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -508,8 +511,17 @@ struct World {
   // game cannot read it.
   float rainMoisture{kNoWetness};
   float rainPuddles{kNoWetness};
+  // The change that leads to `weather`, as its sky stands now (world.md,
+  // "Weather"): the state it leaves (0: none under way, or not readable), how
+  // long it takes in real seconds, and how far it is, 0..1.
+  std::uint64_t weatherFrom{};
+  float weatherBlend{};
+  float weatherProgress{1.f};
   friend bool operator==(const World &, const World &) = default;
 };
+// A change a World may carry: 0 to kMaxWeatherBlend s, 0..1 of it done.
+inline constexpr float kMaxWeatherBlend = 7200.f;
+bool WeatherChangeFits(float blend, float progress);
 // A wetness a World may carry: kNoWetness, or 0..1 (Decode refuses others).
 bool WetnessFits(float wetness);
 
@@ -526,6 +538,9 @@ struct NpcSpawn { // Event channel; kept by the host for late joiners
   Vec3 position;
   float yaw{};
   RecordHint hint; // its NPC type and gender
+  // Which of that look's variants its owner's game built it in (CName hash;
+  // engine/variants.hpp): the look's own name when drawn as itself, 0: not known.
+  std::uint64_t variant{};
   friend bool operator==(const NpcSpawn &, const NpcSpawn &) = default;
 };
 

@@ -10,6 +10,7 @@ public native struct TandemSyncNpc {
   native let y: Float;
   native let z: Float;
   native let yaw: Float;
+  native let variant: Uint64;
 }
 
 // One player in the session (0 unknown, 1 female, 2 male).

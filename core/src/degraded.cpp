@@ -25,6 +25,8 @@ constexpr Info kCatalogue[] = {
      "the shape of our own face and body is not read or sent: the default one is seen"},
     {"own look", Degraded, State,
      "a partner of our own V's sex wears our V's hair, face and body under its own"},
+    {"look variants", Degraded, State,
+     "passers-by and enemies another game runs may wear other clothes here than there"},
     {"third-person mark", Degraded, State, "a puppet's clothes may stay first-person ones"},
     {"quest prefabs", Degraded, State, "a guest does not see the host's quest interiors"},
     {"workspots", Degraded, State, "an NPC's workspot is not read: it is not shown working"},
@@ -291,6 +293,10 @@ constexpr Info kCatalogue[] = {
     {"rain wetness", Degraded, State,
      "a guest's streets are as wet and its puddles as big as its own rain made them since it "
      "joined, not the host's"},
+    // Where a change of weather is (engine/weather.cpp).
+    {"weather change", Degraded, State,
+     "a guest whose own weather was changing as it joined may see another sky than the host's for "
+     "a minute, and blends into the host's changes at its own pace"},
     // A vehicle's lamps (engine/lamps.cpp).
     {"vehicle lamps", Degraded, State,
      "the brake and reverse lamps and the indicators of a vehicle another game runs stay dark "
