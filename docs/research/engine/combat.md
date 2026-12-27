@@ -2889,4 +2889,5 @@ projectile `bullet` (`57b463d5fad1e4c7`), all root `gameEffectSet`;
 - Used: the predicate hooked: a target it drops is asked about again with a
   stand-in of the filter that names each record of a player's body
   (`Character.TandemPuppet…`); false then keeps it, friendly fire on.
-  `IgnoreFriendlyTargets` wrapped. [2.51-untested]
+  `IgnoreFriendlyTargets` wrapped. [2.51-tested] the hook, a Lexington's four
+  rounds (`pair-friendly-fire`, 2026-12-27 16:20); [2.51-untested] the wrap
