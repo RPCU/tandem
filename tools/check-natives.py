@@ -193,6 +193,49 @@ def cpp_structs(src: str) -> dict[str, list[tuple[str, str]]]:
     return out
 
 
+def cpp_registered(src: str) -> dict[str, tuple[set[str], set[str]]]:
+    """Each class the plugin gives the game: its properties and its methods."""
+    out = {}
+    for m in re.finditer(
+        r"^RTTI_DEFINE_CLASS\((?:[\w:]+::)?(\w+)\s*,(.*?)^\}\);", src, re.M | re.S
+    ):
+        out[m.group(1)] = (
+            set(re.findall(r"RTTI_PROPERTY\((\w+)\)", m.group(2))),
+            set(re.findall(r"RTTI_METHOD\((\w+)\)", m.group(2))),
+        )
+    return out
+
+
+def reds_classes(src: str) -> dict[str, set[str]]:
+    """Each native class's native functions, by its own name."""
+    out = {}
+    for m in re.finditer(r"native class (\w+)[^{]*\{(.*?)^\}", src, re.M | re.S):
+        out[m.group(1)] = set(re.findall(r"native func (\w+)\(", m.group(2)))
+    return out
+
+
+def unregistered(cpp: str, reds: str) -> list[str]:
+    """What the scripts declare native and the plugin never registers: the
+    game refuses such a script class and hangs as it starts (a struct's field
+    in both languages, without its RTTI_PROPERTY, 2026-12-27)."""
+    given = cpp_registered(cpp)
+    errors = []
+    for name, fields in sorted(reds_structs(reds).items()):
+        if name in given:
+            for _, field in fields:
+                if field not in given[name][0]:
+                    errors.append(f"{name}.{field}: declared, but no RTTI_PROPERTY")
+        else:
+            errors.append(f"{name}: a native struct, but no RTTI_DEFINE_CLASS")
+    for name, functions in sorted(reds_classes(reds).items()):
+        if name in given:
+            for function in sorted(functions - given[name][1]):
+                errors.append(f"{name}.{function}: declared, but no RTTI_METHOD in its class")
+        else:
+            errors.append(f"{name}: a native class, but no RTTI_DEFINE_CLASS")
+    return errors
+
+
 def reds_structs(src: str) -> dict[str, list[tuple[str, str]]]:
     out = {}
     for m in re.finditer(r"native struct (\w+) \{(.*?)^\}", src, re.M | re.S):
@@ -231,6 +274,7 @@ def main() -> int:
         want = [(reds_of(k), f) for k, f in sa[name]]
         if want != sb[name]:
             errors.append(f"{name}: C++ fields {want}, script fields {sb[name]}")
+    errors += unregistered(cpp, reds)
     for message in errors:
         print(f"natives: {message}")
     print(f"natives: {len(b)} functions, {len(sb)} structs checked, {len(errors)} problem(s)")

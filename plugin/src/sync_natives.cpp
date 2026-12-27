@@ -123,6 +123,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemSyncNpc, "TandemSyncNpc", {
   RTTI_PROPERTY(y);
   RTTI_PROPERTY(z);
   RTTI_PROPERTY(yaw);
+  RTTI_PROPERTY(variant);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemSyncPlayer, "TandemSyncPlayer", {
