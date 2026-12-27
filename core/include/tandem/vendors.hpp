@@ -64,14 +64,16 @@ bool Prompts(Shop shop, bool talking);
 // Whether a conversation holds our V, for a vendor's prompt: a dialogue's
 // choices on screen (`hub`), or a scene holds it (`tier` 2 and up) and is one
 // that talks: its choices were up in this hold and may come again
-// (`quiet`: seconds since; its lines run between them), or it has only just
-// begun (`quiet`: since it did). A scene may hold a guest's V and never
-// offer it a choice: beside the host, Viktor's own dialogue is the host's and
-// a quest's scene waits there with its options closed to a guest, for as long
-// as our V stays: with no prompt either there was no way into his shop
-// (vendor-guest and three two-game runs, 2026-12-27).
-inline constexpr float kTalkBegins = 10.f, kTalkGoesOn = 45.f;
-bool Talks(bool hub, std::int32_t tier, bool hadHub, float quiet);
+// (`quiet`: seconds since; its lines run between them), or it began `quiet` s
+// ago and they are still to come (some 100 shops' dialogues in the game's
+// files: up to 42 s of lines before the first, 52 between two). A scene may
+// hold a guest's V and never offer it a choice: beside the host, Viktor's own
+// dialogue is the host's (`withheld`: the shop's was not started for our V)
+// and a quest's scene waits there with its options closed to a guest, for as
+// long as our V stays: with no prompt either there was no way into his shop
+// (vendor-guest and two-game runs, 2026-12-27).
+inline constexpr float kTalkWithheld = 10.f, kTalkGoesOn = 55.f;
+bool Talks(bool hub, std::int32_t tier, bool hadHub, bool withheld, float quiet);
 const char *NameOf(Shop shop);
 
 // The session's vendors, as one game hears them (the plugin's copy of what

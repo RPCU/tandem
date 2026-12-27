@@ -24,8 +24,8 @@ Shop Decide(const Ask &ask) {
   return Shop::Open;
 }
 
-bool Talks(bool hub, std::int32_t tier, bool hadHub, float quiet) {
-  return hub || (tier >= 2 && quiet < (hadHub ? kTalkGoesOn : kTalkBegins));
+bool Talks(bool hub, std::int32_t tier, bool hadHub, bool withheld, float quiet) {
+  return hub || (tier >= 2 && quiet < (withheld && !hadHub ? kTalkWithheld : kTalkGoesOn));
 }
 
 bool Prompts(Shop shop, bool talking) {

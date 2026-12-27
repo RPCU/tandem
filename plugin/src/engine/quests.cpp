@@ -1287,6 +1287,7 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
     }
     // Each start (one per approach: a scenario walks in again).
     if (conversation) {
+      NoteHostsConversation(scene, false);
       const auto kindOf = conversations::KindOf(scene);
       log::Info("quest: a side character's conversation starts for our V (scene {:#x} {}, {}{}): "
                 "our V {} m from the host's{}{}",
@@ -1354,6 +1355,8 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   }
   if (ended)
     return Run(phase, node, context, socket, outputs);
+  if (reason == 3 || reason == 4)
+    NoteHostsConversation(scene, true); // its trade prompt then (vendors::Talks)
   if (reason == 1 || reason == 2)
     NoteRefusedConversation(scene); // a shop's: our V told at its vendor (Vendors.reds)
   if (firstOfPhase)

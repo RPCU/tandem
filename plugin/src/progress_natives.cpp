@@ -366,8 +366,8 @@ struct TandemProgress : Red::IScriptable {
     return shop >= 0 && shop <= static_cast<std::int32_t>(vendors::Shop::Locked) &&
            vendors::Prompts(static_cast<vendors::Shop>(shop), talking);
   }
-  static bool VendorTalks(bool hub, std::int32_t tier, bool hadHub, float quiet) {
-    return vendors::Talks(hub, tier, hadHub, quiet);
+  static bool VendorTalks(bool hub, std::int32_t tier, bool hadHub, bool withheld, float quiet) {
+    return vendors::Talks(hub, tier, hadHub, withheld, quiet);
   }
   static Red::CString VendorShopName(std::int32_t shop) {
     if (shop < 0 || shop > static_cast<std::int32_t>(vendors::Shop::Locked))

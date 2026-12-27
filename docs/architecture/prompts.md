@@ -135,9 +135,11 @@ starting again after it: no layer of a vendor's proxy ever activated then
   scene may hold our V at tier 2 and offer it nothing, for as long as it
   stays: beside the host Viktor's dialogue is the host's, and a quest's scene
   waits there with its options closed to a guest (`vendor-guest` and three
-  two-game runs, 2026-12-27: no way into his shop). So a scene whose choices
-  never came for 10 s, or were last up 45 s ago, holds the prompt no longer:
-  the drawn one then (not run in game).
+  two-game runs, 2026-12-27: no way into his shop). So the prompt is held
+  back 10 s and no more where the shop's own talk was not started for our V
+  (`ShopTalkWithheld`) and no choice came, else 55 s after the last choice or
+  the scene's begin (the shops' own dialogues have up to 42 s of lines before
+  the first choice, 52 between two): the drawn one then (not run in game).
 
 ## Tests
 

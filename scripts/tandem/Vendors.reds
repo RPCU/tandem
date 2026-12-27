@@ -518,7 +518,7 @@ public class TandemVendors {
   }
 
   // Whether what holds our V is a conversation (core vendors::Talks).
-  private func Talks(player: ref<PlayerPuppet>) -> Bool {
+  private func Talks(player: ref<PlayerPuppet>, npc: Uint32) -> Bool {
     let tier = PlayerPuppet.GetSceneTier(player);
     let hub = TandemPrompts.DialogUp(this.m_game) || this.HostsHub();
     if hub || tier < 2 || !this.m_held {
@@ -526,7 +526,13 @@ public class TandemVendors {
     }
     this.m_held = hub || tier >= 2;
     this.m_heldHub = this.m_held && (hub || this.m_heldHub);
-    return TandemProgress.VendorTalks(hub, tier, this.m_heldHub, this.m_now - this.m_heldSince);
+    return TandemProgress.VendorTalks(hub, tier, this.m_heldHub, this.Withheld(npc), this.m_now - this.m_heldSince);
+  }
+
+  // Our own vendor's conversation did not start for our V (quests.cpp).
+  private func Withheld(npc: Uint32) -> Bool {
+    let own = npc != 0u ? this.OwnOf(npc) : null;
+    return IsDefined(own) && TandemStory.ShopTalkWithheld(MarketSystem.GetVendorID(own));
   }
 
   // The host's choices, drawn on our screen and off the board (Dialogue.reds):
@@ -547,7 +553,7 @@ public class TandemVendors {
     // A conversation holding our V owns the key (a vendor's own dialogue
     // carries its shop's option): no prompt beside it, the game's or ours.
     let scene = PlayerPuppet.GetSceneTier(player) >= 2;
-    let talking = this.Talks(player) && IsDefined(body);
+    let talking = this.Talks(player, npc) && IsDefined(body);
     if talking && npc != this.m_talking {
       TandemNative.Log(s"vendor: beside \(TandemVendors.NameOf(body)) (npc \(npc)): no trade prompt while a conversation holds our V (its choices own the key)");
     }

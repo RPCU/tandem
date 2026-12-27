@@ -351,6 +351,9 @@ public native class TandemStory extends IScriptable {
   // refused here, a quest's (core conversations::TellRefusedShop: once per
   // visit).
   public static native func TellRefusedShop(entity: Uint64, vendor: TweakDBID) -> Bool;
+  // A shop's record: its conversation did not start for our V the last time it
+  // would have (the host's where our V stands, or a quest's).
+  public static native func ShopTalkWithheld(vendor: TweakDBID) -> Bool;
   public static native func ActivitiesSend(markers: array<Uint32>, phases: array<Int32>) -> Int32;
   public static native func ActivitiesSteps(grouped: Bool, markers: array<Uint32>, phases: array<Int32>, tracked: array<Bool>) -> array<TandemActivityStep>;
   public static native func ActivitiesLift() -> array<TandemActivityStep>;
