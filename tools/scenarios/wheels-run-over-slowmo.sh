@@ -17,15 +17,15 @@ expect 'seated in seat_front_left' 30
 # fastest: the highest speed the engine reads of the copy in 8 looks, and how
 # far our V went in them (the push itself, for a look by eye: a pass each 4 s).
 fastest() {
-  local most=0 now='' from='' to=''
-  query from position
+  local most=0 now='' began='' ended=''
+  query began position
   for _ in 1 2 3 4 5 6 7 8; do
     query now car speed "$pid"
     most=$(awk -v a="$most" -v b="${now:-0}" 'BEGIN { print (b + 0 > a + 0) ? b + 0 : a + 0 }')
     pause 0.4 # measure: looks spread over a pass and its turn
   done
-  query to position
-  note "our V went $(awk -v a="$from" -v b="$to" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.1f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }') m in these looks"
+  query ended position
+  note "our V went $(awk -v a="$began" -v b="$ended" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.1f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }') m in these looks"
   echo "$most" >"$out/fastest"
 }
 fastest
@@ -49,6 +49,7 @@ shot wheels-run-over-slowmo
 expect "hit taken: our V's, by [^(]*\(attack (Attacks\.CarHitPlayer|<TDBID:131F31A3:14>)," 5
 query lowest health low
 expect_value "$lowest" '>=' 1
+happened 1 'pass of a car through our V in our slow motion'
 reject 'outcomes: [0-9]+ struck by player'
 cmd vehicle clear
 expect 'vehicle clear: done' 10
