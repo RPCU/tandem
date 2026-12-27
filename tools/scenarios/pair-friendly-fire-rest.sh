@@ -234,6 +234,7 @@ leap() {
     got=$(await "partner fire: the Relic's blow" 3 || true)
     [ -z "$got" ] || break
   done
+  pause 2 # settle: time-based: the game lands the blow a moment after it chose whom (grandFinaleAttackDelay)
   shotpair pair-friendly-fire-rest-leap
   if [ -z "$got" ]; then
     miss 'Mantis Blades: nothing to judge, no leap of three ended in the blow'
