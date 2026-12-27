@@ -2171,7 +2171,7 @@ public class TandemStorySystem extends ScriptableSystem {
     if this.m_saveLocked {
       this.m_saveLocked = false;
       SaveLocksManager.RequestSaveLockRemove(this.GetGameInstance(), n"tandem");
-      TandemNative.Log("save: unlocked");
+      TandemNative.Log(home ? "save: the story's lock is off; locked on, as our way home is our own save (Saves.reds)" : "save: unlocked");
     }
     // Our story is ours again. What follows (go on in place, one save, a
     // reload: tandem.ini `leave`) is Saves.reds', once nothing else of the
