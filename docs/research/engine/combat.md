@@ -2573,6 +2573,12 @@ its owner's`, `corpse: npc N at rest`, the `corpse pose` fallback).
   its ragdoll, and cut again when it keeps more bodies than told
   (`npcs::WoundDue`, `RecutDue`). [2.5-verified] the counts,
   [2.5-untested] that a cut on the ragdoll takes them
+- **Which of a ganger's 22 ragdoll bodies a clean cut takes** (corpse-limbs,
+  instance a, 2026-12-27, each cut asked on the ragdoll): the left arm 16 and
+  20, the right 17 and 21, the left leg 7 and 18, the right 8 and 19, 3 flesh
+  bits each; the head none (22 told, 1 flesh and 1 cyber bit). A coarse cut of
+  the right leg took 19 alone (2 flesh bits, 2026-12-26). Read by matching each
+  to whole corpses of other gangers. [2.51-verified]
 
 ### 13.439 A target tracker's threat status: set once when the threat is made, an unknown one settled only while seen (2026-12-22, Ghidra of the 2.50 exe; boss-grab-owner's logs of 2026-12-22 and 12-21 read, not run)
 

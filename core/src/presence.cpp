@@ -698,19 +698,21 @@ std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> ow
   return keep;
 }
 
-std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs) {
-  // By limb; the other limbs' bodies no log has shown yet.
-  static const std::vector<std::size_t> kTaken[] = {{16, 20}, {}, {}, {19}, {}, {}};
+std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs, std::size_t missing) {
+  // By limb, up to the head: a clean cut's.
+  static const std::vector<std::size_t> kClean[] = {{16, 20}, {17, 21}, {7, 18}, {8, 19}, {}};
+  constexpr std::uint32_t kRightLeg = 1u << 3;
+  if (bodies != kHumanBodies || limbs >> std::size(kClean))
+    return {};
   std::vector<std::size_t> out;
-  if (bodies != kHumanBodies || limbs >> std::size(kTaken))
-    return out;
-  for (std::size_t limb = 0; limb < std::size(kTaken); ++limb) {
-    if (!(limbs >> limb & 1))
-      continue;
-    if (kTaken[limb].empty())
-      return {};
-    out.insert(out.end(), kTaken[limb].begin(), kTaken[limb].end());
-  }
+  for (std::size_t limb = 0; limb < std::size(kClean); ++limb)
+    if (limbs >> limb & 1)
+      out.insert(out.end(), kClean[limb].begin(), kClean[limb].end());
+  // One fewer: the right leg cut at the foot.
+  if (out.size() == missing + 1 && (limbs & kRightLeg))
+    std::erase(out, 8u);
+  if (out.size() != missing)
+    return {};
   std::ranges::sort(out);
   return out;
 }

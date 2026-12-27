@@ -668,7 +668,8 @@ struct TandemPresence : Red::IScriptable {
     };
     const auto owner = pose(told);
     const auto ours = pose(copy);
-    return presence::MatchBodies(owner, ours, presence::CutBodies(owner.size(), limbs));
+    return presence::MatchBodies(
+        owner, ours, presence::CutBodies(owner.size(), limbs, owner.size() - ours.size()));
   }
   // Every other game: how far the copy's ragdoll's bodies lie from its
   // owner's told ones, the worst of them, in metres; -1 when not readable.
