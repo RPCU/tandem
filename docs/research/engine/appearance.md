@@ -767,11 +767,16 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   §13.521) asks the customization's state for the group's keys both times: a
   style changed in between, it takes off keys that are not there and the first
   ones stay. There the style went 0.27 s after the holster. That each change
-  multiplies what is there is not explained by it. [2.51-offline] Whether it
-  comes at a player's pace, and with no session: `arms-wear-alone`. [unverified]
+  multiplies what is there is not explained by it. [2.51-offline]
+- **Only when the two overlap, and with no session** (one game, 18:49 to 18:59,
+  the plugin loaded): 4 s between arms away and style off, eight rounds: 175
+  parts, 41 loose at most, no growth; 0 s: 183/37 after the fourth, 398/114 after
+  the seventh, 1478/474 and a crash after the eighth. From which gap on is not
+  known, nor whether a load clears them. [2.51-tested]
 - A second list with no check: `0x141810360` gathers what hangs from one part,
   256 places, the count right behind; the crash at `0x14181043A` (18:32:24, 2120
-  parts). [2.51-offline]
+  parts). A third end, at 1478: the engine's own assertion on an offset over 32
+  bits. [2.51-tested]
 - Barghest's holstered gorilla arms (`…_barghest__cyberware_01_tpp.app`) name
   their parts as drawn ones (`a0_005_ma__strongarms_l`), the only brand of the
   gorilla arms that does; its drawn hand has 25 and 24 materials, its holstered
