@@ -717,9 +717,10 @@ public native class TandemNative extends IScriptable {
   public static native func ArmColoursStep(ours: Bool, gameSet: Bool, there: array<Uint32>) -> Int32
   public static native func ArmColour(second: Bool) -> Int32
   public static native func ArmColoursWhose() -> Uint32
-  // The appearance of this mesh component's mesh with a brand's plates in these
-  // two colours (0xRRGGBB, linear); None: no plate in it, or it still loads.
-  public static native func ArmTint(component: ref<IComponent>, first: Int32, second: Int32) -> CName
+  // The appearance this mesh component is to be changed to for a brand's plates
+  // to be in this player's own two colours; n"tandem_tint_waits": their picture
+  // is being made, ask again; None: nothing to change (no plates, or they are).
+  public static native func ArmTint(component: ref<IComponent>, player: Uint32) -> CName
   // This player's puppet holds mantis blades (`entity`: its body, or the
   // item): put out while their own graph has them folded. True: found on it;
   // null: let go.

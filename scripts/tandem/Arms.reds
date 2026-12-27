@@ -307,6 +307,7 @@ public abstract class TandemArms {
     let drawn = TandemArms.Drawn(body);
     TandemArms.Other(puppet, body as ScriptedPuppet, drawn);
     TandemArms.See(system, puppet, body, drawn);
+    TandemArms.Painted(system, puppet, body, drawn);
     let step = TandemPuppetRules.ArmsStep(puppet.armsSeen >= 2, puppet.armsHidden, puppet.armsCheckAt, system.Now());
     if step == 0 {
       return;
@@ -463,6 +464,24 @@ public abstract class TandemArms {
     return Vector4.Distance(from, to);
   }
 
+  // A drawn arm of a style is seen in its player's own colours from the start:
+  // each part as it comes is off, its own arms on, until the picture of its
+  // plates is on it; a second and a half at most, then as it is. Each tick
+  // until its hands are seen so.
+  private static func Painted(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
+    if puppet.armsPainted || !TDBID.IsValid(drawn) {
+      return;
+    }
+    let late = system.Now() - puppet.armsDrawnAt > 1.5;
+    let held = ArraySize(puppet.armsUnpainted);
+    let done = TandemArmColours.Paint(puppet, body, !late);
+    if late || done && held > 0 && held == ArraySize(puppet.armsUnpainted) {
+      TandemArmColours.Show(puppet);
+      puppet.armsPainted = late;
+    }
+    puppet.armsPainted = puppet.armsPainted || puppet.armsSeen >= 2;
+  }
+
   // A look at the drawn item's hands, when due (Drive); another item in its
   // hand, or none, starts over.
   private static func See(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
@@ -472,6 +491,8 @@ public abstract class TandemArms {
       puppet.armsSeen = 0;
       puppet.armsCheckAt = 0.0;
       puppet.armsMissing = false;
+      puppet.armsPainted = false;
+      TandemArmColours.Show(puppet);
       if puppet.armsBlades {
         puppet.armsBlades = false;
         TandemNative.PoseBlades(puppet.player, null);

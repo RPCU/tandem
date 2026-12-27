@@ -1,11 +1,11 @@
 #pragma once
 // A partner's styled arms in the partner's own colours, whatever our own V
-// wears. The renderer has one pair of colours for the scene; but the material a
-// brand's plates are made of has a pair of its own (`CWCustomizationDebug…`),
-// which nothing in the game sets (research appearance.md §13.462). A loaded
-// mesh gets one more appearance for each pair: the one it is shown in, its
-// plates' material a copy that names the pair. Whoever wears another pair, or
-// the game's, keeps the mesh's own appearances.
+// wears and however many partners there are (research appearance.md §13.532).
+// The renderer has one pair of colours for the scene. So a loaded mesh gets one
+// more appearance for each partner's pair: the one it is shown in, its plates'
+// material a copy that has a picture in that pair (armpicture.hpp) and nothing
+// for the scene's to colour. Whoever wears another pair, or the game's, keeps
+// the mesh's own appearances.
 //
 // How a mesh finds its materials by name is read in 2.51's `0x140DA4960`; that
 // a loaded mesh may be given entries of ours is known from ArchiveXL (MIT,
@@ -17,15 +17,22 @@
 #include <RED4ext/Scripting/Natives/entIComponent.hpp>
 
 #include <cstdint>
+#include <span>
 
 namespace tandem::plugin::engine {
-// At the first frame (access.hpp): the feature "arm tint".
+// At the first frame (access.hpp): the feature "arm tint". Off, or once a
+// picture could not be made: a partner's plates are in the scene's pair.
 void CheckArmTint();
-// (test) As `second`: the plates in `first` alone.
-constexpr std::uint32_t kOneColour = 0x1000000;
-// The appearance of this mesh component's mesh that has its plates in these two
-// colours (0xRRGGBB, linear), made the first time. None: no plate in it, or its
-// mesh is not loaded yet, or the feature is off. Game thread only.
-RED4ext::CName ArmTint(RED4ext::ent::IComponent *component, std::uint32_t first,
-                       std::uint32_t second);
+bool ArmTintOn();
+
+// The appearance this mesh component is to be changed to for its plates to be
+// in `colours` (Appearance.armColours; 0: none), or kArmTintWaits while its
+// pictures are made: ask again. None: nothing to change (no plate in it, or in
+// them already). Game thread only.
+RED4ext::CName ArmTint(RED4ext::ent::IComponent *component, std::uint64_t colours);
+constexpr RED4ext::CName kArmTintWaits("tandem_tint_waits");
+// The pairs worn by the partners here now: any other's appearances, materials
+// and pictures are let go once unused for ten seconds, all at once when none
+// is worn (the session or the world ends). Game thread, about once a second.
+void KeepArmTints(std::span<const std::uint64_t> colours);
 } // namespace tandem::plugin::engine

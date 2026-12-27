@@ -15,8 +15,6 @@
 //                         in the arms' slot, as a build installs it
 //                         (EquipRequest), then drawn
 //   test arms holster     our V's weapon put away (the arms' holstered look)
-//   test tint RGB RGB     the first partner's styled arms in these two
-//                         colours (decimal 0xRRGGBB), on its body alone
 //   test arms report      the arms' slot, the weapon in our right hand and
 //                         its item type, the melee state
 //
@@ -59,10 +57,6 @@ public abstract class TandemBladeTest {
     }
     if Equals(command, "test blade report") {
       TandemNative.Log(s"test blade: \(TandemBladeTest.Report(game, player))");
-      return true;
-    }
-    if StrBeginsWith(command, "test tint ") {
-      TandemArmColours.Tint(TandemSystem.Of(game), StrAfterFirst(command, "test tint "));
       return true;
     }
     if StrBeginsWith(command, "test arms ") {

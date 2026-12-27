@@ -7,7 +7,10 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "armpicture.hpp"
 #include "armtint.hpp"
+
+#include "tandem/session.hpp"
 
 #include <RED4ext/CNamePool.hpp>
 #include <RED4ext/NativeTypes.hpp>
@@ -15,16 +18,18 @@
 #include <RED4ext/ResourceLoader.hpp>
 #include <RED4ext/Scripting/Natives/CMaterialInstance.hpp>
 #include <RED4ext/Scripting/Natives/CMesh.hpp>
-#include <RED4ext/Scripting/Natives/Generated/Color.hpp>
 #include <RED4ext/Scripting/Natives/Generated/mesh/MeshAppearance.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <format>
 #include <map>
+#include <memory>
 #include <mutex>
-#include <new>
+#include <set>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace tandem::plugin::engine {
@@ -73,8 +78,17 @@ struct Layout {
 
 Layout g_known;
 
-// Appearances of ours, by name: the mesh's own each was made from.
-std::map<std::uint64_t, CName> g_sources;
+// What was made for one mesh in one pair.
+struct Made {
+  RED4ext::WeakHandle<RED4ext::CResource> mesh;
+  CName appearance, source; // and the mesh's own it was made from
+  std::vector<CName> materials;
+  std::uint64_t colours{};
+};
+std::vector<Made> g_made;
+// Since when each pair of g_made is worn by nobody.
+std::map<std::uint64_t, std::uint64_t> g_unusedUs;
+constexpr std::uint64_t kUnusedUs = 10'000'000, kRetiredUs = 5'000'000;
 
 template <class T> T *Value(RED4ext::ent::IComponent *component, const char *property) {
   auto *found = component->GetType()->GetProperty(property);
@@ -90,24 +104,6 @@ Appearance *Named(CMesh *mesh, CName name) {
   return nullptr;
 }
 
-template <class T>
-void SetParameter(CMaterialInstance *material, const char *name, CName type, const T &to) {
-  for (auto &parameter : material->params)
-    if (parameter.name == name) {
-      parameter.data = RED4ext::Variant(type, &to);
-      return;
-    }
-  RED4ext::MaterialParameterInstance parameter;
-  parameter.name = RED4ext::CNamePool::Add(name);
-  parameter.data = RED4ext::Variant(type, &to);
-  material->params.PushBack(parameter);
-}
-
-RED4ext::Color ColorOf(std::uint32_t rgb) {
-  return {static_cast<std::uint8_t>(rgb >> 16), static_cast<std::uint8_t>(rgb >> 8),
-          static_cast<std::uint8_t>(rgb), 255};
-}
-
 Token Load(std::uint64_t path) {
   Token token;
   RED4ext::ResourceRequest request;
@@ -116,33 +112,25 @@ Token Load(std::uint64_t path) {
   return token;
 }
 
-// (test) The plates in one colour with no part of theirs in the scene's pair:
-// their mask of what the pair colours is black, their own picture times this.
+// Black: nothing of the plates for the scene's pair to colour.
 constexpr RED4ext::ResourcePath kNothingMasked("engine\\textures\\editor\\black.xbm");
 Token g_black;
 
-bool OneColour(CMaterialInstance *made, std::uint32_t rgb) {
-  struct Reference { // the engine's rRef
-    std::uint64_t path;
-    Token token;
-  };
-  for (auto &parameter : made->params)
-    if (parameter.name == "CWCustomizationMask") {
-      auto *mask = static_cast<Reference *>(parameter.data.GetDataPtr());
-      if (!mask)
-        return false;
-      mask->path = kNothingMasked;
-      mask->token = g_black;
-      const RED4ext::Vector4 colour(((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f,
-                                    (rgb & 255) / 255.f, 0.f);
-      SetParameter(made, "BaseColorScale", "Vector4", colour);
-      return true;
-    }
-  return false;
+struct Reference { // the engine's rRef
+  std::uint64_t path;
+  Token token;
+};
+static_assert(sizeof(Reference) == 0x18);
+Reference *ReferenceOf(CMaterialInstance *material, const char *name) {
+  for (auto &parameter : material->params)
+    if (parameter.name == name)
+      return static_cast<Reference *>(parameter.data.GetDataPtr());
+  return nullptr;
 }
 
-RED4ext::Handle<RED4ext::IMaterial> Tinted(const CMaterialInstance &from, std::uint32_t first,
-                                           std::uint32_t second) {
+// A copy of a plates' material with this picture for its own.
+RED4ext::Handle<RED4ext::IMaterial> Painted(const CMaterialInstance &from,
+                                            const RED4ext::Handle<RED4ext::CResource> &picture) {
   auto *made = static_cast<CMaterialInstance *>(g_known.material->CreateInstance(true));
   if (!made)
     return {};
@@ -153,36 +141,71 @@ RED4ext::Handle<RED4ext::IMaterial> Tinted(const CMaterialInstance &from, std::u
   made->audioTag = from.audioTag;
   for (const auto &parameter : from.params)
     made->params.PushBack(parameter);
-  if (second == kOneColour)
-    return OneColour(made, first) ? copy : RED4ext::Handle<RED4ext::IMaterial>();
-  SetParameter(made, "CWCustomizationDebug", "Float", 1.0f);
-  SetParameter(made, "CWCustomizationDebugPrimary", "Color", ColorOf(first));
-  SetParameter(made, "CWCustomizationDebugSecondary", "Color", ColorOf(second));
+  auto *base = ReferenceOf(made, "BaseColor"), *mask = ReferenceOf(made, "CWCustomizationMask");
+  if (!base || !mask)
+    return {};
+  auto token = RED4ext::MakeShared<RED4ext::ResourceToken<>>();
+  token->path = RED4ext::ResourcePath(base->path);
+  token->resource = picture;
+  token->finished = 1;
+  base->token = token;
+  mask->path = kNothingMasked;
+  mask->token = g_black;
   return copy;
 }
 
-// The mesh's list of appearances has no lock, and jobs read it: it grows in a
-// new buffer, whose address goes in before its size; the old one is left as it
-// is (some hundred bytes a pair of colours).
-void Append(CMesh *mesh, const RED4ext::Handle<Appearance> &appearance) {
-  using List = RED4ext::DynArray<RED4ext::Handle<Appearance>>;
-  struct Raw {
-    void *entries;
-    std::uint32_t capacity;
-    std::uint32_t size;
-  };
-  static_assert(sizeof(List) == sizeof(Raw));
-  alignas(List) unsigned char room[sizeof(List)];
-  auto *grown = new (room) List(mesh->appearances.GetAllocator()); // never destroyed: handed over
-  grown->Reserve(mesh->appearances.Size() + 4);
+// The mesh's list of appearances has no lock, and jobs read it: it is changed
+// in a new buffer, whose address goes in before its size when it grows and
+// after it when it shrinks. The old one is let go seconds later.
+using List = RED4ext::DynArray<RED4ext::Handle<Appearance>>;
+struct RawList {
+  void *entries;
+  std::uint32_t capacity;
+  std::uint32_t size;
+};
+static_assert(sizeof(List) == sizeof(RawList));
+struct Retired {
+  std::unique_ptr<List> list;
+  std::uint64_t atUs;
+};
+std::vector<Retired> g_retired;
+
+template <class Keep>
+void Relist(CMesh *mesh, const RED4ext::Handle<Appearance> &added, Keep &&keep) {
+  auto next = std::make_unique<List>(mesh->appearances.GetAllocator());
+  next->Reserve(mesh->appearances.Size() + 1);
   for (const auto &one : mesh->appearances)
-    grown->PushBack(one);
-  grown->PushBack(appearance);
-  const auto &from = *reinterpret_cast<const Raw *>(room);
-  auto &to = *reinterpret_cast<volatile Raw *>(&mesh->appearances);
-  to.entries = from.entries;
+    if (keep(one))
+      next->PushBack(one);
+  if (added)
+    next->PushBack(added);
+  auto &from = *reinterpret_cast<RawList *>(next.get());
+  auto &to = *reinterpret_cast<volatile RawList *>(&mesh->appearances);
+  const RawList old{to.entries, to.capacity, to.size};
+  if (from.size >= old.size) {
+    to.entries = from.entries;
+    to.size = from.size;
+  } else {
+    to.size = from.size;
+    to.entries = from.entries;
+  }
   to.capacity = from.capacity;
-  to.size = from.size;
+  from = old;
+  g_retired.push_back({std::move(next), net::NowUs()});
+}
+
+void LetGo(const Made &made) {
+  const auto resource = made.mesh.Lock();
+  auto *mesh = static_cast<CMesh *>(resource.GetPtr());
+  if (!mesh)
+    return;
+  Relist(mesh, {}, [&](const RED4ext::Handle<Appearance> &one) {
+    return !one || one->name != made.appearance;
+  });
+  const Writes _(mesh);
+  for (std::uint32_t i = mesh->materialEntries.Size(); i-- > 0;)
+    if (std::ranges::find(made.materials, mesh->materialEntries[i].name) != made.materials.end())
+      mesh->materialEntries.RemoveAt(i);
 }
 } // namespace
 
@@ -203,13 +226,16 @@ void CheckArmTint() {
   auto *rtti = RED4ext::CRTTISystem::Get();
   g_known.appearance = rtti->GetClass("meshMeshAppearance");
   g_known.material = rtti->GetClass("CMaterialInstance");
+  ok = CheckArmPictures() && ok;
   g_known.ok = ok;
   if (ok)
     FeatureOn(feature);
 }
 
-CName ArmTint(RED4ext::ent::IComponent *component, std::uint32_t first, std::uint32_t second) {
-  if (!component || !g_known.ok)
+bool ArmTintOn() { return g_known.ok; }
+
+CName ArmTint(RED4ext::ent::IComponent *component, std::uint64_t colours) {
+  if (!component || colours == 0 || !g_known.ok)
     return {};
   auto *path = Value<std::uint64_t>(component, "mesh");
   auto *shown = Value<CName>(component, "meshAppearance");
@@ -219,80 +245,154 @@ CName ArmTint(RED4ext::ent::IComponent *component, std::uint32_t first, std::uin
   const auto token = Load(*path);
   if (!token || !token->IsLoaded())
     return {};
-  if (second == kOneColour) {
-    if (!g_black)
-      g_black = Load(kNothingMasked);
-    if (!g_black || !g_black->IsLoaded())
-      return {};
-  }
   auto *resource = token->resource.GetPtr();
   if (!resource || resource->GetType()->GetName() != "CMesh")
     return {};
   auto *mesh = static_cast<CMesh *>(resource);
-  const auto known = g_sources.find(shown->hash);
-  const auto source = known == g_sources.end() ? *shown : known->second;
-  const auto wanted = std::format("tandem_tint_{:06x}_{:06x}_{}", first, second, source.ToString());
-  if (Named(mesh, CName(wanted.c_str())))
-    return CName(wanted.c_str());
+  auto source = *shown;
+  for (const auto &made : g_made)
+    if (made.appearance == *shown) {
+      if (made.colours == colours)
+        return {};
+      source = made.source;
+    }
+  const CName wanted(
+      std::format("tandem_tint_{:012x}_{}", colours & 0xFFFFFFFFFFFF, source.ToString()).c_str());
+  for (const auto &made : g_made)
+    if (made.appearance == wanted && made.mesh.Lock().GetPtr() == resource)
+      return wanted;
   auto *from = Named(mesh, source);
   if (!from)
     from = Named(mesh, "default");
   if (!from ||
       *reinterpret_cast<CMesh **>(reinterpret_cast<std::uint8_t *>(from) + kAppearanceMesh) != mesh)
     return {};
-  std::vector<CName> names;
-  int plates = 0;
+  // Its plates' materials, held from here: the engine lets go of them once the
+  // look they are of is not shown.
+  std::map<std::uint64_t, RED4ext::Handle<RED4ext::IMaterial>> plates;
   {
     const Writes _(mesh);
-    for (const auto chunk : from->chunkMaterials) {
-      auto name = chunk;
-      for (std::uint32_t i = 0; i < mesh->materialEntries.Size(); ++i) {
-        auto &entry = mesh->materialEntries[i];
-        if (entry.name != chunk)
-          continue;
-        const auto material = entry.materialWeak.Lock();
-        if (material && material->GetType() == g_known.material &&
-            material->baseMaterial.path == kPlates) {
-          const auto text = std::format("{}_tandem_{:06x}_{:06x}", chunk.ToString(), first, second);
-          name = RED4ext::CNamePool::Add(text.c_str());
-          ++plates;
-          entry.material = material; // else let go once nobody shows it: copied from again
-          bool there = false;
-          for (const auto &other : mesh->materialEntries)
-            there = there || other.name == name;
-          if (!there) {
-            auto copy =
-                Tinted(*static_cast<const CMaterialInstance *>(material.GetPtr()), first, second);
-            if (!copy)
-              return {};
-            RED4ext::CMeshMaterialEntry added{};
-            added.name = name;
-            added.isLocalInstance = true;
-            added.material = copy;
-            added.materialWeak = copy;
-            mesh->materialEntries.EmplaceBack(added);
-          }
-        }
-        break;
-      }
-      names.push_back(name);
+    for (const auto &entry : mesh->materialEntries) {
+      if (std::ranges::find(from->chunkMaterials, entry.name) == from->chunkMaterials.end())
+        continue;
+      const auto material = entry.materialWeak.Lock();
+      if (material && material->GetType() == g_known.material &&
+          material->baseMaterial.path == kPlates)
+        plates.emplace(entry.name.hash, material);
     }
   }
-  if (plates == 0)
+  if (plates.empty())
     return {};
+  if (!g_black)
+    g_black = Load(kNothingMasked);
+  if (!g_black || !g_black->IsLoaded())
+    return kArmTintWaits;
+  std::map<std::uint64_t, RED4ext::Handle<RED4ext::CResource>> pictures;
+  bool waits = false;
+  for (const auto &[name, material] : plates) {
+    auto *instance = static_cast<CMaterialInstance *>(material.GetPtr());
+    const auto *base = ReferenceOf(instance, "BaseColor"),
+               *mask = ReferenceOf(instance, "CWCustomizationMask");
+    if (!base || !mask) // the template's own checker or grey: no style's plate
+      continue;
+    std::string why;
+    auto &picture = pictures[name];
+    const auto step = PictureOf({base->path, mask->path, colours}, picture, why);
+    if (step == PictureStep::Failed) {
+      // For every partner: half of them right would be told apart by no one.
+      g_known.ok = false;
+      FeatureOff(feature::kArmTint,
+                 std::format("the plates of {}: {}", component->name.ToString(), why));
+      return {};
+    }
+    waits = waits || step == PictureStep::Wait;
+  }
+  if (waits)
+    return kArmTintWaits;
+  if (pictures.empty())
+    return {};
+  Made made{.mesh = token->resource, .source = source, .colours = colours};
+  std::vector<std::pair<CName, RED4ext::Handle<RED4ext::IMaterial>>> copies;
+  std::map<std::uint64_t, CName> renamed;
+  for (const auto &[name, picture] : pictures) {
+    auto copy = Painted(*static_cast<const CMaterialInstance *>(plates[name].GetPtr()), picture);
+    if (!copy)
+      return {};
+    const auto own = RED4ext::CNamePool::Add(
+        std::format("{}_tandem_{:012x}", CName(name).ToString(), colours & 0xFFFFFFFFFFFF).c_str());
+    renamed[name] = own;
+    copies.emplace_back(own, std::move(copy));
+  }
+  {
+    const Writes _(mesh);
+    for (auto &[name, copy] : copies) {
+      // (There already: another look of this mesh in the same pair.)
+      const auto there = std::ranges::any_of(mesh->materialEntries,
+                                             [&](const auto &entry) { return entry.name == name; });
+      if (there)
+        continue;
+      RED4ext::CMeshMaterialEntry added{};
+      added.name = name;
+      added.isLocalInstance = true;
+      added.material = copy;
+      added.materialWeak = copy;
+      mesh->materialEntries.EmplaceBack(added);
+      made.materials.push_back(name);
+    }
+  }
   auto *appearance = static_cast<Appearance *>(g_known.appearance->CreateInstance(true));
   if (!appearance)
     return {};
   const RED4ext::Handle<Appearance> handle(appearance);
-  appearance->name = RED4ext::CNamePool::Add(wanted.c_str());
-  for (const auto name : names)
-    appearance->chunkMaterials.PushBack(name);
+  made.appearance = RED4ext::CNamePool::Add(
+      std::format("tandem_tint_{:012x}_{}", colours & 0xFFFFFFFFFFFF, source.ToString()).c_str());
+  appearance->name = made.appearance;
+  for (const auto chunk : from->chunkMaterials) {
+    const auto own = renamed.find(chunk.hash);
+    appearance->chunkMaterials.PushBack(own == renamed.end() ? chunk : own->second);
+  }
   *reinterpret_cast<CMesh **>(reinterpret_cast<std::uint8_t *>(appearance) + kAppearanceMesh) =
       mesh;
-  Append(mesh, handle);
-  g_sources[appearance->name.hash] = source;
-  log::Info("arm tint: {} of {} on {}: {} of {} materials in {:06x} and {:06x}", wanted,
-            source.ToString(), component->name.ToString(), plates, names.size(), first, second);
-  return appearance->name;
+  Relist(mesh, handle, [](const auto &) { return true; });
+  log::Info("arm tint: {} of {} in {:06x} and {:06x}: {} of {} materials",
+            component->name.ToString(), source.ToString(), colours >> 24 & 0xFFFFFF,
+            colours & 0xFFFFFF, renamed.size(), from->chunkMaterials.Size());
+  g_made.push_back(std::move(made));
+  return wanted;
+}
+
+void KeepArmTints(std::span<const std::uint64_t> colours) {
+  const auto now = net::NowUs();
+  std::erase_if(g_retired, [now](const Retired &old) { return now - old.atUs > kRetiredUs; });
+  std::set<std::uint64_t> all;
+  for (const auto &made : g_made)
+    all.insert(made.colours);
+  std::size_t gone = 0;
+  for (const auto pair : all) {
+    if (std::ranges::find(colours, pair) != colours.end()) {
+      g_unusedUs.erase(pair);
+      continue;
+    }
+    const auto since = g_unusedUs.try_emplace(pair, now).first->second;
+    if (!colours.empty() && now - since < kUnusedUs)
+      continue;
+    // A look goes with the materials it added: another of the same mesh and
+    // pair goes too.
+    for (const auto &made : g_made)
+      if (made.colours == pair) {
+        LetGo(made);
+        ++gone;
+      }
+    std::erase_if(g_made, [pair](const Made &made) { return made.colours == pair; });
+    g_unusedUs.erase(pair);
+    ForgetPictures(pair);
+  }
+  if (colours.empty()) {
+    ForgetPictures(0);
+    g_black = {};
+  }
+  if (gone > 0)
+    log::Info("arm tint: {} look(s) nobody wears let go, {} kept, {} picture(s)", gone,
+              g_made.size(), PicturesKept());
 }
 } // namespace tandem::plugin::engine
