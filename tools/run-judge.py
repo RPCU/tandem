@@ -19,7 +19,9 @@ pass). Exit 1 on a FAIL, 2 when no watch had anything to judge.
 - loading (each): our V behind a loading screen for LOADING seconds.
 - riders (both logs): of the people one game says sit in its cars and who have a body
   on the other, those not in their seat RIDER seconds later. The body is out
-  of sight meanwhile: what is seen is a car nobody drives.
+  of sight meanwhile: what is seen is a car nobody drives. So counted from
+  their car's body there, never one whose car has none, and no longer than
+  they and their car are shared.
 - empty cars (both, with `street list` in them): moving cars near V that stay
   without anybody inside while the game that runs them has somebody in them.
 - no body (each, `street list`): a car the session shares near our V that has
@@ -185,14 +187,31 @@ def loading(log):
     return ("ok" if times else "--"), f"{times} loading screen(s), the longest {worst[0]:.0f} s"
 
 
+def car_bodies(shows):
+    """The cars announced to `shows`: when the body of each was there (None: never)."""
+    here, asked, said = {}, {}, False
+    for now, line in shows.lines:
+        if match := re.match(r"street: vehicle (\d+)'s body is here", line):
+            said = True
+            if here.get(match[1]) is None:
+                here[match[1]] = now
+        elif match := re.match(r"street: vehicle (\d+) .*spawning at", line):
+            here.setdefault(match[1], None)
+            asked.setdefault(match[1], now)
+        elif match := re.match(r"street: check: vehicle (\d+)'s body asked for \(put off", line):
+            asked[match[1]] = now
+    # A log older than that line: from when it was asked for.
+    return here if said else asked
+
+
 def waits(runs, shows):
-    """Those `runs` says sit in its cars with a body on `shows`: each one's
-    seconds from that body to its seat (or its end) and whether it sat, by
-    length; how many never sat."""
-    told, here, sat, gone = {}, {}, {}, {}
+    """Those `runs` says sit in its cars with a body on `shows`, and their
+    car's there too: each one's seconds from the last of these to its seat (or
+    its end, or its car's) and whether it sat, by length; how many never sat."""
+    told, here, sat, gone, away = {}, {}, {}, {}, {}
     for now, said in runs.lines:
         if match := re.match(r"npcs: (\d+) sits in \S+ of shared vehicle (\d+)", said):
-            told.setdefault(match[1], now)
+            told.setdefault(match[1], (now, match[2]))
     for now, said in shows.lines:
         if match := re.match(r"levels: proxy (\d+) ", said):
             here.setdefault(match[1], now)
@@ -200,11 +219,21 @@ def waits(runs, shows):
             sat.setdefault(match[1], now)
         elif match := re.match(r"npcs: proxy (\d+)\b.*(?:gone|leaves its seat|no longer shared|removed|died)", said):
             gone.setdefault(match[1], now)
+    for log in (runs, shows):
+        for now, said in log.lines:
+            if match := re.match(r"street: (?:check: )?vehicle (\d+) .*no longer shared", said):
+                away[match[1]] = min(now, away.get(match[1], now))
+    bodies = car_bodies(shows)
     out = []
-    for npc, at in told.items():
-        if npc in here:
-            end = sat.get(npc, gone.get(npc, shows.end))
-            out.append((max(0.0, end - max(at, here[npc])), npc in sat))
+    for npc, (at, car) in told.items():
+        # (One never announced there is a car of that game's own.)
+        there = bodies.get(car, at)
+        if npc not in here or there is None:
+            continue
+        since = max(at, here[npc], there)
+        end = sat.get(npc, min(gone.get(npc, shows.end), away.get(car, shows.end)))
+        if npc in sat or end > since:
+            out.append((max(0.0, end - since), npc in sat))
     return sorted(out), sum(not done for _, done in out)
 
 

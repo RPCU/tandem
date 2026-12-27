@@ -44,6 +44,8 @@ KEPT = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "tande
 # itself does not work here (each game was refused on CI's first run, and three
 # scenarios "not rehearsed" were a green job).
 CONTROLS = ("glass-guest", "drive")
+# (On a game that answers late, too: what is learnt here must not rest on this
+# machine's speed, `drive` 2026-12-27.)
 LEARN, LIMIT = 150, 240  # s of learning, of bends, a scenario
 
 
@@ -68,7 +70,7 @@ def lines_of_real_games():
 
 
 def one(job):
-    name, kept, folder = job
+    name, kept, folder, more = job
     _, story, why, _ = learn.one((name, kept, LEARN, folder))
     if not story:
         if stage.MISTAKE.search(why):
@@ -76,7 +78,7 @@ def one(job):
         return name, why, 0, []
     (folder / f"{name}.json").write_text(json.dumps(story))
     try:
-        _, runs, found, _ = mutate.one((name, str(folder), [*HARD, *TOLD], LIMIT))
+        _, runs, found, _ = mutate.one((name, str(folder), [*HARD, *more, *TOLD], LIMIT))
     except Exception as error:  # noqa: BLE001 (reported per scenario)
         return name, f"mutate.py: {error!r}", 0, []
     return name, "", runs, found
@@ -124,8 +126,8 @@ def main():
     wrong = blind = skipped = 0
     broken = []
     with tempfile.TemporaryDirectory() as folder, concurrent.futures.ProcessPoolExecutor(args.j) as pool:
-        for name, why, runs, found in pool.map(one, [(n, kept, Path(folder)) for n in names]):
-            hard = [f for f in found if f[0] in HARD]
+        for name, why, runs, found in pool.map(one, [(n, kept, Path(folder), ("laggy",) if n in controls else ()) for n in names]):
+            hard = [f for f in found if f[0] in (*HARD, "laggy")]
             told = [f for f in found if f[0] in TOLD]
             wrong, blind, skipped = wrong + bool(hard), blind + bool(told), skipped + bool(why)
             if name in controls and (why or hard):
