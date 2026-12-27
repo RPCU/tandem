@@ -360,8 +360,10 @@ the item's were switched off with its own: empty sleeves (`pair-arms`,
 cyberware's show
 (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines: `arms:
 player N's own arms hidden, RECORD drawn in its hand: K parts (names)`, `…
-shown again: …`; `test query arms` counts what shows. The drawn arms keep
-photo mode's limits: a jacket's sleeves show over them. Glamdoc's arm colours are one pair per game, the renderer's: a
+shown again: …`; `test query arms` counts what shows. Blades through a
+sleeve and a launcher under one are the game's own look, as in photo mode:
+nothing read in it changes a coat for a drawn arm (research §13.521; our V
+in photo mode, in a coat, not looked at yet). Glamdoc's arm colours are one pair per game, the renderer's: a
 partner's styled arms are drawn in our V's colours. Scenario `pair-arms`: a
 close-up of each arm, drawn and put away, before any fight; a line missing
 is judged once every arm has its pictures. The launcher is drawn only while

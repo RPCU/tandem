@@ -216,6 +216,10 @@ tandem puppet]
   the renderer for the whole scene (its vtable +0x168), no entity named:
   one pair of colours a game. A partner's styled arms would show ours.
   [2.5-untested]
+- The material of a brand's plates, `metal_base_cyberware_customization.mt`
+  (Arasaka's blades), has a mask for the two colours (`CWCustomizationMask`) and
+  no colour of its own but `CWCustomizationDebugPrimary`, `…Secondary`: a body
+  has none to be given. [2.51-offline]
 
 - Twelve of the styles have an index of their own for long sleeves
   (`…_longsleeved` options: mantis 14 to 19, monowire 11 to 13, `strongarms`
@@ -541,6 +545,15 @@ tandem puppet]
   `a0_002_wa__monowire_whip_cable.app`, `a0_005_wa_strongarms_knuckles.app`,
   `a0_006_ma__launcher_fragment.app`, appearances `male_base`,
   `female_thermal`… [2.51-offline]
+- **Nothing found changes a coat as an arm is drawn**: photo mode's script puts
+  the arm on V and takes the holstered ones off, no garment asked
+  (`PhotoModePlayerEntityComponent`); garments' `appearanceSuffixes` are the
+  body's gender, the camera, the hair and `Partial`, none an arm's; the arms
+  controller's choice (`0x143200480`) only asks what is worn for the tag
+  `hide_ArmCyberware`, and with a drawn arm keeps that arm on. So blades through
+  a sleeve and a launcher under one are the game's own look; its answer is a
+  style's own long-sleeved version (§13.462). [2.51-offline] Our V in photo mode
+  in a coat, beside a partner: not looked at. [unverified]
 
 ### 13.516 The meshes of a V's head, by component name and class (2026-12-24, every option of both creators read offline, up to four appearances of each `.app`; two puppets' logs)
 
