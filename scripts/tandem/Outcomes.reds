@@ -1285,7 +1285,7 @@ public class TandemOutcomes {
     let electric = values.GetAttackValue(gamedataDamageType.Electric);
     let chemical = values.GetAttackValue(gamedataDamageType.Chemical);
     TandemFight.SendAreaHit(victim, physical, thermal, electric, chemical, EnumInt(hitEvent.attackData.GetAttackType()), TandemCombat.Flags(hitEvent), hitEvent.hitPosition, hitEvent.hitDirection, attackId, weaponId, TandemPartnerFire.ShotTime(game, hitEvent));
-    TandemNative.Log(s"outcomes: our hit (type \(EnumInt(hitEvent.attackData.GetAttackType()))) on player \(victim)'s puppet: \(physical) physical, \(thermal) thermal, sent to their game (friendly fire on)");
+    TandemNative.Log(s"outcomes: our hit (type \(EnumInt(hitEvent.attackData.GetAttackType()))) on player \(victim)'s puppet: \(physical) physical, \(thermal) thermal, sent to their game (friendly fire on): \(TandemNames.Of(attackId))");
   }
 
   // Another V's hit on our V (friendly fire on): run here as a hit from

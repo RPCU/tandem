@@ -14,6 +14,12 @@
 //                         Items.NanoWires, Items.ProjectileLauncher) installed
 //                         in the arms' slot, as a build installs it
 //                         (EquipRequest), then drawn
+//   test gadget RECORD    three of a grenade, on the gadget button (thrown by
+//                         a hold and a release of it: throw-gadget.pilot)
+//   test stat TYPE        gamedataStatType TYPE of our V one more, until the
+//                         test reset (a perk's switch: CanMeleeLeap)
+//   test effector RECORD  an effector on our V, as a perk's package puts it,
+//                         until the test reset
 //   test arms holster     our V's weapon put away (the arms' holstered look)
 //   test arms report      the arms' slot, the weapon in our right hand and
 //                         its item type, the melee state
@@ -29,6 +35,13 @@ public let tandemArmsBefore: ItemID;
 
 @addField(PlayerPuppet)
 public let tandemButtonBefore: ItemID;
+
+// What `test stat` and `test effector` put on our V, until the test reset.
+@addField(PlayerPuppet)
+public let tandemTestStats: array<ref<gameStatModifierData>>;
+
+@addField(PlayerPuppet)
+public let tandemTestEffectors: array<TweakDBID>;
 
 public abstract class TandemBladeTest {
   // True: the command was one of ours (TandemSystem.RunCommand returns).
@@ -59,6 +72,18 @@ public abstract class TandemBladeTest {
       TandemNative.Log(s"test blade: \(TandemBladeTest.Report(game, player))");
       return true;
     }
+    if StrBeginsWith(command, "test gadget ") {
+      TandemBladeTest.Gadget(game, player, StrAfterFirst(command, "test gadget "));
+      return true;
+    }
+    if StrBeginsWith(command, "test stat ") {
+      TandemBladeTest.Stat(game, player, StrAfterFirst(command, "test stat "));
+      return true;
+    }
+    if StrBeginsWith(command, "test effector ") {
+      TandemBladeTest.Effector(game, player, StrAfterFirst(command, "test effector "));
+      return true;
+    }
     if StrBeginsWith(command, "test arms ") {
       TandemBladeTest.Arms(game, player, StrAfterFirst(command, "test arms "));
       return true;
@@ -78,6 +103,7 @@ public abstract class TandemBladeTest {
   }
 
   public static func ArmsReset(player: ref<PlayerPuppet>) -> Void {
+    TandemBladeTest.StatsReset(player);
     let equipment = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"EquipmentSystem") as EquipmentSystem;
     TandemBladeTest.ArmsBack(player, equipment, EquipmentSystem.GetData(player));
   }
@@ -241,6 +267,73 @@ public abstract class TandemBladeTest {
       equipment.QueueRequest(draw);
     }
     TandemNative.Log(s"test give: \(name) given (\(given)), drawn");
+  }
+
+  // Grenades as a build carries them: in the bag, worn as the gadget, on its
+  // button. The button's own thing goes back on it at the reset (ArmsBack).
+  private static func Gadget(game: GameInstance, player: ref<PlayerPuppet>, name: String) -> Void {
+    let record = TDBID.Create(name);
+    let data = IsDefined(player) ? EquipmentSystem.GetData(player) : null;
+    if !IsDefined(data) || !IsDefined(TweakDBInterface.GetItemRecord(record)) {
+      TandemNative.Log(s"test gadget: no item record \(name)");
+      return;
+    }
+    TandemBladeTest.NoteArms(player, data);
+    let items = GameInstance.GetTransactionSystem(game);
+    items.GiveItem(player, ItemID.FromTDBID(record), 3);
+    // (The one in the bag: a given item's id is its own, as a launcher's,
+    // LauncherReady.)
+    let own = TandemWeapons.ItemOf(player, record);
+    let wear = new EquipRequest();
+    wear.owner = player;
+    wear.itemID = own;
+    let equipment = GameInstance.GetScriptableSystemsContainer(game).Get(n"EquipmentSystem") as EquipmentSystem;
+    equipment.QueueRequest(wear);
+    equipment.QueueRequest(HotkeyAssignmentRequest.Construct(own, EHotkey.RB, player, EHotkeyRequestType.Assign));
+    TandemNative.Log(s"test gadget: \(name) on the gadget button, in the bag \(ItemID.IsValid(own)), the button restricted \(PlayerGameplayRestrictions.IsHotkeyRestricted(game, EHotkey.RB))");
+  }
+
+  private static func Stat(game: GameInstance, player: ref<PlayerPuppet>, name: String) -> Void {
+    let value = EnumValueFromString("gamedataStatType", name);
+    if !IsDefined(player) || value < 0l {
+      TandemNative.Log(s"test stat: no stat \(name)");
+      return;
+    }
+    let type = IntEnum<gamedataStatType>(Cast<Int32>(value));
+    let more = RPGManager.CreateStatModifier(type, gameStatModifierType.Additive, 1.0);
+    let stats = GameInstance.GetStatsSystem(game);
+    let id = Cast<StatsObjectID>(player.GetEntityID());
+    stats.AddModifier(id, more);
+    ArrayPush(player.tandemTestStats, more);
+    TandemNative.Log(s"test stat: \(name) is \(stats.GetStatValue(id, type))");
+  }
+
+  private static func Effector(game: GameInstance, player: ref<PlayerPuppet>, name: String) -> Void {
+    if !IsDefined(player) {
+      return;
+    }
+    let id = TDBID.Create(name);
+    let effectors = GameInstance.GetEffectorSystem(game);
+    effectors.ApplyEffector(player.GetEntityID(), player, id);
+    ArrayPush(player.tandemTestEffectors, id);
+    TandemNative.Log(s"test effector: \(name) put on our V");
+  }
+
+  private static func StatsReset(player: ref<PlayerPuppet>) -> Void {
+    let game = player.GetGame();
+    let taken = ArraySize(player.tandemTestStats) + ArraySize(player.tandemTestEffectors);
+    if taken == 0 {
+      return;
+    }
+    for more in player.tandemTestStats {
+      GameInstance.GetStatsSystem(game).RemoveModifier(Cast<StatsObjectID>(player.GetEntityID()), more);
+    }
+    for id in player.tandemTestEffectors {
+      GameInstance.GetEffectorSystem(game).RemoveEffector(player.GetEntityID(), id);
+    }
+    ArrayClear(player.tandemTestStats);
+    ArrayClear(player.tandemTestEffectors);
+    TandemNative.Log(s"test stat: \(taken) of the tests' stats and effectors off our V");
   }
 
   private static func Perk(player: ref<PlayerPuppet>, name: String, times: Int32) -> Void {

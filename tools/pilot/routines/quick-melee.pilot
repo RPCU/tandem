@@ -1,0 +1,11 @@
+# One quick melee blow with the gun in hand, where V looks
+# (pair-friendly-fire-rest: at the partner the scenario turned V to).
+limit 20
+needs veh == 0
+if weapon == 0
+  act equip weapon
+end
+until weapon == 1 timeout 8
+wait 0.5
+press r3 0.15
+wait 1.5
