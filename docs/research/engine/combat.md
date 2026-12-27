@@ -2890,4 +2890,7 @@ projectile `bullet` (`57b463d5fad1e4c7`), all root `gameEffectSet`;
   stand-in of the filter that names each record of a player's body
   (`Character.TandemPuppet…`); false then keeps it, friendly fire on.
   `IgnoreFriendlyTargets` wrapped. [2.51-tested] the hook, a Lexington's four
-  rounds (`pair-friendly-fire`, 2026-12-27 16:20); [2.51-untested] the wrap
+  rounds (`pair-friendly-fire`, 2026-12-27 16:20); [2.51-tested] a
+  shotgun's, a smart gun's, a katana's and a thrown knife's hits the same way
+  (`pair-friendly-fire-kinds`, 16:26). A blast's ten pellets carry one
+  `GetAttackTime`: held together at one hit's share
