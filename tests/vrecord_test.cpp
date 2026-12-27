@@ -2054,6 +2054,23 @@ TEST_CASE("home: gains given in a session, held by the next join's save, are not
   CHECK(second.disk.empty());
 }
 
+// The save is written, the record's file could not be marked (a full disk), and
+// more sessions follow before the next load.
+TEST_CASE("home: a record a save holds goes at the next read, its mark unwritten") {
+  GivenInASession s;
+  CHECK(Applied(s.hand, s.loaded, s.running));
+  CHECK(s.hand.record.applied);
+  CHECK_FALSE(Applied(s.hand, s.loaded, s.running)); // once
+  s.save = s.running;
+  s.saved.money += 777;
+  // The next session, no load between: done with, not waiting for ever once a
+  // later record's stamp takes its place in the save.
+  s.StoryBegins(false);
+  CHECK(s.disk.empty());
+  s.save.took = 2000;
+  CHECK(s.MoneyAtTheNextLoad() == Base().money + 777);
+}
+
 TEST_CASE("home: a join's stamp and a record in hand end with their world") {
   GivenInASession other;
   other.joinStamp = 2000;

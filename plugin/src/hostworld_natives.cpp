@@ -747,11 +747,10 @@ struct TandemWorldOverlay : Red::IScriptable {
   // A save of the game was written with the gains: the record is applied
   // (its file marked, removed at the next load).
   static bool RecordApplied() {
-    auto &hand = Story::Get().VHand();
-    if (!hand.owing)
+    auto &story = Story::Get();
+    auto &hand = story.VHand();
+    if (!vrecord::Applied(hand, story.VSaveStamps(), story.VStamps()))
       return false;
-    hand.owing = false;
-    hand.record.applied = true;
     // Waited for: a crash after the save must not find the record unmarked
     // (its gains given again).
     const auto written = WriteVRecordFileNow(kVRecordWait);

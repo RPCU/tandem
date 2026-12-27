@@ -979,13 +979,11 @@ public class TandemVRecord {
       return;
     }
     let id = item.GetStatsObjectID();
-    let probe = RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta);
-    statsSystem.AddModifier(id, probe);
-    let moved = item.GetStatValueByType(stat) - before;
-    statsSystem.RemoveModifier(id, probe);
+    let moved = this.Probe(statsSystem, item, stat, delta);
     let record = ItemID.GetTDBID(item.GetID());
-    if TandemVRecord.Took(moved, delta) {
-      statsSystem.AddSavedModifier(id, RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta));
+    let step = TandemVRecord.Took(moved, delta) ? delta : this.StepPast(statsSystem, item, stat, delta);
+    if step != 0.0 {
+      statsSystem.AddSavedModifier(id, RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, step));
       TandemNative.LogDebug(s"home: round \(this.m_fixRound): item \(TandemNames.Of(record)) stat \(statNumber): \(FloatToStringPrec(before, 4)) to \(FloatToStringPrec(item.GetStatValueByType(stat), 4)) (wants \(FloatToStringPrec(wanted, 4)))");
       return;
     }
@@ -996,6 +994,37 @@ public class TandemVRecord {
     } else {
       TandemNative.Log(s"home: a stat the game did not take (\(what)): not saved");
     }
+  }
+
+  // How far a modifier of `delta` moves what the item reads; taken off again.
+  private func Probe(statsSystem: ref<StatsSystem>, item: wref<gameItemData>, stat: gamedataStatType, delta: Float) -> Float {
+    let id = item.GetStatsObjectID();
+    let before = item.GetStatValueByType(stat);
+    let probe = RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta);
+    statsSystem.AddModifier(id, probe);
+    let moved = item.GetStatValueByType(stat) - before;
+    statsSystem.RemoveModifier(id, probe);
+    return moved;
+  }
+
+  // A Quality the game's own sum holds past what it lets show, by some tiers
+  // (an iconic's half its upgrades, which SetIconicWeaponsTier, final.reds,
+  // takes off as it comes into a pack and this giving does not): the step, more
+  // tiers of `delta`'s way, with which it reads as wanted. 0.0: none, the game
+  // keeps it.
+  private func StepPast(statsSystem: ref<StatsSystem>, item: wref<gameItemData>, stat: gamedataStatType, delta: Float) -> Float {
+    if NotEquals(stat, gamedataStatType.Quality) {
+      return 0.0;
+    }
+    let more = 1;
+    while more <= 5 {
+      let step = delta + (delta > 0.0 ? Cast<Float>(more) : -Cast<Float>(more));
+      if AbsF(this.Probe(statsSystem, item, stat, step) - delta) <= 0.0001 {
+        return step;
+      }
+      more += 1;
+    }
+    return 0.0;
   }
 
   // Whether a modifier of `delta` moved the read by about that much (half

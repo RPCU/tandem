@@ -357,6 +357,13 @@ struct Hand {
 std::vector<std::string> Taken(const std::vector<Shelved> &shelf, const Stamps &stamps,
                                const Hand &hand = {});
 
+// A save of the game was written with the gains of the record in hand (`owing`):
+// it is applied, and what that save says (`running`, the game's stamps then) is
+// as good as a loaded save's word for the records' files (`saved`, Taken): a
+// file whose mark could not be written goes at the next read all the same,
+// where a later record's stamp would have hidden this one's for good.
+// False: nothing was owing.
+bool Applied(Hand &hand, Stamps &saved, const Stamps &running);
 // A record in hand goes on into the next session: one owing (given at this
 // load, in no save yet), or the last session's when nothing was loaded
 // since (a checkpoint's leave and join again: a load empties the hand). The

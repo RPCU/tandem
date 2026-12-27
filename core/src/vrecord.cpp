@@ -690,6 +690,15 @@ bool KeepsHand(const Hand &hand, bool giving) {
   return hand.owing || (giving && !hand.file.empty());
 }
 
+bool Applied(Hand &hand, Stamps &saved, const Stamps &running) {
+  if (!hand.owing)
+    return false;
+  hand.owing = false;
+  hand.record.applied = true;
+  saved = running;
+  return true;
+}
+
 void Begins(Hand &hand, std::uint64_t &joinStamp, bool loaded) {
   if (loaded)
     joinStamp = 0;
