@@ -83,10 +83,15 @@ TEST_CASE("beside: a copy comes at us no faster than its owner told") {
     x += 12.f * kFrame;
     const auto to = beside::Step(ours, at, Bike(x), 12.f, kFrame);
     CHECK(Speed(at, to, kFrame) <= 14.01f);
+    if (i > 0) { // pressed to us by then, at our car's pace
+      auto there = Bike(0.f);
+      there.at = to;
+      CHECK(beside::Between(ours, there).gap == doctest::Approx(-beside::kPress).epsilon(0.05));
+      CHECK(Speed(at, to, kFrame) == doctest::Approx(11.f).epsilon(0.02));
+    }
     at = to;
     ours.at.x += 11.f * kFrame;
   }
-  CHECK(x - at.x < 0.8f);
 }
 
 TEST_CASE("beside: nothing else changes") {
