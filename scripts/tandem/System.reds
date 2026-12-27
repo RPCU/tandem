@@ -623,6 +623,8 @@ public class TandemSystem extends ScriptableSystem {
   public func Moves() -> ref<TandemVehicleMoves> {
     if !IsDefined(this.m_moves) {
       this.m_moves = new TandemVehicleMoves();
+      ArrayResize(this.m_moves.m_touchBodies, 8);
+      ArrayResize(this.m_moves.m_touches, 8);
       this.m_moves.system = this;
     }
     return this.m_moves;

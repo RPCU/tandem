@@ -4033,14 +4033,14 @@ public class TandemTraffic {
     TandemStreet.SendHit(id, damage, flags, hit.hitPosition, hit.hitDirection);
   }
 
-  // Our car hit another game's street car, which gave way here
-  // (TandemVehicleMoves.Ramming): the push it took, for the game that runs it.
-  public func RamTold(body: EntityID, vehicle: ref<VehicleObject>, push: Vector4) -> Void {
-    let id = this.ProxyOfBody(body);
-    if id != 0u {
-      TandemStreet.SendHit(id, 0.0, 1, vehicle.GetWorldPosition(), push);
-      TandemNative.Log(s"street: our car hit vehicle \(id): it gives way here (\(Vector4.Length(push)) m/s)");
+  // No street car but `id` within `reach` of `at` (a copy to be put there).
+  public func NoneAt(id: EntityID, at: Vector4, reach: Float) -> Bool {
+    for car in this.m_cars {
+      if car.body != id && (car.x != 0.0 || car.y != 0.0) && Vector4.Distance(Vector4(car.x, car.y, car.z, 1.0), at) < reach {
+        return false;
+      }
     }
+    return true;
   }
 
   // A partner's car (its copy here) pushed a street car we run: felt here, not
@@ -4143,10 +4143,11 @@ public class TandemTraffic {
     if id == 0u {
       return; // ours: our own game runs both sides
     }
-    // One that has its weight here: told by what it took (RamTold).
+    // One that has its weight here is free from now on (Ramming).
     let hit = this.Find(id);
-    if IsDefined(hit) && IsDefined(hit.move) && hit.move.ram > 0 {
-      return;
+    let system = TandemSystem.Of(this.m_game);
+    if IsDefined(hit) && IsDefined(hit.move) && hit.move.ram > 0 && IsDefined(system) {
+      system.Moves().Touched(proxy.GetEntityID(), impact);
     }
     // One per contact.
     let body = proxy.GetEntityID();

@@ -23,4 +23,8 @@ note "$(since | grep -oE 'street: our car hit vehicle .*' | head -4 | tr '\n' ';
 happened "$(since | grep -c 'street: our car hit vehicle')" "hits of the host's street car and ours"
 cmd god off
 reject 'vehicle [0-9]+ blows up'
+lost=$(since | grep -oE 'vehicle [0-9]+ lost its [A-Za-z0-9_]+ here only' | sort | uniq -c | tr '\n' ';' || true)
+note "parts knocked off on our screen alone: ${lost:-none}"
+reject 'hit something here at ([6-9][0-9]|[0-9]{3,})\.'
+reject 'the car we hit read'
 reject 'watchdog: game thread silent'

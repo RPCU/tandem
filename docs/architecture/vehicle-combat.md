@@ -222,14 +222,23 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   where they touch (two boxes of a car's size; a graze, two abreast or in a
   row close slower, never), the copy has its weight back (`Loose`), moved by its
   driver's stream still, so the engine works the hit out between two cars.
-  Hit (its speed is 1.5 m/s off what its last move gave it), it is its
-  physics' for 0.6 s (a bike 0.35 s, nobody holds it up here), the push it took
-  sent as the `VehicleBump`; then led back to its driver's word, its turn
-  too, at 1.5 m/s at most over 0.7 to 4 s (faster, it was drawn back into the
-  car that had hit it: a second hit). Over 12 m off it is put there. Only for the car our
+  Our car's touch frees it (`Touched`: the engine's own bump event, 1.5 m/s or
+  more; never its speed, which falls by itself with nobody driving it: a bike was
+  "hit" nine times by nothing, `wheels-shove-bike` 2026-12-27): it is its
+  physics' for 0.6 s (a bike 0.35 s, nobody holds it up here), what it took
+  sent as the `VehicleBump`; then led back to its driver's word (`Toward`,
+  `Turned`): from where it is, 1.5 m/s faster than its driver goes at most
+  (4 while it is loose), upright at 2.5 rad/s, never the whole way in a frame (the
+  engine reads that step as its speed). While our car stands in its way it
+  stands too, not pressed into it. Not there after 6 s, 1 s unseen, or over 12 m
+  off, it is put there by a teleport, which has no speed, once nothing stands there
+  (`IsClear`). Over 60 m/s it is held again, a wall (`ram too fast`,
+  degraded: a scenario fails on it). Only for the car our
   V drives; never the one our V rides in (held again as our V gets in). Who sits
   in it is hurt, thrown off or ragdolled by its own game alone: a copy's health,
-  dents and wreck are its owner's word, its rider is not knocked off here
+  dents and wreck are its owner's word, a hit between two vehicles is not told to
+  a player's (`ByCollision`: 1000 health points at the first touch blew a bike up); a part a real hit knocks off
+  the copy stays off on our screen alone, its rider is not knocked off here
   (`RiderElsewhere`). The street's cars a partner's game
   runs too (`traffic.md`, "A ram"). Not in our slow motion (a copy's speed reads off there): firm
   there for that moment, the push told all the same. Two games 0.1 to 0.25 s apart,

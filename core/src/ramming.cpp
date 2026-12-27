@@ -60,42 +60,63 @@ bool Rams(const Body &ours, const Body &theirs) {
   return false;
 }
 
-float BackFor(float off) {
-  // (a smoothstep's fastest is 1.5 times its mean)
-  return std::clamp(1.5f * std::abs(off) / kPull, kBackLeast, kBackMost);
-}
-
-Phase Next(Phase phase, bool rams, bool hit, bool bike, float since, float off) {
-  if (!(std::abs(off) <= kLost))
-    return Phase::Held;
+Then Next(Phase phase, const Now &now) {
+  if (phase == Phase::Held)
+    return now.rams ? Then::Loose : Then::Held;
+  if (!(now.speed <= kTooFast))
+    return Then::TooFast;
+  if (!(now.gap <= kLost) && now.clear)
+    return Then::Put;
+  const bool there = now.gap <= kThere && now.turned <= kTurned;
   switch (phase) {
-  case Phase::Held:
-    return rams ? Phase::Loose : Phase::Held;
   case Phase::Loose:
-    return hit ? Phase::Free : rams || since < kLooseFor ? Phase::Loose : Phase::Held;
+    if (now.touch >= kHit)
+      return Then::Free;
+    if (now.rams || now.since < kLooseFor)
+      return Then::Loose;
+    return there ? Then::Held : Then::Back;
   case Phase::Free:
-    return since < (bike ? kBikeFreeFor : kFreeFor) ? Phase::Free : Phase::Back;
-  case Phase::Back:
-    return hit ? Phase::Free : since < BackFor(off) ? Phase::Back : Phase::Held;
+    return now.since < (now.bike ? kBikeFreeFor : kFreeFor) ? Then::Free : Then::Back;
+  default:
+    if (now.touch >= kHit)
+      return Then::Free;
+    if (there)
+      return Then::Held;
+    return now.clear && now.since >= (now.seen ? kBackMost : kBackHidden) ? Then::Put : Then::Back;
   }
-  return Phase::Held;
 }
 
-bool Hit(const proto::Vec3 &given, const proto::Vec3 &has) {
-  return std::hypot(has.x - given.x, has.y - given.y) >= kHit;
+proto::Vec3 Toward(const Body &it, const proto::Vec3 &said, const proto::Vec3 &their,
+                   const Body *ours, bool back, float seconds) {
+  if (!(seconds > 0.f) || !Finite(it))
+    return it.at;
+  proto::Vec3 way = their;
+  // (its driver's word jumped: that is no speed of its)
+  if (!(std::hypot(way.x, way.y, way.z) <= kTooFast))
+    way = {};
+  proto::Vec3 rest{(said.x - it.at.x) / seconds - way.x, (said.y - it.at.y) / seconds - way.y,
+                   (said.z - it.at.z) / seconds - way.z};
+  const float pull = back ? kPull : kCatchUp;
+  const float asked = std::hypot(rest.x, rest.y, rest.z);
+  if (!std::isfinite(asked))
+    return it.at;
+  const float share = asked > pull ? pull / asked : 1.f;
+  way = {way.x + rest.x * share, way.y + rest.y * share, way.z + rest.z * share};
+  const proto::Vec3 to{it.at.x + way.x * seconds, it.at.y + way.y * seconds,
+                       it.at.z + way.z * seconds};
+  if (back && ours && Finite(*ours) && std::abs(ours->at.z - to.z) <= kLevel) {
+    Flat push{};
+    if (Touch({to.x - ours->at.x, to.y - ours->at.y}, ours->yaw, it.yaw, push) &&
+        Along({way.x - ours->velocity.x, way.y - ours->velocity.y}, push) < 0.f)
+      return it.at;
+  }
+  return to;
 }
 
-float Left(float since, float off) {
-  const float t = std::clamp(since / BackFor(off), 0.f, 1.f);
-  return 1.f - t * t * (3.f - 2.f * t);
-}
-
-proto::Quat Off(const proto::Quat &is, const proto::Quat &said) {
-  return pose::Normalized(pose::Multiply(is, pose::Conjugate(said)));
-}
-
-proto::Quat Led(const proto::Quat &off, const proto::Quat &said, float left) {
-  return pose::Normalized(
-      pose::Multiply(pose::Slerp(proto::Quat{}, off, std::clamp(left, 0.f, 1.f)), said));
+proto::Quat Turned(const proto::Quat &is, const proto::Quat &said, float seconds) {
+  const float off = pose::Angle(is, said);
+  if (!(off > 0.f) || !(seconds > 0.f))
+    return said;
+  return pose::Normalized(pose::Slerp(is, said, std::min(1.f, kTurn * seconds / off)));
 }
 } // namespace tandem::ramming

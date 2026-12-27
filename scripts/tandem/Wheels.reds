@@ -913,6 +913,12 @@ public class TandemWheelsSync {
     if named == 0u || TandemWheels.OwnerOf(named) == this.m_you {
       return;
     }
+    // Two vehicles that ran into each other: its driver's game has that hit too,
+    // and its damage (a partner's bike took 1000 health points of our word at
+    // the first touch and blew up, wheels-shove-bike 2026-12-27).
+    if !TandemWheels.IsStreet(named) && TandemWheelsSync.ByCollision(hit) {
+      return;
+    }
     let flags = 0;
     let kind = hit.attackData.GetAttackType();
     if Equals(kind, gamedataAttackType.Explosion) || Equals(kind, gamedataAttackType.PressureWave) {
@@ -1134,6 +1140,12 @@ public class TandemWheelsSync {
     TandemNative.Log(s"wheels: player \(event.player)'s car ran into npc \(event.npc) (flags \(event.a))");
   }
 
+  // A hit two vehicles gave each other: a vehicle's, no weapon in it, no blast.
+  public static func ByCollision(hit: ref<gameHitEvent>) -> Bool {
+    let source = hit.attackData.GetSource() as VehicleObject;
+    return TandemCombat.IsVehicleCollision(hit) || IsDefined(source) && !IsDefined(hit.attackData.GetWeapon()) && !TandemCombat.IsVehicleExplosion(hit);
+  }
+
   // Our car and another vehicle bumped (VehicleObject.OnVehicleBumpEvent).
   public func Bumped(vehicle: ref<VehicleObject>, other: ref<VehicleObject>, impact: Float, system: ref<TandemSystem>) -> Void {
     if this.m_you == 0u || !IsDefined(other) || !IsDefined(this.m_own) || impact <= 0.5 {
@@ -1152,10 +1164,9 @@ public class TandemWheelsSync {
     if mine == vehicle {
       TandemWheels.NoteContact(player, impact);
     }
-    // One that has its weight here: what it took is read from its speed
-    // (TandemVehicleMoves.Ramming).
+    // One that has its weight here is free from now on (Ramming).
     if system.Moves().HasWeight(theirs.GetEntityID()) {
-      return;
+      system.Moves().Touched(theirs.GetEntityID(), impact);
     }
     // One per contact, by player: its slot, else a free one (0), else the
     // first (more drivers than slots: a bump told once more).

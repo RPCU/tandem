@@ -44,4 +44,8 @@ hits=$(since | grep -c 'vehicles: our car hit player' || true)
 note "$hits hit(s) told"
 happened "$hits" "hits of ours on a partner's standing car or bike"
 cmd god off
+lost=$(since | grep -oE 'vehicle [0-9]+ lost its [A-Za-z0-9_]+ here only' | sort | uniq -c | tr '\n' ';' || true)
+note "parts knocked off on our screen alone: ${lost:-none}"
+reject 'hit something here at ([6-9][0-9]|[0-9]{3,})\.'
+reject 'the car we hit read'
 reject 'watchdog: game thread silent'

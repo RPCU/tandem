@@ -568,12 +568,7 @@ public class TandemMoved {
   public let players: Bool;
   public let said: Vector4;
   // Run into by our car (TandemVehicleMoves.Ramming): its phase
-  // (ramming::Phase: 0 held, 1 loose, 2 free, 3 led back) and since when;
-  // the speed its last move gave it (W 0.0: none yet); how far off its driver's
-  // word it was, and how it was turned, as it began its way back.
+  // (ramming::Phase: 0 held, 1 loose, 2 free, 3 led back) and since when.
   public let ram: Int32;
   public let ramAt: Float;
-  public let ramGiven: Vector4;
-  public let ramOff: Vector4;
-  public let ramTurn: Quaternion;
 }
