@@ -61,7 +61,7 @@ struct Seen {
 };
 inline constexpr float kSettle = 15.f;
 // How far apart two skies of one change may be before a guest lays the
-// host's again: a word is up to 2 s old, and seen as a jump past this.
+// host's again (its words are read as of now, AsOf): seen as a jump past this.
 inline constexpr float kSkySlack = 0.15f;
 enum class Follow : std::int32_t { Wait = 0, Lay = 1, SetBack = 2 };
 Follow FollowHost(const Seen &seen);
