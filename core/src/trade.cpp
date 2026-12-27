@@ -327,13 +327,13 @@ std::vector<Out> Table::Drop(proto::PlayerId player, proto::TradeReason reason,
       if (!deal.applied[side] && !name.empty()) {
         deal.away[side] = true;
         deal.name[side] = name;
-        // (Its id may be another player's soon.)
-        deal.party[side] = proto::kNoPlayer;
       } else {
         deal.applied[side] = true;
         if (deal.applied[1 - side])
           finished.push_back(id);
       }
+      // (Its id may be another player's soon: the other side's, back.)
+      deal.party[side] = proto::kNoPlayer;
       continue;
     }
     out.push_back(Say(deal, 1 - side, proto::TradeVerb::Close, reason));
