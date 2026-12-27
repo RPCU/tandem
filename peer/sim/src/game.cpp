@@ -869,6 +869,9 @@ void Game::Step(std::chrono::milliseconds wait) {
           m_holding = hold;
           m_scene.holding = hold;
           m_endpoint->SetRegionHold(hold);
+          // (Said with it, as the scripts do of a gig: OwnContent.reds.)
+          m_endpoint->SendStory(
+              p::OwnGig{.quest = hold ? 0x6161u : 0u, .goesOn = static_cast<std::uint8_t>(hold)});
           if (hold)
             m_coverage.Hit("regions.hold");
         }

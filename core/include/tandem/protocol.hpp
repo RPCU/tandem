@@ -167,7 +167,7 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // that is not the host (a guest apart from it whose area is its own:
 // devices.md, "A device's fire") and a Seen or Lost the host passes to that
 // speaker. A game of 55 cannot read them.
-// 57 (the one bump of 0.5.0): Rules.detection (how much faster the NPCs
+// 57 (the one bump of 0.5.0; OwnGig appended): Rules.detection (how much faster the NPCs
 // notice the Vs per extra player, an amount where v45 had a flag alone) and
 // Rules.enemyDamage (what enemies' hits on a V are multiplied by, combat.md
 // "Enemy damage"); NpcHandoverState.drawnIn (the Vs a gang's anger drew in,
@@ -4568,6 +4568,19 @@ struct PlayerSilent {
 // A player id of the session's range and a known `silent`.
 bool Fits(const PlayerSilent &silent);
 
+// A guest's own gig under way where its V stands (own::GigHold; regions.md
+// "Gigs: grouped or apart, and holding a region"), for the host's player: it
+// waits as the host comes near, or goes on (`goesOn`: the host has done that
+// gig, the guest's game holds its region). Guest to host, Event channel, a
+// state said as it changes; kept by the host's game alone, never passed on.
+struct OwnGig {
+  PlayerId player{};
+  std::uint32_t quest{}; // journal hash of its gameJournalQuest (0: none)
+  std::uint8_t goesOn{};
+  friend bool operator==(const OwnGig &, const OwnGig &) = default;
+};
+bool Fits(const OwnGig &gig);
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4595,7 +4608,7 @@ using MessageVariant = std::variant<
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
     NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives,
     StoryProgress, PlayerAway, DeathPose, HackDone, OpticsView, SceneSection, SceneGrip, SceneLook,
-    PlayerSilent>;
+    PlayerSilent, OwnGig>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -4606,7 +4619,7 @@ bool operator==(const Message &a, const Message &b);
 // A story message (Journal … QuestReward, StoryEffect, SceneState … SceneLine,
 // VehicleUnlock, StoryRestrictions, QuestInteract, SceneProp, ScenePlace,
 // WorldPrefabs, StoryGates, OpenWorldDone, HostWorld, HostWorldNodes,
-// NoReturn, QuestObjectives, StoryProgress, SceneSection, SceneGrip, SceneLook):
+// NoReturn, QuestObjectives, StoryProgress, SceneSection, SceneGrip, SceneLook, OwnGig):
 // endpoint.hpp relays these through one path.
 bool IsStory(const Message &message);
 // A hit outcome message (NpcStrike … AreaHit, Throw … Defended, ThrowPath),

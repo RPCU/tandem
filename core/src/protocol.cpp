@@ -138,6 +138,10 @@ bool Fits(const PlayerSilent &silent) {
   return silent.player != kNoPlayer && silent.player <= kMaxPlayerId && silent.silent <= 1;
 }
 
+bool Fits(const OwnGig &gig) {
+  return gig.player <= kMaxPlayerId && gig.goesOn <= 1 && (gig.quest != 0 || gig.goesOn == 0);
+}
+
 bool Fits(const DeathPose &pose) {
   return pose.entity != 0 && std::isfinite(pose.position.x) && std::isfinite(pose.position.y) &&
          std::isfinite(pose.position.z) && std::isfinite(pose.yaw) && !pose.bodies.empty() &&
@@ -852,6 +856,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *silent = std::get_if<PlayerSilent>(&message); silent && !Fits(*silent))
     return std::nullopt;
+  if (const auto *gig = std::get_if<OwnGig>(&message); gig && !Fits(*gig))
+    return std::nullopt;
   if (const auto *optics = std::get_if<OpticsView>(&message); optics && !Fits(*optics))
     return std::nullopt;
   if (const auto *section = std::get_if<SceneSection>(&message); section && !Fits(*section))
@@ -1180,6 +1186,7 @@ bool IsStory(const Message &message) {
          std::holds_alternative<NoReturn>(message) ||
          std::holds_alternative<QuestObjectives>(message) ||
          std::holds_alternative<StoryProgress>(message) ||
+         std::holds_alternative<OwnGig>(message) ||
          (message.index() >= kId<SceneSection> && message.index() <= kId<SceneLook>) ||
          (message.index() >= kId<SceneState> && message.index() <= kId<SceneLine>) ||
          std::holds_alternative<VehicleUnlock>(message);
@@ -1425,7 +1432,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "SceneSection",
                                    "SceneGrip",
                                    "SceneLook",
-                                   "PlayerSilent"};
+                                   "PlayerSilent",
+                                   "OwnGig"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

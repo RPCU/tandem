@@ -4958,6 +4958,10 @@ void Endpoint::OnGuestStory(net::PeerId peer, proto::PlayerId player, const prot
       return;
     Broadcast(relayed, peer);
     out.push_back(events::Story{relayed});
+  } else if (const auto *gig = std::get_if<proto::OwnGig>(&message)) {
+    auto said = *gig;
+    said.player = player;
+    out.push_back(events::Story{said});
   } else if (const auto *ask = std::get_if<proto::QuestInteract>(&message)) {
     OnGuestInteract(peer, player, *ask, out);
   }
@@ -5013,6 +5017,8 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
       state->player = m_you;
     else if (auto *gates = std::get_if<proto::StoryGates>(&message))
       gates->player = m_you;
+    else if (auto *gig = std::get_if<proto::OwnGig>(&message))
+      gig->player = m_you;
     else if (auto *ask = std::get_if<proto::QuestInteract>(&message)) {
       if (ask->verdict != proto::kInteractAsk)
         return;
@@ -5047,8 +5053,9 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
     return;
   }
   if (std::holds_alternative<proto::PhoneAction>(message) ||
-      std::holds_alternative<proto::PhoneReply>(message))
-    return; // the host applies its own answers itself
+      std::holds_alternative<proto::PhoneReply>(message) ||
+      std::holds_alternative<proto::OwnGig>(message))
+    return; // the host applies its own answers itself, and its gigs are the ones played
   if (auto *cursor = std::get_if<proto::ChoiceCursor>(&message))
     cursor->player = m_you;
   if (auto *state = std::get_if<proto::StoryState>(&message))

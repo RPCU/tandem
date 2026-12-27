@@ -832,9 +832,29 @@ belongs to the world of the player who starts it), and how each point is met.
   back. The hold exists for that case; the quest work must set it before
   the gig's first NPCs spawn. Until it does, a guest's gig is only
   protected by rule 4 (pinned NPCs) and by ownership being sticky.
-  **Still so** (read 2026-12-26): only the test command `region hold` calls
-  `TandemRegions.Hold`. A host within 150 m of a guest's gig stops it, and the
-  guest is told once (`Story-OwnGigWaits`).
+  **The guest's game sets it for a gig the host has done**
+  (`OwnContent.reds` `HoldForGig`, core `own::GigHold`, 2026-12-26, not run in
+  game; scenario `gig-hold`). A gig is under way from an objective of it done
+  while apart (its place reached, a target down; the call that offers it is
+  none, the V may be anywhere), until 20 s after its quest ends, its V 150 m
+  from where it last moved, 15 min with nothing of it moved, or a scene of the
+  host's within 40 m. The host has done it when its journal, as mirrored, says
+  so (`TandemStorySystem.HostDid`).
+- **A gig the host has not done waits as it comes near**, however far the
+  guest is in it (decided 2026-12-26, after two real games: both had "Scrolls
+  Before Swine", the guest inside; the host 29 m off, the guest's tracker
+  stepped back to the host's stage; 480 m off again, it was back where it
+  was, 185 entries, 0 wrong). Held on, the host's own copy would start over it
+  as the host walks in, and that cannot be stopped safely: holding a quest
+  phase back keeps its signals out of the graph, and a host saves in a
+  session (autosaves too), so a save made meanwhile would have lost them, the
+  gig stuck for good. A guest's never can: it does not save.
+- **Both are told, before the games link** (`GigNotes.reds`, core
+  `own::GigNear`: at 250 m, once an approach, again after 300 m; not run in
+  game, scenarios `gig-waits`, `gig-partner`): what becomes of the gig, by
+  name, on the guest's screen and on the host's, which hears of it from the
+  guest's game (`proto::OwnGig`, guest to host, a state said as it changes).
+- **The host is not paid a guest's gig.**
 - No hand-over mid-gig means the holder's NPCs stay shared only within
   90 m of the holder's V (`kLose`). A helper that stays in a room the
   holder has left by more than that sees those NPCs go, although its own V

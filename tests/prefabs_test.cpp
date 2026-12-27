@@ -289,6 +289,18 @@ TEST_CASE("world prefabs and story gates through the endpoints") {
   // The host's own gates go to the guest.
   host->SendStory(proto::StoryGates{.flags = proto::kGateWatsonOpen | proto::kGateDogtownOpen});
 
+  // The guest's own gig under way: stamped, for the host's player.
+  a->SendStory(proto::OwnGig{.player = 7, .quest = 42, .goesOn = 1});
+  std::optional<proto::OwnGig> gig;
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *story = std::get_if<events::Story>(&event); story && i == 0)
+        if (const auto *said = std::get_if<proto::OwnGig>(&story->message))
+          gig = *said;
+    return gig.has_value();
+  }));
+  CHECK(*gig == proto::OwnGig{.player = a->You(), .quest = 42, .goesOn = 1});
+
   // A late joiner gets the host's prefabs, the host's gates and a's.
   auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kFast);
   REQUIRE(b);
