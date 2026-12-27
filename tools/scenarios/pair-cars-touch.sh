@@ -7,7 +7,6 @@
 # partner's bike up at 7.4 m/s (wheels-shove-bike 2026-12-27).
 # To look at: pair-cars-touch: the two cars nose to side, whole, on both screens.
 ensure host
-at jumps-street
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 cmd police off
@@ -16,6 +15,9 @@ pcmd police off
 pat "$(spot jumps-street | awk '{ a = $4 * atan2(1, 1) / 45; printf "%.2f %.2f %.2f %s", $1 - 40 * sin(a), $2 + 40 * cos(a), $3, $4 }')"
 take_car partner
 await_value driver '~' ' seat_front_left ' 30 mounted player "$pid"
+# (Ours there last, and into its car at once: waiting 35 s on the road, our V
+# was carried off by a street car, 507 m on, 2026-12-27.)
+at jumps-street
 take_car
 await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
 # car_health ours|partner: how whole that game says its own car is, 0 to 1.
@@ -39,8 +41,11 @@ query v0 health
 pquery pv0 health
 query stood car player "$pid"
 query from_at position
+gap=$(awk -v a="$from_at" -v b="$stood" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.0f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }')
+note "our car $gap m from the guest's"
+expect_value "$gap" '<=' 150
 {
-  echo 'limit 30'
+  echo 'limit 60'
   echo 'needs veh == 1'
   echo 'calibrate steer'
   # (10 m beyond it: `drive` stops steering 6 m short of its place.)
@@ -51,7 +56,7 @@ mark
 pmark
 $game pilot run "$out/touch.pilot" >"$out/pilot-touch.log" 2>&1 &
 drives=$!
-expect "wheels: our car pushed player $pid's car at [0-9.]+ m/s" 35
+expect "wheels: our car pushed player $pid's car at [0-9.]+ m/s" 65
 shotpair pair-cars-touch
 wait "$drives" || true
 pause 4 # settle: a hit told, and its answer, come within a second
