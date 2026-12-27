@@ -651,3 +651,29 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
 - People's `.ent` files list no child (0 of 96 looks in three read): one
   cannot be spawned by its name, and `GetCurrentAppearanceName` answers the
   first. [2.51-offline]
+
+### 13.531 The gorilla arms have a rig of their own, and a forearm in one piece with the hand (2026-12-27, the meshes, the rig and a coat of 2.51 read; `arms-sleeves` 13:33)
+
+- **Seen**: below the elbow of a hanging arm, their skin through
+  `Items.Coat_01_basic_03`, plain or styled; the coat off and on again changes
+  nothing. Chunk 4 of `a0_005_ma__strongarms_l` (3 of `_r`) off cures it and
+  takes the wrist's band and the thumb's base with it. [2.51-tested]
+- **Pieces** (the man's left): 1 the upper arm to 2 cm below the elbow, 14 to
+  17 the rings there, 2 the inner arm and 4 the forearm's skin, both from the
+  elbow to the palm; a styled pair's (`…_mox`) 12 and 13 two plates of the
+  forearm alone, 13 up to 9 mm outside the coat in the bind pose. Each arm is
+  drawn by two components with opposite `chunkMask`s. [2.51-offline]
+- **The rig** `a0_005_ma__strongarms.rig` (both bodies'; 170 bones):
+  `l_plate_a`, `_b`, `l_plate_up_a`, `_b`, `l_plate_dn_a`, `_b` and
+  `l_forearmTwist01_JNT` hang from `LeftForeArm`, `l_elbow_bend_A_mscl_JNT`
+  and `_B` from their offset; nothing hangs from any of them. The forearm's
+  skin is on them (the plates all of it from a quarter of the way down), the
+  coat's on the body rig's (`l_Wrist_0_JNT`…). [2.51-offline]
+- At 0.7 (plates) and 0.3 (twist, elbow) of their size the least room under
+  that coat goes from 8 to 17 mm below the elbow, from 8 to 14 mm further
+  down, and the styled plate is 3 to 7 mm inside; past the wrist nothing
+  moves. [2.51-offline] In game: not seen. [unverified]
+- **A garment's reach**: `CMesh.boundingBox` in the bind pose, both bodies'
+  elbow 0.36 m and wrist 0.466 m to the side: that coat 0.53, a jacket 0.52, a
+  shirt 0.45, `Coat_04_rich_02` 0.42 (it ends at the elbow, and is tagged
+  `LongSleeve`), a tank top 0.17. [2.51-offline]

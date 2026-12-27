@@ -59,10 +59,6 @@ public abstract class TandemBladeTest {
       TandemNative.Log(s"test blade: \(TandemBladeTest.Report(game, player))");
       return true;
     }
-    if StrBeginsWith(command, "test sleeves ") {
-      TandemSleeveTest.Command(game, StrAfterFirst(command, "test sleeves "));
-      return true;
-    }
     if StrBeginsWith(command, "test arms ") {
       TandemBladeTest.Arms(game, player, StrAfterFirst(command, "test arms "));
       return true;

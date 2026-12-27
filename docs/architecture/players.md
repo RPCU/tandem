@@ -364,7 +364,16 @@ the item's were switched off with its own: empty sleeves (`pair-arms`,
 cyberware's show
 (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines: `arms:
 player N's own arms hidden, RECORD drawn in its hand: K parts (names)`, `…
-shown again: …`; `test query arms` counts what shows. Blades through a
+shown again: …`; `test query arms` counts what shows. Gorilla arms are
+thicker than an arm and came through a long coat below the elbow; that skin is
+one piece with the thumb's base, so it is not left out: while a garment goes
+from the shoulder down to the wrist (`sleeves::Covers`, by its mesh's measure
+in the bind pose: the game's tag `LongSleeve` is on a coat to the elbow too),
+the forearms' own bones, on which no garment hangs, are drawn small as the
+arms' graph hands its pose over (`sleeves::kForearms`, `SlimForearms`;
+research appearance.md §13.531). Looked at once a second. Line: `pose stream:
+player N's forearms small, under a sleeve …`, `… as they are …`
+(`arms-sleeves`). Blades through a
 sleeve and a launcher under one are the game's own look, as in photo mode:
 nothing read in it changes a coat for a drawn arm (research §13.521; our V
 in photo mode, in a coat, not looked at yet).

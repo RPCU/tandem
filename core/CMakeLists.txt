@@ -36,6 +36,7 @@ add_library(tandem_core STATIC
   src/lipsync.cpp
   src/rigpose.cpp
   src/blades.cpp
+  src/sleeves.cpp
   src/combat.cpp
   src/interpolation.cpp
   src/movement.cpp

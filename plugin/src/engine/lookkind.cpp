@@ -103,4 +103,11 @@ void ReleasePiece(std::uint64_t resource) {
   if (it != g_pieces.end() && it->second.known)
     it->second.token = {};
 }
+
+RED4ext::Handle<RED4ext::CResource> LoadedResource(std::uint64_t path) {
+  if (!g_load)
+    return {};
+  const auto token = Ask(path);
+  return token && token->IsLoaded() ? token->resource : RED4ext::Handle<RED4ext::CResource>();
+}
 } // namespace tandem::plugin::engine
