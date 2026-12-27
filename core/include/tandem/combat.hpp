@@ -396,7 +396,8 @@ PairEnd OwnersPairEnd(float age, bool npcInWorkspot, bool victimUp, bool victimW
 // game's to decide (PreProcess), told to the owner
 // (TandemOutcomes.ReportDefence). A kept one (KeepsProxyHit) runs them all,
 // as vanilla's hit on its V. Any other acts on nothing by itself; what the
-// owner sends (PlayerHit, NpcEffect) does instead:
+// owner sends (PlayerHit, NpcEffect) does instead (a tick on our V of what
+// that put there is no proxy's hit: TandemOutcomes.TicksOnUs):
 // - Damage (DealDamages): never.
 // - Effects (PostProcess: the attack's status effects, returned damage):
 //   never. A proxy's quick melee put BaseStatusEffect.QuickMeleeStun on

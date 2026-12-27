@@ -361,6 +361,12 @@ public abstract class TandemCombat {
     return IsDefined(wheels) && wheels.NpcShotOn(car, hitEvent, TandemCombat.System(game), TandemShots.Of(game)) == 1;
   }
 
+  // A tick on our V of what another game's NPC left on it: that NPC (0: no
+  // such tick).
+  public static func ProxyTick(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Uint32 {
+    return TandemOutcomes.TicksOnUs(game, hitEvent) ? TandemCombat.ProxyNpc(game, hitEvent.attackData.GetInstigator()) : 0u;
+  }
+
   // Guest: a proxy's own hit, dropped (DealDamages). What it hit and how: a
   // proxy's shot at our V that lands is ours (Shots.IsSimulatedHit), never
   // dropped (boss-animals' HMG, 2026-11-29: 283 shots to land, none on our
@@ -1404,6 +1410,13 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
   // What a partner's hit left burning on our V ticks: held as a hit is.
   if TandemPartnerFire.TickOnUs(game, hitEvent) {
     TandemPartnerFire.Cap(game, hitEvent);
+  }
+  let burner = TandemCombat.ProxyTick(game, hitEvent);
+  if burner != 0u {
+    let had = TandemCombat.Health(game, hitEvent.target);
+    wrappedMethod(hitEvent);
+    TandemNative.LogDebug(s"combat: npc \(burner)'s effect on our V ticks: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(had) -> \(TandemCombat.Health(game, hitEvent.target))");
+    return;
   }
   // Our V's fire on a weak spot of a proxy (a boss's plate): it breaks on
   // our screen as alone, and what it lost goes to the NPC's owner, whose
