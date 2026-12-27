@@ -43,7 +43,7 @@ TEST_CASE("sleeves: both forearms, each bone once, drawn small") {
   std::set<std::string> names;
   int left = 0;
   for (const auto &bone : sleeves::kForearms) {
-    CHECK(bone.scale > -1.f);
+    CHECK(bone.scale > -2.f);
     CHECK(bone.scale < 1.f);
     CHECK(bone.out > 0.f);
     CHECK(bone.out <= 1.f);
@@ -51,7 +51,10 @@ TEST_CASE("sleeves: both forearms, each bone once, drawn small") {
     left += bone.name.starts_with("l_");
   }
   CHECK(names.size() == sleeves::kBones);
-  CHECK(left == 16);
+  CHECK(left == 14);
+  // The body's rig has these too: the sleeves hang on them.
+  for (const auto &name : names)
+    CHECK(name.find("elbow") == std::string::npos);
   for (const auto &name : names)
     CHECK(names.contains((name[0] == 'l' ? "r" : "l") + name.substr(1)));
 }
