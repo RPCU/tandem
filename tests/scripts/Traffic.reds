@@ -655,6 +655,25 @@ public abstract class VmTraffic {
   }
 }
 
+// Our V's camera, looking along -X: all of that side in its frustum.
+public class VmLooksWest extends CameraSystem {
+  public func IsInCameraFrustum(obj: wref<GameObject>, objectHeight: Float, objectRadius: Float) -> Bool {
+    return true;
+  }
+
+  public func GetActiveCameraForward() -> Vector4 {
+    return new Vector4(-1.0, 0.0, 0.0, 0.0);
+  }
+
+  public func GetActiveCameraFOV() -> Float {
+    return 70.0;
+  }
+
+  public func GetActiveCameraWorldTransform(out transform: Transform) -> Bool {
+    return false;
+  }
+}
+
 public class TandemVmTestTraffic {
   // A proxy as its owner says it stands: its health shown (never below 2%),
   // kept from dying here, its siren and lights.
@@ -1105,6 +1124,47 @@ public class TandemVmTestTraffic {
     TandemVmEqualStr(TandemVmGetStr("street"), "answer 3 false", "refused");
     TandemVmAssert(!proxy.mine, "not ours");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "refused, an AV our copy cannot fly"), "said why");
+  }
+
+  // One stuck behind a wreck: in our V's sight, or by it, the engine lets a
+  // joining car drive onto its lane, nothing is put into the wreck: it goes at
+  // once. It stood there with its driver for as long as a V was near.
+  public static func TestACarBehindAWreckGoesInOurSight() -> Void {
+    TandemVmAssert(TandemVmTestTraffic.BehindAWreck(25.0, false), "out of our sight: it waits, the engine would put it on");
+    TandemVmAssert(!TandemVmTestTraffic.BehindAWreck(25.0, true), "our V looks at it: it goes");
+    TandemVmAssert(!TandemVmTestTraffic.BehindAWreck(10.0, false), "beside our V: it goes");
+    TandemVmAssert(TandemVmTestTraffic.BehindAWreck(70.0, true), "far off, small in our view: it waits");
+  }
+
+  // Whether a standing car handed over, a wreck 8 m ahead of it, still waits
+  // after 0.6 s; our V `off` m from it, seeing it or not.
+  private static func BehindAWreck(off: Float, seen: Bool) -> Bool {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(off, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let wreck = VmTraffic.Ours(63u, 8803ul, new Vector4(0.0, 8.0, 0.0, 1.0));
+    wreck.y = 8.0;
+    wreck.flags = 4;
+    traffic.VmTestAdd(wreck);
+    let car = VmTraffic.Ours(64u, 8804ul, new Vector4(0.0, 0.1, 0.0, 1.0));
+    car.mine = false;
+    traffic.VmTestAdd(car);
+    let take: TandemStreetEvent;
+    take.kind = 7;
+    take.id = 64u;
+    take.player = 5u;
+    take.reason = 16;
+    take.y = 0.1;
+    take.flags = 32;
+    take.amount = 1.0;
+    TandemVmSet("GetCameraSystem", seen ? new VmLooksWest() : null);
+    traffic.VmTestTake(take);
+    traffic.VmTestNow(10.6);
+    traffic.VmTestShare(system);
+    TandemVmSet("GetCameraSystem", null);
+    return car.joins;
   }
 
   // Handed over standing in a queue: it waits until the car ahead is gone,

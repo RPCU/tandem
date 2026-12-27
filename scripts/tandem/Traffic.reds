@@ -2309,12 +2309,13 @@ public class TandemTraffic {
   }
 
   // A car handed to us goes into our lanes (TandemDriveOn): at once, or, when
-  // it stands and a car or a V is close ahead of it, once the way is clear
-  // (traffic::JoinsNow): the engine puts it on its lane some metres ahead,
-  // whoever stands there.
+  // it stands out of our sight and a car or a V is close ahead of it, once the
+  // way is clear (traffic::JoinsNow): the engine puts it on its lane some
+  // metres ahead, whoever stands there. One we see drives off by itself, a
+  // wreck ahead or not, as any car of the game's.
   private func JoinLane(car: ref<TandemCar>, body: ref<VehicleObject>, at: Vector4, velocity: Vector4) -> Void {
     let waited = car.joins;
-    car.joins = !TandemTrafficRules.JoinsNow(Vector4.Length(velocity), at, body.GetWorldForward(), body.GetWorldRight(), this.Around(car));
+    car.joins = !this.DrivesOntoItsLane(body) && !TandemTrafficRules.JoinsNow(Vector4.Length(velocity), at, body.GetWorldForward(), body.GetWorldRight(), this.Around(car));
     car.joinAt = this.m_now;
     if !car.joins {
       body.TandemDriveOn(velocity);
@@ -2322,6 +2323,17 @@ public class TandemTraffic {
     if NotEquals(waited, car.joins) {
       TandemNative.LogDebug(s"street: vehicle \(car.id) \(car.joins ? "waits: the way ahead of it is taken" : "joins its lane, the way ahead clear")");
     }
+  }
+
+  // In our V's sight within 40 m, or by it, the engine has never put a joining
+  // car farther on: it drives (research traffic-police.md §13.561).
+  private func DrivesOntoItsLane(body: ref<VehicleObject>) -> Bool {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return false;
+    }
+    let off = Vector4.Distance(player.GetWorldPosition(), body.GetWorldPosition());
+    return off < 15.0 || off < 40.0 && TandemSummons.InView(this.m_game, body);
   }
 
   // (ours) One that waits asks again twice a second; a wreck, or one whose

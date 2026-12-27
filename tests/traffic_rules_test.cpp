@@ -107,6 +107,9 @@ TEST_CASE(
   CHECK(traffic::JoinsNow(0.0f, stood, way, side, none));
   const std::vector<proto::Vec3> far{{-1062.2f, 1854.6f, 34.0f}}; // 21 m ahead
   CHECK(traffic::JoinsNow(0.0f, stood, way, side, far));
+  // 13 m ahead, behind the farthest one was ever put on by: it goes.
+  const std::vector<proto::Vec3> next{{stood.x + 13.f * way.x, stood.y + 13.f * way.y, stood.z}};
+  CHECK(traffic::JoinsNow(0.0f, stood, way, side, next));
   CHECK_FALSE(traffic::JoinOff(32));
   CHECK_FALSE(traffic::JoinOff(33));
   CHECK(traffic::JoinOff(4));
