@@ -175,7 +175,12 @@ time dilated, health), or `test reset: failed (…)`, which fails the
 scenario. The game's own tutorial popup is closed as the game closes one,
 its stop (`UI_TutorialPopup`) with it (`CloseTutorial`, either reset:
 gunner-turret's "Weaponized vehicles", left open, stopped the world of the
-143 scenarios after it, 2026-12-25). The world paused, its time stopped
+143 scenarios after it, 2026-12-25). It is asked again every half second
+until the reset ends, with the game's other popups (a shard's text, a
+SmartFrame's gallery, the radio, a car's colours: `TestScreens.reds`, by the
+game's own popup manager), and no reset is ready before an answer finds none
+open: `test reset: a game screen left open is closed (smart-frame)`; still
+open 8 s on, it fails by that name. The world paused, its time stopped
 (a dilation under 0.001) or a menu open over it fails either reset
 (`TandemTestReset.WorldStill`): a scenario's first command would run
 from the frame with the world standing still. The harness then asks
