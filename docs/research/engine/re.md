@@ -439,6 +439,17 @@ it was an NPC.
   probe agrees: hundreds of calls of each per-entity hook over two sessions,
   every one between ticks, none beside one (anya's instance logs,
   2026-12-06). [2.5-static]
+- **But streaming's jobs run beside it**: Codeware's `Entity/Extract` and
+  `Entity/Assemble` come from the jobs that build an entity, outside the
+  frame's queue. In the kept logs `TandemBodies.OnExtract`'s lines stand
+  inside a script tick's, of another thread, hundreds of times (the probe
+  only counts the hooks of `scripts-threads.known`, so it said none). Such a
+  hook reads only what is written once, before it. It also meets the engine
+  building another entity: 239 of 268 puppets copied the donor's live
+  components (`Clone` reads every handle they hold) while the donor was
+  still being built, some 65 ms after its Extract; copies made in the
+  donor's own Extract are kept now (`Body.reds`, `Capture`). [2.51-verified]
+  that they overlap; that it cost a reference [unverified]
 
 ### 13.236 An engine crash in the targeting system's look-at tick, no tandem frame (2026-12-06, instance c on main 1b0f5184, its minidump read offline; the 2.50 exe read)
 
