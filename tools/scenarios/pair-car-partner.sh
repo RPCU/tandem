@@ -53,7 +53,7 @@ drive_into() {
   note "at $speed m/s, on our game: $line"
   note "at $speed m/s, on theirs: $(psince | grep -aoE 'touch probe: our V: .*' | tail -1)"
   [[ $line != *'never touched'* ]] || fail "staging: the car missed the partner at $speed m/s"
-  since | grep -aE "puppet $pid: controller detached|player $pid: our controller (gone|back)|player $pid: on foot, its body frozen|own hit on [0-9]+ left to their game \(type 0\)" |
+  since | grep -aE "puppet [0-9]+: controller detached|player [0-9]+: our controller (gone|back)|player [0-9]+: on foot, its body frozen|own hit on [0-9]+ left to their game \(type 0\)" |
     tail -6 | while read -r line; do note "$line"; done
   if since | has -E "puppet $pid: controller detached"; then lost=$((lost + 1)); fi
   $game pilot run tools/pilot/routines/stop-and-leave.pilot >"$out/leave-$speed.log" 2>&1 || true

@@ -25,7 +25,7 @@ expect "touch probe: player [0-9]+'s body: " 20
 expect_partner 'touch probe: our V: ' 15
 note "on our game: $(since | grep -aoE "touch probe: player [0-9]+'s body: .*" | tail -1)"
 note "on theirs: $(psince | grep -aoE 'touch probe: our V: .*' | tail -1)"
-since | grep -aE "puppet $pid: controller detached|player $pid: our controller (gone|back)|player $pid: on foot, its body frozen|own hit on [0-9]+ left to their game \(type 0\)" |
+since | grep -aE "puppet [0-9]+: controller detached|player [0-9]+: our controller (gone|back)|player [0-9]+: on foot, its body frozen|own hit on [0-9]+ left to their game \(type 0\)" |
   tail -6 | while read -r line; do note "$line"; done
 reject "puppet $pid: controller detached"
 reject 'watchdog: game thread silent'
