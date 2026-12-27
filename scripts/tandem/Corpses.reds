@@ -3,13 +3,15 @@
 // A death is its owner's word, and every game ragdolls its own copy: the
 // same body came to rest another way on each screen, metres apart after a
 // blast, a fall or a car. The owner's body is the truth: once it has
-// settled (3 s after it fell and still for 1 s, or 8 s after), its owner
+// settled (3 s after it fell and still for 1 s, or 11 s after), its owner
 // reads its ragdoll's bodies, as the game's cut multiplayer replicated a
 // ragdoll (research engine/presence.md §13.162), and sends them with the
 // body's place; a body that slides on more than 10 cm within 20 s of its
 // fall is sent again (3 times at most). Every game that shows it sets its
-// copy's ragdoll's bodies there, at rest, and lets it sleep: the copy lies
-// as the owner's.
+// copy's ragdoll's bodies there, at rest and asleep in the physics (a blast, a
+// car or a V wakes them, as any): the copy lies as the owner's. Once it lies
+// there it is moved again only where our V does not see it, unless it is far
+// off its place (presence::MayMoveBody).
 // A body that cannot be read or laid keeps its own fall's, registered
 // (`corpse pose`).
 // Its blood pool is the game's own (ScriptedPuppet.OnBloodPuddleEvent, the
@@ -53,6 +55,8 @@ public class TandemCorpseShown {
   // Its fall was a death animation, no ragdoll: the game's own ragdoll
   // asked for once (CreateForceRagdollEvent), then laid.
   public let forced: Bool;
+  // Laid once already: told again, it is moved as MayMove lets.
+  public let lain: Bool;
   // Its laid ragdoll read back (each tick from 0.2 s after a lay): the
   // last distance read (-1: none) and when; a ragdoll the engine ended
   // (gone or no longer one) is read no more.
@@ -67,8 +71,8 @@ public class TandemCorpseShown {
 
 // A body that lies here as nobody else's: ours, which we cannot read (the
 // engine ends a far body's ragdoll), or a copy whose ragdoll would not take its
-// owner's word, or one its owner asks us about. Seen to when our V comes near,
-// never under its eyes (presence::SettleBody).
+// owner's word, or one its owner asks us about. Seen to when our V comes near
+// (presence::SettleBody).
 public class TandemCorpseApart {
   public let npc: Uint32;
   public let id: EntityID;
@@ -76,7 +80,9 @@ public class TandemCorpseApart {
   // How it is to lie is known (LayCorpse); else it is read here and told, once.
   public let told: Bool;
   public let answered: Bool;
+  // Tried near it, and from farther (not counted).
   public let tries: Int32;
+  public let far: Int32;
   public let triedAt: Float;
   public let lays: Int32;
   public let forced: Bool;
@@ -85,6 +91,14 @@ public class TandemCorpseApart {
   public let goneAt: Float;
   public let why: String;
 }
+
+// When this body fell (engine time), and that its ragdoll is being started
+// anew (TandemCorpses.Restart), until it has.
+@addField(NPCPuppet)
+public let tandemFellAt: Float;
+
+@addField(NPCPuppet)
+public let tandemRagdollAgain: Bool;
 
 // A copy that died here by its owner's word: its blood pool waits for its
 // lay (or for no word of its rest coming).
@@ -135,13 +149,43 @@ public class TandemCorpses {
   // soak, boss-chimera 2026-12-01/02). Animated though unseen (the animation
   // system's forced visibility, as vanilla's distraction devices), out of a
   // workspot first (as vanilla before a grapple), then made to ragdoll.
-  public static func Ragdoll(body: ref<ScriptedPuppet>) -> Void {
+  // `why`: what its ragdoll's read said (TandemPresence.SendCorpse, LayCorpse).
+  public static func Ragdoll(body: ref<ScriptedPuppet>, why: String) -> Void {
+    if TandemCorpses.Freed(body, why) {
+      TandemCorpses.Restart(body as NPCPuppet);
+    }
     let workspots = GameInstance.GetWorkspotSystem(body.GetGame());
     if workspots.IsActorInWorkspot(body) {
       workspots.StopNpcInWorkspot(body);
     }
     TandemCorpses.Animated(body.GetGame(), body.GetEntityID(), true);
     body.QueueEvent(CreateForceRagdollEvent(n"tandem_corpse"));
+  }
+
+  // Its ragdoll's physics gone while its component still says it ragdolls: the
+  // engine frees the physics of a body our V left far behind, and drops every
+  // request for a new one while that is said (research engine/presence.md
+  // §13.564: ten asks in vain, pair-corpse-far 2026-12-27). Not one held by
+  // somebody or burning, nor in the first second after its death.
+  public static func Freed(body: ref<ScriptedPuppet>, why: String) -> Bool {
+    let npc = body as NPCPuppet;
+    if !IsDefined(npc) || !npc.IsRagdolling() || NotEquals(why, "its physics body is no ragdoll") {
+      return false;
+    }
+    let now = EngineTime.ToFloat(GameInstance.GetEngineTime(npc.GetGame()));
+    return now - npc.tandemFellAt >= 1.0 && !TandemCorpses.Mounted(body) && !StatusEffectSystem.ObjectHasStatusEffectOfType(npc, gamedataStatusEffectType.Burning);
+  }
+
+  // Its component off and on: the engine ends the ragdoll it still counts
+  // (what is left of it: its poses kept for the next, its instigator), and
+  // takes the next request. Its cuts, cloth, hit shapes and loot are other
+  // components'. Its end and its start are no news to its copies, and give it
+  // no standing body's collision (OnRagdollDisabledEvent, HitReactions.reds).
+  private static func Restart(npc: ref<NPCPuppet>) -> Void {
+    npc.tandemRagdollAgain = true;
+    npc.SetDisableRagdoll(true);
+    npc.SetDisableRagdoll(false, true, true);
+    TandemNative.LogDebug(s"corpse: \(TandemNames.Of(npc.GetRecordID())): its ragdoll's physics was let go far off: its ragdoll started anew");
   }
 
   // The forced visibility on or off (off once its ragdoll was read or laid,
@@ -243,6 +287,7 @@ public class TandemCorpses {
       }
     }
     this.m_watched = kept;
+    TandemCorpses.NoteFell(GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet, now);
     let watch = new TandemCorpseWatch();
     watch.npc = npc;
     watch.id = id;
@@ -250,6 +295,12 @@ public class TandemCorpses {
     watch.stillSince = now;
     watch.last = Vector4(0.0, 0.0, 0.0, 0.0);
     ArrayPush(this.m_watched, watch);
+  }
+
+  private static func NoteFell(npc: ref<NPCPuppet>, now: Float) -> Void {
+    if IsDefined(npc) {
+      npc.tandemFellAt = now;
+    }
   }
 
   public func Tick(system: ref<TandemSystem>) -> Void {
@@ -323,7 +374,7 @@ public class TandemCorpses {
           watch.stillSince = now;
         }
         // 3 s at least: the entity may stand still while its ragdoll falls.
-        if (now - watch.since >= 3.0 && now - watch.stillSince >= 1.0) || now - watch.since >= 8.0 {
+        if (now - watch.since >= 3.0 && now - watch.stillSince >= 1.0) || now - watch.since >= 11.0 {
           if this.Send(watch, body, now) {
             ArrayPush(kept, watch);
           }
@@ -384,13 +435,13 @@ public class TandemCorpses {
       if IsDefined(npc) {
         npc.SetDisableRagdoll(false, true, true);
       }
-      TandemCorpses.Ragdoll(body);
+      TandemCorpses.Ragdoll(body, why);
       TandemNative.LogDebug(s"corpse: npc \(watch.npc) has no ragdoll yet (\(why)): ragdolled");
       return true;
     }
     if watch.sends == 0 && now - watch.forcedAt < 10.0 {
       // Asked again each second (a request the game dropped).
-      TandemCorpses.Ragdoll(body);
+      TandemCorpses.Ragdoll(body, why);
       return true;
     }
     this.Release(watch);
@@ -575,6 +626,11 @@ public class TandemCorpses {
       if shown.triedAt >= 0.0 && now - shown.triedAt < 1.0 && now >= shown.triedAt {
         return;
       }
+      // Told again, its owner's having slid on: not under our V's eyes.
+      if shown.lain && !this.MayMove(shown.npc, body) {
+        shown.firstTry = now;
+        return;
+      }
       shown.triedAt = now;
       // Cut on its own game with more bodies kept than its owner's: cut
       // again, laid on the next try.
@@ -601,7 +657,7 @@ public class TandemCorpses {
           TandemNative.LogDebug(s"corpse: proxy \(shown.npc) has no ragdoll yet (\(why); \(TandemOutcomes.CutText(body))): ragdolled");
         }
         shown.forced = true;
-        TandemCorpses.Ragdoll(body);
+        TandemCorpses.Ragdoll(body, why);
       }
       return;
     }
@@ -611,6 +667,17 @@ public class TandemCorpses {
     }
     this.ReadBack(shown, body, now);
     if shown.lays == 1 && (shown.ended || now - shown.laidAt >= 1.0) {
+      shown.lain = true;
+      if !shown.ended && shown.lastApart >= 0.0 && shown.lastApart <= 0.1 {
+        // It lies where it was laid, asleep: left alone.
+        shown.lays = 2;
+        return;
+      }
+      if !shown.ended && !this.MayMove(shown.npc, body) {
+        // (KeepLaid sees to it once our V looks away.)
+        shown.lays = 2;
+        return;
+      }
       let again = "its ragdoll ended";
       if !shown.ended {
         again = this.Lay(shown, body, now);
@@ -619,8 +686,6 @@ public class TandemCorpses {
         // Once, not retried: it lies as first laid, measured below.
         TandemNative.LogDebug(s"corpse: proxy \(shown.npc) not laid again (\(again); \(TandemCorpses.RagdollState(body))): it lies as first laid");
         shown.lays = 2;
-      } else {
-        body.QueueEvent(new RagdollPutToSleepEvent());
       }
     } else if shown.lays >= 2 && (shown.ended || now - shown.laidAt >= 1.0) {
       shown.measured = true;
@@ -632,11 +697,19 @@ public class TandemCorpses {
     }
   }
 
-  // A copy laid may slide on though put to sleep: one that came to rest on
-  // another body lay 0.10 m off when measured and 0.51 m off 14 s later
-  // (pair-corpse-pose, 2026-12-25). Read each second for 15 s more and laid
-  // again past 10 cm, the owner's own limit (3 times at most); not one never
-  // laid, or one a V carries.
+  // Whether this body may be put where it was told to lie: not while our V
+  // sees it, unless it is far off its place (presence::MayMoveBody).
+  private func MayMove(npc: Uint32, body: ref<ScriptedPuppet>) -> Bool {
+    let player = GetPlayer(this.m_game);
+    let metres = IsDefined(player) ? Vector4.Distance(player.GetWorldPosition(), body.GetWorldPosition()) : -1.0;
+    return TandemPresence.MayMoveBody(metres, TandemSummons.InView(this.m_game, body), TandemPresence.CorpseOff(npc, body, body.GetWorldPosition(), this.Limbs(npc)));
+  }
+
+  // A copy laid may be pushed on by another that falls on it (0.10 m off when
+  // measured and 0.51 m off 14 s later, pair-corpse-pose 2026-12-25). Read each
+  // second for 15 s more and laid again past 10 cm, the owner's own limit (3
+  // times at most), where our V does not see it: until then it is watched on.
+  // Not one never laid, or one a V carries.
   private func KeepLaid(shown: ref<TandemCorpseShown>, body: ref<ScriptedPuppet>, now: Float) -> Void {
     if shown.lastApart < 0.0 || shown.ended || now > shown.keepUntil || now - shown.keptAt < 1.0 {
       return;
@@ -651,10 +724,13 @@ public class TandemCorpses {
     if shown.ended || shown.lastApart <= 0.1 || shown.keeps >= 3 {
       return;
     }
+    if !this.MayMove(shown.npc, body) {
+      shown.keepUntil = MaxF(shown.keepUntil, now + 5.0);
+      return;
+    }
     shown.keeps += 1;
     let slid = shown.lastApart;
     let why = this.Lay(shown, body, now);
-    body.QueueEvent(new RagdollPutToSleepEvent());
     TandemNative.LogDebug(s"corpse: proxy \(shown.npc) slid \(FloatToStringPrec(slid, 2)) m from its owner's after its lay: \(Equals(why, "") ? "laid again" : why)");
   }
 
@@ -764,6 +840,7 @@ public class TandemCorpses {
     if !IsDefined(corpses) || !IsDefined(body) {
       return;
     }
+    TandemCorpses.NoteFell(body as NPCPuppet, corpses.Now());
     ScriptedPuppet.SetBloodPuddleSettings(body, false);
     if NotEquals(body.GetNPCType(), gamedataNPCType.Human) || !pool {
       return;
@@ -775,7 +852,7 @@ public class TandemCorpses {
   }
 
   // How long a copy whose rest no word told waits for one before it bleeds
-  // where it lies: its owner sends within 8 s of the fall (18 s for a body
+  // where it lies: its owner sends within 11 s of the fall (21 s for a body
   // made to ragdoll), and a lay is tried 10 s.
   public static func PoolWait() -> Float {
     return 12.0;
@@ -942,7 +1019,12 @@ public class TandemCorpses {
     let metres = IsDefined(player) ? Vector4.Distance(player.GetWorldPosition(), body.GetWorldPosition()) : -1.0;
     // steps: the seconds between two tries, a second or more
     let since = apart.triedAt >= 0.0 && now >= apart.triedAt ? now - apart.triedAt : -1.0;
-    let step = TandemPresence.SettleBody(metres, TandemSummons.InView(this.m_game, body), apart.tries, since);
+    let off = apart.told ? TandemPresence.CorpseOff(apart.npc, body, body.GetWorldPosition(), this.Limbs(apart.npc)) : -1.0;
+    if apart.lays > 0 && since >= 1.0 && off >= 0.0 && off <= 0.2 {
+      // It lies where it was laid a second ago.
+      return this.Settled(apart, metres);
+    }
+    let step = TandemPresence.SettleBody(metres, TandemSummons.InView(this.m_game, body), apart.tries, since, off);
     if step == 0 {
       return true;
     }
@@ -951,7 +1033,16 @@ public class TandemCorpses {
       return false;
     }
     apart.triedAt = now;
-    apart.tries += 1;
+    if step == 3 {
+      // From too far for anybody to tell how it lies: tried for as long as our
+      // V is there, no lesser path when in vain.
+      apart.far += 1;
+      if apart.far % 10 == 0 {
+        TandemNative.LogDebug(s"corpse: npc \(apart.npc): \(apart.ours ? "our body" : "its copy") not put right in \(apart.far) tries, \(metres) m from our V (\(apart.why); \(TandemCorpses.RagdollState(body))): tried on as our V comes nearer");
+      }
+    } else {
+      apart.tries += 1;
+    }
     return this.SettleNow(apart, body, metres);
   }
 
@@ -968,9 +1059,15 @@ public class TandemCorpses {
     return apart.answered;
   }
 
-  // Our V is near, and does not see it move: laid as told, twice (its own fall
-  // may still move it), then let sleep; or ours read and told; or made to
-  // ragdoll for the next try.
+  // Seen to (false: off the list).
+  private func Settled(apart: ref<TandemCorpseApart>, metres: Float) -> Bool {
+    TandemNative.Log(s"corpse: \(apart.ours ? "our npc" : "proxy") \(apart.npc), \(metres) m from our V, \(apart.told ? "laid as the others see it" : "read and told") after \(apart.tries + apart.far) tries");
+    return false;
+  }
+
+  // Our V is near, and does not see it move: laid as told, once more a second
+  // later when it did not stay (its own fall may still move it); or ours read
+  // and told; or made to ragdoll for the next try.
   private func SettleNow(apart: ref<TandemCorpseApart>, body: ref<ScriptedPuppet>, metres: Float) -> Bool {
     let why = "";
     if apart.told {
@@ -985,13 +1082,11 @@ public class TandemCorpses {
       if apart.told && apart.lays < 2 {
         return true;
       }
-      body.QueueEvent(new RagdollPutToSleepEvent());
-      TandemNative.Log(s"corpse: \(apart.ours ? "our npc" : "proxy") \(apart.npc), \(metres) m from our V, \(apart.told ? "laid as the others see it" : "read and told") after \(apart.tries) tries");
-      return false;
+      return this.Settled(apart, metres);
     }
     apart.why = why;
     apart.forced = true;
-    TandemCorpses.Ragdoll(body);
+    TandemCorpses.Ragdoll(body, why);
     return true;
   }
 
@@ -1007,6 +1102,9 @@ public class TandemCorpses {
     for shown in this.m_shown {
       let id = npcs.ProxyEntity(shown.npc);
       let body = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
+      if IsDefined(body) && TandemCorpses.Mounted(body) {
+        TandemNative.Log(s"corpse: proxy \(shown.npc) carried");
+      }
       let apart = IsDefined(body) ? TandemPresence.CorpseApart(shown.npc, body, this.Limbs(shown.npc)) : -1.0;
       if apart >= 0.0 {
         TandemNative.Log(s"corpse: proxy \(shown.npc) now \(FloatToStringPrec(apart, 2)) m from its owner's body (laid \(shown.lays) times)");
@@ -1021,6 +1119,48 @@ public class TandemCorpses {
     }
   }
 
+  // (test) TandemCorpsesTest's blast, pickup and drop.
+  // script logic: (test) a test command, no rule of play
+  public func TestTouch(what: String) -> Void {
+    let player = GetPlayer(this.m_game);
+    if Equals(what, "drop") {
+      let drop = new PSMPostponedParameterBool();
+      drop.id = n"forceDropBody";
+      drop.value = true;
+      player.QueueEvent(drop);
+      TandemNative.Log("corpse test: the body put down");
+      return;
+    }
+    let system = TandemSystem.Of(this.m_game);
+    let npcs = IsDefined(system) ? system.NpcsSync() : null;
+    let count = ArraySize(this.m_shown);
+    if !IsDefined(npcs) || count == 0 {
+      TandemNative.Log("corpse test: no copy of a body here");
+      return;
+    }
+    let shown = this.m_shown[Equals(what, "blast") ? 0 : count - 1];
+    let body = GameInstance.FindEntityByID(this.m_game, npcs.ProxyEntity(shown.npc)) as NPCPuppet;
+    if !IsDefined(body) {
+      TandemNative.Log(s"corpse test: proxy \(shown.npc) has no copy here");
+      return;
+    }
+    if Equals(what, "blast") {
+      let flags: array<SHitFlag>;
+      let at = body.GetWorldPosition();
+      at.X += 0.7;
+      at.Z += 0.2;
+      let attack = RPGManager.PrepareGameEffectAttack(this.m_game, player, player, t"Attacks.FragGrenade", at, flags);
+      let started = IsDefined(attack) && attack.StartAttack();
+      TandemNative.Log(s"corpse test: a blast beside proxy \(shown.npc), started \(started)");
+      return;
+    }
+    let carry = new PSMAddOnDemandStateMachine();
+    carry.owner = body;
+    carry.stateMachineName = n"CarriedObject";
+    player.QueueEvent(carry);
+    TandemNative.Log(s"corpse test: proxy \(shown.npc) taken on our V's shoulder");
+  }
+
   private func Now() -> Float {
     return EngineTime.ToFloat(GameInstance.GetEngineTime(this.m_game));
   }
@@ -1030,7 +1170,10 @@ public class TandemCorpses {
 // thrown its own way (a ragdoll with an impulse) by our V: bodies for two
 // games to compare. "test query corpses cut": each of them, dead, loses a
 // limb, another each (left arm, right arm, left leg, right leg, head): what
-// presence::CutBodies is read from. "test query corpses": the report.
+// presence::CutBodies is read from. "test query corpses blast", "pickup",
+// "drop": a grenade of ours goes off beside the first copy laid here; our V
+// takes the last one on its shoulder as the game's own pick-up does, and puts
+// it down: what a laid body must still do. "test query corpses": the report.
 public class TandemCorpsesTest {
   private static func Cut(game: GameInstance) -> Void {
     let n = 0;
@@ -1051,7 +1194,10 @@ public class TandemCorpsesTest {
     }
     if !StrBeginsWith(command, "test query corpses kill") {
       let corpses = TandemCorpses.Of(game);
-      if IsDefined(corpses) {
+      let what = StrAfterFirst(command, "corpses ");
+      if IsDefined(corpses) && (Equals(what, "blast") || Equals(what, "pickup") || Equals(what, "drop")) {
+        corpses.TestTouch(what);
+      } else if IsDefined(corpses) {
         corpses.Report();
       }
       return;

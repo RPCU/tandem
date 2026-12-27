@@ -1,4 +1,4 @@
-# Two games: our gangers killed and thrown, each partner copy's ragdoll laid as ours lies (every body within 0.3 m, read back from its ragdoll), a screenshot of each
+# Two games: our gangers killed and thrown, each partner copy's ragdoll laid as ours lies (every body within 0.3 m, read back from its ragdoll) and none jumps while the partner looks; then a laid copy still moves as the game's own do: a blast beside it, picked up and put down
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # regression: passed in game 2026-11-28 (#148)
@@ -26,6 +26,14 @@ shot pair-corpse-host
 shot_file=$(pgame shot pair-corpse-partner) || fail "no screenshot of the partner"
 mkdir -p "$out"
 cp "$shot_file" "$out/"
+# The partner looked at them all along: none laid again under its eyes, but
+# one far off its place (presence::MayMoveBody).
+jumps=$(psince | grep -cE 'corpse: proxy [0-9]+ slid 0[.][0-9]+ m from its owner.s after its lay: laid again' || true)
+note "laid again while the partner looked: $jumps"
+[ "$jumps" = 0 ] || miss "$jumps copies laid again, less than a metre off, while the partner looked at them"
+# It looks away: whatever slid meanwhile is put right.
+pat "$px $py $z $(awk -v w="$yaw" 'BEGIN { print w + 180 }')"
+pause 8 # settle: each read once a second, laid, read again
 pcmd test query corpses
 expect_partner 'corpse: sent 0 .*laid [1-9]' 6
 expect_partner 'corpse: proxy [0-9]+ (now|last read|not readable|has no copy)' 6
@@ -44,5 +52,42 @@ done < <(sed -En 's/.*corpse: proxy [0-9]* (now|last read) ([-0-9.]*) m from.*/\
 [ "$copies" -gt 0 ] || fail "no copy's distance from our body was read"
 reject 'degraded: fallback corpse pose'
 reject_partner 'degraded: fallback corpse pose'
+
+# ---- a laid copy is asleep, not nailed down: a blast, then a pick-up ----
+pat "$px $py $z $yaw"
+# (The blast is at both Vs' feet.)
+cmd god on
+pcmd god on
+pcmd police off
+pause 16 # settle: time-based: past the 15 s a copy is watched and put back
+pmark
+pcmd test query corpses blast
+expect_partner 'corpse test: a blast beside proxy [0-9]+, started true' 5
+blown=$(psince | sed -En 's/.*a blast beside proxy ([0-9]+),.*/\1/p' | tail -1)
+pause 3 # settle: thrown, and down again
+pmark
+pcmd test query corpses
+expect_partner "corpse: proxy $blown (now|last read|not readable)" 6
+off=$(psince | sed -En "s/.*corpse: proxy $blown (now|last read) ([-0-9.]*) m.*/\2/p" | tail -1)
+happened 1 "blast beside a laid copy (proxy $blown, now ${off:-?} m from where it lay)"
+awk -v m="${off:-0}" 'BEGIN { exit !(m > 0.3) }' ||
+  miss "the blast left the laid copy where it was (${off:-not read} m)"
+pmark
+pcmd test query corpses pickup
+expect_partner 'corpse test: proxy [0-9]+ taken on our V.s shoulder' 5
+taken=$(psince | sed -En 's/.*corpse test: proxy ([0-9]+) taken.*/\1/p' | tail -1)
+pause 3 # settle: the pick-up's animation
+pcmd test query corpses
+expect_partner "corpse: proxy $taken carried" 6
+shot_file=$(pgame shot pair-corpse-carried) || fail "no screenshot of the partner"
+cp "$shot_file" "$out/"
+pcmd test query corpses drop
+pause 4 # settle: put down, its ragdoll its own again
+pmark
+pcmd test query corpses
+expect_partner "corpse: proxy $taken (now|last read|not readable)" 6
+reject_partner "corpse: proxy $taken carried"
+cmd god off
+pcmd god off
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

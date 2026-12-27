@@ -415,7 +415,7 @@ each of its bodies' transforms (`entRagdollComponentReplicatedState`'s read
 and apply, research `engine/presence.md` §13.162).
 
 - **The owner**: each shared NPC it reports dead or knocked out is
-  watched; once still (3 s after the fall, under 2 cm for 1 s; or 8 s
+  watched; once still (3 s after the fall, under 2 cm for 1 s; or 11 s
   after), its ragdoll's bodies are read (`TandemPresence.SendCorpse`) and
   sent with the entity's place and heading, each body as cm from that
   place and a quaternion (14 bytes; a ganger's ragdoll fits a datagram),
@@ -454,13 +454,19 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   copies lie as it was sent.
 - **Every other game**: its copy's ragdoll's bodies are set where the
   owner's lie, at rest (`LayCorpse`), when the copy is there (or comes
-  again), once more 1 s after (its own fall may still move it), then it
-  sleeps (`RagdollPutToSleepEvent`) and is measured 1 s later; a copy made
+  again), and put to sleep in the physics (research §13.564: until
+  2026-12-27 nothing slept, and laid copies slid); laid once more 1 s after
+  only when it did not stay (its own fall may still move it), and measured 1 s
+  later; a copy made
   to ragdoll stays animated until then (let go after its first lay, one was
   never laid again nor measured: corpse-rest, instance c 2026-12-05). A
   copy that slides on is laid again past 10 cm, read each second for 15 s
   more, 3 times at most (`KeepLaid`: 0.10 m off when measured, 0.51 m 14 s
-  later, `pair-corpse-pose` 2026-12-25; run in no game since). A
+  later, `pair-corpse-pose` 2026-12-25). Once laid, none is moved under our V's
+  eyes (nearer than 25 m and in the picture: it waits until our V looks away),
+  a body told again neither, but one more than a metre off its place, or half a
+  metre up or down (hanging, sunk), at once (`presence::MayMoveBody`). A
+  sleeping copy wakes as any body: a hit, a blast, a car, a pick-up. A
   second lay that fails is said once; the copy lies as first laid. Its
   ragdoll is read back each tick from 0.2 s after a lay: one the engine
   ends first (a forced copy 93.5 m from V, within 1 s of its lay:
@@ -494,11 +500,15 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   the owner alone; the first within 1 s, the lowest player's when two answer
   (`presence::SeenRests`), becomes the owner's word (`CorpsePose`) for everyone.
   Every such body stays on a list (`Corpses.reds` `TickApart`) and is seen to
-  as this game's V comes within 70 m, never under its eyes: past 25 m, or out
-  of the picture (`presence::SettleBody`). Then it is laid as told, twice; or,
+  as this game's V comes within 70 m, moved as any laid copy is (above;
+  `presence::SettleBody`). Then it is laid as told; or,
   nobody having seen it, ours is read and told; made to ragdoll first when it
-  has none, once a second. Ten tries near it in vain: `corpse pose`. From afar
-  nothing is a lesser path: nobody sees it.
+  has none, once a second. Ten tries within 25 m in vain: `corpse pose`. From
+  farther nobody can tell how it lies: tried on, a debug line every ten, no
+  lesser path. A ragdoll whose physics the engine let go far off is started
+  anew (`TandemCorpses.Freed`, `Restart`, research §13.564: its component off and
+  on, as asks alone were dropped), not on a body held, burning or dead for less
+  than a second; its copies are told neither its end nor its start.
 - **Measured** (2026-11-28, `pair-corpse-pose`, three gangers thrown, five
   runs): copies within 0.01 to 0.08 m of the owner's bodies; one still
   sliding when read, 0.46 m (sent again since). A copy whose ragdoll has no

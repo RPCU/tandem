@@ -615,7 +615,7 @@ public class TandemLedger {
           body.posed = true;
           TandemDegraded.Fallback("corpse pose", s"the body of placed npc \(EntityID.ToDebugString(body.entity)) could not be laid as its owner's in 10 s (\(why)): it lies as laid down");
         } else if IsDefined(npc) {
-          TandemCorpses.Ragdoll(npc);
+          TandemCorpses.Ragdoll(npc, why);
         }
       }
     }

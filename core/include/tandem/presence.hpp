@@ -529,20 +529,30 @@ std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs, std:
 
 // The engine ends a far body's ragdoll, or makes none: such a body lies on
 // one game as nobody else's does. It is seen to when our V comes near it: laid
-// as told, or read and told, or made to ragdoll for that. Never under our V's
-// eyes: past kSettleUnseen it is too small to be seen moving, nearer only out
-// of the picture; past kSettleReach the engine lets it go again.
+// as told, or read and told, or made to ragdoll for that; past kSettleReach the
+// engine lets it go again.
 enum class SettleStep : std::uint8_t {
   Wait = 0, // too far, too soon, or our V looks at it
   Try = 1,
-  Fail = 2, // near enough, kSettleTries times: it stays as it fell
+  Fail = 2,   // near, kSettleTries times: it stays as it fell
+  TryFar = 3, // tried, not counted: nobody can tell from there how it lies
 };
 inline constexpr float kSettleReach = 70.f;
 inline constexpr float kSettleUnseen = 25.f;
 inline constexpr float kSettleEvery = 1.f;
 inline constexpr int kSettleTries = 10;
-// `metres` from our V (< 0: no body); `since` the last try, seconds (< 0: none).
-SettleStep SettleBody(float metres, bool inView, int tries, float since);
+// How far off its place a body lies that our V sees put right: one that hangs
+// in the air or lies in a wall is a worse sight than one that moves.
+inline constexpr float kSettleOff = 1.f;
+// How far off a body is, by its place's difference: metres, one up or down
+// counting twice.
+float OffBy(float dx, float dy, float dz);
+// Whether a body may be moved now: not under our V's eyes, but past
+// kSettleUnseen it is too small to be seen moving. `off`: OffBy (< 0: unknown).
+bool MayMoveBody(float metres, bool inView, float off);
+// `metres` from our V (< 0: no body); `since` the last try, seconds (< 0: none);
+// `tries` those counted.
+SettleStep SettleBody(float metres, bool inView, int tries, float since, float off);
 
 // How the others say a body of ours lies that we cannot read (CorpseSeen's
 // answers): the first within kSeenWaitUs of the first, the lowest player's when

@@ -24,9 +24,12 @@ happened "$asked" 'body our game could not read from 80 m'
 told=$(psince | grep -cE 'corpse: proxy [0-9]+: its owner cannot read its own body: told how it lies here' || true)
 [ "$told" -ge "$asked" ] || fail "the partner told $told of the $asked bodies asked"
 [ "$(since | grep -cE 'corpse: our npc [0-9]+, .*laid as the others see it' || true)" = 0 ] || fail "a body laid while our V was 80 m off"
-# Back, 40 m from them, looking at them: far enough not to see them move.
-at "$(awk -v x="$x" 'BEGIN { print x + 40 }') $y $z 90"
-pause 15 # settle: ten tries at most
+# Back, 35 m south of them, looking at them: far enough not to see them move.
+# (40 m east of them is under the ground: V stood half in it, 2026-12-27.)
+at "$(awk -v x="$x" -v y="$y" 'BEGIN { print x + 3, y - 34.5 }') $z 0"
+# (The engine lets a far body's physics go: its ragdoll started anew.)
+pause 15 # settle: a ragdoll a second or two after it is asked for, then the lay
+note "started anew: $(since | grep -cE 'corpse: .* its ragdoll started anew' || true)"
 laid=$(since | grep -cE 'corpse: our npc [0-9]+, [0-9.]+ m from our V, laid as the others see it' || true)
 note "laid on our game: $laid of $asked"
 shot pair-corpse-far-host

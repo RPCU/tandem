@@ -62,23 +62,65 @@ public class TandemVmTestCorpses {
       now += 0.5;
     }
     TandemVmAssert(shown.measured, "measured");
-    TandemVmEqualInt(TandemVmGetInt("lays"), 2, "laid twice, at rest: no more");
+    TandemVmEqualInt(TandemVmGetInt("lays"), 1, "laid, and it stays: left alone");
     TandemVmSetInt("apartCm", 30);
     corpses.VmTestShow(shown, body, 105.0);
-    TandemVmEqualInt(TandemVmGetInt("lays"), 3, "slid on: laid again");
+    TandemVmEqualInt(TandemVmGetInt("lays"), 2, "slid on: laid again");
     TandemVmSetInt("apartCm", 2);
     corpses.VmTestShow(shown, body, 106.5);
-    TandemVmEqualInt(TandemVmGetInt("lays"), 3, "it stays: left alone");
+    TandemVmEqualInt(TandemVmGetInt("lays"), 2, "it stays: left alone");
     TandemVmSetInt("apartCm", 30);
     now = 107.0;
     while now < 115.0 {
       corpses.VmTestShow(shown, body, now);
       now += 1.0;
     }
-    TandemVmEqualInt(TandemVmGetInt("lays"), 5, "three times at most");
+    TandemVmEqualInt(TandemVmGetInt("lays"), 4, "three times at most");
     shown.keeps = 0;
     corpses.VmTestShow(shown, body, 130.0);
-    TandemVmEqualInt(TandemVmGetInt("lays"), 5, "watched no more");
+    TandemVmEqualInt(TandemVmGetInt("lays"), 4, "watched no more");
+  }
+
+  // Our V looks at it, 5 m off: slid 0.3 m or told again, it does not jump
+  // under its eyes (pair-corpse-pose 2026-12-27: laid again every 1 to 2 s);
+  // it is put right once our V looks away.
+  public static func TestNoneJumpsWhileWeLook() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(4001ul, t"Character.Dead", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let corpses = new TandemCorpses();
+    corpses.Start(GetGameInstance());
+    let shown = new TandemCorpseShown();
+    shown.npc = 9u;
+    TandemVmSetInt("lays", 0);
+    TandemVmSetInt("apartCm", 5);
+    TandemVmSetInt("corpse in view", 1);
+    let now = 100.0;
+    while now < 104.0 {
+      corpses.VmTestShow(shown, body, now);
+      now += 0.5;
+    }
+    TandemVmEqualInt(TandemVmGetInt("lays"), 1, "its first lay is made, seen or not");
+    TandemVmSetInt("apartCm", 30);
+    while now < 140.0 {
+      corpses.VmTestShow(shown, body, now);
+      now += 0.5;
+    }
+    TandemVmEqualInt(TandemVmGetInt("lays"), 1, "it slid on: not while we look");
+    TandemVmSetInt("corpse in view", 0);
+    corpses.VmTestShow(shown, body, now + 1.0);
+    TandemVmEqualInt(TandemVmGetInt("lays"), 2, "but once we look away");
+    // Told again, its owner's having slid on.
+    shown.lays = 0;
+    shown.measured = false;
+    TandemVmSetInt("corpse in view", 1);
+    corpses.VmTestShow(shown, body, now + 3.0);
+    TandemVmEqualInt(TandemVmGetInt("lays"), 2, "told again: not while we look");
+    TandemVmSetInt("apartCm", 130);
+    corpses.VmTestShow(shown, body, now + 4.0);
+    TandemVmEqualInt(TandemVmGetInt("lays"), 3, "1.3 m off: at once");
+    TandemVmSetInt("corpse in view", 0);
+    TandemVmSetInt("apartCm", 0);
   }
 
   public static func TestOneGoneAfterItsFirstTryIsNoFallback() -> Void {
