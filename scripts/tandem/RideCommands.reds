@@ -61,6 +61,10 @@ public abstract class TandemRideCommands {
       TandemPillionTest.Solo(system, StrAfterFirst(command, "vehicle pillion solo "));
       return true;
     }
+    if Equals(command, "vehicle inside") {
+      TandemPillionTest.Inside(system);
+      return true;
+    }
     if Equals(command, "vehicle pillion eyes") {
       // (test) where the picture is taken from now, and what is wrong with it.
       TandemPillion.SayEyes(system, GetPlayer(system.GetGameInstance()), "now");

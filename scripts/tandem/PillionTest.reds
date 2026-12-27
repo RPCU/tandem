@@ -30,6 +30,13 @@ public abstract class TandemPillionTest {
       return;
     }
     let bike = GameInstance.FindEntityByID(game, system.m_pillionTestBike) as BikeObject;
+    if !IsDefined(bike) && Equals(what, "gone") && EntityID.IsDefined(system.m_pillionTestBike) {
+      // (a car: crowd-car)
+      TandemEntities.Delete(system.m_pillionTestBike);
+      system.m_pillionTestBike = EntityID.FromHash(0ul);
+      TandemNative.Log("vehicle pillion solo gone: the car of the test");
+      return;
+    }
     if !IsDefined(bike) {
       TandemNative.Log("vehicle pillion solo: no bike of the test here");
       return;
@@ -77,6 +84,47 @@ public abstract class TandemPillionTest {
   public static func OurLocks(system: ref<TandemSystem>) -> String {
     let story = TandemStorySystem.Get(system.GetGameInstance());
     return s"pilot or a test game \(TandemPilotNative.SavesLocked()), session \(system.IsSavingLocked()), story or a lent vehicle \(IsDefined(story) && story.IsSavingLocked())";
+  }
+
+  // (test, crowd-car) "vehicle inside": the people on foot whose feet are in
+  // the body of the vehicle of the test (`vehicle pillion solo RECORD`), else
+  // of the one our V sits in: its middle, 1.5 m wide and 3.6 long; and how
+  // many are within 3 and 20 m of it.
+  // script logic: a test command's count, no co-op rule
+  public static func Inside(system: ref<TandemSystem>) -> Void {
+    let game = system.GetGameInstance();
+    let car = GameInstance.FindEntityByID(game, system.m_pillionTestBike) as VehicleObject;
+    if !IsDefined(car) {
+      let mounted: wref<VehicleObject>;
+      if VehicleComponent.GetVehicle(game, GetPlayer(game), mounted) {
+        car = mounted;
+      }
+    }
+    if !IsDefined(car) {
+      TandemNative.Log("vehicle inside: no vehicle");
+      return;
+    }
+    let inside = 0;
+    let near = 0;
+    let around = 0;
+    let who = "";
+    let all = GameInstance.GetEntityList(game);
+    for entity in all {
+      let npc = entity as NPCPuppet;
+      if IsDefined(npc) && !VehicleComponent.IsMountedToVehicle(game, npc.GetEntityID()) && ScriptedPuppet.IsAlive(npc) {
+        let at = TandemVehicles.InCar(car, npc.GetWorldPosition());
+        let flat = SqrtF(at.X * at.X + at.Y * at.Y);
+        if AbsF(at.Z) < 2.5 && flat < 20.0 {
+          around += 1;
+          near += flat < 3.0 ? 1 : 0;
+          if AbsF(at.X) < 0.75 && AbsF(at.Y) < 1.8 {
+            inside += 1;
+            who += s" \(EntityID.ToDebugStringDecimal(npc.GetEntityID())) at \(FloatToStringPrec(at.X, 1)) \(FloatToStringPrec(at.Y, 1))";
+          }
+        }
+      }
+    }
+    TandemNative.Log(s"vehicle inside: \(inside) in it, \(near) within 3 m, \(around) within 20 m\(who)");
   }
 
   // Beside our V, as any bike of the world.
