@@ -1262,9 +1262,10 @@ public class TandemOutcomes {
   // Our hit on another V's puppet goes to their game: friendly fire on. Not
   // our car running into it: that V's game runs the collision of its copy
   // of our car with its V (PlayerPuppet.OnCarHitPlayer), once, either rule.
-  // Nor what the game aims by itself (TandemPartnerFire.AimedByGame).
+  // Nor into the car it rides in, nor a crash of ours with it aboard. Nor what
+  // the game aims by itself (TandemPartnerFire.AimedByGame).
   public static func HurtsPartner(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
-    return TandemOutcomes.IsOurHit(game, hitEvent) && TandemFight.FriendlyFire() && !TandemCombat.IsVehicleCollision(hitEvent) && !TandemPartnerFire.AimedByGame(game, hitEvent);
+    return TandemOutcomes.IsOurHit(game, hitEvent) && TandemFight.FriendlyFire() && !TandemCombat.IsVehicleCollision(hitEvent) && !TandemCombat.IsPassengersCrash(hitEvent) && !TandemPartnerFire.AimedByGame(game, hitEvent);
   }
 
   public static func SendAreaHit(game: GameInstance, victim: Uint32, hitEvent: ref<gameHitEvent>) -> Void {

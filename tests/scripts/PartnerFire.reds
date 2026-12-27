@@ -221,6 +221,23 @@ public class TandemVmTestPartnerFire {
     TandemVmEqualStr(TandemVmTestPartnerFire.Dealt(TandemVmTestPartnerFire.Hit(player, partner, gamedataAttackType.Explosion, 700.0, 3u, new VmFixedShare())), "700 ", "a grenade: the game's own number");
   }
 
+  // Our car runs into the one a partner rides in: the game takes its V for an
+  // NPC aboard and hits it, and the car, for thousands. Told to nobody.
+  public static func TestACrashIsNotOurHitOnAPartner() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    let crash = TandemVmTestPartnerFire.Record();
+    crash.vmId = t"Attacks.NPCCarInCollision";
+    let hit = TandemVmTestPartnerFire.Hit(partner, player, gamedataAttackType.ChargedWhipAttack, 6410.0, 0u, crash);
+    TandemVmAssert(!TandemOutcomes.HurtsPartner(GetGameInstance(), hit), "not our V's hit on theirs");
+    TandemVmAssert(TandemWheelsSync.ByCollision(hit), "nor one on their car");
+    TandemVmAssert(!TandemCombat.ForwardsToPlayer(TandemVmTestPartnerFire.Hit(partner, friend, gamedataAttackType.ChargedWhipAttack, 6410.0, 0u, crash), GetGameInstance()), "an NPC's car that ran into theirs: neither");
+    let shot = TandemVmTestPartnerFire.Hit(partner, player, gamedataAttackType.Ranged, 80.0, 0u, TandemVmTestPartnerFire.Record());
+    TandemVmAssert(TandemOutcomes.HurtsPartner(GetGameInstance(), shot) && !TandemWheelsSync.ByCollision(shot), "a shot: ours, on both");
+  }
+
   // A shotgun's pellets take one hit's share together; the next shot its own.
   public static func TestPellets() -> Void {
     let player: ref<PlayerPuppet>;
