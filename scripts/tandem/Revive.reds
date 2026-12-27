@@ -2969,6 +2969,7 @@ protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
     this.m_tandemDeathPhoneView = TandemRevive.PhoneView(this.GetGame());
     this.m_tandemDeathSeen = true;
   }
+  this.TandemCountEnds();
   return wrappedMethod(evt);
 }
 
