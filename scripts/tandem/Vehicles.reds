@@ -37,9 +37,15 @@ public abstract class TandemVehicles {
   }
 
   // Out of it at once, before its mount is let go (OnForcedExit, 286285).
-  // True: it was in one.
+  // True: it was in one. The car's body gone, the seat's workspot is left by the
+  // body's own way: still in it, no other car's took it (a passenger seated again
+  // as its car's body was replaced stayed out of sight for good, 2026-12-26).
   public static func LeaveSeatSpot(game: GameInstance, child: ref<GameObject>, parentID: EntityID) -> Bool {
     let car = GameInstance.FindEntityByID(game, parentID) as VehicleObject;
+    if !IsDefined(car) && IsDefined(child) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(child) {
+      GameInstance.GetWorkspotSystem(game).StopNpcInWorkspot(child);
+      return true;
+    }
     let inSpot = IsDefined(child) && IsDefined(car) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(child);
     if inSpot {
       GameInstance.GetWorkspotSystem(game).UnmountFromVehicle(car, child, true);

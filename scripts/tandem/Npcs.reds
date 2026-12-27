@@ -186,6 +186,9 @@ public class TandemNpcProxy {
   public let seatSpot: Bool;
   // On a bike and its hips never said that it sits: drawn all the same, as it is.
   public let seatAsIs: Bool;
+  // How often its seat's workspot was left and taken again, its hips not saying
+  // that it sits (NeverSits); 0 once drawn.
+  public let seatAgain: Int32;
   // In its seat by its bones (npcs::ReadHips): what the last look read, when
   // the next is, whether it is animated out of our camera for it, and the
   // reading it was last said drawn with (0: none).
@@ -4750,19 +4753,30 @@ public class TandemNpcs {
       draws = this.NeverSits(proxy);
     }
     if draws == 1 && proxy.seatSpot {
+      proxy.seatAgain = 0;
       this.Awake(proxy, body, false);
       this.ShowSeatless(proxy, body);
       TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) seen in its seat");
     }
   }
 
-  // Its hips did not say that it sits in 5 s: out of sight still (2), but on a
+  // Its hips did not say that it sits in 5 s: put in its seat again (0), then out
+  // of sight still (2), but on a
   // bike drawn as it is (1): one that rides with nobody on it is worse.
   private func NeverSits(proxy: ref<TandemNpcProxy>) -> Int32 {
     if proxy.seatSpot && IsDefined(TandemTraffic.Body(this.m_game, proxy.seatedIn) as BikeObject) {
       this.SayUpright(proxy, "on a bike: drawn as it is");
       proxy.seatAsIs = true;
       return 1;
+    }
+    if proxy.seatSpot && proxy.seatAgain < 2 {
+      // Out of the seat's workspot and into it again (TakeSpot), twice.
+      proxy.seatAgain += 1;
+      TandemVehicles.LeaveSeatSpot(this.m_game, this.ProxyBody(proxy.id) as GameObject, proxy.seatedIn);
+      proxy.seatSpot = false;
+      proxy.seatSatAt = this.m_now;
+      TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) does not sit in \(NameToString(proxy.seatedSlot)): into it again (\(proxy.seatAgain))");
+      return 0;
     }
     this.SayUpright(proxy, "out of sight, as any other like it");
     return 2;

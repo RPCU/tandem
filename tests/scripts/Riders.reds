@@ -120,6 +120,7 @@ public static func SeatSpot(game: GameInstance, child: ref<GameObject>, car: ref
     return wrappedMethod(game, child, car, slot);
   }
   TandemVmSetInt("spots", TandemVmGetInt("spots") + 1);
+  TandemVmSetInt("spots asked", TandemVmGetInt("spots asked") + 1);
   return true;
 }
 
@@ -509,7 +510,7 @@ public class TandemVmTestRiders {
     TandemVmTestRiders.Hips(1u, 95);
     TandemVmTestRiders.Hips(2u, 101);
     let t = 100.0;
-    while t < 112.0 {
+    while t < 119.0 {
       npcs.VmTestSeats(t);
       TandemVmAssert(TandemVmTestRiders.Away(1u) && TandemVmTestRiders.Away(2u), s"out of sight at \(t)");
       t += 0.25;
@@ -517,11 +518,11 @@ public class TandemVmTestRiders {
     TandemVmAssert(npcs.VmTestSeatedIn(1u) && npcs.VmTestSeatedIn(2u), "in their seats");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "rider upright: "), "said");
     TandemVmSetStr("fallback", "");
-    npcs.VmTestSeats(113.0);
+    npcs.VmTestSeats(120.0);
     TandemVmEqualStr(TandemVmGetStr("fallback"), "", "once");
     TandemVmTestRiders.Hips(1u, 67);
     npcs.VmTestFights(2u, true);
-    npcs.VmTestSeats(114.0);
+    npcs.VmTestSeats(121.0);
     TandemVmAssert(!TandemVmTestRiders.Away(1u), "it sits: drawn");
     TandemVmAssert(!TandemVmTestRiders.Away(2u), "it fights: seen");
     TandemVmTestRiders.Hips(1u, 0);
@@ -562,6 +563,28 @@ public class TandemVmTestRiders {
     TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "on a bike: drawn as it is"), "said");
     TandemVmTestRiders.Hips(1u, 0);
     TandemVmTestRiders.Hips(2u, 0);
+    TandemVmTestRiders.Done();
+  }
+
+  // Its seat's workspot did not take it (a passenger, its car's body replaced,
+  // 2026-12-26: out of sight for good): into it again 5 s later, and drawn once
+  // it sits, nothing said.
+  public static func TestOneNotTakenByItsSeatIsPutInItAgain() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    TandemVmSetInt("spots asked", 0);
+    TandemVmTestRiders.Hips(1u, 95);
+    let t = 100.0;
+    while t < 112.0 {
+      npcs.VmTestSeats(t);
+      if TandemVmGetInt("spots asked") >= 3 {
+        TandemVmTestRiders.Hips(1u, 15);
+      }
+      t += 0.25;
+    }
+    TandemVmEqualInt(TandemVmGetInt("spots asked"), 3, "each once, that one again");
+    TandemVmAssert(!TandemVmTestRiders.Away(1u), "it sits: drawn");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "nothing said");
+    TandemVmTestRiders.Hips(1u, 0);
     TandemVmTestRiders.Done();
   }
 
