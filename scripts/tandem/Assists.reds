@@ -122,25 +122,30 @@ public abstract class TandemAssists {
     }
   }
 
+  // Whose kill one the game gives our V is: the partner's whose takedown plays
+  // on the body, the effect killing in the local V's name (takedowns-host,
+  // 2026-12-27).
+  private static func Whose(body: ref<NPCPuppet>, by: wref<GameObject>) -> wref<GameObject> {
+    if !by.IsPlayer() || !EntityID.IsDefined(body.tandemTakenBy) {
+      return by;
+    }
+    let taker = GameInstance.FindEntityByID(body.GetGame(), body.tandemTakenBy) as GameObject;
+    if !IsDefined(taker) {
+      return by;
+    }
+    TandemNative.LogDebug("assists: the game kills in our V's name a body a partner takes down: the partner's");
+    return taker;
+  }
+
   // `by` kills this body outright, a hit or none (a takedown, a thrown body, a
   // kill effect). Our V's counts as its hit: a partner's shot just before is
-  // not the kill (npcs::KillerOf). One the game gives our V for a body a partner's
-  // takedown plays on is that partner's: the effect kills in the local V's
-  // name (takedowns-host, 2026-12-27). Answers whom to tell the game.
+  // not the kill (npcs::KillerOf). Answers whom to tell the game.
   // job thread safe: it writes scalars of the body killed, and NoteOwnHit's
   public static func Kills(body: ref<NPCPuppet>, by: wref<GameObject>) -> wref<GameObject> {
     if !IsDefined(body) || !IsDefined(by) || !TandemNative.IsStarted() || body.IsDead() {
       return by;
     }
-    // Not `c ? … : null` (research re.md §13.406).
-    let taker: wref<GameObject> = null;
-    if by.IsPlayer() && EntityID.IsDefined(body.tandemTakenBy) {
-      taker = GameInstance.FindEntityByID(body.GetGame(), body.tandemTakenBy) as GameObject;
-    }
-    if IsDefined(taker) {
-      TandemNative.LogDebug("assists: the game kills in our V's name a body a partner takes down: the partner's");
-      by = taker;
-    }
+    by = TandemAssists.Whose(body, by);
     let ours = by.IsPlayer();
     if !ours && TandemCombat.PuppetPlayer(body.GetGame(), by) == 0u {
       return by;
