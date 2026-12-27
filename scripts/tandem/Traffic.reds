@@ -2981,7 +2981,7 @@ public class TandemTraffic {
       return false;
     }
     let to = others[heir];
-    TandemStreet.Give(car.id, to, at, car.turn, car.velocity, car.health, car.flags);
+    TandemStreet.Give(car.id, to, at, car.turn, car.velocity, car.health, TandemTraffic.LostFlags(car.lane && !car.crowdParked, car.flags));
     this.Unyield(car);
     car.mine = false;
     car.own = false;
@@ -2994,6 +2994,16 @@ public class TandemTraffic {
     this.m_given += 1;
     TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of ours left our world by itself (\(this.LastSeen(car))): handed to player \(to), its V \(distances[heir]) m off");
     return true;
+  }
+
+  // How a car that left our world by itself is given: one of the traffic's
+  // lanes drives, though the engine keeps its driver out of it far from our
+  // camera (CarFlags' "no driver": not parked). Given as parked, the taker's
+  // game never sent it into its lanes: it stood there with a queue behind it
+  // (four of the lane cars given in two minutes, 25 to 51 s until the drive's
+  // end, pair-traffic-drivers 2026-12-26). Not a wreck nor an abandoned one.
+  public static func LostFlags(lane: Bool, flags: Int32) -> Int32 {
+    return lane && (flags & 132) == 0 ? flags - (flags & 1) : flags;
   }
 
   // The bodies of the cars we know (ours and the proxies), listed once for a

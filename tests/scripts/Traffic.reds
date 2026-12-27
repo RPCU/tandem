@@ -472,6 +472,7 @@ public abstract class VmStubsTraffic {
 
   public static func TandemStreet_Give(id: Uint32, to: Uint32, position: Vector4, orientation: Quaternion, velocity: Vector4, health: Float, flags: Int32) -> Void {
     VmTraffic.Said(s"give \(id) to \(to)");
+    TandemVmSetInt("givenFlags", flags);
   }
 
   public static func TandemStreet_Answer(id: Uint32, accepted: Bool) -> Void {
@@ -1027,6 +1028,42 @@ public class TandemVmTestTraffic {
     take.dy = 9.0;
     traffic.VmTestTake(take);
     TandemVmAssert(!car.joins && body.vmWoken == 2, "on the move: at once");
+  }
+
+  // One of the traffic's lanes that left our world, its driver kept out of it
+  // by the engine: given as one that drives, or it stands in the taker's lane
+  // for good; a parked one, a wreck and an abandoned one as they are.
+  public static func TestALaneCarThatLeftDrivesOnAtItsTaker() -> Void {
+    TandemVmEqualInt(TandemVmTestTraffic.LostAs(true, false, 33), 32, "a lane car, no driver in it: driving, lights on");
+    TandemVmEqualInt(TandemVmTestTraffic.LostAs(true, false, 32), 32, "with its driver: as it is");
+    TandemVmEqualInt(TandemVmTestTraffic.LostAs(true, true, 33), 33, "parked by the crowd: parked");
+    TandemVmEqualInt(TandemVmTestTraffic.LostAs(false, false, 1), 1, "neither: as it is");
+    TandemVmEqualInt(TandemVmTestTraffic.LostAs(true, false, 5), 5, "a wreck");
+    TandemVmEqualInt(TandemVmTestTraffic.LostAs(true, false, 129), 129, "its driver got out");
+  }
+
+  // The flags a car of ours is given with as its body left our world.
+  private static func LostAs(lane: Bool, parked: Bool, flags: Int32) -> Int32 {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    system.Puppet(5u, VmScene.Npc(9002ul, t"Character.Test", new Vector4(0.0, 60.0, 0.0, 1.0)));
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let car = new TandemCar();
+    car.id = 1u;
+    car.body = EntityID.FromHash(8601ul);
+    car.record = t"Vehicle.Test";
+    car.mine = true;
+    car.y = 50.0;
+    car.turn = new Quaternion(0.0, 0.0, 0.0, 1.0);
+    car.lane = lane;
+    car.crowdParked = parked;
+    car.flags = flags;
+    traffic.VmTestAdd(car);
+    TandemVmSetInt("givenFlags", -1);
+    traffic.VmTestShare(system);
+    return TandemVmGetInt("givenFlags");
   }
 
   // A car we give is our body as its proxy from that tick (BecomeProxy),

@@ -273,7 +273,10 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   `traffic::kHeirMetres` (80 m, `regions::kKeep`) of where we last said it
   stood, it is given to the nearest such partner as it last stood
   (`traffic::StreamedHeir`, `TandemTraffic.HandsLost`: `street: vehicle N
-… left our world by itself: handed to player P`): that partner's proxy
+… left our world by itself: handed to player P`), a car of the traffic's
+  lanes as one that drives, though the engine kept its driver out of it
+  (`LostFlags`: given as parked, it stood in the taker's lane for good, a queue
+  behind it: 4 of some 13 in one drive, 2026-12-26): that partner's proxy
   body stays and runs on, and ours is a proxy asked for as any other. **Only
   to a player told of it**: the host moves no car (nor its riders, nor an NPC
   given on foot) to one that is not linked with its giver (`Sees`): a partner
