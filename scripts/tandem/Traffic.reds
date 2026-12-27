@@ -1233,7 +1233,7 @@ public class TandemTraffic {
     // the pair's proxy body once out of sight; the pair's check spawned it
     // again 3 s later (riderec2, 2026-12-23).
     car.body = EntityID.FromHash(0ul);
-    TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of ours is vehicle \(pair.id) of player \(TandemStreet.RunBy(pair.id)) at its spot: left to that game's, our body its proxy now");
+    TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of ours is vehicle \(pair.id) of player \(TandemStreet.RunBy(pair.id)) at its spot: left to that game's, our body its proxy now (\(Vector4.Distance(here, this.Spot(pair))) m from it)");
     return true;
   }
 
@@ -1400,6 +1400,16 @@ public class TandemTraffic {
   // One the crowd's traffic drives.
   private static func InLane(vehicle: ref<VehicleObject>) -> Bool {
     return vehicle.IsCrowdVehicle() && !vehicle.IsVehicleParked();
+  }
+
+  // One the traffic spawned for its lanes, its slot there yet, lost or not: no
+  // parking spot is its own. It comes flagged parked (its driver not in it
+  // yet), and the traffic puts the next of its record at the same place: by
+  // that "spot" the two were one car, and one handed over was put into the
+  // other from 53 m off (one thrown up on its tail; 46 of a night's 80 such
+  // pairs were over 5 m apart, 2026-12-27).
+  private static func OfTheLanes(vehicle: ref<VehicleObject>) -> Bool {
+    return TandemTraffic.InLane(vehicle) || !vehicle.IsVehicleParked() && TandemWheels.CrowdSpawned(vehicle);
   }
 
   // A vehicle of our world that stands parked, to stay (Leaves): nobody at its wheel, still,
@@ -3242,7 +3252,7 @@ public class TandemTraffic {
     known.z = at.Z;
     known.turn = vehicle.GetWorldOrientation();
     ArrayPush(this.m_cars, known);
-    let entity = this.SpotOf(body, (known.flags & 1) != 0, at);
+    let entity = this.SpotOf(body, (known.flags & 1) != 0 && !TandemTraffic.OfTheLanes(vehicle), at);
     known.spot = entity;
     this.NoteSpot(body, entity);
     TandemStreet.SendSpawn(known.id, known.record, known.appearance, entity, at, vehicle.GetWorldOrientation(), known.flags, racer);
