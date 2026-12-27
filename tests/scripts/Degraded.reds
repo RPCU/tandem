@@ -89,4 +89,50 @@ public class TandemVmTestDegraded {
     TandemVmEqualStr(TandemVmGetStr("notice"), "Degraded-Other: Judy's game runs without: smooth movement of other players' vehicles (they are teleported)", "theirs, named");
     TandemVmEqualStr(other.vmLeft, "", "another player's: no leave of ours");
   }
+
+  private static func Back(at: Float) -> ref<VmDegradedSystem> {
+    VmScene.Reset();
+    TandemVmSetInt("gone:2", 0);
+    TandemVmSetStr("notice", "");
+    TandemVmSetTime(at);
+    VmSession.Join(2u, "Judy");
+    let system = new VmDegradedSystem();
+    TandemVmSet("degradedNews", new VmDegraded());
+    VmDegraded.News(2u, "vehicle move", false, true, false, false);
+    TandemDegradedSay.Tick(GetGameInstance(), system);
+    TandemVmSet("degradedNews", new VmDegraded());
+    return system;
+  }
+
+  private static func TickAt(system: ref<VmDegradedSystem>, at: Float) -> String {
+    TandemVmSetTime(at);
+    TandemDegradedSay.Tick(GetGameInstance(), system);
+    return TandemVmGetStr("notice");
+  }
+
+  // Judy's game is back to normal in the middle of a session: said, once,
+  // and as no alarm.
+  public static func TestAnotherGameIsBack() -> Void {
+    let system = TandemVmTestDegraded.Back(100.0);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "", "not at once: Judy may be leaving");
+    TandemVmEqualStr(TandemVmTestDegraded.TickAt(system, 101.5), "", "a moment more");
+    TandemVmEqualStr(TandemVmTestDegraded.TickAt(system, 102.1), "Degraded-OtherBack: Judy's game is back to normal: smooth movement of other players' vehicles (they are teleported)", "still here: said");
+    TandemVmEqualInt(TandemVmGetInt("noticeKind"), EnumInt(SimpleMessageType.Neutral), "no red");
+    TandemVmSetStr("notice", "");
+    TandemVmEqualStr(TandemVmTestDegraded.TickAt(system, 103.0), "", "once");
+  }
+
+  // Judy leaves, or loses her line: her game's states go with her, untold.
+  public static func TestALeavingGameIsNotBack() -> Void {
+    let system = TandemVmTestDegraded.Back(100.0);
+    TandemVmSetInt("gone:2", 1);
+    TandemVmEqualStr(TandemVmTestDegraded.TickAt(system, 100.1), "", "she left");
+    TandemVmSetInt("gone:2", 0);
+    TandemVmEqualStr(TandemVmTestDegraded.TickAt(system, 102.5), "", "nor later, back in the session");
+    system = TandemVmTestDegraded.Back(100.0);
+    let away = new TandemJoin();
+    away.player = 2u;
+    ArrayPush(system.m_away, away);
+    TandemVmEqualStr(TandemVmTestDegraded.TickAt(system, 102.5), "", "away, its place kept");
+  }
 }

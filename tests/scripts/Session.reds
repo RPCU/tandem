@@ -263,6 +263,7 @@ public class VmVisibility extends TandemVisibility {
 public static func Say(game: GameInstance, kind: SimpleMessageType, seconds: Float, key: String, text: String, english: String) -> Void {
   TandemVmSetInt("notices", TandemVmGetInt("notices") + 1);
   TandemVmSetStr("notice", s"\(key): \(english)");
+  TandemVmSetInt("noticeKind", EnumInt(kind));
 }
 
 @addMethod(TandemSystem)
