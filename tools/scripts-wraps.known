@@ -172,6 +172,7 @@ MinimapPOIMappinController.Update 2b41376be0f0 2.51
 MinimapPOIMappinController.UpdateIcon 85f27a59e444 2.51
 NPCPoiseListener.OnStatPoolMinValueReached 7da1597a30c6 2.51
 NPCPuppet.CompileScannerChunks 012ac202dd31 2.51
+NPCPuppet.Kill f0cd49dfcce7 2.51
 NPCPuppet.KillIfUnderwater 3c95c9e41f6f 2.51
 NPCPuppet.OnGameAttached 4bc6ccd3ac71 2.51
 NPCPuppet.OnItemAddedToSlot 599b18e631dd 2.51
@@ -285,7 +286,9 @@ ScriptedPuppet.OnScanningLookAtEvent 75b084065441 2.51
 ScriptedPuppet.OnUploadProgressStateChanged 631e233db9a2 2.51
 ScriptedPuppet.OnWorkspotFinishedEvent a38d3a5858e2 2.51
 ScriptedPuppet.OnWorkspotStartedEvent 16ee9d6baf22 2.51
+ScriptedPuppet.RewardKiller 24d16c2ef4a0 2.51
 ScriptedPuppet.SendQuickhackCommands 0be18dd2a6a8 2.51
+ScriptedPuppet.SoftKill a41efce067d1 2.51
 ScriptedPuppet.TriggerNewPerkFinisherBluntHold 8bacdd84c0c6 2.51
 ScriptedWeakspotObject.DestroyWeakspot 894348e1f656 2.51
 ScriptedWeakspotObject.OnWeakspotDestroy 6a9a4ed5c99f 2.51
