@@ -6,6 +6,8 @@
 
 #include <cmath>
 #include <doctest/doctest.h>
+
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -107,6 +109,9 @@ TEST_CASE(
   CHECK(traffic::JoinsNow(0.0f, stood, way, side, none));
   const std::vector<proto::Vec3> far{{-1062.2f, 1854.6f, 34.0f}}; // 21 m ahead
   CHECK(traffic::JoinsNow(0.0f, stood, way, side, far));
+  // 13 m ahead, behind the farthest one was ever put on by: it goes.
+  const std::vector<proto::Vec3> next{{stood.x + 13.f * way.x, stood.y + 13.f * way.y, stood.z}};
+  CHECK(traffic::JoinsNow(0.0f, stood, way, side, next));
   CHECK_FALSE(traffic::JoinOff(32));
   CHECK_FALSE(traffic::JoinOff(33));
   CHECK(traffic::JoinOff(4));
@@ -621,4 +626,58 @@ TEST_CASE("police roadblocks: the car across the road, taken away once the V is 
   CHECK(traffic::RoadblockLeft(201.f, 0.f));
   CHECK_FALSE(traffic::RoadblockLeft(150.f, 0.f));
   CHECK(traffic::RoadblockLeft(150.f, 120.f));
+}
+
+TEST_CASE("traffic: a car the engine puts on along its lane is told gliding there") {
+  using traffic::GlideOff;
+  // Standing, 4.85 m on between two states: told where it was, then 3 m/s on.
+  auto g = GlideOff({}, {0, 0, 0}, {0, 4.85f, 0}, {}, 0.13f);
+  CHECK(g.hop);
+  CHECK(g.off.y == doctest::Approx(-4.85f));
+  float told = 0.f, at = 4.85f, speed = 0.f, fastest = 0.f;
+  for (int i = 0; i < 60; ++i) { // it drives off meanwhile, 2 m/s²
+    const float before = at;
+    speed += 2.f * 0.033f;
+    at += speed * 0.033f;
+    g = GlideOff(g.off, {0, before, 0}, {0, at, 0}, {0, speed, 0}, 0.033f);
+    CHECK_FALSE(g.hop);
+    const float now = at + g.off.y;
+    CHECK(now >= told);
+    fastest = std::max(fastest, (now - told) / 0.033f - speed);
+    told = now;
+  }
+  CHECK(fastest < 3.1f);
+  CHECK(told == doctest::Approx(at)); // there 1.6 s later
+  // At 12 m/s, its way in 0.13 s and the jump: its way is kept.
+  g = GlideOff({}, {0, 0, 0}, {0, 1.56f + 4.85f, 0}, {0, 12, 0}, 0.13f);
+  CHECK(g.hop);
+  CHECK(g.off.y == doctest::Approx(-4.85f));
+  // Back along it too, and a second one on top of the first.
+  CHECK(GlideOff({}, {0, 0, 0}, {0, -4, 0}, {}, 0.1f).off.y == doctest::Approx(4.f));
+  CHECK(GlideOff({0, -3, 0}, {0, 0, 0}, {0, 2, 0}, {}, 0.f).off.y == doctest::Approx(-5.f));
+  // Driving, braking hard, pulling away: none. A teleport (a spot of its
+  // own), or no word for a second: none, nothing kept.
+  CHECK_FALSE(GlideOff({}, {0, 0, 0}, {0, 2.6f, 0}, {0, 20, 0}, 0.13f).hop);
+  CHECK_FALSE(GlideOff({}, {0, 0, 0}, {0, 1.0f, 0}, {0, 15, 0}, 0.13f).hop);
+  CHECK_FALSE(GlideOff({}, {0, 0, 0}, {0, 40, 0}, {}, 0.1f).hop);
+  g = GlideOff({0, -3, 0}, {0, 0, 0}, {0, 5, 0}, {}, 1.f);
+  CHECK_FALSE(g.hop);
+  CHECK(g.off.y == 0.f);
+}
+
+TEST_CASE("traffic: who sees a waiting car; one a partner's car pushed") {
+  const proto::Vec3 eyes{0, 0, 0};
+  CHECK(traffic::LooksAt(eyes, 0.f, {5, 30, 0}));       // before it
+  CHECK_FALSE(traffic::LooksAt(eyes, 0.f, {30, 5, 0})); // beside its way
+  CHECK_FALSE(traffic::LooksAt(eyes, 0.f, {0, -20, 0}));
+  CHECK(traffic::LooksAt(eyes, 3.1415927f, {0, -20, 0})); // turned round
+  CHECK(traffic::LooksAt(eyes, 0.f, {0, -10, 0}));        // by it
+  CHECK_FALSE(traffic::LooksAt(eyes, 0.f, {0, 45, 0}));
+  CHECK_FALSE(traffic::LooksAt(eyes, std::nanf(""), {0, 20, 0}));
+  CHECK_FALSE(traffic::Shoved(1.9f));
+  CHECK(traffic::Shoved(2.f));
+  CHECK_FALSE(traffic::LaneAgain(2.f, 0.f));
+  CHECK(traffic::LaneAgain(2.6f, 0.5f));
+  CHECK_FALSE(traffic::LaneAgain(5.f, 4.f));
+  CHECK(traffic::LaneAgain(8.f, 4.f));
 }

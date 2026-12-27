@@ -341,6 +341,40 @@ bool GoesBackToGiver(bool inherited, bool giverHere) { return !inherited && give
 
 bool DrivesOn(std::int32_t flags, bool remote) { return (flags & 5) == 0 && !remote; }
 
+bool LooksAt(const proto::Vec3 &from, float yaw, const proto::Vec3 &at) {
+  const float dx = at.x - from.x, dy = at.y - from.y;
+  const float off = std::hypot(dx, dy, at.z - from.z);
+  if (!(off <= kLookReach) || !std::isfinite(yaw))
+    return false;
+  const float flat = std::hypot(dx, dy);
+  return off <= kLookBeside || (dy * std::cos(yaw) - dx * std::sin(yaw)) >= kLookCos * flat;
+}
+
+bool Shoved(float push) { return push >= kShoved; }
+
+bool LaneAgain(float since, float speed) {
+  return since >= kShovedMost || (since >= kShovedFor && speed < 1.f);
+}
+
+Glide GlideOff(const proto::Vec3 &off, const proto::Vec3 &from, const proto::Vec3 &to,
+               const proto::Vec3 &velocity, float seconds) {
+  const float before = std::hypot(off.x, off.y, off.z);
+  if (!(seconds >= 0.f) || seconds > kGlideGap || !std::isfinite(before))
+    return {};
+  Glide out;
+  const float left = before > 0.f ? std::max(0.f, before - kGlide * seconds) / before : 0.f;
+  out.off = {off.x * left, off.y * left, off.z * left};
+  const proto::Vec3 past{to.x - from.x - velocity.x * seconds, to.y - from.y - velocity.y * seconds,
+                         to.z - from.z - velocity.z * seconds};
+  const float jump = std::hypot(past.x, past.y, past.z);
+  // (its own pulling away or braking, 10 m/s², is none)
+  if (jump >= kHopLeast + 5.f * seconds * seconds && jump <= kHopMost) {
+    out.hop = true;
+    out.off = {out.off.x - past.x, out.off.y - past.y, out.off.z - past.z};
+  }
+  return out;
+}
+
 bool JoinsNow(float speed, const proto::Vec3 &at, const proto::Vec3 &forward,
               const proto::Vec3 &right, std::span<const proto::Vec3> others) {
   return speed > kJoinStands || !LaneBlocked(at, forward, right, kJoinReach, others);

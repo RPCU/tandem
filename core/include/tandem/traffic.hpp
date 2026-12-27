@@ -432,18 +432,54 @@ bool ShownLongEnough(std::uint64_t shownSinceUs, std::uint64_t nowUs);
 bool GoesBackToGiver(bool inherited, bool giverHere);
 // Taken: one on the move with a driver keeps the giver's speed.
 bool DrivesOn(std::int32_t flags, bool remote);
-// It joins our lanes (AIVehicleJoinTrafficCommand) now: the engine puts a
-// standing car on the lane some way ahead of where it stood (162 handed over
-// 2026-12-24 to 26: 4 m in the middle, 17 at most), whoever stands there: two
+// It joins our lanes (AIVehicleJoinTrafficCommand) now: out of our camera's
+// sight the engine puts a car on the lane some way ahead in one frame (82 of
+// 165 handed over: 4.85 m in most, 7 at most), whoever stands there: two
 // cars stood in one another for 14 s (pair-traffic-drivers 2026-12-26). So a
-// standing one waits while a car or a V is within kJoinReach ahead of it; one
-// on the move joins at once.
-inline constexpr float kJoinReach = 16.0f;
+// standing one waits while a car or a V is within kJoinReach ahead of it (7 m
+// and a car's length); one on the move joins at once, and one we see too
+// (Traffic.reds DrivesOntoItsLane): it drives there.
+inline constexpr float kJoinReach = 12.0f;
 inline constexpr float kJoinStands = 0.5f; // m/s
 bool JoinsNow(float speed, const proto::Vec3 &at, const proto::Vec3 &forward,
               const proto::Vec3 &right, std::span<const proto::Vec3> others);
 // (a waiting one, each round) Not any more: a wreck, its driver out of it.
 bool JoinOff(std::int32_t flags);
+// A partner's V stands at `from`, turned by `yaw` (radians): its own camera
+// sees a car at `at`, by all we know of where it looks: within kLookReach and
+// kLookHalf either side, or kLookBeside from it. A waiting car goes to that
+// game: seen there, it drives onto its lane.
+inline constexpr float kLookReach = 40.0f;
+inline constexpr float kLookBeside = 12.0f;
+inline constexpr float kLookCos = 0.8f; // 37 degrees either side
+bool LooksAt(const proto::Vec3 &from, float yaw, const proto::Vec3 &at);
+// A car of ours a partner's car ran into on its screen, `push` m/s: out of its
+// lane and pushed from kShoved on (less is its driver's business: a honk);
+// into the traffic again kShovedFor after, once it stands, or in time anyway.
+inline constexpr float kShoved = 2.0f;
+inline constexpr float kShovedFor = 2.5f;
+inline constexpr float kShovedMost = 8.0f;
+bool Shoved(float push);
+bool LaneAgain(float since, float speed);
+// A car of ours the engine put farther along its lane in one frame: one that
+// joins the traffic out of our camera's sight (82 of 165 handed over, moving ones too,
+// 2026-12-26 and 27: 4.85 m ahead in most, 7 at most; none within 45
+// degrees of where our V faced, none nearer than 20 m). Our V never sees it, a
+// partner may: it is told gliding there. `off`: how far from its body it is
+// told; from `from` to `to` in `seconds`, going `velocity` before: a jump, a
+// way kHopLeast to kHopMost longer than that speed gives, is added to it whole, and it goes
+// away at kGlide. `hop`: jumped now (the engine's own speed for
+// it, 150 m/s, is not one to tell).
+inline constexpr float kHopLeast = 1.5f;
+inline constexpr float kHopMost = 8.0f;  // (moves::kSnap: beyond, a teleport)
+inline constexpr float kGlide = 3.0f;    // m/s
+inline constexpr float kGlideGap = 0.6f; // s: no word for longer, no jump read
+struct Glide {
+  proto::Vec3 off;
+  bool hop{};
+};
+Glide GlideOff(const proto::Vec3 &off, const proto::Vec3 &from, const proto::Vec3 &to,
+               const proto::Vec3 &velocity, float seconds);
 // A proxy no longer shown: a body of our world, or not ours to delete, is
 // left; one that has had an occupant is kept for the next of its record
 // (§13.6; not one being taken); else deleted.

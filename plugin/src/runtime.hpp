@@ -770,6 +770,11 @@ public:
   // Pushes between players' cars (vehiclecombat::BumpLedger): our car
   // touched `player`'s copy; another's report of a push; the pushes due.
   void NoteContact(proto::PlayerId player, float strength);
+  // The same for the street's cars we run, by vehicle: a partner's car ran
+  // into one, on our screen (NoteStreetContact), on its own (PushStreetBump).
+  void NoteStreetContact(proto::TrafficId id, float strength);
+  void PushStreetBump(const proto::TrafficHit &hit);
+  std::vector<vehiclecombat::BumpLedger::Push> TakeDueStreetPushes();
   void PushBump(const proto::VehicleBump &bump);
   std::vector<vehiclecombat::BumpLedger::Push> TakeDuePushes();
   std::vector<proto::Message> TakeNpcOutbox();
@@ -1224,14 +1229,15 @@ private:
   proto::VehicleRef m_ownCarRef{};                               // m_lock: OwnBodies' vehicle
   std::map<proto::VehicleRef, bool> m_ownSaidDestroyed;          // m_lock: this session's last word
   vehiclecombat::Explosions m_explosions;                        // m_lock: across sessions
-  std::map<proto::VehicleRef, proto::VehicleDamage> m_vehicleDamage;           // m_lock
-  std::map<proto::VehicleRef, proto::Gunner> m_gunners;                        // m_lock
-  std::map<proto::VehicleRef, proto::GunnerAim> m_aims;                        // m_lock
-  std::map<proto::PlayerId, proto::VehicleCombat> m_seatCombat;                // m_lock
-  vehiclecombat::BumpLedger m_bumps;                                           // m_lock
-  std::vector<consistency::Timed<proto::PlayerHit>> m_playerHits;              // m_lock
-  std::vector<proto::Message> m_hackOutbox;                                    // m_lock
-  std::vector<HackEvent> m_hackEvents;                                         // m_lock
+  std::map<proto::VehicleRef, proto::VehicleDamage> m_vehicleDamage; // m_lock
+  std::map<proto::VehicleRef, proto::Gunner> m_gunners;              // m_lock
+  std::map<proto::VehicleRef, proto::GunnerAim> m_aims;              // m_lock
+  std::map<proto::PlayerId, proto::VehicleCombat> m_seatCombat;      // m_lock
+  vehiclecombat::BumpLedger m_bumps;                                 // m_lock
+  vehiclecombat::BumpLedger m_streetBumps;                        // m_lock; by vehicle, not player
+  std::vector<consistency::Timed<proto::PlayerHit>> m_playerHits; // m_lock
+  std::vector<proto::Message> m_hackOutbox;                       // m_lock
+  std::vector<HackEvent> m_hackEvents;                            // m_lock
   std::vector<std::pair<proto::PlayerId, proto::NpcActionReply>> m_npcReplies; // m_lock
   std::vector<ActionEvent> m_actionEvents;                                     // m_lock
   mutable std::mutex m_heldLock;

@@ -2421,6 +2421,7 @@ void Runtime::ResetSession() {
     m_aims.clear();
     m_seatCombat.clear();
     m_bumps.Clear();
+    m_streetBumps.Clear();
     m_ownDamage.clear();
     m_ownSaidDestroyed.clear();
     m_ownBodies.Clear();
@@ -2878,6 +2879,26 @@ void Runtime::PushBump(const proto::VehicleBump &bump) {
   const auto now = HostNowUs();
   std::lock_guard _(m_lock);
   m_bumps.Receive(bump, now);
+}
+
+void Runtime::NoteStreetContact(proto::TrafficId id, float strength) {
+  const auto now = HostNowUs();
+  std::lock_guard _(m_lock);
+  m_streetBumps.Contact(id, now, strength);
+}
+
+void Runtime::PushStreetBump(const proto::TrafficHit &hit) {
+  const auto now = HostNowUs();
+  std::lock_guard _(m_lock);
+  m_streetBumps.Receive(
+      {.player = hit.id, .impulse = hit.impulse, .position = hit.position, .atUs = hit.timeUs},
+      now);
+}
+
+std::vector<vehiclecombat::BumpLedger::Push> Runtime::TakeDueStreetPushes() {
+  const auto now = HostNowUs();
+  std::lock_guard _(m_lock);
+  return m_streetBumps.Due(now);
 }
 
 std::vector<vehiclecombat::BumpLedger::Push> Runtime::TakeDuePushes() {

@@ -230,8 +230,9 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   V drives; never the one our V rides in (held again as our V gets in). Who sits
   in it is hurt, thrown off or ragdolled by its own game alone: a copy's health,
   dents and wreck are its owner's word, its rider is not knocked off here
-  (`RiderElsewhere`). Not for the street's cars, nor in
-  our slow motion (a copy's speed reads off there). Two games 0.1 to 0.25 s apart,
+  (`RiderElsewhere`). The street's cars a partner's game
+  runs too (`traffic.md`, "A ram"). Not in our slow motion (a copy's speed reads off there): firm
+  there for that moment, the push told all the same. Two games 0.1 to 0.25 s apart,
   a hit of 5 to 25 m/s: each car hit once, as hard as between two cars
   (`tests/ramming_test.cpp`). Not run in game; a truck's length is not read (let
   loose later, a wall still at a low speed). Scenarios `wheels-shove`,

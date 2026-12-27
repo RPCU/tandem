@@ -622,6 +622,17 @@ struct TandemTrafficRules : Red::IScriptable {
     return traffic::StaysInOurTraffic(crowd, managed, takerDrivesIt);
   }
   static bool DrivesOn(std::int32_t flags, bool remote) { return traffic::DrivesOn(flags, remote); }
+  static bool LooksAt(Red::Vector4 from, float yaw, Red::Vector4 at) {
+    return traffic::LooksAt(Flat(from), yaw, Flat(at));
+  }
+  static bool Shoved(float push) { return traffic::Shoved(push); }
+  static bool LaneAgain(float since, float speed) { return traffic::LaneAgain(since, speed); }
+  // How far from its body a car of ours is told (W 1: it jumped now).
+  static Red::Vector4 GlideOff(Red::Vector4 off, Red::Vector4 from, Red::Vector4 to,
+                               Red::Vector4 velocity, float seconds) {
+    const auto g = traffic::GlideOff(Flat(off), Flat(from), Flat(to), Flat(velocity), seconds);
+    return {g.off.x, g.off.y, g.off.z, g.hop ? 1.f : 0.f};
+  }
   static bool JoinsNow(float speed, Red::Vector4 at, Red::Vector4 forward, Red::Vector4 right,
                        Red::DynArray<Red::Vector4> others) {
     std::vector<proto::Vec3> spots;
@@ -858,6 +869,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(CarGiveRefused);
   RTTI_METHOD(StaysInOurTraffic);
   RTTI_METHOD(DrivesOn);
+  RTTI_METHOD(LooksAt);
+  RTTI_METHOD(Shoved);
+  RTTI_METHOD(LaneAgain);
+  RTTI_METHOD(GlideOff);
   RTTI_METHOD(JoinsNow);
   RTTI_METHOD(JoinOff);
   RTTI_METHOD(RetireStep);

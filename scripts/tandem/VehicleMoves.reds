@@ -549,15 +549,20 @@ public class TandemVehicleMoves {
   // back. Never the one our V rides in. True: moved here, not by MoveBody.
   // script logic: it reads two bodies and moves one; when is ramming.hpp's.
   private func Ramming(moved: ref<TandemMoved>, car: ref<GameObject>, is: Vector4, said: Vector4, turn: Quaternion, now: Float, exact: Double, step: Float) -> Bool {
+    let ours = this.OurWheels(now);
+    // (A street of a hundred goes through here each frame: most end so.)
+    if moved.ram == 0 && (!IsDefined(ours) || Vector4.Distance(ours.GetWorldPosition(), said) > 40.0) {
+      moved.said = said;
+      return false;
+    }
     let id = car.GetEntityID();
     let body = car as VehicleObject;
-    let ours = this.OurWheels(now);
     let their = (said - moved.said) * (1.0 / MaxF(step, 0.001));
     moved.said = said;
-    if !IsDefined(body) || !this.m_moveHold || moved.teleportOnly || moved.physicsOff || id == this.RideParent(now) {
+    if !IsDefined(body) || IsDefined(car as AVObject) || !this.m_moveHold || moved.teleportOnly || moved.physicsOff || id == this.RideParent(now) {
       return this.Unram(moved);
     }
-    let rams = IsDefined(ours) && Vector4.Distance(ours.GetWorldPosition(), said) < 40.0 && TandemRamRules.Rams(ours.GetWorldPosition(), ours.GetLinearVelocity(), ours.GetWorldYaw(), said, their, body.GetWorldYaw());
+    let rams = IsDefined(ours) && TandemRamRules.Rams(ours.GetWorldPosition(), ours.GetLinearVelocity(), ours.GetWorldYaw(), said, their, body.GetWorldYaw());
     if moved.ram == 0 && !rams {
       return false;
     }
@@ -617,8 +622,10 @@ public class TandemVehicleMoves {
       let player = this.system.LastCarOwnerOf(moved.body);
       if player != 0u {
         TandemWheels.SendBump(player, push, body.GetWorldPosition());
+        TandemNative.Log(s"vehicles: our car hit player \(player)'s \(IsDefined(body as BikeObject) ? "bike" : "car"): it gives way here (\(Vector4.Length(push)) m/s)");
+      } else if IsDefined(this.system.Traffic()) {
+        this.system.Traffic().RamTold(moved.body, body, push);
       }
-      TandemNative.Log(s"vehicles: our car hit player \(player)'s \(IsDefined(body as BikeObject) ? "bike" : "car"): it gives way here (\(Vector4.Length(push)) m/s)");
     }
     if next == 3 {
       moved.ramOff = Vector4(off.X, off.Y, off.Z, 0.0);
