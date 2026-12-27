@@ -80,7 +80,7 @@ public abstract class VmStubsOwnContent {
 
   public static func TandemStory_OwnFacts(id: String) -> array<String> {
     let facts: array<String>;
-    if Equals(id, "ma_vm_31") {
+    if Equals(id, "ma_vm_31") && TandemVmGetInt("own no facts") == 0 {
       ArrayPush(facts, "ma_vm_31_finished");
     }
     return facts;
@@ -393,6 +393,46 @@ public class TandemVmTestOwnContent {
     TandemVmEqualInt(TandemVmTestOwnContent.Fact(), 0, "nothing set again");
     TandemVmEqualInt(story.vmPersisted, 0, "nor counted again");
     TandemVmSetInt("own piece", 0);
+  }
+
+  // No pin of it on our map (a gig's our world does not show): its facts and
+  // its journal quest decide, in the pass that gives the pin up, the last one
+  // of the load. With nothing to read it stays uncounted.
+  public static func TestNoPinItsFactsDecide() -> Void {
+    let story = TandemVmTestOwnContent.AtHome(1, 0);
+    ArrayClear((TandemVmGet("GetMappinSystem") as VmMappins).vmPins);
+    TandemVmSetInt("own people", 1);
+    TandemVmSetInt("people", 5);
+    TandemVmSetInt("bodies", 0);
+    TandemVmSetStr("sent away", "");
+    let own = new TandemOwnContent();
+    own.Start(GetGameInstance(), story);
+    let i = 0;
+    while i < 11 {
+      own.StoryTick(1.0 + Cast<Float>(i) * 5.5, true, false, false);
+      i += 1;
+    }
+    TandemVmEqualInt(TandemVmTestOwnContent.Fact(), 0, "its pin waited for");
+    own.StoryTick(61.5, true, false, false);
+    TandemVmEqualInt(TandemVmTestOwnContent.Fact(), 1, "given up: its fact set");
+    TandemVmEqualInt(TandemVmGetInt("own state"), 8, "counted by its fact");
+    TandemVmEqualInt(story.vmPersisted, 1, "in the save");
+    TandemVmEqualStr(TandemVmGetStr("sent away"), "s #vm_car; c #vm_com; ", "its people sent away");
+    // Nothing of it can be read here: no fact known, no quest, no pin.
+    story = TandemVmTestOwnContent.AtHome(1, 0);
+    ArrayClear((TandemVmGet("GetMappinSystem") as VmMappins).vmPins);
+    TandemVmSetInt("own no facts", 1);
+    own = new TandemOwnContent();
+    own.Start(GetGameInstance(), story);
+    i = 0;
+    while i < 13 {
+      own.StoryTick(1.0 + Cast<Float>(i) * 5.5, true, false, false);
+      i += 1;
+    }
+    TandemVmEqualInt(TandemVmGetInt("own state"), 0, "nothing to read: not counted");
+    TandemVmSetInt("own no facts", 0);
+    TandemVmSetInt("own piece", 0);
+    TandemVmSetInt("own people", 0);
   }
 
   // A pin that would not take done: not counted, its people left, tried again

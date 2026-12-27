@@ -482,7 +482,7 @@ where the join's save left it. A piece is made to
 stand in our own world only (`TandemStorySystem.Solo`: never between a
 session's end and the load of our own save, the host's world still in memory),
 and counted in the ledger only once its pin, facts and journal quest read as
-done there; one a save counts while its pin is open is put right. At a load
+done there (no pin on our map after a minute: the other two alone); one a save counts while its pin is open is put right. At a load
 with no session a tick of its own does it (`BeginOwnAtHome`), at rest again
 within a minute. Until 2026-12-27 the pass could run in that gap: counted in
 the host's world, the activity stayed open at home, its people gone

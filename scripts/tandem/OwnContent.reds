@@ -328,17 +328,20 @@ public class TandemOwnContent {
     return IsDefined(mappin) && EnumInt(mappin.GetPhase()) == 0;
   }
 
-  // Read back in our own world: its pin, its facts, its journal quest.
+  // Read back in our own world: its pin, its facts, its journal quest. With
+  // no pin on our map (a gig's our world does not show) the other two decide,
+  // if it has either.
   private func ReadsDone(id: String, questHash: Uint32, mappin: ref<IMappin>) -> Bool {
-    let done = this.PinDone(mappin);
     let quests = GameInstance.GetQuestsSystem(this.m_game);
-    for fact in TandemStory.OwnFacts(id) {
-      done = done && quests.GetFactStr(fact) >= 1;
-    }
     let journal = this.m_story.JournalOf();
     let entry: wref<JournalEntry> = null;
     if questHash != 0u {
       entry = journal.GetEntry(questHash);
+    }
+    let facts = TandemStory.OwnFacts(id);
+    let done = IsDefined(mappin) ? this.PinDone(mappin) : ArraySize(facts) > 0 || IsDefined(entry);
+    for fact in facts {
+      done = done && quests.GetFactStr(fact) >= 1;
     }
     return done && (!IsDefined(entry) || Equals(journal.GetEntryState(entry), gameJournalEntryState.Succeeded));
   }
