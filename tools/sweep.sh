@@ -289,6 +289,27 @@ for name in "${names[@]}"; do
   }
 done
 [ -n "$regression" ] || [ -n "$list" ] || load_prints "${names[@]}"
+# The recordings these replay, looked at before a game is taken: one this build
+# cannot read is made anew first, by the scenario that records it, on the first
+# game and alone (tools/recordings.py). One made by hand, or by a scenario that
+# needs what is not here, is said: those that replay it fail at once, by its name.
+# (Said on stderr: --list is read by programs.)
+recorders=()
+{
+  python3 tools/recordings.py "${names[@]}" | sed 's/^/== /' || true
+  while read -r name; do
+    if is_by_hand "$name" || { [ -z "${PILOT:-}" ] && grep -q '^# needs the pilot' "$(file_of "$name")"; }; then
+      echo "== $name is not run by itself: by hand, or PILOT=1"
+      continue
+    fi
+    recorders+=("$name")
+  done < <(python3 tools/recordings.py --makers "${names[@]}" 2>/dev/null || true)
+} >&2
+if [ ${#recorders[@]} -gt 0 ]; then
+  mapfile -t names < <(printf '%s\n' "${names[@]}" | grep -vxF -f <(printf '%s\n' "${recorders[@]}"))
+  [ -n "$list" ] || load_prints "${recorders[@]}"
+  mapfile -t recorders < <(order "${recorders[@]}")
+fi
 instances=${instances:-1}
 mapfile -t ordered < <(order "${names[@]}" | if [ -n "$risk" ]; then python3 tools/sweep-order.py ${list:+--why}; else cat; fi)
 [ ${#ordered[@]} = "${#names[@]}" ] || {
@@ -377,8 +398,10 @@ mapfile -t sliced < <(slices)
 
 if [ -n "$list" ]; then
   if [ "$instances" = 1 ]; then
+    [ ${#recorders[@]} = 0 ] || printf '%s\n' "${recorders[@]}" | awk -F'\t' '{ printf "%-28s %s\n", $1, $2 }'
     printf '%s\n' "${ordered[@]}" | awk -F'\t' '{ printf "%-28s %s\n", $1, $2 }'
   else
+    [ ${#recorders[@]} = 0 ] || printf '%s\n' "${recorders[@]}" | awk -F'\t' -v g="${games[0]}" '{ printf "%-28s %-6s %s\n", $1, g, $2 }'
     printf '%s\n' "${sliced[@]}" | awk -F'\t' -v games="${games[*]}" 'BEGIN { ng = split(games, g, " ") }
       { printf "%-28s %-6s %s\n", $1, g[$3 + 1], $2; n[$3]++ }
       END { for (s = 0; s < ng; s++) printf "== %s: %d scenarios\n", g[s + 1], n[s] }'
@@ -469,6 +492,7 @@ classify() {
   'degraded: '*) echo degraded && return ;;
   *'not in its test state'* | *'world stands still after its test reset'*) echo reset && return ;;
   *'is not running this build'*) echo launch && return ;;
+  *' is of another build: '*) echo recording && return ;;
   *"pilot's routine"*) echo pilot && return ;;
   *'did not hold, the rest ran'*) echo misses && return ;;
   esac
@@ -660,6 +684,27 @@ prep_pid=''
 began=$SECONDS
 # (The game machine's clock: the dumps are its files.)
 began_there=$(remote 'date +%s' 2>/dev/null || date +%s)
+if [ ${#recorders[@]} -gt 0 ]; then
+  echo "== first, what records them anew: $(printf '%s\n' "${recorders[@]}" | cut -f1 | paste -sd' ' -)"
+  (
+    tag=''
+    if [ "$instances" != 1 ]; then
+      # (As the first game's slice has it, below.)
+      export TANDEM_PARALLEL=1
+      unset TANDEM_INSTANCE PILOT_INSTANCE TANDEM_GAME_PORT TANDEM_PARTNER
+      export TANDEM_INSTANCE=${games[0]}
+      TANDEM_GAME_PORT=27450
+      [ -z "$regression" ] || TANDEM_GAME_PORT=27550
+      export TANDEM_GAME_PORT
+      if [ "${games[0]}" != main ]; then
+        unset GAME_DIR
+        export INSTANCE_DISPLAY=${INSTANCE_DISPLAY:-headless}
+      fi
+      tag="${games[0]} "
+    fi
+    sweep_slice "$out/results-first.txt" "$tag" "${recorders[@]}"
+  ) || true
+fi
 if [ "$instances" = 1 ]; then
   echo "== sweep: ${#ordered[@]} scenarios, at most $limit s each: $results"
   if [ -n "$needs_partner" ]; then
@@ -678,6 +723,10 @@ if [ "$instances" = 1 ]; then
     rm -f "$out/results-solo.txt" "$out/results-paired.txt"
   else
     sweep_slice "$results" '' "${ordered[@]}"
+  fi
+  if [ -f "$out/results-first.txt" ]; then
+    cat "$results" >>"$out/results-first.txt"
+    mv "$out/results-first.txt" "$results"
   fi
 else
   # Beside each other (docs/architecture/two-instances.md, "Sweeps on two
@@ -755,7 +804,7 @@ else
     ) || true
   fi
   # One results.txt, in the sweep's order.
-  printf '%s\n' "${ordered[@]}" "${pairs[@]}" | cut -f1 | awk -F'\t' 'FNR == NR { order[++n] = $1; next } { line[$1] = $0 }
+  printf '%s\n' "${recorders[@]}" "${ordered[@]}" "${pairs[@]}" | cut -f1 | awk -F'\t' 'FNR == NR { order[++n] = $1; next } { line[$1] = $0 }
     END { for (i = 1; i <= n; i++) if (order[i] in line) print line[order[i]] }' - "$out"/results-*.txt >"$results"
   awk -F'\t' '{ ran[$7]++; if ($2 == "PASS") passed[$7]++ } END { for (g in ran) printf "== %s: %d/%d passed\n", g, passed[g], ran[g] }' "$results" | sort
 fi
@@ -791,7 +840,7 @@ else
   echo "== no crash dump from any game"
 fi
 # A regression run that skipped nothing and ran every one: the weekly full run.
-if [ -n "$regression" ] && [ -n "$full" ] && [ "$ran" = "${#names[@]}" ]; then
+if [ -n "$regression" ] && [ -n "$full" ] && [ "$ran" = "$((${#names[@]} + ${#recorders[@]}))" ]; then
   printf '@full\t-\t%s\t%s\n' "$(date +%F)" "$passed/$ran" >>"$passes"
 fi
 [ "$passed" = "$ran" ] && [ -z "$dumps" ]

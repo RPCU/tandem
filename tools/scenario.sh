@@ -625,6 +625,21 @@ ensure() {
 # (~/.cache/tandem/recordings/NAME), else the scenario fails. A mock host
 # that replays nothing gives the game no NPC and no recorded player
 # (presence-npc-voices waited for a puppet that never came, 2026-11-28).
+# recording_fits FILE: this build's mock player reads all it needs of it. One of
+# another build played in part: the scenario failed later for a wrong reason, or
+# passed on nothing (npcs.rec under protocol 57, 2026-12-27). It fails here, and
+# names the recording and what records it (tools/scenarios/recordings.txt).
+recording_fits() {
+  local said maker
+  said=$(timeout 20 build/linux/peer/tandem-peer recording-check "$1" 2>/dev/null </dev/null | grep -m1 ' is of another build: ' || true)
+  [ -n "$said" ] || return 0
+  maker=$(awk -v f="$(basename "$1")" '$1 == f { $1 = ""; sub(/^ /, ""); print }' tools/scenarios/recordings.txt)
+  case ${maker:-by hand} in
+  'by hand') said+=' by hand (docs/architecture/recordings.md)' ;;
+  *) said+=" with scenario $maker" ;;
+  esac
+  fail "$said"
+}
 recordings_here() {
   local shared=${XDG_CACHE_HOME:-$HOME/.cache}/tandem/recordings want=0 arg
   for arg in "$@"; do
@@ -637,6 +652,7 @@ recordings_here() {
         fail "no $arg here (recordings are not in git): copy it to $shared/$(basename "$arg") (recordings.md)"
       fi
     fi
+    if [ "$want" = 1 ] && [ "$arg" != - ]; then recording_fits "$arg"; fi
     want=0
     case $arg in --replay | --play-session) want=1 ;; esac
   done
@@ -936,6 +952,7 @@ host_world() {
     if [ "$replay" = - ]; then peer host "$@"; else peer host --replay "$replay" "$@"; fi
     return
   fi
+  recording_fits "$file"
   beside=$(build/linux/peer/tandem-peer play-info "$file" | sed -n 's/^beside: //p')
   [ -n "$beside" ] || fail "$file holds no state of its host"
   echo "  hosting the recorded session $file"
@@ -976,6 +993,7 @@ play() {
     peer join "$address:$port" "$@"
     return
   fi
+  recording_fits "$file"
   beside=$(build/linux/peer/tandem-peer play-info "$file" | sed -n 's/^beside: //p')
   [ -n "$beside" ] || fail "$file holds no state of its V"
   echo "  replaying $file"

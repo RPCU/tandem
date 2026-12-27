@@ -791,6 +791,7 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "       tandem-peer join ADDRESS[:PORT] [options]\n"
          "       tandem-peer join --code CODE --relay HOST[:PORT] [options]\n"
          "       tandem-peer play-info FILE   what a gameplay recording holds, where it starts\n"
+         "       tandem-peer recording-check FILE...  whether this build can play them\n"
          "       tandem-peer sim --role host|join ...  a simulated second game (sim --help)\n"
          "       tandem-peer sim-fuzz ...     simulated games against each other, seed by seed\n"
          "       tandem-peer shape LISTEN HOST:PORT [link flags]  a bad link between two "
@@ -2934,7 +2935,7 @@ public:
     std::uint64_t atUs;
     tandem::proto::Message message;
   };
-  static std::vector<Entry> Load(const std::string &path) {
+  static std::vector<Entry> Load(const std::string &path, tandem::play::Unread *unread = nullptr) {
     std::vector<Entry> out;
     std::ifstream in(path, std::ios::binary);
     for (;;) {
@@ -2946,7 +2947,10 @@ public:
       std::vector<std::byte> bytes(size);
       if (!in.read(reinterpret_cast<char *>(bytes.data()), size))
         break;
-      if (auto message = tandem::proto::Decode(bytes))
+      auto message = tandem::proto::Decode(bytes);
+      if (unread)
+        unread->Note(bytes, message.has_value());
+      if (message)
         out.push_back({at, std::move(*message)});
     }
     return out;
@@ -5473,6 +5477,42 @@ int TraceMain(std::string_view command, const std::vector<std::string> &args) {
   return result.Clean() ? 0 : 1;
 }
 
+// Why a recording cannot be played by this build ("": it can): a play's
+// or a session's file, or an NPC recording, told by its first bytes.
+std::string StaleRecording(const std::string &path) {
+  std::string error, lost;
+  if (const auto recording = tandem::play::Load(path, error)) {
+    lost = recording->unread.Stale(tandem::play::NeededBy(recording->header.kind));
+  } else {
+    tandem::play::Unread unread;
+    Recording::Load(path, &unread);
+    lost = unread.Stale(tandem::play::NeededByNpcs());
+  }
+  // (tools/scenario.sh and tools/recordings.py read this line.)
+  return lost.empty()
+             ? ""
+             : std::format("replay: {} is of another build: {} not readable; record it anew", path,
+                           lost);
+}
+
+// recording-check FILE...: a line for each that cannot be played here; 1 when
+// there is one, 2 when a file is not there.
+int RecordingCheck(const std::vector<std::string> &paths) {
+  int status = 0;
+  for (const auto &path : paths) {
+    if (!std::filesystem::is_regular_file(path)) {
+      std::cout << std::format("replay: no file {}\n", path);
+      status = 2;
+    } else if (const auto stale = StaleRecording(path); !stale.empty()) {
+      std::cout << stale << '\n';
+      status = std::max(status, 1);
+    } else {
+      std::cout << std::format("replay: {} can be played\n", path);
+    }
+  }
+  return status;
+}
+
 int PlayInfo(const std::string &path) {
   std::string error;
   const auto recording = tandem::play::Load(path, error);
@@ -5735,6 +5775,8 @@ static int Shape(const std::vector<std::string> &args) {
 int main(int argc, char **argv) {
   if (argc >= 3 && std::string_view(argv[1]) == "play-info")
     return PlayInfo(argv[2]);
+  if (argc >= 3 && std::string_view(argv[1]) == "recording-check")
+    return RecordingCheck(std::vector<std::string>(argv + 2, argv + argc));
   // Golden traces (tandem/trace.hpp): replayed through this build's core.
   if (argc >= 3 &&
       (std::string_view(argv[1]) == "trace-replay" || std::string_view(argv[1]) == "trace-info" ||
@@ -5755,6 +5797,13 @@ int main(int argc, char **argv) {
     std::cout << "options ok\n";
     return 0;
   }
+  // A recording of another build plays in part, or not at all, and the test it
+  // is for fails later for another reason or passes on nothing: not begun.
+  for (const auto &file : {options.replayFile, options.playSessionFile, options.playFile})
+    if (const auto stale = file.empty() ? std::string() : StaleRecording(file); !stale.empty()) {
+      Log("{}", stale);
+      return 3;
+    }
   // --play-session: a real host's session instead of the mode's motion and
   // --replay (its V's body: the rig the guest gives our puppet).
   std::optional<tandem::play::Player> sessionPlay;

@@ -23,5 +23,6 @@ check() { # WANT LINE
 check reset 'the game is not in its test state'
 check reset "the game's world stands still after its test reset (world running, sim time 1.0 s then 1.0 s a second later): an earlier scenario left it so"
 check reset "the partner game's world stands still after its test reset (world running, sim time 1.0 s then 1.0 s a second later): an earlier scenario left it so"
+check recording 'replay: recordings/npcs.rec is of another build: 40 of 40 NpcSpawn not readable; record it anew with scenario npcs-host'
 check other 'the host stands somewhere else'
 echo "tools_sweep_class: passed"

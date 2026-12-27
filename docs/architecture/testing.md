@@ -625,7 +625,8 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   `referee`, `threads` (a hook beside the script tick), `degraded` (the
   game ran on a lesser path the scenario did not declare: `degradations.md`),
   `reset` (not in
-  the test state), `launch` (`ensure` failed), `pilot`, `staging` (its test was never
+  the test state), `launch` (`ensure` failed), `recording` (one the
+  scenario replays is of another build: recordings.md), `pilot`, `staging` (its test was never
   reached: run once more at once, `NAME.staging.log` the first try, named
   in the result and at the end, passed or not, and no pass noted for a later skip;
   `SWEEP_STAGING_TRIES=1`: not), `location` (the

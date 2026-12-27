@@ -8,8 +8,11 @@
 
 #include <doctest/doctest.h>
 
+#include <array>
 #include <filesystem>
+#include <fstream>
 #include <functional>
+#include <span>
 #include <string>
 #include <unistd.h>
 
@@ -175,6 +178,60 @@ TEST_CASE("a replay stands for the recorded player: positions, cars, NPCs, times
   CHECK_FALSE(play::Adapt(proto::Revive{.target = 2}, alone, 0));
   // Not a V's own message: never replayed.
   CHECK_FALSE(play::Adapt(proto::NpcStates{}, mapping, 0));
+}
+
+TEST_CASE("a recording says what this build no longer reads of it") {
+  const auto spawn = proto::Encode(proto::NpcSpawn{.npc = 1, .record = 2});
+  const auto states = proto::Encode(proto::NpcStates{.seq = 1});
+  const auto noise = proto::Encode(proto::Noise{});
+  const auto cut = [](const std::vector<std::byte> &bytes) {
+    return std::span(bytes).first(bytes.size() - 1); // as a field it lacks
+  };
+  REQUIRE_FALSE(proto::Decode(cut(spawn)));
+
+  play::Unread unread;
+  for (int i = 0; i < 3; ++i)
+    unread.Note(states, true);
+  CHECK(unread.Stale(play::NeededByNpcs()).empty());
+  // One of a kind that is not needed: played without it. All of them: told.
+  unread.Note(noise, true);
+  unread.Note(cut(noise), false);
+  CHECK(unread.Lost() == 1);
+  CHECK(unread.Stale(play::NeededByNpcs()).empty());
+  play::Unread whole;
+  whole.Note(cut(noise), false);
+  CHECK(whole.Stale(play::NeededByNpcs()) == "1 of 1 Noise");
+  // One of a needed kind.
+  unread.Note(spawn, true);
+  unread.Note(cut(spawn), false);
+  CHECK(unread.Stale(play::NeededByNpcs()) == "1 of 2 NpcSpawn");
+  // A kind of a later build, and nothing at all.
+  whole.Note(std::array{std::byte{0xff}}, false);
+  whole.Note({}, false);
+  CHECK(whole.Stale({}).starts_with("1 of 1 Noise, "));
+
+  // The same of a file.
+  const auto path = TempFile("unread");
+  std::string error;
+  {
+    play::Writer writer;
+    REQUIRE(writer.Open(path, {.startHostUs = kStart, .kind = play::Kind::Session}, error));
+    writer.Add(kStart, proto::NpcSpawn{.npc = 1, .record = 2});
+    writer.Close();
+    std::ofstream more(path, std::ios::binary | std::ios::app);
+    const std::uint64_t at = 5;
+    const auto bytes = cut(spawn);
+    const auto size = static_cast<std::uint32_t>(bytes.size());
+    more.write(reinterpret_cast<const char *>(&at), sizeof at);
+    more.write(reinterpret_cast<const char *>(&size), sizeof size);
+    more.write(reinterpret_cast<const char *>(bytes.data()), size);
+  }
+  const auto recording = play::Load(path, error);
+  std::filesystem::remove(path);
+  REQUIRE_MESSAGE(recording, error);
+  CHECK(recording->entries.size() == 1);
+  CHECK(recording->skipped == 1);
+  CHECK(recording->unread.Stale(play::NeededBy(play::Kind::Session)) == "1 of 2 NpcSpawn");
 }
 
 TEST_CASE("a V's play recorded through one session replays the same through another") {

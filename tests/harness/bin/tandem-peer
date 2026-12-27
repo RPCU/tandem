@@ -3,6 +3,7 @@
 # file: tools/game.sh peer) as long as this process is there.
 case ${1:-} in
 play-info) exec fgc play-info "$@" ;;
+recording-check) exit 0 ;; # (the stage's recordings are empty files)
 esac
 fgc peer $$ "$(readlink /proc/$$/fd/1)" "$@" || exit
 trap 'exit 0' TERM INT

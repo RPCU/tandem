@@ -3,6 +3,7 @@
 #include "tandem/endpoint.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <type_traits>
 
@@ -45,6 +46,52 @@ constexpr bool kKept =
     // (seat-moves, 2026-12-21).
     std::is_same_v<M, proto::OwnCar>;
 } // namespace
+
+void Unread::Note(std::span<const std::byte> bytes, bool read) {
+  // (The first byte is the message's kind, whatever build wrote it: kinds are
+  // only ever added.)
+  auto &kind = m_kinds[bytes.empty() ? std::variant_size_v<proto::MessageVariant>
+                                     : std::to_integer<std::size_t>(bytes[0])];
+  ++kind.all;
+  kind.lost += read ? 0 : 1;
+}
+
+std::size_t Unread::Lost() const {
+  std::size_t lost = 0;
+  for (const auto &[id, kind] : m_kinds)
+    lost += kind.lost;
+  return lost;
+}
+
+std::string Unread::Stale(std::span<const std::size_t> needed) const {
+  std::string out;
+  for (const auto &[id, kind] : m_kinds) {
+    if (kind.lost == 0 || (kind.lost < kind.all && std::ranges::find(needed, id) == needed.end()))
+      continue;
+    out += (out.empty() ? "" : ", ") + std::to_string(kind.lost) + " of " +
+           std::to_string(kind.all) + " " + proto::NameOfKind(id);
+  }
+  return out;
+}
+
+namespace {
+template <class... M>
+constexpr std::array<std::size_t, sizeof...(M)> kKinds{
+    tandem::detail::IndexIn<M, proto::MessageVariant>::value...};
+} // namespace
+
+std::span<const std::size_t> NeededByNpcs() {
+  return kKinds<proto::NpcSpawn, proto::NpcStates, proto::NpcGone, proto::NpcHealth,
+                proto::NpcAnims>;
+}
+
+std::span<const std::size_t> NeededBy(Kind kind) {
+  if (kind == Kind::Session)
+    return kKinds<proto::PlayerState, proto::NpcSpawn, proto::NpcStates, proto::NpcMotion,
+                  proto::NpcGone, proto::World>;
+  return kKinds<proto::PlayerState, proto::PoseState, proto::Appearance, proto::Held, proto::Seat,
+                proto::VehicleState>;
+}
 
 bool Keeps(const proto::Message &message) {
   return std::visit([](const auto &m) { return kKept<std::decay_t<decltype(m)>>; }, message);
@@ -161,7 +208,9 @@ std::optional<Recording> Load(const std::filesystem::path &path, std::string &er
       recording.truncated = true;
       break;
     }
-    if (auto message = proto::Decode(bytes))
+    auto message = proto::Decode(bytes);
+    recording.unread.Note(bytes, message.has_value());
+    if (message)
       recording.entries.push_back({at, std::move(*message)});
     else
       ++recording.skipped;
