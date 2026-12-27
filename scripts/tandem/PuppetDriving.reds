@@ -126,7 +126,9 @@ public abstract class TandemPuppetDriving {
     let handed = TandemNative.AttachController(puppet.player, body);
     let driver = TandemNative.BodyDriver(body);
     puppet.controlled = handed && driver == 1;
-    puppet.lostAt = 0.0;
+    if puppet.controlled {
+      puppet.lostAt = 0.0;
+    }
     if puppet.reattachAt > 0.0 {
       puppet.reattachAt = 0.0;
       TandemNative.Log(s"player \(puppet.player): on foot again, movement controller back (\(puppet.controlled))\(TandemPuppetDriving.DriverText(driver))");
@@ -138,10 +140,21 @@ public abstract class TandemPuppetDriving {
     return driver == 1 ? "" : driver == 0 ? ", none on its body" : s", the game's own on its body (type \(driver - 2))";
   }
 
+  // How long a reaction of the game's may have the body before it is taken for
+  // stuck, in seconds: a car's touch had it for under 4.9 (garage-summon,
+  // 2026-12-26).
+  public static func ReactionMost() -> Float {
+    return 8.0;
+  }
+
   // Our controller taken from its body by the game's own (a hit's reaction),
-  // no seat in it (core puppets::LostController): the engine's offer is taken
-  // again (ControllerDue), and lost for good, the body is watched as one out of
-  // a seat is (OnFoot, which waits for it to be up).
+  // no seat in it (core puppets::LostController). While the reaction plays, its
+  // controller has a priority and the engine refuses ours: waited for. Once it
+  // is over the idle one is on the body, which has none: ours is handed over
+  // then (the engine's offer, ControllerDue, does not always come). Lost for
+  // good, the body is watched as one out of a seat is (OnFoot, which waits for
+  // it to be up).
+  // script logic: gathers whose controller the body has for the core's rules
   public static func WatchLost(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>, mirror: Bool) -> Void {
     let now = system.Now();
     if mirror || puppet.footAt > 0.0 || now < puppet.lostCheckAt {
@@ -149,17 +162,32 @@ public abstract class TandemPuppetDriving {
     }
     puppet.lostCheckAt = now + TandemPuppetRules.LostCheck();
     let body = entities.GetEntity(puppet.id) as ScriptedPuppet;
-    if !IsDefined(body) || !TandemPuppetRules.LostController(puppet.controlled, TandemNative.BodyDriver(body) == 1, TandemPuppetDriving.Placed(system, puppet, body)) {
+    let driver = IsDefined(body) ? TandemNative.BodyDriver(body) : 1;
+    // (Handed over and refused, it is not ours, and still lost.)
+    let had = puppet.controlled || puppet.lostAt > 0.0;
+    if !IsDefined(body) || !TandemPuppetRules.LostController(had, driver == 1, TandemPuppetDriving.Placed(system, puppet, body)) {
       puppet.lostAt = 0.0;
       return;
     }
     if puppet.lostAt <= 0.0 {
       puppet.lostAt = now;
-    } else if TandemPuppetRules.LostForGood(now - puppet.lostAt) {
+    }
+    let lostFor = now - puppet.lostAt;
+    if driver == 2 {
+      TandemPuppetDriving.Attach(puppet, entities);
+      if puppet.controlled {
+        TandemNative.Log(s"player \(puppet.player): our controller back on its body, \(lostFor) s after the game's own was seen on it");
+        return;
+      }
+    }
+    if driver > 2 ? lostFor >= TandemPuppetDriving.ReactionMost() : TandemPuppetRules.LostForGood(lostFor) {
       puppet.lostAt = 0.0;
+      // (Not ours any more, or OnFoot would hand it back here.)
+      puppet.controlled = false;
+      puppet.footFree = false;
       puppet.footAt = now;
       puppet.footAgain = 0.0;
-      TandemNative.Log(s"player \(puppet.player): our controller gone from its body\(TandemPuppetDriving.DriverText(TandemNative.BodyDriver(body))): watched until it is back");
+      TandemNative.Log(s"player \(puppet.player): our controller gone from its body\(TandemPuppetDriving.DriverText(driver)): watched until it is back");
     }
   }
 
@@ -193,6 +221,19 @@ public abstract class TandemPuppetDriving {
       puppet.stance = gamedataNPCStanceState.Invalid;
     }
     let driver = TandemNative.BodyDriver(body);
+    if driver <= 2 {
+      puppet.footFree = true;
+    } else if puppet.footFree {
+      // Free of its seat's, then taken by a reaction, before ours was on it
+      // (wheels-guest) or after (police-host-roadblock, 2026-12-26: a car's
+      // touch): not one a seat left. Its end is waited for (WatchLost).
+      puppet.footFree = false;
+      puppet.footAt = 0.0;
+      puppet.footAgain = 0.0;
+      puppet.lostAt = now;
+      puppet.lostCheckAt = 0.0;
+      return;
+    }
     let act = TandemPuppetRules.FootStep(driver == 1, now - puppet.footAt, puppet.footAgain > 0.0 ? now - puppet.footAgain : -1.0, TandemSummons.InView(game, body));
     if act == 1 {
       puppet.footAgain = now;

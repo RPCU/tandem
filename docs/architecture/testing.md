@@ -1785,9 +1785,19 @@ scenarios of a push, a dozen at most.
   caught**: `combat-friendly-fire-off` and `session-load-npcs` before their
   mends of 2026-12-24 (b6cb1a8ce, 27837e932): a scenario that never asks whether
   its subject happened looks well here (`happened N WHAT` is for that).
-- Two in three of a sample of 24 could be learnt; the others stage what the
-  stand-in has no idea of (a car's speed, a body turned, a save's folder) and
-  read `not rehearsed`.
+- About two in three can be learnt. The others compare measures with one another
+  (two places, a car's speed on both games, a sum of money, where texts lie):
+  numbers made up for them would prove nothing, and they read `not rehearsed`.
+  A mistake of bash in one is `WRONG` all the same, as far as it came.
+- A command that fails with nobody looking at its status ends a scenario when it
+  is none (a misspelt helper) or a judge of its own (python3, a tool); any other
+  is said, `(went on past a status of …)`, and passed over (`gave_up`,
+  `tools/scenario.sh`). Until 2026-12-26 all were passed over unsaid. The
+  rehearsal's controls plant a misspelt helper each time.
+- A story must not rest on the speed of the machine that learnt it: the answer a
+  wait wants is put at its second ask, and the two controls play on a game that
+  answers 0.4 s late as well (`laggy`). At a wait's last ask, as until
+  2026-12-27, `drive` was red in CI now and then.
 - It has no engine and runs none of our scripts. A pass says nothing about the
   mod, nor that a real game ever says the line (`tools/scenarios-seen.py`).
 - It plays in a process namespace of its own, on instances named `fake-…`, and
@@ -2028,6 +2038,11 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   three runs; #1461), a copy killed in its seat that is a ragdoll there (18:32,
   18:33; #1464). `coming back` (a guest whose line is lost) has only made-up
   logs: its lines come with that change.
+  `riders` counts from their car's body there on (debug line `street: vehicle N's
+  body is here`; an older log: from when it was asked for), and no longer than
+  they and their car are shared (`npcs: proxy N gone, not seen in a seat`): 8 of
+  14 and 8 of 18 late in two runs of 2026-12-27 were cars not there yet, 1 and 2
+  now; `pair-scan-bubble` 16:13 stays red.
   Not every finding was looked at, and of the older boss runs the cause is
   not proven. It reads what the mod says: a fault no line tells (a body drawn
   wrong, a sound) it does not see, and "--" means nothing to judge by.

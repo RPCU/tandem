@@ -2837,8 +2837,11 @@ public class TandemStorySystem extends ScriptableSystem {
       }
       TandemStory.OwnHostGave(reward, this.Now());
       RPGManager.GiveReward(this.GetGameInstance(), help);
-      TandemNative.Log(s"reward: helped with \(TandemNames.Of(reward)) (quest \(questHash)), a quest we finished alone: its XP and eddies, no items");
-      this.Notice("Reward-Helped");
+      let pays = TandemHelperPay.Pays(GetPlayer(this.GetGameInstance()), help);
+      TandemNative.Log(s"reward: helped with \(TandemNames.Of(reward)) (quest \(questHash)), a quest we finished alone: \(pays ? "its XP and eddies, no items" : "worth nothing by itself")");
+      if pays {
+        this.Notice("Reward-Helped");
+      }
       return;
     }
     this.Persist();
@@ -3079,10 +3082,8 @@ public class TandemStorySystem extends ScriptableSystem {
       evt.rewardName = TDBID.Create(StrAfterFirst(command, "reward "));
       GetPlayer(game).QueueEvent(evt);
       TandemNative.Log(s"story: reward \(StrAfterFirst(command, "reward ")) queued on our V");
-    } else if Equals(command, "story helper") {
-      TandemHelperPay.Report();
-    } else if Equals(command, "story helper give") || Equals(command, "story helper look") {
-      TandemHelperPay.Try(game, Equals(command, "story helper give"));
+    } else if Equals(command, "story helper") || StrBeginsWith(command, "story helper ") {
+      TandemHelperPay.Command(game, Equals(command, "story helper") ? "" : StrAfterFirst(command, "story helper "));
     } else if Equals(command, "story dump") {
       let hashes: array<Uint32>;
       let states: array<Int32>;

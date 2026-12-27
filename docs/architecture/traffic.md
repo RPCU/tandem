@@ -274,7 +274,14 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   stood, it is given to the nearest such partner as it last stood
   (`traffic::StreamedHeir`, `TandemTraffic.HandsLost`: `street: vehicle N
 … left our world by itself: handed to player P`): that partner's proxy
-  body stays and runs on, and ours is a proxy asked for as any other. Both
+  body stays and runs on, and ours is a proxy asked for as any other. **Only
+  to a player told of it**: the host moves no car (nor its riders, nor an NPC
+  given on foot) to one that is not linked with its giver (`Sees`): a partner
+  who has just joined, one that parted meanwhile. The car stays its
+  giver's (`ReturnTraffic`), or goes when the giver has no body of it either;
+  its riders never moved; an NPC on foot goes. A guest was given a car and
+  two riders 1.4 s after it joined, before its first word of the street
+  (`ids.unknown-npc`, outcomes-defeat-credit-host 2026-12-26). Both
   lines say what the car was at its last state (`LastSeen`: a lane car of
   the traffic, one the crowd parked, or neither; in our view or not; our
   V's distance; its speed). "No driver" (`CarFlags`' 1) is not "parked":

@@ -976,8 +976,8 @@ struct TandemNative : Red::IScriptable {
   // not usable).
   static std::int32_t
   SubmitAppearance(Red::Handle<Red::game::ui::ICharacterCustomizationState> state, bool male,
-                   bool voiceMale, Red::CString arms, Red::DynArray<Red::TweakDBID> items,
-                   Red::DynArray<TandemRecordHint> hints) {
+                   bool voiceMale, Red::CString arms, Red::CString element,
+                   Red::DynArray<Red::TweakDBID> items, Red::DynArray<TandemRecordHint> hints) {
     proto::Appearance appearance;
     appearance.body = male ? proto::Body::Male : proto::Body::Female;
     appearance.voice = voiceMale ? proto::Body::Male : proto::Body::Female;
@@ -993,7 +993,9 @@ struct TandemNative : Red::IScriptable {
       appearance.look.resize(proto::kMaxAppearanceKeys);
     const auto drawn = puppets::DrawnArmsOf(arms.c_str());
     appearance.drawnArms = static_cast<std::uint8_t>(drawn);
-    appearance.drawn = engine::CollectDrawn(state, male, puppets::DrawnGroup(drawn));
+    appearance.drawn = engine::CollectDrawn(
+        state, male,
+        {std::string(puppets::DrawnGroup(drawn)), puppets::ElementGroup(drawn, element.c_str())});
     // Our own look's pieces are on our disk: the check of a partner's.
     ModRecords::Get().CheckDepot(appearance.look);
     const auto keys = static_cast<std::int32_t>(appearance.look.size());
