@@ -1794,6 +1794,10 @@ scenarios of a push, a dozen at most.
   is said, `(went on past a status of …)`, and passed over (`gave_up`,
   `tools/scenario.sh`). Until 2026-12-26 all were passed over unsaid. The
   rehearsal's controls plant a misspelt helper each time.
+- A story must not rest on the speed of the machine that learnt it: the answer a
+  wait wants is put at its second ask, and the two controls play on a game that
+  answers 0.4 s late as well (`laggy`). At a wait's last ask, as until
+  2026-12-27, `drive` was red in CI now and then.
 - It has no engine and runs none of our scripts. A pass says nothing about the
   mod, nor that a real game ever says the line (`tools/scenarios-seen.py`).
 - It plays in a process namespace of its own, on instances named `fake-…`, and
