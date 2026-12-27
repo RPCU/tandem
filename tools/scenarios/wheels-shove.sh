@@ -4,7 +4,8 @@
 # where its driver's game says, it was a wall. The mock player's car stands
 # (0 m/s) and never moves for a push, so the copy goes and comes back.
 # To look at: wheels-shove-hit: the partner's car knocked aside, its V in it;
-# ours slowed by it, not stopped dead.
+# ours slowed by it, not stopped dead, and on its wheels: it rode up on the
+# other and leaned 61 degrees for 0.8 s (2026-12-27; from its recording).
 ensure host
 cmd god on
 cmd police off
@@ -30,14 +31,17 @@ mark
 $game pilot run "$out/shove.pilot" >"$out/pilot-shove.log" 2>&1 &
 driver=$!
 expect "vehicles: our car hit player [0-9]+'s (car|bike): it gives way here \([0-9.]+ m/s\)" 30
-query hit car player "$pid"
 shot wheels-shove-hit
+# How far it went while free, by its own line: asked for at the touch it had
+# gone 0.06 m, and 1.03 m half a second later (2026-12-27).
+expect 'vehicles: the car we hit is (led|put) back, [0-9.]+ m off' 10
+went=$(since | grep -oE 'the car we hit is (led|put) back, [0-9.]+' | grep -oE '[0-9.]+$' | head -1)
 wait "$driver" || true
 pause 5 # settle: led back (at most 4 s once free for 0.6 s)
 query back car player "$pid"
 metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'; }
-note "the partner's car: $(metres "$stood" "$hit") m off as it was hit, $(metres "$stood" "$back") m off 5 s later"
-expect_value "$(metres "$stood" "$hit")" '>=' 0.1
+note "the partner's car: $went m off once hit, $(metres "$stood" "$back") m off 5 s later"
+expect_value "$went" '>=' 0.1
 expect_value "$(metres "$stood" "$back")" '<=' 0.5
 await_value rider '~' ' seat_front_left ' 5 mounted puppet
 hits=$(since | grep -c 'vehicles: our car hit player' || true)
