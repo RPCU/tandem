@@ -3,7 +3,7 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
-#include "../degradations.hpp"
+#include "../log.hpp"
 #include "access.hpp"
 #include "lookkind.hpp"
 
@@ -14,7 +14,6 @@
 #include <RED4ext/ResourcePath.hpp>
 #include <RED4ext/Scripting/Natives/CResource.hpp>
 
-#include <format>
 #include <map>
 #include <optional>
 
@@ -88,13 +87,15 @@ puppets::Piece PieceOf(std::uint64_t resource) {
   piece.known = step;
   if (step == puppets::Piece::LeaveOff) {
     piece.token = {};
-    Degradations::Get().Fallback("record substituted",
-                                 std::format("a look's piece {:016x} is left off: {}", resource,
-                                             loaded   ? "it is no appearance"
-                                             : failed ? "it did not load"
-                                                      : "it was still loading after 20 s"));
+    log::Warn("look: the piece {:016x} is left off: {}", resource,
+              loaded ? "it is no appearance" : "it was still loading after 20 s");
   }
   return step;
+}
+
+bool LeftOff(std::uint64_t resource) {
+  const auto it = g_pieces.find(resource);
+  return it != g_pieces.end() && it->second.known == puppets::Piece::LeaveOff;
 }
 
 void ReleasePiece(std::uint64_t resource) {

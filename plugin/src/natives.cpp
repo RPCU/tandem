@@ -16,6 +16,7 @@
 #include "engine/guards.hpp"
 #include "engine/hooks.hpp"
 #include "engine/look.hpp"
+#include "engine/lookkind.hpp"
 #include "engine/ownlook.hpp"
 #include "engine/physics.hpp"
 #include "engine/pose.hpp"
@@ -1034,7 +1035,13 @@ struct TandemNative : Red::IScriptable {
         keys.push_back(key);
     if (keys.empty())
       return -1;
-    return engine::ScheduleLook(entity, keys);
+    const auto scheduled = engine::ScheduleLook(entity, keys);
+    // One that is no appearance: told as a mod's piece we lack is (once for
+    // this player, with how many).
+    for (const auto &key : keys)
+      if (engine::LeftOff(key.resource))
+        ModRecords::Get().Note(mods::Kind::LookPiece, key.resource, 0, player);
+    return scheduled;
   }
 
   // Whether this body took nothing of our V's look as it started, its drawn

@@ -15,6 +15,8 @@ namespace tandem::plugin::engine {
 bool CheckLookPieces();
 // Wait: it loads (asked for at the first call): ask again on a later tick.
 puppets::Piece PieceOf(std::uint64_t resource);
+// Known, and never given to the engine.
+bool LeftOff(std::uint64_t resource);
 // The engine has asked for it itself: ours is let go.
 void ReleasePiece(std::uint64_t resource);
 } // namespace tandem::plugin::engine

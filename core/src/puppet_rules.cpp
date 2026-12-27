@@ -25,7 +25,9 @@ Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, fl
 Piece PieceStep(bool loaded, bool failed, bool isAppearance, float waited) {
   if (loaded)
     return isAppearance ? Piece::Wear : Piece::LeaveOff;
-  return failed || waited >= kPieceLoads ? Piece::LeaveOff : Piece::Wait;
+  if (failed)
+    return Piece::Wear;
+  return waited >= kPieceLoads ? Piece::LeaveOff : Piece::Wait;
 }
 
 std::vector<proto::ShapePart> ShapeSteps(const std::vector<proto::ShapePart> &worn,

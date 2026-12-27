@@ -56,9 +56,10 @@ Relook RelookStep(bool wears, std::uint64_t worn, std::uint64_t wanted);
 inline constexpr std::int32_t kLookWearsAnother = -2;
 // A look's piece names a resource by its path. The engine looks an appearance
 // up in it whatever it is, and dies in one that is none (research
-// appearance.md §13.528), so each is loaded and its class read first: worn
-// once it is an appearance; left off when it is not, did not load, or is
-// still loading after kPieceLoads s. The native's answer meanwhile, for the
+// appearance.md §13.528), so each is loaded and its class read first: left off
+// when it is another class, or still loads after kPieceLoads s. One that does
+// not load is no danger and no news here: the engine skips it itself, and a
+// piece of a mod we lack is the resolver's (mods.hpp). The native's answer meanwhile, for the
 // script to ask again on the next tick: kLookLoading.
 inline constexpr std::int32_t kLookLoading = -3;
 inline constexpr float kPieceLoads = 20.f;

@@ -931,6 +931,7 @@ TEST_CASE("a look's piece is worn only once it is known to be an appearance") {
   CHECK(puppets::PieceStep(true, false, true, 60.f) == Piece::Wear);
   // A mesh, an entity, a scene: any other file of the game.
   CHECK(puppets::PieceStep(true, false, false, 0.1f) == Piece::LeaveOff);
-  CHECK(puppets::PieceStep(false, true, false, 0.1f) == Piece::LeaveOff);
+  // No such file: the engine's own to skip, as before.
+  CHECK(puppets::PieceStep(false, true, false, 0.1f) == Piece::Wear);
   CHECK(puppets::PieceStep(false, false, false, puppets::kPieceLoads) == Piece::LeaveOff);
 }

@@ -612,5 +612,9 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
 - So the path of any file of the game that is no `.app` (a mesh, an entity),
   sent as a piece of a V's look, ends every game that dresses that V.
   `ResourceDepot::ResourceExists` says only that there is such a file.
+- Both the changer and we load by the same call (`IssueLoadingRequest`,
+  0x1403E7240), so ArchiveXL's virtual `archive_xl\…` pieces (eyes, lashes,
+  brows) come to us as to it. `ResourceExists` alone does not know them: 60
+  kept logs say "does not see our own look (11 of 15 pieces)", 9 "15 of 15".
 - `lookkind.cpp` loads each piece by path first (the loader's request, as
   conversations and lipsync do) and reads its class.
