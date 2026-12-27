@@ -23,10 +23,12 @@
 #include <format>
 #include <intrin.h>
 #include <memory>
-#include <mutex>
+#include <string_view>
+#include <utility>
 
 namespace tandem::plugin::engine {
 namespace {
+constexpr std::string_view kFeature = feature::kTrace;
 // A Handle's release (0x140288DE0, 71586 calls in the exe): strong count at the
 // counter's +0, weak at +4; the last one destroys the object.
 constexpr std::uint32_t kReleaseHandle = 1228612078;
@@ -36,12 +38,20 @@ constexpr std::uint32_t kReleaseShared = 2816742918;
 // What gives a counter back to the allocator (0x14028DA70), once no weak
 // reference is left.
 constexpr std::uint32_t kFreeCounter = 3174633806;
-// Both start: push rbx; sub rsp, 30h / 20h; mov rdx, [rcx+8].
-constexpr std::array<std::uint8_t, 13> kHandleStart{0x40, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48,
-                                                    0x8B, 0x51, 0x08, 0x48, 0x8B, 0xD9};
-constexpr std::array<std::uint8_t, 13> kSharedStart{0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48,
-                                                    0x8B, 0x51, 0x08, 0x48, 0x8B, 0xD9};
-constexpr std::array<std::uint8_t, 7> kFreeStart{0x48, 0x83, 0xEC, 0x38, 0x4C, 0x8B, 0xC9};
+struct Code {
+  std::uint32_t hash;
+  std::uint32_t offset;
+  const char *bytes; // hex, no relative operands
+  const char *what;
+};
+constexpr Code kCode[] = {
+    // push rbx; sub rsp,30h; mov rdx,[rcx+8]; mov rbx,rcx
+    {kReleaseHandle, 0x00, "40534883ec30488b5108488bd9", "a handle's release"},
+    // push rbx; sub rsp,20h; mov rdx,[rcx+8]; mov rbx,rcx
+    {kReleaseShared, 0x00, "40534883ec20488b5108488bd9", "a shared pointer's release"},
+    // sub rsp,38h; mov r9,rcx
+    {kFreeCounter, 0x00, "4883ec384c8bc9", "what frees a handle's counter"},
+};
 
 struct Counter {
   std::atomic<std::uint32_t> strong, weak;
@@ -197,9 +207,28 @@ bool DetourShared(Pointer *pointer) {
   return !Watch(pointer, _ReturnAddress(), false) && g_shared(pointer);
 }
 
-template <std::size_t N> bool Same(std::uintptr_t at, const std::array<std::uint8_t, N> &expected) {
-  std::array<std::uint8_t, N> bytes{};
-  return at && CopyOut(reinterpret_cast<const void *>(at), bytes.data(), N) && bytes == expected;
+int Nibble(char c) {
+  if (c >= '0' && c <= '9')
+    return c - '0';
+  return c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+}
+
+// Whether the code there is the one measured (said when not).
+bool CodeMatches(const Code &code) {
+  const auto base = FindAddress(kFeature, code.what, code.hash);
+  if (!base)
+    return false;
+  std::array<std::uint8_t, 32> bytes{};
+  const auto size = std::strlen(code.bytes) / 2;
+  const auto at = base + code.offset;
+  bool same = size <= bytes.size() && InGameImage(at) && InGameImage(at + size - 1) &&
+              CopyOut(reinterpret_cast<const void *>(at), bytes.data(), size);
+  for (std::size_t i = 0; same && i < size; ++i)
+    same = bytes[i] == (Nibble(code.bytes[2 * i]) << 4 | Nibble(code.bytes[2 * i + 1]));
+  if (!same)
+    FeatureOff(kFeature, std::format("{} differs from 2.51 at +0x{:X} (or another mod's hook)",
+                                     code.what, code.offset));
+  return same;
 }
 } // namespace
 
@@ -207,15 +236,14 @@ std::string InstallHandleWatch(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginH
                                bool asked) {
   if (!asked)
     return "off";
-  const auto f = feature::kTrace;
-  const auto release = CodeOf(FindAddress(f, "a handle's release", kReleaseHandle));
-  const auto shared = CodeOf(FindAddress(f, "a shared pointer's release", kReleaseShared));
-  const auto free = CodeOf(FindAddress(f, "what frees a handle's counter", kFreeCounter));
-  if (!Same(release, kHandleStart) || !Same(shared, kSharedStart) || !Same(free, kFreeStart)) {
-    log::Error("handle watch: off, the code differs from 2.51");
+  bool ok = true;
+  for (const auto &code : kCode)
+    ok = CodeMatches(code) && ok; // every mismatch named
+  if (!ok)
     return "off (code differs from 2.51)";
-  }
-  g_free = reinterpret_cast<FreeCounter>(free);
+  const auto release = FindAddress(kFeature, "a handle's release", kReleaseHandle);
+  const auto shared = FindAddress(kFeature, "a shared pointer's release", kReleaseShared);
+  g_free = Find<FreeCounter>(kFeature, "what frees a handle's counter", kFreeCounter);
   g_slots = std::make_unique<Slot[]>(kSlots);
   g_handleTarget = reinterpret_cast<void *>(release);
   g_sharedTarget = reinterpret_cast<void *>(shared);
