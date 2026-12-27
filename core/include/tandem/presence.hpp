@@ -228,7 +228,7 @@ struct RecordMusic {
 };
 inline constexpr float kRecordNear = 30.f, kRecordGone = 40.f;
 bool RecordNear(bool was, bool plays, float metres);
-RecordMusic RecordStep(RecordMusic was, bool ours, bool near);
+RecordMusic RecordStep(RecordMusic was, bool ours, bool beside);
 
 // Where the partner is from our camera: how far, and which way when the
 // camera does not see them.

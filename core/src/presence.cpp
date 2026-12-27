@@ -328,9 +328,9 @@ bool RecordNear(bool was, bool plays, float metres) {
   return plays && metres >= 0.f && metres <= (was ? kRecordGone : kRecordNear);
 }
 
-RecordMusic RecordStep(RecordMusic was, bool ours, bool near) {
-  const bool hushed = near && (was.hushed || ours);
-  return {.theirs = near && !hushed, .hushed = hushed};
+RecordMusic RecordStep(RecordMusic was, bool ours, bool beside) {
+  const bool hushed = beside && (was.hushed || ours);
+  return {.theirs = beside && !hushed, .hushed = hushed};
 }
 
 Bearing BearingOf(const proto::Vec3 &camera, const proto::Vec3 &forward, float halfFov,
