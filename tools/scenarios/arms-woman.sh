@@ -30,7 +30,7 @@ for arm in mantis gorilla monowire launcher; do
   # (Its body starts without our V's look, its drawn arms neither.)
   peer join "$address" --mode front --body "$body" --look random --seed 7 --arms "$arm" "${own[@]}" --ahead 3 --holster-at 14
   expect 'player [0-9]+: their look \(1[0-9] keys scheduled' 40
-  expect "arms: player [0-9]+'s $record on its body: [1-9][0-9]* keys" 20
+  [ "$body" != female ] || expect "arms: player [0-9]+'s $record on its body: [1-9][0-9]* keys" 20
   expect 'own look: entity [0-9a-f]+ starts with nothing of our V.s look' 5
   on_her=''
   for _ in $(seq 1 25); do

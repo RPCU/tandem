@@ -151,16 +151,10 @@ public class TandemVmTestArms {
     let same = new TandemPuppet();
     same.bodyOn = true;
     TandemVmSetStr("drawn", "");
-    TandemVmSetInt("arms loud", 1);
-    TandemArms.VmTestOther(same, him, t"Items.ProjectileLauncher");
-    TandemVmEqualStr(TandemVmGetStr("drawn"), "", "it took our V's look: left to the engine");
-    TandemVmSetInt("arms loud", 0);
     TandemVmSetInt("drawAnswer", 3);
     TandemArms.VmTestOther(same, him, t"Items.ProjectileLauncher");
-    TandemArms.VmTestOther(same, him, t"Items.ProjectileLauncher");
-    TandemVmEqualStr(TandemVmGetStr("drawn"), "4m ", "our own V's sex: his, asked once");
     TandemArms.VmTestOther(same, him, TDBID.None());
-    TandemVmEqualStr(TandemVmGetStr("drawn"), "4m 0m ", "put away");
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "", "our own V's sex: the game's one set is left, no second one put on");
   }
 
   // The meshes the engine puts on a partner's body for the cyberware in its

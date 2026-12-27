@@ -263,7 +263,11 @@ public abstract class TandemArms {
     if wanted == puppet.armsPut || !puppet.bodyOn || !IsDefined(player) {
       return;
     }
-    if wanted != 0 && Equals(body.GetResolvedGenderName(), player.GetResolvedGenderName()) && !TandemNative.HasOwnLook(body) {
+    // A partner of our V's sex: the game puts a set on its body itself, ours
+    // (its item's look, research appearance.md §13.521), and theirs would lie
+    // under it. One set, in our V's skin and plain style, until ours can be
+    // kept off it.
+    if wanted != 0 && Equals(body.GetResolvedGenderName(), player.GetResolvedGenderName()) {
       return;
     }
     let keys = TandemNative.DrawArms(body, puppet.player, wanted, Equals(body.GetResolvedGenderName(), n"Male"));

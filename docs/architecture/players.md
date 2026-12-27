@@ -343,8 +343,10 @@ what it strikes with, by its damage (`puppets::ElementGroup`: the blades, the
 cable). The item in the hand asked our V's customization for a set of its own
 too, over theirs: pale hands on a dark man's monowire, and no blades on a
 woman (`arms-man`, `arms-woman`, 2026-12-26); left out on a puppet (`own
-look`'s third hook). With
-`own look` off, a partner of our V's sex shows our V's skin and style. The style's two accent colours stay our
+look`'s third hook). Limit: a partner of our V's own
+sex shows our V's drawn arms, in our skin and plain style: the item in its hand
+puts them there (§13.521), and theirs are not put on over them
+(`TandemArms.Other`). The style's two accent colours stay our
 V's: the renderer has one pair. Scenario `arms-man`: a dark man with a brand's
 arms on our pale man's game (`tandem-peer --skin`, `--arms-style`); one set of
 hands each, blades and cable there. Not yet run with the third hook. The item is told it is out
