@@ -122,8 +122,8 @@ update for that patch.
    ```
    red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
                              exceptions.txt, INSTALL.md, INSTALL.fr.md,
-                             LICENSE.txt, NOTICE.txt, THIRD-PARTY-LICENSES.txt
-   r6/scripts/tandem/        the scripts (*.reds)
+                             LICENSE.txt, NOTICE.txt, THIRD-PARTY-LICENSES.txt,
+                             scripts/ (*.reds)
    r6/tweaks/tandem/         the records (*.tweak)
    bin/x64/winmm.dll         RED4ext's loader
    red4ext/RED4ext.dll       RED4ext
@@ -150,9 +150,10 @@ hand as above.
 
 ## Update
 
-Delete `r6/scripts/tandem` and `r6/tweaks/tandem` (a file left over from an
-older release can stop every script mod from loading), then extract the new
-zip over the old one. Your `tandem.ini` is kept: a release never contains
+Delete `red4ext/plugins/tandem/scripts` and `r6/tweaks/tandem` (a file left
+over from an older release can stop every script mod from loading), then
+extract the new zip over the old one. (Up to 0.4.0 the scripts were in
+`r6/scripts/tandem`: tandem moves those out of the way itself.) Your `tandem.ini` is kept: a release never contains
 that file. **Every player updates to the same release.** A mod manager
 does both steps itself when you install the new version over the old one.
 
@@ -161,16 +162,12 @@ mods updated too: until then tandem stays off.
 
 ## Uninstall
 
-Delete these three folders (or remove the mod in your mod manager):
+Delete these two folders (or remove the mod in your mod manager):
 
 ```
 red4ext/plugins/tandem
-r6/scripts/tandem
 r6/tweaks/tandem
 ```
-
-Delete all three: the scripts left alone, without `tandem.dll`, may keep the
-game from starting.
 
 The mods that came with tandem (RED4ext, redscript, Codeware, TweakXL) may
 serve your other mods: keep them, or remove them as their own pages explain.
@@ -622,7 +619,7 @@ with them is welcome.
   all (not only tandem's). `r6/logs/redscript_rCURRENT.log` says where:
 
   ```
-  [ERROR - Thu, 19 Nov 2026 12:14:43 +0100] [UNRESOLVED_REF] At …\r6\scripts\tandem\Coop.reds:71:13:
+  [ERROR - Thu, 19 Nov 2026 12:14:43 +0100] [UNRESOLVED_REF] At …\red4ext\plugins\tandem\scripts\tandem\Coop.reds:71:13:
       let x = Missing.Thing();
               ^^^^^^^
   unresolved reference 'Missing'
@@ -632,10 +629,9 @@ with them is welcome.
   - tandem
   ```
 
-  When the mod named is tandem: Codeware is missing or older than 1.22.3
-  (unresolved references to its types), or files of an older tandem
-  release are left in `r6/scripts/tandem` (delete that folder and extract
-  the release again). When another mod is named, that mod is the one to
+  When the mod named is tandem: files of an older tandem release are left
+  in `red4ext/plugins/tandem/scripts` (delete that folder and extract the
+  release again). When another mod is named, that mod is the one to
   update or remove: tandem cannot load until every script mod compiles.
 
 - **Windows says `MSVCP140.dll` or `VCRUNTIME140_1.dll` was not found, or
@@ -645,13 +641,15 @@ with them is welcome.
   installed or not loading (on Linux: the launch option above is missing), or
   `tandem.dll` is not at `red4ext/plugins/tandem/tandem.dll` (the zip was
   extracted somewhere else, or into a folder of its own).
-- **A window at launch lists "Missing native function" lines with names that
-  start with `Tandem`**: the scripts are there and `tandem.dll` is not (or
-  RED4ext does not load it): [below](#your-antivirus-took-a-file), or extract
-  the zip again. Until then, deleting `r6/scripts/tandem` gives you your solo
-  game back.
+- **A window of tandem's says that Codeware or TweakXL is not installed or
+  too old**: extract the whole tandem zip again, they are in it. Until then
+  tandem stays out, and the game and your other mods run.
+- **`tandem.dll` is gone**: [an antivirus may have taken
+  it](#your-antivirus-took-a-file). The game runs without tandem until it is
+  back.
 - **No popup, tandem's log exists**: redscript is not installed
-  (`engine/tools/scc.exe` is missing), or `r6/scripts/tandem` is empty.
+  (`engine/tools/scc.exe` is missing), or `red4ext/plugins/tandem/scripts`
+  is empty.
 
 ### Your antivirus took a file
 
@@ -668,8 +666,8 @@ talks only to the players you play or played with and to the relay in
    not, delete it.
 2. If it is, restore the file in your antivirus's quarantine and allow that
    file alone; there is no need to turn the antivirus off.
-3. If you would rather not, [uninstall](#uninstall) all three folders: the
-   scripts without the DLL are what stops a game.
+3. If you would rather not, the game runs without tandem as it is;
+   [uninstall](#uninstall) the rest when you like.
 
 ### The Co-op page says "Co-op is off"
 

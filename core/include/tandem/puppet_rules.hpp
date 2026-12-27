@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -95,6 +96,10 @@ enum class DrawnArms : std::uint8_t {
 // customization its drawn arms are ("unholstered_mantis"; none: "").
 DrawnArms DrawnArmsOf(std::string_view armsGroup);
 std::string_view DrawnGroup(DrawnArms arms);
+// The group of what strikes, by the cyberware's damage: its blades, its cable,
+// its knuckles, its round ("elemental_mantis_thermal"). `element` "base",
+// "chemical", "electric" or "thermal"; any other is the base.
+std::string ElementGroup(DrawnArms arms, std::string_view element);
 // What the drawn arms are made of: what its player's game said of them
 // (Appearance::drawn), when it said it of these arms and our game `has` every
 // file of it; else the plain style (DrawnArmsKeys), else what we have. Never

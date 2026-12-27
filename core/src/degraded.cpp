@@ -258,10 +258,14 @@ constexpr Info kCatalogue[] = {
      "a force on a body held kinematic (another game's car, a prop another game moves) is not "
      "stopped: the physics step can crash"},
     // The installed scripts' natives differ from this DLL's (scripts_check.cpp):
-    // a stale r6/scripts/tandem beside a new DLL.
+    // stale scripts beside a new DLL.
     {"scripts natives", Degraded, State,
      "the installed scripts declare natives this DLL does not register as they say: another "
      "release's scripts; install the same release's files again"},
+    // V's count of who hunts it, kept through a down (engine/guards.cpp).
+    {"hunter count", Degraded, State,
+     "after our V went down, the engine no longer says who hunts it: tandem looks for its hunters "
+     "around it instead"},
     // An engine guard (engine/guards.cpp), off when its code is not 2.50's.
     {"targeting guard", Degraded, State,
      "the engine's crash on V taking control before the targeting system is attached to the "

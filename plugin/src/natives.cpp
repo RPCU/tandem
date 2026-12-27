@@ -13,6 +13,7 @@
 #include "engine/access.hpp"
 #include "engine/animation.hpp"
 #include "engine/boundary.hpp"
+#include "engine/guards.hpp"
 #include "engine/hooks.hpp"
 #include "engine/look.hpp"
 #include "engine/ownlook.hpp"
@@ -966,8 +967,8 @@ struct TandemNative : Red::IScriptable {
   // not usable).
   static std::int32_t
   SubmitAppearance(Red::Handle<Red::game::ui::ICharacterCustomizationState> state, bool male,
-                   bool voiceMale, Red::CString arms, Red::DynArray<Red::TweakDBID> items,
-                   Red::DynArray<TandemRecordHint> hints) {
+                   bool voiceMale, Red::CString arms, Red::CString element,
+                   Red::DynArray<Red::TweakDBID> items, Red::DynArray<TandemRecordHint> hints) {
     proto::Appearance appearance;
     appearance.body = male ? proto::Body::Male : proto::Body::Female;
     appearance.voice = voiceMale ? proto::Body::Male : proto::Body::Female;
@@ -983,7 +984,9 @@ struct TandemNative : Red::IScriptable {
       appearance.look.resize(proto::kMaxAppearanceKeys);
     const auto drawn = puppets::DrawnArmsOf(arms.c_str());
     appearance.drawnArms = static_cast<std::uint8_t>(drawn);
-    appearance.drawn = engine::CollectDrawn(state, male, puppets::DrawnGroup(drawn));
+    appearance.drawn = engine::CollectDrawn(
+        state, male,
+        {std::string(puppets::DrawnGroup(drawn)), puppets::ElementGroup(drawn, element.c_str())});
     // Our own look's pieces are on our disk: the check of a partner's.
     ModRecords::Get().CheckDepot(appearance.look);
     const auto keys = static_cast<std::int32_t>(appearance.look.size());
@@ -1875,6 +1878,9 @@ struct TandemNative : Red::IScriptable {
   // Guest: how many of the host's NPCs have detected our V (0: none, or the
   // host's states stopped coming).
   static std::int32_t NpcsDetectingUs() { return Runtime::Get().NpcsDetectingUs(); }
+  // The V whose count of who hunts it a death leaves alone from now on
+  // (engine::KeepHunterCount; none: the engine's own way): whether it is kept.
+  static bool KeepHunterCount(Red::EntityID v) { return engine::KeepHunterCount(v.hash); }
   // Guest: how far the host's NPC is in noticing our V, 0..1.
   static float NpcAwareness(std::uint32_t npc) { return Runtime::Get().NpcAwarenessOfUs(npc); }
   // Host: how far each of its NPCs is in noticing each guest (levels 0..1).
@@ -2994,6 +3000,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(TakeShotHits);
   RTTI_METHOD(NpcDetected);
   RTTI_METHOD(NpcsDetectingUs);
+  RTTI_METHOD(KeepHunterCount);
   RTTI_METHOD(NpcAwareness);
   RTTI_METHOD(SendNpcAwareness);
   RTTI_METHOD(SendStealth);

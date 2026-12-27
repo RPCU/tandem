@@ -6,8 +6,9 @@
 set(_plugin "${CMAKE_SOURCE_DIR}/plugin/src")
 file(GLOB _sources CONFIGURE_DEPENDS "${_plugin}/*.cpp")
 # main.cpp: the DLL's entry. The others read Windows or the engine's memory;
-# what the rest calls of them is stubbed by name (stubs.py).
-foreach(_name main stall installed exceptions scripts_check addresses lobby_natives pilot_natives clipboard)
+# what the rest calls of them is stubbed by name (stubs.py). enums_check.cpp:
+# a check of the SDK's own enums, made as the DLL is built, nothing to run.
+foreach(_name main stall installed exceptions scripts_check addresses lobby_natives pilot_natives clipboard enums_check)
   list(REMOVE_ITEM _sources "${_plugin}/${_name}.cpp")
 endforeach()
 

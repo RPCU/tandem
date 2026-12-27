@@ -14,6 +14,7 @@ import atexit
 import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -57,7 +58,7 @@ def scenarios():
 
 
 def two_games(name):
-    text = (ROOT / f"tools/scenarios/{name}.sh").read_text()
+    text = (SHARED / f"tree/tools/scenarios/{name}.sh").read_text()
     return "\n# needs two games" in text
 
 
@@ -103,6 +104,10 @@ def prepare():
     done.touch()
 
 
+# A mistake of the script itself, in bash's words.
+MISTAKE = re.compile(r"\.sh: line \d+: .*(?:command not found|unbound variable|syntax error|bad substitution|unexpected (?:EOF|end))")
+
+
 class Run:
     def __init__(self, name, status, output, seconds, world):
         self.name, self.status, self.output, self.seconds, self.world = name, status, output, seconds, world
@@ -111,6 +116,9 @@ class Run:
         """The failure in a line."""
         if self.status is None:
             return f"still running after {self.seconds:.0f} s of real time: " + self.output.rstrip().rsplit("\n", 1)[-1]
+        mistakes = [line for line in self.output.splitlines() if MISTAKE.search(line)]
+        if mistakes:
+            return mistakes[0].strip()
         lines = [line for line in self.output.splitlines() if "FAIL:" in line]
         odd = [line for line in self.output.splitlines() if ".sh: line" in line]
         return (lines or odd or [self.output.rstrip().rsplit("\n", 2)[0][-200:]])[0].strip()
@@ -139,7 +147,7 @@ def run(name, story, mutation=None, learning=None, limit=120, keep=None, join_de
         (home / ".cache/tandem/looks").mkdir()
         for body in ("male", "female"):
             (home / f".cache/tandem/looks/{body}.keys").write_text("1\n")
-        text = (ROOT / f"tools/scenarios/{name}.sh").read_text()
+        text = (SHARED / f"tree/tools/scenarios/{name}.sh").read_text()
         for word in set(fake_words(text)):
             (recorded / Path(word).name).write_text("")
         world = fakegame.World(root, story, mutation, learning)

@@ -146,6 +146,7 @@ Oda.Masked
 Oda.Phase1
 Oda.Phase2
 QuestRewards.MinigameMoney
+QuestRewards.mq304_reward
 QuickHack.BlindHack - listed
 QuickHack.LocomotionMalfunctionHack - listed
 QuickHack.OverheatLvl1Hack - listed
