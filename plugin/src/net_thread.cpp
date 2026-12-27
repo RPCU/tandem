@@ -836,7 +836,8 @@ struct NetThread::Impl {
               if constexpr (std::is_same_v<E, events::Joined>) {
                 log::Info("in the session as player {} (host {}{})", e.you, e.host,
                           endpoint->ThroughRelay() ? ", through the relay" : "");
-                if (const auto secret = endpoint->RelaySessionSecret()) {
+                if (const auto secret = endpoint->RelaySessionSecret();
+                    secret && !endpoint->IsHost()) {
                   const auto relay = endpoint->Relay();
                   rejoin.Joined(*secret, relay ? relay->at : std::string());
                 }

@@ -1558,7 +1558,7 @@ public:
   // far it got (nullopt while still trying directly).
   std::optional<net::RelayStatus> Relay() const { return m_session->Relay(); }
   // Guest through a relay: the session's secret, to join again without the
-  // code (JoinTarget::relay->secret).
+  // code (JoinTarget::relay->secret). Host: the same, to note (SessionNote).
   std::optional<net::RelaySecret> RelaySessionSecret() const {
     return m_session->RelaySessionSecret();
   }
