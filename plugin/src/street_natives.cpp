@@ -629,8 +629,9 @@ struct TandemTrafficRules : Red::IScriptable {
   static bool LaneAgain(float since, float speed) { return traffic::LaneAgain(since, speed); }
   // How far from its body a car of ours is told (W 1: it jumped now).
   static Red::Vector4 GlideOff(Red::Vector4 off, Red::Vector4 from, Red::Vector4 to,
-                               Red::Vector4 velocity, float seconds) {
-    const auto g = traffic::GlideOff(Flat(off), Flat(from), Flat(to), Flat(velocity), seconds);
+                               Red::Vector4 way, float read, bool known, float seconds) {
+    const auto g =
+        traffic::GlideOff(Flat(off), Flat(from), Flat(to), Flat(way), read, known, seconds);
     return {g.off.x, g.off.y, g.off.z, g.hop ? 1.f : 0.f};
   }
   static bool JoinsNow(float speed, Red::Vector4 at, Red::Vector4 forward, Red::Vector4 right,

@@ -249,7 +249,7 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func LaneAgain(since: Float, speed: Float) -> Bool
   // How far from its body a car of ours is told, that the engine put farther
   // along its lane (W 1.0: now); it glides there.
-  public static native func GlideOff(off: Vector4, from: Vector4, to: Vector4, velocity: Vector4, seconds: Float) -> Vector4
+  public static native func GlideOff(off: Vector4, from: Vector4, to: Vector4, way: Vector4, read: Float, known: Bool, seconds: Float) -> Vector4
   // It joins our lanes now, or waits for the way ahead (JoinLane); a waiting
   // one no longer drives on.
   public static native func JoinsNow(speed: Float, at: Vector4, forward: Vector4, right: Vector4, others: array<Vector4>) -> Bool

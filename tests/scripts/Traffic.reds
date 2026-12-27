@@ -314,9 +314,9 @@ public abstract class VmStubsTraffic {
   }
 
   // Core's jump (tests/traffic_rules_test.cpp), its way back left out.
-  public static func TandemTrafficRules_GlideOff(off: Vector4, from: Vector4, to: Vector4, velocity: Vector4, seconds: Float) -> Vector4 {
-    let y = to.Y - from.Y;
-    return AbsF(y) > 1.5 && AbsF(y) < 8.0 ? new Vector4(0.0, off.Y - y, 0.0, 1.0) : new Vector4(off.X, off.Y, off.Z, 0.0);
+  public static func TandemTrafficRules_GlideOff(off: Vector4, from: Vector4, to: Vector4, way: Vector4, read: Float, known: Bool, seconds: Float) -> Vector4 {
+    let y = to.Y - from.Y - way.Y * seconds;
+    return known && AbsF(y) > 1.6 && AbsF(y) < 8.0 ? new Vector4(0.0, off.Y - y, 0.0, 1.0) : new Vector4(off.X, off.Y, off.Z, 0.0);
   }
 
   // Core's (tests/traffic_rules_test.cpp): a V looking along +Y.
@@ -864,23 +864,54 @@ public class TandemVmTestTraffic {
     TandemVmEqualStr(NameToString(bodies[0].GetCurrentAppearanceName()), "theirs_yellow", "empty: its owner's");
   }
 
-  // One the engine put 4.85 m on in a frame: the others are told where it was
-  // still, at the speed it had, not the engine's 155 m/s of that frame.
-  public static func TestACarPutOnIsToldGliding() -> Void {
+  // A car of ours told step by step: told at `y`, then on by each of `steps` a
+  // tenth of a second later, its velocity read as 0; the metres told,
+  // times 100, after the last. `farthest`: ever behind its body.
+  private static func ToldAfter(steps: array<Float>, read: Float, out farthest: Int32) -> Int32 {
     VmScene.Reset();
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetTimeExact(50.1d);
     let system = VmTandemSystem.Register();
     let traffic = new TandemTraffic();
     traffic.VmTestStart(10.0, 7u);
     traffic.VmTestAdd(VmTraffic.Ours(1u, 8101ul, new Vector4(0.0, 100.0, 0.0, 1.0)));
     traffic.VmTestShare(system);
-    TandemVmEqualInt(TandemVmGetInt("told y:1"), 10000, "where it stands");
     let body = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(8101ul));
-    TandemVmSetNative(body, "position", ToVariant(new Vector4(0.0, 104.85, 0.0, 1.0)));
-    TandemVmSetNative(body, "velocity", ToVariant(new Vector4(0.0, 155.0, 0.0, 0.0)));
-    traffic.VmTestShare(system);
-    TandemVmEqualInt(TandemVmGetInt("told y:1"), 10000, "told where it was: it glides from there");
+    let y = 100.0;
+    let at = 50.1d;
+    farthest = 0;
+    for step in steps {
+      at += 0.1d;
+      TandemVmSetTimeExact(at);
+      y += step;
+      TandemVmSetNative(body, "position", ToVariant(new Vector4(0.0, y, 0.0, 1.0)));
+      // (`read` on the last step alone: a jump's own.)
+      let last = y > 104.8 && read > 100.0;
+      TandemVmSetNative(body, "velocity", ToVariant(new Vector4(0.0, last ? read : 0.0, 0.0, 0.0)));
+      traffic.VmTestShare(system);
+      farthest = Max(farthest, RoundF(y * 100.0) - TandemVmGetInt("told y:1"));
+    }
+    return TandemVmGetInt("told y:1");
+  }
+
+  // One the engine put 4.85 m on in a frame: the others are told where it was
+  // still, at the speed it had, not the engine's 155 m/s of that frame.
+  public static func TestACarPutOnIsToldGliding() -> Void {
+    let farthest = 0;
+    TandemVmEqualInt(TandemVmTestTraffic.ToldAfter([0.0, 4.85], 155.0, farthest), 10000, "told where it was: it glides from there");
     TandemVmEqualInt(TandemVmGetInt("told speed:1"), 0, "at the speed it had");
+  }
+
+  // One in the traffic's hands whose velocity reads 0 as it drives: told where
+  // it is. Each step was taken for a jump, 18 in a row (traffic-rammed,
+  // 2026-12-27: these are its steps), and it was told ever farther behind.
+  public static func TestACarThatDrivesIsToldWhereItIs() -> Void {
+    let farthest = 0;
+    TandemVmTestTraffic.ToldAfter([1.949, 1.928, 1.906, 1.842, 1.838, 1.798, 1.820, 1.809], 0.0, farthest);
+    TandemVmAssert(farthest <= 1, "never behind");
+    // From its stand: one jump at most, none on top of it.
+    TandemVmTestTraffic.ToldAfter([0.0, 1.949, 1.928, 1.906, 1.842, 1.838], 0.0, farthest);
+    TandemVmAssert(farthest < 200, "no farther than one step");
   }
 
   // A round of ours: within 50 m of a V a car goes between rounds too,

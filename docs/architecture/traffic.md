@@ -193,7 +193,11 @@ copy cannot fly`): inherited it goes for everyone, else back to its
   sight** (engine facts §13.561), moving ones too: our V never sees it, a
   partner may (within 80 m in 16 of 82). So it is told gliding there at 3 m/s
   over its own speed (`traffic::GlideOff`, `TandemTraffic.Told`), and never at the
-  150 m/s the engine reads for that frame. Not run in game.
+  150 m/s the engine reads for that frame. A jump is one step that stands out against the step before, not
+  against the velocity read: that is 0 for many a car in the traffic's hands, and each step
+  of two of them was taken for a jump, told ever farther behind (traffic-rammed
+  2026-12-27). Never two in a row, never over 8 m in all. Over the kept wire
+  records, 1629 cars run and 239 taken: 136 jumps, 3840 by the velocity.
 - **A ram** of another game's street car: its copy gives way here as a partner's
   car does (`vehicle-combat.md`, `TandemVehicleMoves.Ramming`; one
   distance read a frame for each beyond 40 m, none has a rule asked), and the push it

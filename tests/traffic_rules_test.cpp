@@ -628,41 +628,107 @@ TEST_CASE("police roadblocks: the car across the road, taken away once the V is 
   CHECK(traffic::RoadblockLeft(150.f, 120.f));
 }
 
-TEST_CASE("traffic: a car the engine puts on along its lane is told gliding there") {
-  using traffic::GlideOff;
-  // Standing, 4.85 m on between two states: told where it was, then 3 m/s on.
-  auto g = GlideOff({}, {0, 0, 0}, {0, 4.85f, 0}, {}, 0.13f);
-  CHECK(g.hop);
-  CHECK(g.off.y == doctest::Approx(-4.85f));
-  float told = 0.f, at = 4.85f, speed = 0.f, fastest = 0.f;
-  for (int i = 0; i < 60; ++i) { // it drives off meanwhile, 2 m/s²
-    const float before = at;
-    speed += 2.f * 0.033f;
-    at += speed * 0.033f;
-    g = GlideOff(g.off, {0, before, 0}, {0, at, 0}, {0, speed, 0}, 0.033f);
-    CHECK_FALSE(g.hop);
-    const float now = at + g.off.y;
-    CHECK(now >= told);
-    fastest = std::max(fastest, (now - told) / 0.033f - speed);
-    told = now;
+namespace {
+// A car of ours as it is told, state by state (Traffic.reds Told).
+struct Told {
+  proto::Vec3 at, off, way;
+  bool known = false, hopped = false;
+  int hops = 0;
+  float farthest = 0.f;
+  // On to `y` in `dt`, its velocity read as `read`; where it is told.
+  float To(float y, float dt, float read) {
+    const auto g = traffic::GlideOff(off, at, {0, y, 0}, way, read, known && !hopped, dt);
+    off = g.off;
+    hops += g.hop;
+    hopped = g.hop;
+    if (!g.hop)
+      way = {0, (y - at.y) / dt, 0};
+    known = true;
+    at.y = y;
+    farthest = std::max(farthest, std::abs(off.y));
+    return y + off.y;
   }
-  CHECK(fastest < 3.1f);
-  CHECK(told == doctest::Approx(at)); // there 1.6 s later
-  // At 12 m/s, its way in 0.13 s and the jump: its way is kept.
-  g = GlideOff({}, {0, 0, 0}, {0, 1.56f + 4.85f, 0}, {0, 12, 0}, 0.13f);
-  CHECK(g.hop);
-  CHECK(g.off.y == doctest::Approx(-4.85f));
-  // Back along it too, and a second one on top of the first.
-  CHECK(GlideOff({}, {0, 0, 0}, {0, -4, 0}, {}, 0.1f).off.y == doctest::Approx(4.f));
-  CHECK(GlideOff({0, -3, 0}, {0, 0, 0}, {0, 2, 0}, {}, 0.f).off.y == doctest::Approx(-5.f));
-  // Driving, braking hard, pulling away: none. A teleport (a spot of its
-  // own), or no word for a second: none, nothing kept.
-  CHECK_FALSE(GlideOff({}, {0, 0, 0}, {0, 2.6f, 0}, {0, 20, 0}, 0.13f).hop);
-  CHECK_FALSE(GlideOff({}, {0, 0, 0}, {0, 1.0f, 0}, {0, 15, 0}, 0.13f).hop);
-  CHECK_FALSE(GlideOff({}, {0, 0, 0}, {0, 40, 0}, {}, 0.1f).hop);
-  g = GlideOff({0, -3, 0}, {0, 0, 0}, {0, 5, 0}, {}, 1.f);
-  CHECK_FALSE(g.hop);
-  CHECK(g.off.y == 0.f);
+};
+} // namespace
+
+TEST_CASE("traffic: a car the engine puts on along its lane is told gliding there") {
+  // Taken standing, 4.85 m on between two states (its velocity reads the jump:
+  // 37 m/s here, 155 in the logs): told where it was, then 3 m/s on.
+  for (const float read : {0.f, 155.f}) {
+    Told car;
+    car.known = true;
+    CHECK(car.To(4.85f, 0.13f, read) == doctest::Approx(0.f));
+    CHECK(car.hops == 1);
+    float told = 0.f, at = 4.85f, speed = 0.f, fastest = 0.f;
+    for (int i = 0; i < 60; ++i) { // it drives off meanwhile, 2 m/s²
+      speed += 2.f * 0.033f;
+      at += speed * 0.033f;
+      const float now = car.To(at, 0.033f, speed);
+      CHECK(now >= told);
+      fastest = std::max(fastest, (now - told) / 0.033f - speed);
+      told = now;
+    }
+    CHECK(car.hops == 1);
+    CHECK(fastest < 3.1f);
+    CHECK(told == doctest::Approx(at)); // there 1.6 s later
+  }
+  // At 12 m/s: its way in 0.13 s and the jump, its way kept; back along it too.
+  Told car;
+  car.To(1.56f, 0.13f, 12.f);
+  CHECK(car.To(1.56f + 1.56f + 4.85f, 0.13f, 12.f) == doctest::Approx(3.12f));
+  Told back;
+  back.To(1.56f, 0.13f, 12.f);
+  back.To(1.56f + 1.56f - 4.f, 0.13f, 12.f);
+  CHECK(back.hops == 1);
+}
+
+TEST_CASE("traffic: a car that simply drives is no jump, whatever its velocity reads") {
+  // 16777245, pushed and in the traffic's hands (traffic-rammed, 2026-12-27):
+  // its velocity read 0 while it went 1.8 to 1.95 m a state; each was
+  // taken for a jump, 18 in a row, and the partner told it ever farther behind.
+  const float ways[] = {1.949f, 1.928f, 1.906f, 1.842f, 1.838f, 1.798f, 1.820f, 1.809f, 1.788f,
+                        1.787f, 1.790f, 1.824f, 1.879f, 1.934f, 1.960f, 1.857f, 1.831f};
+  for (const bool stood : {false, true}) { // seen driving before, or from its stand
+    Told car;
+    car.known = stood;
+    float y = 0.f;
+    for (const float way : ways)
+      car.To(y += way, 0.14f, 0.f);
+    CHECK(car.hops == (stood ? 1 : 0));
+    CHECK(car.farthest < 2.f);
+    CHECK(car.off.y == 0.f);
+    // Put on by the engine at its end, 4.28 m in 0.23 s: a jump.
+    car.To(y + 1.9f + 4.f, 0.14f, 0.f);
+    CHECK(car.hops == (stood ? 2 : 1));
+  }
+  // Braking to a stop, a wall's stop, pulling away as it reads: none.
+  Told stops;
+  stops.To(2.f, 0.13f, 15.f);
+  stops.To(2.f, 0.13f, 0.f);
+  stops.To(2.f, 0.13f, 0.f);
+  CHECK(stops.hops == 0);
+  Told late; // two states a hitch apart, its velocity right
+  late.known = true;
+  late.To(2.6f, 0.13f, 20.f);
+  CHECK(late.hops == 0);
+  // A teleport, a second with no word: none, nothing kept of one before.
+  Told far;
+  far.known = true;
+  far.To(40.f, 0.1f, 0.f);
+  CHECK(far.hops == 0);
+  Told quiet;
+  quiet.known = true;
+  quiet.To(5.f, 0.1f, 0.f);
+  quiet.To(9.f, 1.f, 0.f);
+  CHECK(quiet.off.y == 0.f);
+  // Two jumps, one before the other is over: never told farther off than one.
+  Told twice;
+  twice.known = true;
+  twice.To(6.f, 0.03f, 0.f);
+  twice.To(6.f, 0.03f, 0.f);
+  twice.To(12.f, 0.03f, 0.f);
+  CHECK(twice.hops == 2);
+  CHECK(twice.farthest <= traffic::kHopMost);
 }
 
 TEST_CASE("traffic: who sees a waiting car; one a partner's car pushed") {

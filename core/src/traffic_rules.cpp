@@ -357,21 +357,31 @@ bool LaneAgain(float since, float speed) {
 }
 
 Glide GlideOff(const proto::Vec3 &off, const proto::Vec3 &from, const proto::Vec3 &to,
-               const proto::Vec3 &velocity, float seconds) {
+               const proto::Vec3 &way, float read, bool known, float seconds) {
   const float before = std::hypot(off.x, off.y, off.z);
   if (!(seconds >= 0.f) || seconds > kGlideGap || !std::isfinite(before))
     return {};
   Glide out;
   const float left = before > 0.f ? std::max(0.f, before - kGlide * seconds) / before : 0.f;
   out.off = {off.x * left, off.y * left, off.z * left};
-  const proto::Vec3 past{to.x - from.x - velocity.x * seconds, to.y - from.y - velocity.y * seconds,
-                         to.z - from.z - velocity.z * seconds};
+  const proto::Vec3 step{to.x - from.x, to.y - from.y, to.z - from.z};
+  const proto::Vec3 past{step.x - way.x * seconds, step.y - way.y * seconds,
+                         step.z - way.z * seconds};
+  const float went = std::hypot(step.x, step.y, step.z);
   const float jump = std::hypot(past.x, past.y, past.z);
-  // (its own pulling away or braking, 10 m/s², is none)
-  if (jump >= kHopLeast + 5.f * seconds * seconds && jump <= kHopMost) {
-    out.hop = true;
-    out.off = {out.off.x - past.x, out.off.y - past.y, out.off.z - past.z};
-  }
+  // (its own pulling away or braking, 10 m/s², is none; nor is a stop)
+  const float least = kHopLeast + 5.f * seconds * seconds;
+  if (!known || !(jump >= least) || jump > kHopMost || went < least)
+    return out;
+  const bool backward = step.x * way.x + step.y * way.y + step.z * way.z < 0.f;
+  const float fastest = std::max(std::hypot(way.x, way.y, way.z), read < kHopRead ? read : 0.f);
+  if (!backward && went < fastest * seconds + least)
+    return out;
+  out.hop = true;
+  out.off = {out.off.x - past.x, out.off.y - past.y, out.off.z - past.z};
+  const float all = std::hypot(out.off.x, out.off.y, out.off.z);
+  if (all > kHopMost)
+    out.off = {out.off.x * kHopMost / all, out.off.y * kHopMost / all, out.off.z * kHopMost / all};
   return out;
 }
 
