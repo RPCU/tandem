@@ -30,7 +30,16 @@ expect_value "$pbefore" '~' '^vehicle .* 0$'
 query before car player "$pid"
 pcmd remote push 10
 pause 4 # settle: the pushed car rolls to a stop (one impulse), its places compared after on both games (no line says it stopped)
-query after car player "$pid"
+# At rest first, the same place twice 1 s apart (20 s at most), as
+# pair-remote-car: the two games are asked one after the other, and a car
+# still rolling was read 3.2 m further on by the second (failed 2026-12-27).
+rolled=''
+for _ in $(seq 1 10); do
+  query after car player "$pid"
+  awk -v a="${rolled:-0 0 0}" -v b="$after" 'BEGIN { split(a, p, " "); split(b, q, " "); exit !(sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) < 0.2) }' && break
+  rolled=$after
+  sleep 1
+done
 pquery pafter remote
 note "the car here: $before -> $after; on the partner's game: $pafter"
 awk -v a="$before" -v b="$after" 'BEGIN { split(a, p, " "); split(b, q, " "); d = sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2); exit !(d > 3) }' ||
