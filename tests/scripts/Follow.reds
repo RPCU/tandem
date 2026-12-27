@@ -7,6 +7,11 @@ public func VmTestKey(kind: gameinputActionType) -> Void {
   this.OnAction(TandemVmAction(n"PhoneInteract", kind, 1.0), consumer);
 }
 
+@addMethod(TandemFollow)
+public func VmTestSince() -> Float {
+  return this.m_at;
+}
+
 public abstract class VmStubsFollow {
   // As core/src/comms_rules.cpp FollowStep.
   public static func TandemCommsRules_FollowStep(taken: Bool, stands: Bool, busy: Bool, now: Float, since: Float) -> Int32 {
@@ -111,6 +116,26 @@ public class TandemVmTestFollow {
     follow.Tick(44.1, system, TandemVmTestFollow.Waypoint(1080ul, 2), false);
     TandemVmAssert(!follow.Offering(), "they got out");
     TandemVmAssert(TandemVmTestFollow.Tracked() == 0ul, "never tracked unasked");
+  }
+
+  // Moved while it is offered: one offer, 15 s in all, for where it is now.
+  public static func TestAWaypointMovedIsOneOffer() -> Void {
+    let system = TandemVmTestFollow.System();
+    let follow = TandemVmTestFollow.Follow();
+    let pin = 1077ul;
+    let now = 10.0;
+    while now < 24.5 {
+      follow.Tick(now, system, TandemVmTestFollow.Waypoint(pin, 1), false);
+      TandemVmAssert(follow.Offering() && follow.VmTestSince() == 10.0, s"the one offer at \(now), since \(follow.VmTestSince())");
+      pin += 1ul;
+      now += 0.5;
+    }
+    pin -= 1ul;
+    follow.VmTestKey(gameinputActionType.BUTTON_RELEASED);
+    follow.Tick(24.6, system, TandemVmTestFollow.Waypoint(pin, 1), false);
+    TandemVmAssert(TandemVmTestFollow.Tracked() == pin, "the route goes where it is now");
+    follow.Tick(30.0, system, TandemVmTestFollow.Waypoint(pin, 1), false);
+    TandemVmAssert(!follow.Offering(), "asked and answered");
   }
 
   // An objective, somebody not aboard, no tracker, the pin tracked already.
