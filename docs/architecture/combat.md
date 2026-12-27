@@ -240,7 +240,13 @@
   - _What it leaves burning._ The attack's own effect (burn, poison, shock)
     is put on V by its own game, and ticks there alone, by its own rules, until
     the effect ends; the partner gone from that game, vanilla drops the ticks
-    (no source). An effect the weapon's mods add is not sent, and a gun's own
+    (no source). The attack, its hits and all its ticks take one hit's share
+    together (`combat::PartnerShots` `Left`, `Ticks`: a tick is the last attack
+    of that player that left such an effect, until none has come for 3 s, or our V
+    went down or got up; then each tick alone); a second attack has a share of its
+    own, and so has another partner. The game itself has no such limit: a fire
+    blast takes 83 % of a V alone, and took 84 % of a partner (2026-12-27). An
+    enemy's fire is the game's. An effect the weapon's mods add is not sent, and a gun's own
     burn or poison rate takes on no V, whoever fires (vanilla
     `ApplyStatusEffectByApplicationRate` returns at a player): only an attack
     that carries its effect burns one (a grenade, Johnny's pistol's quick

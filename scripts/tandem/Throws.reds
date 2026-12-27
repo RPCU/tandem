@@ -637,7 +637,7 @@ public class TandemThrows {
     for player in players {
       let body = system.PuppetOf(player);
       if IsDefined(body) {
-        TandemNative.LogDebug(s"throws: our grenade \(id) went off \(FloatToStringPrec(Vector4.Distance(body.GetWorldPosition(), at), 2)) m from player \(player), its radius \(FloatToStringPrec(grenade.GetAttackRadius(), 2)) m");
+        TandemNative.LogDebug(s"throws: our grenade \(id) went off \(FloatToStringPrec(Vector4.Distance(body.GetWorldPosition(), at), 2)) m from player \(player), its radius \(FloatToStringPrec(grenade.GetAttackRadius(), 2)) m, its attack \(NameToString(TandemBladeTest.BlastOf(ItemID.GetTDBID(grenade.GetItemID()))))");
       }
     }
   }

@@ -855,6 +855,7 @@ public class TandemRevive {
   private func GoDown(player: ref<PlayerPuppet>, life: Int32, why: String, again: Bool) -> Void {
     this.m_life = life;
     this.m_downAt = this.m_now;
+    TandemFight.PartnerForget();
     this.m_quietSince = this.m_now;
     this.m_release = false;
     this.m_ours = false;
@@ -2152,6 +2153,7 @@ public class TandemRevive {
     GameObjectEffectHelper.BreakEffectLoopEvent(player, n"dying");
     this.TakeOffDeath(player);
     this.SendOurs(player);
+    TandemFight.PartnerForget();
     if was {
       TandemNative.Log(s"revive: our V is up, nothing of being down left (\(why))");
     }

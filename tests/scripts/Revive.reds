@@ -129,6 +129,7 @@ public class TandemVmTestRevive {
   // whether we host; down, the log says why and the notice names who can
   // revive us.
   public static func TestDownWhileOthersUp() -> Void {
+    TandemVmSetInt("burns forgotten", 0);
     let revive = VmRevive.Scene(0);
     let player = GetPlayer(GetGameInstance());
     revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
@@ -140,6 +141,7 @@ public class TandemVmTestRevive {
     let v = player as VmPlayer;
     TandemVmAssert(v.vmInvisible && Equals(v.vmSenseType, gamedataSenseObjectType.Deadbody), "NPCs lose a downed V");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Revive-Down: ") && StrContains(TandemVmGetStr("notice"), "Judy"), "who can revive us: " + TandemVmGetStr("notice"));
+    TandemVmEqualInt(TandemVmGetInt("burns forgotten"), 1, "what a partner left burning on us is over");
   }
 
   // Killed outright, or down again within 5 minutes of a revive: out.

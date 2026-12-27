@@ -131,6 +131,11 @@ public class VmAttackComputed extends gameAttackComputed {
     }
   }
 
+  // All of it physical.
+  public func GetAttackValue(damageType: gamedataDamageType) -> Float {
+    return Equals(damageType, gamedataDamageType.Physical) ? this.GetTotalAttackValue(gamedataStatPoolType.Health) : 0.0;
+  }
+
   public func GetTotalAttackValue(statPoolType: gamedataStatPoolType) -> Float {
     let total = 0.0;
     for value in this.vmValues {
@@ -159,6 +164,9 @@ public class VmAttackRecord extends Attack_Record {
   public func PlayerIncomingDamageMultiplier() -> Float {
     return this.vmPlayerMultiplier;
   }
+
+  // It leaves nothing.
+  public func StatusEffects(out outList: array<wref<StatusEffectAttackData_Record>>) -> Void {}
 }
 
 public class VmAttack extends IAttack {

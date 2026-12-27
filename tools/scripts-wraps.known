@@ -147,6 +147,7 @@ MarketSystem.OnDeattachVendorRequest b2877053661e 2.51
 MarketSystem.OnDispenseRequest 2e70d6136cd3 2.51
 MeleeAttackGenericEvents.OnEnter 791aa4d17bc2 2.51
 MeleeAttackGenericEvents.SpawnAttackGameEffect ea9381241c0b 2.51
+MeleeLeapDecisions.EnterCondition ddc961803d22 2.51
 MeleeProjectile.OnCollision 704088bd02fa 2.51
 MeleeProjectile.OnInteractionActivationEvent c1ce8904e51f 2.51
 MeleeProjectile.OnProjectileInitialize 433e5380c553 2.51
