@@ -51,8 +51,11 @@ pkill -x tandem-peer
 expect 'session ended' 60
 expect 'save: home: loading our own save' 30
 expect 'campaign: a world loaded' 120
-# The record set back, if it held anything to set (its rounds, a second each).
-pause 10
+# The record set back, its rounds to their end (a second each, 7 at most): a
+# step that could not be made is said only then, after the 10 s this waited,
+# and was the next scenario's to find (hostworld-record-taken, 2026-12-27).
+expect 'home: (our V.s gains and items are as the session left them|[0-9]+ step\(s\) of the session.s gains could not be made)' 60
+expect 'home: a save holds our V.s co-op gains: the record is applied' 30
 query home vitem weapons
 expect_value "$home" = "$before"
 reject 'home: [0-9]+ step\(s\) of the session.s gains could not be made'

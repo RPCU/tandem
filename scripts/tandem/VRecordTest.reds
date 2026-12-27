@@ -197,6 +197,9 @@ public abstract class TandemVRecordTest {
       return s"\(TandemWorldOverlay.RecordsSetAside())";
     }
     if Equals(verb, "took") && ArraySize(words) >= 3 {
+      // As the load of such a save tells it: a record's file goes by the
+      // loaded save's word, not the running game's (vrecord::Taken).
+      TandemWorldOverlay.HomeLoaded(EngineTime.ToFloat(GameInstance.GetSimTime(game)), true);
       story.RecordStamps(story.RecordOwed(), StringToUint64(words[2]));
       TandemWorldOverlay.RecordLoad();
       return s"\(TandemWorldOverlay.RecordsWaiting())";

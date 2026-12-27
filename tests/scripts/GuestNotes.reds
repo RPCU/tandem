@@ -98,7 +98,7 @@ public class TandemVmTestGuestNotes {
 // What our ledger answers: co-op paid it already, or not ("paid in co-op").
 public abstract class VmStubsPaidTwice {
   public static func TandemStory_StoryOn() -> Bool {
-    return true;
+    return TandemVmGetInt("storyOff") == 0;
   }
 
   public static func TandemStory_OwnRewardKnown(storyOn: Bool, inSession: Bool, lastQuest: Uint32, now: Float, questAt: Float) -> Bool {
