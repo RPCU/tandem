@@ -426,9 +426,12 @@ public class TandemHostWorld {
   // switched on by itself, as a quest's node does.
   private func EntryLive(world: ref<WorldStateSystem>, index: Int32) -> Bool {
     let community = world.GetCommunity(CreateNodeRef(TandemWorldOverlay.EntryRef(index)));
-    if !IsDefined(community) {
-      return false;
-    }
+    return IsDefined(community) && TandemHostWorld.PeopleOut(community);
+  }
+
+  // Some of a community's people are in our world, or on their way in or out
+  // (OwnContent.reds asks too).
+  public static func PeopleOut(community: ref<CommunityWrapper>) -> Bool {
     // Any people of the community, not only the entry's: its entries share
     // their spots and areas (the crash came again on entries whose own lists
     // were empty, 2026-11-29 18:04 and 18:07).
