@@ -12,6 +12,7 @@
 
 #include "tandem/bosses.hpp"
 #include "tandem/combat.hpp"
+#include "tandem/presence.hpp"
 #include "tandem/regions.hpp"
 #include "tandem/sim/coverage.hpp"
 #include "tandem/sim/names.hpp"
@@ -68,6 +69,8 @@ std::vector<proto::RagdollBody> GangerRest();
 // rest of another count is the game's `corpse pose` fallback, soak-guest
 // 2026-12-02: 6 made-up bodies on every copy).
 std::vector<proto::RagdollBody> RestOf(std::string_view record);
+// The same by the record's id, of the default cast's.
+std::vector<proto::RagdollBody> RestOf(std::uint64_t record);
 
 struct SimNpc {
   proto::NpcId id{};
@@ -175,6 +178,8 @@ public:
   void OnRam(const proto::NpcRam &ram, std::uint64_t nowUs, Outbox &out);
   void OnTraced(const proto::HackTraced &traced, std::uint64_t nowUs, Outbox &out);
   void OnHackDone(const proto::HackDone &done);
+  // Another game's answer: how a body of ours we could not read lies there.
+  void OnCorpseSeen(const proto::CorpseSeen &seen, std::uint64_t nowUs);
   void OnWeakSpot(const proto::WeakSpotHit &hit, std::uint64_t nowUs, Outbox &out);
   // The session's rules (enemy scaling) and level (each NPC's), a time skip
   // the session agreed to.
@@ -280,6 +285,7 @@ private:
   std::uint32_t m_nextNpc{1}; // our range's counter (regions::MakeNpcId)
   proto::PlayerId m_self{1};
   sync::TimeBubbles m_bubbles;
+  presence::SeenRests m_restSeen; // bodies of ours we could not read (CorpseSeen)
   std::uint64_t m_lastUs{}, m_nextStatesUs{}, m_nextAwarenessUs{}, m_nextWorldUs{};
   std::uint64_t m_nextWeatherUs{}, m_waveAtUs{}, m_startUs{};
   bool m_started{}, m_awarenessShown{}, m_paused{}, m_everSpawned{};
