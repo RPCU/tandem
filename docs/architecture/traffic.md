@@ -354,7 +354,11 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   freed behind a manager, `../research/engine/vehicles.md` §13.192; never while
   the scene detaches: the dispose gate, `../research/engine/vehicles.md`
   §13.157), two a second and never in the player's sight
-  (within 50 m in the camera's view: it waits; 27 disposed in one tick,
+  (within 50 m in the camera's view: it waits; one that stands there, 4 s, a
+  parked one 10 s, with our V 4 m off or more, is drawn out by the game's dissolve
+  and gone 1 s later, `FadesOut`, `traffic::FadeStep`: it stayed for as long as our V
+  looked, 96 s in the middle of a road on the guest's screen alone, pair-near-cars
+  2026-12-27; not run in game; 27 disposed in one tick,
   a burning wreck among them, and the game died, and again at 30 a second,
   2026-11-23), with whoever
   sits in them. No proxy is spawned within 5 m of one of ours still there
@@ -568,13 +572,15 @@ entered`, and still seated when it can be; a street car's rider out of sight
   were asked for, 1.2 to their seat, 1.4 to a pose that sits), and 3 of 12 cars drove past
   the partner with nobody (`pair-near-cars`). At 85 m for every car: seen 3.3 s after,
   17 of 133 looks at a car near with nobody, and 0.5 ms more of the owner's tick (each
-  rider is an NPC of its), so past 45 m only one that comes (not yet run in game). Of
+  rider is an NPC of its), so past 45 m only one that comes. Of
   those 17 nearly all were riders mounted and shown whose body was 16 to 27 km from
-  its car, for as long as it sat: 9 of the 59 seen near that had our controller before
-  the mount, none of 9 that had not (few: likely the cause, not proven). So a rider
-  still to sit in a street car gets none of ours (`Attach`; on foot it does), and one
-  mounted more than 12 m from its car counts as out of its seat (`OutOfSeat`): out of
-  sight and seated again after 1 s. One never sat: its car, handed over at a light, was
+  its car, for as long as it sat, their car empty in the partner's still. The cause is
+  not known: 9 of the 59 seen near that had our controller before the mount and none
+  of 9 that had not made it a suspect, but in the next run 34 of 38 such riders never
+  had it. (A rider still to sit in a street car gets none of ours all the same,
+  `Attach`; on foot it does.) So one mounted more than 12 m from its car counts as out
+  of its seat (`OutOfSeat`): out of sight and seated again after 1 s. That run: 38 of
+  118 riders, 143 times, up to 12 for one, and 75 cars near of 75 with somebody. One never sat: its car, handed over at a light, was
   taken as the pair of another of its record; two cars one game announced are never a
   pair (`traffic::OneAnnouncer`). From a car within
   reach to its riders seated there: their spawn, at most 0.1 s to
@@ -653,6 +659,9 @@ signals A -> B`. Off (degraded `vehicle lamps`): the lamps stay dark and
   id, its proxy standing beside the copy, proof-seated 2026-12-06). `street-compare`
   compares record and drawn look of every vehicle on both games
   (`pair-car-paint`).
+- **The share's round** (`Share`, 10 Hz) reads each of our cars' body, place and speed
+  once, the world's clock once (`NoteClock`), and its headlights twice a second (`Lit`;
+  its other flags every round): counted 14% lighter (`task scripts:cost`, `TestCostStreet`).
 - **The share's cap** is 96 vehicles of ours (`TandemTraffic.MaxShared`,
   48 before: a Kabuki crossing had 71 of ours within the range, most of
   them parked, and 23 went unshared).

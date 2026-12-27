@@ -1,4 +1,5 @@
 # As host, our car driven into a partner's car that stands, its V at the wheel: it gives way on our screen, then is led back to where its own game has it
+# (off: `m_letsLoose`, a copy is held as before: fails until it is on)
 # shellcheck shell=bash disable=SC2317,SC2154
 # vehicle-combat.md, "Two players' cars" (TandemVehicleMoves.Ramming): held
 # where its driver's game says, it was a wall. The mock player's car stands

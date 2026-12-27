@@ -597,7 +597,10 @@ inline constexpr std::uint8_t kHitIgnoreDifficulty = 16, kHitCannotKill = 32;
 // PlayerHit only: the attacker is an enemy of that V, in the game that runs
 // it (scaling::IsEnemyHit); Rules' enemy damage multiplies such a hit.
 inline constexpr std::uint8_t kHitByEnemy = 64;
-inline constexpr std::uint8_t kPlayerHitFlags = 127, kAreaHitFlags = 63;
+// AreaHit only: from the same pull of the trigger as the hit before it from
+// that attacker to that V (a shotgun's pellets: combat::PartnerShots).
+inline constexpr std::uint8_t kHitSameShot = 128;
+inline constexpr std::uint8_t kPlayerHitFlags = 127, kAreaHitFlags = 63 | kHitSameShot;
 
 // An NPC's health as the host's game has it, sent when it changes. Death
 // is NpcGone with reason 1.
@@ -2244,8 +2247,8 @@ struct ThrowEnd {
 // The session's rules, the host's (tandem.ini): every game plays by them.
 // Host to everyone, on change, kept for late joiners, in the world digest.
 // kRuleFriendlyFire: a V's hits (shots, blades, explosions) hurt the other
-// Vs (AreaHit carries every one); off, they never do (the default: as
-// vanilla's companions, a partner is never hurt by V).
+// Vs (AreaHit carries every one): the default (the user, 2026-12-27). Off,
+// they never do: as vanilla's companions, a partner is never hurt by V.
 // kRuleEnemyScaling: hostile NPCs are tougher for each extra player near
 // them (tandem/scaling.hpp, NpcScale; docs/architecture/npcs.md, "Enemy
 // scaling"), their health by `enemyHealth` percent per extra player.
@@ -2281,6 +2284,10 @@ struct Rules {
   }
   friend bool operator==(const Rules &, const Rules &) = default;
 };
+// What a game plays by until the host's word came: friendly fire on, its
+// default (a host whose rule is off passes no such hit on, and lands none),
+// nothing scaled.
+inline constexpr Rules kRulesUnsaid{.flags = kRuleFriendlyFire};
 
 // A shared NPC's attack on our V, run on our game (a PlayerHit, a shot
 // fired from its proxy), was blocked or parried there by our rules: the NPC

@@ -89,6 +89,8 @@ public class TandemOutcomes {
   // not known yet), and when we last looked.
   private let m_enemyDamage: Float;
   private let m_lastDamageCheck: Float;
+  // Friendly fire, as our V's gun last went by it (PartnerFire.reds).
+  private let m_partnerFire: Bool;
   private let m_throws: ref<TandemThrows>;
 
   // In a session only (null outside: single player is left alone).
@@ -131,6 +133,7 @@ public class TandemOutcomes {
       }
     }
     this.FollowEnemyDamage(now);
+    this.m_partnerFire = TandemPartnerFire.Follow(this.m_game, this.m_partnerFire);
     this.Throws().Tick();
     for event in TandemFight.TakeEvents() {
       switch event.kind {
@@ -1279,7 +1282,7 @@ public class TandemOutcomes {
     let thermal = values.GetAttackValue(gamedataDamageType.Thermal);
     let electric = values.GetAttackValue(gamedataDamageType.Electric);
     let chemical = values.GetAttackValue(gamedataDamageType.Chemical);
-    TandemFight.SendAreaHit(victim, physical, thermal, electric, chemical, EnumInt(hitEvent.attackData.GetAttackType()), TandemCombat.Flags(hitEvent), hitEvent.hitPosition, hitEvent.hitDirection, attackId, weaponId);
+    TandemFight.SendAreaHit(victim, physical, thermal, electric, chemical, EnumInt(hitEvent.attackData.GetAttackType()), TandemCombat.Flags(hitEvent), hitEvent.hitPosition, hitEvent.hitDirection, attackId, weaponId, TandemPartnerFire.ShotTime(game, hitEvent));
     TandemNative.Log(s"outcomes: our hit (type \(EnumInt(hitEvent.attackData.GetAttackType()))) on player \(victim)'s puppet: \(physical) physical, \(thermal) thermal, sent to their game (friendly fire on)");
   }
 
@@ -1327,6 +1330,7 @@ public class TandemOutcomes {
     hit.attackComputed.SetAttackValue(event.electric, gamedataDamageType.Electric);
     hit.attackComputed.SetAttackValue(event.chemical, gamedataDamageType.Chemical);
     npcs.Forward(hit, 0.0);
+    hit.tandemForwarded.shot = TandemFight.PartnerShot(event.player, event.flags);
     GameInstance.GetDamageSystem(this.m_game).QueueHitEvent(hit, player);
     TandemNative.Log(s"outcomes: player \(event.player)'s area effect on our V: \(event.physical) physical, \(event.thermal) thermal, type \(event.attackType)");
   }
@@ -1396,7 +1400,8 @@ public class TandemOutcomes {
 
   // A hit from a remote V's puppet (or, on the host, the copy of a car a
   // guest drives) that is not one of its strikes (host) nor another V's hit
-  // forwarded to our V (AreaHit): an effect, an explosion, a collision, a
+  // forwarded to our V (AreaHit), nor a tick of what that hit put on our V
+  // (PartnerFire.reds): an effect, an explosion, a collision, a
   // thrown object's copy (Throws.reds) that the V's own game computed
   // already and sends as strikes or AreaHit. Dropped, on every game.
   public static func IsRemoteComputed(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
@@ -1409,7 +1414,7 @@ public class TandemOutcomes {
     if system.PlayerOfPuppet(id) == 0u && (!TandemNative.IsHost() || system.PlayerOfCar(id) == 0u) {
       return false;
     }
-    if system.IsForwardedHit(hitEvent) {
+    if system.IsForwardedHit(hitEvent) || TandemPartnerFire.TickOnUs(game, hitEvent) {
       return false;
     }
     // A blast of our own copy of a device, set off by that V (its puppet the
@@ -1532,6 +1537,8 @@ private final func PostProcess(hitEvent: ref<gameHitEvent>) {
 private final func CheckForQuickExit(hitEvent: ref<gameHitEvent>, cache: ref<CacheData>) -> Bool {
   let game = GetGameInstance();
   if IsDefined(hitEvent.attackData) && TandemCombat.PuppetPlayer(game, hitEvent.target) != 0u && TandemOutcomes.HurtsPartner(game, hitEvent) {
+    hitEvent.attackData.AddFlag(hitFlag.FriendlyFire, n"tandem_friendly_fire");
+  } else if IsDefined(hitEvent.attackData) && TandemPartnerFire.TickOnUs(game, hitEvent) {
     hitEvent.attackData.AddFlag(hitFlag.FriendlyFire, n"tandem_friendly_fire");
   }
   return wrappedMethod(hitEvent, cache);

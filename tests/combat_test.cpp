@@ -108,9 +108,58 @@ TEST_CASE("an NPC's melee hit on a guest waits until its proxy is drawn landing 
   CHECK(combat::MeleeHoldUs(2'000'000, 10'000) == combat::kMaxMeleeHoldUs);
 }
 
-TEST_CASE("friendly fire is the session's rule, off unless the host says so") {
+TEST_CASE("friendly fire is the session's rule, on until the host says otherwise") {
+  CHECK(combat::FriendlyFire(proto::kRulesUnsaid));
   CHECK_FALSE(combat::FriendlyFire({}));
   CHECK(combat::FriendlyFire({.flags = proto::kRuleFriendlyFire}));
+  // Nothing else is played by before the host's word.
+  CHECK(proto::kRulesUnsaid == proto::Rules{.flags = proto::kRuleFriendlyFire});
+}
+
+TEST_CASE("a partner's shot: its pellets are one shot, told by the weapon and the moment") {
+  combat::PartnerShots shots;
+  // Five pellets of one pull, two of them on another V.
+  CHECK_FALSE(shots.SameAsLast(2, 77, 10.5f));
+  CHECK(shots.SameAsLast(2, 77, 10.5f));
+  CHECK_FALSE(shots.SameAsLast(3, 77, 10.5f));
+  CHECK(shots.SameAsLast(2, 77, 10.5f));
+  CHECK(shots.SameAsLast(3, 77, 10.5f));
+  // A fast gun's next bullet, 50 ms later: a hit of its own.
+  CHECK_FALSE(shots.SameAsLast(2, 77, 10.55f));
+  // Another weapon at that moment, one unknown, a moment unknown: each its own.
+  CHECK_FALSE(shots.SameAsLast(2, 78, 10.55f));
+  CHECK_FALSE(shots.SameAsLast(2, 0, 11.f));
+  CHECK_FALSE(shots.SameAsLast(2, 0, 11.f));
+  CHECK_FALSE(shots.SameAsLast(2, 78, 0.f));
+  CHECK_FALSE(shots.SameAsLast(2, 78, 0.f));
+}
+
+TEST_CASE("a partner's shot takes one hit's share of V's health, whatever its pellets") {
+  combat::PartnerShots shots;
+  // Two attackers' shots, their hits arriving mixed.
+  const auto a = shots.Arrived(1, false);
+  const auto b = shots.Arrived(4, false);
+  CHECK(a != 0);
+  CHECK(a != b);
+  CHECK(shots.Arrived(1, true) == a);
+  CHECK(shots.Arrived(4, true) == b);
+  // "The same shot" of one never heard: a new one.
+  CHECK(shots.Arrived(9, true) != 0);
+  // 1000 of health at 60 %: 250 a pellet, 600 for them all.
+  CHECK(shots.Lands(a, 250.f, 600.f, false) == 250.f);
+  CHECK(shots.Lands(b, 250.f, 600.f, false) == 250.f);
+  CHECK(shots.Lands(a, 250.f, 600.f, false) == 250.f);
+  CHECK(shots.Lands(a, 250.f, 600.f, false) == doctest::Approx(100.f));
+  CHECK(shots.Lands(a, 250.f, 600.f, false) == 0.f);
+  CHECK(shots.Lands(shots.Arrived(1, false), 5000.f, 600.f, false) == 600.f);
+  // An explosion the game sets the damage of: whole, and once a shot.
+  const auto blast = shots.Arrived(1, false);
+  CHECK(shots.Lands(blast, 700.f, 600.f, true) == 700.f);
+  CHECK(shots.Lands(blast, 700.f, 600.f, true) == 0.f);
+  // A burn's tick is no shot; no share known (0): the damage as it is.
+  CHECK(shots.Lands(0, 900.f, 600.f, false) == 600.f);
+  CHECK(shots.Lands(0, 900.f, 600.f, false) == 600.f);
+  CHECK(shots.Lands(a, 900.f, 0.f, false) == 900.f);
 }
 
 TEST_CASE("a copy of a thrown object is put on the real one's path only when it strayed") {

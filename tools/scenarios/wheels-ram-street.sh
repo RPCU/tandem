@@ -1,4 +1,5 @@
 # As a guest, a street car the host's game runs drives into our standing car at 8 m/s: it gives way on our screen, the push is told to the host's game, and it is on its own way again
+# (off: `m_letsLoose`, a copy is held as before: fails until it is on)
 # shellcheck shell=bash disable=SC2317,SC2154
 # traffic.md, "A ram" (TandemVehicleMoves.Ramming, RamTold). The mock host's
 # car goes back and forth through our V along the raised road by the test

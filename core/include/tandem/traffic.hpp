@@ -355,6 +355,18 @@ Respawned RespawnSaid(bool first, bool rebuilt, std::int32_t tries);
 inline constexpr float kDensityQuiet = 5.0f;
 inline constexpr float kRemoveGap = 0.5f;
 bool RemoveAsked(bool removeMode, bool playerMounted);
+// One of those that stands in our V's sight, `stood` seconds in one place: it
+// would stay for as long as our V looks, on our screen alone (96 s in the
+// middle of a road, pair-near-cars 2026-12-27). Drawn out by the game's dissolve
+// after kFadeStood (kFadeParked for a parked one), not with our V beside it
+// (kFadeNear); gone kFadeFor after that began (`fading`: seconds since, below
+// 0: not yet).
+enum class Fade : std::uint8_t { Wait = 0, Out = 1, Go = 2 };
+inline constexpr float kFadeStood = 4.0f;
+inline constexpr float kFadeParked = 10.0f;
+inline constexpr float kFadeNear = 4.0f;
+inline constexpr float kFadeFor = 1.0f;
+Fade FadeStep(float stood, bool parked, float nearest, float fading);
 bool RemoveTimed(float density, float removedAt, float now);
 bool SeatsPlayer(bool isPlayer, std::uint32_t puppetOf);
 // Whoever sits there keeps the vehicle in our world: a player, a player's

@@ -2284,6 +2284,11 @@ private final func ChangeHeatStage(newHeatStage: EPreventionHeatStage, heatChang
 // Damage and kills, sent when the instigator is our V: its own.
 @wrapMethod(PreventionSystem)
 protected final func OnPreventionDamage(evt: ref<PreventionDamage>) -> Void {
+  // A partner (friendly fire): no crime, and no act that would make the
+  // chase after them ours too.
+  if TandemCombat.PuppetPlayer(this.GetGameInstance(), evt.target) != 0u {
+    return;
+  }
   this.TandemOwnAct();
   wrappedMethod(evt);
 }

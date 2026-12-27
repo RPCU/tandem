@@ -683,7 +683,7 @@ public class TandemVmTestRiders {
   }
 
   // No controller of ours on a body still to be seated in a street car: on it
-  // before the mount, it may keep the body off the car (above). Ours once it is on
+  // before the mount, the seat has to take it off again. Ours once it is on
   // foot. One that fights has it at once.
   public static func TestNoneOfOursBeforeItsSeat() -> Void {
     let npcs = TandemVmTestRiders.Begin(20.0, 30.0);

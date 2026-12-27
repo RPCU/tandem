@@ -136,7 +136,7 @@
   attacker's side only and goes as `AreaHit`, through the host, to that
   V's game, which runs it on its V from our puppet by its own rules; so do
   its shots and blades, all of it only while the session's rules allow
-  friendly fire (`Rules`, the host's `friendly_fire`, off by default; `Rules`
+  friendly fire (`Rules`, the host's `friendly_fire`, on by default: "A partner's hit" below; `Rules`
   also carries enemy scaling, `npcs.md`:
   combat-coverage.md). It is one rule for every hit and every game: the
   host's settings page changes it live, a guest's has no row for it and
@@ -199,6 +199,35 @@
   the next hit, x1.0 once the others are gone) and `End` puts back. No stat
   and no effect carries it: nothing of it reaches a save, and out of a
   session the hook does nothing.
+  **A partner's hit** (`Outcomes.reds`, `PartnerFire.reds`; built 2026-12-27,
+  not yet run in game: `pair-friendly-fire`). Friendly fire on:
+  - *The gun stays up.* Out of a fight the game lowers V's weapon, or will
+    not fire it, while V aims at a friend (`PlayerPuppet.IsAimingAtFriendly`:
+    `ShouldEnterSafe`, the launcher, thrown bodies, melee, a mounted gun, the
+    crosshair), and a partner's puppet is one. The flag is set in
+    `UpdateLookAtObject`: there, and there alone, a partner is no friend. The
+    attitude stays friendly: a launcher's tracking round does not turn to a
+    partner (`IsTargetFriendlyNPC`), and a smart gun's lock is the engine's
+    (nothing in the scripts; not proven).
+  - *What it takes.* The attacker's side is computed against the puppet, the
+    target's by that V's game. One hit takes at most the share of V's health
+    the game keeps for an NPC's (`TandemCombat.OneShotCap`: 25 %, 40 %, 60 %
+    or 75 % by difficulty, story to very hard), and the pellets of one shot
+    that much together (`combat::PartnerShots`: the same weapon at the same
+    `AttackData.GetAttackTime`, which the attacker's game says with
+    `kHitSameShot`). An enemy's shotgun is the game's: each pellet a hit. An
+    explosion whose damage the game sets for a V (a grenade's) stands. It
+    downs a V as any hit does (`revive.md`).
+  - *What it leaves burning.* The attack's own effect (burn, poison, shock)
+    is put on V by its own game, and ticks there alone, by its own rules, until
+    the effect ends; the partner gone from that game, vanilla drops the ticks
+    (no source). An effect the weapon's mods add is not sent.
+  - *The one who shot* gets no XP, no loot, no crime (`OnPreventionDamage`
+    leaves a partner out: nor is it an act that makes the chase after them
+    ours); no NPC turns on anyone for it, the attitudes unchanged.
+  - *Before the host's `Rules` came* a guest plays by the default
+    (`proto::kRulesUnsaid`): a host whose rule is off passes no such hit on
+    and lands none.
   **NPCs hitting guests**: on the host, a hit of one of its NPCs (or a
   device, a car) on a guest's puppet runs the attacker's side only: the
   target's stages are skipped for puppets (`ProcessDamageReduction`, dodge,

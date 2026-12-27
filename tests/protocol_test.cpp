@@ -585,7 +585,7 @@ TEST_CASE("hit outcomes survive encoding, travel reliably and are refused out of
                      .physical = 30.f,
                      .thermal = 5.f,
                      .attackType = 3,
-                     .flags = kHitCritical,
+                     .flags = kHitCritical | kHitSameShot,
                      .position = {1, 2, 3},
                      .direction = {0, 0, -1},
                      .attack = 0x99,
