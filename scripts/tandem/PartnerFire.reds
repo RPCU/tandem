@@ -111,7 +111,8 @@ public abstract class TandemPartnerFire {
 
   // The most a partner's hit takes: the game's own share of a V's health
   // for one hit (TandemCombat.OneShotCap), which it keeps for an NPC's with
-  // a weapon; the pellets of one shot share it (combat::PartnerShots). An
+  // a weapon; the pellets of one shot share it, and all that attack leaves
+  // burning, poisoned, shocked or bleeding (combat::PartnerShots). An
   // explosion whose damage the game sets itself for a V stands.
   // job thread safe: it writes only the hit's own damage; the count is the plugin's, under its lock
   public static func Cap(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Void {
@@ -124,15 +125,65 @@ public abstract class TandemPartnerFire {
     }
     let definition = hitEvent.attackData.GetAttackDefinition();
     let whole = IsDefined(definition) && TandemCombat.SetsPlayerDamage(definition.GetRecord());
+    let player = TandemCombat.PuppetPlayer(game, hitEvent.attackData.GetInstigator());
     let shot = TandemPartnerFire.HasShot(hitEvent) ? hitEvent.tandemForwarded.shot : 0u;
-    let lands = TandemFight.PartnerLands(shot, had, TandemCombat.OneShotCap(game, hitEvent.target), whole);
+    let cap = TandemCombat.OneShotCap(game, hitEvent.target);
+    let lands = 0.0;
     if shot == 0u {
-      TandemNative.LogDebug(s"combat: player \(TandemCombat.PuppetPlayer(game, hitEvent.attackData.GetInstigator()))'s effect on our V ticks: \(lands) damage, health \(TandemCombat.Health(game, hitEvent.target))");
+      lands = TandemFight.PartnerTicks(player, TandemPartnerFire.KindOfTick(hitEvent.attackComputed), had, cap);
+      TandemNative.LogDebug(s"combat: player \(player)'s effect on our V ticks: \(lands) damage, health \(TandemCombat.Health(game, hitEvent.target)) (\(had) by itself; its attack may take \(cap) in all)");
+    } else {
+      lands = TandemFight.PartnerLands(shot, had, cap, whole);
+      TandemPartnerFire.Leaves(shot, player, definition, lands);
     }
     if lands < had {
       hitEvent.attackComputed.MultAttackValue(lands / had);
       TandemNative.LogDebug(s"combat: a partner's hit on our V held at the one-shot share: \(had) -> \(lands) (shot \(shot))");
     }
+  }
+
+  // The effects this attack puts on our V, said to be this shot's.
+  private static func Leaves(shot: Uint32, player: Uint32, definition: ref<IAttack>, lands: Float) -> Void {
+    let effects: array<wref<StatusEffectAttackData_Record>>;
+    if IsDefined(definition) && IsDefined(definition.GetRecord()) {
+      definition.GetRecord().StatusEffects(effects);
+    }
+    for effect in effects {
+      TandemFight.PartnerLeft(shot, player, TandemPartnerFire.KindOfEffect(effect.StatusEffect().StatusEffectType().Type()), lands);
+    }
+  }
+
+  // combat::PartnerShots::Leaves, by the effect's type and by its ticks'
+  // damage (a tick names no effect).
+  public static func KindOfEffect(type: gamedataStatusEffectType) -> Int32 {
+    switch type {
+      case gamedataStatusEffectType.Burning:
+        return 1;
+      case gamedataStatusEffectType.Poisoned:
+        return 2;
+      case gamedataStatusEffectType.Electrocuted:
+        return 3;
+      case gamedataStatusEffectType.Bleeding:
+        return 4;
+      default:
+        return 0;
+    }
+  }
+
+  public static func KindOfTick(damage: ref<gameAttackComputed>) -> Int32 {
+    let types = [gamedataDamageType.Thermal, gamedataDamageType.Chemical, gamedataDamageType.Electric, gamedataDamageType.Physical];
+    let most = 0.0;
+    let kind = 0;
+    let i = 0;
+    while i < 4 {
+      let value = damage.GetAttackValue(types[i]);
+      if value > most {
+        most = value;
+        kind = i + 1;
+      }
+      i += 1;
+    }
+    return kind;
   }
 
   private static func HasShot(hitEvent: ref<gameHitEvent>) -> Bool {

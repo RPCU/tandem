@@ -121,6 +121,30 @@ float PartnerShots::Lands(std::uint32_t shot, float damage, float cap, bool whol
   return lands;
 }
 
+void PartnerShots::Left(std::uint32_t shot, proto::PlayerId from, Leaves kind, float lands) {
+  if (shot == 0 || kind == Leaves::None)
+    return;
+  auto &left = m_left[{from, kind}];
+  if (left.shot != shot) {
+    // (Its earlier pellets too, one that left nothing among them.)
+    const auto &taken = m_taken[shot % m_taken.size()];
+    left = {.shot = shot, .damage = taken.shot == shot ? taken.damage : lands};
+  } else {
+    left.damage += lands;
+  }
+}
+
+float PartnerShots::Ticks(proto::PlayerId from, Leaves kind, float damage, float cap) {
+  if (!(cap > 0.f) || !(damage > 0.f))
+    return damage;
+  const auto left = m_left.find({from, kind});
+  if (left == m_left.end())
+    return std::min(damage, cap);
+  const float lands = std::min(damage, std::max(cap - left->second.damage, 0.f));
+  left->second.damage += lands;
+  return lands;
+}
+
 void PartnerShots::Clear() { *this = {}; }
 
 std::vector<float> StartForwarded(const std::vector<float> &values,

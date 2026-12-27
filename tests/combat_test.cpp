@@ -162,6 +162,62 @@ TEST_CASE("a partner's shot takes one hit's share of V's health, whatever its pe
   CHECK(shots.Lands(a, 900.f, 0.f, false) == 900.f);
 }
 
+TEST_CASE("a partner's attack and all it leaves burning take one hit's share together") {
+  using Leaves = combat::PartnerShots::Leaves;
+  combat::PartnerShots shots;
+  // The fire blast of 2026-12-27: 10 % of a V's 250, then 18 ticks of 10.5.
+  const auto blast = shots.Arrived(1, false);
+  float taken = shots.Lands(blast, 25.f, 150.f, false);
+  shots.Left(blast, 1, Leaves::Burn, taken);
+  for (int i = 0; i < 18; ++i)
+    taken += shots.Ticks(1, Leaves::Burn, 10.5f, 150.f);
+  CHECK(taken == doctest::Approx(150.f));
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.5f, 150.f) == 0.f);
+  // Another partner's fire on the same V has a share of its own.
+  const auto other = shots.Arrived(4, false);
+  shots.Left(other, 4, Leaves::Burn, shots.Lands(other, 100.f, 150.f, false));
+  CHECK(shots.Ticks(4, Leaves::Burn, 40.f, 150.f) == 40.f);
+  CHECK(shots.Ticks(4, Leaves::Burn, 40.f, 150.f) == doctest::Approx(10.f));
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f) == 0.f);
+  // Shots that leave nothing do not give the fire a new share, however many
+  // (the shots' own counts are the last 32's); poison is another attack's.
+  for (int i = 0; i < 40; ++i)
+    shots.Lands(shots.Arrived(1, false), 5.f, 150.f, false);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f) == 0.f);
+  const auto knife = shots.Arrived(1, false);
+  shots.Left(knife, 1, Leaves::Poison, shots.Lands(knife, 20.f, 150.f, false));
+  CHECK(shots.Ticks(1, Leaves::Poison, 10.f, 150.f) == 10.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f) == 0.f);
+  // A second fire blast: a new share.
+  const auto again = shots.Arrived(1, false);
+  shots.Left(again, 1, Leaves::Burn, shots.Lands(again, 25.f, 150.f, false));
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f) == 10.f);
+}
+
+TEST_CASE("a burn left by a shotgun's pellets counts them all; one left by nobody, each tick") {
+  using Leaves = combat::PartnerShots::Leaves;
+  combat::PartnerShots shots;
+  // Two pellets that left nothing, then two that burn.
+  const auto shell = shots.Arrived(2, false);
+  shots.Lands(shell, 40.f, 150.f, false);
+  shots.Lands(shots.Arrived(2, true), 40.f, 150.f, false);
+  shots.Left(shell, 2, Leaves::Burn, shots.Lands(shell, 40.f, 150.f, false));
+  shots.Left(shell, 2, Leaves::Burn, shots.Lands(shell, 40.f, 150.f, false));
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f) == 0.f);
+  // An explosion the game sets the damage of landed whole, over the share: its
+  // fire takes no more.
+  const auto grenade = shots.Arrived(2, false);
+  shots.Left(grenade, 2, Leaves::Burn, shots.Lands(grenade, 200.f, 150.f, true));
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f) == 0.f);
+  // No attack known to have left it, or no share known.
+  CHECK(shots.Ticks(3, Leaves::Burn, 200.f, 150.f) == 150.f);
+  CHECK(shots.Ticks(3, Leaves::Burn, 200.f, 150.f) == 150.f);
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 0.f) == 10.f);
+  // The next session starts anew.
+  shots.Clear();
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f) == 10.f);
+}
+
 TEST_CASE("a copy of a thrown object is put on the real one's path only when it strayed") {
   using combat::FollowPath;
   using combat::PathFix;

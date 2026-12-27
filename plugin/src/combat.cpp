@@ -290,6 +290,18 @@ float Combat::PartnerLands(std::uint32_t shot, float damage, float cap, bool who
   return m_partnerShots.Lands(shot, damage, cap, whole);
 }
 
+void Combat::PartnerLeft(std::uint32_t shot, proto::PlayerId from,
+                         combat::PartnerShots::Leaves kind, float lands) {
+  std::lock_guard _(m_lock);
+  m_partnerShots.Left(shot, from, kind, lands);
+}
+
+float Combat::PartnerTicks(proto::PlayerId from, combat::PartnerShots::Leaves kind, float damage,
+                           float cap) {
+  std::lock_guard _(m_lock);
+  return m_partnerShots.Ticks(from, kind, damage, cap);
+}
+
 void Combat::Queue(proto::Message message) {
   if (m_outbound.size() < kMaxQueued)
     m_outbound.push_back(std::move(message));

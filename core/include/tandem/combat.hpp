@@ -592,8 +592,17 @@ public:
   // What of `damage` lands: the hits of shot `shot` take `cap` together at
   // most (0 or less: no cap). `whole`: an attack whose damage the game sets
   // itself (an explosion's fixed share of V's health) lands whole when it is
-  // the shot's first. Shot 0 (no shot: a tick of a burn): that hit alone.
+  // the shot's first. Shot 0 (no shot): that hit alone.
   float Lands(std::uint32_t shot, float damage, float cap, bool whole);
+  // A hit of `from`, of shot `shot`, landed `lands` and leaves an effect of
+  // `kind` (Leaves::Burn…) on our V: from here on `from`'s ticks of that kind
+  // are that shot's.
+  enum class Leaves : std::uint8_t { None = 0, Burn = 1, Poison = 2, Shock = 3, Bleed = 4 };
+  void Left(std::uint32_t shot, proto::PlayerId from, Leaves kind, float lands);
+  // What of a tick's `damage` lands: the attack that left it, its hits and its
+  // ticks take `cap` together at most (one fire blast took 84 % of a healthy
+  // partner, 2026-12-27). One nobody is known to have left: that tick alone.
+  float Ticks(proto::PlayerId from, Leaves kind, float damage, float cap);
   void Clear();
 
 private:
@@ -607,6 +616,7 @@ private:
   };
   std::map<proto::PlayerId, Sent> m_sent;
   std::map<proto::PlayerId, std::uint32_t> m_last;
+  std::map<std::pair<proto::PlayerId, Leaves>, Taken> m_left;
   std::array<Taken, 32> m_taken{}; // by shot number: the last ones
   std::uint32_t m_shots{};
 };

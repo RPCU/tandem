@@ -274,6 +274,18 @@ struct TandemFight : Red::IScriptable {
   static float PartnerLands(std::uint32_t shot, float damage, float cap, bool whole) {
     return Combat::Get().PartnerLands(shot, damage, cap, whole);
   }
+  // An effect's kind as the script has it (combat::PartnerShots::Leaves).
+  static combat::PartnerShots::Leaves LeavesOf(std::int32_t kind) {
+    using enum combat::PartnerShots::Leaves;
+    return kind >= 1 && kind <= 4 ? static_cast<combat::PartnerShots::Leaves>(kind) : None;
+  }
+  static void PartnerLeft(std::uint32_t shot, std::uint32_t player, std::int32_t kind,
+                          float lands) {
+    Combat::Get().PartnerLeft(shot, player, LeavesOf(kind), lands);
+  }
+  static float PartnerTicks(std::uint32_t player, std::int32_t kind, float damage, float cap) {
+    return Combat::Get().PartnerTicks(player, LeavesOf(kind), damage, cap);
+  }
   // Our V threw, launched or fired (smart) an object the others must see
   // (proto::Throw; kind: 0 grenade, 1 knife, 2 launcher round, 3 smart round).
   static void SendThrow(std::uint32_t id, std::int32_t kind, std::int32_t flags,
@@ -622,6 +634,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
   RTTI_METHOD(SendAreaHit);
   RTTI_METHOD(PartnerShot);
   RTTI_METHOD(PartnerLands);
+  RTTI_METHOD(PartnerLeft);
+  RTTI_METHOD(PartnerTicks);
   RTTI_METHOD(SendThrow);
   RTTI_METHOD(SendThrowEnd);
   RTTI_METHOD(SendThrowPath);

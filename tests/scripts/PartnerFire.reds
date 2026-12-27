@@ -37,6 +37,22 @@ public abstract class VmStubsPartnerFire {
     return n"None";
   }
 
+  // (Core's own tests have the sums: here, which shot and which kind.)
+  public static func TandemFight_PartnerLeft(shot: Uint32, player: Uint32, kind: Int32, lands: Float) -> Void {
+    if kind != 0 {
+      TandemVmSetInt(s"left:\(player):\(kind)", RoundF(lands));
+      TandemVmSetStr("left", TandemVmGetStr("left") + s"shot \(shot) of \(player) kind \(kind);");
+    }
+  }
+
+  public static func TandemFight_PartnerTicks(player: Uint32, kind: Int32, damage: Float, cap: Float) -> Float {
+    let key = s"left:\(player):\(kind)";
+    let taken = Cast<Float>(TandemVmGetInt(key));
+    let lands = MinF(damage, MaxF(cap - taken, 0.0));
+    TandemVmSetInt(key, RoundF(taken + lands));
+    return lands;
+  }
+
   // combat::PartnerShots as core has it (its counts: "taken:SHOT").
   public static func TandemFight_PartnerLands(shot: Uint32, damage: Float, cap: Float, whole: Bool) -> Float {
     if cap <= 0.0 || damage <= 0.0 {
@@ -51,6 +67,33 @@ public abstract class VmStubsPartnerFire {
     let lands = MinF(damage, MaxF(most - taken, 0.0));
     TandemVmSetInt(key, RoundF(taken + lands));
     return lands;
+  }
+}
+
+// An attack that sets on fire, and a tick of its fire.
+public class VmFireRecord extends VmAttackRecord {
+  public let vmLeaves: array<ref<VmLeaves>>;
+
+  public func StatusEffects(out outList: array<wref<StatusEffectAttackData_Record>>) -> Void {
+    for leaves in this.vmLeaves {
+      ArrayPush(outList, leaves);
+    }
+  }
+}
+
+public class VmLeaves extends StatusEffectAttackData_Record {
+  public let vmEffect: ref<StatusEffect_Record>;
+
+  public func StatusEffect() -> wref<StatusEffect_Record> {
+    return this.vmEffect;
+  }
+}
+
+public class VmFireComputed extends VmAttackComputed {
+  public let vmType: gamedataDamageType;
+
+  public func GetAttackValue(damageType: gamedataDamageType) -> Float {
+    return Equals(damageType, this.vmType) ? this.vmValues[0] : 0.0;
   }
 }
 
@@ -87,6 +130,8 @@ public class VmPartnerStats extends StatsSystem {
 }
 
 public class VmFixedShare extends Attack_GameEffect_Record {
+  public func StatusEffects(out outList: array<wref<StatusEffectAttackData_Record>>) -> Void {}
+
   public func HitFlags() -> array<String> {
     return ["PlayerGrenadeDamageOverride"];
   }
@@ -285,6 +330,39 @@ public class TandemVmTestPartnerFire {
     TandemVmAssert(TandemOutcomes.IsRemoteComputed(game, TandemVmTestPartnerFire.Hit(player, partner, gamedataAttackType.Explosion, 12.0, 0u, record)), "their copy's blast");
     TandemVmSetInt("hostsFire", 0);
     TandemVmAssert(TandemOutcomes.IsRemoteComputed(game, TandemVmTestPartnerFire.Hit(player, partner, gamedataAttackType.Effect, 12.0, 0u, record)), "the rule off");
+  }
+
+  // A fire blast and its fire take one hit's share together (600 of 1000): on
+  // 2026-12-27 one took 84 % of a healthy partner.
+  public static func TestTheFireIsItsAttacks() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    TandemVmSetStr("left", "");
+    let fire = new VmLeaves();
+    fire.vmEffect = VmScene.Record(t"BaseStatusEffect.Burning", gamedataStatusEffectType.Burning, []);
+    let record = new VmFireRecord();
+    record.vmId = t"Attacks.Test";
+    record.vmPlayerMultiplier = 1.0;
+    record.vmLeaves = [fire];
+    TandemVmSetInt("taken:1", 0);
+    TandemVmEqualStr(TandemVmTestPartnerFire.Dealt(TandemVmTestPartnerFire.Hit(player, partner, gamedataAttackType.QuickMelee, 500.0, 1u, record)), "500 ", "the blast itself");
+    TandemVmEqualStr(TandemVmGetStr("left"), "shot 1 of 2 kind 1;", "its fire is that shot's");
+    let said = "";
+    let i = 0;
+    while i < 4 {
+      let tick = TandemVmTestPartnerFire.Hit(player, partner, gamedataAttackType.Effect, 40.0, 0u, TandemVmTestPartnerFire.Record());
+      let computed = new VmFireComputed();
+      computed.vmValues = [40.0];
+      computed.vmType = gamedataDamageType.Thermal;
+      tick.attackComputed = computed;
+      said += TandemVmTestPartnerFire.Dealt(tick);
+      i += 1;
+    }
+    TandemVmEqualStr(said, "40 40 20 0 ", "100 more for all its ticks");
+    TandemVmEqualInt(TandemPartnerFire.KindOfEffect(gamedataStatusEffectType.Poisoned), 2, "poison");
+    TandemVmEqualInt(TandemPartnerFire.KindOfEffect(gamedataStatusEffectType.Knockdown), 0, "no damage of its own");
   }
 
   // Shooting a partner is no act of ours the police go by; anyone else is.

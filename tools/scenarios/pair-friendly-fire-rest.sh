@@ -118,7 +118,7 @@ grenade() {
 # attack that carries its effect itself: the fire blast of Johnny's pistol,
 # its quick melee (BaseStatusEffect.Burning), TweakDB id 0x115149eb60.
 burn() {
-  local gun=Items.Preset_Silverhand_3516 attack=74378242912 full before burnt alone count damage share ratio got=''
+  local gun=Items.Preset_Silverhand_3516 attack=74378242912 full before burnt alone count damage share cap low taken got=''
   at test-field
   there 0 12
   # Alone's measure: an enemy's hit with the same attack on our own V.
@@ -141,6 +141,7 @@ burn() {
   there 0 1.5
   pcmd god heal
   pquery full health points
+  pquery low health # (its lowest from here on: health low)
   for _ in 1 2 3; do
     aim_at_partner ours
     mark
@@ -157,11 +158,18 @@ burn() {
   burnt_out count damage
   share=$(awk -v d="$damage" -v f="$full" 'BEGIN { printf "%.1f", d / f * 100 }')
   happened "$count" "tick(s) of our V's fire blast on the partner"
-  note "a weapon's burn: $count ticks, $damage of the partner's $full points, $share %; on V alone the same attack took $alone % (its first hit in it)"
-  # The same fire within a quarter: the first hit is in alone's measure only.
-  ratio=$(awk -v s="$share" -v a="$alone" 'BEGIN { printf "%.2f", (a > 0 ? s / a : 0) }')
-  expect_value "$ratio" '>=' 0.75
-  expect_value "$ratio" '<=' 1.25
+  # The attack and its fire together: one hit's share at most (what the game
+  # gives a V to take of one hit, by difficulty), all of it when the same attack
+  # takes more than that from a V alone.
+  cap=$(psince | tr -d '\r' | sed -nE 's/.*its attack may take ([0-9.]+) in all.*/\1/p' | tail -1)
+  cap=$(awk -v c="${cap:-0}" -v f="$full" 'BEGIN { printf "%.1f", c / f * 100 }')
+  pquery low health low
+  taken=$(awk -v l="$low" 'BEGIN { printf "%.1f", 100 - l }')
+  note "a weapon's burn: $count ticks, $damage of the partner's $full points, $share %; with its blow $taken %, of $cap % at most; on V alone the same attack took $alone %"
+  expect_value "$taken" '<=' "$(awk -v c="$cap" 'BEGIN { print c + 1 }')"
+  if awk -v a="$alone" -v c="$cap" 'BEGIN { exit !(a > c) }'; then
+    expect_value "$taken" '>=' "$(awk -v c="$cap" 'BEGIN { print c - 5 }')"
+  fi
 }
 
 # enemies COUNT VAR: COUNT enemies 6 m ahead of our V, 2 m apart, neutral with
