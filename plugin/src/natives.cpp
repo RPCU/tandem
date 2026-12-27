@@ -482,6 +482,8 @@ struct TandemNative : Red::IScriptable {
     return Story::Get().HostWorldUsed() ? Runtime::Get().WaitingLeft() : 0.f;
   }
   static bool Waiting() { return WaitingLeft() > 0.f; }
+  // ...with our V down or out: not for long (sessionrules::ComeBack::Lies).
+  static void WaitingDown() { Runtime::Get().ComeBackLying(); }
   static Red::CString WaitingFor() { return Red::CString(Runtime::Get().WaitingFor().c_str()); }
 
   // tandem.ini's choice again (the main menu: a menu choice was for the game left).
@@ -2978,6 +2980,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ResetChoice);
   RTTI_METHOD(WaitingLeft);
   RTTI_METHOD(Waiting);
+  RTTI_METHOD(WaitingDown);
   RTTI_METHOD(WaitingFor);
   RTTI_METHOD(SessionStatus);
   RTTI_METHOD(SessionPlayers);

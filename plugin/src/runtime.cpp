@@ -251,6 +251,10 @@ void Runtime::ComeBackOver() {
   std::lock_guard _(m_waitLock);
   m_comeBack.Over();
 }
+void Runtime::ComeBackLying() {
+  std::lock_guard _(m_waitLock);
+  m_comeBack.Lies();
+}
 bool Runtime::WaitingForHost() const {
   std::lock_guard _(m_waitLock);
   return m_comeBack.Waits(net::NowUs());

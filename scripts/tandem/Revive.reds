@@ -536,12 +536,13 @@ public class TandemRevive {
     }
   }
 
-  // A lost line waited for with our V down or out: it lies there, safe, no
-  // count and no respawn; the welcome says its life again (InSession).
+  // A lost line waited for with our V down or out, 20 s at most, then home by
+  // our own save: it lies there, safe, no count and no respawn; the welcome says its life again (InSession).
   private func LiesWaiting(player: ref<PlayerPuppet>) -> Bool {
     if !TandemNative.Waiting() || !TandemReviveRules.Held(this.m_life, this.m_release) {
       return false;
     }
+    TandemNative.WaitingDown();
     // steps: the wait's length shifts m_downAt on the same clock (DownTimers)
     let dt = this.m_downTickAt > 0.0 ? MaxF(this.m_now - this.m_downTickAt, 0.0) : 0.0;
     this.m_downAt = TandemReviveRules.DownAtWaiting(this.m_downAt, dt, this.m_now);

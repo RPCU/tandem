@@ -367,6 +367,7 @@ into the others as `{1}` or `{2}`.
 | `Session-PlayerLeft` | {1} left the session | {1} a quitté la session | System.reds |
 | `Session-Ended` | Co-op session ended: {1} | Session coop terminée : {1} | System.reds, Text.reds |
 | `Session-Waiting` | Connection to {1} lost: trying again ({2} s) | Connexion avec {1} perdue : nouvel essai ({2} s) | System.reds |
+| `Session-WaitingDown` | Connection to {1} lost, and you're down: your own save loads in {2} s, with what you earned, unless they come back | Connexion avec {1} perdue, et vous êtes à terre : sans son retour, votre sauvegarde se charge dans {2} s, avec vos gains | System.reds |
 | `Session-BackWith` | Back with {1} | De retour avec {1} | System.reds |
 | `Session-Resync` | Resyncing with the host... | Resynchronisation avec l'hôte... | Text.reds |
 

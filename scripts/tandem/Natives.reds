@@ -390,6 +390,8 @@ public native class TandemNative extends IScriptable {
   // seconds left (0: not waiting), and the host's name.
   public static native func WaitingLeft() -> Float
   public static native func Waiting() -> Bool
+  // Our V is down or out through it: 20 s from the loss at most.
+  public static native func WaitingDown() -> Void
   public static native func WaitingFor() -> String
   public static native func SessionStatus() -> TandemStatus
   public static native func SessionPlayers() -> array<TandemPlayer>

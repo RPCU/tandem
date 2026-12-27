@@ -320,6 +320,7 @@ public:
   void ComeBackTried(std::string_view why);
   void CameBack();
   void ComeBackOver();
+  void ComeBackLying(); // game thread: our V is down through the wait
   bool WaitingForHost() const;
   float WaitingLeft() const;
   std::string WaitingFor() const;

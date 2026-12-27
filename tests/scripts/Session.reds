@@ -27,6 +27,10 @@ public abstract class VmStubsSession {
     return TandemVmGetInt("waiting") > 0;
   }
 
+  public static func TandemNative_WaitingDown() -> Void {
+    TandemVmSetInt("waitingDown", TandemVmGetInt("waitingDown") + 1);
+  }
+
   public static func TandemNative_WaitingLeft() -> Float {
     return Cast<Float>(TandemVmGetInt("waiting"));
   }
