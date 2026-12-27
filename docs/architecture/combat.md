@@ -209,6 +209,15 @@
     attitude stays friendly: a launcher's tracking round does not turn to a
     partner (`IsTargetFriendlyNPC`), and a smart gun's lock is the engine's
     (nothing in the scripts; not proven).
+  - _Only what V aims._ A search of the game's own never picks a partner,
+    whatever the rule: chain lightning's next targets
+    (`TriggerAttackOnNearbyEnemiesEffector.GetClosestEnemies`, which asks no
+    attitude), a quickhack put on everyone around (`SpreadAreaEffector`), the
+    Relic's Mantis Blades blow turned to whoever is nearest the crosshair;
+    a hack's hit and a chain's arc that crosses a partner are not sent
+    (`TandemPartnerFire.AimedByGame`). The other searches in the scripts
+    leave a friend out themselves (listed in `PartnerFire.reds`); a
+    ricochet's bounce is the engine's. A blast's radius hurts all in it.
   - _What it takes._ The attacker's side is computed against the puppet, the
     target's by that V's game. One hit takes at most the share of V's health
     the game keeps for an NPC's (`TandemCombat.OneShotCap`: 25 %, 40 %, 60 %
