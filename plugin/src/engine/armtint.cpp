@@ -108,12 +108,12 @@ RED4ext::Color ColorOf(std::uint32_t rgb) {
           static_cast<std::uint8_t>(rgb), 255};
 }
 
-RED4ext::Handle<CMaterialInstance> Tinted(const CMaterialInstance &from, std::uint32_t first,
-                                          std::uint32_t second) {
+RED4ext::Handle<RED4ext::IMaterial> Tinted(const CMaterialInstance &from, std::uint32_t first,
+                                           std::uint32_t second) {
   auto *made = static_cast<CMaterialInstance *>(g_known.material->CreateInstance(true));
   if (!made)
     return {};
-  RED4ext::Handle<CMaterialInstance> copy(made);
+  RED4ext::Handle<RED4ext::IMaterial> copy(static_cast<RED4ext::IMaterial *>(made));
   made->baseMaterial = from.baseMaterial;
   made->enableMask = from.enableMask;
   made->resourceVersion = from.resourceVersion;
@@ -203,7 +203,6 @@ CName ArmTint(RED4ext::ent::IComponent *component, std::uint32_t first, std::uin
       *reinterpret_cast<CMesh **>(reinterpret_cast<std::uint8_t *>(from) + kAppearanceMesh) != mesh)
     return {};
   std::vector<CName> names;
-  std::vector<RED4ext::Handle<CMaterialInstance>> made;
   int plates = 0;
   {
     const Writes _(mesh);
@@ -227,12 +226,11 @@ CName ArmTint(RED4ext::ent::IComponent *component, std::uint32_t first, std::uin
                 Tinted(*static_cast<const CMaterialInstance *>(material.GetPtr()), first, second);
             if (!copy)
               return {};
-            const RED4ext::Handle<RED4ext::IMaterial> kept(copy);
             RED4ext::CMeshMaterialEntry added{};
             added.name = name;
             added.isLocalInstance = true;
-            added.material = kept;
-            added.materialWeak = kept;
+            added.material = copy;
+            added.materialWeak = copy;
             mesh->materialEntries.EmplaceBack(added);
           }
         }
