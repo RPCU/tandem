@@ -231,7 +231,8 @@ public:
   vrecord::Fix &VFix() { return m_vfix; }
   vrecord::Giving &VGiving() { return m_vgiving; }
   // The host's world applied this session: the leave is the trip home.
-  bool &HostWorldUsed() { return m_hostWorldUsed; }
+  // (Written by the game thread; the net thread reads it as a line is lost.)
+  std::atomic<bool> &HostWorldUsed() { return m_hostWorldUsed; }
   // Story gates (docs/architecture/story.md, "Story gates"), game thread:
   // ours as last sent (-1: never), every other player's as heard, and the
   // guest's watch on the host's barriers.
@@ -305,7 +306,7 @@ private:
   vrecord::Snapshot m_vactual;
   vrecord::Fix m_vfix;
   vrecord::Giving m_vgiving; // the giving under way: what it may still give
-  bool m_hostWorldUsed{};
+  std::atomic<bool> m_hostWorldUsed{};
   std::int32_t m_gatesSent{-1};
   std::map<proto::PlayerId, std::uint8_t> m_gates;
   std::map<proto::PlayerId, proto::OwnGig> m_ownGigs;

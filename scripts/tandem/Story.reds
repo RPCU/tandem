@@ -26,6 +26,8 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_tickGen: Int32;
   private let m_attachedAt: Float;
   private let m_playing: Bool;
+  // A guest whose line is lost, waiting in the host's world (GuestWait).
+  private let m_waiting: Bool;
   private let m_you: Uint32;
   private let m_host: Uint32;
   private let m_isHost: Bool;
@@ -655,13 +657,12 @@ public class TandemStorySystem extends ScriptableSystem {
       this.HandleEvents();
       this.m_openingDrop = false;
     }
-    let solo = TandemStory.Solo(this.m_you, this.m_playing);
+    this.WaitTick();
+    let solo = this.Solo();
     this.RecordStory();
     // The host's world and our V's record (HostWorld.reds, VRecord.reds):
     // in a session or not (the record is given after a load).
-    if IsDefined(this.m_hostWorld) {
-      this.m_hostWorld.Tick(this.Now(), this.m_isHost, this.m_you != 0u, this.m_playing);
-    }
+    this.HostWorldTick();
     // Our activity pins just put back: still as our world has them.
     if solo && IsDefined(this.m_openWorld) {
       this.m_openWorld.AfterLeave(this.Now());
@@ -1059,8 +1060,12 @@ public class TandemStorySystem extends ScriptableSystem {
           if IsDefined(this.m_interact) {
             this.m_interact.End();
           }
-          if !this.m_isHost && this.m_you != 0u {
+          if !this.m_isHost && this.m_you != 0u && TandemNative.Waiting() {
+            this.GuestWait();
+          } else if !this.m_isHost && this.m_you != 0u {
             this.GuestLeave();
+          } else if this.m_waiting {
+            // (A try that found nobody.)
           } else if this.m_you == 0u {
             // A session ended before the welcome while our join goes on (the
             // one the menu left, ending as the join connects; or a failed
@@ -1501,7 +1506,21 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // ---- guest ----
 
+  // What we say to the host only as it changes, and it forgot with our line.
+  private func SayAgain() -> Void {
+    if IsDefined(this.m_gigNotes) {
+      this.m_gigNotes.SayAgain();
+    }
+    if IsDefined(this.m_own) {
+      this.m_own.SayAgain();
+    }
+  }
+
   private func GuestJoin() -> Void {
+    if this.m_waiting {
+      this.m_waiting = false;
+      this.SayAgain();
+    }
     let game = this.GetGameInstance();
     TandemNative.Log("story: joining the host's story");
     // Told once a session, not once a world: a host met before that passed
@@ -1542,7 +1561,9 @@ public class TandemStorySystem extends ScriptableSystem {
         TandemNative.Log("story: own quests not frozen (tandem.ini quest_freeze = on, or a layout mismatch): the host's journal and texts are not mirrored; calls, lines, hubs and rewards are");
       }
     }
+    // (Our flags by the next check: a host joined again has none of ours.)
     TandemStory.SendState(PlayerPuppet.GetSceneTier(player), 0);
+    this.m_ourFlags = 0;
   }
 
   private func GuestTick() -> Void {
@@ -1996,6 +2017,55 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_ownTrackedKept = false;
     }
     return mismatches;
+  }
+
+  // Our line lost, waited for in place (session.md, "Coming back by
+  // itself"): what the host's moment held of our V is let go, its scenes,
+  // calls and choices closed. Its world, its journal, our own story's freeze
+  // and the save's lock stay: the welcome finds them (GuestJoin), or the
+  // wait's end leaves (Tick, GuestLeave).
+  private func GuestWait() -> Void {
+    TandemNative.Log("story: our line is lost: waiting in the host's world");
+    this.m_waiting = true;
+    this.m_phone.Close();
+    this.m_dialogue.Close();
+    if IsDefined(this.m_guestNotes) {
+      this.m_guestNotes.Forget();
+    }
+    this.m_scenes.Leave();
+    this.m_spectate.Leave();
+    this.ReleaseHolds();
+    this.TakeOffEffects();
+    this.m_hostFlags = 0;
+    this.m_hostTier = 0;
+  }
+
+  // Waiting for a lost line is no solo play.
+  private func Solo() -> Bool {
+    return !this.m_waiting && TandemStory.Solo(this.m_you, this.m_playing);
+  }
+
+  // (Waiting for a lost line: the record goes on as in the session, the
+  // host's values rest as they are.)
+  private func HostWorldTick() -> Void {
+    if IsDefined(this.m_hostWorld) {
+      this.m_hostWorld.Tick(this.Now(), this.m_isHost, this.m_you != 0u || this.m_waiting, this.m_playing && !this.m_waiting);
+    }
+  }
+
+  // Waiting for a lost line: over with no session again, out of the host's story.
+  // Meanwhile our V is safe and does nothing the host would never hear of: no
+  // fight, no loot, no door, no talk; it walks, and drives the car it is in.
+  private func WaitTick() -> Void {
+    if this.m_waiting && this.m_you == 0u && TandemNative.Waiting() {
+      this.m_restrictions.GuestTick(this.Now(), [t"GameplayRestriction.NoCombat", t"GameplayRestriction.NoWorldInteractions", t"BaseStatusEffect.Invulnerable"]);
+      TandemLanding.SetDown(this.GetGameInstance());
+      return;
+    }
+    if this.m_waiting && !TandemNative.Waiting() && this.m_you == 0u && TandemNative.You() == 0u {
+      this.m_waiting = false;
+      this.GuestLeave();
+    }
   }
 
   // Leaving (we quit, or the host is gone): close what the mirrors opened,

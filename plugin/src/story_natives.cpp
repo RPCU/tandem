@@ -2480,6 +2480,9 @@ struct TandemStory : Red::IScriptable {
   }
   // Before a teleport beside a partner: to its feet rather than behind it
   // (landing::ToFeet).
+  static bool LandingSetDown(std::int32_t flags, bool seated, float below) {
+    return landing::SetDown(static_cast<std::uint16_t>(flags), seated, below);
+  }
   static bool LandingToFeet(float metres, bool groundBehind, bool partnerStands) {
     return landing::ToFeet(metres, groundBehind, partnerStands);
   }
@@ -3272,6 +3275,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(LandingBacks);
   RTTI_METHOD(LandingReturned);
   RTTI_METHOD(LandingStands);
+  RTTI_METHOD(LandingSetDown);
   RTTI_METHOD(LandingToFeet);
   RTTI_METHOD(KeepOut);
   RTTI_METHOD(ActorSource);

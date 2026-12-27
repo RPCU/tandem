@@ -235,6 +235,35 @@ std::string Runtime::WriteReport(std::string &error) {
   return shown;
 }
 
+bool Runtime::WaitForHost(std::string_view why, std::string host) {
+  std::lock_guard _(m_waitLock);
+  return m_comeBack.Lost(why, Story::Get().HostWorldUsed(), std::move(host), net::NowUs());
+}
+void Runtime::ComeBackTried(std::string_view why) {
+  std::lock_guard _(m_waitLock);
+  m_comeBack.Tried(why);
+}
+void Runtime::CameBack() {
+  std::lock_guard _(m_waitLock);
+  m_comeBack.Back(net::NowUs());
+}
+void Runtime::ComeBackOver() {
+  std::lock_guard _(m_waitLock);
+  m_comeBack.Over();
+}
+bool Runtime::WaitingForHost() const {
+  std::lock_guard _(m_waitLock);
+  return m_comeBack.Waits(net::NowUs());
+}
+float Runtime::WaitingLeft() const {
+  std::lock_guard _(m_waitLock);
+  return m_comeBack.Left(net::NowUs());
+}
+std::string Runtime::WaitingFor() const {
+  std::lock_guard _(m_waitLock);
+  return m_comeBack.Host();
+}
+
 void Runtime::ResetChoice() {
   Choose({.role = config.role,
           .address = config.address,
@@ -815,6 +844,7 @@ void Runtime::Stop() {
   }
   const bool hadSession = net != nullptr;
   net.reset(); // joins outside the lock: the net thread takes it too
+  ComeBackOver();
   if (hadSession) {
     Recording::Get().SessionStopped();
     Observer::Get().SessionEnded();

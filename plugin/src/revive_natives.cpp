@@ -129,6 +129,9 @@ struct TandemReviveRules : Red::IScriptable {
   static std::int32_t RespawnWhy(bool calm, float now, float calmSince, float downAt) {
     return revive::RespawnWhy(calm, now, calmSince, downAt);
   }
+  static float DownAtWaiting(float downAt, float dt, float now) {
+    return revive::DownAtWaiting(downAt, dt, now);
+  }
   static std::int32_t NearestUp(Red::DynArray<std::int32_t> lives, Red::DynArray<float> distances) {
     const std::vector<std::int32_t> l(lives.begin(), lives.end());
     const std::vector<float> d(distances.begin(), distances.end());
@@ -286,6 +289,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemReviveRules, "TandemReviveRules", {
   RTTI_METHOD(Calm);
   RTTI_METHOD(CalmSince);
   RTTI_METHOD(RespawnWhy);
+  RTTI_METHOD(DownAtWaiting);
   RTTI_METHOD(NearestUp);
   RTTI_METHOD(SeatFits);
   RTTI_METHOD(SpotOf);

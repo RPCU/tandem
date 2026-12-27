@@ -394,6 +394,9 @@ struct TandemWorldOverlay : Red::IScriptable {
     story.VHand() = {};
     story.VJoinStamp() = 0;
     story.HostWorldUsed() = false;
+    // A save loaded by the player as we waited for a lost line: no waiting in
+    // place any more, its saves are the game's (the tries go on, 5 s apart).
+    Runtime::Get().ComeBackOver();
     story.HostOverlay().Reset();
   }
   static bool Overlay() { return Story::Get().Home().Overlay(); }

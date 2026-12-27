@@ -762,7 +762,7 @@ bool ParseRelayAddress(std::string_view text, std::string &name, std::uint16_t &
 void Rejoin::Joined(const RelaySecret &secret, std::string at) {
   m_secret = secret;
   m_at = std::move(at);
-  m_silent = 0;
+  m_silent = m_absent = 0;
   m_elsewhere = false;
 }
 
@@ -775,6 +775,12 @@ RelayOptions Rejoin::Next(RelayOptions configured, const std::optional<HostId> &
   options.secret = m_secret;
   options.code.clear();
   options.hostId.reset();
+  if (m_silent == 0 && m_absent % 2 == 1 && host) {
+    m_elsewhere = true;
+    options.secret.reset();
+    options.hostId = host;
+    return options;
+  }
   const int turn = m_silent - kSilentTries;
   if (m_at.empty() || (turn >= 0 && turn % 3 != 2)) {
     m_elsewhere = !m_at.empty();
@@ -799,6 +805,8 @@ bool Rejoin::Ended(std::string_view why) {
     *this = {};
     return true;
   }
+  if (m_absent > 0 || why == "could not reach the host" || why == "the host is gone")
+    ++m_absent;
   if (m_silent > 0 || why.find(kRelaySilent) != std::string_view::npos)
     ++m_silent;
   return false;

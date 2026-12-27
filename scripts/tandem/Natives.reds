@@ -386,6 +386,11 @@ public native class TandemNative extends IScriptable {
   public static native func Arriving() -> Bool
   public static native func TakeArrival() -> Bool
   public static native func ResetChoice()
+  // A guest in the host's world whose line is lost waits for it in place:
+  // seconds left (0: not waiting), and the host's name.
+  public static native func WaitingLeft() -> Float
+  public static native func Waiting() -> Bool
+  public static native func WaitingFor() -> String
   public static native func SessionStatus() -> TandemStatus
   public static native func SessionPlayers() -> array<TandemPlayer>
   public static native func RecentHosts() -> array<TandemHost>

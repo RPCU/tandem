@@ -208,7 +208,11 @@ struct RelayOptions {
 // left kSilentTries tries in a row unanswered, the tries take turns: the
 // secret asked of a configured relay (each in turn; the entrance of a fleet
 // answers for one of its replicas that are up), the host by its ID, and the
-// one that held it again. One question each, as any join.
+// one that held it again. One question each, as any join. A relay that has the
+// session still and a host that does not answer there (its game started again
+// or its address changed: a new session, the old one kept for two minutes) is
+// told by the host's ID too: every other try asks for it, the first
+// after a loss too.
 class Rejoin {
 public:
   static constexpr int kSilentTries = 2;
@@ -224,6 +228,7 @@ public:
 private:
   std::optional<RelaySecret> m_secret;
   std::string m_at;
+  int m_absent{};     // tries in a row since the host did not answer
   int m_silent{};     // tries in a row since the relay went silent
   bool m_elsewhere{}; // the last try asked another than the one that held it
 };

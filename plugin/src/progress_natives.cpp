@@ -446,7 +446,8 @@ struct TandemProgress : Red::IScriptable {
   // the game's own save, under its own locks.
   static bool AskSave() {
     auto &runtime = Runtime::Get();
-    if (!progress::SaveIsOurs(runtime.You(), runtime.ChosenRole() == Config::Role::Host))
+    if (!runtime.WaitingForHost() &&
+        !progress::SaveIsOurs(runtime.You(), runtime.ChosenRole() == Config::Role::Host))
       return false;
     g_save.store(true);
     return true;

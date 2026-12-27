@@ -286,6 +286,14 @@ TEST_CASE("revive: out, up beside the nearest partner up, 3 s calm or 30 s out")
   CHECK(revive::RespawnWhy(true, 113.0f, 110.0f, 100.0f) == 1);
   CHECK(revive::RespawnWhy(true, 112.9f, 110.0f, 100.0f) == 0);
   CHECK(revive::RespawnWhy(false, 129.9f, -1.0f, 100.0f) == 0);
+  // A lost line: 12 s gone when it goes, 12 s gone when it is back; with less
+  // than 10 s left, 10 s; never down in the time to come.
+  float downAt = 100.0f;
+  for (float now = 112.0f; now < 172.0f; now += 0.5f)
+    downAt = revive::DownAtWaiting(downAt, 0.5f, now);
+  CHECK(171.5f - downAt == doctest::Approx(11.5f));
+  CHECK(revive::DownAtWaiting(100.0f, 0.5f, 128.0f) == doctest::Approx(108.0f));
+  CHECK(revive::DownAtWaiting(100.0f, 9.0f, 100.0f) == doctest::Approx(100.0f));
   CHECK(revive::RespawnWhy(false, 130.0f, -1.0f, 100.0f) == 2);
   // Calm wins when both hold.
   CHECK(revive::RespawnWhy(true, 140.0f, 110.0f, 100.0f) == 1);

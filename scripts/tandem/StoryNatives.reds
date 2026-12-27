@@ -521,6 +521,8 @@ public native class TandemStory extends IScriptable {
   public static native func LandingStands(placement: Int32) -> Bool;
   // Before a teleport beside a partner: to its feet, nothing traced under
   // the spot behind it `metres` from our V (landing::ToFeet).
+  // Our V falls while a lost line is waited for: set on the ground under it.
+  public static native func LandingSetDown(flags: Int32, seated: Bool, below: Float) -> Bool;
   public static native func LandingToFeet(metres: Float, groundBehind: Bool, partnerStands: Bool) -> Bool;
   public static native func KeepOut(x: Float, y: Float, z: Float, radius: Float, maxStep: Float) -> Vector4;
   public static native func ActorSource(npc: Uint32, entity: ref<Entity>) -> Void;

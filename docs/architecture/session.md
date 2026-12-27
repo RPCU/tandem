@@ -122,6 +122,38 @@ are none…", "one of our NPCs at no place…" (`tests/endpoint_test.cpp`), "a
 message whose numbers are none…" (`tests/protocol_test.cpp`), "a state no
 body can be in…" (`tests/interpolation_test.cpp`).
 
+**Coming back by itself** (0.5.0, `sessionrules::ComeBack`; not run in game).
+A guest in the host's world (`host_world` on) whose session ends with "the host
+is gone" (5 s without a word: its line, or the host's game) does not go home: it
+waits where it stands, 120 s at most, its net thread trying again a second
+after each try. No loading screen, no code, no choice of a V.
+
+| | The guest | The host and the others |
+| --- | --- | --- |
+| 5 s | "Connection to NAME lost: trying again (N s)", again every 10 s; partners, their cars and the host's people leave its screen; a rider stands beside where its driver's car was | as ever: away, its place kept 180 s, its NPCs and cars to heirs, holds, its trade before a commit, its time bubble over, enemies no longer scaled for it |
+| meanwhile | walks or drives; safe, no fight, loot, door or talk (`NoCombat`, `NoWorldInteractions`, `Invulnerable`, `TandemStorySystem.WaitTick`); a V in the air is set on the ground under it (`landing::SetDown`); a V down lies there, its count held, 10 s left at least (`revive::DownAtWaiting`); its own quests frozen, nothing saved, its V's record written every 5 s | play on |
+| back | "Back with NAME", in place under its id; the join's snapshots bring people, cars, devices and the story; the same record goes on | "NAME is back" |
+| gone again within 10 s | the same 120 s go on | away again |
+| 120 s, a refusal, Leave | home, as a session left (`progression.md`, "The trip home") | its place kept to its end |
+
+- `Leave::Tick` and `Home::Tick` hear "in a session" for as long as it waits
+  (`Saves.reds` `Guest`, `Story.reds` `HostWorldTick`): neither saves the
+  host's world nor begins another record.
+- What our game says to the host only as it changes, and the host forgot with
+  our line, is said again (`TandemStorySystem.SayAgain`: our own gig and its
+  hold of the region; our story flags at every welcome).
+- Only in the host's world: with `host_world` off, or no join's save, our own
+  world is home at once, the player's saves are the game's and the join tries
+  again every 5 s. A save the player loads ends the wait the same way.
+- A goodbye (the host quits, a kick in words) is not waited for.
+- The tries go by the session's secret; through a relay, the first after the loss and
+  then every other one by the host's ID (`net::Rejoin`): a host
+  whose game started again, or whose public address changed, has a new
+  session there. An invite-only host has no open ID: its guests are back only
+  while the relay holds the old session. By address: the same address.
+- Tests: `session_rules_test.cpp`, "joining again…" (`relay_test.cpp`), the
+  storm (`sim.md`), `tests/scripts/ComeBack.reds` on the plugin's own code.
+
 **A kind no game has** (`proto::KeepKnown`, same place and count): the game's
 enums a message carries (an attack's type, a stimulus, an NPC's states, a
 journal entry's, a pin's…) go to the engine as they are, which looks tables up

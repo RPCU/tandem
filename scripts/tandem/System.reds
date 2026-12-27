@@ -480,6 +480,9 @@ public class TandemSystem extends ScriptableSystem {
   private let m_recordLife: Int32;
   // When we got into the current session (join notices come after it).
   private let m_sessionAt: Float;
+  // A lost line waited for (SayWaiting): said, and the seconds left then.
+  private let m_waited: Bool;
+  private let m_waitSaidAt: Float;
   // Our V was down or out when we left a session: it is dying the game's
   // way (death screen, reload); nothing stands it up meanwhile (Revive.reds).
   private let m_leftDown: Bool;
@@ -1021,7 +1024,7 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_saves) {
       cleaning = this.m_saves.Locked();
     }
-    return TandemSaveRules.SavingLocked(TandemPilotNative.SavesLocked(), this.m_leftDown, this.ReviveDown() || this.HoldsOurV(), this.m_inGame, this.m_you, TandemNative.IsHost(), cleaning, this.FollowsHost());
+    return TandemNative.Waiting() || TandemSaveRules.SavingLocked(TandemPilotNative.SavesLocked(), this.m_leftDown, this.ReviveDown() || this.HoldsOurV(), this.m_inGame, this.m_you, TandemNative.IsHost(), cleaning, this.FollowsHost());
   }
 
   // Our V is down or out now, or kneels at a revive (Revive.reds: its
@@ -3285,7 +3288,29 @@ public class TandemSystem extends ScriptableSystem {
 
   // ---- the others ----
 
+  // A lost line waited for: said as it begins and every 10 s, with what is
+  // left; the wait over, the leave steps say the rest (Saves.reds).
+  private func SayWaiting() -> Void {
+    let left = TandemNative.WaitingLeft();
+    if left <= 0.0 {
+      if this.m_waited && this.m_you == 0u && TandemNative.You() == 0u {
+        this.m_waited = false;
+        TandemNative.Log("session: waited for the host in vain: home");
+      }
+      return;
+    }
+    if this.m_you != 0u {
+      return;
+    }
+    if !this.m_waited || this.m_waitSaidAt - left >= 10.0 {
+      this.m_waited = true;
+      this.m_waitSaidAt = left;
+      TandemCoop.Notice(this.GetGameInstance(), "Session-Waiting", TandemNative.WaitingFor(), IntToString(CeilF(left)));
+    }
+  }
+
   private func HandleEvents() -> Void {
+    this.SayWaiting();
     for event in TandemNative.TakeEvents() {
       switch event.kind {
         case 1:
@@ -3343,7 +3368,12 @@ public class TandemSystem extends ScriptableSystem {
           // (Travel.reds), and that arrival says we joined.
           let status = TandemNative.SessionStatus();
           let host = status.host;
-          if !TandemNative.IsHost() && TandemNative.TakeArrival() && IsDefined(this.m_travel) && host != 0u && host != event.player {
+          if this.m_waited {
+            // Back after a lost line, where our V stands.
+            this.m_waited = false;
+            TandemNative.Log("session: back by itself, in place");
+            TandemCoop.Notice(this.GetGameInstance(), "Session-BackWith", TandemNative.WaitingFor());
+          } else if !TandemNative.IsHost() && TandemNative.TakeArrival() && IsDefined(this.m_travel) && host != 0u && host != event.player {
             this.m_travel.ArriveBeside(host);
           } else {
             TandemCoop.NoticeInSession(this.GetGameInstance());
@@ -3354,7 +3384,13 @@ public class TandemSystem extends ScriptableSystem {
           if this.m_you != 0u {
             TandemSessionRules.NoteEnd(event.name);
           }
-          if this.m_you != 0u {
+          // A lost line is waited for in place (session.md, "Coming back by
+          // itself"): people and partners go as at any end, the host's
+          // devices and weather stay as they are.
+          let waiting = TandemNative.Waiting();
+          if waiting && this.m_you != 0u {
+            this.m_waitSaidAt = -1.0;
+          } else if this.m_you != 0u {
             TandemText.NoticeReason(this.GetGameInstance(), "Session-Ended", event.name);
           }
           this.m_you = 0u;
@@ -3365,7 +3401,7 @@ public class TandemSystem extends ScriptableSystem {
           // Guest: the devices the session changed, back as our own save
           // had them (Devices.reds); the world stays.
           let ended = TandemDevices.Get(this.GetGameInstance());
-          if IsDefined(ended) {
+          if IsDefined(ended) && !waiting {
             ended.End(true);
           }
           if IsDefined(this.m_time) {
@@ -3373,7 +3409,7 @@ public class TandemSystem extends ScriptableSystem {
           }
           // Our weather is the game's again (the clock waits: the host may
           // be back in a moment).
-          if IsDefined(this.m_world) {
+          if IsDefined(this.m_world) && !waiting {
             this.m_world.End(false);
           }
           // Seated in a partner's scene ride: out, while the copy is still

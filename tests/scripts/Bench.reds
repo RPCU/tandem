@@ -42,6 +42,10 @@ public native class TandemBench extends IScriptable {
   public static native func PartnerSeesCarsOf(number: Uint32, of: Uint32) -> Int32
   // Announced to it so far: its NPCs, or cars.
   public static native func PartnerHeard(number: Uint32, cars: Bool) -> Int32
+  // A host: the gig player `of` said it does (0: none), and whether it leaves
+  // `of` its region.
+  public static native func PartnerGigOf(number: Uint32, of: Uint32) -> Uint32
+  public static native func PartnerHolds(number: Uint32, of: Uint32) -> Bool
   public static native func PartnerSeesOwner(number: Uint32, car: Uint32) -> Uint32
   public static native func Findings() -> array<String>
   // The engine's functions the plugin asked for and the bench has not.
@@ -204,9 +208,9 @@ public abstract class VmBench {
     VmBench.CheckStreet();
   }
 
-  // What the bench has no engine, no tweaks and no save for.
+  // What the bench has no engine, no tweaks, no save and no folder for.
   private static func Expected(line: String) -> Bool {
-    let known = ["drawn prompts", "host world", "vehicle move", "look not received", "stealth scaling", "body incomplete"];
+    let known = ["drawn prompts", "host world", "vehicle move", "look not received", "stealth scaling", "body incomplete", "v record unwritten"];
     for word in known {
       if StrFindFirst(line, "degraded: " + word) >= 0 || StrFindFirst(line, "degraded: fallback " + word) >= 0 {
         return true;

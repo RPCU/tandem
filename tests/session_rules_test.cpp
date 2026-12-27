@@ -36,6 +36,45 @@ TEST_CASE("session rules: a join by code given up says why its last try failed")
   CHECK(GivenUpByCode("") == "the join code led to no session");
 }
 
+TEST_CASE("session rules: a guest whose line is lost waits for it, two minutes at most") {
+  constexpr std::uint64_t kSecond = 1'000'000;
+  ComeBack wait;
+  CHECK_FALSE(wait.Waits(5 * kSecond));
+  // The host's own word, or a join that never was in: nothing to wait for.
+  for (const auto *why : {"the host quits", "left the session", "could not reach the host", ""})
+    CHECK_FALSE(wait.Lost(why, true, "Panam", 5 * kSecond));
+  CHECK(wait.Left(5 * kSecond) == 0.f);
+  // In our own world (host_world off): home already, the saves are ours.
+  CHECK_FALSE(wait.Lost("the host is gone", false, "Panam", 5 * kSecond));
+  CHECK_FALSE(wait.Waits(5 * kSecond));
+  REQUIRE(wait.Lost("the host is gone", true, "Panam", 5 * kSecond));
+  CHECK(wait.Host() == "Panam");
+  CHECK(wait.Left(5 * kSecond) == doctest::Approx(120.f));
+  // Tries that found nobody go on; the time runs from the loss.
+  for (const auto *why : {"could not reach the host", "the relay did not answer",
+                          "the host is not online", "the session is full"})
+    wait.Tried(why);
+  CHECK(wait.Left(65 * kSecond) == doctest::Approx(60.f));
+  CHECK(wait.Waits(125 * kSecond - 1));
+  CHECK_FALSE(wait.Waits(125 * kSecond));
+  // A host that says no, in words: at once.
+  wait.Tried("refused: your tandem speaks protocol 1");
+  CHECK_FALSE(wait.Waits(10 * kSecond));
+  REQUIRE(wait.Lost("the host is gone", true, "Panam", 5 * kSecond));
+  wait.Back(25 * kSecond);
+  CHECK_FALSE(wait.Waits(25 * kSecond));
+  CHECK(wait.Host() == "Panam"); // (the welcome's notice names it)
+  // Gone again 2 s later: the same two minutes. After 10 s together: anew.
+  REQUIRE(wait.Lost("the host is gone", true, "Panam", 27 * kSecond));
+  CHECK(wait.Left(27 * kSecond) == doctest::Approx(98.f));
+  wait.Back(124 * kSecond);
+  CHECK_FALSE(wait.Lost("the host is gone", true, "Panam", 126 * kSecond)); // they are over: home
+  REQUIRE(wait.Lost("the host is gone", true, "Panam", 200 * kSecond));
+  wait.Back(210 * kSecond);
+  REQUIRE(wait.Lost("the host is gone", true, "Panam", 220 * kSecond));
+  CHECK(wait.Left(220 * kSecond) == doctest::Approx(120.f));
+}
+
 TEST_CASE("session rules: the join's watch") {
   // The host: its failure said once.
   CHECK(WatchJoin(kHost, kFailed, false, false, "port in use", "", 0.f) == kHostFailed);

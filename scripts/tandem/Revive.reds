@@ -481,16 +481,10 @@ public class TandemRevive {
     if !IsDefined(player) {
       return;
     }
-    if this.m_dying {
+    if this.m_dying || this.LiesWaiting(player) {
       return;
     }
-    if !this.m_listening {
-      player.RegisterInputListener(this, n"Choice1");
-      // The game's own revive prompt is held (Choice1_Hold): its key comes
-      // under that name.
-      player.RegisterInputListener(this, n"Choice1_Hold");
-      this.m_listening = true;
-    }
+    this.Listen(player);
     let others = this.Others();
     // Kept while V is down or out, and while it is being stood up (a partner
     // leaving then must not take V's floor away under it).
@@ -530,6 +524,31 @@ public class TandemRevive {
     this.HoldPrompts();
     this.DownPing();
     this.DownedPoses(others);
+  }
+
+  private func Listen(player: ref<PlayerPuppet>) -> Void {
+    if !this.m_listening {
+      player.RegisterInputListener(this, n"Choice1");
+      // The game's own revive prompt is held (Choice1_Hold): its key comes
+      // under that name.
+      player.RegisterInputListener(this, n"Choice1_Hold");
+      this.m_listening = true;
+    }
+  }
+
+  // A lost line waited for with our V down or out: it lies there, safe, no
+  // count and no respawn; the welcome says its life again (InSession).
+  private func LiesWaiting(player: ref<PlayerPuppet>) -> Bool {
+    if !TandemNative.Waiting() || !TandemReviveRules.Held(this.m_life, this.m_release) {
+      return false;
+    }
+    // steps: the wait's length shifts m_downAt on the same clock (DownTimers)
+    let dt = this.m_downTickAt > 0.0 ? MaxF(this.m_now - this.m_downTickAt, 0.0) : 0.0;
+    this.m_downAt = TandemReviveRules.DownAtWaiting(this.m_downAt, dt, this.m_now);
+    this.m_calmSince = -1.0;
+    this.m_downTickAt = this.m_now;
+    this.Invulnerable(player);
+    return true;
   }
 
   // A pause menu, ours or a partner's, holds the world and our tick with it,
@@ -730,7 +749,9 @@ public class TandemRevive {
       TandemNative.Log(s"revive: the host said goodbye (\(reason)): no reload of its to wait for");
       this.m_lost = false;
     }
-    if !this.m_lost {
+    // A lost line waited for (Tick): it stays down as it is; partners who can
+    // stand it up are back in a moment, or our own save loads.
+    if !this.m_lost && !TandemNative.Waiting() {
       this.DieIfDown("the session ended");
     }
   }

@@ -57,6 +57,12 @@ public class TandemGigNotes {
     TandemText.NoticeAs(this.m_story.GetGameInstance(), SimpleMessageType.Neutral, 10.0, key, this.m_story.NameOf(partner), this.m_story.QuestTitle(questHash));
   }
 
+  // Back after a lost line (Story.reds GuestJoin): the host forgot ours as the
+  // line went. Said to it again; not to our player, who was told.
+  public func SayAgain() -> Void {
+    this.m_sent = false;
+  }
+
   // The session is over.
   public func Forget() -> Void {
     ArrayClear(this.m_told);

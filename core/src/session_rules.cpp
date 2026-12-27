@@ -1,6 +1,7 @@
 #include "tandem/session_rules.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace tandem::sessionrules {
 End EndOf(std::string_view reason) {
@@ -40,6 +41,35 @@ std::uint32_t WatchJoin(std::int32_t role, std::int32_t state, bool arriving, bo
   if (sinceLoad > kJoinGiveUpAfter)
     out |= kNoAnswer;
   return out;
+}
+
+bool ComeBack::Lost(std::string_view why, bool inHostsWorld, std::string host,
+                    std::uint64_t nowUs) {
+  if (why != "the host is gone" || !inHostsWorld) {
+    Over();
+    return false;
+  }
+  if (!m_untilUs || !m_backUs || nowUs - *m_backUs >= kHeldUs)
+    m_untilUs = nowUs + kWithinUs;
+  m_backUs.reset();
+  m_host = std::move(host);
+  return Waits(nowUs);
+}
+
+void ComeBack::Back(std::uint64_t nowUs) {
+  if (Waits(nowUs))
+    m_backUs = nowUs;
+  else
+    Over();
+}
+
+void ComeBack::Tried(std::string_view why) {
+  if (why.starts_with("refused"))
+    Over();
+}
+
+float ComeBack::Left(std::uint64_t nowUs) const {
+  return Waits(nowUs) ? static_cast<float>(*m_untilUs - nowUs) / 1e6f : 0.f;
 }
 
 std::int32_t CodeNotice(std::uint32_t you, bool host, std::string_view code,

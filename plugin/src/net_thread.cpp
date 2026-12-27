@@ -291,6 +291,9 @@ struct NetThread::Impl {
   // restarted is joined again without touching the guest's game. A join
   // code that never led into a session (wrong, expired) is tried 3 times:
   // each try costs one of the relay's limited code lookups.
+  // One in the host's world waits in place for it (sessionrules::ComeBack),
+  // its tries a second apart; the wait over, its game goes home and the join
+  // ends with the host's world (progress_natives.cpp LeaveTick).
   void Run(std::stop_token stop) {
     // The stall report (stall.hpp) watches this thread while it runs.
     struct Gone {
@@ -305,6 +308,7 @@ struct NetThread::Impl {
         Publish(SessionStatus::State::Failed, ended);
         return;
       }
+      Runtime::Get().ComeBackTried(ended);
       // Another tandem release than the host's, or no Phantom Liberty on
       // one side: trying again changes nothing.
       if (compat::IsFinalRefusal(ended)) {
@@ -326,6 +330,7 @@ struct NetThread::Impl {
         if (!rejoinHostId && config.hostId.empty() && config.joinCode.empty()) {
           log::Warn("not joining again: {}, and no host ID or join code finds its new session",
                     ended);
+          Runtime::Get().ComeBackOver();
           Publish(SessionStatus::State::Failed, std::string(net::kRelayNoSession));
           return;
         }
@@ -342,11 +347,16 @@ struct NetThread::Impl {
       if (!config.joinCode.empty() && !rejoin.Known() && codeTries >= 3) {
         log::Warn("not joining again: code {} led to no session: {}",
                   net::DisplayJoinCode(config.joinCode), ended);
+        Runtime::Get().ComeBackOver();
         Publish(SessionStatus::State::Failed, std::string(sessionrules::GivenUpByCode(ended)));
         return;
       }
       Publish(SessionStatus::State::Retrying, ended);
-      for (int i = 0; i < 50 && !stop.stop_requested(); ++i) {
+      const auto pause = std::chrono::steady_clock::now() +
+                         (Runtime::Get().WaitingForHost()
+                              ? std::chrono::microseconds{sessionrules::ComeBack::kTryEveryUs}
+                              : std::chrono::microseconds{5s});
+      while (std::chrono::steady_clock::now() < pause && !stop.stop_requested()) {
         stall::NetBeat(stall::kRetry);
         std::this_thread::sleep_for(100ms);
       }
@@ -821,6 +831,7 @@ struct NetThread::Impl {
                   rejoin.Joined(*secret, relay ? relay->at : std::string());
                 }
                 wasIn = true;
+                runtime.CameBack(); // if we waited
                 // Our ids from now on: past any the session's record held
                 // under our player id (an earlier run of our game that
                 // crashed, a player that left: heirs may still run those).
@@ -1553,6 +1564,16 @@ struct NetThread::Impl {
                 Story::Get().PushInbound({.kind = StoryInbound::Kind::Ended});
                 Comms::Get().PushInbound({.kind = CommsInbound::Kind::Ended});
                 log::Info("session ended: {}", e.reason);
+                // Our line, or the host's game, gone without a word: waited
+                // for (before the scripts hear the end).
+                if (wasIn && !endpoint->IsHost()) {
+                  const auto host = endpoint->Players().find(endpoint->HostPlayer());
+                  if (runtime.WaitForHost(e.reason, host != endpoint->Players().end()
+                                                        ? host->second.name
+                                                        : std::string()))
+                    log::Info("session: waiting for the host, {:.0f} s at most, trying again",
+                              runtime.WaitingLeft());
+                }
                 runtime.SetYou(0);
                 runtime.SetRemotePaused({});
                 runtime.SetOthersLives({});
