@@ -711,6 +711,9 @@ public native class TandemNative extends IScriptable {
   // Our V has its launcher out and its right hand empty: that arm, which
   // the game leaves straight out to the side, is sent hanging.
   public static native func PoseLauncher(drawn: Bool)
+  // Our V on a holocall (TandemEyes.HoldCall): whether it is sent with its hand
+  // at its ear, by what else it does; `movement`: TandemMovement.Flags.
+  public static native func PoseCall(call: Bool, movement: Int32, speed: Float, hands: Bool, combat: Bool, mounted: Bool, tier: Int32, up: Bool, was: Bool) -> Bool
   public static native func VehicleSmoothing(on: Bool)
   public static native func SendRegroup(to: Uint32, reason: Int32, point: TweakDBID, marker: NodeRef, position: Vector4, orientation: Quaternion, label: String) -> Uint32
   // Host: our V taken far with no travel of ours: kept, offered to the

@@ -450,7 +450,15 @@ fades as the game's (half a second); down, out, away, in a scene (tier 3 and
 up), looking through a camera, behind a loading screen or not drawn: stopped at
 once, on again after. A new body is lit again. Never our own V, never an NPC.
 No switch turns it off: there is none
-for what a partner shows. No pose of a call: the pose stream writes every bone.
+for what a partner shows. Its
+pose: while it stands or walks with empty hands and nothing else to do (no
+fight, scene, vehicle, workspot, crouch, climb or water: `pose::HoldsCall`), our
+V goes out with its right hand at its ear, the elbow low, the head a little down
+(`pose::HoldCall`, put on the pose as it is sent, in across 0.6 s and out across
+0.2 s; solved from its own arm's lengths, no animation of the game's). Our own
+body, in our mirror or photo mode, is not touched. Lines: `pose stream: our V is
+on a call…`, `… is no longer sent in the call's pose`; scenario
+`presence-call-pose` (`presence call S`), not run yet.
 Lines: `eyes: player P's glow, EFFECT`, `… glow no more[, at once]`,
 `presence: our V is on a call`. Scenario `presence-eyes` (not run yet).
 
