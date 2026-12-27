@@ -313,6 +313,8 @@ public abstract class TandemRideCommands {
         }
       }
       TandemNative.Log(s"ride: \(ArraySize(system.m_puppets)) puppet(s) \(hide ? "hidden" : "shown")");
+    } else if StrBeginsWith(command, "touch probe") {
+      TandemTouchProbe.Command(system, command);
     } else if Equals(command, "vehicle probe stop") {
       if IsDefined(system.m_vehicleProbe) {
         system.m_vehicleProbe.Stop();
