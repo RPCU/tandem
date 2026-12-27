@@ -44,6 +44,7 @@ public abstract class VmStubsAssists {
 @replaceMethod(RPGManager)
 public final static func GiveReward(gi: GameInstance, rewardID: TweakDBID, opt target: StatsObjectID, opt moneyMultiplier: Float) -> Void {
   TandemVmSetInt("rewards", TandemVmGetInt("rewards") + 1);
+  TandemVmSetInt("reward unscaled", StrLen(TandemVmGetStr("forgotScale")));
   TandemVmSetStr("reward", s"\(rewardID == t"RPGActionRewards.NeutralizeNormalEnemy") \(Equals(target, Cast<StatsObjectID>(EntityID.FromHash(9511ul))))");
 }
 
@@ -61,6 +62,12 @@ public class VmTagged extends StatusEffect_Record {
   public func GameplayTagsContains(item: CName) -> Bool {
     return ArrayContains(this.vmTags, item);
   }
+}
+
+@addMethod(TandemNpcs)
+public func VmTestDies(npc: Uint32) -> Void {
+  let known = this.FindNpc(npc);
+  this.Died(known, GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet, GetPlayer(this.m_game));
 }
 
 // Whose kill the NPC our game runs under this number is, as it says it.
@@ -248,6 +255,25 @@ public class TandemVmTestAssists {
     // The strike's death the game names our V for.
     enemy.SetKiller(scene.bodies[0]);
     TandemVmEqualInt(Cast<Int32>(npcs.VmTestWhose(31u)), 2, "the partner's");
+    TandemVmSetInt("started", 0);
+  }
+
+  // The reward grows with the enemy's health (9 and a hundredth of it), scaled
+  // for the players here: the killer is paid while it is, so is who helped
+  // (combat-shared-xp 2026-12-27: 12 XP against the killer's 14).
+  public static func TestAHelperIsPaidForTheEnemyAsItWas() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let npcs = TandemSystem.Of(GetGameInstance()).m_npcs;
+    let enemy = scene.gang[1];
+    npcs.VmTestKnown(31u, enemy.GetEntityID());
+    npcs.VmTestAt(100.0);
+    npcs.NoteActor(31u, 2u);
+    TandemAssists.Hurt(enemy, 20.0);
+    TandemVmSetStr("forgotScale", "");
+    npcs.VmTestDies(31u);
+    TandemVmEqualInt(TandemVmGetInt("rewards"), 1, "paid");
+    TandemVmEqualInt(TandemVmGetInt("reward unscaled"), 0, "before its scaling is taken off");
+    TandemVmEqualStr(TandemVmGetStr("forgotScale"), "31", "which it then is");
     TandemVmSetInt("started", 0);
   }
 }
