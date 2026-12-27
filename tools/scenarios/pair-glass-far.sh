@@ -9,7 +9,7 @@
 # its part while our V is far (the entity streamed in) and shows it
 # fractured within seconds; never "which waited for us". Our game may not
 # keep that entity in its world at 150 m: then it says so and the break
-# waits, and our V coming 40 m from it must show it, which waited
+# waits, and our V coming back beside it must show it, which waited
 # (devices.md, "Glass and breakable scenery").
 # To look at (the screenshot, our V turned toward it): the pane broken
 # across the street.
@@ -104,9 +104,9 @@ else
   [ -n "$waits" ] || fail "our game said nothing of the partner's break of $told (neither shown nor waiting)"
   [[ $waits == *"not in our world"* ]] || fail "our game did not show $told broken: ${waits#*waits, }"
   note "our game does not hold $told $far m off: its break waits for our V"
-  nx=$(awk -v x="$gx" -v s="$sx" 'BEGIN { print x + s * 40 }')
-  ny=$(awk -v y="$gy" -v s="$sy" 'BEGIN { print y + s * 40 }')
-  at "$nx $ny $gz $yaw"
+  # Back where the glass was found, which has ground: 40 m from it toward a
+  # fixture had none (never staged, 2026-12-27).
+  at "$gx $gy $gz $yaw"
   # Triggered by the queue's try, or broken as it streamed in by the
   # session's record of its pieces before that try (Props.reds: "broke
   # this session, whole here again", 2026-12-21).

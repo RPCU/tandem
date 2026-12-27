@@ -258,7 +258,7 @@ constexpr Info kCatalogue[] = {
      "a force on a body held kinematic (another game's car, a prop another game moves) is not "
      "stopped: the physics step can crash"},
     // The installed scripts' natives differ from this DLL's (scripts_check.cpp):
-    // a stale r6/scripts/tandem beside a new DLL.
+    // stale scripts beside a new DLL.
     {"scripts natives", Degraded, State,
      "the installed scripts declare natives this DLL does not register as they say: another "
      "release's scripts; install the same release's files again"},
