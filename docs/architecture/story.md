@@ -620,7 +620,8 @@ lifted`); a camera that comes after that lift takes a second short black
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
     - _What watching does_: the host's view on a camera of the guest's own
       (the watch camera's: `simple_free_camera.ent`, drawn from the same
-      `scene::CameraTrack`, any play), activated with the audio listener
+      `scene::CameraTrack`, any play; behind by what the line takes too, so that
+      it goes on evenly: 2026-12-27, `tests/scene_test.cpp`), activated with the audio listener
       (engine facts §13.96: else the listener stays the V's). First person
       (the view within 1 m of the host's puppet, 1.5 m to leave): only the
       puppet's head meshes and head, eyes and face items are hidden, as V's

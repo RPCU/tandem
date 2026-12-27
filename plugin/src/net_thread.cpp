@@ -1356,7 +1356,7 @@ struct NetThread::Impl {
                 // The host's camera is a stream: straight to its track, not
                 // through the script's queue.
                 if (const auto *camera = std::get_if<proto::SceneCamera>(&e.message))
-                  Story::Get().PushCamera(*camera);
+                  Story::Get().PushCamera(*camera, runtime.HostNowUs());
                 else if (const auto *face = std::get_if<proto::RigPose>(&e.message))
                   runtime.PushRigPose(*face);
                 else if (const auto *tracks = std::get_if<proto::RigTracks>(&e.message))

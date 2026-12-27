@@ -41,9 +41,9 @@ std::optional<proto::SceneCamera> Story::TakeCamera() {
   return camera;
 }
 
-void Story::PushCamera(const proto::SceneCamera &camera) {
+void Story::PushCamera(const proto::SceneCamera &camera, std::uint64_t hostNowUs) {
   std::lock_guard _(m_cameraLock);
-  m_cameraTrack.Push(camera);
+  m_cameraTrack.Push(camera, hostNowUs);
 }
 
 bool Story::CameraAt(std::uint64_t hostNowUs, std::uint32_t play, scene::CameraView &out) {
