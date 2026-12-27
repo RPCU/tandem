@@ -20,9 +20,9 @@ public abstract class VmStubsTraffic {
     return -1;
   }
 
-  // Riders for the cars near another V (kRiderReach 45 m, kRiderInterval 0.5 s).
-  public static func TandemTrafficRules_AsksRiders(mine: Bool, nearestOther: Float, due: Bool, asked: Bool) -> Bool {
-    return mine && nearestOther <= 45.0 && (due || !asked);
+  // Riders for the cars near another V (kRiderReach 85 m, kRiderInterval 0.5 s).
+  public static func TandemTrafficRules_AsksRiders(mine: Bool, nearestOther: Float, closing: Float, due: Bool, asked: Bool) -> Bool {
+    return mine && nearestOther <= 85.0 && (nearestOther <= 45.0 || nearestOther - 30.0 <= closing * 5.0) && (due || !asked);
   }
 
   public static func TandemTrafficRules_RiderInterval() -> Float {
@@ -33,6 +33,7 @@ public abstract class VmStubsTraffic {
   public static func TandemWheels_SetPartnerPlaces(places: array<Vector4>) -> Void {}
 
   public static func TandemWheels_SpawnRiders(vehicle: ref<Entity>) -> Bool {
+    TandemVmSetInt("riders spawned", TandemVmGetInt("riders spawned") + 1);
     return false;
   }
 
@@ -97,6 +98,11 @@ public abstract class VmStubsTraffic {
 
   public static func TandemTrafficRules_Paired(owns: Bool, apart: Float, claimed: Bool) -> Bool {
     return !owns && !claimed && apart >= 0.0 && apart <= 2.5;
+  }
+
+  // (Ids of these tests below 2^24 name no game: each its own.)
+  public static func TandemTrafficRules_OneAnnouncer(a: Uint32, b: Uint32) -> Bool {
+    return a >= 16777216u && a / 16777216u == b / 16777216u;
   }
 
   public static func TandemTrafficRules_AdoptsOwn(apart: Float, claimed: Bool, parked: Bool) -> Bool {
@@ -1692,18 +1698,52 @@ public class TandemVmTestTraffic {
     TandemVmAssert(!TandemVmTestTraffic.PairsWithTheirs(false, true), "our V drives it: another car");
   }
 
-  private static func PairsWithTheirs(laned: Bool, opt remote: Bool) -> Bool {
+  // A car of ours 60 m from another V at `speed` along x: its riders asked for only
+  // as it comes (0.5 ms of the owner's tick for all of them, pair-near-cars
+  // 2026-12-27).
+  public static func TestRidersOfACarThatComes() -> Void {
+    TandemVmEqualInt(TandemVmTestTraffic.RidersAsked(0.0), 0, "it stands");
+    TandemVmEqualInt(TandemVmTestTraffic.RidersAsked(-14.0), 0, "it goes");
+    TandemVmEqualInt(TandemVmTestTraffic.RidersAsked(14.0), 1, "it comes");
+  }
+
+  private static func RidersAsked(speed: Float) -> Int32 {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let body = new VmSpeedingCar();
+    body.vmSpeed = speed;
+    let id = EntityID.FromHash(8871ul);
+    TandemVmPlace(body, id, new Vector4(100.0, 0.0, 0.0, 1.0), 0.0);
+    let car = VmTraffic.Car(9u, body, 0, 1.0);
+    car.mine = true;
+    traffic.VmTestAdd(car);
+    TandemVmSetInt("riders spawned", 0);
+    traffic.VmTestRiders(new Vector4(160.0, 0.0, 0.0, 1.0));
+    return TandemVmGetInt("riders spawned");
+  }
+
+  // Two cars of one record at a light, both the host's, one handed to us with its
+  // riders: taken for a pair, the other's driver never had its seat (pair-near-cars,
+  // 2026-12-27).
+  public static func TestTwoCarsOfOneGameAreNoPair() -> Void {
+    TandemVmAssert(!TandemVmTestTraffic.PairsWithTheirs(false, false, 16777297u, 16777306u), "both the host's: two cars");
+    TandemVmAssert(TandemVmTestTraffic.PairsWithTheirs(false, false, 33554441u, 16777306u), "each game's own: one car");
+  }
+
+  private static func PairsWithTheirs(laned: Bool, opt remote: Bool, opt our: Uint32, opt their: Uint32) -> Bool {
     VmScene.Reset();
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let system = VmTandemSystem.Register();
     let traffic = new TandemTraffic();
     traffic.VmTestStart(10.0, 7u);
     TandemVmSetInt("notOurArea", 1);
-    let ours = VmTraffic.Ours(9u, 8861ul, new Vector4(21.0, 0.0, 0.0, 1.0));
+    let ours = VmTraffic.Ours(our == 0u ? 9u : our, 8861ul, new Vector4(21.0, 0.0, 0.0, 1.0));
     let body = GameInstance.FindEntityByID(GetGameInstance(), ours.body) as VmCar;
     body.vmCrowd = laned;
     body.vmRemote = remote;
-    let theirs = VmTraffic.Car(5u, VmScene.Car(8862ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0)), 32, 1.0);
+    let theirs = VmTraffic.Car(their == 0u ? 5u : their, VmScene.Car(8862ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0)), 32, 1.0);
     theirs.record = t"Vehicle.Test";
     theirs.x = 20.0;
     traffic.VmTestAdd(ours);
@@ -2202,4 +2242,20 @@ public class TandemVmTestTrafficBesideOurs {
     let crowd = TandemVmTestTrafficBesideOurs.Announce(traffic, 2104u, 103.7, 0.0);
     TandemVmAssert(!EntityID.IsDefined(crowd.body), "beside a car of our own crowd, on its way out: none yet");
   }
+}
+
+public class VmSpeedingCar extends VmCar {
+  public let vmSpeed: Float;
+
+  public func GetLinearVelocity() -> Vector4 {
+    return new Vector4(this.vmSpeed, 0.0, 0.0, 0.0);
+  }
+}
+
+@addMethod(TandemTraffic)
+public func VmTestRiders(other: Vector4) -> Void {
+  let viewers: array<Vector4>;
+  ArrayPush(viewers, new Vector4(0.0, 0.0, 0.0, 1.0));
+  ArrayPush(viewers, other);
+  this.Riders(viewers);
 }
