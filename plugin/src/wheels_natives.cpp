@@ -720,8 +720,20 @@ struct TandemWheels : Red::IScriptable {
   }
   // The pushes other players' cars gave ours that our game did not feel.
   static Red::DynArray<TandemWheelsPush> TakePushes() {
+    return Pushes(Runtime::Get().TakeDuePushes());
+  }
+  // ...and gave the street's cars we run (`player`: the vehicle).
+  static Red::DynArray<TandemWheelsPush> TakeStreetPushes() {
+    return Pushes(Runtime::Get().TakeDueStreetPushes());
+  }
+  // A player's car (its copy here) pushed a street car we run by `strength`.
+  static void NoteStreetContact(std::uint32_t vehicle, float strength) {
+    Runtime::Get().NoteStreetContact(vehicle, strength);
+  }
+  static Red::DynArray<TandemWheelsPush>
+  Pushes(const std::vector<vehiclecombat::BumpLedger::Push> &due) {
     Red::DynArray<TandemWheelsPush> out;
-    for (const auto &push : Runtime::Get().TakeDuePushes())
+    for (const auto &push : due)
       out.EmplaceBack(TandemWheelsPush{.player = push.from,
                                        .dx = push.impulse.x,
                                        .dy = push.impulse.y,
@@ -1098,6 +1110,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(AimOf);
   RTTI_METHOD(SeatCombatOf);
   RTTI_METHOD(TakePushes);
+  RTTI_METHOD(TakeStreetPushes);
+  RTTI_METHOD(NoteStreetContact);
   RTTI_METHOD(ExitKindOf);
   RTTI_METHOD(Rolls);
   RTTI_METHOD(RestSpeed);

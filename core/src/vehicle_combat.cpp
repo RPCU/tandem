@@ -265,6 +265,8 @@ bool CollisionOurs(bool copy, bool weDrive, bool partnerDrives) {
 void BumpLedger::Contact(proto::PlayerId other, std::uint64_t atUs, float strength) {
   if (!std::isfinite(strength) || strength <= 0.f)
     return;
+  if (m_touches.size() >= 64 && !m_touches.contains(other))
+    m_touches.clear(); // (street cars come and go: the old ones' are long past)
   auto &touches = m_touches[other];
   if (touches.size() >= 8)
     touches.erase(touches.begin());

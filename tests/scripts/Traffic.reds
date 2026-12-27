@@ -319,6 +319,34 @@ public abstract class VmStubsTraffic {
     return AbsF(y) > 1.5 && AbsF(y) < 8.0 ? new Vector4(0.0, off.Y - y, 0.0, 1.0) : new Vector4(off.X, off.Y, off.Z, 0.0);
   }
 
+  // Core's (tests/traffic_rules_test.cpp): a V looking along +Y.
+  public static func TandemTrafficRules_LooksAt(from: Vector4, yaw: Float, at: Vector4) -> Bool {
+    return Vector4.Distance(from, at) < 40.0 && at.Y > from.Y;
+  }
+
+  public static func TandemTrafficRules_Shoved(push: Float) -> Bool {
+    return push >= 2.0;
+  }
+
+  public static func TandemTrafficRules_LaneAgain(since: Float, speed: Float) -> Bool {
+    return since >= 2.5 && speed < 1.0;
+  }
+
+  // The pushes told of our street cars, taken once: "streetPush" m/s on "streetPushed".
+  public static func TandemWheels_TakeStreetPushes() -> array<TandemWheelsPush> {
+    let out: array<TandemWheelsPush>;
+    if TandemVmGetInt("streetPushed") > 0 {
+      let push: TandemWheelsPush;
+      push.player = Cast<Uint32>(TandemVmGetInt("streetPushed"));
+      push.dx = Cast<Float>(TandemVmGetInt("streetPush"));
+      push.dy = 0.0;
+      push.dz = 0.0;
+      ArrayPush(out, push);
+      TandemVmSetInt("streetPushed", 0);
+    }
+    return out;
+  }
+
   public static func TandemTrafficRules_DrivesOn(flags: Int32, remote: Bool) -> Bool {
     return (flags & 5) == 0 && !remote;
   }
@@ -579,6 +607,11 @@ public func VmTestTakeAsBody(car: ref<TandemCar>, body: ref<VehicleObject>) -> V
 public func VmTestDrive(now: Float) -> Void {
   this.m_now = now;
   this.Drive();
+}
+
+@addMethod(TandemTraffic)
+public func VmTestShoves() -> Void {
+  this.Shoves();
 }
 
 @addMethod(TandemTraffic)
@@ -1159,6 +1192,76 @@ public class TandemVmTestTraffic {
     TandemVmEqualStr(TandemVmGetStr("street"), "answer 3 false", "refused");
     TandemVmAssert(!proxy.mine, "not ours");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "refused, an AV our copy cannot fly"), "said why");
+  }
+
+  // One that waits behind a wreck, our V not looking, a partner looking: that
+  // partner's game takes it, as one that drives; not before 10 s, not to one
+  // that looks away.
+  public static func TestAWaitingCarGoesToThePartnerWhoSeesIt() -> Void {
+    TandemVmEqualStr(TandemVmTestTraffic.WaitsBefore(-20.0, 12.0), "give 64 to 5", "it looks at it: its game's");
+    TandemVmAssert((TandemVmGetInt("givenFlags") & 1) == 0, "with its driver: it drives on there");
+    TandemVmEqualStr(TandemVmTestTraffic.WaitsBefore(-20.0, 5.0), "", "just taken over: not yet");
+    TandemVmEqualStr(TandemVmTestTraffic.WaitsBefore(20.0, 12.0), "", "it looks away");
+  }
+
+  // What is said of a car waiting `waited` s behind a wreck, player 5's V at
+  // `y`, looking along +Y.
+  private static func WaitsBefore(y: Float, waited: Float) -> String {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(60.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    system.Puppet(5u, VmScene.Npc(9002ul, t"Character.Test", new Vector4(0.0, y, 0.0, 1.0)));
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let wreck = VmTraffic.Ours(63u, 8803ul, new Vector4(0.0, 8.0, 0.0, 1.0));
+    wreck.y = 8.0;
+    wreck.flags = 4;
+    traffic.VmTestAdd(wreck);
+    let car = VmTraffic.Ours(64u, 8804ul, new Vector4(0.0, 0.1, 0.0, 1.0));
+    car.y = 0.1;
+    car.joins = true;
+    car.takenAt = 10.0;
+    traffic.VmTestAdd(car);
+    traffic.VmTestNow(10.0 + waited);
+    TandemVmSetStr("street", "");
+    traffic.VmTestShare(system);
+    let said = TandemVmGetStr("street");
+    return StrContains(said, "give 64 to 5") ? "give 64 to 5" : "";
+  }
+
+  // A street car we run that a partner's car hit on its screen: pushed here,
+  // out of its lane, into the traffic again once it stands.
+  public static func TestAStreetCarRammedByAPartnerIsPushed() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    TandemVmSetInt("vmHolds", 0);
+    let car = VmTraffic.Ours(65u, 8805ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    car.flags = 32;
+    traffic.VmTestAdd(car);
+    let body = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(8805ul)) as VmCar;
+    body.vmCrowd = true;
+    TandemVmSetInt("streetPushed", 65);
+    TandemVmSetInt("streetPush", 1);
+    traffic.VmTestShoves();
+    TandemVmEqualInt(body.vmWoken, 0, "a nudge: its driver's business");
+    TandemVmSetInt("streetPushed", 65);
+    TandemVmSetInt("streetPush", 5);
+    traffic.VmTestShoves();
+    TandemVmEqualInt(body.vmWoken, 1, "pushed");
+    TandemVmEqualInt(TandemVmGetInt("vmHolds"), 101, "out of the traffic's hands");
+    TandemVmAssert(car.shovedAt > 0.0, "noted");
+    traffic.VmTestShoves();
+    TandemVmEqualInt(body.vmWoken, 1, "once");
+    traffic.VmTestNow(11.0);
+    traffic.VmTestShare(system);
+    TandemVmAssert(car.shovedAt > 0.0 && body.vmWoken == 1, "not yet");
+    traffic.VmTestNow(13.0);
+    traffic.VmTestShare(system);
+    TandemVmAssert(car.shovedAt == 0.0, "back");
+    TandemVmEqualInt(body.vmWoken, 2, "into the traffic");
   }
 
   // One stuck behind a wreck: in our V's sight, or by it, the engine lets a

@@ -663,6 +663,7 @@ struct Options {
   int wreckAtSeconds{-1};
   int dentTrafficSeconds{-1};
   int ramTrafficSeconds{0};
+  bool ramDriven{false};
   // Guest: quickhack the nearest shared vehicle this long in, once (-1: never).
   int hackTrafficAtSeconds{-1};
   int stealAtSeconds{-1};
@@ -1333,6 +1334,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --dent-traffic N   host --traffic: the parked car is dented N seconds in, its\n"
          "                     front bumper off (VehicleDamage of a street car: every proxy)\n"
          "  --ram-traffic N    join: ram a shared vehicle every N seconds (TrafficHit)\n"
+         "  --ram-driven       --ram-traffic: the first one with a driver, a push alone,\n"
+         "                     no damage\n"
          "  --hack-traffic S   join: quickhack the nearest shared vehicle S seconds into the\n"
          "                     session, once (brakes for 8 s: TrafficHack)\n"
          "  --steal-at N       join: N seconds in, get into the nearest shared vehicle and sit\n"
@@ -1910,6 +1913,10 @@ Options Parse(int argc, char **argv) {
     }
     if (flag == "--ricochet") {
       options.ricochet = true;
+      continue;
+    }
+    if (flag == "--ram-driven") {
+      options.ramDriven = true;
       continue;
     }
     if (flag == "--steal-driven") {
@@ -10327,13 +10334,18 @@ int main(int argc, char **argv) {
     if (options.ramTrafficSeconds && !options.host && endpoint->IsJoined() && !sharedCars.empty() &&
         now >= nextRam) {
       nextRam = now + std::chrono::seconds(options.ramTrafficSeconds);
-      const auto &[id, spawn] = *sharedCars.begin();
+      const auto driven = std::ranges::find_if(sharedCars, [](const auto &entry) {
+        return (entry.second.flags &
+                (tandem::proto::kTrafficParked | tandem::proto::kTrafficDestroyed)) == 0;
+      });
+      const auto &[id, spawn] =
+          options.ramDriven && driven != sharedCars.end() ? *driven : *sharedCars.begin();
       endpoint->SendTrafficHit({.id = id,
-                                .damage = 300.f,
+                                .damage = options.ramDriven ? 0.f : 300.f,
                                 .flags = tandem::proto::kTrafficHitCollision,
                                 .position = spawn.position,
                                 .impulse = {0.f, 6.f, 0.f}});
-      Log("street: rammed vehicle {:#x} for 300", id);
+      Log("street: rammed vehicle {:#x} for {}", id, options.ramDriven ? 0 : 300);
     }
     // --hack-traffic: our V quickhacks the nearest shared vehicle that still
     // drives, once: its owner applies it, every game marks it.

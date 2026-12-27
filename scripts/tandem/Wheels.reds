@@ -1075,7 +1075,7 @@ public class TandemWheelsSync {
     }
     let game = vehicle.GetGame();
     let system = TandemSystem.Of(game);
-    return IsDefined(system) && system.You() != 0u && system.DrivenByOther(vehicle.GetEntityID(), 0u) && !TandemWheelsSync.CollisionOurs(game, system, vehicle);
+    return IsDefined(system) && system.You() != 0u && (system.DrivenByOther(vehicle.GetEntityID(), 0u) && !TandemWheelsSync.CollisionOurs(game, system, vehicle) || IsDefined(system.Traffic()) && system.Traffic().ProxyOfBody(vehicle.GetEntityID()) != 0u);
   }
 
   // job thread safe: a log line's counter (the hit queue's job: two hits at once may lose a count)

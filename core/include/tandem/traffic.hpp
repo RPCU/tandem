@@ -445,6 +445,22 @@ bool JoinsNow(float speed, const proto::Vec3 &at, const proto::Vec3 &forward,
               const proto::Vec3 &right, std::span<const proto::Vec3> others);
 // (a waiting one, each round) Not any more: a wreck, its driver out of it.
 bool JoinOff(std::int32_t flags);
+// A partner's V stands at `from`, turned by `yaw` (radians): its own camera
+// sees a car at `at`, by all we know of where it looks: within kLookReach and
+// kLookHalf either side, or kLookBeside from it. A waiting car goes to that
+// game: seen there, it drives onto its lane.
+inline constexpr float kLookReach = 40.0f;
+inline constexpr float kLookBeside = 12.0f;
+inline constexpr float kLookCos = 0.8f; // 37 degrees either side
+bool LooksAt(const proto::Vec3 &from, float yaw, const proto::Vec3 &at);
+// A car of ours a partner's car ran into on its screen, `push` m/s: out of its
+// lane and pushed from kShoved on (less is its driver's business: a honk);
+// into the traffic again kShovedFor after, once it stands, or in time anyway.
+inline constexpr float kShoved = 2.0f;
+inline constexpr float kShovedFor = 2.5f;
+inline constexpr float kShovedMost = 8.0f;
+bool Shoved(float push);
+bool LaneAgain(float since, float speed);
 // A car of ours the engine put farther along its lane in one frame: one that
 // joins the traffic out of our camera's sight (82 of 165 handed over, moving ones too,
 // 2026-12-26 and 27: 4.85 m ahead in most, 7 at most; none within 45

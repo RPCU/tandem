@@ -201,6 +201,9 @@ public native class TandemWheels extends IScriptable {
   public static native func AimOf(vehicle: Uint32) -> Vector4
   public static native func SeatCombatOf(player: Uint32) -> Int32
   public static native func TakePushes() -> array<TandemWheelsPush>
+  // The same for the street's cars we run (`player`: the vehicle).
+  public static native func TakeStreetPushes() -> array<TandemWheelsPush>
+  public static native func NoteStreetContact(vehicle: Uint32, strength: Float)
 
   // The rules (core/include/tandem/vehicle_combat.hpp).
   public static native func ExitKindOf(speed: Bool, collision: Bool, death: Bool, forced: Bool, bike: Bool, destroyed: Bool) -> Int32

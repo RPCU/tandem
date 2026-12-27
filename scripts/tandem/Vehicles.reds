@@ -563,7 +563,8 @@ public class TandemMoved {
   // times the engine took that hold away (moves::HoldLost).
   public let held: Bool;
   public let holdLost: Int32;
-  // A player's car (MoverOf), and where its driver said it is last.
+  // A player's car (MoverOf) or one of the street's: our car may run into it
+  // (Ramming); and where its owner said it is last.
   public let players: Bool;
   public let said: Vector4;
   // Run into by our car (TandemVehicleMoves.Ramming): its phase

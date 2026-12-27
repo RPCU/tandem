@@ -1220,6 +1220,8 @@ struct NetThread::Impl {
                                          .reason = static_cast<std::int32_t>(e.was),
                                          .player = e.owner});
               } else if constexpr (std::is_same_v<E, events::TrafficHitBy>) {
+                if ((e.hit.flags & proto::kTrafficHitCollision) != 0)
+                  runtime.PushStreetBump(e.hit);
                 runtime.PushStreetEvent({.kind = StreetEvent::Kind::Hit,
                                          .spawn = {.id = e.hit.id, .position = e.hit.position},
                                          .flags = e.hit.flags,

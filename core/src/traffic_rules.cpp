@@ -341,6 +341,21 @@ bool GoesBackToGiver(bool inherited, bool giverHere) { return !inherited && give
 
 bool DrivesOn(std::int32_t flags, bool remote) { return (flags & 5) == 0 && !remote; }
 
+bool LooksAt(const proto::Vec3 &from, float yaw, const proto::Vec3 &at) {
+  const float dx = at.x - from.x, dy = at.y - from.y;
+  const float off = std::hypot(dx, dy, at.z - from.z);
+  if (!(off <= kLookReach) || !std::isfinite(yaw))
+    return false;
+  const float flat = std::hypot(dx, dy);
+  return off <= kLookBeside || (dy * std::cos(yaw) - dx * std::sin(yaw)) >= kLookCos * flat;
+}
+
+bool Shoved(float push) { return push >= kShoved; }
+
+bool LaneAgain(float since, float speed) {
+  return since >= kShovedMost || (since >= kShovedFor && speed < 1.f);
+}
+
 Glide GlideOff(const proto::Vec3 &off, const proto::Vec3 &from, const proto::Vec3 &to,
                const proto::Vec3 &velocity, float seconds) {
   const float before = std::hypot(off.x, off.y, off.z);

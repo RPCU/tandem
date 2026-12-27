@@ -184,13 +184,26 @@ copy cannot fly`): inherited it goes for everyone, else back to its
   second; or as soon as our V sees it within 40 m, or is 15 m from it
   (`DrivesOntoItsLane`): there it drives onto its lane, so one stuck behind a wreck is
   the game's own traffic's to take past it (it waited for as long as a V was near);
-  still waiting: one behind a wreck that only a partner looks at, or nobody.
+  one a partner looks at and our V does not, 10 s after we took it, goes to that
+  partner's game (`GiveToWhoSees`, `traffic::LooksAt`: 40 m and 37 degrees
+  either side of where its V faces, or 12 m), whose camera sees it: it drives there.
+  Still waiting: one nobody looks at.
   A wreck, an abandoned or a taken one never does. Not run in game.
   **The engine puts a joining car on in one frame only out of our camera's
   sight** (engine facts §13.561), moving ones too: our V never sees it, a
   partner may (within 80 m in 16 of 82). So it is told gliding there at 3 m/s
   over its own speed (`traffic::GlideOff`, `TandemTraffic.Told`), and never at the
   150 m/s the engine reads for that frame. Not run in game.
+- **A ram** of another game's street car: its copy gives way here as a partner's
+  car does (`vehicle-combat.md`, `TandemVehicleMoves.Ramming`; one
+  distance read a frame for each beyond 40 m, none has a rule asked), and the push it
+  took goes to the game that runs it (`TrafficHit`, `RamTold`). That game had
+  only its driver react (`TandemBumped`): now it pushes the real car by what it did not feel itself
+  (`BumpLedger`, by vehicle), from 2 m/s (`traffic::Shoved`): out of the traffic's
+  hands (`TandemWheels.Hold`), pushed on with its speed, and into the traffic again 2.5 s later once it
+  stands (`LaneAgain`), not a wreck nor one whose driver the hit knocked out
+  (the game's own rule from 6.5 m/s: it stays put). A copy's rider is not
+  knocked off here (`RiderElsewhere`). Not run in game.
 - **Coming into sight** (not yet run in game). A link that forms sends
   the newly linked game every vehicle of the owner's at once, and a car
   newly shared near a V comes as its owner announces it: a proxy whose

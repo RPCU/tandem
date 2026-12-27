@@ -664,3 +664,20 @@ TEST_CASE("traffic: a car the engine puts on along its lane is told gliding ther
   CHECK_FALSE(g.hop);
   CHECK(g.off.y == 0.f);
 }
+
+TEST_CASE("traffic: who sees a waiting car; one a partner's car pushed") {
+  const proto::Vec3 eyes{0, 0, 0};
+  CHECK(traffic::LooksAt(eyes, 0.f, {5, 30, 0}));       // before it
+  CHECK_FALSE(traffic::LooksAt(eyes, 0.f, {30, 5, 0})); // beside its way
+  CHECK_FALSE(traffic::LooksAt(eyes, 0.f, {0, -20, 0}));
+  CHECK(traffic::LooksAt(eyes, 3.1415927f, {0, -20, 0})); // turned round
+  CHECK(traffic::LooksAt(eyes, 0.f, {0, -10, 0}));        // by it
+  CHECK_FALSE(traffic::LooksAt(eyes, 0.f, {0, 45, 0}));
+  CHECK_FALSE(traffic::LooksAt(eyes, std::nanf(""), {0, 20, 0}));
+  CHECK_FALSE(traffic::Shoved(1.9f));
+  CHECK(traffic::Shoved(2.f));
+  CHECK_FALSE(traffic::LaneAgain(2.f, 0.f));
+  CHECK(traffic::LaneAgain(2.6f, 0.5f));
+  CHECK_FALSE(traffic::LaneAgain(5.f, 4.f));
+  CHECK(traffic::LaneAgain(8.f, 4.f));
+}

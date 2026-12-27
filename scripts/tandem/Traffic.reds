@@ -70,6 +70,10 @@ public class TandemCar {
   // be clear before it joins our lanes (JoinLane), asked last at.
   public let joins: Bool;
   public let joinAt: Float;
+  // Ours, pushed out of its lane by a partner's car: since when (0.0: not).
+  public let shovedAt: Float;
+  // Ours, handed over: when.
+  public let takenAt: Float;
   // Proxies: its body exists and shows how the owner says it stands, since
   // when (our clock).
   public let ready: Bool;
@@ -443,6 +447,7 @@ public class TandemTraffic {
     }
     // Theirs: the proxies follow.
     this.Drive();
+    this.Shoves();
     if now - this.m_lastCheck >= 1.0 {
       this.m_lastCheck = now;
       this.Check();
@@ -2326,6 +2331,8 @@ public class TandemTraffic {
       this.JoinLane(car, body, Vector4(event.x, event.y, event.z, 1.0), Vector4(event.dx, event.dy, event.dz, 0.0));
     }
     car.own = false;
+    car.takenAt = this.m_now;
+    car.shovedAt = 0.0;
     // Told from where its giver left it.
     car.toldFrom = Vector4(event.x, event.y, event.z, 1.0);
     car.toldExact = TandemClock.WorldSeconds(this.m_game);
@@ -2374,6 +2381,35 @@ public class TandemTraffic {
       car.joins = false;
     } else if this.m_now - car.joinAt >= 0.5 {
       this.JoinLane(car, body, body.GetWorldPosition(), Vector4(0.0, 0.0, 0.0, 0.0));
+      if car.joins {
+        this.GiveToWhoSees(car, body, flags);
+      }
+    }
+  }
+
+  // One that still waits, unseen by our V, before a partner that looks at it:
+  // that partner's game takes it. Its camera sees it, so there it drives onto its
+  // lane (DrivesOntoItsLane), whatever stands ahead; here the engine would
+  // put it into that. Not one that came to us in the last 10 s.
+  private func GiveToWhoSees(car: ref<TandemCar>, body: ref<VehicleObject>, flags: Int32) -> Void {
+    let system = TandemSystem.Of(this.m_game);
+    if !IsDefined(system) || this.m_now - car.takenAt < 10.0 && this.m_now >= car.takenAt {
+      return;
+    }
+    let at = body.GetWorldPosition();
+    let others = system.PuppetPlayers();
+    for other in others {
+      let puppet = system.PuppetOf(other);
+      if IsDefined(puppet) && TandemTrafficRules.LooksAt(puppet.GetWorldPosition(), TandemNative.RemoteYaw(other), at) {
+        let health = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(car.body), gamedataStatPoolType.Health, true) / 100.0;
+        // (Its driver may be out of it by the engine's word, far from our
+        // camera: given as one that drives, LostFlags.)
+        TandemStreet.Give(car.id, other, at, body.GetWorldOrientation(), Vector4(0.0, 0.0, 0.0, 0.0), health, TandemTraffic.LostFlags(true, flags));
+        this.BecomeProxy(car, body);
+        this.m_given += 1;
+        TandemNative.Log(s"street: vehicle \(car.id) waits with the way ahead taken: handed to player \(other), who sees it");
+        return;
+      }
     }
   }
 
@@ -2505,6 +2541,7 @@ public class TandemTraffic {
             at.W = 1.0;
             if !IsDefined(car.move) {
               car.move = new TandemMoved();
+              car.move.players = true;
             }
             car.move.worldRate = slowed ? TandemStreet.WorldRate(car.id) : 0.0;
             system.Moves().MoveBody(car.move, body, at, TandemStreet.Orientation(car.id));
@@ -3008,6 +3045,7 @@ public class TandemTraffic {
           car.seen = true;
           this.Say(car, flags, pools);
           this.Yield(car, body, afoot);
+          this.ShovedAgain(car, body, flags, taken);
           this.JoinWaiting(car, body, flags, taken);
           let signals = this.SignalsOf(car, body);
           this.Said(car, body);
@@ -3984,6 +4022,84 @@ public class TandemTraffic {
     TandemStreet.SendHit(id, damage, flags, hit.hitPosition, hit.hitDirection);
   }
 
+  // Our car hit another game's street car, which gave way here
+  // (TandemVehicleMoves.Ramming): the push it took, for the game that runs it.
+  public func RamTold(body: EntityID, vehicle: ref<VehicleObject>, push: Vector4) -> Void {
+    let id = this.ProxyOfBody(body);
+    if id != 0u {
+      TandemStreet.SendHit(id, 0.0, 1, vehicle.GetWorldPosition(), push);
+      TandemNative.Log(s"street: our car hit vehicle \(id): it gives way here (\(Vector4.Length(push)) m/s)");
+    }
+  }
+
+  // A partner's car (its copy here) pushed a street car we run: felt here, not
+  // to be given again (BumpLedger). One in the traffic's hands is not moved by it.
+  public func FeltRam(vehicle: ref<VehicleObject>, other: ref<VehicleObject>, impact: Float) -> Void {
+    let system = TandemSystem.Of(this.m_game);
+    if this.m_you == 0u || impact <= 0.5 || !IsDefined(other) || !IsDefined(system) || vehicle.IsInTrafficPhysicsState() {
+      return;
+    }
+    if system.LastCarOwnerOf(other.GetEntityID()) == 0u {
+      return;
+    }
+    let car = this.FindBody(vehicle.GetEntityID());
+    if IsDefined(car) && car.mine {
+      TandemWheels.NoteStreetContact(car.id, impact);
+    }
+  }
+
+  // The street cars we run that a partner's car pushed on its screen: pushed
+  // here too by what ours did not feel, out of their lane, which they join
+  // again a moment later (ShovedAgain).
+  private func Shoves() -> Void {
+    for push in TandemWheels.TakeStreetPushes() {
+      let car = this.Find(push.player);
+      let body = IsDefined(car) && car.mine ? TandemTraffic.Body(this.m_game, car.body) : null;
+      let way = Vector4(push.dx, push.dy, push.dz, 0.0);
+      if IsDefined(body) && !car.claimed && !ArrayContains(this.m_taken, car.body) && !body.IsDestroyed() && TandemTrafficRules.Shoved(Vector4.Length(way)) {
+        this.Shove(car, body, way);
+      }
+    }
+  }
+
+  private func Shove(car: ref<TandemCar>, body: ref<VehicleObject>, way: Vector4) -> Void {
+    let driven = TandemTraffic.InLane(body) || body.IsInTrafficPhysicsState();
+    let speed = body.GetLinearVelocity();
+    if driven {
+      // Out of the traffic's hands (Hold takes it out), on with its speed.
+      TandemWheels.Hold(body, true);
+      TandemWheels.Hold(body, false);
+      way = way + speed;
+      car.shovedAt = MaxF(this.m_now, 0.001);
+    }
+    body.PhysicsWakeUp();
+    let impulse = new PhysicalImpulseEvent();
+    impulse.radius = 1.0;
+    let at = body.GetWorldPosition();
+    impulse.worldPosition.X = at.X;
+    impulse.worldPosition.Y = at.Y;
+    impulse.worldPosition.Z = at.Z + 0.5;
+    let mass = body.GetTotalMass();
+    impulse.worldImpulse.X = way.X * mass;
+    impulse.worldImpulse.Y = way.Y * mass;
+    impulse.worldImpulse.Z = 0.0;
+    body.QueueEvent(impulse);
+    TandemNative.Log(s"street: vehicle \(car.id) of ours pushed by a partner's car\(driven ? ", out of its lane" : "")");
+  }
+
+  // (ours) One pushed out of its lane goes back into the traffic, once it
+  // stands: not a wreck, nor one whose driver the hit knocked out or drove off.
+  private func ShovedAgain(car: ref<TandemCar>, body: ref<VehicleObject>, flags: Int32, taken: Bool) -> Void {
+    if car.shovedAt <= 0.0 || !TandemTrafficRules.LaneAgain(this.m_now - car.shovedAt, Vector4.Length(body.GetLinearVelocity())) {
+      return;
+    }
+    car.shovedAt = 0.0;
+    if !taken && !car.claimed && !TandemTrafficRules.JoinOff(flags) && !body.TandemDriverOut() {
+      this.JoinLane(car, body, body.GetWorldPosition(), Vector4(0.0, 0.0, 0.0, 0.0));
+      TandemNative.LogDebug(s"street: vehicle \(car.id) back into the traffic after the push");
+    }
+  }
+
   // The car our V drives and a proxy bumped into each other: our game ran
   // our car's side; the push goes to the vehicle's owner.
   // The slot whose time is the smallest (-1: no slot).
@@ -4015,6 +4131,11 @@ public class TandemTraffic {
     let id = this.ProxyOfBody(proxy.GetEntityID());
     if id == 0u {
       return; // ours: our own game runs both sides
+    }
+    // One that has its weight here: told by what it took (RamTold).
+    let hit = this.Find(id);
+    if IsDefined(hit) && IsDefined(hit.move) && hit.move.ram > 0 {
+      return;
     }
     // One per contact.
     let body = proxy.GetEntityID();
@@ -4101,6 +4222,7 @@ protected cb func OnVehicleBumpEvent(evt: ref<VehicleBumpEvent>) -> Bool {
   let traffic = TandemTraffic.Of(this.GetGame());
   if IsDefined(traffic) {
     traffic.Bumped(this, evt.hitVehicle, evt.impactVelocityChange, evt.hitNormal);
+    traffic.FeltRam(this, evt.hitVehicle, evt.impactVelocityChange);
   }
   return result;
 }
@@ -4126,6 +4248,12 @@ public final func TandemShotAt(from: Vector4) -> Void {
 // states, which teleport it), and back into its lane when it is ours again
 // ("stop" and "normal" are the game's own patterns: OnStuckEvent,
 // OnCrowdSettingsEvent).
+// (Its driver knocked out by a hit: the game's own mark, it stays put.)
+@addMethod(VehicleObject)
+public final func TandemDriverOut() -> Bool {
+  return this.m_driverUnconscious;
+}
+
 @addMethod(VehicleObject)
 public final func TandemTrafficPattern() -> CName {
   return this.m_drivingTrafficPattern;
