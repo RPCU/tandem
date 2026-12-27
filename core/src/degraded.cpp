@@ -154,8 +154,6 @@ constexpr Info kCatalogue[] = {
     {"carried by placement", Degraded, Fallback,
      "no free trunk body slot to carry our V: placed at the car's seat slot four times a second"},
     {"revive ended by hand", Degraded, Fallback, "a revived V's death effects were ended by hand"},
-    {"combat let go", Degraded, Fallback,
-     "our V was still in combat with nobody left who hunts it: let out by tandem"},
     {"race watched", Degraded, Fallback, "our V could not get into the race car: we watch"},
     {"v slowed as entity", Degraded, Fallback,
      "our V is slowed as an entity, not by the player's own time factor"},

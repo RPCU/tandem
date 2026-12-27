@@ -149,14 +149,15 @@ that went down out of a fight entered none of its own game's again.
   (`hunter count`, `engine/guards.cpp`; `TandemNative.KeepHunterCount` names
   the V every half second, none out of a session), so the engine counts on
   through the down and the revive.
-- **The net** (`Hunted.reds`, `combat::HuntWordOf`), in a session and after
-  it, for a V a session was with since its load: in combat, no other game's
-  NPC hunting it, and nobody of ours found within 200 m that does (an NPC
-  with its brain on, a turret, a camera) for 10 s, it is let out by the
-  game's own switch and `combat let go` is registered. From then on, or when
-  the count was lost (the feature off, a death before the session), who is
-  found around it decides, both ways, out after 2 s. A V alone since its
-  load is the game's own.
+- **While the engine counts, its word stands** (`Hunted.reds`,
+  `combat::HuntWordOf`). In combat for 10 s with nobody known to hunt our V
+  (no other game's NPC by its owner's word, nobody of ours within 200 m: an
+  NPC with its brain on, a turret, a camera) is a line in the log, once a
+  fight. A let-out there took a guest out of its fist fight with a host's NPC,
+  whose proxy's tracker had started the count (pair-arms, 2026-12-27).
+- **A count lost all the same** (the feature off, a death before the
+  session), until a load: who is found around our V decides, both ways, out
+  after 2 s; another game's NPC that hunts it counts as found.
 
 ## Stealth scaling
 

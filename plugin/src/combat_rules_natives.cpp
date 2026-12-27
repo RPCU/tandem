@@ -64,9 +64,13 @@ struct TandemCombatRules : Red::IScriptable {
     return static_cast<std::int32_t>(combat::LastBlowOf(damage, health, nonlethal, defeatMechanic));
   }
   // Our V's combat, asked of who hunts it (combat::HuntWordOf): 0 as it is,
-  // 1 in, 2 out.
-  static std::int32_t HuntWord(bool tracked, bool hunted, bool countLost, float quietFor) {
-    return static_cast<std::int32_t>(combat::HuntWordOf(tracked, hunted, countLost, quietFor));
+  // 1 in, 2 out, 3 as it is and odd.
+  static std::int32_t HuntWord(bool held, bool others, bool found, bool countLost, float quietFor) {
+    return static_cast<std::int32_t>(combat::HuntWordOf({.held = held,
+                                                         .others = others,
+                                                         .found = found,
+                                                         .countLost = countLost,
+                                                         .quietFor = quietFor}));
   }
   // Whether our NPCs see a remote V's puppet (combat::PuppetSeen).
   static bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
