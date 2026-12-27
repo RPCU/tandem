@@ -90,7 +90,9 @@
 #   expect_story_lost      the guest's story may not be put back at the
 #                          session's end (leave_checks: any other scenario
 #                          fails on it)
-# The save it starts from ("# save: NAME [fresh]" in its header; the partner's:
+# With TANDEM_USE_SAVES=1 only (off: no such line is read, every scenario
+# starts as it always did):
+# the save it starts from ("# save: NAME [fresh]" in its header; the partner's:
 # "# partner save: NAME [fresh]"; tools/saves.sh, saves-library.md): loaded in
 # the running game unless that game plays it already; fresh: loaded again for
 # this scenario (what a load alone forgets: a network once scanned). The test
@@ -1286,7 +1288,7 @@ new_game() {
     fi
     expect "newv: page $page ready" 120
     case $page in
-    start) arg=${START:-} ;; # (expansion: straight to Phantom Liberty)
+    start) arg=${NEW_GAME_START:-} ;; # (expansion: straight to Phantom Liberty)
     difficulty) arg=${DIFFICULTY:-normal} ;;
     lifepath) arg=${LIFEPATH:-nomad} ;;
     body) arg=${BODY:-male} ;;
@@ -3510,13 +3512,14 @@ others_now() {
 save_place=''
 save_of() { sed -nE "s/^# ${2:+partner }save: ([a-z][a-z0-9-]*)( fresh)?$/\1\2/p" "$1" | head -1; }
 save_ready() {
+  save_place=''
+  [ "${TANDEM_USE_SAVES:-0}" = 1 ] || return 0
   local file=$1 who=$2 of=$instance folder=$dir play=$game want fresh='' now loaded log role=''
   if [ "$who" = partner ]; then
     of=$partner folder=$pdir play=pgame
     want=$(save_of "$file" partner)
   else
     want=$(save_of "$file")
-    save_place=''
   fi
   [ -n "$of" ] && [ "$of" != main ] || return 0
   if [ "${want#* }" = fresh ]; then fresh=1 want=${want% fresh}; fi
@@ -3553,18 +3556,15 @@ save_ready() {
     $play stop >/dev/null 2>&1 || true
   fi
 }
-# saves_back: both games' own saves in their folders again (what they play
-# stays as it is until their next scenario or start). A sweep does it once, at
-# its end (TANDEM_SAVES_KEEP).
+# saves_back: both games' own saves in their folders again, a game that still
+# plays a library save stopped. A sweep does it once, at its end
+# (TANDEM_SAVES_KEEP).
 saves_back() {
-  [ -z "${TANDEM_SAVES_KEEP:-}" ] || return 0
-  local of folder
-  for of in "$instance" "$partner"; do
-    [ -n "$of" ] && [ "$of" != main ] || continue
-    folder=$dir
-    [ "$of" = "$instance" ] || folder=$pdir
-    remote "[ ! -e '$folder/../run/save-now' ]" || TANDEM_INSTANCE=$of GAME_DIR=$folder tools/saves.sh back
-  done
+  [ "${TANDEM_USE_SAVES:-0}" = 1 ] && [ -z "${TANDEM_SAVES_KEEP:-}" ] || return 0
+  local status=0
+  $game saves-end || status=1
+  [ -z "$partner" ] || pgame saves-end || status=1
+  return "$status"
 }
 alone_checked='' scenario_file=''
 alone() {

@@ -20,6 +20,10 @@ is to be measured.
 
 ## Use
 
+**Off unless `TANDEM_USE_SAVES=1`** (`tools/scenario.sh`, `tools/sweep.sh`):
+without it no header below is read, no save is moved, and the order of a
+sweep and every scenario's start are what they were.
+
 In a scenario's header:
 
 - `# save: NAME`: our game starts from it.
@@ -44,7 +48,9 @@ version and checksum. A file that is not the one of the checksum is not used.
 
 While a library save is in place, the instance's own are in its
 `run/saves-own`; they come back at the end of `tools/scenario.sh` or of the
-sweep (by hand: `tools/saves.sh back`). `run/saves-kept` is a copy made before
+sweep, and a game that still plays a library save is stopped, so that no
+later run meets that V (by hand, after a run that was killed: `tools/game.sh
+saves-end`). `run/saves-kept` is a copy made before
 the first move. What a test wrote beside a library save goes to
 `run/saves-made/`. `tests/tools_saves.sh` stops it half way both ways.
 
@@ -57,7 +63,7 @@ One block of game time, on an instance nobody uses, from a tree with the
 scripts of `scripts/tandem/SaveMake.reds`:
 
 ```sh
-TANDEM_SCENARIO_DIR=tools/saves tools/scenario.sh make-base make-rest
+TANDEM_USE_SAVES=1 TANDEM_SCENARIO_DIR=tools/saves tools/scenario.sh make-base make-rest
 ```
 
 `make-base` plays the game's own New Game straight to Phantom Liberty (`coop

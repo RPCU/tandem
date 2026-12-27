@@ -12,7 +12,7 @@ expect 'campaign: reading the metadata of 0 save' 40
 menu_up
 cmd coop newgame
 expect 'coop: main menu: a plain new game, no session' 10
-START=expansion DIFFICULTY=normal LIFEPATH=nomad BODY=male new_game 'a plain new game'
+NEW_GAME_START=expansion DIFFICULTY=normal LIFEPATH=nomad BODY=male new_game 'a plain new game'
 mark
 loaded 'script\] playing' 900
 # The start's own scene, its calls and its popups (C, 46, closes one), until V

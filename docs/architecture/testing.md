@@ -678,8 +678,8 @@ helps:
   `pat SPOT lower`: where the ground's height is not known.
 - **Fewer game starts**: `ensure` says why it starts a game (`game: starting:
   the role: host -> join`), the sweep counts the reasons at its end (`==
-  starts: 3 the role: host -> join`) and begins with the role and keys the
-  game already runs as. 32 % of the game time of 2026-12-24 to 26 was starts
+  starts: 3 the role: host -> join`) and, with `SWEEP_RUNNING_FIRST=1`,
+  begins with the role and keys the game already runs as. 32 % of the game time of 2026-12-24 to 26 was starts
   (297, median 105 s), over half of them for another role or other keys. One
   list in one sweep: the rerun of 12-25, cut in blocks of 12 with the games
   stopped between, took 42 starts for 18 groups.

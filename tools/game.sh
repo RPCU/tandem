@@ -66,6 +66,8 @@
 #                              log in .cache/peer.log)
 #   tools/game.sh load-save    the save in the instance's folder now (tools/saves.sh)
 #                              loaded in the running game, no restart
+#   tools/game.sh saves-end    the instance's own saves back in their folder; a game
+#                              that still plays a library save is stopped
 #   tools/game.sh reload       hot-reload scripts and tweaks (RedHotTools)
 #   tools/game.sh fetch-play NAME  a gameplay recording made in game (cmd record
 #                              start NAME ... record stop) to recordings/play/NAME.tplay
@@ -1089,9 +1091,21 @@ dll_loaded() {
 # The save the game plays: the one in place at its load (tools/saves.sh now),
 # noted with the log it plays in, for tools/scenario.sh ("# save: NAME").
 note_save() {
-  [ "$instance" != main ] || return 0
+  [ "${TANDEM_USE_SAVES:-0}" = 1 ] && [ "$instance" != main ] || return 0
   remote "cd '$dir'; now=\$(head -1 '$mark/run/save-now' 2>/dev/null || echo own); \
     echo \"\$now \$(ls -t red4ext/logs/tandem-*.log | head -1)\" >'$mark/run/save-loaded'"
+}
+# saves_end: the instance's own saves in their folder again, and a game that
+# still plays one of the library's stopped: the next start plays its own V,
+# whoever makes it.
+saves_end() {
+  [ "$instance" != main ] || return 0
+  TANDEM_INSTANCE=$instance GAME_DIR=$dir tools/saves.sh back || return 1
+  local loaded log
+  read -r loaded log < <(remote "cat '$mark/run/save-loaded' 2>/dev/null; echo own -" | head -1) || true
+  [ "$loaded" != own ] && running && [ "$log" = "$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log | head -1")" ] || return 0
+  echo "saves: $instance still plays $loaded: stopped, its next start plays its own save"
+  stop
 }
 # load_save: the save in place now, loaded in the running game: out to the main
 # menu and the game's own Continue (its newest), by commands (about 30 s; a
@@ -1547,6 +1561,7 @@ case ${1:-} in
 start) start ;;
 stop) stop ;;
 load-save) load_save ;;
+saves-end) saves_end ;;
 crash-evidence) evidence || exit $? ;;
 crash-dumps) crash_dumps "${2:-}" ;;
 launches) launches "${2:-5}" ;;
