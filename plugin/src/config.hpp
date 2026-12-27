@@ -90,8 +90,8 @@
 //                        ; world back to normal speed and slows only the NPCs
 //   compat = on          ; off (developers): start sessions whatever the startup
 //                        ; check found (tandem/compat.hpp)
-//   friendly_fire = off  ; host: on, the Vs' hits (shots, blades, explosions) hurt
-//                        ; each other (proto::Rules, every game follows the host's)
+//   friendly_fire = on   ; host: the Vs' hits (shots, blades, explosions) hurt each
+//                        ; other (proto::Rules, every game follows the host's)
 //   enemy_scaling = on   ; host: hostile NPCs are tougher for each extra player near
 //                        ; them (health, poise, armour; tandem/scaling.hpp, Rules)
 //   enemy_scaling_health = 0.6 ; host (the menu's Enemy health): the health added per
@@ -293,7 +293,7 @@ struct Config {
   // The settings page's own (applied by the scripts as they change).
   // The session's rule when we host (proto::Rules; the settings page edits it):
   // the Vs hurt each other.
-  bool friendlyFire{false};
+  bool friendlyFire{true};
   // Enemy scaling (scripts/tandem/Scaling.reds; the settings page edits the
   // first): on, and the health added per extra player near an NPC.
   bool enemyScaling{true};

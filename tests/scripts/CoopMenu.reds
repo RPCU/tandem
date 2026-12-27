@@ -886,7 +886,7 @@ public class TandemVmTestCoopSettings {
     TandemVmSetStr("setting:stealth_scaling_detection", "0.20");
     TandemVmSetStr("setting:enemy_damage", "1.00");
     TandemVmSetStr("setting:level_gap", "8");
-    TandemVmSetStr("setting:friendly_fire", "off");
+    TandemVmSetStr("setting:friendly_fire", "on");
     TandemVmSetStr("setting:campaign", "open");
     TandemVmSetStr("setting:name", "Judy");
     TandemVmSetStr("setting:notices", "all");
@@ -901,9 +901,10 @@ public class TandemVmTestCoopSettings {
     TandemVmTestCoopSettings.Defaults();
     let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, false);
     menu.Build(0, false);
-    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Enemy health: x1.6 Enemy damage: x1.0 Detection: x1.2 Level gap: 8 Friendly fire: off Friends may join: any time Menu-Screen Menu-Back", "the host's rows, then Name and screen");
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Enemy health: x1.6 Enemy damage: x1.0 Detection: x1.2 Level gap: 8 Friendly fire: on Friends may join: any time Menu-Screen Menu-Back", "the host's rows, then Name and screen");
     TandemVmAssert(ArraySize(menu.items) <= 8, "the page fits the screen");
     TandemVmEqualStr(TandemSettings.Note("enemy_scaling_health", false), "Recommended", "as 0.4.0 had it");
+    TandemVmEqualStr(TandemSettings.Note("friendly_fire", false), "Recommended", "friendly fire on: the default (2026-12-27)");
     TandemVmAssert(StrBeginsWith(TandemSettings.About("enemy_scaling_health"), "x1.6 with two players, x2.2 with three."), "what it means now");
     TandemVmAssert(StrBeginsWith(TandemSettings.About("stealth_scaling_detection"), "x1.2 with two players, x1.4 with three."), "and how fast they notice");
     TandemVmEqualStr(TandemSettings.OnTopLine("Hard"), "With more players, these multiply your game's difficulty (Hard)", "what they multiply");
@@ -991,12 +992,13 @@ public class TandemVmTestCoopSettings {
     TandemVmSetInt("started", 1);
     TandemVmSetInt("hostsGap", 8);
     TandemVmSetInt("hostsStealth", 1);
+    TandemVmSetInt("hostsFire", 1);
     let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, true);
     menu.Build(0, true);
     TandemVmEqualStr(VmCoopMenu.Keys(menu), " Name: Judy Notices: all Markers: on Names: near Party list: on Menu-Back", "its own rows");
     TandemVmAssert(!TandemSettings.Set("enemy_scaling_health", "1.00"), "the host's rule");
     TandemVmAssert(!TandemSettings.Set("enemy_damage", "2.00"), "the host's too");
     TandemVmAssert(StrBeginsWith(TandemSettings.HostRulesLine(true), "Host's rules: "), "the host's in one line");
-    TandemVmAssert(StrContains(TandemSettings.HostRulesLine(true), "enemy damage x1.0, detection x1.3, level gap 8, friendly fire off"), "each as a number");
+    TandemVmAssert(StrContains(TandemSettings.HostRulesLine(true), "enemy damage x1.0, detection x1.3, level gap 8, friendly fire on"), "each as a number");
   }
 }

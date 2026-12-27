@@ -2739,13 +2739,22 @@ TEST_CASE("friendly fire off: no V's hit reaches another V") {
     collect(i, events);
     return a->Players().size() == 3 && b->Players().size() == 3;
   }));
-  // No rules said yet: off. The host says off: still off, said once.
-  CHECK_FALSE(combat::FriendlyFire(a->Rules()));
-  CHECK_FALSE(a->SendCombat(proto::AreaHit{.player = b->You(), .physical = 30.f}));
+  // No rules said yet: on, the default. A hit made then reaches its V.
+  CHECK(combat::FriendlyFire(a->Rules()));
+  CHECK(a->SendCombat(proto::AreaHit{.player = b->You(), .physical = 30.f}));
+  PumpFor({host.get(), a.get(), b.get()}, 200ms, collect);
+  REQUIRE(heard[2].size() == 1);
+  CHECK(std::holds_alternative<proto::AreaHit>(heard[2][0]));
+  heard.clear();
+  // The host's rule off, one of a's on its way as it says so: the host
+  // passes it on to nobody. Off for all then, said once.
+  CHECK(host->SendCombat(proto::Rules{}));
+  CHECK(a->SendCombat(proto::AreaHit{.player = b->You(), .physical = 30.f}));
+  CHECK(a->SendCombat(proto::AreaHit{.player = host->You(), .physical = 30.f}));
   CHECK_FALSE(host->SendCombat(proto::AreaHit{.player = a->You(), .physical = 30.f}));
   CHECK(host->SendCombat(proto::Rules{}));
-  CHECK(host->SendCombat(proto::Rules{}));
   PumpFor({host.get(), a.get(), b.get()}, 200ms, collect);
+  CHECK(heard[0].empty());
   for (const std::size_t guest : {1u, 2u}) {
     REQUIRE(heard[guest].size() == 1);
     CHECK(std::holds_alternative<proto::Rules>(heard[guest][0]));

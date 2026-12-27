@@ -41,7 +41,7 @@ public class TandemSettings {
 
   // The value to leave alone ("": a matter of taste).
   private static func Recommended() -> array<String> {
-    return ["0.60", "1.00", "0.20", "8", "off", "open", "", "", "", "", ""];
+    return ["0.60", "1.00", "0.20", "8", "on", "open", "", "", "", "", ""];
   }
 
   // The host's rules (proto::Rules, sent to every game as they change):
