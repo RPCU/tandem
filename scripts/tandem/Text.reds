@@ -475,6 +475,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "the guard against an engine crash when the car you sit in is gone");
     this.Text("Tandem-Degraded-Id-seat-lost", "getting out of a car that is gone");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "the guard against a physics crash on a held car or prop");
+    this.Text("Tandem-Degraded-Id-hunter-count", "the engine's own word on who hunts your V after it went down");
     this.Text("Tandem-Degraded-Id-targeting-guard", "the guard against an engine crash as a game loads");
     this.Text("Tandem-Degraded-Id-scripts-natives", "tandem's scripts of the same release as its DLL (install both again)");
     this.Text("Tandem-Degraded-Id-partner-riders", "drivers and passengers in the cars near another player when your V is far from them");
@@ -559,6 +560,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "a scene's camera was missing: your own view stays");
     this.Text("Tandem-Degraded-Id-scene-prop-not-held", "a prop of a scene would not go in its holder's hand: it is not shown there");
     this.Text("Tandem-Degraded-Id-carried-by-placement", "your V is carried in a vehicle by repeated placement");
+    this.Text("Tandem-Degraded-Id-combat-let-go", "your V was stuck in combat with nobody hunting it, and was let out");
     this.Text("Tandem-Degraded-Id-revive-ended-by-hand", "a revive's death effects were ended by hand");
     this.Text("Tandem-Degraded-Id-race-watched", "you could not get into the race car: you watch");
     this.Text("Tandem-Degraded-Id-v-slowed-as-entity", "your V is slowed another way than intended");
@@ -1395,6 +1397,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "la protection contre un plantage du moteur quand la voiture où vous êtes disparaît");
     this.Text("Tandem-Degraded-Id-seat-lost", "sortir d'une voiture qui a disparu");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "la protection contre un plantage de la physique sur une voiture ou un objet tenu");
+    this.Text("Tandem-Degraded-Id-hunter-count", "ce que dit le moteur de qui traque votre V après sa mise à terre");
     this.Text("Tandem-Degraded-Id-targeting-guard", "la protection contre un plantage du moteur au chargement d'une partie");
     this.Text("Tandem-Degraded-Id-scripts-natives", "les scripts de tandem de la même version que sa DLL (réinstaller les deux)");
     this.Text("Tandem-Degraded-Id-partner-riders", "les conducteurs et passagers des voitures proches d'un autre joueur quand votre V en est loin");
@@ -1479,6 +1482,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "la caméra d'une scène manquait : votre propre vue reste");
     this.Text("Tandem-Degraded-Id-scene-prop-not-held", "un accessoire d'une scène n'a pas pu aller dans la main de qui le tient : il n'y est pas montré");
     this.Text("Tandem-Degraded-Id-carried-by-placement", "votre V est transporté dans un véhicule par placements répétés");
+    this.Text("Tandem-Degraded-Id-combat-let-go", "le combat de votre V que plus personne ne traquait, terminé par tandem");
     this.Text("Tandem-Degraded-Id-revive-ended-by-hand", "les effets de mort d'une réanimation ont été retirés manuellement");
     this.Text("Tandem-Degraded-Id-race-watched", "impossible de monter dans la voiture de course : vous regardez");
     this.Text("Tandem-Degraded-Id-v-slowed-as-entity", "votre V est ralenti autrement que prévu");

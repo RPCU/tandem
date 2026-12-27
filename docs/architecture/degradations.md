@@ -178,6 +178,7 @@ names of `engine-access.md`.
 | `vehicle camera guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on V's vehicle camera when the vehicle under V is gone is not guarded (`../research/engine/vehicles.md` §13.474) |
 | `kinematic force guard` | degraded | state | `engine/forceguard.cpp` (PhysX3_x64.dll's code) | a force on a body held kinematic (another game's car, a prop another game moves) is not stopped: the physics step can crash (`../research/engine/vehicles.md` §13.237) |
 | `scripts natives` | degraded | state | `scripts_check.cpp` | the installed `r6/scripts/tandem/*Natives.reds` declare natives this DLL does not register as they say (another release's scripts): each difference logged (`scripts natives: …`), checked once at the first frame (`natives::Compare`, `tests/natives_contract_test.cpp`) |
+| `hunter count` | degraded | state | `engine/guards.cpp` (code) | after our V went down, the engine no longer says who hunts it: tandem looks for its hunters around it (200 m) instead (`Hunted.reds`, `../research/engine/stealth.md` §13.527) |
 | `targeting guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on V taking control before the targeting system is attached to the world (at a load) is not guarded (`../research/engine/re.md` §13.244) |
 | `partner riders` | degraded | state | `engine/riders.cpp` (code, classes) | a crowd car of ours near another V and far from ours has nobody at its wheel on either game (`../research/engine/traffic-police.md` §13.221) |
 | `npc rarity` | degraded | state | `engine/rarity.cpp` (code, class size) | an NPC's copy keeps the rarity its own body got: boss bars, boss rules and the damage a rarity scales can differ from its owner's (`../research/engine/combat.md` §13.223) |
@@ -266,6 +267,7 @@ names of `engine-access.md`.
 | `scene camera missing` | degraded | fallback | `Scenes.reds`, `Spectate.reds` | our own eyes stay |
 | `scene prop not held` | degraded | fallback | `Scenes.reds` `PlaceProps` (the hand's slot refused the item: not in its `placementSlots`) | the prop not shown in that hand |
 | `carried by placement` | degraded | fallback | `Spectate.reds` (the copy has no free trunk body slot: an AV, a bike, the Basilisk, most cars; or our mount did not hold) | our V placed at the car's seat slot four times a second |
+| `combat let go` | degraded | fallback | `Hunted.reds` | our V was in combat for 10 s with nobody found who hunts it, and was let out by the game's own switch (`stealth.md`, "Out of combat") |
 | `revive ended by hand` | degraded | fallback | `Revive.reds` `CheckUp` | the death effects ended by hand |
 | `race watched` | degraded | fallback | `Races.reds` `Place` | not in the race car in time: we watch |
 | `v slowed as entity` | degraded | fallback | `Time.reds` `SlowV` | our V slowed as an entity |

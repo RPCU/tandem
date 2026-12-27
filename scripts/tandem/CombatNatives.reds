@@ -192,6 +192,10 @@ public native class TandemCombatRules extends IScriptable {
   // Guest: our hit on a proxy: 0 not the last of its health, 1 a kill, 2 a
   // knock-out (non-lethal, its defeat mechanic on: its owner's word follows).
   public static native func LastBlow(damage: Float, health: Float, nonlethal: Bool, defeatMechanic: Bool) -> Int32
+  // Every game: our V's combat by who hunts it (Hunted.reds): 0 as it is, 1
+  // in (hunted, and the engine counts its hunters no more), 2 out (nobody
+  // found for `quietFor` seconds, long enough).
+  public static native func HuntWord(tracked: Bool, hunted: Bool, countLost: Bool, quietFor: Float) -> Int32
   // Every game: whether our NPCs see a remote V's puppet (its grafted
   // visible object on): unless its V's camo is on (stealth flags bit 1) or
   // it watches the host's moment.

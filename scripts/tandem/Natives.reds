@@ -490,6 +490,9 @@ public native class TandemNative extends IScriptable {
   public static native func TakeShotHits() -> array<TandemShotHit>
   public static native func NpcDetected(npc: Uint32) -> Int32
   public static native func NpcsDetectingUs() -> Int32
+  // Whether our V's own count of who hunts it outlives its death (the entity
+  // given, from now on; none: as the engine has it, false).
+  public static native func KeepHunterCount(v: EntityID) -> Bool
   public static native func NpcAwareness(npc: Uint32) -> Float
   public static native func SendNpcAwareness(npcs: array<Uint32>, players: array<Uint32>, levels: array<Float>)
   public static native func SendStealth(flags: Int32, visibility: Float, camo: TweakDBID)

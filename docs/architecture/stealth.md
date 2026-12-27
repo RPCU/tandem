@@ -135,6 +135,29 @@ B…` (once a kind: which gate the game's data needs), `stealth: ID reacts
 to player N's FootStepSprint` (debug). Scenario `stealth-footsteps`;
   `tandem-peer --footsteps`.
 
+## Out of combat
+
+Our V's combat state is the engine's count of the trackers of its own game
+that hold it as hostile, or'd with the other games' word (`Stealth.reds`).
+The engine drops that count for good when V dies, and a V that goes down in a
+session dies the engine's way (research `engine/stealth.md` §13.527): on
+either game, one that went down hunted stayed in combat until a load (join,
+trade and fast travel refused, the slow health regeneration, the music), one
+that went down out of a fight entered none of its own game's again.
+
+- **The cause**: in a session the plugin leaves that end out for our V
+  (`hunter count`, `engine/guards.cpp`; `TandemNative.KeepHunterCount` names
+  the V every half second, none out of a session), so the engine counts on
+  through the down and the revive.
+- **The net** (`Hunted.reds`, `combat::HuntWordOf`), in a session and after
+  it, for a V a session was with since its load: in combat, no other game's
+  NPC hunting it, and nobody of ours found within 200 m that does (an NPC
+  with its brain on, a turret, a camera) for 10 s, it is let out by the
+  game's own switch and `combat let go` is registered. From then on, or when
+  the count was lost (the feature off, a death before the session), who is
+  found around it decides, both ways, out after 2 s. A V alone since its
+  load is the game's own.
+
 ## Stealth scaling
 
 The one stealth change for a group (the user, 0.2.0): the NPCs notice the

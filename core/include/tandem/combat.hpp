@@ -147,6 +147,24 @@ ShotAim AimOf(bool named, bool combatTarget, bool point, float distance);
 enum class OwnBlow : std::uint8_t { NotLast = 0, Kill = 1, KnockOut = 2 };
 OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechanic);
 
+// ---- Every game: our V in combat with nobody who hunts it (Hunted.reds) ----
+
+// The game's combat state is a switch: "started being tracked as hostile"
+// from the first tracker that holds V, "stopped" from the last to let go
+// (research stealth.md §13.527). A V that heard the first and never the last
+// stays in combat for good: no fast travel, no join, no trade, the slow health
+// regeneration. In: V is hunted and its count is lost, so the game says
+// nothing. Out: nobody that holds it was found for `quietFor` seconds.
+// `tracked`: in combat, or held by a tracker of this game, and by no other
+// game's NPC; `countLost`: the engine counts our V's trackers no more (a death
+// it was not kept through), or was found wrong once.
+enum class HuntWord : std::uint8_t { Keep = 0, In = 1, Out = 2 };
+// Long while the engine counts: it is right but for a fault, and a hunter may
+// be out of the search for a moment.
+inline constexpr float kHuntQuiet = 10.f;
+inline constexpr float kHuntQuietLost = 2.f;
+HuntWord HuntWordOf(bool tracked, bool hunted, bool countLost, float quietFor);
+
 // ---- Every game: whether our NPCs see a remote V's puppet (Stealth.reds KeepSeen) ----
 
 // NPC senses see a puppet through its grafted visible object (Body.reds).

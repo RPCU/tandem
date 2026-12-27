@@ -154,6 +154,8 @@ constexpr Info kCatalogue[] = {
     {"carried by placement", Degraded, Fallback,
      "no free trunk body slot to carry our V: placed at the car's seat slot four times a second"},
     {"revive ended by hand", Degraded, Fallback, "a revived V's death effects were ended by hand"},
+    {"combat let go", Degraded, Fallback,
+     "our V was still in combat with nobody left who hunts it: let out by tandem"},
     {"race watched", Degraded, Fallback, "our V could not get into the race car: we watch"},
     {"v slowed as entity", Degraded, Fallback,
      "our V is slowed as an entity, not by the player's own time factor"},
@@ -262,6 +264,10 @@ constexpr Info kCatalogue[] = {
     {"scripts natives", Degraded, State,
      "the installed scripts declare natives this DLL does not register as they say: another "
      "release's scripts; install the same release's files again"},
+    // V's count of who hunts it, kept through a down (engine/guards.cpp).
+    {"hunter count", Degraded, State,
+     "after our V went down, the engine no longer says who hunts it: tandem looks for its hunters "
+     "around it instead"},
     // An engine guard (engine/guards.cpp), off when its code is not 2.50's.
     {"targeting guard", Degraded, State,
      "the engine's crash on V taking control before the targeting system is attached to the "
