@@ -779,6 +779,7 @@ peer() {
 # $out/relay.log. Nothing outside the harness to start first: a RELAY
 # naming this machine where none ran (b29-b32) failed coop-code and
 # coop-host-id on every sweep.
+# relay_here [FLAGS]: tandem-relay serve's own, after the harness's.
 relay_pid=''
 relay_here() {
   local anya_ip here_ip relay_port bin=build/linux/relay/tandem-relay i
@@ -805,7 +806,7 @@ relay_here() {
   mkdir -p "$(dirname "$bin")" "$out"
   (cd relay && go build -o "../$bin" ./cmd/tandem-relay) || fail "the relay did not build (go build ./cmd/tandem-relay)"
   nohup "$bin" serve --udp ":$relay_port" --http 127.0.0.1:0 --readers 1 --host-tokens= \
-    --allow-any-host --expect-public-clients=false --drain-timeout 0s >"$out/relay.log" 2>&1 &
+    --allow-any-host --expect-public-clients=false --drain-timeout 0s "$@" >"$out/relay.log" 2>&1 &
   relay_pid=$!
   for i in $(seq 1 50); do
     grep -q '"msg":"relay up"' "$out/relay.log" && break
