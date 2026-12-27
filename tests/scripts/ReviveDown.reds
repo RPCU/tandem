@@ -94,6 +94,10 @@ public abstract class VmStubsReviveDown {
     return 4;
   }
 
+  public static func TandemReviveRules_DownAtWaiting(downAt: Float, dt: Float, now: Float) -> Float {
+    return MinF(MaxF(downAt + dt, now - 20.0), now);
+  }
+
   public static func TandemReviveRules_Started(since: Float, now: Float) -> Float {
     return since < 0.0 ? now : since;
   }
@@ -209,6 +213,18 @@ public func VmTestHolding(player: Uint32) -> Uint32 {
   return player;
 }
 
+@addMethod(TandemRevive)
+public func VmTestLies() -> Bool {
+  return this.LiesWaiting(GetPlayer(this.m_game));
+}
+
+@addMethod(TandemSystem)
+public func VmTestSayWaiting() -> Void {
+  this.m_waited = false;
+  this.m_you = 0u;
+  this.SayWaiting();
+}
+
 // A map with no ripperdoc and no fast travel point (a new V's).
 public class VmBareMap extends MappinSystem {
   public func GetMappins(target: gamemappinsMappinTargetType, out mappins: array<ref<IMappin>>) -> Void {}
@@ -234,6 +250,26 @@ public class TandemVmTestReviveDown {
     TandemVmEqualStr(revive.VmTestEnded("the host is gone"), "waits", "a line lost, a crash: it may be back");
     TandemVmEqualStr(revive.VmTestEnded("left the session"), "dies", "the host left");
     TandemVmEqualStr(revive.VmTestEnded("the game closed"), "dies", "the host quit its game");
+  }
+
+  // A lost line waited for with our V down: the plugin hears that it lies there
+  // (20 s, not two minutes), and the player reads what comes. Up: neither.
+  public static func TestDownAsTheLineIsLost() -> Void {
+    let revive = VmRevive.Scene(0);
+    let system = TandemVmGet("system:TandemSystem") as TandemSystem;
+    system.m_revive = revive;
+    TandemVmSetInt("waitingDown", 0);
+    TandemVmSetInt("waiting", 20);
+    TandemVmAssert(!revive.VmTestLies(), "up: it waits on its feet");
+    TandemVmEqualInt(TandemVmGetInt("waitingDown"), 0, "the whole wait");
+    system.VmTestSayWaiting();
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Session-Waiting: "), TandemVmGetStr("notice"));
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    TandemVmAssert(revive.VmTestLies(), "down: it lies there");
+    TandemVmEqualInt(TandemVmGetInt("waitingDown"), 1, "said to the plugin");
+    system.VmTestSayWaiting();
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Session-WaitingDown: "), TandemVmGetStr("notice"));
+    TandemVmSetInt("waiting", 0);
   }
 
   // Somebody's pause menu holds the world, and our tick: the 120 s, a hold and

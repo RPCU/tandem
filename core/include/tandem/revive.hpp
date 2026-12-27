@@ -122,9 +122,10 @@ bool ViewDue(bool said, float now, float downAt);
 bool WaterDue(float placeAt, float now, float last);
 
 // Nobody else in the session: our downed V dies after kAloneFor (a roster
-// in flight), after kLostFor following a lost session (the host's reload).
+// in flight), after kLostFor following a lost session: a line lost for a moment. (A host
+// that reloads keeps its line; one whose game crashed is not told from it.)
 inline constexpr float kAloneFor = 3.0f;
-inline constexpr float kLostFor = 120.0f;
+inline constexpr float kLostFor = 20.0f;
 float AloneFor(bool lost);
 bool AloneDies(bool lost, float now, float since);
 // Down with nobody reviving it for kDownFor (since it went down or the last
