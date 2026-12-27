@@ -50,10 +50,12 @@ startup, `main.cpp` `CheckInstallation`):
   (`Install.mods` stays the fingerprint of the names; release.md).
 - **In words** (`Endpoint` raises `events::RemoteMods` with a
   `mods::Comparison`; `Mods.reds` words it from the counts, English and
-  French): a notice at the join and a line in the co-op status panel, for
+  French): a line in the co-op menu's Partners' mods and in the log, for
   example "Judy has mods you don't (3): 2 with new items (shown as similar
   vanilla ones), 1 changing gameplay (the host's rules apply to shared
-  enemies)". **The join is never refused for mods.** The log has
+  enemies)"; at the join a short notice says that the mods differ and where
+  that list is (`Mods-DifferWhere`), none when only mods of one's own looks
+  or sounds do. **The join is never refused for mods.** The log has
   `mods::Describe`'s words, `last-session.txt` and the bug report too.
 - Guests compare with the host only (like `Install`).
 
@@ -82,6 +84,11 @@ Each stand-in is checked to exist in this game before it is used.
 | effect              | a status effect on an NPC (`NpcEffect`, a handed-over NPC's)                                                                          | none                                             | none: not applied                                                                                                                                                                                                                  |
 | radio               | `VehicleRadio`'s station                                                                                                              | none                                             | the radio off: a station past the game's own (`RadioStationDataProvider.GetStationsCount`) is a mod's (radioExt numbers its own after them); the driver sends one as off too                                                       |
 
+- **A record of another kind is as one our game lacks** (`mods::ClassesOf`,
+  the TweakDB record's own class): a character named as a car is never handed
+  to the engine as one. A look's piece is a resource, whose kind is known only
+  once it is loaded: there its presence alone is checked. Test: "a record of
+  another kind…" (`tests/mods_test.cpp`).
 - **Items are refused, never lost.** A dropped bag's stack our game lacks is
   left out of our copy (`Loot.reds`: taken here, so it stays in the host's
   bag for a player who has it, the dropper included); a shared quest item
@@ -107,8 +114,9 @@ shown as Items.Preset_Lexington_Default`); the player gets **one notice
   others show unless `notices = minimal`.
 - **The other side is told too**: our game sends `proto::Substitutes`
   (appended) to the owner of the records, through the host, once per new
-  kind; their player reads "Judy sees 3 of your things as vanilla ones:
-  mods they don't have". Nothing is blocked.
+  kind; their log reads "Judy sees 3 of your things as vanilla ones:
+  mods they don't have" (a notice until 2026-12-26: one more at every join, and
+  Judy's own game tells Judy). Nothing is blocked.
 - A replaced record is what our game knows the thing as: what our scripts
   send back about it (a hand-over of a modded NPC to us) names the stand-in.
 

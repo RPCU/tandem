@@ -88,7 +88,10 @@ comes into a guest's inventory in a session, whether shared by the host
 or picked up from a proxy's corpse, it is noted as a session item, in a
 persistent list of the story system, unless it is a second copy that
 co-op takes back out at once. Nothing is noted for a host, a player
-alone, or a guest apart (its own gig's props are its own). Leaving the
+alone, or a guest apart (its own gig's props are its own, and are not sent
+to the host or anyone), but what co-op gives a guest apart is noted all
+the same (until 2026-12-26 it was not: a guest elsewhere in the city as the
+host took a quest item kept it at home). Leaving the
 session (by choice, or because the host vanished: both run
 `GuestLeave`) takes every noted item back out, first thing in the leave
 step and so before saving unlocks (`tools/game.sh cmd story items` says
@@ -369,6 +372,10 @@ the host.
 - **Idempotent.** Paying is keyed on (quest, reward): a resend, a rejoin
   or the same gig with another host pays once. Loading the words twice, or
   merging two ledgers of the same character, changes nothing.
+- **Bounded.** A host's word adds at most `kMaxEntries` (4096) quests,
+  `kMaxPaid` (8192) rewards and `kMaxVehicles` (1024) in all: past it a
+  reward is not paid, since it could not be kept as paid. A host may name
+  any number, and each stays in the guest's save.
 - **Mid-quest.** A quest left before its end is in the ledger as taken
   part in, not completed: rewards already paid stay paid, nothing is
   pending for the guest's world.
@@ -387,7 +394,7 @@ persistent `m_ledger`); the session items are script state of their own
 | `CarryWords() -> array<Uint64>` | after any change: stored back into the persistent field (`Persist`) |
 | `CarryQuest(questHash, kind, own, host)` | a guest takes part in a quest's step: a `QuestReward`, or a mirrored journal change of the host's quest within 150 m of the host (`NoteJournal`); `own` is the guest's journal state before the mirror touched it (`OwnStateOf`), `kind` the journal's quest type, `host` the host's name (kept as `carry::HostHash`) |
 | `CarryCompleted(questHash)` | the host's quest entry itself goes Succeeded with the guest within 150 m |
-| `CarryPay(questHash, reward) -> Int32` | before `GiveReward` on a guest: 0 pay, 1 already paid, 2 done alone |
+| `CarryPay(questHash, reward) -> Int32` | before `GiveReward` on a guest: 0 pay, 1 already paid, 2 done alone: the helper's pay |
 | `CarryOwnPays(questHash, reward) -> Bool` | the `OnRewardEvent` wrap in the guest's own story (`AlreadyRewarded`) |
 | `CarryWith(questHash, host) -> Bool`, `CarryReport() -> String` | "done with NAME"; `tools/game.sh cmd story carry` |
 | (script, built) `TandemStorySystem.NoteSessionItem(record, quantity)` | `Loot.reds`: a quest prop came into a guest's inventory (shared, or picked up) |
@@ -506,7 +513,7 @@ the pass finds each piece done there and only marks it.
 | items and vehicles from quests the guest has not reached | reward items (iconics) are kept: tier 1. Quest props are removed on leave. Apartments are the host's only. A vehicle the host's garage gets while the guest takes part is **credited** in the ledger, and unlocked in the guest's garage only with `vehicle_rewards = keep` (`garage.md`) | a vehicle unlock is world state of a tier 3 quest (`questEnablePlayerVehicle` from a quest node, not a reward record), and quests test the garage (`questVehicleAvailable_ConditionType`) |
 | the host is past the point of no return | told once at its join ("NAME is playing the ending"); it may join and watch; tier 1 only; the ending's reward screen is the host's | the ending is one save's (`inkSaveType.PointOfNoReturn`); a guest's V returns to its own world as it was |
 | Phantom Liberty | **required for every player** (decided by the user 2026-11-19): a game without it cannot join, checked at join by a flag in `Hello` (protocol 7, the release work). Both own it but only the host's story has begun it: a spoiler like any other, warned (`carry::NoteFor`), allowed; Dogtown rewards are tier 1, its gigs tier 2 credit, applied only once the guest's own story has opened Dogtown | no mixed ownership to handle (`IsEP1`, `IsEp1Entry` answer the same everywhere): journal hashes, reward and item records are the same in every game |
-| host behind: the guest already did the quest | no quest reward (`Pay::DoneAlone`: its own journal had it Succeeded at join); kills, loot and their XP are still its own | "once per quest" in both directions; helping is still worth the loot |
+| host behind: the guest already did the quest | its helper's pay (the user, 2026-12-26; until then nothing): the reward's XP and eddies by its own rules, never its items or recipes, once per (quest, reward) whoever hosts and however often the host plays its end (`Pay::Helper`, the ledger's tag 6). `HelperPay.reds` gives the game's own record when it holds no item, which is nearly always: 3 of 2.51's 1208 reward records do (`q001_reward`, a street cred reward with a recipe, `ProgramParts`), quests hand their items over by other nodes (read from the game's TweakDB, 2026-12-26). For one that does, a copy without them (TweakXL, made once a game run), checked empty before it is given; no copy, no pay: `helper pay`. A reward worth no XP and no eddies (175 of them, `q001_reward` too) is given without a word. Every other pair stays "never paid twice"; a street race done alone still pays nothing (`activities.md`). In game 2026-12-26 the scenario gave `q001_reward` alone, worth 0, and proved nothing; `helper-pay` now decides by a reward of a known worth, not run since | helping a friend through a quest is worth an evening; items twice are not |
 | divergent choices, romance, lifepath | never carried: tier 3. A choice made in the host's world is the host's | `story.md`, private scenes |
 | a quest failed or missed in the guest's world | credited, never applied (`OwnState::Failed` is not "available") | reviving a failed quest is writing quest state |
 | the same gig with two hosts | paid once (the ledger outlives the host); the first host's name stays | keyed on the quest, not the session |

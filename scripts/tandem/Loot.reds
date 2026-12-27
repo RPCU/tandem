@@ -135,6 +135,13 @@ public class TandemDeleteLater extends DelayCallback {
   }
 }
 
+// An item of our V's own on its way back to it, from the stash, a trunk or a
+// weapons check (TandemLoot.Back): queued before it moves, so it is taken
+// before its arrival.
+public class TandemItemBack extends IScriptable {
+  public let id: ItemID;
+}
+
 public class TandemLoot extends ScriptableSystem {
   private let m_inGame: Bool;
   // The current tick chain (TandemLootTick.chain).
@@ -152,6 +159,11 @@ public class TandemLoot extends ScriptableSystem {
   // Important items co-op gave our V, and those still on their way in.
   private let m_given: array<TweakDBID>;
   private let m_giving: array<TweakDBID>;
+  // The unique ones our V has had this game run, by their own ids: one of
+  // them coming in again is our V's, back (TakeAdded). Its pack is read once
+  // a session.
+  private let m_had: array<ItemID>;
+  private let m_hadRead: Bool;
 
   public static func Get(game: GameInstance) -> ref<TandemLoot> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemLoot") as TandemLoot;
@@ -178,6 +190,7 @@ public class TandemLoot extends ScriptableSystem {
     ArrayClear(this.m_items);
     ArrayClear(this.m_seen);
     ArrayClear(this.m_leftover);
+    this.m_hadRead = false;
     TandemStreaming.TakeStreamed(TandemStreamKind.Loot());
     // Bags (gameLootBag) and single item drops (gameItemDropObject).
     let callbacks = GameInstance.GetCallbackSystem();
@@ -937,6 +950,7 @@ public class TandemLoot extends ScriptableSystem {
     // A gift that never arrived is not on its way any more: a later loot of
     // the same item is ours, not swallowed as co-op's.
     ArrayClear(this.m_giving);
+    this.m_hadRead = false;
     // What co-op gave is ours now: a later session's loot of it is news to
     // its partner, not a second copy.
     ArrayClear(this.m_given);
@@ -1126,6 +1140,8 @@ public class TandemLoot extends ScriptableSystem {
   // another's bag dropped through our V (SpawnCopies) passes through our
   // inventory into the bag within the tick, and its gift is taken off
   // m_giving as when this ran in the callback.
+  // script logic: reads the queue and our V's pack; whose an item is, is its
+  // id's (Returns) and OurImportant's.
   private func TakeAdded(you: Uint32) -> Void {
     let added = TandemStreaming.TakeObjects(TandemObjectKind.ItemAdded());
     if you == 0u {
@@ -1133,24 +1149,99 @@ public class TandemLoot extends ScriptableSystem {
       this.RecordAdded(added);
       return;
     }
-    if ArraySize(added) == 0 {
-      return;
-    }
     let player = GetPlayer(this.GetGameInstance());
     if !IsDefined(player) {
       return;
     }
     let ts = GameInstance.GetTransactionSystem(this.GetGameInstance());
+    if !this.m_hadRead {
+      this.m_hadRead = true;
+      this.ReadHad(player, added);
+    }
     for queued in added {
+      let back = queued.object as TandemItemBack;
+      if IsDefined(back) {
+        this.Had(back.id);
+      }
       let data = queued.object as gameItemData;
       if IsDefined(data) {
         if ts.HasItem(player, data.GetID()) {
-          this.OurImportant(data.GetID(), Cast<Int32>(queued.a), false, queued.b > 0.0);
+          if this.Returns(data.GetID()) {
+            // (No gift of that record is still on its way: this is it.)
+            ArrayRemove(this.m_giving, ItemID.GetTDBID(data.GetID()));
+            TandemNative.LogDebug(s"loot: \(TandemNames.Of(ItemID.GetTDBID(data.GetID()))) is our V's own, back: no news");
+          } else {
+            this.OurImportant(data.GetID(), Cast<Int32>(queued.a), false, queued.b > 0.0);
+            if ts.HasItem(player, data.GetID()) {
+              this.Had(data.GetID());
+            }
+          }
         } else if ArrayContains(this.m_giving, ItemID.GetTDBID(data.GetID())) {
           ArrayRemove(this.m_giving, ItemID.GetTDBID(data.GetID()));
         }
       }
     }
+  }
+
+  // The important items our V has as the session begins, but those that came
+  // in since (`added`), which are news.
+  private func ReadHad(player: ref<GameObject>, added: array<TandemQueuedObject>) -> Void {
+    let fresh: array<ItemID>;
+    for queued in added {
+      let data = queued.object as gameItemData;
+      if IsDefined(data) {
+        ArrayPush(fresh, data.GetID());
+      }
+    }
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(this.GetGameInstance()).GetItemList(player, items);
+    for item in items {
+      if TandemLoot.Important(item) && !ArrayContains(fresh, item.GetID()) {
+        this.Had(item.GetID());
+      }
+    }
+  }
+
+  // Unique items alone: a quest's item has its record's one id, and a second
+  // of them is as much news as the first.
+  private func Had(id: ItemID) -> Void {
+    if TandemLoot.IsUnique(id) && !ArrayContains(this.m_had, id) {
+      ArrayPush(this.m_had, id);
+    }
+  }
+
+  private static func IsUnique(id: ItemID) -> Bool {
+    return Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique);
+  }
+
+  // An item our V had before, or one out of a bag a V dropped: nobody's new
+  // loot, and no second copy of a gift to take back out.
+  private func Returns(id: ItemID) -> Bool {
+    if !TandemLoot.IsUnique(id) {
+      return false;
+    }
+    if ArrayContains(this.m_had, id) {
+      return true;
+    }
+    for item in this.m_items {
+      for stack in item.stacks {
+        if stack.seed != 0u && stack.record == ItemID.GetTDBID(id) && stack.seed == ItemID.GetRngSeed(id) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Our V takes `item` back from where it put it (the stash, a car's trunk, a
+  // weapons check): said before it moves. Any thread: it only queues.
+  public static func Back(item: wref<gameItemData>) -> Void {
+    if TandemNative.You() == 0u || !TandemLoot.Important(item) {
+      return;
+    }
+    let back = new TandemItemBack();
+    back.id = item.GetID();
+    TandemStreaming.QueueObject(TandemObjectKind.ItemAdded(), back, 0.0, 0.0);
   }
 
   // A quest's prop: tagged Quest, or a keycard. The game's quests test a V's
@@ -1173,8 +1264,15 @@ public class TandemLoot extends ScriptableSystem {
     if !forced && ArrayContains(this.m_giving, record) {
       ArrayRemove(this.m_giving, record);
       if prop && IsDefined(story) {
-        story.NoteSessionItem(record, quantity);
+        story.NoteSessionItem(record, quantity, true);
       }
+      return;
+    }
+    // Apart, our own world's gigs run: their props are our quest's alone (sent
+    // to the host, its V had a gig's item it could never drop), and never the
+    // second copy of the host's.
+    if !forced && prop && IsDefined(story) && story.IsGuest() && story.Apart() {
+      TandemNative.Log(s"loot: we got \(TandemNames.Of(record)) x\(quantity) apart: our own quest's");
       return;
     }
     // A second copy of what co-op gave us (the corpse's own, looted later).
@@ -1186,12 +1284,12 @@ public class TandemLoot extends ScriptableSystem {
         TandemNative.Log(s"loot: \(TandemNames.Of(record)) is ours already (co-op): the second copy taken out");
       } else if prop && IsDefined(story) {
         // Co-op's copy is gone meanwhile: this one is the session's.
-        story.NoteSessionItem(record, quantity);
+        story.NoteSessionItem(record, quantity, false);
       }
       return;
     }
     if prop && IsDefined(story) {
-      story.NoteSessionItem(record, quantity);
+      story.NoteSessionItem(record, quantity, false);
     }
     let stack = TandemLoot.StackOf(id, quantity);
     TandemNative.SendSharedItem(0, 0u, stack.record, stack.seed, stack.quantity);

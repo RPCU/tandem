@@ -1,0 +1,13 @@
+# pair-pillion-ride, 2026-12-26 15:47: a guest back in the session, its own car and bike still in the street, two cars of the host's stopped 3.7 m from them
+# By hand from that run's places (tests/traffic_rules_test.cpp has them): neither car had a body, their two riders waited 60 s for a seat. How long they stood is made up.
+# own: -875.53 1831.92 36.37 90;-849.04 1828.87 36.32 -95 all
+H 0.00 -866.00 1836.00 36.30
+V 0.00 -862.00 1836.00 36.30
+C 1.00 397 -875.05 1828.27 36.33 0 -90
+C 1.00 401 -852.75 1828.00 36.39 0 -95
+R 1.50 138 397 seat_front_left
+R 1.50 139 401 seat_front_left
+P 40.00 397 -875.05 1828.27 36.33
+P 40.00 401 -852.75 1828.00 36.39
+G 40.00 397
+G 40.00 401

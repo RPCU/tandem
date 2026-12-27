@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# task deploy: nothing to copy, the fake game reads no file of it.
+exec fgc deploy "$@"

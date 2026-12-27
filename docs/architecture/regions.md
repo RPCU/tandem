@@ -143,6 +143,12 @@ its old run gave and its heirs still ran (the host took neither spawn); a
 seed from the host's clock in milliseconds (before protocol 50) wrapped
 onto those ids in a session past 2^24 ms (4.7 h).
 
+The host's record takes at most what a resync's set carries of one
+announcer (`regions::NpcsFull`, `TrafficFull`: 1024 NPCs, its bodies apart,
+and 512 vehicles; a game shares 125 and 96): past it a new one is left out,
+so that a changed game fills no memory. Test: "a guest that announces without
+end…" (`tests/endpoint_test.cpp`).
+
 **The owner** is the announcer (`regions::Announcer(id)`) until the host
 says otherwise with `NpcOwner{npc, owner}`. Every endpoint keeps the map;
 `Endpoint::NpcOwner(npc)` answers for scripts and routing. A request about
@@ -262,7 +268,9 @@ host                 giver O                         receiver P
   (`target`), the Vs it is hostile to (`hostileTo`, a bit per player) and
   which of them a gang's anger only drew in (`drawnIn`, npcs.md),
   its high-level state, and up to 8 status effects with remaining time and
-  stacks. What cannot be carried (the behaviour tree's inner state, cover,
+  stacks. A damage over time is put on it from its giver's puppet, and not
+  at all when the giver is gone: its ticks are its putter's game's, sent as
+  strikes (`npcs::RestoreFromWhom`). What cannot be carried (the behaviour tree's inner state, cover,
   squad, the animation in progress) is in coop-regions §2.3: the receiver's
   NPC decides again from its target.
 - **Refusal.** The giver may answer `NpcHandoverDone{accepted = false}`:
@@ -824,6 +832,9 @@ belongs to the world of the player who starts it), and how each point is met.
   back. The hold exists for that case; the quest work must set it before
   the gig's first NPCs spawn. Until it does, a guest's gig is only
   protected by rule 4 (pinned NPCs) and by ownership being sticky.
+  **Still so** (read 2026-12-26): only the test command `region hold` calls
+  `TandemRegions.Hold`. A host within 150 m of a guest's gig stops it, and the
+  guest is told once (`Story-OwnGigWaits`).
 - No hand-over mid-gig means the holder's NPCs stay shared only within
   90 m of the holder's V (`kLose`). A helper that stays in a room the
   holder has left by more than that sees those NPCs go, although its own V

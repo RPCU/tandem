@@ -24,7 +24,14 @@
   bought at a shop too; not yet run in game), that comes into a V's
   inventory goes into every other V's too (`SharedItem`), by the game's own
   item-add path and its pickup notification, unless that V has one
-  already. A guest's goes through the host, which gives it to its own V
+  already. **Not an item our V had before**, by its own id (unique items):
+  one back from a weapons check, the stash or a trunk (`TandemLoot.Back`,
+  queued before it moves), taken and given back by a quest, or out of a bag a
+  V dropped is no news and no second copy (`Returns`; until 2026-12-26 a
+  locker's give-back sent every iconic of that V to every player, thirteen in
+  `hostworld-locker`'s trace of 2026-12-25, and an own iconic that came back
+  after a partner had looted one of its kind was deleted as the gift's second
+  copy). A guest's goes through the host, which gives it to its own V
   first, so the host's quests see it whoever looted it. The important
   items on a host NPC's corpse are also put on the guests' proxy corpses
   (a guest finds them where the host would); a second copy of an item

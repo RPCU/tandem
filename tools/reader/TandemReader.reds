@@ -1,6 +1,6 @@
 // (test, never shipped) What a save holds of our V, read by the game's own
 // systems with or without tandem installed. tools/no-tandem-check.sh puts
-// this file in r6/scripts/tandem of a test instance and its one native in
+// this file in r6/scripts/tandem_reader of a test instance and its one native in
 // red4ext/plugins/tandem (plugin/reader), compares what it says on both
 // sides of taking tandem away, and removes both. It uses nothing of
 // tandem's and writes nothing to V.

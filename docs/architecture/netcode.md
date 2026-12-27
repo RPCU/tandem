@@ -320,7 +320,7 @@ share`, `npc follow`, `npc proxies`, `npc ledger`, `npc check`: a 101 ms
 levels`, `npc attitudes`, `npc look` and `npc anims` (the 4 Hz sample);
   inside `puppets` (the ride watch), `puppets check`,
   `puppets street`, `puppets lights`, `puppets police`, `puppets trespass`
-  and `puppets wheels` (the second probe: 28 of 32 slow ticks in
+  and `puppets wheels`, `drive presence` inside `drive` (the second probe: 28 of 32 slow ticks in
   `npc share` with no admission, pair-crowd-crossings 2026-12-23). A
   section's time is summed per tick, its max a tick's. A test game
   (`test = on`) logs each tick of 10 ms or more (`kSlowTickUs`, 50 ms
@@ -340,7 +340,7 @@ logged before` (the counts `TandemNative.PerfNote` gave that tick, -1
   itself, the game thread too; timing our file alone read 0.3 us, as no
   instance sets `TANDEM_LOG`); the deepest each queue was when taken
   (`Runtime::QueueReport`). Once a minute and on `cmd perf`: `perf: script
-tick M ms mean, X ms max, N/s; sections (ms a tick): …; native:
+tick M ms mean, X ms max, N/s; sections (ms a tick), those of 5 us and more, the rest as one: …; native:
 controller U us x N/s (max …), pose read …, pose write …, net pass …;
 queues at most: …`, with `slowest: SECTION X ms` (the section of the
   slowest tick: a freeze a few times a minute hides in the means); `log
@@ -369,8 +369,16 @@ write` follows `net pass` when a line was written.
   factor is asked (`TestCostTime`: 37,125 to 876 a frame, on every game).
   The street: another game's twin sought among its cars alone
   (`TestCostStreet`: 334,392 to 262,708 a round, worst 542,951 to 269,680).
-  An NPC's visibility stat is read only while it sees a puppet; the devices
+  The scan of the attitudes every 2 s, 9 to 13 ms in some slow ticks, finds
+  each pair where the last one left off (`TestCostAttitudes`, 120 people:
+  201,668 to 46,032). An NPC's visibility stat is read only while it sees a puppet; the devices
   get 960 looks a second, not 32 a frame, whatever the frame rate.
+- **A flood of lines** (`tandem/log_budget.hpp`, `plugin/src/log.cpp`): most
+  lines say what another game did, one each. Of one kind (its format; a
+  script's by its first 32 characters, digits aside) 1000 are written in
+  10 s, the rest counted and said (`log: N line(s) like "…" left out`), so a
+  game that says a thing without end fills no disk. Not at `log = debug`, nor
+  errors. Tests: `tests/log_budget_test.cpp`.
 - **Log levels** (`tandem.ini` `log = warn | info | debug`, default info):
   per-puppet, per-proxy, per-hit and per-shot lines (thousands a minute in
   a fight with streaming crowds: six lines per proxy spawned, a health line

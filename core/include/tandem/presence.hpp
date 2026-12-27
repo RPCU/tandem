@@ -205,6 +205,13 @@ const char *NameOf(Status status);
 Status StatusOf(proto::Life life, proto::Place place, std::uint8_t tier, std::uint8_t storyFlags,
                 bool paused, std::uint8_t presenceFlags, bool remote = false, bool silent = false);
 
+// An enemy is noticing our V, for the others' party list (kPresenceNoticed):
+// from the hostile part of its own stealth meter, 0..100. On from a quarter of
+// it (a glance across a street is no news), off once it has all but emptied, so
+// that a meter about the limit does not go in and out.
+inline constexpr float kNoticedFrom = 25.f, kNoticedUntil = 5.f;
+bool Noticed(bool was, float meter);
+
 // Where the partner is from our camera: how far, and which way when the
 // camera does not see them.
 struct Bearing {

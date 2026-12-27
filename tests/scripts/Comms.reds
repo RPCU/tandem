@@ -313,6 +313,19 @@ public class TandemVmTestComms {
     TandemVmEqualStr(comms.AnsweredLabel("Judy: Enemy", 1u), "Judy: Enemy (you are on it)", "our V");
   }
 
+  // link = auto: a partner who joins is linked with no word of it; one who
+  // called, or whom we called, is.
+  public static func TestALinkNobodyAskedForSaysNothing() -> Void {
+    let comms = TandemVmTestComms.Comms();
+    TandemVmSetInt("linkSetting", 0);
+    let notices = TandemVmGetInt("notices");
+    comms.VmTestLinkChanged(2u, 3, 0);
+    TandemVmEqualInt(TandemVmGetInt("notices"), notices, "at the join: the party list shows it");
+    comms.VmTestCalling(2u, "Judy");
+    comms.VmTestLinkChanged(2u, 3, 1);
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Comms-Linked: "), "called and answered: said");
+  }
+
   // Linked, broken, gone while we called.
   public static func TestLinkChanged() -> Void {
     let comms = TandemVmTestComms.Comms();

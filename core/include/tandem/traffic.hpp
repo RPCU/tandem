@@ -419,6 +419,18 @@ bool ShownLongEnough(std::uint64_t shownSinceUs, std::uint64_t nowUs);
 bool GoesBackToGiver(bool inherited, bool giverHere);
 // Taken: one on the move with a driver keeps the giver's speed.
 bool DrivesOn(std::int32_t flags, bool remote);
+// It joins our lanes (AIVehicleJoinTrafficCommand) now: the engine puts a
+// standing car on the lane some way ahead of where it stood (162 handed over
+// 2026-12-24 to 26: 4 m in the middle, 17 at most), whoever stands there: two
+// cars stood in one another for 14 s (pair-traffic-drivers 2026-12-26). So a
+// standing one waits while a car or a V is within kJoinReach ahead of it; one
+// on the move joins at once.
+inline constexpr float kJoinReach = 16.0f;
+inline constexpr float kJoinStands = 0.5f; // m/s
+bool JoinsNow(float speed, const proto::Vec3 &at, const proto::Vec3 &forward,
+              const proto::Vec3 &right, std::span<const proto::Vec3> others);
+// (a waiting one, each round) Not any more: a wreck, its driver out of it.
+bool JoinOff(std::int32_t flags);
 // A proxy no longer shown: a body of our world, or not ours to delete, is
 // left; one that has had an occupant is kept for the next of its record
 // (§13.6; not one being taken); else deleted.

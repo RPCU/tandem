@@ -295,7 +295,11 @@ signals dropped`: more than 4096 held, or a give-back that could not
     hub reach guests within 25 m (holocall lines and phone hubs: everyone),
     drawn by the guest's own subtitle and hub widgets (a stand-in hub). A
     guest moves its own cursor and can suggest; the host's pick closes
-    every hub. The story's voices: scene replay. A minor conversation's
+    every hub. An open hub follows the guest (`FollowHub`, ten times a
+    second): shown once it comes within 25 m, closed as it leaves (30 m).
+    Asked only as the hub opened until 2026-12-26, a guest on its way to a
+    host that waited at a choice, or one that had just joined, never saw it
+    (`pair-choice-late`). The story's voices: scene replay. A minor conversation's
     lines, any game's, go as its own (`ListenLine`, voiced and subtitled
     within 40 and 20 m of the speaker; its hub stays its owner's, its
     picks read as the owner's V's lines:

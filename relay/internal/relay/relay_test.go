@@ -361,41 +361,215 @@ func TestCodeGuessingIsSlow(t *testing.T) {
 	}
 }
 
+// resolveProved asks for a code as the game does: a challenge is solved and
+// the code asked for again with it.
+func resolveProved(t *testing.T, s *Server, from netip.AddrPort, code string, now time.Time) Reply {
+	t.Helper()
+	req := ResolveCode(code)
+	out, ok := s.handle(from, req, now)
+	r := mustReply(t, out, ok)
+	if !r.Challenged {
+		return r
+	}
+	if len(out.data) > len(req) {
+		t.Fatalf("a challenge of %d bytes", len(out.data))
+	}
+	return mustHandle(t, s, from, ResolveCodeProved(code, r, SolveChallenge(CodeProofKey(code), r)), now)
+}
+
+func lookupSource(i int) netip.AddrPort {
+	return netip.AddrPortFrom(netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}), 5000)
+}
+
+// Wrong codes kept up from a dozen addresses, each as fast as it is let: a
+// player with a right code gets in at every moment of it, and one who
+// mistypes twice first does too.
+func TestWrongCodesFromADozenAddressesStopNobody(t *testing.T) {
+	s := newServer(t)
+	s.cfg.PowBits = 4
+	start := time.Now()
+	code := codeOf(t, s, start)
+	wrong := otherThan(code)
+	player := 1 << 16
+	for second := range 9 * 60 {
+		now := start.Add(time.Duration(second) * time.Second)
+		s.handle(hostA, Keepalive(), now)
+		for i := range 12 {
+			req := ResolveCode(wrong)
+			for range 2 {
+				out, ok := s.handle(lookupSource(i), req, now)
+				if !ok {
+					break
+				}
+				r := mustReply(t, out, ok)
+				if !r.Challenged {
+					break
+				}
+				req = ResolveCodeProved(wrong, r, SolveChallenge(CodeProofKey(wrong), r))
+			}
+		}
+		if second%10 == 9 {
+			player++
+			if second%60 == 59 {
+				for range 2 {
+					if r := resolveProved(t, s, lookupSource(player), wrong, now); r.Error != ErrNoCode {
+						t.Fatalf("second %d, a code mistyped: %+v", second, r)
+					}
+				}
+			}
+			if r := resolveProved(t, s, lookupSource(player), code, now); !r.HasSecret {
+				t.Fatalf("second %d, a right code: %+v", second, r)
+			}
+		}
+		if second%10 == 0 {
+			s.sweep(now)
+		}
+	}
+}
+
+// However many addresses and proofs, no more codes are tried a minute than
+// MaxCodeFailuresPerMinute: a code is as hard to guess as ever.
 func TestCodeFailuresFromEveryoneAreCapped(t *testing.T) {
 	s := newServer(t)
+	s.cfg.PowBits = 4
 	now := time.Now()
 	code := codeOf(t, s, now)
-	source := func(i int) netip.AddrPort {
-		return netip.AddrPortFrom(netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}), 5000)
-	}
-	for i := range s.cfg.MaxCodeFailuresPerMinute {
-		if r := mustHandle(t, s, source(i), ResolveCode(otherThan(code)), now); r.Error != ErrNoCode {
+	failed := 0
+	for i := range 4 * s.cfg.MaxCodeFailuresPerMinute {
+		switch r := resolveProved(t, s, lookupSource(i), otherThan(code), now); r.Error {
+		case ErrNoCode:
+			failed++
+		case ErrSlowDown:
+		default:
 			t.Fatalf("try %d: %+v", i, r)
 		}
 	}
-	// Many sources together are as slow as the cap: the next lookup waits,
-	// right code or not, until the minute is over.
-	if r := mustHandle(t, s, source(1<<20), ResolveCode(code), now); r.Error != ErrSlowDown {
+	if failed != s.cfg.MaxCodeFailuresPerMinute {
+		t.Fatalf("%d wrong codes answered in a minute, not %d", failed, s.cfg.MaxCodeFailuresPerMinute)
+	}
+	// The next lookup waits, right code or not, until the minute is over.
+	if r := resolveProved(t, s, lookupSource(1<<20), code, now); r.Error != ErrSlowDown {
 		t.Fatalf("past the cap: %+v", r)
 	}
-	if r := mustHandle(t, s, source(1<<21), ResolveCode(code), now.Add(time.Minute)); !r.HasSecret {
+	if r := resolveProved(t, s, lookupSource(1<<21), code, now.Add(time.Minute)); !r.HasSecret {
 		t.Fatalf("next minute: %+v", r)
 	}
 }
 
+// The kept half of the budget is for sources with few wrong codes: one that
+// had CodeStrikes there waits for the other half, a day long; an IPv6 /48
+// (a customer's whole network) is one of them.
+func TestWrongCodesAreRememberedUnderPressure(t *testing.T) {
+	v6 := func(net, host int) netip.AddrPort {
+		return netip.AddrPortFrom(netip.AddrFrom16([16]byte{0x20, 0x01, 0x0d, 0xb8, 0, byte(net), 7: byte(host), 15: 1}), 9000)
+	}
+	for name, from := range map[string]func(int) netip.AddrPort{
+		"v4":     func(int) netip.AddrPort { return nobody },
+		"v6 /48": func(i int) netip.AddrPort { return v6(1, i) },
+	} {
+		s := newServer(t)
+		s.cfg.PowBits = 4
+		now := time.Now()
+		code := codeOf(t, s, now)
+		wrong := otherThan(code)
+		pressed := func(at time.Time) {
+			for i := 0; s.failures < s.openFails || at.Sub(s.failWindow) >= time.Minute; i++ {
+				s.handle(lookupSource(i), ResolveCode(wrong), at)
+			}
+		}
+		pressed(now)
+		for i := range CodeStrikes {
+			if r := resolveProved(t, s, from(i), wrong, now); r.Error != ErrNoCode {
+				t.Fatalf("%s: strike %d: %+v", name, i, r)
+			}
+		}
+		later := now.Add(2 * time.Minute)
+		s.sweep(later)
+		if r := mustHandle(t, s, from(9), ResolveCode(wrong), later); r.Error != ErrNoCode {
+			t.Fatalf("%s: with no pressure it asks as anyone: %+v", name, r)
+		}
+		pressed(later)
+		if r := resolveProved(t, s, from(9), wrong, later); r.Error != ErrSlowDown {
+			t.Fatalf("%s: known under pressure: %+v", name, r)
+		}
+		if r := resolveProved(t, s, v6(2, 0), code, later); !r.HasSecret && now.Add(s.cfg.CodeTTL).After(later) {
+			t.Fatalf("%s: another source: %+v", name, r)
+		}
+		day := now.Add(CodeStrikesKept + time.Second)
+		s.sweep(day)
+		pressed(day)
+		if r := resolveProved(t, s, from(9), wrong, day); r.Error != ErrNoCode {
+			t.Fatalf("%s: a day later: %+v", name, r)
+		}
+	}
+}
+
+// A proof is one address's and one code's, and nobody is held to account
+// for datagrams sent in its name: only a proof answered from the address
+// itself counts against it.
+func TestCodeProofsAreChecked(t *testing.T) {
+	s := newServer(t)
+	s.cfg.PowBits = 8
+	now := time.Now()
+	code := codeOf(t, s, now)
+	wrong := otherThan(code)
+	for i := range s.openFails {
+		mustHandle(t, s, lookupSource(i), ResolveCode(wrong), now)
+	}
+	for range 100 { // in a player's name, never read by them
+		s.handle(guestA, ResolveCode(wrong), now)
+	}
+	c := mustHandle(t, s, guestA, ResolveCode(code), now)
+	if !c.Challenged {
+		t.Fatalf("under pressure: %+v", c)
+	}
+	good := SolveChallenge(CodeProofKey(code), c)
+	// (One that does not hold for the other code too, as 1 in 256 does.)
+	for !powHolds(c.MAC, CodeProofKey(code), good, c.Bits) || powHolds(c.MAC, CodeProofKey(wrong), good, c.Bits) {
+		good++
+	}
+	for name, try := range map[string]struct {
+		from netip.AddrPort
+		req  []byte
+		at   time.Time
+	}{
+		"another address": {guestB, ResolveCodeProved(code, c, good), now},
+		"another code":    {guestA, ResolveCodeProved(wrong, c, good), now},
+		"stale":           {guestA, ResolveCodeProved(code, c, good), now.Add(s.cfg.ChallengeTTL + 2*time.Second)},
+	} {
+		// (The stale one a minute on: under pressure or not, it proves nothing.)
+		if r := mustHandle(t, s, try.from, try.req, try.at); !r.Challenged {
+			t.Fatalf("%s: %+v", name, r)
+		}
+	}
+	if r := mustHandle(t, s, guestA, ResolveCodeProved(code, c, good), now); !r.HasSecret {
+		t.Fatalf("the proof: %+v", r)
+	}
+}
+
+// The sources tracked are bounded, and a flood of made-up ones keeps nobody
+// out: a new one is asked for its proof, which says it is there.
 func TestLookupSourcesAreBounded(t *testing.T) {
 	s := newServer(t)
+	s.cfg.PowBits = 4
 	s.cfg.MaxLookupSources = 3
 	now := time.Now()
+	code := codeOf(t, s, now)
 	for i := range 3 {
-		mustHandle(t, s, netip.AddrPortFrom(netip.AddrFrom4([4]byte{10, 0, 0, byte(i)}), 1), ResolveCode("ZZZZZZ"), now)
+		mustHandle(t, s, lookupSource(i), ResolveCode(otherThan(code)), now)
 	}
-	if _, ok := s.handle(nobody, ResolveCode("ZZZZZZ"), now); ok {
-		t.Fatal("a fourth source was answered")
+	if r := mustHandle(t, s, nobody, ResolveCode(code), now); !r.Challenged {
+		t.Fatalf("a fourth source: %+v", r)
+	}
+	if r := resolveProved(t, s, nobody, code, now); !r.HasSecret {
+		t.Fatalf("a fourth source, proved: %+v", r)
+	}
+	if n := len(s.lookups); n != 3 {
+		t.Fatalf("%d sources tracked", n)
 	}
 	later := now.Add(time.Duration(s.cfg.CodeLookupBurst) * s.cfg.CodeLookupInterval)
 	s.sweep(later)
-	if _, ok := s.handle(nobody, ResolveCode("ZZZZZZ"), later); !ok {
+	if len(s.lookups) != 0 {
 		t.Fatal("sources were not forgotten")
 	}
 }

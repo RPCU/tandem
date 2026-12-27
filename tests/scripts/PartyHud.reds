@@ -18,7 +18,51 @@ public func VmTestChoices() -> Bool {
   return this.Choices();
 }
 
+// The HUD layer's window, by the names of the widgets on it.
+public class VmHudWindow extends inkVirtualWindow {
+  public let vmNames: array<CName>;
+
+  public func GetWidgetByPathName(path: CName) -> wref<inkWidget> {
+    return ArrayContains(this.vmNames, path) ? this : null;
+  }
+
+  public func RemoveChildByName(name: CName) -> Void {
+    let i = ArrayFindFirst(this.vmNames, name);
+    if i >= 0 {
+      ArrayErase(this.vmNames, i);
+    }
+  }
+}
+
+public class VmHudLayer extends inkLayerWrapper {
+  public func GetVirtualWindow() -> ref<inkVirtualWindow> {
+    return TandemVmGet("hudWindow") as VmHudWindow;
+  }
+}
+
+public class VmInk extends inkSystem {
+  public func GetLayer(name: CName) -> ref<inkLayerWrapper> {
+    return TandemVmGet("hudLayer") as VmHudLayer;
+  }
+}
+
 public class TandemVmTestPartyHud {
+  // A save loaded in a session ends no script of the world before: its list, its
+  // plates, "NAME paused the game" and a race's times stayed drawn beside ours.
+  public static func TestTheWorldBeforesWidgetsGo() -> Void {
+    VmScene.Reset();
+    let window = new VmHudWindow();
+    window.vmNames = [n"tandem_party", n"the_games_own", n"tandem_nameplates", n"tandem_paused_by", n"tandem_paused_by"];
+    TandemVmSet("hudWindow", window);
+    TandemVmSet("hudLayer", new VmHudLayer());
+    TandemVmSet("GetInkSystem", new VmInk());
+    let hud = new TandemPartyHud();
+    hud.Start(GetGameInstance());
+    TandemVmEqualInt(ArraySize(window.vmNames), 1, "ours gone");
+    TandemVmEqualStr(NameToString(window.vmNames[0]), "the_games_own", "the game's left");
+    TandemVmSet("GetInkSystem", null);
+  }
+
   // A hub of ours the choice widget holds (a host's on a guest, a call's
   // choices) is not on the game's board: the list yields to it all the same
   // (hud-layout, 2026-12-24: the hub on screen, the list full beside it).
@@ -74,6 +118,20 @@ public class TandemVmTestPartyHud {
     TandemVmEqualStr(TandemPartyHud.StateText(7, 0, -1.0, true), "Waiting for signal...", "silent");
     TandemVmEqualStr(TandemPartyHud.StateText(0, 0, -1.0, true), "", "up: nothing");
     TandemVmEqualStr(TandemPartyHud.StateText(8, 0, -1.0, true), "Loading", "behind a loading screen");
+  }
+
+  // What an up partner does: its scan (which slows us with it) before its
+  // fight; nothing while its state already says why it does not play.
+  public static func TestAPartnersScanAndFightAreSaid() -> Void {
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 0, 0, true), "", "walking about: nothing");
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 4, 0, true), "In combat", "seen by an enemy");
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 16, 0, true), "Being noticed", "a guard turns to it");
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 20, 0, true), "In combat", "found: no longer only noticed");
+    TandemVmEqualStr(TandemPartyHud.DoingText(1, 16, 0, true), "", "down: Down alone");
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 4, 8, true), "Scanning", "a scan in the fight");
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 4, 1, true), "In combat", "a Sandevistan is no scan");
+    TandemVmEqualStr(TandemPartyHud.DoingText(1, 4, 8, true), "", "down: Down alone");
+    TandemVmEqualStr(TandemPartyHud.DoingText(5, 4, 0, true), "", "in a menu: that alone");
   }
 
   // A car whose UI slots have no marker slot had all its components copied
