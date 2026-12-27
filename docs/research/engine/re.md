@@ -1074,7 +1074,7 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   count lowered twice in such a block reads `0x00000000FFFFFFFE`. So: some
   handle released twice more after its last reference had gone; the audio
   update only took the block next. When, and by whom, is not in the dump.
-  [unverified]
+  [unverified] Once is enough, and likelier (§13.640).
 - Not §13.463's records: TweakDB held all four watched to the end, so their
   counters were never freed. The crash of 2026-12-23 (§13.406) is a handle
   released too often too, of another object. Of 19 older dumps of instances
@@ -1109,3 +1109,45 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   fill a handle in RedLib's order, their answers dropped. In the whole bundle
   (the game's, eleven mods', ours) the losing form is left once, in
   `gameuiChatBoxGameController.ShowChatBox`, a fresh local. [2.51-offline]
+
+### 13.640 One release too many, and how the allocator then fails; every handle tandem's C++ holds, read (2026-12-27, a minidump of 2.51 read offline, the engine's allocator run on a CPU emulator)
+
+- **The crash**: session-load-guest on 587a563d9, a guest 3 s in the world it
+  loaded inside the session: a read through `0x0001000000030000` at `0x140291c43`.
+  No tandem frame: `0x140291c20` (a thread's heap takes back the small blocks other
+  threads freed, linked by their first 8 bytes: head +0x298, tail +0x2D8),
+  `0x140291a00`, `0x14028b1c0`, `0x14169d410`, `0x1402feb60` (a class makes an
+  instance), Codeware's hook on that, `0x143827900`, `0x1438262d0`, `0x14381ac10`,
+  `0x143819660`, `0x140393370` (a streamed package's objects made), the job
+  system. [2.51-offline]
+- **The damage**: an 8-byte block (`0x1aa1a3488`), a handle's counter's size; the
+  same thread had just been given `0x1aa1a3506` and `0x1aa1a350e`: two bytes off.
+  [2.51-offline]
+- **How**: a free block's first word links to the next free one or, with bit 0
+  set, to the slab's untouched rest. A strong count lowered ONCE there makes a
+  link to block A into A - 1, which reads as "untouched from A - 2 on": every
+  counter made from then lies two bytes low, over blocks in use. Run in the
+  emulator: counters at A - 2, A + 6…, and a block in use among them reads
+  `0x0001000000030000` (strong 1, weak 3), the crash's own value. A link of 0 (the
+  list's end) becomes `0xFFFFFFFF` and the next block handed out is
+  `0xFFFFFFFE`: §13.472's crash. Both are one release too many. One that meets a
+  link to the untouched rest loses the rest of a slab and no more: such releases
+  may be commoner than the crashes. [2.51-offline]
+- Two writers of one handle field make exactly one (§13.463).
+- **tandem's C++, every place that takes, copies, moves, builds or lets go a
+  handle** (7e5c2cbcb, about 235 lines), with what it calls: none releases one
+  too many. The engine's functions given a handle by address let go only their
+  own copies (the appearance schedule `0x14176e470`, the journal's setter
+  `0x1427db190`, the animation driver's three, ApplyFeature `0x1418aef80`, the
+  friend filter `0x141e4e620`, which a hook calls up to six times, the slide's
+  `0x142a718d0`); those that answer one hand over a count (the thing's body, a
+  weather state, the loader's token, whose own destructor `0x1402c7470` does what
+  the SDK's does). The SDK's `DynArray` at a34f0ad builds in new memory instead of
+  assigning; older ones are harmless too on a grown array, the engine zeroes it
+  (`0x14029a500`). [2.51-offline]
+- **Codeware**, read at 1.21.5-rc.1 (the games run 1.22.3): nothing that lets go
+  one too many. `DeleteStub` (`0x141c0a7e0`) takes the stub out of its caller's
+  pointer. Each entity created keeps one count too many of its state (a const
+  capture copied where it should move): a small leak. [2.51-offline]
+- Not covered: fields two threads write (the game's scripts and natives),
+  TweakXL.

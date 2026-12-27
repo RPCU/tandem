@@ -372,6 +372,7 @@ found through this table, each number once.
 | 13.515 | A bump throws an NPC off its bike by script (`HandleBikeCollisionReaction`): a ragdoll at 0.30 s, out of the seat at 0.40 s, from 6.5 m/s (a player's 13); a partner's puppet on a copy too | `vehicles.md` |
 | 13.518 | A car hitting V on foot (`gameOnCarHitPlayer`): two makers, the push 0 to 500 as the car's speed goes 0 to 50 m/s | `vehicles.md` |
 | 13.525 | The routes on the minimap and the world map: a line widget each (quest, tracked by hand, Delamain, autodrive), the first two bound to one yellow, Delamain's to a purple | `ui.md` |
+| 13.640 | One release too many, and how the allocator then fails (`0x140291c43`, `0x1406d407d`); every handle tandem's C++ holds, read | `re.md` |
 
 ## Top traps (one line each)
 
