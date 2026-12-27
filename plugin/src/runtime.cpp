@@ -3158,6 +3158,33 @@ sync::View Runtime::ViewOf(proto::PlayerId player) {
   return it == m_tracks.end() ? sync::View{} : it->second.At(now);
 }
 
+std::uint64_t Runtime::DrawnMomentUs(proto::PlayerId player) {
+  std::uint32_t changes = 0;
+  const auto seat = RemoteSeat(player, changes);
+  const auto frameUs = FrameUs();
+  const auto now = m_clock.NowUs(frameUs);
+  std::lock_guard _(m_tracksLock);
+  if (seat && seat->vehicle != 0) {
+    // Its own stream (it drives), else its car's owner's.
+    for (const auto driver : {player, seat->owner}) {
+      const auto drawn = m_vehicleViews.find(driver);
+      const auto car = m_vehicles.find(driver);
+      if (drawn == m_vehicleViews.end() || car == m_vehicles.end() || !drawn->second.view.valid)
+        continue;
+      const auto momentUs = car->second.LastTrace().renderUs;
+      const auto sinceUs = frameUs > drawn->second.localUs ? frameUs - drawn->second.localUs : 0;
+      // (Not drawn for a while: a car left standing, its stream over.)
+      if (momentUs != 0 && sinceUs < 100'000)
+        return momentUs + sinceUs;
+    }
+  }
+  const auto body = m_tracks.find(player);
+  if (body == m_tracks.end() || body->second.Empty())
+    return 0;
+  const auto delayUs = body->second.DelayUs();
+  return now > delayUs ? now - delayUs : 0;
+}
+
 std::uint64_t Runtime::NewestStateUs(proto::PlayerId player) {
   std::lock_guard _(m_tracksLock);
   const auto it = m_tracks.find(player);

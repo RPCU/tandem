@@ -75,6 +75,12 @@ const char *KeyOf(Why why) {
   return "Optics-Gone";
 }
 
+bool EyesJump(const proto::Vec3 &from, const proto::Vec3 &to, float seconds) {
+  const float dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+  // The fastest cars do 90 m/s; a seat's camera goes 3 m and more at once.
+  return std::sqrt(dx * dx + dy * dy + dz * dz) > 1.f + 100.f * std::clamp(seconds, 0.f, 0.5f);
+}
+
 bool Looks(const proto::Activity &activity, proto::PlayerId target) {
   return target != proto::kNoPlayer && TargetOf(activity) == target;
 }

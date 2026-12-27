@@ -207,6 +207,77 @@ proto::OpticsView View(float x) {
 }
 } // namespace
 
+TEST_CASE("optics: eyes that ride or turn are no jump, a teleport and a car's other camera are") {
+  const proto::Vec3 at{10.f, 20.f, 1.7f};
+  // 60 frames a second, 50 m/s; 30 frames, 90 m/s; one long frame.
+  CHECK_FALSE(optics::EyesJump(at, {10.83f, 20.f, 1.7f}, 0.0167f));
+  CHECK_FALSE(optics::EyesJump(at, {13.f, 20.f, 1.7f}, 0.0333f));
+  CHECK_FALSE(optics::EyesJump(at, {30.f, 20.f, 1.7f}, 0.25f));
+  CHECK_FALSE(optics::EyesJump(at, at, 0.f));
+  // From the seat to behind the car, put across the street, a time that is none.
+  CHECK(optics::EyesJump(at, {10.f, 16.f, 2.7f}, 0.0167f));
+  CHECK(optics::EyesJump(at, {40.f, 20.f, 1.7f}, 0.0167f));
+  CHECK(optics::EyesJump(at, {90.f, 20.f, 1.7f}, 9.f));
+}
+
+// A partner's eyes and its body, one stream each at 30 a second, told at the
+// same moments, `transitUs` on their way: how far the drawn eyes are from the
+// drawn body's, at worst, over three seconds at `speed` m/s.
+namespace {
+struct Drawn {
+  float byBody{}, byOwnDelay{}; // m off, the moment the body's or the stream's own
+  int still{};                  // frames the eyes by their own delay stood still
+};
+Drawn RunEyes(float speed, std::uint64_t transitUs) {
+  constexpr std::uint64_t kStart = 100'000'000, kStep = 33'333, kFrame = 16'667;
+  sync::Track body;
+  scene::CameraTrack eyes;
+  Drawn out;
+  float lastX = 0.f;
+  std::uint32_t seq = 0;
+  std::uint64_t told = kStart;
+  for (std::uint64_t now = kStart; now < kStart + 5'000'000; now += kFrame) {
+    for (; told + transitUs <= now; told += kStep) {
+      const float x = speed * static_cast<float>(told - kStart) / 1e6f;
+      proto::PlayerState state;
+      state.seq = ++seq;
+      state.timeUs = told;
+      state.position = {x, 0.f, 0.f};
+      state.velocity = {speed, 0.f, 0.f};
+      body.Push(state, told + transitUs);
+      auto camera = scene::PackCamera(1, {{x, 0.f, 1.7f}, {0.f, 0.f, 0.f, 1.f}, 70.f}, false);
+      camera.seq = seq;
+      camera.timeUs = told;
+      eyes.Push(camera);
+    }
+    const auto view = body.At(now);
+    scene::CameraView byBody, own;
+    if (!view.valid || !eyes.AtMoment(now - body.DelayUs(), byBody) || !eyes.At(now, own) ||
+        now < kStart + 2'000'000)
+      continue;
+    out.byBody = std::max(out.byBody, std::abs(byBody.position.x - view.position.x));
+    out.byOwnDelay = std::max(out.byOwnDelay, std::abs(own.position.x - view.position.x));
+    out.still += own.position.x == lastX ? 1 : 0;
+    lastX = own.position.x;
+  }
+  return out;
+}
+} // namespace
+
+TEST_CASE("optics: the eyes are drawn at their body's moment, whatever the line's transit") {
+  for (const std::uint64_t transitUs : {2'000ull, 45'000ull, 90'000ull, 150'000ull}) {
+    CAPTURE(transitUs);
+    // A sprint, then a car.
+    CHECK(RunEyes(7.f, transitUs).byBody < 0.05f);
+    CHECK(RunEyes(25.f, transitUs).byBody < 0.15f);
+  }
+  // What it was: 90 ms on the way, the stream's own delay (70 ms) runs out
+  // before each next view, and the picture goes on in steps, ahead of the body.
+  const auto far = RunEyes(7.f, 90'000);
+  CHECK(far.still > 30);
+  CHECK(RunEyes(25.f, 90'000).byOwnDelay > 0.5f);
+}
+
 TEST_CASE("optics in a session: a view goes to those who look through it alone, paced, and "
           "stops with the look or the link") {
   std::string error;
@@ -248,6 +319,16 @@ TEST_CASE("optics in a session: a view goes to those who look through it alone, 
     CHECK((heard[1].views.front().camera.flags & proto::kCameraCut) != 0);
     CHECK(heard[1].views.front().camera.play == 1);
     CHECK(heard[1].views.back().camera.seq > heard[1].views.front().camera.seq);
+    // Its game's own moment when it says one, else when it was sent.
+    CHECK(heard[1].views.back().camera.timeUs != 0);
+    heard[1].views.clear();
+    auto stamped = View(3.f);
+    stamped.camera.timeUs = 1'234'567;
+    Run(
+        all, heard, [&] { host->SendOpticsView(stamped); },
+        [&] { return !heard[1].views.empty(); });
+    REQUIRE_FALSE(heard[1].views.empty());
+    CHECK(heard[1].views.back().camera.timeUs == 1'234'567);
 
     SUBCASE("the look ends: the host sends no more") {
       a->SetLocalActivity({});

@@ -1,0 +1,5 @@
+# Our V walks 3 m ahead: it is free to move (pair-optics-move, after a look
+# through a partner's eyes that held it).
+limit 30
+needs veh == 0
+walk ~0 ~3 timeout 15

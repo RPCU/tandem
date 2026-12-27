@@ -4802,7 +4802,10 @@ bool Endpoint::SendOpticsView(proto::OpticsView view) {
   view.player = m_you;
   view.camera.play = m_opticsPlay;
   view.camera.seq = ++m_opticsSeq;
-  view.camera.timeUs = HostNowUs();
+  // The moment its game saw it, as that V's body and car are stamped: sent
+  // some milliseconds after, eyes in a car at speed stood ahead of their seat.
+  if (view.camera.timeUs == 0)
+    view.camera.timeUs = HostNowUs();
   m_opticsSentUs = now;
   if (IsHost())
     DeliverOptics(view, 0);

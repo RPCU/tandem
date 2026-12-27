@@ -1,5 +1,7 @@
 #include "optics.hpp"
 
+#include "tandem/optics.hpp"
+
 #include <utility>
 
 namespace tandem::plugin {
@@ -11,11 +13,13 @@ Optics &Optics::Get() {
 void Optics::Submit(const scene::CameraView &view, std::uint64_t nowUs) {
   std::lock_guard _(m_lock);
   const bool first = m_lastUs == 0 || nowUs < m_lastUs || nowUs - m_lastUs > 1'000'000;
-  const bool cut = first || scene::IsCut(m_last, view, static_cast<float>(nowUs - m_lastUs) / 1e6f);
+  const bool cut = first || optics::EyesJump(m_last.position, view.position,
+                                             static_cast<float>(nowUs - m_lastUs) / 1e6f);
   m_last = view;
   m_lastUs = nowUs;
   // The stream's number and order are the endpoint's (SendOpticsView).
   proto::OpticsView out{.camera = scene::PackCamera(1, view, cut)};
+  out.camera.timeUs = nowUs;
   m_cutOwed = m_cutOwed || cut;
   m_out = out;
 }
@@ -58,8 +62,8 @@ std::vector<Optics::Ended> Optics::Quiet(std::uint64_t nowUs) {
   return out;
 }
 
-bool Optics::ViewOf(proto::PlayerId player, std::uint64_t nowUs, scene::CameraView &out,
-                    float &age) {
+bool Optics::ViewOf(proto::PlayerId player, std::uint64_t nowUs, std::uint64_t momentUs,
+                    scene::CameraView &out, float &age) {
   std::lock_guard _(m_lock);
   const auto it = m_tracks.find(player);
   if (it == m_tracks.end() || it->second.heardUs == 0) {
@@ -67,7 +71,7 @@ bool Optics::ViewOf(proto::PlayerId player, std::uint64_t nowUs, scene::CameraVi
     return false;
   }
   age = nowUs >= it->second.heardUs ? static_cast<float>(nowUs - it->second.heardUs) / 1e6f : 0.f;
-  return it->second.track.At(nowUs, out);
+  return momentUs != 0 ? it->second.track.AtMoment(momentUs, out) : it->second.track.At(nowUs, out);
 }
 
 std::optional<Optics::Ended> Optics::Forget(proto::PlayerId player) {

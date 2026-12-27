@@ -110,7 +110,8 @@ struct TandemOpticsRules : Red::IScriptable {
         static_cast<std::int32_t>(optics::WatchersOf(Others(), Runtime::Get().You()).size());
     if (!optics::Shares(watchers, Story::Get().Private(), elsewhere))
       return false;
-    Optics::Get().Submit({{x, y, z}, {i, j, k, r}, fov}, Runtime::Get().HostNowUs());
+    // (Stamped with its frame, as our V's state and our car's.)
+    Optics::Get().Submit({{x, y, z}, {i, j, k, r}, fov}, Runtime::Get().FrameStampUs());
     return true;
   }
 
@@ -118,7 +119,9 @@ struct TandemOpticsRules : Red::IScriptable {
   static TandemOpticsView View(std::uint32_t player) {
     TandemOpticsView out;
     scene::CameraView view;
-    out.on = Optics::Get().ViewOf(player, Runtime::Get().HostNowUs(), view, out.age);
+    auto &runtime = Runtime::Get();
+    out.on = Optics::Get().ViewOf(player, runtime.HostNowUs(), runtime.DrawnMomentUs(player), view,
+                                  out.age);
     if (out.on) {
       out.x = view.position.x;
       out.y = view.position.y;

@@ -202,6 +202,10 @@ public const func CanRevealRemoteActionsWheel() -> Bool {
   if EntityID.IsDefined(ride) && ride == this.GetEntityID() {
     return false;
   }
+  let theirs = TandemOptics.TheirRide(this.GetGame());
+  if EntityID.IsDefined(theirs) && theirs == this.GetEntityID() {
+    return false;
+  }
   return wrappedMethod();
 }
 
@@ -218,7 +222,7 @@ private final func ResolveCurrentTarget() -> Bool {
     this.m_tandemLostAt = 0.0;
     return wrappedMethod();
   }
-  let leftOut = optics ? TandemOptics.BodyOf(v.GetGame()) : ride;
+  let leftOut = optics ? TandemOptics.LeftOut(v.GetGame(), this.m_scannerTarget, this.TandemTarget()) : ride;
   let look = TandemSeatHacks.Look(this.m_scannerTarget, this.m_lookAtTarget, leftOut);
   let metres = TandemSeatHacks.MetresTo(v, this.TandemTarget(), leftOut);
   let lost = this.m_tandemLostAt > 0.0 ? v.m_tandemRideNow - this.m_tandemLostAt : 0.0;

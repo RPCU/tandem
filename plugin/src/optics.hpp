@@ -20,12 +20,15 @@ class Optics {
 public:
   static Optics &Get();
 
-  // Game thread: our view now (host clock `nowUs`); a jump from the last one
-  // is a cut (scene::IsCut). The others' views drawn at `nowUs`: false when
-  // none, or its stream stopped; `age` the seconds since its newest view
+  // Game thread: our view of this frame (its stamp `nowUs`, host clock); a jump from the last one
+  // is a cut (optics::EyesJump). The others' views drawn at `momentUs`, the
+  // host-clock moment its body or its car is drawn at here
+  // (Runtime::DrawnMomentUs; 0: not known, by the stream's own delay): false
+  // when none, or its stream stopped; `age` the seconds since its newest view
   // came (negative: none heard).
   void Submit(const scene::CameraView &view, std::uint64_t nowUs);
-  bool ViewOf(proto::PlayerId player, std::uint64_t nowUs, scene::CameraView &out, float &age);
+  bool ViewOf(proto::PlayerId player, std::uint64_t nowUs, std::uint64_t momentUs,
+              scene::CameraView &out, float &age);
 
   // Net thread: ours to send (once), theirs as it comes (true: the first
   // view of a stream, after none for kQuietUs), a player gone, the

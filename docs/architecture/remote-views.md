@@ -154,11 +154,19 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
   camera each frame (`TandemOpticsRules.Submit`: never from a private
   scene nor another world, `optics::Shares`), the endpoint paces it to 30
   a second (`optics::kViewEveryUs`), numbers its streams (a stream starts
-  anew after 1 s without a view, its first view a cut) and sends it to the
+  anew after 1 s without a view, its first view a cut) and sends it (stamped with the frame it was seen in, as that V's body and its
+  car: sent some milliseconds later) to the
   host, which stamps it and passes it to each player whose Activity names
   the sender and whose link holds (`Endpoint::DeliverOptics`, a guest's
   rate held to 40 a second). The watcher draws it through
-  `scene::CameraTrack`, as a scene's camera; its log has a line as each
+  `scene::CameraTrack`, at the moment the partner's body, or the car it sits
+  in, is drawn at here (`Runtime::DrawnMomentUs`, `CameraTrack::AtMoment`):
+  the delay of those holds the line's transit and jitter, the camera track's
+  own (70 ms) did not, so from about 40 ms on the way the picture went on in
+  steps, and in a car at speed the eyes and the seat were drawn at two moments
+  (`tests/optics_test.cpp`; 2026-12-27, not run in game). A jump of the eyes is
+  `optics::EyesJump`'s (a teleport, a car's other camera), no longer a scene's
+  cut, which a car over 37 m/s was at every frame; its log has a line as each
   stream begins and one as it ends, with its count
   (`optics: player N's views begin` / `end`; `Optics::Quiet`), never one a
   view. The watched player reads "NAME sees through your optics"
@@ -188,7 +196,13 @@ eyes`. The look is a thin ray: 2 cm over a head it finds nothing, as on
   §13.414), each frame by its entity (a puppet made anew too), from the
   camera live to the look's end; `ResolveCurrentTarget` keeps the scanner's
   word off it as off our ride (`TandemOptics.BodyOf`). Our own eyes find the
-  partner, a third player's puppet is found as ever. Not run in game yet.
+  partner, a third player's puppet is found as ever. **Nor is the vehicle it
+  sits in** (`LeftOut`, `TheirRide`): the game leaves a driver's car out of the
+  driver's look alone, so the glass before those eyes was what our scanner
+  found; no panel opens on it. A body made anew under the look (a stuck seat)
+  does not end it. Not run in game yet (`pair-optics-move`).
+- **The leave key is theirs while our scanner or its panel is up**: F opens the
+  panel and runs the chosen hack, a pad's X too (`m_keyTheirs`).
 - Not shared: the partner's HUD (its scanner's panels, its mappins): what
   we see tagged is what our own scanner tags in the picture, and the
   partner's tags that reach us anyway over the link (`comms.md`).
@@ -242,7 +256,10 @@ their activities. Script only: the game's reads, the log and HUD words
   watcher's V, turned to the nearest live NPC it replays within 60 m). The simulated games look through their partner's (`Goal::Optics`).
 - Scenarios against the mock player: `optics-look` (both ways),
   `optics-hack` (a quickhack on what the view looks at),
-  `optics-walk` (the partner changes clothes and walks). In game: `optics
+  `optics-walk` (the partner changes clothes and walks); on two games
+  `pair-optics-move` (it walks past an enemy we hack by the keys, sprints,
+  drives off past 220 m; `test query optics eyes`: the picture's distance from
+  its head). In game: `optics
 look [NAME]`, `optics off`, `optics report`, `optics turn YAW PITCH`,
   `optics hack [RECORD]`.
 - In game: `tools/game.sh cmd remote` (ours and the others'), `remote
