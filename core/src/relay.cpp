@@ -1467,8 +1467,12 @@ void RelayLink::OnHostReply(const std::uint8_t *data, std::size_t size, enet_uin
     m_hostBoundOnce = true;
   } else if (data[4] == kRedirect && length == 1 + 4 + 2 && body[0] == 4 &&
              m_hostRedirects < kMaxRedirects) {
-    std::memcpy(&m_hostAt.host, body + 1, 4); // network order already
-    m_hostAt.port = Be16(body + 5);
+    ENetAddress to{};
+    std::memcpy(&to.host, body + 1, 4); // network order already
+    to.port = Be16(body + 5);
+    if (Same(to, m_hostAt))
+      return; // the answer to the binding's other form: asked there already
+    m_hostAt = to;
     ++m_hostRedirects;
     BindHostId(now);
   } else if (data[4] == kError) {
