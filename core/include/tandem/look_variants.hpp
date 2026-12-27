@@ -18,7 +18,11 @@ public:
   void Built(std::uint64_t entity, std::uint64_t variant);
   std::uint64_t VariantOf(std::uint64_t entity) const;
   void Want(std::uint64_t entity, std::uint64_t variant);
-  std::uint64_t Wanted(std::uint64_t entity) const;
+  // As a body of `look` is built under that number. The game gives a number
+  // again to another thing (a copy gone, the world left): one of another look
+  // than the first built under it is not the copy, and what was asked is no
+  // more.
+  std::uint64_t Wanted(std::uint64_t entity, std::uint64_t look);
   std::size_t Size() const { return m_built.names.size() + m_wanted.names.size(); }
 
 private:
@@ -28,6 +32,6 @@ private:
     void Set(std::uint64_t entity, std::uint64_t variant);
     std::uint64_t Of(std::uint64_t entity) const;
   };
-  Names m_built, m_wanted;
+  Names m_built, m_wanted, m_looks; // (the look of each wanted one, once built)
 };
 } // namespace tandem::variants
