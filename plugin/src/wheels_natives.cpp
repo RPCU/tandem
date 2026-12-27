@@ -20,6 +20,7 @@
 #include "ride_record.hpp"
 #include "runtime.hpp"
 
+#include "tandem/beside.hpp"
 #include "tandem/moves.hpp"
 #include "tandem/npcs.hpp"
 #include "tandem/puppet_rules.hpp"
@@ -850,6 +851,35 @@ struct TandemMoveRules : Red::IScriptable {
     return moves::RideTeleports(holdOff, waiting, frames);
   }
 
+  // Where a copy may be put beside our V's vehicle or our V (tandem/beside.hpp,
+  // its doctests in tests/beside_test.cpp; VehicleMoves.reds MoveBody). `kind`:
+  // 0 a car, 1 a bike, 2 our V on foot. Pure: any thread.
+  struct TandemBesideRules : Red::IScriptable {
+    static Red::Vector4 Landing(std::int32_t ourKind, Red::Vector4 ours, float ourYaw,
+                                std::int32_t kind, Red::Vector4 it, float yaw) {
+      const auto at = beside::Landing(BoxOf(ourKind, ours, ourYaw), BoxOf(kind, it, yaw));
+      return {at.x, at.y, at.z, 1.f};
+    }
+    static Red::Vector4 Step(std::int32_t ourKind, Red::Vector4 ours, float ourYaw, Red::Vector4 is,
+                             std::int32_t kind, Red::Vector4 it, float yaw, float told,
+                             float seconds) {
+      const auto at =
+          beside::Step(BoxOf(ourKind, ours, ourYaw), Of(is), BoxOf(kind, it, yaw), told, seconds);
+      return {at.x, at.y, at.z, 1.f};
+    }
+    static float Told(float before, bool known, float went, float seconds) {
+      return beside::Told(before, known, went, seconds);
+    }
+
+  private:
+    static beside::Box BoxOf(std::int32_t kind, const Red::Vector4 &at, float yaw) {
+      return beside::BoxOf(kind == 2   ? beside::Kind::Foot
+                           : kind == 1 ? beside::Kind::Bike
+                                       : beside::Kind::Car,
+                           Of(at), yaw);
+    }
+  };
+
   RTTI_IMPL_TYPEINFO(TandemMoveRules);
   RTTI_IMPL_ALLOCATOR();
 };
@@ -1561,6 +1591,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemMoveRules, "TandemMoveRules", {
   RTTI_METHOD(SnapReason);
   RTTI_METHOD(StillHeld);
   RTTI_METHOD(RideTeleports);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemBesideRules, "TandemBesideRules", {
+  RTTI_METHOD(Landing);
+  RTTI_METHOD(Step);
+  RTTI_METHOD(Told);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRamRules, "TandemRamRules", {

@@ -274,6 +274,8 @@ public class TandemVehicleMoves {
       moved.physicsOff = false;
       moved.holdLost = 0;
       moved.ram = 0;
+      moved.toldKnown = false;
+      moved.besideV = false;
     }
     // The step since its last move, exact: from the float clock it came out
     // 0.031 and 0.039 s in turn at 30 fps on an old save (TandemClock
@@ -285,11 +287,26 @@ public class TandemVehicleMoves {
     }
     let is = car.GetWorldPosition();
     let to = Vector4(position.X, position.Y, position.Z, 1.0);
+    if !first {
+      moved.told = TandemBesideRules.Told(moved.told, moved.toldKnown, Vector4.Distance(moved.word, to), TandemMoveRules.MoveStep(step));
+      moved.toldKnown = true;
+    }
+    moved.word = to;
     if first {
       moved.said = to;
     } else if moved.players && this.m_letsLoose && this.Ramming(moved, car, is, to, orientation, now, exact, step) {
       return;
     }
+    // Put there from afar, not moved: with its hold let go, or the engine takes
+    // the way there for its speed, and whatever it touches where it was is
+    // hit as hard (433 m/s, 23.77 m in a frame: beside.hpp).
+    let jumps = Vector4.Distance(is, to) > TandemVehicleMoves.SnapDistance();
+    let crowds = car as VehicleObject;
+    let letGo = jumps && !(IsDefined(crowds) && crowds.IsCrowdVehicle());
+    if letGo && moved.held {
+      this.ReleaseBody(id);
+    }
+    to = this.Beside(moved, car, is, to, orientation, first || jumps, TandemMoveRules.MoveStep(step), now);
     let gap = Vector4.Distance(is, to);
     let last = Vector4(moved.x, moved.y, moved.z, 1.0);
     if !first && moved.kinematic {
@@ -366,7 +383,7 @@ public class TandemVehicleMoves {
     // The hold is asked again at every move: the engine may take it away
     // and put a crowd car back on its lane (research §13.239), which the
     // hold takes it out of again.
-    if TandemMoveRules.MayHold(this.m_moveHold, moved.teleportOnly) {
+    if !letGo && TandemMoveRules.MayHold(this.m_moveHold, moved.teleportOnly) {
       let state = TandemWheels.PhysicsState(car);
       if TandemMoveRules.HoldLost(moved.held, state) {
         moved.holdLost += 1;
@@ -413,7 +430,7 @@ public class TandemVehicleMoves {
     if id == this.RideParent(now) && !this.RideTeleportAllowed() {
       return;
     }
-    let reason = TandemMoveRules.SnapReason(first, this.m_moveKinematic, teleportOnly, this.m_moveHold, moved.held);
+    let reason = TandemMoveRules.SnapReason(first, this.m_moveKinematic, teleportOnly, this.m_moveHold, moved.held || letGo);
     if reason == 0 {
       this.m_snapFirst += 1;
     } else if reason == 1 {
@@ -433,6 +450,59 @@ public class TandemVehicleMoves {
     moved.kinematic = false;
     moved.rested = same;
     this.Moved(moved, to, orientation, now, exact);
+  }
+
+  // Where a copy goes, our own vehicle or our V on foot in its way
+  // (tandem/beside.hpp): `lands`, put there from afar or for the first time,
+  // beside us and never inside; else toward its owner's word, by our vehicle
+  // no faster than that goes. Our V on foot is run over as before, but by a
+  // copy put beside it: that one waits until its place is clear.
+  // script logic: it reads two bodies and who sits where, and asks; where a
+  // copy may be is beside.hpp's.
+  private func Beside(moved: ref<TandemMoved>, car: ref<GameObject>, is: Vector4, to: Vector4, orientation: Quaternion, lands: Bool, seconds: Float, now: Float) -> Vector4 {
+    let game = this.system.GetGameInstance();
+    let player = GetPlayer(game);
+    let ride = this.RideParent(now);
+    if !IsDefined(player) || EntityID.IsDefined(ride) && ride == moved.body {
+      return to;
+    }
+    // (Of a street of a hundred most end here, every frame.)
+    let here = player.GetWorldPosition();
+    if Vector4.Distance(here, to) > 15.0 && Vector4.Distance(here, is) > 15.0 {
+      moved.besideV = false;
+      return to;
+    }
+    let us: ref<GameObject> = player;
+    let ourKind = 2;
+    if EntityID.IsDefined(ride) {
+      us = GameInstance.FindEntityByID(game, ride) as VehicleObject;
+      // (Another game's copy we ride in is moved as this one: neither pushes.)
+      let state = TandemWheels.PhysicsState(us);
+      if !IsDefined(us) || state > 0 && (state & 256) != 0 {
+        return to;
+      }
+      ourKind = IsDefined(us as BikeObject) ? 1 : 0;
+    }
+    let ours = us.GetWorldPosition();
+    let kind = IsDefined(car as BikeObject) ? 1 : 0;
+    let angles = Quaternion.ToEulerAngles(orientation);
+    let landing = TandemBesideRules.Landing(ourKind, ours, us.GetWorldYaw(), kind, to, angles.Yaw);
+    if lands {
+      moved.besideV = ourKind == 2 && Vector4.Distance(landing, to) > 0.01;
+      return landing;
+    }
+    if ourKind == 2 {
+      moved.besideV = moved.besideV && Vector4.Distance(landing, to) > 0.01;
+      if !moved.besideV {
+        return to;
+      }
+    } else {
+      // (Our world slowed, a copy's speed reads off: moves::MoveSeconds.)
+      if GameInstance.GetTimeSystem(game).IsTimeDilationActive() {
+        return to;
+      }
+    }
+    return TandemBesideRules.Step(ourKind, ours, us.GetWorldYaw(), is, kind, to, angles.Yaw, moved.told, seconds);
   }
 
   // The ride's frame (vehicles.md, "The ride's frame"; test: "vehicle ride
