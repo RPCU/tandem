@@ -27,6 +27,7 @@ struct TandemSyncNpc {
   Red::CName appearance;
   float x{}, y{}, z{};
   float yaw{};
+  std::uint64_t variant{};
 };
 static_assert(alignof(TandemSyncNpc) <= 8, "the script VM aligns struct locals to 8");
 
@@ -53,7 +54,8 @@ struct TandemSync : Red::IScriptable {
                         .x = spawn.position.x,
                         .y = spawn.position.y,
                         .z = spawn.position.z,
-                        .yaw = spawn.yaw};
+                        .yaw = spawn.yaw,
+                        .variant = record == spawn.record ? spawn.variant : 0};
       // Where the host's states put it now, if they have.
       if (const auto view = runtime.ViewOf(kNpcPuppetBase + spawn.npc); view.valid) {
         npc.x = view.position.x;

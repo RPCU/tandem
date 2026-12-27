@@ -1052,6 +1052,7 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
                   kept->second.appearance == spawn.appearance)
                 return true;
               kept->second.appearance = spawn.appearance;
+              kept->second.variant = spawn.variant;
               ShareNpc(spawn, player, peer);
               if (here)
                 out.push_back(events::HostNpcSpawn{spawn});

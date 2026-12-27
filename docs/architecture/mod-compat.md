@@ -191,8 +191,8 @@ shown as Items.Preset_Lexington_Default`); the player gets **one notice
   `weather::FollowHost`): a guest whose weather leaves the host's, 15 s
   after it set it, with no change of the host's weather name (the host's
   unchanged 10 s repeat is no change; another mod set ours) gets
-  the host's back at once, at a higher priority (`SetWeather(weather, 2.0,
-100u)`), and is told once a session ("Another mod changes your weather: in
+  the host's back at once, at the engine's highest priority
+  (`engine::LaySky`), and is told once a session ("Another mod changes your weather: in
   co-op the host's weather stays"). Redscript cannot block the mod's own
   call: `WeatherSystem.SetWeather` is native, and CET calls it directly.
 - **A mod's slow motion is a time bubble** (`Time.reds` `Unexplained`, core

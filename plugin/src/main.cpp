@@ -25,6 +25,7 @@
 #include "engine/storychoices.hpp"
 #include "engine/trace.hpp"
 #include "engine/turret.hpp"
+#include "engine/variants.hpp"
 #include "engine/vehiclemove.hpp"
 #include "exceptions.hpp"
 #include "file_work.hpp"
@@ -422,6 +423,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // Every platform: what the game's customization controllers start by: a
     // partner's body takes nothing of our V's look (engine/ownlook.hpp).
     const auto ownLook = engine::InstallOwnLook(sdk, handle);
+    // Every platform: what builds a body's appearance: which variant of its look
+    // the engine rolled, and a copy's told (engine/variants.hpp). It only reads
+    // until a copy is asked in one.
+    const auto lookVariants = engine::InstallLookVariants(sdk, handle);
     // Every platform: every world node's attach and detach, which note the
     // instanced destructible ones (the street's physics props: props.md,
     // "World nodes"). A pass-through for any other node.
@@ -511,7 +516,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           "guard {}; kinematic force guard {}; targeting guard {}; crowd spawn {}; node props {}; "
           "partner riders {}; turret aim {}; radio song {}; vehicle camera guard {}; hunter count "
           "{}; "
-          "bike seat {}; own look {}",
+          "bike seat {}; own look {}; look variants {}",
           runtime.config.role == Config::Role::Off
               ? std::string("solo, passive")
               : std::format("co-op at load as {}", NameOf(runtime.config.role)),
@@ -519,7 +524,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           runtime.config.recorder ? (runtime.config.recorderFull ? "on (full)" : "on") : "off",
           guard, dismemberment, slide, vehicleTeleport, forceGuard, targeting, crowdSpawn,
           nodeProps, partnerRiders, turretAim, radioSong, vehicleCamera, hunterCount,
-          bikeSeat ? "on" : "off", ownLook);
+          bikeSeat ? "on" : "off", ownLook, lookVariants);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;
@@ -541,6 +546,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     engine::RemoveCrowdSpawnHook(g_sdk, handle);
     engine::RemoveBikeSeat(g_sdk, handle);
     engine::RemoveOwnLook(g_sdk, handle);
+    engine::RemoveLookVariants(g_sdk, handle);
     engine::RemovePartnerRiders(g_sdk, handle);
     engine::RemoveTurretAim(g_sdk, handle);
     engine::RemoveRadioSong(g_sdk, handle);

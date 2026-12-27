@@ -258,6 +258,7 @@ found through this table, each number once.
 | 13.330 | A vehicle's lamps and dents from a script: the controller's light mask, the destruction grid set | `vehicles.md` |
 | 13.331 | How a dialog line's lipsync clip reaches the face on 2.51: the play command, `animMixerSlotParams` pushed to the controller (`0x1418ae8f0`), `animAnimNode_FacialMixerSlot`'s lipsync slot; `entAnimGraphCustomDataEvent` and `entSceneAnimSetEvent` carry both outside a scene; what is not traced | `story.md` |
 | 13.341 | The rain's wetness: the weather runtime system's moisture (+0x100) and puddles (+0x104), built up and dried by its update from the area's rain and speeds, blended with a quest's override by the script getters; a value written there carries on | `time.md` |
+| 13.541 | A change of weather: the state's name comes first, the sky minutes after; where its progress is, and how a load puts it | `time.md` |
 | 13.342 | No lightning in the open world's weather (nine states, three effects: rain, toxic rain, sandstorm), no bird flocks (no class, no entity): nothing to share | `time.md` |
 | 13.343 | A vending machine's sale: the purchase's dispense request, the drop by `SpawnItemDrop` from the machine on the buyer's game alone; free drops (quests, hacks, ice) | `devices.md` |
 | 13.344 | Engine access on 2.51 against the exe and the official 2.51 DLLs: tandem's 88 hashes (13 shared, same arguments as 2.50), the startup checks recomputed, the SDK table against what the DLLs resolve, `~CStackFrame`'s two hashes one function, the vault's free dispatch, the 2.50 functions 2.51 inlined run in an emulator | `re.md` |
@@ -362,6 +363,7 @@ found through this table, each number once.
 | 13.529 | The glow in people's eyes: four effects every body has on both eyes, their loop, and who wears which (gold V on a holocall, red a netrunner who hacks, blue who looks V over) | `presence.md` |
 | 13.520 | V's cutscene body puts our own V's hair, face, body, nails, feet and arms on as it starts, when it is of our V's sex: the controllers, what they start by, a part's layout | `appearance.md` |
 | 13.527 | V's combat state is a count its own target tracker keeps of who holds it as hostile; V's death or defeat zeroes it, turns the tracker off for good and tells V nothing: a V that got up again stays in combat for good, or never enters one of its own game's | `stealth.md` |
+| 13.530 | A person's look that is a family's first (`parentAppearance`) is drawn as any of the family, rolled as the body is built, the entity answering the first: other clothes on a partner's screen; the request's field that names one | `appearance.md` |
 | 13.519 | A V's chosen breast size and genitals show on a bare body alone: the controller, the slots and tags it asks, and what a puppet's follows | `appearance.md` |
 | 13.515 | A bump throws an NPC off its bike by script (`HandleBikeCollisionReaction`): a ragdoll at 0.30 s, out of the seat at 0.40 s, from 6.5 m/s (a player's 13); a partner's puppet on a copy too | `vehicles.md` |
 | 13.518 | A car hitting V on foot (`gameOnCarHitPlayer`): two makers, the push 0 to 500 as the car's speed goes 0 to 50 m/s | `vehicles.md` |

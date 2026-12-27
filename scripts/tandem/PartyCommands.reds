@@ -22,6 +22,8 @@ public abstract class TandemPartyCommands {
       TandemStorySystem.Get(system.GetGameInstance()).Command(command);
     } else if Equals(command, "pose stream") {
       TandemNative.PoseStreamReport();
+    } else if Equals(command, "look variants") {
+      TandemNative.LookVariantsReport();
     } else if Equals(command, "pose loop") {
       // (test) our own pose on the first puppet, with no network.
       if ArraySize(system.m_puppets) > 0 {

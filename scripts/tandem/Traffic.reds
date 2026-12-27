@@ -122,6 +122,9 @@ public class TandemCar {
   public let toldFrom: Vector4;
   public let toldExact: Double;
   public let toldVelocity: Vector4;
+  // The speed of its last step, by its places (its velocity may read 0 in the
+  // traffic's hands; W 0.0: none yet, or that step was a jump).
+  public let toldWay: Vector4;
   public let toldOff: Vector4;
   public let x: Float;
   public let y: Float;
@@ -2337,6 +2340,7 @@ public class TandemTraffic {
     car.toldFrom = Vector4(event.x, event.y, event.z, 1.0);
     car.toldExact = TandemClock.WorldSeconds(this.m_game);
     car.toldVelocity = Vector4(event.dx, event.dy, event.dz, 0.0);
+    car.toldWay = Vector4(event.dx, event.dy, event.dz, 1.0);
     car.toldOff = Vector4(0.0, 0.0, 0.0, 0.0);
     TandemStreet.Answer(event.id, true);
     this.m_taken2 += 1;
@@ -3069,17 +3073,24 @@ public class TandemTraffic {
     let at = body.GetWorldPosition();
     let velocity = body.GetLinearVelocity();
     let exact = TandemClock.WorldSeconds(this.m_game);
-    if car.toldFrom.W > 0.0 {
-      let off = TandemTrafficRules.GlideOff(car.toldOff, car.toldFrom, at, car.toldVelocity, TandemClock.Between(car.toldExact, exact));
-      if off.W > 0.0 {
-        velocity = car.toldVelocity;
-        TandemNative.LogDebug(s"street: vehicle \(car.id) was put \(Vector4.Distance(car.toldFrom, at)) m on by our traffic: told gliding there");
-      }
+    let step = TandemClock.Between(car.toldExact, exact);
+    if car.toldFrom.W <= 0.0 {
+      car.toldVelocity = velocity;
+    } else if step > 0.0 {
+      let off = TandemTrafficRules.GlideOff(car.toldOff, car.toldFrom, at, car.toldWay, Vector4.Length(velocity), car.toldWay.W > 0.0, step);
       car.toldOff = Vector4(off.X, off.Y, off.Z, 0.0);
+      if off.W > 0.0 {
+        // (The step after a jump is no jump; it is told at the speed it had.)
+        car.toldWay.W = 0.0;
+        TandemNative.LogDebug(s"street: vehicle \(car.id) was put \(Vector4.Distance(car.toldFrom, at)) m on by our traffic: told gliding there");
+      } else {
+        let way = (at - car.toldFrom) * (1.0 / step);
+        car.toldWay = Vector4(way.X, way.Y, way.Z, 1.0);
+        car.toldVelocity = velocity;
+      }
     }
     car.toldFrom = Vector4(at.X, at.Y, at.Z, 1.0);
     car.toldExact = exact;
-    car.toldVelocity = velocity;
     return Vector4(at.X + car.toldOff.X, at.Y + car.toldOff.Y, at.Z + car.toldOff.Z, 1.0);
   }
 

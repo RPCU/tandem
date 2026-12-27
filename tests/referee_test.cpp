@@ -122,6 +122,16 @@ TEST_CASE("referee: drawn arms are of an arm cyberware the V wears") {
   CHECK(Rules(colours) == std::vector<std::string>(2, "value.range"));
 }
 
+TEST_CASE("referee: an NPC's variant is one of a look") {
+  auto referee = Host();
+  const auto npc = regions::MakeNpcId(2, 1);
+  referee.Received(2, proto::NpcSpawn{.npc = npc, .record = 1, .appearance = 5, .variant = 6},
+                   kSecond);
+  CHECK_FALSE(Broke(referee, "value.range"));
+  referee.Received(2, proto::NpcSpawn{.npc = npc + 1, .record = 1, .variant = 6}, kSecond);
+  CHECK(Broke(referee, "value.range"));
+}
+
 TEST_CASE("referee: every owner sends its NPCs' motion, numbered and within its rate") {
   auto host = Host();
   // A guest's NPCs go compact too (protocol 21), several messages a tick.
@@ -3812,6 +3822,12 @@ TEST_CASE("referee: the host's rain wetness is 0..1 or none") {
       1, proto::World{.revision = 4, .rainMoisture = std::numeric_limits<float>::quiet_NaN()},
       kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.not-finite"});
+  // Its change of weather: 0..1 of it done, over a time.
+  guest.Received(1, proto::World{.revision = 5, .weatherBlend = 60.f, .weatherProgress = 0.5f},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::World{.revision = 6, .weatherProgress = 2.f}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
 }
 
 TEST_CASE("referee: the objectives are the host's story, each once") {

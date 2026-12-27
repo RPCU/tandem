@@ -466,20 +466,23 @@ bool LaneAgain(float since, float speed);
 // 2026-12-26 and 27: 4.85 m ahead in most, 7 at most; none within 45
 // degrees of where our V faced, none nearer than 20 m). Our V never sees it, a
 // partner may: it is told gliding there. `off`: how far from its body it is
-// told; from `from` to `to` in `seconds`, going `velocity` before: a jump, a
-// way kHopLeast to kHopMost longer than that speed gives, is added to it whole, and it goes
-// away at kGlide. `hop`: jumped now (the engine's own speed for
-// it, 150 m/s, is not one to tell).
+// told, before; `from` to `to` in `seconds`: this step. A jump is a step that
+// stands out, by kHopLeast to kHopMost, against the one before (`way`, its
+// speed) and against the speed it reads (`read`, m/s: 0 for one in the
+// traffic's hands, 150 for the jump itself, so never alone the measure). Not after a
+// jump, nor with no step before it (`known` false): that way goes on. It is
+// added to `off` whole, never past kHopMost in all, and goes away at kGlide.
 inline constexpr float kHopLeast = 1.5f;
 inline constexpr float kHopMost = 8.0f;  // (moves::kSnap: beyond, a teleport)
 inline constexpr float kGlide = 3.0f;    // m/s
+inline constexpr float kHopRead = 60.0f; // m/s: faster is the jump's own
 inline constexpr float kGlideGap = 0.6f; // s: no word for longer, no jump read
 struct Glide {
   proto::Vec3 off;
   bool hop{};
 };
 Glide GlideOff(const proto::Vec3 &off, const proto::Vec3 &from, const proto::Vec3 &to,
-               const proto::Vec3 &velocity, float seconds);
+               const proto::Vec3 &way, float read, bool known, float seconds);
 // A proxy no longer shown: a body of our world, or not ours to delete, is
 // left; one that has had an occupant is kept for the next of its record
 // (§13.6; not one being taken); else deleted.

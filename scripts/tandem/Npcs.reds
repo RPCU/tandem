@@ -205,6 +205,8 @@ public class TandemNpcProxy {
   // our game has that look (CheckLook; no token: nothing to check).
   public let lookAsked: CName;
   public let lookToken: ref<ResourceToken>;
+  // Which of its look's variants its owner's game draws it in (0: not known).
+  public let variant: Uint64;
   // Its owner's game cannot kill it now (NpcHealth's kNpcProtected): said
   // of our lethal hit on it (LastOfHealth).
   public let protect: Bool;
@@ -2946,7 +2948,7 @@ public class TandemNpcs {
       known.atSet = true;
       ArrayPush(this.m_known, known);
       this.m_roundAdmitted += 1;
-      TandemNative.SendNpcSpawn(known.npc, npc.GetRecordID(), npc.GetCurrentAppearanceName(), npc.GetWorldPosition(), npc.GetWorldOrientation(), TandemMods.NpcHint(npc));
+      TandemNative.SendNpcSpawn(known.npc, npc.GetRecordID(), npc.GetCurrentAppearanceName(), npc.GetWorldPosition(), npc.GetWorldOrientation(), TandemMods.NpcHint(npc), id);
       // A vendor placed in the world says its entity: a partner whose
       // game shows it opens its own vendor of it (Vendors.reds).
       TandemVendors.Announce(known.npc, npc);
@@ -3173,7 +3175,8 @@ public class TandemNpcs {
     if IsNameValid(look) && NotEquals(look, known.appearance) {
       TandemNative.Log(s"npcs: our npc \(known.npc) now wears \(NameToString(look)) (was \(NameToString(known.appearance))): said again");
       known.appearance = look;
-      TandemNative.SendNpcSpawn(known.npc, npc.GetRecordID(), look, npc.GetWorldPosition(), npc.GetWorldOrientation(), TandemMods.NpcHint(npc));
+      // (Of a look it was not built in, no variant is known.)
+      TandemNative.SendNpcSpawn(known.npc, npc.GetRecordID(), look, npc.GetWorldPosition(), npc.GetWorldOrientation(), TandemMods.NpcHint(npc), EntityID.FromHash(0ul));
     }
   }
 
@@ -4218,7 +4221,7 @@ public class TandemNpcs {
       if TandemNpcRules.WatchTwin(TandemRegionRules.Outranks(owner, this.m_you), ArraySize(this.m_twins)) {
         this.WatchTwin(event.npc, owner, event.record, at);
       }
-      this.SpawnProxy(event.npc, event.record, event.appearance, at, Quaternion(event.i, event.j, event.k, event.r));
+      this.SpawnProxy(event.npc, event.record, event.appearance, at, Quaternion(event.i, event.j, event.k, event.r), event.source);
     }
   }
 
@@ -4235,6 +4238,7 @@ public class TandemNpcs {
     let body = this.ProxyBody(proxy.id);
     TandemNative.Log(s"npcs: proxy \(proxy.npc) now wears \(NameToString(look)) (was \(NameToString(proxy.appearance))), as its owner says");
     proxy.appearance = look;
+    proxy.variant = 0ul;
     if IsDefined(body) && NotEquals(body.GetCurrentAppearanceName(), look) {
       body.ScheduleAppearanceChange(look);
     }
@@ -5160,7 +5164,7 @@ public class TandemNpcs {
     this.m_anims.WatchRecord(record);
   }
 
-  private func SpawnProxy(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion) -> Void {
+  private func SpawnProxy(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, variant: Uint64) -> Void {
     this.m_anims.WatchRecord(record);
     let spec = new DynamicEntitySpec();
     spec.recordID = record;
@@ -5180,7 +5184,9 @@ public class TandemNpcs {
     proxy.record = record;
     proxy.appearance = appearance;
     proxy.post = position;
+    proxy.variant = variant;
     proxy.id = TandemEntities.Create(spec);
+    TandemNative.WantVariant(proxy.id, variant);
     ArrayPush(this.m_proxies, proxy);
   }
 
@@ -5201,7 +5207,7 @@ public class TandemNpcs {
     }
     this.ForgetCarried(i);
     let half = npc.yaw * 0.5;
-    this.SpawnProxy(npc.npc, npc.record, npc.appearance, Vector4(npc.x, npc.y, npc.z, 1.0), Quaternion(0.0, 0.0, SinF(half), CosF(half)));
+    this.SpawnProxy(npc.npc, npc.record, npc.appearance, Vector4(npc.x, npc.y, npc.z, 1.0), Quaternion(0.0, 0.0, SinF(half), CosF(half)), npc.variant);
     let proxy = this.FindProxy(npc.npc);
     if IsDefined(proxy) {
       proxy.seatOwner = owner;
@@ -5288,7 +5294,7 @@ public class TandemNpcs {
         if action >= 2 {
           this.WatchMissing(npc);
           let half = npc.yaw * 0.5;
-          this.SpawnProxy(npc.npc, npc.record, npc.appearance, Vector4(npc.x, npc.y, npc.z, 1.0), Quaternion(0.0, 0.0, SinF(half), CosF(half)));
+          this.SpawnProxy(npc.npc, npc.record, npc.appearance, Vector4(npc.x, npc.y, npc.z, 1.0), Quaternion(0.0, 0.0, SinF(half), CosF(half)), npc.variant);
           if action == 3 {
             let note = s"\(this.GoneNote(npc.npc, now)); our V \(FloatToStringPrec(away, 1)) m from it, our last jump \(FloatToStringPrec(now - this.m_vJumpedAt, 1)) s ago";
             TandemNative.Log(s"consistency: proxy \(npc.npc) was missing, spawned from the session's record (\(note))");
@@ -6317,6 +6323,7 @@ public class TandemNpcs {
     this.LeaveOldBody(proxy, old);
     proxy.native = false;
     proxy.id = TandemEntities.Create(spec);
+    TandemNative.WantVariant(proxy.id, proxy.variant);
     proxy.ready = false;
     proxy.seenAt = 0.0;
     // (seen: a seat it still waits for hides it again, WaitUnseen; and its
@@ -6822,8 +6829,10 @@ public class TandemNpcs {
     ArrayPush(spec.tags, n"Tandem.Adopted");
     // (a workspot component too: handed over in place, it is a proxy)
     this.m_anims.WatchRecord(known.record);
+    let variant = TandemNative.LookVariant(known.id);
     TandemEntities.Delete(known.id);
     known.id = TandemEntities.Create(spec);
+    TandemNative.WantVariant(known.id, variant);
     known.pendingUntil = this.m_now + 3.0;
     // Scaled again at once: our modifiers went with the old body.
     known.scaledAt = 0.0;

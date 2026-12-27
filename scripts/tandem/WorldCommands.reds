@@ -639,8 +639,11 @@ public abstract class TandemWorldCommands {
       // (test, mod-compat.md "Weather is the host's") "weather mod NAME":
       // our weather set as another mod sets it (WeatherSwitcher, a CET
       // console call): the native setter, at once, its usual priority.
-      let name = StringToName(StrAfterFirst(command, "weather mod "));
-      let ok = GameInstance.GetWeatherSystem(system.GetGameInstance()).SetWeather(name, 0.0, 9u);
+      // "… over S": in S seconds, as a slow change of the game's own.
+      let asked = StrAfterFirst(command, "weather mod ");
+      let over = StrContains(asked, " over ") ? StringToFloat(StrAfterFirst(asked, " over ")) : 0.0;
+      let name = StringToName(over > 0.0 ? StrBeforeFirst(asked, " over ") : asked);
+      let ok = GameInstance.GetWeatherSystem(system.GetGameInstance()).SetWeather(name, over, 9u);
       TandemNative.Log(s"weather mod: \(NameToString(name)) set as a mod would (\(ok))");
     } else {
       return false;

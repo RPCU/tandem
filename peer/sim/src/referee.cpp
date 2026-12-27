@@ -1360,7 +1360,10 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           timeUs = m.timeUs;
         } else if constexpr (std::is_same_v<M, p::PoseState>) {
           timeUs = m.timeUs;
-        } else if constexpr (std::is_same_v<M, p::NpcSpawn> || std::is_same_v<M, p::NpcDeath>) {
+        } else if constexpr (std::is_same_v<M, p::NpcSpawn>) {
+          finite = Finite(m.position) && std::isfinite(m.yaw);
+          inRange = m.variant == 0 || m.appearance != 0; // a variant is one of a look
+        } else if constexpr (std::is_same_v<M, p::NpcDeath>) {
           finite = Finite(m.position) && std::isfinite(m.yaw);
         } else if constexpr (std::is_same_v<M, p::NpcStates>) {
           timeUs = m.timeUs;
@@ -1449,8 +1452,11 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           finite = Finite(m.position);
         } else if constexpr (std::is_same_v<M, p::World>) {
           // The rain's wetness: 0..1, or none (v47).
-          finite = std::isfinite(m.rainMoisture) && std::isfinite(m.rainPuddles);
-          inRange = !finite || (p::WetnessFits(m.rainMoisture) && p::WetnessFits(m.rainPuddles));
+          // And a change of weather: its length and how far it is.
+          finite = std::isfinite(m.rainMoisture) && std::isfinite(m.rainPuddles) &&
+                   std::isfinite(m.weatherBlend) && std::isfinite(m.weatherProgress);
+          inRange = !finite || (p::WetnessFits(m.rainMoisture) && p::WetnessFits(m.rainPuddles) &&
+                                p::WeatherChangeFits(m.weatherBlend, m.weatherProgress));
         } else if constexpr (std::is_same_v<M, p::Elsewhere>) {
           finite = Finite(m.anchor) && std::isfinite(m.yaw);
         } else if constexpr (std::is_same_v<M, p::TimeEffect>) {

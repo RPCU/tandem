@@ -26,6 +26,9 @@ public class TandemWorld {
   private let m_weatherSetAt: Float;
   // The host's weather we last set (a change of the host's is a new name).
   private let m_hostWeather: CName;
+  // Guest: the host's sky is still to be laid here: a join, a load of ours
+  // (a new object), or our ticks stood (a loading screen).
+  private let m_skyLaid: Bool;
   private let m_overrides: Int32;
   private let m_overrideSince: Float;
   private let m_overrideSaid: Bool;
@@ -90,10 +93,7 @@ public class TandemWorld {
 
   // Guest: the host's clock when ours is more than a minute off (a set every
   // time would restart lighting blends), to the second after a loading
-  // screen, the host's weather blended in. The
-  // weather is the host's alone: when ours leaves it with no change of the
-  // host's (another mod set ours: WeatherSwitcher, a console command), it is
-  // set back at once, above the usual priority, and the player is told once.
+  // screen, then its sky (FollowSky).
   private func Follow(now: Float) -> Void {
     let changes = TandemNative.HostWorldChanges();
     // A host's time that came while our ticks stood (a loading screen: our
@@ -109,6 +109,7 @@ public class TandemWorld {
     this.m_lastFollowReal = real;
     if waited {
       this.m_exactNext = true;
+      this.m_skyLaid = false;
     }
     if changes == 0 {
       return;
@@ -139,26 +140,42 @@ public class TandemWorld {
       // it (core weather::SetsWetness decides, the native logs at debug).
       TandemNative.FollowRainWetness(GameInstance.GetWeatherSystem(this.m_game));
     }
+    this.FollowSky(now, fresh);
+  }
+
+  // Our sky is the host's, by where it is and not by the name it goes to:
+  // laid at once as we join and after every load and loading screen, in the
+  // middle of the host's change when it is in one, and at each change of the
+  // host's, over the host's own time (world.md, "Weather"). It is the host's
+  // alone: when ours leaves it with no change of the host's (another mod set
+  // ours: WeatherSwitcher, a console command), it is set back, and the player
+  // is told once.
+  private func FollowSky(now: Float, fresh: Bool) -> Void {
     let weather = TandemNative.HostWeather();
-    if !IsNameValid(weather) || Equals(weather, TandemWorld.Weather(this.m_game)) {
+    if !IsNameValid(weather) {
       return;
     }
-    // Ours left the host's long after we set it, and the host's did not
-    // change (its words repeat it unchanged every 10 s).
+    let system = GameInstance.GetWeatherSystem(this.m_game);
+    let same = Equals(weather, TandemWorld.Weather(this.m_game));
     // steps: a weather's blend of seconds
-    let follow = TandemNative.FollowHostWeather(NotEquals(weather, this.m_hostWeather), this.m_weatherSet, now - this.m_weatherSetAt);
+    let follow = TandemNative.FollowHostWeather(system, same, fresh, !this.m_skyLaid, NotEquals(weather, this.m_hostWeather), now - this.m_weatherSetAt);
     if follow == 0 {
-      return; // still blending into the host's
+      if same {
+        this.m_skyLaid = true;
+        this.m_hostWeather = weather;
+      }
+      return;
     }
-    let overridden = follow == 2;
-    let ok = GameInstance.GetWeatherSystem(this.m_game).SetWeather(weather, overridden ? 2.0 : 10.0, 100u);
+    // (Without the engine's own: Codeware's, a blend from what we have.)
+    let ok = TandemNative.LayHostWeather(system) || system.SetWeather(weather, this.m_skyLaid && follow == 1 ? 10.0 : 0.0, 100u);
+    this.m_skyLaid = true;
     this.m_weatherSet = this.m_weatherSet || ok;
     this.m_weatherSetAt = now;
     this.m_hostWeather = weather;
-    if overridden {
+    if follow == 2 {
       this.Overridden(now);
     }
-    TandemNative.Log(s"world: weather to the host's \(NameToString(weather)) (\(ok))\(overridden ? ": ours was changed here" : "")");
+    TandemNative.Log(s"world: weather to the host's \(NameToString(weather)) (\(ok))\(follow == 2 ? ": ours was changed here" : "")");
   }
 
   // Our weather left the host's three times in a minute: a mod of ours
@@ -199,6 +216,7 @@ public class TandemWorld {
     this.m_lastFollowReal = 0.0;
     this.m_exactNext = false;
     this.m_hostWeather = n"";
+    this.m_skyLaid = false;
     this.m_overrides = 0;
     this.m_overrideSaid = false;
   }
