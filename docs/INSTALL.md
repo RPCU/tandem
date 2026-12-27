@@ -677,7 +677,8 @@ The startup check found a problem and says which in a popup, for example:
   3.0.80.51928._ Update the game, or install the tandem release
   made for your patch. After a game update, wait for RED4ext, redscript,
   Codeware, TweakXL **and** tandem to be updated.
-- _Codeware is too old: tandem needs 1.22.3 or newer._ Extract the whole
+- _Codeware is too old: tandem needs 1.22.3.1604 or newer._ (The first
+  builds of 1.22.3, of 19 and 20 December 2026, froze the game.) Extract the whole
   tandem zip again: it brings the right one (yours was made for patch 2.50).
 - _TweakXL is not installed: tandem needs it, 1.13.1 or newer._ Extract the
   whole tandem zip again: it is in it.

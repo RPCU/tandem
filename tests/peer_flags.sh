@@ -79,6 +79,11 @@ for flag in $flags; do
   elif ! "$peer" host --check "$flag" "${value[$flag]}" >/dev/null 2>&1; then
     echo "$flag: listed in the usage, rejected by the parser" >&2
     status=1
+  # A flag takes nothing: the option after it is its own (--echo-pose took the
+  # next one as its value, and --body with it, unseen).
+  elif [ "${value[$flag]}" = --check ] && ! "$peer" host --check "$flag" --name test >/dev/null 2>&1; then
+    echo "$flag: takes no value in the usage, and the parser takes the option after it" >&2
+    status=1
   fi
 done
 exit $status

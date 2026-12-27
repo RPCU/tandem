@@ -2392,6 +2392,8 @@ public class TandemTraffic {
             car.sightPending = !car.own && !car.reclaimed;
             this.Show(car, body, true);
             car.signals = 0;
+            // (read by tools/run-judge.py)
+            TandemNative.LogDebug(s"street: vehicle \(car.id)'s body is here");
           }
           if car.sightPending {
             this.ComingInSight(car, body);
