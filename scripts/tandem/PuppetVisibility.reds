@@ -59,6 +59,8 @@ public class TandemAbsentBody {
   // Out of the way still (NoteAbsent), and its turns among those just hidden.
   public let away: Bool;
   public let turns: Int32;
+  // When it left the list unfound, its parts still off (KeepUnfound).
+  public let leftAt: Float;
 }
 
 // Whose turn it is in a list looked through over and over: each once a
@@ -145,6 +147,7 @@ public class TandemVisibility {
   // Those just shown again: looked at once more a second later (CheckBack).
   private let m_back: array<ref<TandemAbsentBody>>;
   private let m_backAt: array<Float>;
+  private let m_unfound: array<ref<TandemAbsentBody>>;
   private let m_probe: array<wref<IComponent>>;
   private let m_probeOff: array<wref<IComponent>>;
   private let m_probeAt: Float;
@@ -549,7 +552,7 @@ public class TandemVisibility {
       ArrayPush(this.m_backAt, now + 1.0);
       return;
     }
-    TandemDegraded.Fallback("held back stays away", s"npc \(EntityID.ToDebugString(back.id)) shown again stays switched off:\(off)");
+    TandemDegraded.Fallback("held back stays away", s"npc \(EntityID.ToDebugString(back.id)) \(TandemNames.Of(npc.GetRecordID()))\(VehicleComponent.IsMountedToVehicle(this.m_game, npc) ? " in a vehicle" : "") shown again stays switched off:\(off)");
   }
 
   // Its hit shapes as large as a point, or their own size again: the component
@@ -603,18 +606,61 @@ public class TandemVisibility {
     }
   }
 
+  // One that left the list because the engine did not find its body (yet: one
+  // just made; or a body on its way out): what we switched off of it is kept for
+  // the next time that body is hidden or shown. Lost with the entry, its parts
+  // read as off already: nobody could aim at it, or hear it, for good.
+  private func KeepUnfound(absent: ref<TandemAbsentBody>, now: Float) -> Void {
+    let i = ArraySize(this.m_unfound) - 1;
+    while i >= 0 {
+      if !IsDefined(this.m_unfound[i].body) || now - this.m_unfound[i].leftAt > 30.0 {
+        ArrayErase(this.m_unfound, i);
+      }
+      i -= 1;
+    }
+    if ArraySize(absent.parts) > 0 && ArraySize(this.m_unfound) < 256 {
+      absent.leftAt = now;
+      ArrayPush(this.m_unfound, absent);
+    }
+  }
+
+  // What was kept of this body so, taken.
+  private func TakeUnfound(body: ref<GameObject>) -> array<wref<IComponent>> {
+    let parts: array<wref<IComponent>>;
+    let i = ArraySize(this.m_unfound) - 1;
+    while i >= 0 {
+      if this.m_unfound[i].body == body {
+        for part in this.m_unfound[i].parts {
+          ArrayPush(parts, part);
+        }
+        ArrayErase(this.m_unfound, i);
+      }
+      i -= 1;
+    }
+    return parts;
+  }
+
   private func PartsBack(body: ref<GameObject>) -> Void {
+    for component in this.TakeUnfound(body) {
+      if IsDefined(component) {
+        TandemVisibility.PartOn(component);
+      }
+    }
     for absent in this.m_absent {
       if absent.body == body {
         for component in absent.parts {
           if IsDefined(component) {
-            component.Toggle(true);
+            TandemVisibility.PartOn(component);
           }
         }
         absent.wasOn = absent.parts;
         ArrayClear(absent.parts);
       }
     }
+  }
+
+  private static func PartOn(part: ref<IComponent>) -> Void {
+    part.Toggle(true);
   }
 
   // The least of it: not drawn, an NPC not walked into (a body on its way out
@@ -680,6 +726,7 @@ public class TandemVisibility {
         was.body = body;
         was.at = body.GetWorldPosition();
         was.away = true;
+        was.parts = this.TakeUnfound(body);
         ArrayPush(this.m_new, was);
         ArrayPush(this.m_newAt, this.m_now + 1.0);
       }
@@ -1110,6 +1157,7 @@ public class TandemVisibility {
       let absent = this.m_absent[this.m_hides.next];
       let body = this.Here(absent);
       if !IsDefined(body) {
+        this.KeepUnfound(absent, now);
         this.Drop(this.m_hides.next);
       } else {
         this.m_hides.next += 1;

@@ -141,4 +141,25 @@ public class TandemVmTestRealComeBack {
     TandemVmEqualInt(Cast<Int32>(TandemBench.PartnerGigOf(host, you)), 1, "back: the host knows of our gig again");
     TandemVmAssert(TandemBench.PartnerHolds(host, you), "back: and leaves us its region again");
   }
+
+  // The player hosts while it waits: the wait is over, our own save loads first,
+  // and we host in that world, never in the host's.
+  public static func TestWeHostWhileWaiting() -> Void {
+    let host = TandemVmTestRealComeBack.Host();
+    let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.Seconds(12.0);
+    TandemBench.PartnerLeaves(host, false);
+    VmBench.Seconds(6.0);
+    TandemVmTestRealComeBack.Waits(system, "6 s");
+    VmCommand.Give("coop host");
+    VmBench.Seconds(2.0);
+    TandemVmAssert(!TandemNative.Waiting(), "the wait over");
+    TandemVmEqualInt(TandemProgress.LeaveStep(), 5, "our own save loading");
+    TandemVmAssert(TandemNative.You() == 0u, "no session in the host's world");
+    VmBench.Load(new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.Seconds(6.0);
+    TandemVmAssert(TandemNative.IsHost() && TandemNative.You() == 1u, "we host, in our own world");
+    TandemVmAssert(!TandemWorldOverlay.TripHome(), "nothing of the host's left to go home from");
+    TandemVmTestRealComeBack.Free("hosting");
+  }
 }

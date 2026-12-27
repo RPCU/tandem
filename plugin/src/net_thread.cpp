@@ -246,18 +246,12 @@ struct NetThread::Impl {
   std::optional<proto::Presence> lastPresence;
   std::optional<std::vector<std::uint64_t>> lastStatusVisuals;
 
-  // Every other player in the session with its life (up unless it said
-  // otherwise), for the game thread (Revive.reds). Cheap: the runtime keeps
-  // it only when it changed.
+  // The others here with their lives, for the game thread (Revive.reds). Cheap:
+  // the runtime keeps it only when it changed.
   static void PublishLives(const Endpoint &endpoint) {
-    std::vector<proto::Vitals> others;
-    for (const auto &[id, info] : endpoint.Players()) {
-      if (id == endpoint.You())
-        continue;
-      const auto it = endpoint.Lives().find(id);
-      others.push_back(it != endpoint.Lives().end() ? it->second : proto::Vitals{.player = id});
-      others.back().revision = 0; // only life and flags matter to the scripts
-    }
+    auto others = endpoint.OthersHere();
+    for (auto &vitals : others)
+      vitals.revision = 0; // only life and flags matter to the scripts
     Runtime::Get().SetOthersLives(std::move(others));
   }
 

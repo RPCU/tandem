@@ -3977,6 +3977,17 @@ TEST_CASE("a guest silent past the timeout is away, then back under its id, its 
     return host->Players().size() == 3 && a->IsJoined() && b->IsJoined();
   }));
   const auto id = a->You();
+  // Its V is down as its line goes.
+  const auto lifeOf = [&](const Endpoint &game) -> std::optional<proto::Life> {
+    for (const auto &vitals : game.OthersHere())
+      if (vitals.player == id)
+        return vitals.life;
+    return std::nullopt; // not among those here
+  };
+  a->SetLocalVitals({.life = proto::Life::Down});
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
+    return lifeOf(*host) == proto::Life::Down && lifeOf(*b) == proto::Life::Down;
+  }));
 
   // No goodbye: away at the timeout, everywhere, not gone.
   a.reset();
@@ -3986,8 +3997,12 @@ TEST_CASE("a guest silent past the timeout is away, then back under its id, its 
   };
   REQUIRE(Pump({host.get(), b.get()}, [&](std::size_t i, const auto &events) {
     watch(i, events);
+    // Down, then not here: never up in between (said "back up" on every screen).
+    CHECK(lifeOf(i == 0 ? *host : *b) != proto::Life::Up);
     return !atHost.away.empty() && !atB.away.empty();
   }));
+  CHECK_FALSE(lifeOf(*host));
+  CHECK_FALSE(lifeOf(*b));
   CHECK(atHost.away.front() == std::pair{id, true});
   CHECK(atB.away.front() == std::pair{id, true});
   CHECK(host->IsAway(id));
@@ -4009,6 +4024,13 @@ TEST_CASE("a guest silent past the timeout is away, then back under its id, its 
   CHECK_FALSE(host->IsAway(id));
   CHECK_FALSE(b->IsAway(id));
   CHECK(host->Players().at(id).name == "a");
+  // Its game says its life again: down still.
+  back->SetLocalVitals({.life = proto::Life::Down});
+  CHECK(Pump({host.get(), b.get(), back.get()}, [&](std::size_t i, const auto &events) {
+    if (i < 2)
+      watch(i, events);
+    return lifeOf(*host) == proto::Life::Down && lifeOf(*b) == proto::Life::Down;
+  }));
 
   // Past the old grace time: nobody saw it leave.
   PumpFor({host.get(), b.get(), back.get()}, kGrace.grace, watch);
