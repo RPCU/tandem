@@ -13,6 +13,8 @@ TEST_CASE("loose parts: never more than the engine has room for, and none left o
   CHECK(loose::Stretches(std::vector<bool>(300, false)) == std::vector<std::size_t>{300});
   CHECK(loose::Stretches(std::vector<bool>(160, true)) == std::vector<std::size_t>{160});
   CHECK(loose::Stretches(std::vector<bool>(161, true)) == std::vector<std::size_t>{160, 161});
+  CHECK(loose::Stretches(std::vector<bool>(45, true), 20) == std::vector<std::size_t>{20, 40, 45});
+  CHECK(loose::Stretches(std::vector<bool>(2, true), 0) == std::vector<std::size_t>{1, 2});
   // The body that crashed: 219 at least, some of its parts on others.
   std::vector<bool> body;
   for (int i = 0; i < 400; ++i)

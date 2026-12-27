@@ -1094,6 +1094,7 @@ struct TandemNative : Red::IScriptable {
   static std::int32_t LooseParts(Red::Handle<Red::ent::Entity> entity) {
     return engine::LooseParts(entity.GetPtr());
   }
+  static void TestPartsStretch(std::int32_t most) { engine::TestStretch(most); }
   static Red::CString LoosePartNames(Red::Handle<Red::ent::Entity> entity) {
     return Red::CString(engine::LoosePartNames(entity.GetPtr()).c_str());
   }
@@ -3356,6 +3357,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(HasOwnLook);
   RTTI_METHOD(LooseParts);
   RTTI_METHOD(LoosePartNames);
+  RTTI_METHOD(TestPartsStretch);
   RTTI_METHOD(WearFeet);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);

@@ -711,6 +711,8 @@ public native class TandemNative extends IScriptable {
   // and their names, each once with how often.
   public static native func LooseParts(entity: ref<Entity>) -> Int32
   public static native func LoosePartNames(entity: ref<Entity>) -> String
+  // (tests) How many of them the guard hands over at once (0: its own number).
+  public static native func TestPartsStretch(most: Int32) -> Void
   // The arm cyberware drawn in a puppet's hand (arms: 0 none, 1 mantis
   // blades, 2 gorilla arms, 3 monowire, 4 launcher): its meshes on the body,
   // in its player's own skin and style. The keys put on, 0 nothing to change,
