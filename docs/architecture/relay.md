@@ -377,7 +377,7 @@ tested in `hostid_test.go`; the C++ twin in `core/src/relay.cpp`, tested in
   another replica (family 4 or 6, that replica's address) from whoever
   holds the key. A session that goes on from another of the host's (its
   public address changed, its game crashed) says that one's secret after the
-  64 bytes (80 in all, sent only then): the relay takes guests of the last 4
+  64 bytes (80 in all, sent only then, the plain form after it for an older relay): the relay takes guests of the last 4
   such sessions, 5 minutes each (`hostWasFor`, `goesOnFrom`). Another session
   that names none, or one the relay does not know of while it knows others,
   forgets them. At most `MaxHostIDs` (4096) bindings, `MaxHostIDsPerSource`

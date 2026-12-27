@@ -1409,9 +1409,14 @@ void RelayLink::BindHostId(enet_uint32 now) {
   }
   bytes.insert(bytes.end(), std::begin(raw), std::end(raw));
   AppendBe16(bytes, static_cast<std::uint16_t>(Same(m_hostAt, m_relay) ? 0 : m_relay.port));
-  auto padded = Padded(std::move(bytes));
-  if (m_was) // past the padding: a relay's older form ends there
-    padded.insert(padded.end(), m_was->begin(), m_was->end());
+  const auto padded = Padded(std::move(bytes));
+  if (m_was) {
+    // The session before, past the padding. A relay that does not know this
+    // form drops it: the plain one follows (and forgets nothing of the first).
+    auto after = padded;
+    after.insert(after.end(), m_was->begin(), m_was->end());
+    SendTo(m_outer, m_hostAt, after.data(), after.size());
+  }
   SendTo(m_outer, m_hostAt, padded.data(), padded.size());
   m_hostBoundMs = now;
   m_hostBinding = true;
