@@ -277,3 +277,27 @@ TEST_CASE("the ledger keeps its hosts' names, packed in its words") {
   CHECK(full.HostName(HostHash("host 0")) == "host 0");
   CHECK(full.HostName(HostHash("host " + std::to_string(kMaxHostNames))).empty());
 }
+
+TEST_CASE("a host that never stops naming quests, rewards and vehicles does not fill our save") {
+  Ledger ledger;
+  std::size_t paid = 0, helped = 0, cars = 0;
+  ledger.NoteQuest(1, QuestKind::SideQuest, OwnState::Done, 1);
+  for (std::uint32_t i = 0; i < 20000; ++i) {
+    ledger.NoteQuest(100 + i, QuestKind::Unknown, OwnState::Unknown, 1);
+    paid += ledger.PayReward(100 + i, 7) == Pay::Yes ? 1 : 0;
+    helped += ledger.PayReward(1, 100 + i) == Pay::Helper ? 1 : 0;
+    cars += ledger.NoteVehicle(100 + i, 1, false) ? 1 : 0;
+  }
+  CHECK(ledger.Entries().size() == kMaxEntries);
+  CHECK(paid + helped == kMaxPaid);
+  CHECK(cars == kMaxVehicles);
+  CHECK(ledger.Pack().size() == 2 * (kMaxEntries + kMaxPaid + kMaxVehicles));
+  // Full: what it has still stands, a quest known goes on, and a save is read whole.
+  CHECK(ledger.PayReward(100, 7) == Pay::AlreadyPaid);
+  CHECK_FALSE(ledger.PayInOwnStory(100, 7));
+  ledger.NoteCompleted(100);
+  CHECK(ledger.Find(100)->completed);
+  Ledger back;
+  back.Unpack(ledger.Pack());
+  CHECK(back == ledger);
+}

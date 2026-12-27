@@ -658,7 +658,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Said-GameVersion", "This tandem is made for Cyberpunk 2077 patch {1}; your game is version {2}. Co-op is off. Update your game, or install the tandem release made for it.");
     this.Text("Tandem-Said-ModMissing", "{1} is not installed: tandem needs it, {2} or newer. Co-op is off. Close the game and extract the whole tandem zip into the game's folder again: {1} is in it.");
     this.Text("Tandem-Said-ModOld", "{1} is too old: tandem needs {2} or newer. Co-op is off. Close the game and extract the whole tandem zip into the game's folder again: the right {1} is in it.");
-    this.Text("Tandem-Said-ScriptsMissing", "Some of tandem's files are missing (r6/scripts/tandem). Co-op is off. Close the game and extract the whole tandem zip into the game's folder again.");
+    this.Text("Tandem-Said-ScriptsMissing", "Some of tandem's files are missing (red4ext/plugins/tandem/scripts). Co-op is off. Close the game and extract the whole tandem zip into the game's folder again.");
     this.Text("Tandem-Said-TweaksMissing", "Some of tandem's files are missing (r6/tweaks/tandem). Co-op is off. Close the game and extract the whole tandem zip into the game's folder again.");
     this.Text("Tandem-Said-ExpansionDisabled", "Phantom Liberty is owned but not installed or not enabled in this game. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Install and enable it. Co-op is off.");
     this.Text("Tandem-Said-ExpansionMissing", "This game does not have the Phantom Liberty expansion. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Co-op is off.");
@@ -1017,6 +1017,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Comms-AnsweredByYou", "{1} (you are on it)");
     this.Text("Tandem-Comms-YourPing", "Your ping");
     this.Text("Tandem-Tip-Ping", "Mark what you look at for your partners");
+    this.Text("Tandem-Seat-Scan", "Scan and quickhack");
     this.Text("Tandem-Comms-TheirPing", "{1}'s ping");
     this.Text("Tandem-Comms-YourTarget", "Your team target");
     this.Text("Tandem-Comms-TheirTarget", "{1}'s target: focus it");
@@ -1577,7 +1578,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Said-GameVersion", "Ce tandem est fait pour le patch {1} de Cyberpunk 2077 ; votre jeu est en version {2}. La coop est désactivée. Mettez votre jeu à jour, ou installez la version de tandem faite pour lui.");
     this.Text("Tandem-Said-ModMissing", "{1} n'est pas installé : tandem en a besoin, en version {2} ou plus récente. La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu : {1} est dedans.");
     this.Text("Tandem-Said-ModOld", "{1} est trop ancien : tandem a besoin de la version {2} ou plus récente. La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu : le bon {1} est dedans.");
-    this.Text("Tandem-Said-ScriptsMissing", "Des fichiers de tandem sont absents (r6/scripts/tandem). La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu.");
+    this.Text("Tandem-Said-ScriptsMissing", "Des fichiers de tandem sont absents (red4ext/plugins/tandem/scripts). La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu.");
     this.Text("Tandem-Said-TweaksMissing", "Des fichiers de tandem sont absents (r6/tweaks/tandem). La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu.");
     this.Text("Tandem-Said-ExpansionDisabled", "Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). Installez-le et activez-le. La coop est désactivée.");
     this.Text("Tandem-Said-ExpansionMissing", "Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). La coop est désactivée.");
@@ -1924,6 +1925,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Comms-AnsweredByYou", "{1} (vous vous en occupez)");
     this.Text("Tandem-Comms-YourPing", "Votre signal");
     this.Text("Tandem-Tip-Ping", "Signaler à vos partenaires ce que vous regardez");
+    this.Text("Tandem-Seat-Scan", "Scanner et pirater");
     this.Text("Tandem-Comms-TheirPing", "Signal de {1}");
     this.Text("Tandem-Comms-YourTarget", "Votre cible d'équipe");
     this.Text("Tandem-Comms-TheirTarget", "Cible de {1} : concentrez-vous dessus");

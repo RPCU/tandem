@@ -7,8 +7,9 @@
 // our V under their own look (research appearance.md §13.520).
 //
 // Two hooks, on what every one of them starts by: a puppet of ours is given
-// no customization, as a body of the other sex is. A third on what an arm
-// cyberware in a body's hand asks of it: our V's drawn arms, in our skin. Told by the entity's id,
+// no customization, as a body of the other sex is. A third on what
+// puts the look of an arm cyberware in a body's hand on that body: our V's
+// drawn arms, in our skin. Told by the entity's id,
 // registered as the body is asked for (TandemNative.RegisterPuppet): our own
 // V, its doubles (photo mode, a mirror, a menu's doll) and a scene's V are
 // never one.

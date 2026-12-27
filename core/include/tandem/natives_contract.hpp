@@ -2,7 +2,7 @@
 // The installed scripts' natives against the DLL's, at run time
 // (degradations.md, "scripts natives"): `task natives:check` compares each
 // *Natives.reds with its .cpp before a build leaves; this compares what is
-// installed on the player's machine (r6/scripts/tandem, a stale copy beside
+// installed on the player's machine (compat::ScriptsFolder, a stale copy beside
 // a new DLL) with what the DLL registered. Pure: the plugin reads the files
 // and the RTTI, this parses and compares.
 

@@ -1751,6 +1751,12 @@ the judge of a run (`tools/run-judge.py`).
 When the queue grows it is harsher than the game by some seconds; when it
 does not, the two agree. One drive, one place, one time of day.
 
+- **A car handed to us** (`handed-over-queue`, `M` in a case): the engine puts a
+  standing car on its lane some metres ahead as it joins, and the case's
+  `# joins:` says where it did in that run. Wrong on 94b1bcb0f (before #1446):
+  two cars 1.1 m apart, as in the game at 17:33; right after it, the second
+  waiting behind the first. It shows that the car waits, not where the engine
+  would put it.
 - **What the living world makes up**: a body comes 0.23 s after it is asked for, a
   seat is taken at once and kept, every car is one record, the frames are 30 a
   second, no ground, no crowd of our own.
@@ -1779,9 +1785,15 @@ scenarios of a push, a dozen at most.
   caught**: `combat-friendly-fire-off` and `session-load-npcs` before their
   mends of 2026-12-24 (b6cb1a8ce, 27837e932): a scenario that never asks whether
   its subject happened looks well here (`happened N WHAT` is for that).
-- Two in three of a sample of 24 could be learnt; the others stage what the
-  stand-in has no idea of (a car's speed, a body turned, a save's folder) and
-  read `not rehearsed`.
+- About two in three can be learnt. The others compare measures with one another
+  (two places, a car's speed on both games, a sum of money, where texts lie):
+  numbers made up for them would prove nothing, and they read `not rehearsed`.
+  A mistake of bash in one is `WRONG` all the same, as far as it came.
+- A command that fails with nobody looking at its status ends a scenario when it
+  is none (a misspelt helper) or a judge of its own (python3, a tool); any other
+  is said, `(went on past a status of …)`, and passed over (`gave_up`,
+  `tools/scenario.sh`). Until 2026-12-26 all were passed over unsaid. The
+  rehearsal's controls plant a misspelt helper each time.
 - It has no engine and runs none of our scripts. A pass says nothing about the
   mod, nor that a real game ever says the line (`tools/scenarios-seen.py`).
 - It plays in a process namespace of its own, on instances named `fake-…`, and

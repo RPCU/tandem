@@ -96,7 +96,7 @@ THIRD_PARTY_LICENSES file gives.
 Shipped as its authors released it (the redscript-release pin):
 
   redscript  (MIT, jac3km4)         engine/tools/scc.exe and its files:
-                                    compiles r6/scripts/tandem
+                                    compiles tandem's scripts
 
 ArchiveXL (MIT, Pavel Siberx) is built the same way (deps/archivexl) but
 not shipped: tandem does not need it.

@@ -54,8 +54,9 @@ constexpr Row kRows[] = {
     {"Said-ModMissing", "{} is not installed ({}). tandem needs {} {} or newer. Co-op is off.", 0,
      3},
     {"Said-ModOld", "{} {} is too old: tandem needs {} or newer. Co-op is off.", 0, 2},
-    {"Said-ScriptsMissing", "tandem's scripts are missing (r6/scripts/tandem): install the whole "
-                            "release again. Co-op is off."},
+    {"Said-ScriptsMissing",
+     "tandem's scripts are missing (red4ext/plugins/tandem/scripts): install the whole "
+     "release again. Co-op is off."},
     {"Said-TweaksMissing", "tandem's tweaks are missing (r6/tweaks/tandem): install the whole "
                            "release again. Co-op is off."},
     {"Said-ExpansionDisabled",
