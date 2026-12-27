@@ -2071,6 +2071,23 @@ TEST_CASE("home: a record a save holds goes at the next read, its mark unwritten
   CHECK(s.MoneyAtTheNextLoad() == Base().money + 777);
 }
 
+// Saved with the gains, then the player loads the save before them: that save's
+// own word, told first (Story.reds Begin), is the one its records go by.
+TEST_CASE("home: an older save loaded after the gains were saved speaks for itself") {
+  // The record's file could not be marked: still the older save's, given to it.
+  GivenInASession back;
+  const auto older = back.save;
+  CHECK(Applied(back.hand, back.loaded, back.running));
+  back.save = older; // (its V the one before the gains, `saved`)
+  CHECK(back.MoneyAtTheNextLoad() == Base().money + 777);
+  REQUIRE(back.disk.size() == 1);
+  // And the save with them, loaded again: not twice.
+  back.save = {.owed = 0, .took = 1000};
+  back.saved.money += 777;
+  CHECK(back.MoneyAtTheNextLoad() == Base().money + 777);
+  CHECK(back.disk.empty());
+}
+
 TEST_CASE("home: a join's stamp and a record in hand end with their world") {
   GivenInASession other;
   other.joinStamp = 2000;

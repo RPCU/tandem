@@ -126,6 +126,19 @@ public abstract class VmStubsVRecord {
     TandemVmSetStr("told", TandemVmGetStr("told") + s"stamps \(owed) \(took); ");
   }
 
+  public static func TandemWorldOverlay_SaveTrades(words: array<Uint64>) -> Void {}
+
+  public static func TandemTrade_LeftOverLoaded(words: array<Uint64>) -> Void {}
+
+  public static func TandemStory_OwnStandingGigs(words: array<Uint64>) -> array<Uint32> {
+    let none: array<Uint32>;
+    return none;
+  }
+
+  public static func TandemNative_RecorderStreams() -> Uint32 {
+    return 0u;
+  }
+
   public static func TandemWorldOverlay_RecordLoad() -> Bool {
     TandemVmSetStr("told", TandemVmGetStr("told") + "read; ");
     return false;
@@ -350,6 +363,13 @@ private func SnapshotDevelopment(which: Int32, player: ref<PlayerPuppet>) -> Voi
 
 @wrapMethod(TandemUsedForGood)
 private func TakeLevels(player: ref<PlayerPuppet>, now: Float) -> Void {}
+
+// The save's persistent stamps, as the load brings them.
+@addMethod(TandemStorySystem)
+public func VmStamps(owed: Uint64, took: Uint64) -> Void {
+  this.m_vOwed = owed;
+  this.m_vTook = took;
+}
 
 @addMethod(TandemVRecord)
 public func VmTestRound(now: Float) -> Void {
@@ -629,6 +649,24 @@ public class TandemVmTestVRecord {
     TandemVRecordTest.Command(GetGameInstance(), "test query vitem took 4242");
     TandemVmEqualStr(TandemVmGetStr("told"), "loaded; stamps 0 4242; read; ", "a load's order");
     TandemVmSet("system:TandemStorySystem", null);
+  }
+
+  // A world loaded: its save's own stamps are told before any record is read,
+  // whatever the world before ended with (an older save, loaded after one with
+  // the gains: its record's file went by the later one's word otherwise).
+  public static func TestALoadTellsItsOwnStampsFirst() -> Void {
+    TandemVmTestVRecord.Scene();
+    let story = new VmStory();
+    story.VmStamps(1000ul, 0ul);
+    TandemVmSetInt("storyOff", 1);
+    TandemVmSetInt("thawed", 1);
+    TandemVmSetStr("told", "");
+    story.Begin();
+    TandemVmEqualStr(TandemVmGetStr("told"), "loaded; stamps 1000 0; read; ", "the load, its stamps, then the records");
+    // Begun again in this world: no load told.
+    TandemVmSetStr("told", "");
+    story.Begin();
+    TandemVmAssert(!StrContains(TandemVmGetStr("told"), "loaded; "), TandemVmGetStr("told"));
   }
 
   // Steps that never take (7 rounds): the rest is said, the save comes.
