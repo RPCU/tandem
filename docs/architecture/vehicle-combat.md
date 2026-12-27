@@ -212,9 +212,13 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   within that window either side cancels it (the copy is drawn a little in
   the past, so our side may come first or second). One push per contact,
   never two; a push older than 1.5 s or above 25 m/s is dropped.
-  So a partner's car stands like a wall for the one who hits it, and moves on
-  both screens once its own game has had the push or felt the contact.
-  Scenario `wheels-pushed` (not run).
+  A partner's car that stands takes our push on our screen
+  at once too (`TandemVehicleMoves.Shove`: out of our hold, the same push,
+  6 m/s at most, for 0.8 s; then led back over 0.7 s to where its owner says,
+  whose game has pushed it by then). Not run in game. One that drives, and a
+  bike, are a wall still for the one who hits them, and move on both screens
+  once their own game has had the push or felt the contact. Scenarios
+  `wheels-shove` (the hitter's side) and `wheels-pushed` (the owner's); not run.
 - **A car into an NPC.** On the driver's game the proxy is hit by the
   game's own vehicle hit (the damage goes to the NPC's owner as
   `NpcStrike`, as any hit on a proxy); the physical half goes as `NpcRam`

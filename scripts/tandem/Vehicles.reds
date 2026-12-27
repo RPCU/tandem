@@ -563,4 +563,8 @@ public class TandemMoved {
   // times the engine took that hold away (moves::HoldLost).
   public let held: Bool;
   public let holdLost: Int32;
+  // Pushed by our car (TandemVehicleMoves.Shove): since when (0.0: not), and
+  // how far from its owner's word it was as it is led back.
+  public let shovedAt: Float;
+  public let shovedOff: Vector4;
 }
