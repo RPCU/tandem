@@ -72,6 +72,7 @@ mark
 at "$px $py $pz" lower
 pause 10 # settle: past the seconds its people take to stream in
 people_now "back there"
+reject 'own: [^ ]+ reads as open in this world'
 reject 'own: people of [^ ]+: [1-9][0-9]* on,'
 reject 'own: people of .* [1-9][0-9]* as bodies'
 reject "own: people of .*not in our world's record"

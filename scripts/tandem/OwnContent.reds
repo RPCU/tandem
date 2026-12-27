@@ -70,7 +70,8 @@ public class TandemOwnContent {
     this.m_story = story;
   }
 
-  // The story's tick: at home (solo) the pass, a guest playing its watch.
+  // The story's tick: at home (`solo`: in our own world, never the host's,
+  // TandemStorySystem.Solo) the pass, a guest playing its watch.
   public func StoryTick(now: Float, solo: Bool, guest: Bool, apart: Bool) -> Void {
     if IsDefined(this.m_soak) && this.m_soak.Running() {
       this.m_soak.Tick(this.m_game, now);
@@ -270,7 +271,9 @@ public class TandemOwnContent {
         this.NotePeople(this.IdOf(key));
       }
     }
-    this.m_settled = left == 0;
+    // (12 passes, a minute: what does not stand by then is tried again at the
+    // next load.)
+    this.m_settled = left == 0 || this.m_tries >= 12;
     ArrayClear(this.m_pins);
     ArrayClear(this.m_markers);
   }
@@ -283,27 +286,66 @@ public class TandemOwnContent {
     let gig = (state & 2) != 0;
     let id = this.IdOf(key);
     let mappin = this.PinOf(gig ? this.PinMarker(id) : key, key);
-    let step = TandemStory.OwnHomeStep((state & 8) != 0, IsDefined(mappin), this.m_tries);
+    // One counted as standing whose pin is open in this world was counted in
+    // another one (own-hustle-saved, 2026-12-27: the pass ran between the
+    // leave and our own save's load): made to stand here.
+    let stands = (state & 8) != 0 && (!IsDefined(mappin) || this.PinDone(mappin));
+    let step = TandemStory.OwnHomeStep(stands, IsDefined(mappin), this.m_tries);
     if step != 2 {
       return step == 1;
     }
+    return this.Make(key, id, gig, gig ? key : this.QuestHash(id, (state & 4) != 0), mappin, now);
+  }
+
+  // Its facts, its journal quest and its pin set done; counted once they read
+  // so. False: they do not, asked again.
+  private func Make(key: Uint32, id: String, gig: Bool, hash: Uint32, mappin: ref<IMappin>, now: Float) -> Bool {
     let facts = this.SetFacts(id);
-    let quest = this.SetQuest(gig ? key : this.QuestHash(id, (state & 4) != 0));
+    let quest = this.SetQuest(hash);
     let pin = this.SetPin(mappin, this.NameOf(id, key));
+    if facts > 0 || quest || pin {
+      ArrayPush(this.m_appliedKeys, key);
+      ArrayPush(this.m_appliedAt, now);
+    }
+    if !this.ReadsDone(id, hash, mappin) {
+      TandemNative.Log(s"own: \(gig ? "gig" : "activity") \(this.NameOf(id, key)) does not read as done at home yet: \(facts) fact(s) set, quest set done \(quest), pin set done \(pin) (on our map \(IsDefined(mappin))), pass \(this.m_tries)");
+      return false;
+    }
+    // Counted only now, in the save that holds it.
     TandemStory.OwnApplied(key);
     this.m_story.PersistLedger();
     if gig {
       this.m_apartDue = true;
-    }
-    if facts > 0 || quest || pin {
-      ArrayPush(this.m_appliedKeys, key);
-      ArrayPush(this.m_appliedAt, now);
     }
     TandemNative.Log(s"own: \(gig ? "gig" : "activity") \(this.NameOf(id, key)) stands at home: \(facts) fact(s) set, quest set done \(quest), pin set done \(pin) (on our map \(IsDefined(mappin)))");
     if !TandemStory.OwnKnown(id) {
       TandemDegraded.Fallback("own content partly done", s"\(this.NameOf(id, key)): not in the catalogue, its pin only");
     }
     return true;
+  }
+
+  private func PinDone(mappin: ref<IMappin>) -> Bool {
+    return IsDefined(mappin) && EnumInt(mappin.GetPhase()) == 0;
+  }
+
+  // Read back in our own world: its pin, its facts, its journal quest.
+  private func ReadsDone(id: String, questHash: Uint32, mappin: ref<IMappin>) -> Bool {
+    let done = this.PinDone(mappin);
+    let quests = GameInstance.GetQuestsSystem(this.m_game);
+    for fact in TandemStory.OwnFacts(id) {
+      done = done && quests.GetFactStr(fact) >= 1;
+    }
+    let journal = this.m_story.JournalOf();
+    let entry: wref<JournalEntry> = null;
+    if questHash != 0u {
+      entry = journal.GetEntry(questHash);
+    }
+    return done && (!IsDefined(entry) || Equals(journal.GetEntryState(entry), gameJournalEntryState.Succeeded));
+  }
+
+  // Nothing left to do at home in this load.
+  public func AtRest() -> Bool {
+    return this.m_settled && !this.m_apartDue && ArraySize(this.m_people) == 0;
   }
 
   // ---- an activity's people (core own::PeopleOf) ----
@@ -521,7 +563,8 @@ public class TandemOwnContent {
   // as ours. `story own reward`: the test's reward again (the guard).
   // `story own apart all`: every gig of the catalogue told to the hook as
   // done apart (own-gig-home); `story own apart off`: the ledger's again.
-  // `story own people`: how the people of the activities that stand here are.
+  // `story own people`: whether each piece reads as done here, and how the
+  // people of the activities that stand here are.
   // `story own soak N PEOPLE` (a test game): PEOPLE switched on and off N
   // times where our V stands (People.reds).
   // script logic: a test command's dispatch, no rule.
@@ -563,6 +606,16 @@ public class TandemOwnContent {
   }
 
   private func SayPeople() -> Void {
+    let keys = TandemStory.OwnKeys();
+    this.Scan(keys);
+    for key in keys {
+      let id = this.IdOf(key);
+      let gig = (TandemStory.OwnStateOf(key) & 2) != 0;
+      let done = this.ReadsDone(id, gig ? key : 0u, this.PinOf(gig ? this.PinMarker(id) : key, key));
+      TandemNative.Log(s"own: \(this.NameOf(id, key)) reads as \(done ? "done" : "open") in this world");
+    }
+    ArrayClear(this.m_pins);
+    ArrayClear(this.m_markers);
     for id in this.m_peopleOf {
       let people = TandemStory.OwnPeople(id);
       for ref in people {

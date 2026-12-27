@@ -478,8 +478,16 @@ Not set: the district achievement's count (its guard fact,
 `*_achievement_finished`, is left for the game's own bugfixing, which
 reads the journal: unverified), and **the quest graph's position** (no
 script call moves a phase: E§13.29). So an activity's graph still waits
-where the join's save left it. **Its people are sent away** (2026-12-27, not
-run in game): its phase activates its communities and spawners as it starts,
+where the join's save left it. A piece is made to
+stand in our own world only (`TandemStorySystem.Solo`: never between a
+session's end and the load of our own save, the host's world still in memory),
+and counted in the ledger only once its pin, facts and journal quest read as
+done there; one a save counts while its pin is open is put right. At a load
+with no session a tick of its own does it (`BeginOwnAtHome`), at rest again
+within a minute. Until 2026-12-27 the pass could run in that gap: counted in
+the host's world, the activity stayed open at home, its people gone
+(`own-hustle-saved`). **Its people are sent away** (2026-12-27; `own-hustle-gone`
+and two soaks of 48 switches passed in game): its phase activates its communities and spawners as it starts,
 long before a V comes by, and deactivates them at its end, so the join's save
 has them out and the fight stood there again under a done pin. The pass sends
 away each of them its phase switches both ways (`own::PeopleOf`,

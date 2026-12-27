@@ -4,6 +4,15 @@
 // the ledger's natives record what they were told.
 
 public abstract class VmStubsOwnContent {
+  // A quest's facts by their text.
+  public static func QuestsSystem_GetFactStr(factName: String) -> Int32 {
+    return TandemVmGetInt("fact " + factName);
+  }
+
+  public static func QuestsSystem_SetFactStr(factName: String, value: Int32) -> Void {
+    TandemVmSetInt("fact " + factName, value);
+  }
+
   // The pins the test says our own game just completed.
   public static func TandemStory_OwnWatch(ours: Bool, markers: array<Uint32>, phases: array<Int32>) -> array<Uint32> {
     TandemVmSetStr("ownwatch", s"\(ours) \(ArraySize(markers))");
@@ -54,10 +63,41 @@ public abstract class VmStubsOwnContent {
       ArrayPush(keys, 22u);
       ArrayPush(keys, 23u);
     }
+    // One activity done in co-op (OwnStateOf: "own state").
+    if TandemVmGetInt("own piece") > 0 {
+      ArrayPush(keys, 31u);
+    }
     return keys;
   }
 
+  public static func TandemStory_OwnApplied(key: Uint32) -> Void {
+    TandemVmSetInt("own state", TandemVmGetInt("own state") | 8);
+  }
+
+  public static func TandemStory_OwnKnown(id: String) -> Bool {
+    return true;
+  }
+
+  public static func TandemStory_OwnFacts(id: String) -> array<String> {
+    let facts: array<String>;
+    if Equals(id, "ma_vm_31") {
+      ArrayPush(facts, "ma_vm_31_finished");
+    }
+    return facts;
+  }
+
+  // own::StepAtHome.
+  public static func TandemStory_OwnHomeStep(applied: Bool, pinFound: Bool, tries: Int32) -> Int32 {
+    if !pinFound && tries < 12 {
+      return 0;
+    }
+    return applied ? 1 : 2;
+  }
+
   public static func TandemStory_OwnStateOf(key: Uint32) -> Int32 {
+    if key == 31u {
+      return 1 | TandemVmGetInt("own state");
+    }
     if key == 21u {
       return 1 | 2 | 4 | 8;
     }
@@ -171,6 +211,12 @@ public class VmOwnStory extends TandemStorySystem {
 }
 
 @addMethod(TandemStorySystem)
+public func VmSolo() -> Bool {
+  this.m_playing = true;
+  return this.Solo();
+}
+
+@addMethod(TandemStorySystem)
 public func VmJournal() -> Void {
   this.m_journal = GameInstance.GetJournalManager(GetGameInstance());
 }
@@ -273,6 +319,113 @@ public class TandemVmTestOwnContent {
     }
     TandemVmEqualInt(StrLen(TandemVmGetStr("sent away")), 15 * StrLen("s #vm_car; c #vm_com; "), "asked 15 times each");
     TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "asked off 15 times"), TandemVmGetStr("fallback"));
+    TandemVmSetInt("own people", 0);
+  }
+
+  // Our own world: the piece's pin (its phase: 1 open), its fact, a story
+  // that reads the journal; `state` as the ledger has it.
+  public static func AtHome(phase: Int32, state: Int32) -> ref<VmOwnStory> {
+    VmScene.Reset();
+    let mappins = new VmMappins();
+    TandemVmSet("GetMappinSystem", mappins);
+    mappins.Pin(31u, gamedataMappinVariant.MinorActivityVariant, phase);
+    GameInstance.GetQuestsSystem(GetGameInstance()).SetFactStr("ma_vm_31_finished", 0);
+    TandemVmSetInt("own piece", 1);
+    TandemVmSetInt("own state", state);
+    TandemVmSetInt("own people", 0);
+    let story = new VmOwnStory();
+    story.VmJournal();
+    let entry = new VmJournalEntry();
+    TandemVmSetNative(entry, "hash", ToVariant(31));
+    TandemVmSetNative(entry, "id", ToVariant("ma_vm_31"));
+    TandemVmSet("journal:31", entry);
+    return story;
+  }
+
+  public static func ThePin() -> ref<VmPin> {
+    let mappins = TandemVmGet("GetMappinSystem") as VmMappins;
+    return mappins.vmPins[0] as VmPin;
+  }
+
+  private static func Fact() -> Int32 {
+    return GameInstance.GetQuestsSystem(GetGameInstance()).GetFactStr("ma_vm_31_finished");
+  }
+
+  // The leave, a pass, then the load of our own save (own-hustle-saved,
+  // 2026-12-27 13:58): nothing is counted in the host's world, whose pin reads
+  // done; our own world gets it.
+  public static func TestStandsOnlyInOurOwnWorld() -> Void {
+    let story = TandemVmTestOwnContent.AtHome(0, 0);
+    TandemVmSetInt("tripHome", 1);
+    TandemVmAssert(!story.VmSolo(), "the host's world still in memory: not at home");
+    let theirs = new TandemOwnContent();
+    theirs.Start(GetGameInstance(), story);
+    theirs.StoryTick(1.0, story.VmSolo(), false, false);
+    TandemVmEqualInt(TandemVmGetInt("own state"), 0, "not counted there");
+    // Our own save loaded: open in it.
+    story = TandemVmTestOwnContent.AtHome(1, TandemVmGetInt("own state"));
+    TandemVmSetInt("tripHome", 0);
+    TandemVmAssert(story.VmSolo(), "our own world: at home");
+    let ours = new TandemOwnContent();
+    ours.Start(GetGameInstance(), story);
+    ours.StoryTick(1.0, story.VmSolo(), false, false);
+    TandemVmEqualInt(TandemVmTestOwnContent.ThePin().vmPhase, 0, "its pin done");
+    TandemVmEqualInt(TandemVmTestOwnContent.Fact(), 1, "its fact set");
+    TandemVmEqualInt(TandemVmGetInt("own state"), 8, "counted");
+    TandemVmEqualInt(story.vmPersisted, 1, "in the save");
+    TandemVmAssert(ours.AtRest(), "nothing left to do");
+    TandemVmSetInt("own piece", 0);
+  }
+
+  // Counted by a save, open in its world (the fault's own saves): put right.
+  public static func TestCountedButOpenIsPutRight() -> Void {
+    let story = TandemVmTestOwnContent.AtHome(1, 8);
+    let own = new TandemOwnContent();
+    own.Start(GetGameInstance(), story);
+    own.StoryTick(1.0, true, false, false);
+    TandemVmEqualInt(TandemVmTestOwnContent.ThePin().vmPhase, 0, "its pin done");
+    TandemVmEqualInt(TandemVmTestOwnContent.Fact(), 1, "its fact set");
+    // One that stands is left alone.
+    story = TandemVmTestOwnContent.AtHome(0, 8);
+    own = new TandemOwnContent();
+    own.Start(GetGameInstance(), story);
+    own.StoryTick(1.0, true, false, false);
+    TandemVmEqualInt(TandemVmTestOwnContent.Fact(), 0, "nothing set again");
+    TandemVmEqualInt(story.vmPersisted, 0, "nor counted again");
+    TandemVmSetInt("own piece", 0);
+  }
+
+  // A pin that would not take done: not counted, its people left, tried again
+  // in this load for a minute and at the next.
+  public static func TestNotCountedUntilItReadsDone() -> Void {
+    let story = TandemVmTestOwnContent.AtHome(1, 0);
+    TandemVmTestOwnContent.ThePin().vmRefuses = true;
+    TandemVmSetInt("own people", 1);
+    TandemVmSetInt("people", 5);
+    TandemVmSetInt("bodies", 0);
+    TandemVmSetStr("sent away", "");
+    let own = new TandemOwnContent();
+    own.Start(GetGameInstance(), story);
+    own.StoryTick(1.0, true, false, false);
+    TandemVmEqualInt(TandemVmGetInt("own state"), 0, "not counted");
+    TandemVmEqualStr(TandemVmGetStr("sent away"), "", "the place is not emptied");
+    TandemVmAssert(!own.AtRest(), "asked again");
+    TandemVmTestOwnContent.ThePin().vmRefuses = false;
+    own.StoryTick(6.5, true, false, false);
+    TandemVmEqualInt(TandemVmGetInt("own state"), 8, "counted once it reads done");
+    TandemVmEqualStr(TandemVmGetStr("sent away"), "s #vm_car; c #vm_com; ", "and its people sent away");
+    let i = 0;
+    story = TandemVmTestOwnContent.AtHome(1, 0);
+    TandemVmTestOwnContent.ThePin().vmRefuses = true;
+    own = new TandemOwnContent();
+    own.Start(GetGameInstance(), story);
+    while i < 13 {
+      own.StoryTick(1.0 + Cast<Float>(i) * 5.5, true, false, false);
+      i += 1;
+    }
+    TandemVmAssert(own.AtRest(), "a minute at most in one load");
+    TandemVmEqualInt(TandemVmGetInt("own state"), 0, "left for the next");
+    TandemVmSetInt("own piece", 0);
     TandemVmSetInt("own people", 0);
   }
 

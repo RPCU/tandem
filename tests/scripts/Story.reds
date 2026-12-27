@@ -18,6 +18,8 @@ public abstract class VmStubsStory {
     return you != 0u && playing;
   }
 
+  public static func TandemStory_CarryLoad(words: array<Uint64>) -> Void {}
+
   // What the net thread made of the trades our save keeps.
   public static func TandemTrade_LeftOverSeq() -> Uint32 {
     return Cast<Uint32>(TandemVmGetInt("tradesLeftSeq"));
@@ -130,7 +132,34 @@ public func VmTestTradesLeft() -> Int32 {
   return ArraySize(this.m_tradesLeft);
 }
 
+@addMethod(TandemStorySystem)
+public func VmBeginOwnAtHome() -> Void {
+  this.BeginOwnAtHome();
+}
+
+@addMethod(TandemStorySystem)
+public func VmOwnAtHome() -> Bool {
+  return this.m_ownAtHome;
+}
+
 public class TandemVmTestLiveStoryTick {
+  // A load with no session: our own content done in co-op put right, by a
+  // tick of its own, nothing else of the story side begun; then no more tick.
+  public static func TestOwnContentIsPutRightWithNoSession() -> Void {
+    let story = TandemVmTestOwnContent.AtHome(1, 8);
+    TandemVmSetInt("tripHome", 0);
+    story.VmBeginOwnAtHome();
+    TandemVmFrame(0.6);
+    TandemVmFrame(0.6);
+    TandemVmEqualInt(TandemVmTestOwnContent.ThePin().vmPhase, 0, "open in this world: done now");
+    TandemVmAssert(!story.VmOwnAtHome(), "at rest: its tick ends");
+    // None: no tick at all.
+    TandemVmSetInt("own piece", 0);
+    story = new VmOwnStory();
+    story.VmBeginOwnAtHome();
+    TandemVmAssert(!story.VmOwnAtHome(), "nothing done in co-op: nothing begun");
+  }
+
   // The story's ticks in the next second, `begins` new chains begun in the
   // first of them: ten a second, by whole frames. (One story a test: its
   // chain goes on after it.)

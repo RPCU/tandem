@@ -27,11 +27,6 @@ trap 'saves_back || true; phase_report; early_stop; mirrors_stop; relay_stop' EX
 remote "rm -rf '$kept.part' && [ -d '$saves' ] && cp -aT '$saves' '$kept.part' && mv '$kept.part' '$kept'" ||
   fail "the instance's saves could not be copied aside ($saves)"
 ensure join host_world=on saves=on
-# (With real saves the join chosen makes our own world's save; the role's own join does not: hostworld-join-at-once.)
-game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
-here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
-cmd coop leave
-expect 'coop: left the session' 10
 allow_fallback "host entry"
 mark
 cmd story activity "open"
@@ -48,6 +43,11 @@ for name in niwaki-plaza test-field arasaka-park; do
   fi
 done
 [ -n "$far" ] || fail "no spot 500 m from the activity"
+# (With real saves the join chosen makes our own world's save; the role's own join does not: hostworld-join-at-once.)
+game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
+here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
+cmd coop leave
+expect 'coop: left the session' 10
 mark
 at "$far"
 peer host --mode front --body male
@@ -66,7 +66,7 @@ mark
 pkill -x tandem-peer
 expect 'session ended' 60
 expect 'home: our V.s gains given' 180
-expect 'own: activity .* stands at home: ' 90
+expect 'own: activity .* stands at home: .* pin set done true' 90
 expect 'own: the people of activity .*: [1-9][0-9]* community' 10
 expect 'own: the people of the activities done in co-op are away: [1-9][0-9]* community\(ies\) and spawner\(s\) switched off, 0 still to see to' 60
 since | grep -aoE 'own: sent away .*' | while read -r line; do note "$line"; done
@@ -86,13 +86,16 @@ mark
 cmd test reload
 expect 'campaign: a world loaded' 120
 expect 'playing' 60
-expect 'own: the people of the activities done in co-op are away: 0 community' 60
+# (No session any more: our own content has a tick of its own at a load.)
+expect 'own: our own content done in co-op stands in this world' 90
 mark
 at "$px $py $pz" lower
 pause 10 # settle: past the seconds its people take to stream in
 cmd story own people
 expect 'own: people: said' 10
 since | grep -aoE 'own: people of .*' | while read -r line; do note "$line"; done
+expect 'own: [^ ]+ reads as done in this world' 10
+reject 'own: [^ ]+ reads as open in this world'
 reject 'own: people of [^ ]+: [1-9][0-9]* on,'
 reject 'own: people of .* [1-9][0-9]* as bodies'
 reject "own: people of .*not in our world's record"

@@ -18,6 +18,16 @@ public class TandemStoryTick extends DelayCallback {
   }
 }
 
+public class TandemOwnAtHomeTick extends DelayCallback {
+  public let system: wref<TandemStorySystem>;
+
+  public func Call() -> Void {
+    if IsDefined(this.system) {
+      this.system.OwnAtHomeTick();
+    }
+  }
+}
+
 public class TandemStorySystem extends ScriptableSystem {
   private let m_inGame: Bool;
   // The current tick chain (TandemStoryTick.gen), bumped by Begin and End:
@@ -346,6 +356,7 @@ public class TandemStorySystem extends ScriptableSystem {
     // where no stream ran yet; without it "story: recording solo play"
     // never came, recorder-full 2026-12-20).
     if !TandemStory.StoryOn() && !TandemWorldOverlay.RecordLoad() && !TandemRecord.Story() {
+      this.BeginOwnAtHome();
       return;
     }
     if this.m_inGame {
@@ -2093,9 +2104,57 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_hostTier = 0;
   }
 
-  // Waiting for a lost line is no solo play.
+  // At home: no session, our own world playing. Waiting for a lost line is no
+  // solo play; nor is the moment between a session's end and the load of our
+  // own save, the world still the host's (what was made to stand "at home" in
+  // it was gone with it, and counted: own-hustle-saved, 2026-12-27).
   private func Solo() -> Bool {
-    return !this.m_waiting && TandemStory.Solo(this.m_you, this.m_playing);
+    return !this.m_waiting && TandemStory.Solo(this.m_you, this.m_playing) && !TandemWorldOverlay.TripHome();
+  }
+
+  // A load with no session: our own content done in co-op still made to stand
+  // or put right (one a save counts and the world has open), and its people
+  // sent away, with nothing else of the story side begun. It ends once all is
+  // at rest, or a session begins the story.
+  private let m_ownAtHome: Bool;
+
+  private func BeginOwnAtHome() -> Void {
+    if this.m_inGame || this.m_ownAtHome {
+      return;
+    }
+    TandemStory.CarryLoad(this.m_ledger);
+    let keys = TandemStory.OwnKeys();
+    if ArraySize(keys) == 0 {
+      return;
+    }
+    this.m_ownAtHome = true;
+    this.m_playing = false;
+    this.m_attachedAt = this.Now();
+    this.m_journal = GameInstance.GetJournalManager(this.GetGameInstance());
+    this.m_own = new TandemOwnContent();
+    this.m_own.Start(this.GetGameInstance(), this);
+    this.OwnAtHomeNext();
+  }
+
+  private func OwnAtHomeNext() -> Void {
+    let tick = new TandemOwnAtHomeTick();
+    tick.system = this;
+    GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(tick, 0.5, false);
+  }
+
+  public func OwnAtHomeTick() -> Void {
+    if !this.m_ownAtHome || this.m_inGame {
+      this.m_ownAtHome = false;
+      return;
+    }
+    this.m_playing = TandemStory.Playing(this.m_playing, this.Now(), this.m_attachedAt);
+    this.m_own.StoryTick(this.Now(), this.Solo(), false, false);
+    if this.m_own.AtRest() {
+      this.m_ownAtHome = false;
+      TandemNative.Log("own: our own content done in co-op stands in this world");
+      return;
+    }
+    this.OwnAtHomeNext();
   }
 
   // (Waiting for a lost line: the record goes on as in the session, the
@@ -3089,6 +3148,10 @@ public class TandemStorySystem extends ScriptableSystem {
   // ---- commands (tools/game.sh cmd story … / quest …) ----
 
   public func Command(command: String) -> Void {
+    if !this.m_inGame && IsDefined(this.m_own) && StrBeginsWith(command, "story own") {
+      this.m_own.Command(StrAfterFirst(command, "story own"));
+      return;
+    }
     if !this.m_inGame {
       TandemNative.Log("story: off (tandem.ini story = off, or not in a game)");
       return;
