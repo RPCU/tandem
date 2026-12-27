@@ -55,6 +55,9 @@ public class TandemFollow {
   // its player aboard), else what to offer.
   private func Look(now: Float, system: ref<TandemSystem>, waypoints: array<ref<TandemCommsWaypoint>>, busy: Bool) -> Void {
     if this.m_from != 0u {
+      if !TandemFollow.Holds(waypoints, this.m_pin) {
+        this.Moved(waypoints);
+      }
       this.m_stands = TandemFollow.Holds(waypoints, this.m_pin) && this.Rides(system, this.m_from);
       return;
     }
@@ -62,6 +65,26 @@ public class TandemFollow {
     if IsDefined(next) {
       this.Offer(next, now);
     }
+  }
+
+  // The waypoint offered was moved: the same offer, its 15 s running on, for
+  // where it is now. (Each place it was put at was an offer of its own: a
+  // player who moves it about had the hint go and come twice a second.)
+  private func Moved(waypoints: array<ref<TandemCommsWaypoint>>) -> Void {
+    for waypoint in waypoints {
+      if waypoint.player == this.m_from && waypoint.kind != 3 && waypoint.mappin.value != 0ul {
+        this.m_pin = waypoint.mappin.value;
+        this.Asked(this.m_pin);
+        return;
+      }
+    }
+  }
+
+  private func Asked(pin: Uint64) -> Void {
+    if ArraySize(this.m_asked) >= 64 {
+      ArrayErase(this.m_asked, 0);
+    }
+    ArrayPush(this.m_asked, pin);
   }
 
   // Core's word on the offer (comms::FollowStep): 0 stays, 1 over, 2 taken.
@@ -118,10 +141,7 @@ public class TandemFollow {
     this.m_at = now;
     this.m_stands = true;
     this.m_taken = false;
-    if ArraySize(this.m_asked) >= 64 {
-      ArrayErase(this.m_asked, 0);
-    }
-    ArrayPush(this.m_asked, this.m_pin);
+    this.Asked(this.m_pin);
     this.Listen(true);
     this.Hint(TandemText.F("Follow-Waypoint", TandemPartyHud.NameOf(this.m_from)));
     TandemNative.Log(s"follow: the waypoint of \(TandemPartyHud.NameOf(this.m_from)), aboard our car, offered");
