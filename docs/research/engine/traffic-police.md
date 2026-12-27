@@ -462,6 +462,25 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   `0x142799B50`. A manager's spawn (3508214325) `0x1427B8D50`, still
   called only by its update (2024542248, `0x1427B8440`). [2.51-offline]
 
+## 13.560 A crowd car whose look is a family's first: drawn as any of the family (2026-12-27, two screens of one street, 2.51's appearance files read with `tools/archive`)
+
+- **Families**: in a vehicle's `.app`, `poor_02` to `poor_05` have
+  `parentAppearance` `poor_01`; each look's compiled components are whole
+  and paint their meshes on their own (`body_01`'s `meshAppearance`:
+  `poor_01`, `poor_02`…). 145 such first looks, 422 variants; 18 % of 6588
+  lane cars announced in a night had one. [2.51-offline]
+- **On the game whose crowd spawned it** the body wears any of the family,
+  while `GetCurrentAppearanceName` answers the first. Five cars of one street in
+  two minutes had another paint on the partner's game, and all five were
+  said by a first look; the cars said by a variant matched. The partner's copy (a dynamic entity spawned
+  by the name) is the one drawn as named: a van said `poor_01` (body
+  `poor_01`, red) was red there and cream, `poor_02`'s, at its owner's; a
+  Thrax said `poor_01` was blue at its owner's, as one said `poor_02`
+  was on both. [seen on both screens; which code picks the variant: not read]
+- **The way to know it**: the painted mesh's `meshAppearance`
+  (Codeware's field) of the body, against the family's. [unverified: not
+  read in game yet]
+
 ## 13.217 A crowd car's riders: spawned with its full appearance, kept detached while far (2026-12-05, game 2.50, exe read, live reads)
 
 - **Each crowd car has a `gameSimpleOccupantSlotSpawner`** (an

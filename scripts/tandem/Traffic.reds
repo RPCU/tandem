@@ -77,6 +77,9 @@ public class TandemCar {
   // Proxies: its body newly ready, not yet seen coming into our sight
   // (looked for each tick for a second: ComingInSight).
   public let sightPending: Bool;
+  // Proxies: a body of our own world, taken for it, may have another look
+  // than its owner's: when Repaint looks at it next (0: no need).
+  public let repaintAt: Float;
   public let wrecked: Bool;
   public let siren: Bool;
   // Proxies: our V drives it remotely (Drive leaves it to our game).
@@ -204,6 +207,8 @@ public class TandemTraffic {
   private let m_waitingNear: Float;
   private let m_lastCheck: Float;
   private let m_now: Float;
+  // When a body last took its owner's look (Repaint).
+  private let m_repaintedAt: Float;
   // Riders: when the riders near the other Vs were last asked, and how many
   // cars were asked then (said when it changes).
   private let m_ridersAt: Float;
@@ -1443,6 +1448,7 @@ public class TandemTraffic {
     car.reclaimed = true;
     this.NoteSpot(id, car.spot);
     this.BecomeProxy(car, body);
+    car.repaintAt = this.m_now;
   }
 
   // A retired proxy of the same record, put where the new one is.
@@ -1980,6 +1986,29 @@ public class TandemTraffic {
     }
   }
 
+  // A body of our own world taken for another game's vehicle (TakeAsBody) gets
+  // its owner's look: it was shown as ready at once, so Show never put it on,
+  // and one in six of them kept a paint of its own (37 of 672 cars listed on
+  // both games, 2026-12-27). One body at a time, half a second apart: an
+  // arrival takes dozens in one tick. Not while somebody sits in it: the
+  // engine sets a car's riders up with its look (§13.217).
+  private func Repaint(car: ref<TandemCar>, body: ref<VehicleObject>) -> Void {
+    if this.m_now - this.m_repaintedAt < 0.5 && this.m_now >= this.m_repaintedAt {
+      return;
+    }
+    let mine = TandemCarLooks.Drawn(body);
+    if !TandemTrafficRules.TakesLook(true, car.own, IsNameValid(car.appearance), NotEquals(car.appearance, mine)) {
+      car.repaintAt = 0.0;
+    } else if this.Occupied(body) {
+      car.repaintAt = this.m_now + 2.0;
+    } else {
+      car.repaintAt = 0.0;
+      this.m_repaintedAt = this.m_now;
+      body.ScheduleAppearanceChange(car.appearance);
+      TandemNative.LogDebug(s"street: vehicle \(car.id) takes its owner's look \(NameToString(car.appearance)) (ours \(NameToString(mine)))");
+    }
+  }
+
   // Proxies: the body as the owner says it stands. `joining`: it stood so
   // before we saw it (a wreck is put there, not blown up again).
   private func Show(car: ref<TandemCar>, body: ref<VehicleObject>, joining: Bool) -> Void {
@@ -1989,7 +2018,7 @@ public class TandemTraffic {
     // Its owner's look (paint, a wreck's own): a body we reused, our own
     // instance of a placed car or a wreck we put there has ours otherwise
     // (an overturned wreck yellow here and red on its owner's, 2026-11-23).
-    let mine = body.GetCurrentAppearanceName();
+    let mine = TandemCarLooks.Drawn(body);
     // Its end is its owner's word: here it shows damage (smoke, fire) and
     // never dies by itself, as the game keeps a quest's car (its record's
     // Immortal tag, VehicleComponent.SetImmortalityMode). A crash into our
@@ -2402,6 +2431,9 @@ public class TandemTraffic {
           }
           if car.sightPending {
             this.ComingInSight(car, body);
+          }
+          if car.repaintAt > 0.0 && this.m_now >= car.repaintAt {
+            this.Repaint(car, body);
           }
           this.FollowSignals(car, body);
           // The game sets a copy's lights up after it came (and its own
@@ -3197,7 +3229,10 @@ public class TandemTraffic {
     known.id = TandemStreet.NewId(this.m_you);
     known.body = body;
     known.record = vehicle.GetRecordID();
-    known.appearance = vehicle.GetCurrentAppearanceName();
+    known.appearance = TandemCarLooks.Drawn(vehicle);
+    if NotEquals(known.appearance, vehicle.GetCurrentAppearanceName()) {
+      TandemNative.LogDebug(s"street: vehicle \(known.id) says \(NameToString(vehicle.GetCurrentAppearanceName())), drawn \(NameToString(known.appearance)): told as drawn");
+    }
     known.flags = this.FlagsOf(vehicle);
     known.health = 1.0;
     known.mine = true;
@@ -3333,7 +3368,7 @@ public class TandemTraffic {
         // NPCs a game can show (npcs.md, "The budget").
         let detached = this.Seated(body, false);
         let waiting = car.mine ? this.BudgetRiders(body) : 0;
-        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) detached \(detached) waiting \(waiting) seats \(seated) \(TandemTraffic.DentsOf(car.id))");
+        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) \(NameToString(TandemCarLooks.Drawn(body))) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) detached \(detached) waiting \(waiting) seats \(seated) \(TandemTraffic.DentsOf(car.id))");
       } else {
         let spot = this.Spot(car);
         TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) no body at \(spot.X) \(spot.Y) \(spot.Z)");

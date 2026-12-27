@@ -56,6 +56,10 @@ public abstract class VmStubsTraffic {
     return ClampF(health, 0.02, 1.0) * 100.0;
   }
 
+  public static func TandemTrafficRules_LampsCheck(off: Bool, lampsAt: Float, now: Float, flags: Int32) -> Bool {
+    return false;
+  }
+
   public static func TandemTrafficRules_Lamps(flags: Int32) -> Int32 {
     return (flags & 32) != 0 ? 2 : 1;
   }
@@ -442,6 +446,10 @@ public abstract class VmStubsTraffic {
     return new Vector4(Cast<Float>(x), 0.0, 0.0, x != 0 ? 1.0 : 0.0);
   }
 
+  public static func TandemStreet_LampsOf(id: Uint32) -> Int32 {
+    return 0;
+  }
+
   public static func TandemStreet_WorldRate(id: Uint32) -> Float {
     return 0.0;
   }
@@ -452,6 +460,7 @@ public abstract class VmStubsTraffic {
 
   public static func TandemStreet_SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32, racer: Bool) -> Void {
     VmTraffic.Said(s"spawn \(id)");
+    TandemVmSetStr(s"said look:\(id)", NameToString(appearance));
   }
 
   public static func TandemStreet_SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>) -> Void {
@@ -543,6 +552,17 @@ public func VmTestShare(system: ref<TandemSystem>) -> Void {
 public func VmTestCheck(now: Float) -> Void {
   this.m_now = now;
   this.Check();
+}
+
+@addMethod(TandemTraffic)
+public func VmTestTakeAsBody(car: ref<TandemCar>, body: ref<VehicleObject>) -> Void {
+  this.TakeAsBody(car, body);
+}
+
+@addMethod(TandemTraffic)
+public func VmTestDrive(now: Float) -> Void {
+  this.m_now = now;
+  this.Drive();
 }
 
 @addMethod(TandemTraffic)
@@ -704,6 +724,76 @@ public class TandemVmTestTraffic {
     TandemVmAssert(Equals(body.GetCurrentAppearanceName(), n"ours_red"), "not joining: ours kept");
     traffic.VmTestShow(car, body, true);
     TandemVmAssert(Equals(body.GetCurrentAppearanceName(), n"theirs_yellow"), "joining: its owner's");
+  }
+
+  // A car of the crowd named by the first look of its family is drawn as any
+  // of them, and says the first: a van said red and drawn cream (2026-12-27).
+  public static func TestACarSaysThePaintItIsDrawnWith() -> Void {
+    VmScene.Reset();
+    let van = VmTraffic.World(8210ul, new Vector4(0.0, 100.0, 0.0, 1.0));
+    van.ScheduleAppearanceChange(n"mahir_supron__basic_poor_01");
+    TandemVmEqualStr(NameToString(TandemCarLooks.Drawn(van)), "mahir_supron__basic_poor_01", "its body not read yet: as it says");
+    van.VmPaint(n"bumper_b_01", n"poor_03");
+    van.VmPaint(n"body_01", n"poor_02");
+    TandemVmEqualStr(NameToString(TandemCarLooks.Drawn(van)), "mahir_supron__basic_poor_02", "a family's first, drawn as its second");
+    // Two families share their paints: each its own look.
+    van.ScheduleAppearanceChange(n"mahir_supron__basic_poor_06");
+    TandemVmEqualStr(NameToString(TandemCarLooks.Drawn(van)), "mahir_supron__basic_poor_07", "the other family's second");
+    van.ScheduleAppearanceChange(n"mahir_supron__basic_poor_03");
+    TandemVmEqualStr(NameToString(TandemCarLooks.Drawn(van)), "mahir_supron__basic_poor_03", "a look of its own: as it says");
+    let red = VmTraffic.World(8211ul, new Vector4(0.0, 100.0, 0.0, 1.0));
+    red.ScheduleAppearanceChange(n"mahir_supron__basic_poor_01");
+    red.VmPaint(n"body_01", n"poor_01");
+    TandemVmEqualStr(NameToString(TandemCarLooks.Drawn(red)), "mahir_supron__basic_poor_01", "the first, drawn as the first");
+  }
+
+  // ... and it is what the other games are told.
+  public static func TestTheDrawnPaintIsAnnounced() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let car = VmTraffic.World(8212ul, new Vector4(0.0, 100.0, 0.0, 1.0));
+    car.ScheduleAppearanceChange(n"thorton_colby__basic_poor_1");
+    car.VmPaint(n"body_01", n"poor_04");
+    traffic.VmTestLive(car);
+    traffic.VmTestShare(system);
+    TandemVmEqualStr(TandemVmGetStr("said look:7001"), "thorton_colby__basic_poor_1_3", "said as it is drawn");
+  }
+
+  // A parked car of our own world taken as the body of another game's: its
+  // owner's look, one body at a time, not while somebody sits in it.
+  public static func TestOurOwnCopyTakesItsOwnersLook() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("someone in it", 0);
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let bodies: array<ref<VmCar>>;
+    let i = 0;
+    while i < 2 {
+      let body = VmTraffic.Parked(8220ul + Cast<Uint64>(i), new Vector4(Cast<Float>(i) * 10.0, 20.0, 0.0, 1.0));
+      body.ScheduleAppearanceChange(n"ours_silver");
+      ArrayPush(bodies, body);
+      let car = new TandemCar();
+      car.id = 51u + Cast<Uint32>(i);
+      car.record = t"Vehicle.Test";
+      car.appearance = n"theirs_yellow";
+      traffic.VmTestAdd(car);
+      traffic.VmTestTakeAsBody(car, body);
+      i += 1;
+    }
+    TandemVmSetInt("someone in it", 8220);
+    traffic.VmTestDrive(10.1);
+    TandemVmEqualStr(NameToString(bodies[0].GetCurrentAppearanceName()), "ours_silver", "somebody in it: kept");
+    TandemVmEqualStr(NameToString(bodies[1].GetCurrentAppearanceName()), "theirs_yellow", "its owner's");
+    TandemVmSetInt("someone in it", 0);
+    traffic.VmTestDrive(10.3);
+    TandemVmEqualStr(NameToString(bodies[0].GetCurrentAppearanceName()), "ours_silver", "not yet");
+    traffic.VmTestDrive(12.2);
+    TandemVmEqualStr(NameToString(bodies[0].GetCurrentAppearanceName()), "theirs_yellow", "empty: its owner's");
   }
 
   // A round of ours: within 50 m of a V a car goes between rounds too,
