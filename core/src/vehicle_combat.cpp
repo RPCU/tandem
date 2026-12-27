@@ -262,17 +262,28 @@ bool CollisionOurs(bool copy, bool weDrive, bool partnerDrives) {
   return weDrive || (!copy && !partnerDrives);
 }
 
-void BumpLedger::Contact(proto::PlayerId other, std::uint64_t atUs) {
-  auto &at = m_contactUs[other];
-  at = std::max(at, atUs);
+void BumpLedger::Contact(proto::PlayerId other, std::uint64_t atUs, float strength) {
+  if (!std::isfinite(strength) || strength <= 0.f)
+    return;
+  auto &touches = m_touches[other];
+  if (touches.size() >= 8)
+    touches.erase(touches.begin());
+  touches.push_back({.atUs = atUs, .strength = strength});
 }
 
-bool BumpLedger::Felt(const proto::VehicleBump &bump) const {
-  const auto it = m_contactUs.find(bump.player);
-  if (it == m_contactUs.end())
-    return false;
-  const auto gap = it->second > bump.atUs ? it->second - bump.atUs : bump.atUs - it->second;
-  return gap <= kWindowUs;
+BumpLedger::Touch BumpLedger::Felt(const proto::VehicleBump &bump) const {
+  Touch felt;
+  const auto it = m_touches.find(bump.player);
+  if (it == m_touches.end())
+    return felt;
+  for (const auto &touch : it->second) {
+    const auto gap = touch.atUs > bump.atUs ? touch.atUs - bump.atUs : bump.atUs - touch.atUs;
+    if (gap > kWindowUs)
+      continue;
+    felt.atUs = std::max(felt.atUs, touch.atUs);
+    felt.strength += touch.strength;
+  }
+  return felt;
 }
 
 void BumpLedger::Receive(const proto::VehicleBump &bump, std::uint64_t nowUs) {
@@ -286,14 +297,8 @@ std::vector<BumpLedger::Push> BumpLedger::Due(std::uint64_t nowUs) {
   std::vector<Push> out;
   std::vector<proto::VehicleBump> keep;
   for (const auto &bump : m_held) {
-    if (Felt(bump))
-      continue; // our game ran this contact itself
     if (nowUs > bump.atUs && nowUs - bump.atUs > kStaleUs)
       continue; // too old to push anything now
-    if (nowUs < bump.atUs + kWindowUs) {
-      keep.push_back(bump); // our side of it may still come
-      continue;
-    }
     auto push = bump.impulse;
     if (!std::isfinite(push.x) || !std::isfinite(push.y) || !std::isfinite(push.z))
       continue;
@@ -304,8 +309,21 @@ std::vector<BumpLedger::Push> BumpLedger::Due(std::uint64_t nowUs) {
       const float scale = kMaxImpulse / length;
       push = {push.x * scale, push.y * scale, push.z * scale};
     }
+    const float told = std::min(length, kMaxImpulse);
+    const auto felt = Felt(bump);
+    const float missing = told - felt.strength;
+    if (felt.atUs != 0 && missing < kLeast)
+      continue; // our game ran this contact itself
+    if (nowUs < bump.atUs + kWindowUs && (felt.atUs == 0 || nowUs < felt.atUs + kSettleUs)) {
+      keep.push_back(bump); // our side of it, or more of it, may still come
+      continue;
+    }
+    if (felt.atUs != 0) {
+      const float rest = missing / told;
+      push = {push.x * rest, push.y * rest, push.z * rest};
+    }
     // Felt now: a second report of the same contact pushes nothing more.
-    Contact(bump.player, bump.atUs);
+    Contact(bump.player, bump.atUs, kMaxImpulse);
     out.push_back({.from = bump.player, .impulse = push, .position = bump.position});
   }
   m_held = std::move(keep);
@@ -313,12 +331,12 @@ std::vector<BumpLedger::Push> BumpLedger::Due(std::uint64_t nowUs) {
 }
 
 void BumpLedger::Forget(proto::PlayerId player) {
-  m_contactUs.erase(player);
+  m_touches.erase(player);
   std::erase_if(m_held, [&](const proto::VehicleBump &bump) { return bump.player == player; });
 }
 
 void BumpLedger::Clear() {
-  m_contactUs.clear();
+  m_touches.clear();
   m_held.clear();
 }
 

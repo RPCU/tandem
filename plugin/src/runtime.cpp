@@ -2862,10 +2862,10 @@ proto::VehicleCombat Runtime::SeatCombatOf(proto::PlayerId player) {
   return it == m_seatCombat.end() ? proto::VehicleCombat{.player = player} : it->second;
 }
 
-void Runtime::NoteContact(proto::PlayerId player) {
+void Runtime::NoteContact(proto::PlayerId player, float strength) {
   const auto now = HostNowUs();
   std::lock_guard _(m_lock);
-  m_bumps.Contact(player, now);
+  m_bumps.Contact(player, now, strength);
 }
 
 void Runtime::PushBump(const proto::VehicleBump &bump) {

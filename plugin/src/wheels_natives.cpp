@@ -23,6 +23,7 @@
 #include "tandem/moves.hpp"
 #include "tandem/npcs.hpp"
 #include "tandem/puppet_rules.hpp"
+#include "tandem/ramming.hpp"
 #include "tandem/vehicle_combat.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
@@ -608,8 +609,11 @@ struct TandemWheels : Red::IScriptable {
                          .pitch = pitch,
                          .flags = firing ? proto::kAimFiring : std::uint8_t{0}});
   }
-  // Our car touched `player`'s car (its copy here): our game ran our side.
-  static void NoteContact(std::uint32_t player) { Runtime::Get().NoteContact(player); }
+  // Our car touched `player`'s car (its copy here), which pushed it by
+  // `strength` (m/s): our game ran our side.
+  static void NoteContact(std::uint32_t player, float strength) {
+    Runtime::Get().NoteContact(player, strength);
+  }
   // ...and the push it gave theirs, for their game.
   static void SendBump(std::uint32_t other, Red::Vector4 impulse, Red::Vector4 position) {
     if (!Finite(impulse) || !Finite(position))
@@ -835,6 +839,36 @@ struct TandemMoveRules : Red::IScriptable {
   }
 
   RTTI_IMPL_TYPEINFO(TandemMoveRules);
+  RTTI_IMPL_ALLOCATOR();
+};
+// A partner's car our car runs into (tandem/ramming.hpp, tests/
+// ramming_test.cpp; VehicleMoves.reds Ramming): `TandemRamRules`. Pure: any
+// thread.
+struct TandemRamRules : Red::IScriptable {
+  static bool Rams(Red::Vector4 ours, Red::Vector4 oursVelocity, float oursYaw, Red::Vector4 theirs,
+                   Red::Vector4 theirsVelocity, float theirsYaw) {
+    return ramming::Rams({Of(ours), Of(oursVelocity), oursYaw},
+                         {Of(theirs), Of(theirsVelocity), theirsYaw});
+  }
+  // The phase after: 0 held, 1 loose, 2 free, 3 led back.
+  static std::int32_t Next(std::int32_t phase, bool rams, bool hit, bool bike, float since,
+                           float off) {
+    return static_cast<std::int32_t>(
+        ramming::Next(static_cast<ramming::Phase>(phase), rams, hit, bike, since, off));
+  }
+  static bool Hit(Red::Vector4 given, Red::Vector4 has) { return ramming::Hit(Of(given), Of(has)); }
+  static float Left(float since, float off) { return ramming::Left(since, off); }
+  static Red::Quaternion Off(Red::Quaternion is, Red::Quaternion said) {
+    const auto q = ramming::Off({is.i, is.j, is.k, is.r}, {said.i, said.j, said.k, said.r});
+    return {q.i, q.j, q.k, q.r};
+  }
+  static Red::Quaternion Led(Red::Quaternion off, Red::Quaternion said, float left) {
+    const auto q =
+        ramming::Led({off.i, off.j, off.k, off.r}, {said.i, said.j, said.k, said.r}, left);
+    return {q.i, q.j, q.k, q.r};
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemRamRules);
   RTTI_IMPL_ALLOCATOR();
 };
 // What a remote player's puppet is due each tick (tandem/puppet_rules.hpp,
@@ -1513,6 +1547,15 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemMoveRules, "TandemMoveRules", {
   RTTI_METHOD(SnapReason);
   RTTI_METHOD(StillHeld);
   RTTI_METHOD(RideTeleports);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemRamRules, "TandemRamRules", {
+  RTTI_METHOD(Rams);
+  RTTI_METHOD(Next);
+  RTTI_METHOD(Hit);
+  RTTI_METHOD(Left);
+  RTTI_METHOD(Off);
+  RTTI_METHOD(Led);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {

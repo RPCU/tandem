@@ -182,7 +182,7 @@ public native class TandemWheels extends IScriptable {
   public static native func AskGunner(vehicle: Uint32, seat: CName, leave: Bool)
   public static native func FreeGunner(vehicle: Uint32)
   public static native func SendAim(vehicle: Uint32, yaw: Float, pitch: Float, firing: Bool)
-  public static native func NoteContact(player: Uint32)
+  public static native func NoteContact(player: Uint32, strength: Float)
   public static native func SendBump(other: Uint32, impulse: Vector4, position: Vector4)
   public static native func SendRam(npc: Uint32, velocity: Vector4, position: Vector4, flags: Int32)
   public static native func SendChase(id: Uint32, target: Uint32, flags: Int32)
@@ -254,6 +254,18 @@ public native class TandemMoveRules extends IScriptable {
   public static native func SnapReason(first: Bool, kinematic: Bool, teleportOnly: Bool, hold: Bool, held: Bool) -> Int32
   public static native func StillHeld(held: Bool, at: Float, now: Float) -> Bool
   public static native func RideTeleports(holdOff: Bool, waiting: Int32, frames: Int32) -> Bool
+}
+
+// A partner's car our car runs into (tandem/ramming.hpp, its doctests in
+// tests/ramming_test.cpp; plugin/src/wheels_natives.cpp). Pure: any thread.
+public native class TandemRamRules extends IScriptable {
+  public static native func Rams(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float) -> Bool
+  // The phase after: 0 held, 1 loose, 2 free, 3 led back.
+  public static native func Next(phase: Int32, rams: Bool, hit: Bool, bike: Bool, since: Float, off: Float) -> Int32
+  public static native func Hit(given: Vector4, has: Vector4) -> Bool
+  public static native func Left(since: Float, off: Float) -> Float
+  public static native func Off(is: Quaternion, said: Quaternion) -> Quaternion
+  public static native func Led(off: Quaternion, said: Quaternion, left: Float) -> Quaternion
 }
 
 // What a remote player's puppet is due each tick (tandem/puppet_rules.hpp,

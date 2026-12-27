@@ -761,7 +761,7 @@ public:
   proto::VehicleCombat SeatCombatOf(proto::PlayerId player);
   // Pushes between players' cars (vehiclecombat::BumpLedger): our car
   // touched `player`'s copy; another's report of a push; the pushes due.
-  void NoteContact(proto::PlayerId player);
+  void NoteContact(proto::PlayerId player, float strength);
   void PushBump(const proto::VehicleBump &bump);
   std::vector<vehiclecombat::BumpLedger::Push> TakeDuePushes();
   std::vector<proto::Message> TakeNpcOutbox();

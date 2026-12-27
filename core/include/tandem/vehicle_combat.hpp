@@ -189,16 +189,20 @@ bool CollisionOurs(bool copy, bool weDrive, bool partnerDrives);
 // ---- two players' cars ----
 
 // Each driver's game runs its own car's side of a contact with the other's
-// copy, and sends the push its car gave. The other game applies a push only
-// when it did not feel that contact itself: a push is held kWindowUs, and
-// our own car touching the sender's copy within kWindowUs of it cancels it
-// (the copy is drawn a little in the past, so our side of the contact may
-// come just before or just after theirs). One push per contact, never two.
+// copy, and sends the push its car gave. The other game applies what it did
+// not feel itself: a push is held kWindowUs, and our own car's contacts with
+// the sender's copy within kWindowUs of it count against it (the copy is
+// drawn a little in the past, so our side of the contact may come just before
+// or just after theirs, and weaker: the sender's car has slowed on it by
+// then). The rest, if kLeast or more, is given kSettleUs after our last
+// contact. One push per contact, never more than it was.
 class BumpLedger {
 public:
   static constexpr std::uint64_t kWindowUs = 400'000;
   static constexpr std::uint64_t kStaleUs = 1'500'000;
   static constexpr float kMaxImpulse = 25.f; // m/s: a push bigger than this is a bug
+  static constexpr std::uint64_t kSettleUs = 100'000;
+  static constexpr float kLeast = 1.f; // m/s
 
   struct Push {
     proto::PlayerId from{};
@@ -206,8 +210,9 @@ public:
     proto::Vec3 position;
   };
 
-  // Our car touched `other`'s car (its copy here) at `atUs` (host clock).
-  void Contact(proto::PlayerId other, std::uint64_t atUs);
+  // Our car touched `other`'s car (its copy here) at `atUs` (host clock) and
+  // was pushed by `strength` (m/s; not known: as hard as any).
+  void Contact(proto::PlayerId other, std::uint64_t atUs, float strength = kMaxImpulse);
   // `bump.player`'s car says it gave ours `bump.impulse` (held until due).
   void Receive(const proto::VehicleBump &bump, std::uint64_t nowUs);
   // The pushes to give our car now: held long enough, not felt here, not
@@ -218,10 +223,15 @@ public:
   std::size_t Held() const { return m_held.size(); }
 
 private:
-  std::map<proto::PlayerId, std::uint64_t> m_contactUs;
+  struct Touch {
+    std::uint64_t atUs{};
+    float strength{};
+  };
+  std::map<proto::PlayerId, std::vector<Touch>> m_touches; // the newest 8 each
   std::vector<proto::VehicleBump> m_held;
-  // Felt here: our contact was within the window of this bump's.
-  bool Felt(const proto::VehicleBump &bump) const;
+  // Felt here: our contacts within the window of this bump's, together, and
+  // when the last was (0: none).
+  Touch Felt(const proto::VehicleBump &bump) const;
 };
 
 // ---- the gunner seat ----

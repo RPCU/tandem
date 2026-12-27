@@ -18,6 +18,8 @@ public class TandemVehicleMoves {
   public let m_moveAsked: String;
   private let m_rideParent: EntityID;
   private let m_rideParentAt: Float;
+  private let m_wheels: wref<VehicleObject>;
+  private let m_wheelsAt: Float;
   // How the vehicles other games run are moved here (MoveBody): the path
   // of this run, the players' cars by body, and the counters of the report.
   public let m_moveRead: Bool;
@@ -192,6 +194,7 @@ public class TandemVehicleMoves {
     }
     let moved = new TandemMoved();
     moved.body = body;
+    moved.players = true;
     ArrayPush(this.m_movers, moved);
     return moved;
   }
@@ -266,7 +269,7 @@ public class TandemVehicleMoves {
       moved.teleportOnly = false;
       moved.physicsOff = false;
       moved.holdLost = 0;
-      moved.shovedAt = 0.0;
+      moved.ram = 0;
     }
     // The step since its last move, exact: from the float clock it came out
     // 0.031 and 0.039 s in turn at 30 fps on an old save (TandemClock
@@ -277,12 +280,10 @@ public class TandemVehicleMoves {
       return; // a pause: no world time passed
     }
     let is = car.GetWorldPosition();
-    let to = this.Nudged(moved, is, Vector4(position.X, position.Y, position.Z, 1.0), now);
-    if to.W == 0.0 {
-      // Pushed by our car: its physics' for a moment (Shove).
-      moved.at = now;
-      moved.atExact = exact;
-      moved.kinematic = false;
+    let to = Vector4(position.X, position.Y, position.Z, 1.0);
+    if first {
+      moved.said = to;
+    } else if moved.players && this.Ramming(moved, car, is, to, orientation, now, exact, step) {
       return;
     }
     let gap = Vector4.Distance(is, to);
@@ -516,75 +517,117 @@ public class TandemVehicleMoves {
     return true;
   }
 
-  // Left to its physics this long after our push, then led back to where its
-  // owner says over that long: its own game gives it the push 0.4 s later
-  // (vehiclecombat::BumpLedger), so it is on its way there by then.
-  public static func ShoveFor() -> Float {
-    return 0.8;
-  }
-
-  public static func EaseFor() -> Float {
-    return 0.7;
-  }
-
-  // Our car ran into a partner's that stands (vehicle-combat.md, "Two
-  // players' cars"): held where its owner says, it was a wall. It takes the
-  // push here (m/s, `push`, at most 6) as its own game will give it: out of
-  // our hold, an impulse of its mass. Not one that moves (its stream is where
-  // it is), a bike (it would fall), nor the one our V rides in.
-  public func Shove(car: ref<VehicleObject>, push: Vector4) -> Void {
-    if !IsDefined(car) || IsDefined(car as BikeObject) {
-      return;
-    }
-    let id = car.GetEntityID();
-    let now = this.system.WorldNow();
-    for moved in this.m_movers {
-      if moved.body == id && moved.held && moved.rested && moved.shovedAt <= 0.0 && id != this.RideParent(now) {
-        this.ReleaseBody(id);
-        car.PhysicsWakeUp();
-        let way = Vector4(push.X, push.Y, push.Z, 0.0);
-        let speed = Vector4.Length(way);
-        way = speed > 6.0 ? way * (6.0 / speed) : way;
-        let impulse = new PhysicalImpulseEvent();
-        impulse.radius = 1.0;
-        let at = car.GetWorldPosition();
-        impulse.worldPosition.X = at.X;
-        impulse.worldPosition.Y = at.Y;
-        impulse.worldPosition.Z = at.Z + 0.5;
-        let mass = car.GetTotalMass();
-        impulse.worldImpulse.X = way.X * mass;
-        impulse.worldImpulse.Y = way.Y * mass;
-        impulse.worldImpulse.Z = way.Z * mass;
-        car.QueueEvent(impulse);
-        moved.shovedAt = MaxF(now, 0.001);
-        moved.shovedOff = Vector4(0.0, 0.0, 0.0, 0.0);
-        TandemNative.Log(s"vehicles: a partner's standing car takes our push here (\(Vector4.Length(way)) m/s)");
-        return;
+  // The car our own V drives, read once a frame (null: none).
+  private func OurWheels(now: Float) -> ref<VehicleObject> {
+    if now != this.m_wheelsAt || now == 0.0 {
+      this.m_wheelsAt = now;
+      this.m_wheels = null;
+      let game = this.system.GetGameInstance();
+      let player = GetPlayer(game);
+      if IsDefined(player) && VehicleComponent.IsDriver(game, player) {
+        this.m_wheels = GameInstance.FindEntityByID(game, this.RideParent(now)) as VehicleObject;
       }
     }
+    return this.m_wheels;
   }
 
-  // Where a body goes that was pushed (Shove): nowhere for a moment (W 0.0),
-  // then to its owner's word from where the push left it; any other: `to`.
-  public func Nudged(moved: ref<TandemMoved>, is: Vector4, to: Vector4, now: Float) -> Vector4 {
-    if moved.shovedAt <= 0.0 {
-      return to;
+  // The copy has its weight here now (Ramming): the engine works a hit of ours
+  // on it out between two cars, and the push it took is told from there.
+  public func HasWeight(id: EntityID) -> Bool {
+    for moved in this.m_movers {
+      if moved.body == id {
+        return moved.ram > 0;
+      }
     }
-    let since = now - moved.shovedAt;
-    if since < TandemVehicleMoves.ShoveFor() {
-      return Vector4(0.0, 0.0, 0.0, 0.0);
+    return false;
+  }
+
+  // A partner's car, or bike, that our car runs into (vehicle-combat.md, "Two
+  // players' cars"; the rules: tandem/ramming.hpp): held where its driver's
+  // game says it was a wall. Just before the touch it has its weight back, moved
+  // still by its driver's stream; hit, it is its physics' for a moment, then led
+  // back. Never the one our V rides in. True: moved here, not by MoveBody.
+  // script logic: it reads two bodies and moves one; when is ramming.hpp's.
+  private func Ramming(moved: ref<TandemMoved>, car: ref<GameObject>, is: Vector4, said: Vector4, turn: Quaternion, now: Float, exact: Double, step: Float) -> Bool {
+    let id = car.GetEntityID();
+    let body = car as VehicleObject;
+    let ours = this.OurWheels(now);
+    let their = (said - moved.said) * (1.0 / MaxF(step, 0.001));
+    moved.said = said;
+    if !IsDefined(body) || !this.m_moveHold || moved.teleportOnly || moved.physicsOff || id == this.RideParent(now) {
+      return this.Unram(moved);
     }
-    if moved.shovedOff.W == 0.0 {
-      let off = is - to;
-      moved.shovedOff = Vector4(off.X, off.Y, off.Z, 1.0);
+    let rams = IsDefined(ours) && Vector4.Distance(ours.GetWorldPosition(), said) < 40.0 && TandemRamRules.Rams(ours.GetWorldPosition(), ours.GetLinearVelocity(), ours.GetWorldYaw(), said, their, body.GetWorldYaw());
+    if moved.ram == 0 && !rams {
+      return false;
     }
-    let t = (since - TandemVehicleMoves.ShoveFor()) / TandemVehicleMoves.EaseFor();
-    if t >= 1.0 {
-      moved.shovedAt = 0.0;
-      return to;
+    let has = body.GetLinearVelocity();
+    let hit = (moved.ram == 1 || moved.ram == 3) && moved.ramGiven.W > 0.0 && TandemRamRules.Hit(moved.ramGiven, has);
+    let off = moved.ram == 3 ? Vector4.Length(moved.ramOff) : Vector4.Distance(is, said);
+    let next = TandemRamRules.Next(moved.ram, rams, hit, IsDefined(car as BikeObject), now - moved.ramAt, off);
+    if next == 0 {
+      return this.Unram(moved);
     }
-    let left = 1.0 - t * t * (3.0 - 2.0 * t);
-    return Vector4(to.X + moved.shovedOff.X * left, to.Y + moved.shovedOff.Y * left, to.Z + moved.shovedOff.Z * left, 1.0);
+    if next == 1 && rams || next != moved.ram {
+      moved.ramAt = now;
+    }
+    if next != moved.ram {
+      this.RamPhase(moved, body, next, has, is - said, turn);
+    }
+    moved.at = now;
+    moved.atExact = exact;
+    if next == 2 {
+      return true;
+    }
+    let to = said;
+    let faces = turn;
+    if next == 3 {
+      let left = TandemRamRules.Left(now - moved.ramAt, off);
+      to = Vector4(said.X + moved.ramOff.X * left, said.Y + moved.ramOff.Y * left, said.Z + moved.ramOff.Z * left, 1.0); // steps: a share of the way by how long it is on it, no speed
+      faces = TandemRamRules.Led(moved.ramTurn, turn, left);
+    }
+    if !TandemWheels.Move(car, to, faces, TandemMoveRules.MoveStep(step), moved.worldRate) {
+      return this.Unram(moved);
+    }
+    let given = (to - is) * (1.0 / MaxF(step, 0.001));
+    moved.ramGiven = Vector4(given.X, given.Y, given.Z, 1.0);
+    this.Moved(moved, to, faces, now, exact);
+    return true;
+  }
+
+  // Into its next phase: its weight back, hit, or on its way back.
+  private func RamPhase(moved: ref<TandemMoved>, body: ref<VehicleObject>, next: Int32, has: Vector4, off: Vector4, turn: Quaternion) -> Void {
+    if moved.ram == 0 {
+      this.ReleaseBody(moved.body);
+      body.PhysicsWakeUp();
+      moved.ramGiven = Vector4(0.0, 0.0, 0.0, 0.0);
+    }
+    if next == 2 {
+      // The push our car gave it, for its driver's game (BumpLedger).
+      let push = has - moved.ramGiven;
+      push.Z = 0.0;
+      let player = this.system.LastCarOwnerOf(moved.body);
+      if player != 0u {
+        TandemWheels.SendBump(player, push, body.GetWorldPosition());
+      }
+      TandemNative.Log(s"vehicles: our car hit player \(player)'s \(IsDefined(body as BikeObject) ? "bike" : "car"): it gives way here (\(Vector4.Length(push)) m/s)");
+    }
+    if next == 3 {
+      moved.ramOff = Vector4(off.X, off.Y, off.Z, 0.0);
+      moved.ramTurn = TandemRamRules.Off(body.GetWorldOrientation(), turn);
+      TandemNative.LogDebug(s"vehicles: the car we hit is led back, \(Vector4.Length(moved.ramOff)) m off its driver's word");
+    }
+    moved.ram = next;
+  }
+
+  // No weight any more: held and moved by MoveBody again.
+  private func Unram(moved: ref<TandemMoved>) -> Bool {
+    if moved.ram != 0 {
+      moved.ram = 0;
+      moved.kinematic = false;
+      moved.rested = false;
+    }
+    return false;
   }
 
   // Nothing is said of where it is now (its owner's stream stopped, a
