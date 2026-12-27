@@ -108,6 +108,7 @@ FullscreenVendorGameController.OnSetUserData cd9e86bab7ff 2.51
 FullscreenVendorGameController.OnUninitialize 951f3bd94bb9 2.51
 FullscreenVendorGameController.PopulatePlayerInventory b118d6633ef5 2.51
 FullscreenVendorGameController.SetTimeDilatation 3867498df985 2.51
+GameObject.GetNPCsAroundObject 7dcdf97f9bed ?
 GameObject.OnPhysicalDestructionEvent 1ef2555cb84c 2.51
 GameObject.OnVehicleHit 91d7fdffed77 2.51
 GameObject.PlayVoiceOver d767f7e0cdb3 2.51
@@ -266,6 +267,7 @@ ReactionManagerComponent.ReactOnPlayerStealthStim d4a867f23db7 2.51
 ReactionManagerComponent.ShouldEventBeProcessed 512b2865d8e6 2.51
 ReactionManagerComponent.ShouldStimBeProcessed a8b93b931b0d 2.51
 ReactionManagerComponent.TryTriggerCombatOrAlertedFromHostileStim 0633bf0e30f0 2.51
+RefreshQhWithTagInAreaEffector.ActionOn bb61209041e9 ?
 ReloadEvents.OnEnter 442916b6774a 2.51
 ReloadEvents.OnExit b6ba9c4ec0c2 2.51
 RetractableAd.OnPhysicalDestructionEvent 7dfc24de91ef 2.51
@@ -316,6 +318,7 @@ SingleplayerMenuGameController.OnUninitialize 2417354e6077 2.51
 SingleplayerMenuGameController.PopulateMenuItemList 2764b5e61118 2.51
 SmasherFindTeleportPositionAroundTarget.IsInPlayersFOV 5850e78b0fb1 2.51
 SpeedExitingEvents.OnEnter 544f1b5fbd7d 2.51
+SpreadAreaEffector.ActionOn 17a7c134d1b9 ?
 StatusEffectManagerComponent.OnStatusEffectApplied 02699cb55dbc 2.51
 StimBroadcasterComponent.TriggerSingleBroadcast 807b9d354711 2.51
 SuperheroLandEvents.SpawmGroundSlamAoEAttack 6dc54798c650 2.51
@@ -340,6 +343,7 @@ TimeskipGameController.Cancel d841f407e14a 2.51
 TimeskipGameController.OnUninitialize c90b11ecc2e6 2.51
 TrafficLight.OnTrafficLightChangeEvent 597c76315f9c 2.51
 TrafficZebra.OnTrafficLightChangeEvent 2d53a2ecf436 2.51
+TriggerAttackOnNearbyEnemiesEffector.GetClosestEnemies 6da0868ac7f7 ?
 TriggerAttackOnNearbyEnemiesEffector.SendHitEvent 7bf2e645b866 2.51
 UpdateWhistlePosition.Activate 60626fda7bd5 2.51
 UploadFromNPCToPlayerListener.OnStatPoolMaxValueReached 0efb445eef76 2.51
