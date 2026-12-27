@@ -313,6 +313,12 @@ public abstract class VmStubsTraffic {
     return crowd && !managed && !takerDrivesIt;
   }
 
+  // Core's jump (tests/traffic_rules_test.cpp), its way back left out.
+  public static func TandemTrafficRules_GlideOff(off: Vector4, from: Vector4, to: Vector4, velocity: Vector4, seconds: Float) -> Vector4 {
+    let y = to.Y - from.Y;
+    return AbsF(y) > 1.5 && AbsF(y) < 8.0 ? new Vector4(0.0, off.Y - y, 0.0, 1.0) : new Vector4(off.X, off.Y, off.Z, 0.0);
+  }
+
   public static func TandemTrafficRules_DrivesOn(flags: Int32, remote: Bool) -> Bool {
     return (flags & 5) == 0 && !remote;
   }
@@ -471,8 +477,12 @@ public abstract class VmStubsTraffic {
 
   public static func TandemStreet_SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>) -> Void {
     let said = "states";
+    let i = 0;
     for id in ids {
       said += s" \(id)";
+      TandemVmSetInt(s"told y:\(id)", RoundF(positions[i].Y * 100.0));
+      TandemVmSetInt(s"told speed:\(id)", RoundF(Vector4.Length(velocities[i])));
+      i += 1;
     }
     VmTraffic.Said(said);
   }
@@ -661,6 +671,25 @@ public abstract class VmTraffic {
   }
 }
 
+// Our V's camera, looking along -X: all of that side in its frustum.
+public class VmLooksWest extends CameraSystem {
+  public func IsInCameraFrustum(obj: wref<GameObject>, objectHeight: Float, objectRadius: Float) -> Bool {
+    return true;
+  }
+
+  public func GetActiveCameraForward() -> Vector4 {
+    return new Vector4(-1.0, 0.0, 0.0, 0.0);
+  }
+
+  public func GetActiveCameraFOV() -> Float {
+    return 70.0;
+  }
+
+  public func GetActiveCameraWorldTransform(out transform: Transform) -> Bool {
+    return false;
+  }
+}
+
 public class TandemVmTestTraffic {
   // A proxy as its owner says it stands: its health shown (never below 2%),
   // kept from dying here, its siren and lights.
@@ -800,6 +829,25 @@ public class TandemVmTestTraffic {
     TandemVmEqualStr(NameToString(bodies[0].GetCurrentAppearanceName()), "ours_silver", "not yet");
     traffic.VmTestDrive(12.2);
     TandemVmEqualStr(NameToString(bodies[0].GetCurrentAppearanceName()), "theirs_yellow", "empty: its owner's");
+  }
+
+  // One the engine put 4.85 m on in a frame: the others are told where it was
+  // still, at the speed it had, not the engine's 155 m/s of that frame.
+  public static func TestACarPutOnIsToldGliding() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    traffic.VmTestAdd(VmTraffic.Ours(1u, 8101ul, new Vector4(0.0, 100.0, 0.0, 1.0)));
+    traffic.VmTestShare(system);
+    TandemVmEqualInt(TandemVmGetInt("told y:1"), 10000, "where it stands");
+    let body = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(8101ul));
+    TandemVmSetNative(body, "position", ToVariant(new Vector4(0.0, 104.85, 0.0, 1.0)));
+    TandemVmSetNative(body, "velocity", ToVariant(new Vector4(0.0, 155.0, 0.0, 0.0)));
+    traffic.VmTestShare(system);
+    TandemVmEqualInt(TandemVmGetInt("told y:1"), 10000, "told where it was: it glides from there");
+    TandemVmEqualInt(TandemVmGetInt("told speed:1"), 0, "at the speed it had");
   }
 
   // A round of ours: within 50 m of a V a car goes between rounds too,
@@ -1111,6 +1159,47 @@ public class TandemVmTestTraffic {
     TandemVmEqualStr(TandemVmGetStr("street"), "answer 3 false", "refused");
     TandemVmAssert(!proxy.mine, "not ours");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "refused, an AV our copy cannot fly"), "said why");
+  }
+
+  // One stuck behind a wreck: in our V's sight, or by it, the engine lets a
+  // joining car drive onto its lane, nothing is put into the wreck: it goes at
+  // once. It stood there with its driver for as long as a V was near.
+  public static func TestACarBehindAWreckGoesInOurSight() -> Void {
+    TandemVmAssert(TandemVmTestTraffic.BehindAWreck(25.0, false), "out of our sight: it waits, the engine would put it on");
+    TandemVmAssert(!TandemVmTestTraffic.BehindAWreck(25.0, true), "our V looks at it: it goes");
+    TandemVmAssert(!TandemVmTestTraffic.BehindAWreck(10.0, false), "beside our V: it goes");
+    TandemVmAssert(TandemVmTestTraffic.BehindAWreck(70.0, true), "far off, small in our view: it waits");
+  }
+
+  // Whether a standing car handed over, a wreck 8 m ahead of it, still waits
+  // after 0.6 s; our V `off` m from it, seeing it or not.
+  private static func BehindAWreck(off: Float, seen: Bool) -> Bool {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(off, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let wreck = VmTraffic.Ours(63u, 8803ul, new Vector4(0.0, 8.0, 0.0, 1.0));
+    wreck.y = 8.0;
+    wreck.flags = 4;
+    traffic.VmTestAdd(wreck);
+    let car = VmTraffic.Ours(64u, 8804ul, new Vector4(0.0, 0.1, 0.0, 1.0));
+    car.mine = false;
+    traffic.VmTestAdd(car);
+    let take: TandemStreetEvent;
+    take.kind = 7;
+    take.id = 64u;
+    take.player = 5u;
+    take.reason = 16;
+    take.y = 0.1;
+    take.flags = 32;
+    take.amount = 1.0;
+    TandemVmSet("GetCameraSystem", seen ? new VmLooksWest() : null);
+    traffic.VmTestTake(take);
+    traffic.VmTestNow(10.6);
+    traffic.VmTestShare(system);
+    TandemVmSet("GetCameraSystem", null);
+    return car.joins;
   }
 
   // Handed over standing in a queue: it waits until the car ahead is gone,

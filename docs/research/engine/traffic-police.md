@@ -481,6 +481,21 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   (Codeware's field) of the body, against the family's. [unverified: not
   read in game yet]
 
+## 13.561 A car joins the traffic in one frame out of the camera's sight, by driving in it (2026-12-27, the wire records of 165 hand-overs, lane-join run in game)
+
+- `AIVehicleJoinTrafficCommand` on a car 13 m before our V, in its sight, on a
+  lane of the raised road: it drives off, first moved 0.7 to 0.9 s later, 64
+  to 96 m gone in 8 s, no frame over 2 mm past its own speed; `useKinematic` on
+  or off alike (two each). [2.51-tested]
+- Of 165 cars handed over with a driver, 82 were put on along their lane in one frame
+  (0.03 to 0.15 s between two states), 0.1 to 1.3 s after in most: 4.85 m ahead
+  in most, 1.5 to 7 in all; 56 of 83 on the move, 26 of 82 standing. That frame's
+  velocity reads the jump over the frame, 150 m/s and more. [2.51-tested]
+- None of the 82 was within 45 degrees of where our V faced, none nearer than 20 m;
+  of those in that angle or that near, none was put on. The condition is the
+  camera's sight by all signs (`AIbehaviorInstantJoinTrafficConditionDefinition` is
+  a class of its own). [inferred, not read]
+
 ## 13.217 A crowd car's riders: spawned with its full appearance, kept detached while far (2026-12-05, game 2.50, exe read, live reads)
 
 - **Each crowd car has a `gameSimpleOccupantSlotSpawner`** (an
