@@ -4632,8 +4632,9 @@ public class TandemNpcs {
   }
 
   // The same with no body of its car here: nobody sees one without a driver.
-  // The bodies of an area's cars come two a second (traffic.md, Proxy
-  // bodies; 96 at most: 48 s): a car later than that never comes.
+  // The bodies of an area's cars come eight a second (traffic.md, Proxy
+  // bodies; 96 at most; two a second before 2026-12-27: 48 s): a car later than
+  // that never comes.
   public static func CarLate() -> Float {
     return 60.0;
   }
