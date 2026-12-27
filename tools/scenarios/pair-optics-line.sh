@@ -1,6 +1,7 @@
 # Two games over a real line (tandem-peer shape between them), through a partner's eyes: the picture stays smooth and at the head while our V walks, sprints and drives off, by the numbers the partner's game counts
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-27 18:04, the ordinary line
 # remote-views.md, "Through a partner's optics". The line: OPTICS_LINE=good,
 # ordinary (as nothing is given) or bad; one run each. The numbers are the
 # partner's "views end" line (optics::LookStats), noted whole for each look.

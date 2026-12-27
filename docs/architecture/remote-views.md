@@ -174,7 +174,8 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
   end says how smooth the look was (`optics::LookStats`): views lost and late,
   the longest wait, frames past the newest view, frames held, the largest jolt.
   Over a shaped line without the game: "the eyes stay in their head…"
-  (`optics_test.cpp`); in game: `pair-optics-line`. The watched player reads "NAME sees through your optics"
+  (`optics_test.cpp`); in game: `pair-optics-line` (2026-12-27: no frame held, jolts of
+  20 cm at most on foot and 33 cm in the car). The watched player reads "NAME sees through your optics"
   (`Optics-Watched`) and its end.
 - **Ends**: Choice1, `optics::KeepLooking` four times a second (the same
   rules, the partner let go past 220 m, `kLeaveReach`; no view for 3 s,
