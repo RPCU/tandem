@@ -296,6 +296,10 @@ float g_aimWeight = 0.f;
 // Our V has its launcher out (PoseLauncher), and how long its right arm may
 // be out to the side yet (pose::RestLeft; under g_sourceLock).
 std::atomic_bool g_launcher{false};
+// On a holocall with nothing else to do (PoseCall), and how far its sent pose is
+// in the call's (pose::CallWeight; under g_sourceLock).
+std::atomic_bool g_call{false};
+float g_callWeight = 0.f;
 float g_restLeft = 0.f;
 std::mutex g_sourceLock;
 std::chrono::steady_clock::time_point g_lastSend{};
@@ -350,7 +354,7 @@ void ReadSource(std::uintptr_t object) {
     return;
 
   std::array<std::uint32_t, pose::kBones> index{}, own{};
-  float referenceHips = 1.f, aimWeight = 0.f;
+  float referenceHips = 1.f, aimWeight = 0.f, callWeight = 0.f;
   bool restArm = false;
   {
     std::lock_guard _(g_sourceLock);
@@ -361,6 +365,8 @@ void ReadSource(std::uintptr_t object) {
     aimWeight = g_aimWeight;
     g_restLeft = pose::RestLeft(g_restLeft, g_launcher.load(std::memory_order_relaxed), since);
     restArm = g_restLeft > 0.f;
+    g_callWeight = pose::CallWeight(g_callWeight, g_call.load(std::memory_order_relaxed), since);
+    callWeight = g_callWeight;
     if (g_source.skeleton != skeleton || g_source.signature != signature) {
       g_source = {};
       g_source.skeleton = skeleton;
@@ -380,7 +386,7 @@ void ReadSource(std::uintptr_t object) {
   }
 
   std::array<proto::Quat, pose::kBones> model{};
-  proto::Vec3 hips{};
+  std::array<proto::Vec3, pose::kBones> places{};
   for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
     Transform t{};
     if (!ReadAt(transforms + index[bone] * sizeof(Transform), t)) {
@@ -388,9 +394,9 @@ void ReadSource(std::uintptr_t object) {
       return;
     }
     model[bone] = {t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]};
-    if (bone == pose::kHips)
-      hips = {t.translation[0], t.translation[1], t.translation[2]};
+    places[bone] = {t.translation[0], t.translation[1], t.translation[2]};
   }
+  const auto &hips = places[pose::kHips];
   if (aimWeight > 0.f) {
     // Aiming from a seat: the arms that hold and aim the gun are V's own
     // (its shadow's rest on the door), each in its own model direction.
@@ -410,6 +416,15 @@ void ReadSource(std::uintptr_t object) {
   auto sent = pose::FromModel(model, hips, referenceHips);
   if (restArm)
     pose::RestRightArm(sent);
+  if (callWeight > 0.f) {
+    // The pose that goes out alone: our own V's body, in our mirror or our photo
+    // mode, is not touched.
+    static const int leftArm = pose::BoneIndex("LeftArm"), rightArm = pose::BoneIndex("RightArm"),
+                     elbow = pose::BoneIndex("RightForeArm"), wrist = pose::BoneIndex("RightHand"),
+                     head = pose::BoneIndex("Head");
+    const auto at = [&places](int bone) { return places[static_cast<std::size_t>(bone)]; };
+    pose::HoldCall(sent, {at(leftArm), at(rightArm), at(elbow), at(wrist), at(head)}, callWeight);
+  }
   if (g_ownBehind.load(std::memory_order_acquire) != 0) {
     // Behind a rider: the look its body has no part in (pillion::LookAside).
     std::lock_guard _(g_ownViewLock);
@@ -1711,6 +1726,14 @@ void PoseLauncher(bool drawn) {
               drawn ? "is out: its right arm, which the game leaves out to the side, is sent "
                       "hanging"
                     : "is put away");
+}
+
+void PoseCall(bool holds) {
+  if (g_call.exchange(holds) != holds)
+    log::Info("pose stream: our V {}", holds
+                                           ? "is on a call, its hands free: sent with its hand at "
+                                             "its ear"
+                                           : "is no longer sent in the call's pose");
 }
 
 void PoseStreamReport() {
