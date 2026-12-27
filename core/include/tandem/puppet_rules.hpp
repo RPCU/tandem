@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -52,6 +53,20 @@ Dressed DressStep(bool clothesOn, float waited, bool again, bool needed);
 // again and the new one dressed.
 enum class Relook : std::uint8_t { Schedule = 0, Keep = 1, Rebuild = 2 };
 Relook RelookStep(bool wears, std::uint64_t worn, std::uint64_t wanted);
+// Another look whose arms alone differ (a glamdoc's style, another arm
+// cyberware): those can be taken off and the new ones put on in one change, as
+// a drawn arm's are, and the body stays: a new one is not there for a second
+// and a half (2026-12-27). The arms come after the torso in a look (engine/
+// look.cpp CollectKeys). None: something else differs, the torso is in none
+// of them, or there is nothing to put in the place of what goes.
+struct ArmsSwap {
+  std::vector<proto::AppearanceKey> off, on;
+};
+std::optional<ArmsSwap> ArmsAlone(const std::vector<proto::AppearanceKey> &worn,
+                                  const std::vector<proto::AppearanceKey> &wanted);
+// What the natives answer when it could be so, but a drawn arm is on the
+// body: that one is put away first, and the look asked again.
+inline constexpr std::int32_t kLookArmsOut = -4;
 // What the natives answer the script for Relook::Rebuild (a count of keys
 // otherwise, -1 a failure).
 inline constexpr std::int32_t kLookWearsAnother = -2;

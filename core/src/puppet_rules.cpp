@@ -125,6 +125,29 @@ std::string_view SkinOf(const std::vector<proto::AppearanceKey> &look, bool male
 }
 } // namespace
 
+std::optional<ArmsSwap> ArmsAlone(const std::vector<proto::AppearanceKey> &worn,
+                                  const std::vector<proto::AppearanceKey> &wanted) {
+  const auto arms = [](const std::vector<proto::AppearanceKey> &look) {
+    const auto torso =
+        std::ranges::find(look, Body("t0_000_base__full.app"), &proto::AppearanceKey::resource);
+    return torso == look.end() ? torso : torso + 1;
+  };
+  const auto from = arms(worn), to = arms(wanted);
+  if (from == worn.end() || to == wanted.end() ||
+      !std::ranges::equal(worn.begin(), from, wanted.begin(), to))
+    return std::nullopt;
+  ArmsSwap swap;
+  std::ranges::copy_if(from, worn.end(), std::back_inserter(swap.off), [&](const auto &key) {
+    return std::find(to, wanted.end(), key) == wanted.end();
+  });
+  std::ranges::copy_if(to, wanted.end(), std::back_inserter(swap.on), [&](const auto &key) {
+    return std::find(from, worn.end(), key) == worn.end();
+  });
+  if (swap.off.empty() || swap.on.empty())
+    return std::nullopt;
+  return swap;
+}
+
 std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::AppearanceKey> &look,
                                                 bool male, DrawnArms arms) {
   // The creator's groups unholstered_mantis, _strong, _nanowire, _launcher:

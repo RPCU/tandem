@@ -80,6 +80,9 @@ std::uint8_t ArmsOf(std::string_view name);
 // own skin: what a real V's game reads of its customization (Arasaka's
 // blades and wire, the Mox's fists, Darra Polytechnic's launcher).
 std::vector<proto::AppearanceKey> BrandArms(const proto::Appearance &look);
+// `look` with the Mox's gorilla arms in the place of its plain ones, put away
+// (its body keys: what a glamdoc's style changes in a look).
+proto::Appearance StyledFists(proto::Appearance look);
 // The two colours of that style (proto::Appearance.armColours): no brand's own,
 // two nobody takes for another (green, then magenta).
 inline constexpr std::uint64_t kBrandColours = proto::kArmColoursOn | 0x00FF00'FF00FFULL;

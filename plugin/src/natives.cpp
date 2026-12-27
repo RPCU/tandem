@@ -1063,6 +1063,8 @@ struct TandemNative : Red::IScriptable {
   // before a mirror or a ripperdoc, a stand-in's) and the engine would add
   // this one to it: nothing scheduled, its body is to be built again.
   // -3 (puppets::kLookLoading): its pieces still load: asked again next tick.
+  // -4 (puppets::kLookArmsOut): its arms alone are others, and a drawn arm is
+  // on them: that one is put away (DrawArms), then asked again.
   static std::int32_t ApplyRemoteLook(Red::Handle<Red::ent::Entity> entity, std::uint32_t player) {
     std::uint32_t changes = 0;
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);

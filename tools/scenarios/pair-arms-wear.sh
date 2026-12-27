@@ -37,6 +37,11 @@ names() { # names WHO: of the last count, one a line
   if [ "$1" = v ]; then run_lines partner; else run_lines; fi | tr -d '\r' |
     grep -aoE "loose parts$([ "$1" = v ] || echo ' \(puppet\)'): .*" | tail -1 | sed 's/.*: //' | tr ' ' '\n' | sort
 }
+since_all() { echo $(($(run_lines | grep -acE "$1" || true) - ${before["$1"]:-0})); }
+declare -A before
+for said in 'its arms alone are others' 'their look changed: its body built again'; do
+  before[$said]=$(run_lines | grep -acE "$said" || true)
+done
 parts 'at rest'
 loose0=$loose body0=$body
 v0=$(names v) b0=$(names body)
@@ -67,6 +72,7 @@ for i in $(seq 1 "$rounds"); do
   parts "round $i, arms away"
 done
 grown=$((loose - loose0)) bodygrown=$((body - body0))
+note "its body here: $(since_all 'its arms alone are others') change(s) on the same body, $(since_all 'their look changed: its body built again') new bodies"
 note "came to stay on its V: $(comm -13 <(echo "$v0") <(names v) | tr '\n' ' ')"
 note "came to stay on its body here: $(comm -13 <(echo "$b0") <(names body) | tr '\n' ' ')"
 wear 'at once 1' '3 0 1'
@@ -86,6 +92,7 @@ pcmd test style off
 pcmd test arms holster
 cmd test tint on
 pcmd test tint on
+[ "$(since_all 'their look changed: its body built again')" = 0 ] || fail 'a change of its arms built its body again'
 [ "$grown" -le 4 ] || fail "$grown parts came to stay on its V"
 [ "$bodygrown" -le 4 ] || fail "$bodygrown parts came to stay on its body here"
 reject 'engine: .*(arm tint|parts guard) off'
