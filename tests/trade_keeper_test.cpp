@@ -5,11 +5,16 @@
 
 #include "tandem/trade.hpp"
 #include "tandem/trade_keeper.hpp"
+#include "tandem/vrecord_writer.hpp"
 
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <future>
 #include <map>
 #include <optional>
 #include <random>
@@ -1017,6 +1022,67 @@ TEST_CASE("trade keeper: only a write that holds our word says it, not the one i
   REQUIRE(step.send.size() == 1);
   CHECK(std::get<proto::Trade>(step.send[0]).verb == TradeVerb::Applied);
   CHECK(a.keeper.Written(11, true, a.seat, a.lines).send.empty()); // once
+}
+
+// The record is written soon after a gain too, on the same thread: a write in
+// hand, ours waiting behind it, and a gain's newer one that takes its place.
+TEST_CASE("trade keeper: a gain's write that overtakes ours carries our word, and is its answer") {
+  using namespace std::chrono_literals;
+  const auto dir = std::filesystem::temp_directory_path() / "tandem-trade-overtaken-test";
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir);
+  const auto path = dir / "vrecord-1.txt";
+  Agreed a(true);
+  vrecord::Writer writer;
+  // As the plugin posts: the lines copied now, made text by the thread.
+  const auto post = [&](std::shared_future<void> gate = {}) {
+    const auto seq = writer.Post(path, [lines = a.lines, gate] {
+      if (gate.valid())
+        gate.wait();
+      std::string text;
+      for (const auto word : trade::Packed(lines))
+        text += std::to_string(word) + "\n";
+      return text;
+    });
+    a.keeper.Posted(seq);
+    return seq;
+  };
+  const auto read = [&] {
+    std::ifstream in(path);
+    std::vector<std::uint64_t> words;
+    for (std::uint64_t word = 0; in >> word;)
+      words.push_back(word);
+    return trade::Unpacked(words);
+  };
+  // Our agreement: written, said.
+  REQUIRE(writer.Wait(post(), 5000ms));
+  for (const auto &result : writer.TakeResults())
+    CHECK(a.keeper.Written(result.seq, result.failed.empty(), a.seat, a.lines).send.size() == 1);
+
+  std::promise<void> open;
+  const auto before = post(open.get_future().share()); // the 5 s write, in hand
+  REQUIRE(a.keeper.Applied(a.Commit(), 2, true, a.lines).empty());
+  const auto ours = post();
+  const auto gains = post(); // (the item we took is a gain)
+  CHECK(a.keeper.Awaits() == ours);
+  open.set_value();
+  REQUIRE(writer.Wait(gains, 5000ms));
+  int answers = 0;
+  std::vector<std::uint64_t> seqs;
+  for (const auto &result : writer.TakeResults()) {
+    seqs.push_back(result.seq);
+    const auto step = a.keeper.Written(result.seq, result.failed.empty(), a.seat, a.lines);
+    if (result.seq == before)
+      CHECK(step.send.empty()); // it knows nothing of the trade applied
+    answers += static_cast<int>(step.send.size());
+  }
+  CHECK(answers == 1);
+  CHECK(seqs.back() == gains);
+  // What the answer stands on is on the disk.
+  const auto kept = read();
+  REQUIRE(kept.size() == 1);
+  CHECK(kept[0].applied);
+  std::filesystem::remove_all(dir);
 }
 
 TEST_CASE("trade keeper: a second trade agreed while the first one's answer waits") {
