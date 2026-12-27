@@ -4586,16 +4586,23 @@ private:
     return out;
   }
 
-  // --drive-through: back and forth along X through where your V is now,
-  // 25 m out each way at 12 m/s: the car runs into your V on every pass.
+  // --drive-through: back and forth along X through where your V was as it
+  // last turned, 25 m out each way at 12 m/s: the car runs into your V on
+  // every pass. (Through where V is now, a V it pushed took the car along,
+  // which pushed it on: 27 m in a second, the car at 12 m/s and V's speed
+  // more, wheels-run-over-slowmo 2026-12-27.)
   std::pair<std::optional<PlayerState>, std::optional<tandem::proto::VehicleState>>
   DriveThrough(std::uint64_t nowUs) {
     constexpr float kReach = 25.f, kSpeed = 12.f;
-    const auto target = m_heard.back().second.position;
     const float period = 4.f * kReach / kSpeed; // out and back
     const float phase = std::fmod(static_cast<float>(nowUs / 1e6), period) / period;
     // A triangle from -kReach to +kReach and back.
     const bool east = phase < 0.5f;
+    if (!m_through || m_throughEast != east) {
+      m_through = m_heard.back().second.position;
+      m_throughEast = east;
+    }
+    const auto target = *m_through;
     const float s = east ? -kReach + 4.f * kReach * phase : 3.f * kReach - 4.f * kReach * phase;
     const Vec3 at{target.x + s, target.y, target.z};
     const Vec3 velocity{east ? kSpeed : -kSpeed, 0.f, 0.f};
@@ -4677,6 +4684,8 @@ public:
 
 private:
   std::optional<Vec3> m_center;
+  std::optional<Vec3> m_through; // --drive-through: what this pass goes through
+  bool m_throughEast{};
   std::optional<Vec3> m_parkedAt;
   std::optional<std::uint64_t> m_parkedUs; // --park-walk: when Parked was first asked
   std::uint64_t m_frozenUs{};              // drive: how long our game stood still in all (--freeze)

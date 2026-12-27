@@ -14,27 +14,35 @@ pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect_peer 'driving Vehicle\.[A-Za-z0-9_]+ \(0x[0-9a-f]+\) in seat_front_left' 20
 expect 'copy spawning' 30
 expect 'seated in seat_front_left' 30
-# fastest: the highest speed the engine reads of the copy in 8 looks.
+# fastest: the highest speed the engine reads of the copy in 8 looks, and how
+# far our V went in them (the push itself, for a look by eye: a pass each 4 s).
 fastest() {
-  local most=0 now=''
+  local most=0 now='' from='' to=''
+  query from position
   for _ in 1 2 3 4 5 6 7 8; do
     query now car speed "$pid"
     most=$(awk -v a="$most" -v b="${now:-0}" 'BEGIN { print (b + 0 > a + 0) ? b + 0 : a + 0 }')
     pause 0.4 # measure: looks spread over a pass and its turn
   done
+  query to position
+  note "our V went $(awk -v a="$from" -v b="$to" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.1f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }') m in these looks"
   echo "$most" >"$out/fastest"
 }
 fastest
 normal=$(cat "$out/fastest")
 note "the copy reads $normal m/s at most in normal time"
 expect_value "$normal" '>=' 8
+expect_value "$normal" '<=' 14
 mark
 cmd time test 0.25 20
 expect 'time: our abilities 1 \(world speed 0.25' 5
 fastest
 slow=$(cat "$out/fastest")
 note "and $slow m/s at most in our slow motion of 0.25 (48 before worldRate)"
-expect_value "$slow" '<=' 20
+# (Its own 12 m/s and 2 for a correction: the speed the hit goes by. The first
+# run read 20.32: the mock's car went through where V was at the moment, a V it
+# pushed along took it along, so that was its true speed, 2026-12-27.)
+expect_value "$slow" '<=' 14
 expect_value "$slow" '>=' 8
 pause 12 # settle: the slow motion's rest, passes of the copy through our V; the checks below read them
 shot wheels-run-over-slowmo
