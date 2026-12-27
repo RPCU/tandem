@@ -714,4 +714,38 @@ std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs) {
   std::ranges::sort(out);
   return out;
 }
+
+SettleStep SettleBody(float metres, bool inView, int tries, float since) {
+  if (!(metres >= 0.f && metres <= kSettleReach) || (since >= 0.f && since < kSettleEvery))
+    return SettleStep::Wait;
+  if (tries >= kSettleTries)
+    return SettleStep::Fail;
+  return inView && metres < kSettleUnseen ? SettleStep::Wait : SettleStep::Try;
+}
+
+void SeenRests::Asked(proto::NpcId npc) {
+  if (m_asked.size() >= kMax && !m_asked.contains(npc))
+    m_asked.erase(m_asked.begin());
+  m_asked[npc] = {};
+}
+
+void SeenRests::Heard(const proto::CorpseSeen &seen, std::uint64_t nowUs) {
+  const auto it = m_asked.find(seen.npc);
+  if (it == m_asked.end() || seen.bodies.empty())
+    return;
+  auto &asking = it->second;
+  if (!asking.seen)
+    asking.firstUs = nowUs;
+  if (!asking.seen || seen.player < asking.seen->player)
+    asking.seen = seen;
+}
+
+std::optional<proto::CorpsePose> SeenRests::Take(proto::NpcId npc, std::uint64_t nowUs) {
+  const auto it = m_asked.find(npc);
+  if (it == m_asked.end() || !it->second.seen || nowUs - it->second.firstUs < kSeenWaitUs)
+    return std::nullopt;
+  const auto rest = proto::RestOf(*it->second.seen);
+  m_asked.erase(it);
+  return rest;
+}
 } // namespace tandem::presence

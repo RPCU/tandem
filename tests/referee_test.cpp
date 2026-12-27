@@ -4055,3 +4055,28 @@ TEST_CASE("referee: a twitch whose spawn its host could not resend is not told")
   talking.Tick(8'500'000);
   CHECK(Rules(talking) == std::vector<std::string>{"ids.unknown-npc"});
 }
+
+TEST_CASE("referee: how a body lies is asked by its owner, answered once by another") {
+  const std::vector<proto::RagdollBody> bodies{
+      {.offset = {0, 0, 10}, .rotation = {0, 0, 0, 32767}}};
+  auto host = Host();
+  host.Sent(0, proto::NpcSpawn{.npc = 1, .record = 1}, kSecond);
+  host.Sent(0, proto::NpcGone{.npc = 1, .reason = proto::kGoneDead}, kSecond);
+  // Unasked; then asked, once each.
+  host.Received(2, proto::CorpseSeen{.player = 2, .npc = 1, .bodies = bodies}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"reply.unasked"});
+  host.Sent(2, proto::CorpseSeen{.player = 1, .npc = 1}, kSecond);
+  host.Received(2, proto::CorpseSeen{.player = 2, .npc = 1, .bodies = bodies}, 2 * kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::CorpseSeen{.player = 2, .npc = 1, .bodies = bodies}, 4 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"oneshot.corpse-seen-twice"});
+  // A guest asks of its own NPCs alone.
+  host.Received(2, proto::CorpseSeen{.player = 2, .npc = 1}, 5 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+  // Asked by the host of its NPC: a guest hears it.
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 1, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcGone{.npc = 1, .reason = proto::kGoneDead}, kSecond);
+  guest.Received(1, proto::CorpseSeen{.player = 1, .npc = 1}, kSecond);
+  CHECK(Rules(guest).empty());
+}

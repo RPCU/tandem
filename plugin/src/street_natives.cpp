@@ -464,8 +464,8 @@ struct TandemTrafficRules : Red::IScriptable {
   // A round's share (OursStep: 0 dropped, 1 shared, 2 shared and near;
   // PlaceStep: 0 out of reach, 1 announced, 2 waiting for a place).
   static bool Afoot(bool mounted, bool hidden) { return traffic::Afoot(mounted, hidden); }
-  static bool AsksRiders(bool mine, float nearestOther, bool due, bool asked) {
-    return traffic::AsksRiders(mine, nearestOther, due, asked);
+  static bool AsksRiders(bool mine, float nearestOther, float closing, bool due, bool asked) {
+    return traffic::AsksRiders(mine, nearestOther, closing, due, asked);
   }
   static float RiderInterval() { return traffic::kRiderInterval; }
   static bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken,
@@ -475,6 +475,7 @@ struct TandemTrafficRules : Red::IScriptable {
   static bool Paired(bool owns, float apart, bool claimed) {
     return traffic::Paired(owns, apart, claimed);
   }
+  static bool OneAnnouncer(std::uint32_t a, std::uint32_t b) { return traffic::OneAnnouncer(a, b); }
   // traffic::YieldsSpot.
   static bool YieldsSpot(std::uint32_t ours, std::uint32_t theirs, float seconds) {
     return traffic::YieldsSpot(ours, theirs, seconds);
@@ -814,6 +815,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(RiderInterval);
   RTTI_METHOD(LeavesOneSided);
   RTTI_METHOD(Paired);
+  RTTI_METHOD(OneAnnouncer);
   RTTI_METHOD(YieldsSpot);
   RTTI_METHOD(TakesOver);
   RTTI_METHOD(SpotId);

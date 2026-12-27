@@ -577,6 +577,128 @@ float RestLeft(float left, bool drawn, float seconds) {
   return drawn ? kRestAfterSeconds : std::max(left - std::max(seconds, 0.f), 0.f);
 }
 
+bool HoldsCall(const CallBody &body) {
+  // On its feet, not crouched, running, climbing, in the water, in a workspot,
+  // felled or in a scene's hands (a lift is a floor like another).
+  constexpr std::uint16_t kStand = 1, kMoving = 0x1F, kElsewhere = 32 | 64 | 256 | 512 | 1024;
+  return body.call && body.up && !body.hands && !body.combat && !body.mounted && body.tier < 3 &&
+         (body.movement & kMoving) == kStand && (body.movement & kElsewhere) == 0 &&
+         body.speed <= (body.was ? kCallWalkUntil : kCallWalk);
+}
+
+float CallWeight(float weight, bool holds, float seconds) {
+  const float step = std::max(seconds, 0.f) / (holds ? kCallIn : kCallOut);
+  return std::clamp(weight + (holds ? step : -step), 0.f, 1.f);
+}
+
+namespace {
+proto::Vec3 Along(const proto::Vec3 &from, const proto::Vec3 &way, float metres) {
+  return {from.x + way.x * metres, from.y + way.y * metres, from.z + way.z * metres};
+}
+proto::Vec3 Between(const proto::Vec3 &from, const proto::Vec3 &to) {
+  return {to.x - from.x, to.y - from.y, to.z - from.z};
+}
+float Dot(const proto::Vec3 &a, const proto::Vec3 &b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+proto::Vec3 Cross(const proto::Vec3 &a, const proto::Vec3 &b) {
+  return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+// Its length, `v` made one metre long (0: too short to have a direction).
+float Unit(proto::Vec3 &v) {
+  const float length = std::sqrt(Dot(v, v));
+  if (!(length > 1e-3f) || !std::isfinite(length))
+    return 0.f;
+  v = {v.x / length, v.y / length, v.z / length};
+  return length;
+}
+// A right arm's bone along `way`, its palm toward `palm`: the rig's own axes, X
+// back up the bone, Z out of the palm (as RestRightArm's).
+proto::Quat ArmBone(const proto::Vec3 &way, const proto::Vec3 &palm) {
+  const proto::Vec3 x{-way.x, -way.y, -way.z};
+  const auto z = palm;
+  const auto y = Cross(z, x);
+  // From the columns of a rotation, by its largest part.
+  const float w = 1.f + x.x + y.y + z.z, i = 1.f + x.x - y.y - z.z, j = 1.f - x.x + y.y - z.z,
+              k = 1.f - x.x - y.y + z.z;
+  if (w >= i && w >= j && w >= k)
+    return Normalized({y.z - z.y, z.x - x.z, x.y - y.x, w});
+  if (i >= j && i >= k)
+    return Normalized({i, x.y + y.x, z.x + x.z, y.z - z.y});
+  if (j >= k)
+    return Normalized({x.y + y.x, j, y.z + z.y, z.x - x.z});
+  return Normalized({z.x + x.z, y.z + z.y, k, x.y - y.x});
+}
+} // namespace
+
+void HoldCall(Pose &pose, const CallReach &reach, float weight) {
+  static const int arm = BoneIndex("RightArm"), forearm = BoneIndex("RightForeArm"),
+                   hand = BoneIndex("RightHand"), head = BoneIndex("Head");
+  if (!(weight > 0.f) || arm < 0 || forearm < 0 || hand < 0 || head < 0)
+    return;
+  auto upperWay = Between(reach.rightArm, reach.elbow), foreWay = Between(reach.elbow, reach.wrist);
+  const float upper = Unit(upperWay), fore = Unit(foreWay);
+  // Which way the shoulders face, level.
+  auto right = Between(reach.leftArm, reach.rightArm);
+  right.z = 0.f;
+  if (upper == 0.f || fore == 0.f || Unit(right) == 0.f)
+    return;
+  const proto::Vec3 up{0.f, 0.f, 1.f};
+  const auto ahead = Cross(up, right);
+  // The wrist beside the jaw, a little ahead, a hand's length from the ear.
+  constexpr float kAside = 0.16f, kAhead = 0.11f, kUp = -0.06f;
+  const auto beside = Along(Along(Along(reach.head, right, kAside), ahead, kAhead), up, kUp);
+  auto to = Between(reach.rightArm, beside);
+  float far = Unit(to);
+  if (far == 0.f)
+    return;
+  // No arm folds further than this (38 degrees left between its halves), nor
+  // is longer than it is.
+  constexpr float kFolded = 0.788f; // cos 38 degrees
+  far = std::clamp(far, std::sqrt(upper * upper + fore * fore - 2.f * upper * fore * kFolded),
+                   0.98f * (upper + fore));
+  // The elbow: on the circle it can be on, low, out a little and ahead.
+  const float along = (far * far + upper * upper - fore * fore) / (2.f * far);
+  const float off = std::sqrt(std::max(upper * upper - along * along, 0.f));
+  auto low = Along(Along(Along({}, up, -0.9f), right, 0.5f), ahead, 0.1f);
+  low = Along(low, to, -Dot(low, to));
+  if (Unit(low) == 0.f)
+    return;
+  const auto elbow = Along(Along(reach.rightArm, to, along), low, off);
+  const auto wrist = Along(reach.rightArm, to, far);
+  upperWay = Between(reach.rightArm, elbow), foreWay = Between(elbow, wrist);
+  // The elbow bends about the palm's own axis: the palm faces the head.
+  auto bend = Cross(foreWay, upperWay);
+  if (Unit(upperWay) == 0.f || Unit(foreWay) == 0.f || Unit(bend) == 0.f)
+    return;
+  // The fingers at the ear, the palm still to the face.
+  auto handWay = Between(wrist, Along(Along(reach.head, right, 0.085f), up, 0.07f));
+  if (Unit(handWay) == 0.f)
+    return;
+  auto palm = Along(bend, handWay, -Dot(bend, handWay));
+  if (Unit(palm) == 0.f)
+    return;
+  const auto model = ToModel(pose);
+  const auto parent = [&model](int bone) {
+    return model[static_cast<std::size_t>(kParents[static_cast<std::size_t>(bone)])];
+  };
+  // Slow at both ends.
+  const float t = std::min(weight, 1.f), eased = t * t * (3.f - 2.f * t);
+  const auto set = [&pose, eased](int bone, const proto::Quat &wanted) {
+    auto &local = pose.local[static_cast<std::size_t>(bone)];
+    local = eased >= 1.f ? Normalized(wanted) : Slerp(local, Normalized(wanted), eased);
+  };
+  const auto upperBone = ArmBone(upperWay, bend), foreBone = ArmBone(foreWay, bend);
+  set(arm, Multiply(Conjugate(parent(arm)), upperBone));
+  set(forearm, Multiply(Conjugate(upperBone), foreBone));
+  set(hand, Multiply(Conjugate(foreBone), ArmBone(handWay, palm)));
+  // The head: 7 degrees down, 8 toward the hand, about the shoulders' axes.
+  constexpr float kDown = -0.122f, kToward = -0.14f;
+  const proto::Quat down{right.x * std::sin(kDown / 2.f), right.y * std::sin(kDown / 2.f), 0.f,
+                         std::cos(kDown / 2.f)};
+  const proto::Quat toward{0.f, 0.f, std::sin(kToward / 2.f), std::cos(kToward / 2.f)};
+  const auto now = model[static_cast<std::size_t>(head)];
+  set(head, Multiply(Conjugate(parent(head)), Multiply(Multiply(toward, down), now)));
+}
+
 proto::Vec3 LocalOffset(proto::Vec3 parentPosition, const proto::Quat &parentRotation,
                         proto::Vec3 childPosition) {
   return Rotate(Conjugate(Normalized(parentRotation)),

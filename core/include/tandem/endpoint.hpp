@@ -1558,7 +1558,7 @@ public:
   // far it got (nullopt while still trying directly).
   std::optional<net::RelayStatus> Relay() const { return m_session->Relay(); }
   // Guest through a relay: the session's secret, to join again without the
-  // code (JoinTarget::relay->secret).
+  // code (JoinTarget::relay->secret). Host: the same, to note (SessionNote).
   std::optional<net::RelaySecret> RelaySessionSecret() const {
     return m_session->RelaySessionSecret();
   }
@@ -1862,6 +1862,10 @@ private:
   std::map<proto::NpcId, std::set<proto::PlayerId>> m_corpseWitnesses;
   void NoteCorpse(proto::NpcId npc, proto::PlayerId owner);
   void ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owner, net::PeerId except = 0);
+  // Host: a body its owner cannot read (CorpseSeen), said by `from`: the
+  // owner's ask to who shows it, an answer to the owner alone. Whether it is
+  // for our own game.
+  bool PassSeen(const proto::CorpseSeen &seen, proto::PlayerId from);
   // An owner's word on an NPC that may be a body by now (a reaction): as
   // ShareNpc, a body's to its witnesses alone.
   void NoteDeathPose(const proto::CorpsePose &corpse, std::vector<SessionEvent> &out);

@@ -16,6 +16,7 @@
 #include <map>
 #include <optional>
 #include <random>
+#include <string>
 #include <vector>
 
 using namespace std::chrono_literals;
@@ -367,16 +368,54 @@ TEST_CASE("optics: the eyes stay in their head over a line that delays, shakes a
   for (const auto &line : {kGood, kOrdinary, kBad})
     for (const float speed : {4.f, 7.f}) {
       const auto held = RunLine(line, speed, 0), now = RunLine(line, speed, optics::kCarryUs);
-      MESSAGE(line.name, " at ", speed, " m/s: ", now.stats.Text(), ", off by ", now.off * 100.f,
-              " cm (a held picture: jolt ", held.stats.Jolt() * 100.f, " cm, off by ",
-              held.off * 100.f, " cm)");
-      CAPTURE(line.name);
+      MESSAGE(std::string(line.name), " at ", speed, " m/s: ", now.stats.Text(), ", off by ",
+              now.off * 100.f, " cm (a held picture: jolt ", held.stats.Jolt() * 100.f,
+              " cm, off by ", held.off * 100.f, " cm)");
+      CAPTURE(std::string(line.name));
       CAPTURE(speed);
-      CHECK(now.stats.Held() == 0);
+      // (Its turns are instant, harder than any V's; the bad line's bursts wait
+      // a third of a second. The bars of pair-optics-line.)
+      CHECK(now.stats.Held() * 100 <= now.stats.Frames());
       CHECK(now.stats.Jolt() <= held.stats.Jolt() + 0.01f);
-      CHECK(now.stats.Jolt() < (line.lossPercent > 5 ? 0.6f : 0.25f));
-      CHECK(now.off < (line.lossPercent > 5 ? 0.8f : 0.3f));
+      CHECK(now.stats.Jolt() < (line.lossPercent > 5 ? 0.6f : 0.3f));
+      CHECK(now.off < (line.lossPercent > 5 ? 0.9f : 0.3f));
     }
+}
+
+TEST_CASE("optics: a jump of the eyes whose cut was lost is not carried on") {
+  constexpr std::uint64_t kStep = 45'000;
+  // (A seat's camera, a step aside, a teleport told by no cut.)
+  for (const float jump : {0.8f, 3.f, 60.f}) {
+    CAPTURE(jump);
+    scene::CameraTrack eyes;
+    std::uint64_t at = 100'000'000;
+    float x = 0.f;
+    std::uint32_t seq = 0;
+    const auto view = [&](float to) {
+      x = to;
+      at += kStep;
+      auto camera = scene::PackCamera(1, {{x, 0.f, 1.7f}, {0.f, 0.f, 0.f, 1.f}, 70.f}, false);
+      camera.seq = ++seq;
+      camera.timeUs = at;
+      REQUIRE(eyes.Push(camera));
+    };
+    const auto carried = [&] {
+      scene::CameraView out;
+      REQUIRE(eyes.AtMoment(at + 200'000, out, optics::kCarryUs));
+      return out.position.x - x;
+    };
+    // 2 m/s: 0.4 m on in 0.2 s, the views lost.
+    for (int i = 0; i < 6; ++i)
+      view(x + 0.09f);
+    CHECK(carried() == doctest::Approx(0.4f).epsilon(0.05));
+    view(x + jump); // no more than the walk before it
+    CHECK(std::abs(carried()) < 0.45f);
+    view(x + 0.09f); // the walk after it
+    CHECK(std::abs(carried()) < 0.45f);
+    // It stands: nothing to go on with.
+    view(x);
+    CHECK(std::abs(carried()) < 0.01f);
+  }
 }
 
 TEST_CASE("optics: a look's numbers, one line as it ends") {

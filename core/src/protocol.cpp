@@ -88,6 +88,15 @@ bool Fits(const CorpsePose &corpse) {
          corpse.bodies.size() <= kMaxRagdollBodies;
 }
 
+bool Fits(const CorpseSeen &seen) {
+  if (seen.player > kMaxPlayerId)
+    return false;
+  return seen.bodies.empty()
+             ? seen.npc != 0 && std::isfinite(seen.position.x) && std::isfinite(seen.position.y) &&
+                   std::isfinite(seen.position.z) && std::isfinite(seen.yaw)
+             : Fits(RestOf(seen));
+}
+
 bool Fits(const BossState &boss) {
   if (boss.npc == 0 || !std::isfinite(boss.health) || boss.health < 0.f || boss.health > 1.f ||
       boss.effects.size() > kMaxBossEffects || boss.spots.size() > kMaxBossSpots)
@@ -818,6 +827,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *corpse = std::get_if<CorpsePose>(&message); corpse && !Fits(*corpse))
     return std::nullopt;
+  if (const auto *seen = std::get_if<CorpseSeen>(&message); seen && !Fits(*seen))
+    return std::nullopt;
   if (const auto *props = std::get_if<PropStates>(&message); props && !Fits(*props))
     return std::nullopt;
   if (const auto *rest = std::get_if<PropRest>(&message); rest && rest->entity == 0)
@@ -1205,6 +1216,7 @@ bool IsCombat(const Message &message) {
          std::holds_alternative<HackTraced>(message) || std::holds_alternative<HackDone>(message) ||
          std::holds_alternative<TrafficLights>(message) ||
          std::holds_alternative<CorpsePose>(message) ||
+         std::holds_alternative<CorpseSeen>(message) ||
          std::holds_alternative<BossState>(message) ||
          std::holds_alternative<NpcAttitude>(message) ||
          std::holds_alternative<NpcRarity>(message) || std::holds_alternative<NpcDefeat>(message) ||
@@ -1433,7 +1445,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "SceneGrip",
                                    "SceneLook",
                                    "PlayerSilent",
-                                   "OwnGig"};
+                                   "OwnGig",
+                                   "CorpseSeen"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

@@ -75,6 +75,27 @@ TEST_CASE("session rules: a guest whose line is lost waits for it, two minutes a
   CHECK(wait.Left(220 * kSecond) == doctest::Approx(120.f));
 }
 
+TEST_CASE("session rules: a guest whose V is down waits twenty seconds for the host") {
+  constexpr std::uint64_t kSecond = 1'000'000;
+  ComeBack wait;
+  REQUIRE(wait.Lost("the host is gone", true, "Panam", 5 * kSecond));
+  wait.Lies();
+  CHECK(wait.Left(5 * kSecond) == doctest::Approx(20.f));
+  CHECK(wait.Waits(25 * kSecond - 1));
+  CHECK_FALSE(wait.Waits(25 * kSecond));
+  // Back within them, as ever; the next loss with our V up is a whole wait.
+  REQUIRE(wait.Lost("the host is gone", true, "Panam", 5 * kSecond));
+  wait.Lies();
+  wait.Back(24 * kSecond);
+  REQUIRE(wait.Lost("the host is gone", true, "Panam", 40 * kSecond));
+  CHECK(wait.Left(40 * kSecond) == doctest::Approx(120.f));
+  // Gone again at once, down again: what is left of the two minutes at most.
+  wait.Back(155 * kSecond);
+  REQUIRE(wait.Lost("the host is gone", true, "Panam", 157 * kSecond));
+  wait.Lies();
+  CHECK(wait.Left(157 * kSecond) == doctest::Approx(3.f));
+}
+
 TEST_CASE("session rules: the join's watch") {
   // The host: its failure said once.
   CHECK(WatchJoin(kHost, kFailed, false, false, "port in use", "", 0.f) == kHostFailed);

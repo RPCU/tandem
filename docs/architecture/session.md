@@ -132,7 +132,7 @@ after each try. No loading screen, no code, no choice of a V.
 | | The guest | The host and the others |
 | --- | --- | --- |
 | 5 s | "Connection to NAME lost: trying again (N s)", again every 10 s; partners, their cars and the host's people leave its screen; a rider stands beside where its driver's car was | as ever: away, its place kept 180 s, its NPCs and cars to heirs, holds, its trade before a commit, its time bubble over, enemies no longer scaled for it |
-| meanwhile | walks or drives; safe, no fight, loot, door or talk (`NoCombat`, `NoWorldInteractions`, `Invulnerable`, `TandemStorySystem.WaitTick`); a V in the air is set on the ground under it (`landing::SetDown`); a V down lies there, its count held, 10 s left at least (`revive::DownAtWaiting`); its own quests frozen, nothing saved, its V's record written every 5 s | play on |
+| meanwhile | walks or drives; safe, no fight, loot, door or talk (`NoCombat`, `NoWorldInteractions`, `Invulnerable`, `TandemStorySystem.WaitTick`); a V in the air is set on the ground under it (`landing::SetDown`); a V down lies there, its count held, 10 s left at least (`revive::DownAtWaiting`), and waits 20 s, no more (`ComeBack::Lies`); its own quests frozen, nothing saved, its V's record written every 5 s | play on |
 | back | "Back with NAME", in place under its id; the join's snapshots bring people, cars, devices and the story; the same record goes on | "NAME is back" |
 | gone again within 10 s | the same 120 s go on | away again |
 | 120 s, a refusal, Leave | home, as a session left (`progression.md`, "The trip home") | its place kept to its end |

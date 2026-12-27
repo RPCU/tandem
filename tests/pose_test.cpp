@@ -213,6 +213,118 @@ TEST_CASE("the right arm on its way out to the side, and back, never gets far") 
   CHECK(pose::RestLeft(0.1f, false, 1.f) == 0.f);
 }
 
+TEST_CASE("on a call the right hand goes to the ear, whoever's arm it is") {
+  // A man standing, the arms down: shoulders 0.34 m apart, 1.46 m up.
+  struct Built {
+    float upper, fore, aside, high, head;
+  };
+  for (const auto &v :
+       {Built{0.29f, 0.26f, 0.17f, 1.46f, 1.60f}, Built{0.26f, 0.235f, 0.145f, 1.36f, 1.49f}}) {
+    auto standing = LauncherOut();
+    pose::RestRightArm(standing);
+    const auto down = Points(standing, "RightArm"), fore = Points(standing, "RightForeArm");
+    pose::CallReach reach;
+    reach.leftArm = {-v.aside, 0.f, v.high}, reach.rightArm = {v.aside, 0.f, v.high};
+    reach.elbow = {v.aside + down.x * v.upper, down.y * v.upper, v.high + down.z * v.upper};
+    reach.wrist = {reach.elbow.x + fore.x * v.fore, reach.elbow.y + fore.y * v.fore,
+                   reach.elbow.z + fore.z * v.fore};
+    reach.head = {0.f, 0.02f, v.head};
+    auto call = standing;
+    pose::HoldCall(call, reach, 1.f);
+    const auto a = Points(call, "RightArm"), b = Points(call, "RightForeArm");
+    const proto::Vec3 elbow{v.aside + a.x * v.upper, a.y * v.upper, v.high + a.z * v.upper};
+    const proto::Vec3 wrist{elbow.x + b.x * v.fore, elbow.y + b.y * v.fore, elbow.z + b.z * v.fore};
+    CHECK(elbow.z < v.high - 0.08f);  // lower than the shoulder
+    CHECK(elbow.y > 0.05f);           // ahead of the ribs
+    CHECK(elbow.x > v.aside - 0.03f); // not across the chest
+    CHECK(wrist.x > 0.09f);           // beside the face, never in it
+    CHECK(wrist.x < v.aside + 0.05f);
+    CHECK(wrist.y > 0.04f);
+    CHECK(std::abs(wrist.z - v.head) < 0.08f);
+    // The fingers, a hand's length on, at the ear: beside the head, not in it.
+    const auto h = Points(call, "RightHand");
+    const proto::Vec3 tips{wrist.x + h.x * 0.185f, wrist.y + h.y * 0.185f, wrist.z + h.z * 0.185f};
+    CHECK((tips.x > 0.07f && tips.x < 0.11f));
+    CHECK(std::abs(tips.y - 0.02f) < 0.04f);
+    CHECK((tips.z > v.head + 0.03f && tips.z < v.head + 0.1f));
+    CHECK(h.x * b.x + h.y * b.y + h.z * b.z > 0.8f); // the wrist not broken
+    // The palm to the face: the hand's Z.
+    const auto q = pose::ToModel(call)[static_cast<std::size_t>(pose::BoneIndex("RightHand"))];
+    CHECK(2.f * (q.i * q.k + q.r * q.j) < -0.5f);
+    // Nothing but that arm and the head, and the head a little.
+    for (std::size_t bone = 0; bone < kBones; ++bone) {
+      const auto name = pose::kBoneNames[bone];
+      if (name != "RightArm" && name != "RightForeArm" && name != "RightHand" && name != "Head")
+        CHECK(call.local[bone] == standing.local[bone]);
+    }
+    const auto head = static_cast<std::size_t>(pose::BoneIndex("Head"));
+    const auto turned = pose::Angle(call.local[head], standing.local[head]);
+    CHECK((turned > 0.1f && turned < 0.25f));
+    // On its way there and back it never jumps.
+    auto before = standing;
+    for (int step = 1; step <= 18; ++step) { // 0.6 s at 30 poses a second
+      auto p = standing;
+      pose::HoldCall(p, reach, static_cast<float>(step) / 18.f);
+      for (const auto *name : {"RightArm", "RightForeArm", "RightHand", "Head"}) {
+        const auto bone = static_cast<std::size_t>(pose::BoneIndex(name));
+        CHECK(pose::Angle(p.local[bone], before.local[bone]) < 0.35f);
+      }
+      before = p;
+    }
+    CHECK(pose::Angle(before.local[head], call.local[head]) < 1e-3f);
+    // Off, or bones that were not read: as it was.
+    auto off = standing;
+    pose::HoldCall(off, reach, 0.f);
+    CHECK(off.local == standing.local);
+    pose::HoldCall(off, {}, 1.f);
+    CHECK(off.local == standing.local);
+    // An arm asked to a head too far or too near is still an arm.
+    for (const float high : {v.high, v.high + 2.f}) {
+      auto odd = standing;
+      auto to = reach;
+      to.head = {v.aside, 0.f, high};
+      pose::HoldCall(odd, to, 1.f);
+      for (const auto &q : odd.local)
+        CHECK(std::abs(q.i * q.i + q.j * q.j + q.k * q.k + q.r * q.r - 1.f) < 1e-3f);
+    }
+  }
+}
+
+TEST_CASE("a V is in the call's pose only standing or walking with nothing else to do") {
+  const pose::CallBody free{
+      .call = true, .movement = 32768 | 1, .speed = 0.f, .tier = 1, .up = true};
+  const auto with = [&free](auto change) {
+    auto body = free;
+    change(body);
+    return pose::HoldsCall(body);
+  };
+  CHECK(pose::HoldsCall(free));
+  CHECK(with([](auto &b) { b.speed = 1.6f; }));
+  CHECK(with([](auto &b) { b.movement |= 128; })); // in a lift
+  CHECK_FALSE(with([](auto &b) { b.call = false; }));
+  CHECK_FALSE(with([](auto &b) { b.hands = true; }));
+  CHECK_FALSE(with([](auto &b) { b.combat = true; }));
+  CHECK_FALSE(with([](auto &b) { b.mounted = true; }));
+  CHECK_FALSE(with([](auto &b) { b.tier = 3; }));
+  CHECK_FALSE(with([](auto &b) { b.up = false; }));
+  CHECK_FALSE(with([](auto &b) { b.speed = 4.f; }));
+  // Crouched, sprinting, climbing, on a ladder, in the air; swimming, in a
+  // workspot, felled, in a scene's animation; nothing known of it.
+  for (const int moves : {3, 4, 8, 10, 14, 18})
+    CHECK_FALSE(with([moves](auto &b) { b.movement = static_cast<std::uint16_t>(32768 | moves); }));
+  for (const int more : {32, 64, 256, 512, 1024})
+    CHECK_FALSE(with([more](auto &b) { b.movement |= static_cast<std::uint16_t>(more); }));
+  CHECK_FALSE(with([](auto &b) { b.movement = 0; }));
+  // A walk about the limit does not go in and out.
+  CHECK_FALSE(with([](auto &b) { b.speed = 2.5f; }));
+  CHECK(with([](auto &b) { b.speed = 2.5f, b.was = true; }));
+  // In across 0.6 s, out three times as fast.
+  CHECK(pose::CallWeight(0.f, true, 0.3f) == doctest::Approx(0.5f));
+  CHECK(pose::CallWeight(1.f, false, 0.1f) == doctest::Approx(0.5f));
+  CHECK(pose::CallWeight(0.9f, true, 1.f) == 1.f);
+  CHECK(pose::CallWeight(0.1f, false, 1.f) == 0.f);
+}
+
 TEST_CASE("the aiming arms blend in and out across 0.2 s") {
   CHECK(pose::AimWeight(0.f, true, 0.1f) == doctest::Approx(0.5f));
   CHECK(pose::AimWeight(0.5f, true, 0.2f) == 1.f);

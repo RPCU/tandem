@@ -313,10 +313,19 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::Afoot(true, false));
   CHECK_FALSE(traffic::Afoot(false, true));
   // The riders of ours near another V, never of a car another game runs.
-  CHECK(traffic::WantsRiders(true, 0.f));
-  CHECK(traffic::WantsRiders(true, traffic::kRiderReach));
-  CHECK_FALSE(traffic::WantsRiders(true, traffic::kRiderReach + 0.1f));
-  CHECK_FALSE(traffic::WantsRiders(false, 5.f));
+  CHECK(traffic::WantsRiders(true, 0.f, 0.f));
+  CHECK(traffic::WantsRiders(true, traffic::kRiderNear, -20.f)); // near: whatever it does
+  CHECK_FALSE(traffic::WantsRiders(true, traffic::kRiderNear + 0.1f, 0.f));   // it stands
+  CHECK_FALSE(traffic::WantsRiders(true, traffic::kRiderNear + 0.1f, -14.f)); // it goes
+  CHECK_FALSE(traffic::WantsRiders(true, traffic::kRiderReach + 0.1f, 50.f));
+  CHECK_FALSE(traffic::WantsRiders(false, 5.f, 14.f));
+  // The crowd puts a car 81 m away: at 14 m/s its riders at once, at 6 only once
+  // it is within 60 m; seen 3.3 s after they are asked for, before 30 m either way.
+  CHECK(traffic::WantsRiders(true, 81.f, 14.f));
+  CHECK_FALSE(traffic::WantsRiders(true, 81.f, 6.f));
+  CHECK(traffic::WantsRiders(true, 60.f, 6.f));
+  CHECK(81.f - 3.3f * 14.f > traffic::kRiderSeen);
+  CHECK(60.f - 3.3f * 6.f > traffic::kRiderSeen);
   CHECK(traffic::kRiderReach < traffic::kRiderKeep);
   // A rider the population system holds: within a place's radius, an
   // attached one kRiderHoldMargin farther; the driver at 85.2 m of a sphere
@@ -329,11 +338,11 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::RiderReach(false, 85.f) > 85.2f);
   CHECK(traffic::kRiderHoldMargin > 0.f);
   // Asked twice a second, and a car just come within reach on its round.
-  CHECK(traffic::AsksRiders(true, 10.f, true, true));
-  CHECK(traffic::AsksRiders(true, 10.f, false, false));
-  CHECK_FALSE(traffic::AsksRiders(true, 10.f, false, true));
-  CHECK_FALSE(traffic::AsksRiders(true, traffic::kRiderReach + 0.1f, true, false));
-  CHECK_FALSE(traffic::AsksRiders(false, 10.f, true, false));
+  CHECK(traffic::AsksRiders(true, 10.f, 0.f, true, true));
+  CHECK(traffic::AsksRiders(true, 10.f, 0.f, false, false));
+  CHECK_FALSE(traffic::AsksRiders(true, 10.f, 0.f, false, true));
+  CHECK_FALSE(traffic::AsksRiders(true, traffic::kRiderReach + 0.1f, 50.f, true, false));
+  CHECK_FALSE(traffic::AsksRiders(false, 10.f, 0.f, true, false));
   // One of ours where another game runs our area, nobody at its wheel.
   CHECK(traffic::LeavesOneSided(true, false, false, false, false, 1));
   CHECK(traffic::LeavesOneSided(true, false, false, false, false, 1 | 4 | 32));
@@ -352,6 +361,10 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::Paired(false, -1.f, false));                        // none there
   CHECK_FALSE(traffic::Paired(true, 0.f, false)); // our area: ours is the shared one
   CHECK_FALSE(traffic::Paired(false, 0.f, true)); // our V gets into its proxy: not yet
+  // Two cars at a light, both announced by the host, one handed to us since
+  // (pair-near-cars, 2026-12-27); each game's own of one spot.
+  CHECK(traffic::OneAnnouncer(16777297, 16777306));
+  CHECK_FALSE(traffic::OneAnnouncer(16777608, 67109536));
   // Our world's own keeps a body off within 5 m; a player's, every game's,
   // as another proxy does. A guest's bike and car parked 3.7 m from two of
   // the host's cars kept both without a body for two minutes

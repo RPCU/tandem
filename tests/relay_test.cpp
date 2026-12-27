@@ -193,6 +193,28 @@ public:
   std::uint8_t refuse{};
   Secret refused{};
   std::vector<Secret> secrets; // each one registered with, in order
+  // JoinHost (26): the secrets said with an ID, from where the last came, and
+  // the port of the relay it is sent on to (0: no answer).
+  std::vector<Secret> asked;
+  sockaddr_in asker{};
+  std::uint16_t sendOn{};
+
+  // Redirect (11) `to`, to 127.0.0.1:`port`.
+  void Redirect(const sockaddr_in &to, std::uint16_t port) {
+    const std::uint8_t answer[]{'T',
+                                'N',
+                                'R',
+                                '1',
+                                11,
+                                4,
+                                127,
+                                0,
+                                0,
+                                1,
+                                static_cast<std::uint8_t>(port >> 8),
+                                static_cast<std::uint8_t>(port)};
+    ::sendto(m_fd, answer, sizeof answer, 0, reinterpret_cast<const sockaddr *>(&to), sizeof to);
+  }
 
   void Serve() {
     std::uint8_t buffer[1600];
@@ -203,6 +225,13 @@ public:
                                 &fromSize);
       if (n <= 0)
         return;
+      if (n == 64 && std::memcmp(buffer, "TNR1", 4) == 0 && buffer[4] == 26) {
+        std::memcpy(asked.emplace_back().data(), buffer + 5 + 16, 16);
+        asker = from;
+        if (sendOn != 0)
+          Redirect(from, sendOn);
+        continue;
+      }
       // RegisterHost (1): magic, type, the secret, the token.
       if (n < 5 + 16 || std::memcmp(buffer, "TNR1", 4) != 0 || buffer[4] != 1)
         continue;
@@ -616,6 +645,50 @@ TEST_CASE("a registered host whose relay refuses it leaves Ready: registered ane
   REQUIRE(relay.secrets.size() == 2);
   CHECK(relay.secrets[1] != relay.secrets[0]);
   CHECK(host->Relay()->error.empty());
+}
+
+TEST_CASE("a guest's secret goes on where its relay sends it, twice at most, not where a stranger "
+          "does") {
+  std::vector<std::unique_ptr<FakeRelay>> relays; // the configured one, three more, a stranger
+  for (int i = 0; i < 5; ++i) {
+    relays.push_back(std::make_unique<FakeRelay>(NextPort()));
+    REQUIRE(relays.back()->Bound());
+  }
+  auto &configured = *relays[0], &stranger = *relays[4];
+  auto options = configured.Options();
+  options.hostId = net::HostId{7};
+  options.was = net::RelaySecret{3, 1, 4};
+  std::string error, ended;
+  auto guest = Endpoint::Join({"guest"}, JoinTarget{.relay = options}, error);
+  REQUIRE_MESSAGE(guest, error);
+  const auto until = [&](const std::function<bool()> &done, std::chrono::milliseconds limit) {
+    return Pump(
+        {guest.get()},
+        [&](std::size_t, const std::vector<SessionEvent> &events) {
+          for (const auto &event : events)
+            if (const auto *e = std::get_if<events::Ended>(&event))
+              ended = e->reason;
+          for (auto &relay : relays)
+            relay->Serve();
+          return done();
+        },
+        limit);
+  };
+  REQUIRE(until([&] { return !configured.asked.empty(); }, 3s));
+  CHECK(configured.asked[0] == *options.was);
+  // A stranger that knows where the guest listens: not followed.
+  stranger.Redirect(configured.asker, stranger.Options().port);
+  CHECK_FALSE(until([&] { return !stranger.asked.empty(); }, 700ms));
+  // Its relay sends it on, to one that does, to one that does.
+  for (std::size_t i = 0; i < 3; ++i)
+    relays[i]->sendOn = relays[i + 1]->Options().port;
+  CHECK(until([&] { return !ended.empty(); }, 5s));
+  CHECK(ended.find("sent us on twice") != std::string::npos);
+  REQUIRE_FALSE(relays[1]->asked.empty());
+  REQUIRE_FALSE(relays[2]->asked.empty());
+  CHECK(relays[2]->asked[0] == *options.was);
+  CHECK(relays[3]->asked.empty());
+  CHECK(stranger.asked.empty());
 }
 
 TEST_SUITE("relay") {

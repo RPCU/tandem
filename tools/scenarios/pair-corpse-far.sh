@@ -1,0 +1,37 @@
+# Two games: our gangers die as our V leaves them 80 m behind, the partner beside them: a body our game cannot read there is asked of the partner's, and lies so as our V comes back
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# regions.md, "A body its owner cannot read". Which bodies the engine lets go
+# far off is its own (npc 383, 82 m, pair-street-fill 2026-12-27): with none
+# let go there is nothing to judge (no verdict).
+ensure host
+partner_join
+read -r x y z yaw < <(spot test-field)
+at "$x $y $z $yaw"
+pat "$(awk -v x="$x" 'BEGIN { print x + 3 }') $y $z $yaw"
+mark
+pmark
+cmd npc spawn 5
+expect 'npc spawn: 5 gangers ahead' 10
+pause 6 # the partner's copies spawn
+cmd test query corpses kill
+expect 'corpse test: [1-9] ganger' 10
+at "$(awk -v x="$x" 'BEGIN { print x + 80 }') $y $z 90"
+pause 25 # settle: every body read, or asked and answered
+asked=$(since | grep -cE 'corpse: npc [0-9]+.s body could not be read .*asked of the others' || true)
+note "asked of the partner: $asked of 5"
+happened "$asked" 'body our game could not read from 80 m'
+told=$(psince | grep -cE 'corpse: proxy [0-9]+: its owner cannot read its own body: told how it lies here' || true)
+[ "$told" -ge "$asked" ] || fail "the partner told $told of the $asked bodies asked"
+[ "$(since | grep -cE 'corpse: our npc [0-9]+, .*laid as the others see it' || true)" = 0 ] || fail "a body laid while our V was 80 m off"
+# Back, 40 m from them, looking at them: far enough not to see them move.
+at "$(awk -v x="$x" 'BEGIN { print x + 40 }') $y $z 90"
+pause 15 # settle: ten tries at most
+laid=$(since | grep -cE 'corpse: our npc [0-9]+, [0-9.]+ m from our V, laid as the others see it' || true)
+note "laid on our game: $laid of $asked"
+shot pair-corpse-far-host
+[ "$laid" -ge "$asked" ] || fail "only $laid of the $asked bodies lie as the partner sees them"
+reject 'degraded: fallback corpse pose'
+reject_partner 'degraded: fallback corpse pose'
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'

@@ -252,6 +252,11 @@ func TestAGuestFindsItsInviteOnlyHostThatMoved(t *testing.T) {
 	if r := ask(secret, now); !r.HasSecret || r.Secret != second {
 		t.Fatalf("a guest of the session before: %+v", r)
 	}
+	// The plain form follows it (for a relay that knows no other): it stands.
+	mustHandle(t, s, moved, BindHostID(second, hostKey, 0, netip.AddrPort{}), now)
+	if r := ask(secret, now); r.Secret != second {
+		t.Fatalf("after the plain form: %+v", r)
+	}
 	refused("a stranger", mustHandle(t, s, nobody, JoinHost(id), now))
 	refused("a wrong secret", ask([SecretSize]byte{9, 9, 8}, now))
 	refused("no secret", ask([SecretSize]byte{}, now))
