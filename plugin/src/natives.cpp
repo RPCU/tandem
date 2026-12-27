@@ -12,6 +12,7 @@
 #include "degradations.hpp"
 #include "engine/access.hpp"
 #include "engine/animation.hpp"
+#include "engine/armtint.hpp"
 #include "engine/boundary.hpp"
 #include "engine/guards.hpp"
 #include "engine/hooks.hpp"
@@ -1115,6 +1116,12 @@ struct TandemNative : Red::IScriptable {
     return static_cast<std::int32_t>((s_armColours.On() >> (second ? 0 : 24)) & 0xFFFFFF);
   }
   static std::uint32_t ArmColoursWhose() { return s_armColours.Whose(); }
+  // engine/armtint.hpp.
+  static Red::CName ArmTint(Red::Handle<Red::ent::IComponent> component, std::int32_t first,
+                            std::int32_t second) {
+    return engine::ArmTint(component.GetPtr(), static_cast<std::uint32_t>(first) & 0xFFFFFF,
+                           static_cast<std::uint32_t>(second) & 0xFFFFFF);
+  }
   inline static puppets::SceneArmColours s_armColours;
 
   // What this puppet's morph target manager is still to be asked for its
@@ -3220,6 +3227,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ArmColoursStep);
   RTTI_METHOD(ArmColour);
   RTTI_METHOD(ArmColoursWhose);
+  RTTI_METHOD(ArmTint);
   RTTI_METHOD(TakeShape);
   RTTI_METHOD(HasOwnLook);
   RTTI_METHOD(WearFeet);

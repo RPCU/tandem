@@ -78,6 +78,31 @@ public abstract class TandemArmColours {
     }
   }
 
+  // (test) The first partner's plates in two colours of their own, whatever
+  // the scene's pair is (engine/armtint.hpp): FIRST SECOND, 0xRRGGBB in decimal.
+  public static func Tint(system: ref<TandemSystem>, colours: String) -> Void {
+    let bodies = system.PuppetPlayers();
+    let first = StringToInt(StrBeforeFirst(colours, " "), 0);
+    let second = StringToInt(StrAfterFirst(colours, " "), 0);
+    let asked = 0;
+    let done = 0;
+    if ArraySize(bodies) > 0 {
+      let body = system.PuppetOf(bodies[0]);
+      if IsDefined(body) {
+        for component in body.GetComponents() {
+          let look = TandemNative.ArmTint(component, first, second);
+          if IsNameValid(look) {
+            asked += 1;
+            if component.ChangeAppearance(look) {
+              done += 1;
+            }
+          }
+        }
+      }
+    }
+    TandemNative.Log(s"test tint: \(asked) parts with a brand's plates, \(done) shown in the two colours");
+  }
+
   private static func System(game: GameInstance) -> ref<CyberwareCustomizationSystem> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"CyberwareCustomizationSystem") as CyberwareCustomizationSystem;
   }
