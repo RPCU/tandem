@@ -4,7 +4,7 @@
 # region" (GigNotes.reds HostTick, proto::OwnGig). The quests are no quest of
 # ours: "A quest" for a title.
 ensure host
-peer join --mode region --region-far 400 --region-walk-at 20 --region-leave-at 60 --region-speed 20 --region-npcs 1 --body male --own-gig 4242@5 --own-gig 4243+@45
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode region --region-far 400 --region-walk-at 20 --region-leave-at 60 --region-speed 20 --region-npcs 1 --body male --own-gig 4242@5 --own-gig 4243+@45
 expect 'own gig: player [0-9]+ quest 4242$' 30
 expect 'coop notice: tandem-peer is in the middle of a gig, .*\[Gig-TheirsWaits\]' 60
 shot gig-partner
