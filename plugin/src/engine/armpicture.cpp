@@ -51,6 +51,12 @@ struct TextureInfo { // rendRenderTextureBlobTextureInfo; type 0 is a plain one
   std::uint16_t slices;
   std::uint8_t mips;
 };
+// (As CheckArmPictures reads them in the running game.)
+static_assert(__builtin_offsetof(TextureInfo, dataSize) == 0x4 &&
+              __builtin_offsetof(TextureInfo, sliceSize) == 0x8 &&
+              __builtin_offsetof(TextureInfo, alignment) == 0xC &&
+              __builtin_offsetof(TextureInfo, slices) == 0x10 &&
+              __builtin_offsetof(TextureInfo, mips) == 0x12);
 
 RED4ext::CClass *g_bitmap = nullptr, *g_blob = nullptr;
 
@@ -274,19 +280,16 @@ bool CheckArmPictures() {
   ok = ClassSizeIs(feature, "rendRenderTextureBlobPC", 0xD0) && ok;
   ok = PropertyAt(feature, "rendIRenderTextureBlob", "header", kHeader) && ok;
   ok = PropertyAt(feature, "rendIRenderTextureBlob", "textureData", kData) && ok;
-  constexpr auto header = "rendRenderTextureBlobHeader";
-  ok = PropertyAt(feature, header, "version", kVersion) && ok;
-  ok = PropertyAt(feature, header, "sizeInfo", kSizeInfo) && ok;
-  ok = PropertyAt(feature, header, "textureInfo", kTextureInfo) && ok;
-  ok = PropertyAt(feature, header, "mipMapInfo", kMips) && ok;
-  ok = PropertyAt(feature, header, "flags", kFlags) && ok;
-  constexpr auto info = "rendRenderTextureBlobTextureInfo";
-  ok =
-      PropertyAt(feature, info, "textureDataSize", __builtin_offsetof(TextureInfo, dataSize)) && ok;
-  ok = PropertyAt(feature, info, "sliceSize", __builtin_offsetof(TextureInfo, sliceSize)) && ok;
-  ok = PropertyAt(feature, info, "dataAlignment", __builtin_offsetof(TextureInfo, alignment)) && ok;
-  ok = PropertyAt(feature, info, "sliceCount", __builtin_offsetof(TextureInfo, slices)) && ok;
-  ok = PropertyAt(feature, info, "mipCount", __builtin_offsetof(TextureInfo, mips)) && ok;
+  ok = PropertyAt(feature, "rendRenderTextureBlobHeader", "version", kVersion) && ok;
+  ok = PropertyAt(feature, "rendRenderTextureBlobHeader", "sizeInfo", kSizeInfo) && ok;
+  ok = PropertyAt(feature, "rendRenderTextureBlobHeader", "textureInfo", kTextureInfo) && ok;
+  ok = PropertyAt(feature, "rendRenderTextureBlobHeader", "mipMapInfo", kMips) && ok;
+  ok = PropertyAt(feature, "rendRenderTextureBlobHeader", "flags", kFlags) && ok;
+  ok = PropertyAt(feature, "rendRenderTextureBlobTextureInfo", "textureDataSize", 0x4) && ok;
+  ok = PropertyAt(feature, "rendRenderTextureBlobTextureInfo", "sliceSize", 0x8) && ok;
+  ok = PropertyAt(feature, "rendRenderTextureBlobTextureInfo", "dataAlignment", 0xC) && ok;
+  ok = PropertyAt(feature, "rendRenderTextureBlobTextureInfo", "sliceCount", 0x10) && ok;
+  ok = PropertyAt(feature, "rendRenderTextureBlobTextureInfo", "mipCount", 0x12) && ok;
   auto *rtti = RED4ext::CRTTISystem::Get();
   g_bitmap = rtti->GetClass("CBitmapTexture");
   g_blob = rtti->GetClass("rendRenderTextureBlobPC");
