@@ -1040,3 +1040,52 @@ TEST_CASE("presence: a partner's eyes glow on a call, scanning and hacking, one 
     CHECK(eyes(proto::kPresenceCall, proto::kTimeScanning, true, status) == Eyes::Cut);
   CHECK(eyes(proto::kPresenceCall, 0, true, Status::Up, true) == Eyes::Cut);
 }
+
+TEST_CASE("corpses: one that lies apart is seen to as our V comes near, never under its eyes") {
+  using presence::SettleBody;
+  using enum presence::SettleStep;
+  // Too far, or no body: left.
+  for (const float metres : {-1.f, 70.5f, 82.f, std::nanf("")})
+    CHECK(SettleBody(metres, false, 0, -1.f) == Wait);
+  // Past 25 m it is too small to be seen moving; nearer, out of the picture.
+  CHECK(SettleBody(70.f, true, 0, -1.f) == Try);
+  CHECK(SettleBody(25.f, true, 0, -1.f) == Try);
+  CHECK(SettleBody(24.f, true, 0, -1.f) == Wait);
+  CHECK(SettleBody(24.f, false, 0, -1.f) == Try);
+  // Once a second, ten times; walked away from, it waits, and is not given up.
+  CHECK(SettleBody(40.f, false, 3, 0.5f) == Wait);
+  CHECK(SettleBody(40.f, false, 9, 1.f) == Try);
+  CHECK(SettleBody(40.f, false, 10, 1.f) == Fail);
+  CHECK(SettleBody(90.f, false, 10, 1.f) == Wait);
+}
+
+TEST_CASE("corpses: of two who see a body, the lowest player's word, once") {
+  const auto word = [](proto::PlayerId player, float x) {
+    return proto::CorpseSeen{.player = player,
+                             .npc = 7,
+                             .position = {x, 0.f, 0.f},
+                             .bodies = {{.rotation = {0, 0, 0, 32767}}}};
+  };
+  constexpr std::uint64_t kS = 1'000'000;
+  presence::SeenRests seen;
+  // Nobody asked: nothing kept.
+  seen.Heard(word(2, 2.f), kS);
+  CHECK_FALSE(seen.Take(7, 5 * kS).has_value());
+  for (const bool lowFirst : {false, true}) {
+    CAPTURE(lowFirst);
+    seen.Asked(7);
+    CHECK_FALSE(seen.Take(7, 9 * kS).has_value());
+    seen.Heard(lowFirst ? word(2, 2.f) : word(3, 3.f), 10 * kS);
+    seen.Heard(lowFirst ? word(3, 3.f) : word(2, 2.f), 10 * kS + kS / 2);
+    // (An ask is no answer.)
+    seen.Heard({.player = 1, .npc = 7}, 10 * kS + kS / 2);
+    CHECK_FALSE(seen.Take(7, 10 * kS + kS / 2).has_value());
+    const auto rest = seen.Take(7, 11 * kS);
+    REQUIRE(rest.has_value());
+    CHECK(rest->npc == 7);
+    CHECK(rest->position.x == 2.f);
+    // Taken once: a later word, even a lower player's, changes nothing.
+    seen.Heard(word(1, 1.f), 12 * kS);
+    CHECK_FALSE(seen.Take(7, 20 * kS).has_value());
+  }
+}

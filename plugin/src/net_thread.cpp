@@ -1043,6 +1043,9 @@ struct NetThread::Impl {
                 // A body's rest: drawn on our copy (Corpses.reds).
                 else if (const auto *corpse = std::get_if<proto::CorpsePose>(&e.message))
                   runtime.PushCorpsePose(*corpse);
+                // A body its owner cannot read: asked of us, or told to us.
+                else if (const auto *seen = std::get_if<proto::CorpseSeen>(&e.message))
+                  runtime.PushCorpseSeen(*seen);
                 // A ledger death's body at rest: Ledger.reds lays its body so.
                 else if (const auto *pose = std::get_if<proto::DeathPose>(&e.message))
                   runtime.PushDeathPose(*pose);

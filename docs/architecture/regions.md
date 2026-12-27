@@ -446,7 +446,7 @@ and apply, research `engine/presence.md` §13.162).
   copies lie as it does (`corpse: npc N lies in its death animation, never
 ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   game since; a death with no hit tells one too, `npcs.md`, `DiesUnhit`);
-  else the `corpse pose` fallback, naming its last reaction. A child's
+  else it lies apart (below). A child's
   (research §13.526) is none: it has no death animation nor ragdoll anywhere.
   A body gone before it was read (streamed out, removed) ends with a debug
   line, no fallback: its copies go with it. One
@@ -485,6 +485,19 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   10 s. A test reset forgets them unsaid. No cap: a lay
   is a one-off write, nothing is held per frame. `test query corpses`
   reads every copy's bodies back against its owner's (`CorpseApart`).
+- **A body its owner cannot read, or a copy that would not take its word**
+  (built 2026-12-27, not run in game): the engine ends a far body's ragdoll
+  (82 m off, pair-street-fill 2026-12-27; a copy 93.5 m off before), so it lay
+  on one game as on no other. Its owner asks the games that show it
+  (`CorpseSeen` with no bodies); each whose copy can be read answers once, to
+  the owner alone; the first within 1 s, the lowest player's when two answer
+  (`presence::SeenRests`), becomes the owner's word (`CorpsePose`) for everyone.
+  Every such body stays on a list (`Corpses.reds` `TickApart`) and is seen to
+  as this game's V comes within 70 m, never under its eyes: past 25 m, or out
+  of the picture (`presence::SettleBody`). Then it is laid as told, twice; or,
+  nobody having seen it, ours is read and told; made to ragdoll first when it
+  has none, once a second. Ten tries near it in vain: `corpse pose`. From afar
+  nothing is a lesser path: nobody sees it.
 - **Measured** (2026-11-28, `pair-corpse-pose`, three gangers thrown, five
   runs): copies within 0.01 to 0.08 m of the owner's bodies; one still
   sliding when read, 0.46 m (sent again since). A copy whose ragdoll has no

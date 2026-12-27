@@ -18,6 +18,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -520,4 +521,43 @@ std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> ow
 // leg's foot (1). Empty for another rig, or with a limb no log has shown.
 inline constexpr std::size_t kHumanBodies = 22;
 std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs);
+
+// ---- a body its owner cannot read (Corpses.reds; regions.md §5) ----
+
+// The engine ends a far body's ragdoll, or makes none: such a body lies on
+// one game as nobody else's does. It is seen to when our V comes near it: laid
+// as told, or read and told, or made to ragdoll for that. Never under our V's
+// eyes: past kSettleUnseen it is too small to be seen moving, nearer only out
+// of the picture; past kSettleReach the engine lets it go again.
+enum class SettleStep : std::uint8_t {
+  Wait = 0, // too far, too soon, or our V looks at it
+  Try = 1,
+  Fail = 2, // near enough, kSettleTries times: it stays as it fell
+};
+inline constexpr float kSettleReach = 70.f;
+inline constexpr float kSettleUnseen = 25.f;
+inline constexpr float kSettleEvery = 1.f;
+inline constexpr int kSettleTries = 10;
+// `metres` from our V (< 0: no body); `since` the last try, seconds (< 0: none).
+SettleStep SettleBody(float metres, bool inView, int tries, float since);
+
+// How the others say a body of ours lies that we cannot read (CorpseSeen's
+// answers): the first within kSeenWaitUs of the first, the lowest player's when
+// several say it, taken once; whoever answers later is not asked any more.
+class SeenRests {
+public:
+  static constexpr std::uint64_t kSeenWaitUs = 1'000'000;
+  static constexpr std::size_t kMax = 64;
+  void Asked(proto::NpcId npc);
+  void Heard(const proto::CorpseSeen &seen, std::uint64_t nowUs);
+  std::optional<proto::CorpsePose> Take(proto::NpcId npc, std::uint64_t nowUs);
+  void Clear() { m_asked.clear(); }
+
+private:
+  struct Asking {
+    std::optional<proto::CorpseSeen> seen;
+    std::uint64_t firstUs{};
+  };
+  std::map<proto::NpcId, Asking> m_asked;
+};
 } // namespace tandem::presence
