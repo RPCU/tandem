@@ -1338,6 +1338,11 @@ public:
   proto::Life LifeOf(proto::PlayerId player) const;
   const std::map<proto::PlayerId, proto::Vitals> &Lives() const { return m_lives; }
 
+  // Every other player here, with its life (up unless it said otherwise): who
+  // can revive whom. Not one away (session.md, "Away"): its place is kept, its
+  // V is nowhere. Listed with no life, it read as "back up" as its line went.
+  std::vector<proto::Vitals> OthersHere() const;
+
   // Comms (docs/architecture/comms.md). Our ping, to every other player
   // (`from` filled in; the host holds each guest to comms::kHostMark* and
   // drops the rest). False: not sent (not in a session).

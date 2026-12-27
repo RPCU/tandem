@@ -4910,6 +4910,17 @@ void Endpoint::SendRevive(proto::Revive revive) {
     Send(*peer, revive);
 }
 
+std::vector<proto::Vitals> Endpoint::OthersHere() const {
+  std::vector<proto::Vitals> others;
+  for (const auto &[id, info] : m_players) {
+    if (id == m_you || IsAway(id))
+      continue;
+    const auto it = m_lives.find(id);
+    others.push_back(it != m_lives.end() ? it->second : proto::Vitals{.player = id});
+  }
+  return others;
+}
+
 proto::Life Endpoint::LifeOf(proto::PlayerId player) const {
   const auto it = m_lives.find(player);
   return it == m_lives.end() ? proto::Life::Up : it->second.life;

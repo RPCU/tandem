@@ -65,7 +65,8 @@ coming back is newer than what it sent before.
 guest lost without a goodbye (the timeout, ENet's disconnect) is away for
 the grace time, **180 s** in the plugin's and the mock player's hosts
 (`kPlayerGrace`; 0 in the tests' `Timing`, where it leaves at the timeout).
-Its id, name and slot stay (the roster keeps it); everything its game
+Its id, name and slot stay (the roster keeps it), its life is not told to the scripts
+(`Endpoint::OthersHere`: "back up" was said of a downed V as its line went); everything its game
 held, ran or did goes at once as at a leave (`Endpoint::DropPlayer`, with
 `keep`: NPCs and vehicles to heirs, holds, seats, trades, revives, time
 skips, its car's words); it counts in nothing that asks who is here (region
