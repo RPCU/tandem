@@ -9,6 +9,7 @@ partner_join
 # The partner 2.5 m to our V's right, facing the same way.
 query here position
 read -r x y z yaw <<<"$here"
+yaw=${yaw:-0} # (the test field's: the query gives the place alone)
 read -r px py < <(awk -v x="$x" -v y="$y" -v w="$yaw" 'BEGIN { r = w * 3.14159265 / 180
   printf "%.2f %.2f\n", x + 2.5 * cos(r) + 0.8 * sin(r), y + 2.5 * sin(r) - 0.8 * cos(r) }')
 pat "$px $py $z $yaw"
