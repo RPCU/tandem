@@ -179,6 +179,8 @@ public abstract class TandemArms {
   // brand's monowire hidden as his own, our pale one shown, its cables twice).
   // The hands of a set by their names: the gorilla arms' are two parts each,
   // a brand's launcher has a shell of its own beside the plain one.
+  // script logic: counts the names of the game's own files, as Kind sorts them:
+  // a check that says what went wrong, nothing a player's game goes by.
   public static func TwoSets(names: array<String>, arms: Int32, wires: Bool) -> Bool {
     let hands = 0;
     let blades = 0;
