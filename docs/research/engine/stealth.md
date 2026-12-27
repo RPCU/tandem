@@ -111,8 +111,9 @@ target, effectName, effectTag, opt statusEffect)` (252966) runs
   `IsBeingGrappled`, so tandem falls back to `Grappled` plus placing the
   NPC 0.6 m in front of the puppet each frame (scenario `takedowns-host`,
   2026-11-18). [2.5-verified] The `kill` effect with a puppet does kill
-  the NPC, but the game names no killer (`GetKiller` is not the puppet):
-  the host credits the player itself. [2.5-verified] A non-lethal
+  the NPC, but the game does not name the puppet its killer (the local V
+  instead: `combat.md` §13.563): the host credits the player itself.
+  [2.5-verified] A non-lethal
   takedown run the same way (`setUnconscious` effect plus the
   `takedown_defeat` signal, on an NPC in the fallback grapple) was followed
   within seconds by a stopped game thread (watchdog, no backtrace taken);

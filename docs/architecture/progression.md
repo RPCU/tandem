@@ -165,7 +165,9 @@ curve / constant / none); what a scaled NPC drops.
   The host is "every other player" too when a guest lands the kill.
   A kill with no hit (a takedown, a thrown body, a body disposed of, a kill
   effect) is its V's, whoever shot the body last: the game would pay the
-  last one who did (`TandemAssists.Kills`, research `combat.md` §13.563).
+  last one who did (`TandemAssists.Kills`, research `combat.md` §13.563). A
+  guest's takedown, which the host's game gives its own V, is the guest's
+  (`TandemAssists.Taken`): its pay, and its crime.
 - **Who took part** is paid the kill's level XP and street cred too (a
   bounty's eddies stay the killer's), whole, worked out from that enemy's level, by its own game, once per NPC (the user, 2026-12-26; core
   `combat::TookPartIn`, `Assists.reds`; paid before the body's scaling for the

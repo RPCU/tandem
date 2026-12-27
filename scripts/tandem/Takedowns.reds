@@ -916,6 +916,7 @@ public class TandemTakedowns extends ScriptableSystem {
       ScriptedPuppet.SetBloodPuddleSettings(body, false);
       let held = this.Hold(event.npc, event.player, 3, event.name);
       held.outcome = kind == 5 ? 0 : kind;
+      TandemAssists.Taken(body, puppet);
       held.endAt = this.m_now + 4.0;
       this.NoteActor(event.npc, event.player);
       if kind == 4 {
@@ -937,6 +938,7 @@ public class TandemTakedowns extends ScriptableSystem {
     } else if kind == 6 {
       let held = this.Hold(event.npc, event.player, 4, event.name);
       held.outcome = 6;
+      TandemAssists.Taken(body, puppet);
       held.endAt = this.m_now + 5.0;
       this.NoteActor(event.npc, event.player);
       if Equals(event.name, n"tandem_blunt_hold") {
@@ -1014,6 +1016,7 @@ public class TandemTakedowns extends ScriptableSystem {
   // carrier's shoulder. `alive`: it fights back (vanilla's break free).
   private func Free(body: ref<NPCPuppet>, held: ref<TandemHeldNpc>, alive: Bool) -> Void {
     let game = this.GetGameInstance();
+    TandemAssists.Taken(body, null);
     this.Ungrapple(body, held);
     if held.mounted {
       TandemTakedowns.Unmount(game, body);

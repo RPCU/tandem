@@ -36,6 +36,11 @@ public let tandemKilledBy: EntityID;
 @addField(NPCPuppet)
 public let tandemKilledAt: Float;
 
+// The player whose takedown or finisher our game plays on this body: its
+// puppet, until the hold is over (Taken).
+@addField(NPCPuppet)
+public let tandemTakenBy: EntityID;
+
 // Our V: when and where it last did its part in an enemy (its body), and when
 // it was last reviving somebody or down (engine time, 0 never).
 @addField(PlayerPuppet)
@@ -109,17 +114,36 @@ public abstract class TandemAssists {
     }
   }
 
+  // A partner's takedown or finisher plays on this body, with its puppet
+  // (null: over).
+  public static func Taken(body: ref<NPCPuppet>, puppet: ref<GameObject>) -> Void {
+    if IsDefined(body) {
+      body.tandemTakenBy = IsDefined(puppet) ? puppet.GetEntityID() : EntityID.FromHash(0ul);
+    }
+  }
+
   // `by` kills this body outright, a hit or none (a takedown, a thrown body, a
   // kill effect). Our V's counts as its hit: a partner's shot just before is
-  // not the kill (npcs::KillerOf).
+  // not the kill (npcs::KillerOf). One the game gives our V for a body a partner's
+  // takedown plays on is that partner's: the effect kills in the local V's
+  // name (takedowns-host, 2026-12-27). Answers whom to tell the game.
   // job thread safe: it writes scalars of the body killed, and NoteOwnHit's
-  public static func Kills(body: ref<NPCPuppet>, by: wref<GameObject>) -> Void {
+  public static func Kills(body: ref<NPCPuppet>, by: wref<GameObject>) -> wref<GameObject> {
     if !IsDefined(body) || !IsDefined(by) || !TandemNative.IsStarted() || body.IsDead() {
-      return;
+      return by;
+    }
+    // Not `c ? … : null` (research re.md §13.406).
+    let taker: wref<GameObject> = null;
+    if by.IsPlayer() && EntityID.IsDefined(body.tandemTakenBy) {
+      taker = GameInstance.FindEntityByID(body.GetGame(), body.tandemTakenBy) as GameObject;
+    }
+    if IsDefined(taker) {
+      TandemNative.LogDebug("assists: the game kills in our V's name a body a partner takes down: the partner's");
+      by = taker;
     }
     let ours = by.IsPlayer();
     if !ours && TandemCombat.PuppetPlayer(body.GetGame(), by) == 0u {
-      return;
+      return by;
     }
     body.tandemKilledBy = by.GetEntityID();
     body.tandemKilledAt = TandemAssists.Now(body.GetGame());
@@ -127,6 +151,7 @@ public abstract class TandemAssists {
     if ours && IsDefined(system) && IsDefined(system.Npcs()) {
       system.Npcs().NoteOwnHit(body.GetEntityID());
     }
+    return by;
   }
 
   // Whom the game pays for this body, `named` by the last damage it took: the
@@ -250,15 +275,13 @@ public abstract class TandemAssists {
 // job thread safe: it writes scalars of the body killed (Kills)
 @wrapMethod(NPCPuppet)
 public func Kill(opt instigator: wref<GameObject>, opt skipNPCDeathAnim: Bool, opt disableNPCRagdoll: Bool) -> Void {
-  TandemAssists.Kills(this, instigator);
-  wrappedMethod(instigator, skipNPCDeathAnim, disableNPCRagdoll);
+  wrappedMethod(TandemAssists.Kills(this, instigator), skipNPCDeathAnim, disableNPCRagdoll);
 }
 
 // job thread safe: as Kill
 @wrapMethod(ScriptedPuppet)
 public func SoftKill(opt instigator: wref<GameObject>, opt skipNPCDeathAnim: Bool, opt disableNPCRagdoll: Bool) -> Void {
-  TandemAssists.Kills(this as NPCPuppet, instigator);
-  wrappedMethod(instigator, skipNPCDeathAnim, disableNPCRagdoll);
+  wrappedMethod(TandemAssists.Kills(this as NPCPuppet, instigator), skipNPCDeathAnim, disableNPCRagdoll);
 }
 
 // job thread safe: it only reads
