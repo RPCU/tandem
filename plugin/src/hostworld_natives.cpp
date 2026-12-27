@@ -993,7 +993,7 @@ std::uint64_t PostVRecord() {
     text = vrecord::Write(story.VRecord());
   }
   if (!g_writer)
-    g_writer = new vrecord::Writer();
+    g_writer = new vrecord::Writer(vrecord::RecordFiles());
   const auto seq = g_writer->Post(dir / story.VRecordFile(), std::move(text));
   if (seq)
     g_posted = {.seq = seq, .file = story.VRecordFile(), .record = story.VRecord()};
