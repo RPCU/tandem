@@ -177,6 +177,11 @@ public class TandemTestQuery {
       TandemCorpsesTest.Command(game, command);
       return;
     }
+    // "test query sky": where our weather's change is, "TO PERCENT FROM S".
+    if StrBeginsWith(command, "test query sky") {
+      TandemNative.Log(s"test query: sky = \(TandemNative.SkySays(GameInstance.GetWeatherSystem(game)))");
+      return;
+    }
     // "test query strand dogtown|where": StrandTest.reds.
     if StrBeginsWith(command, "test query strand") {
       TandemStrandTest.Command(game, command);

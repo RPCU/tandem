@@ -34,6 +34,9 @@ static bool ActiveValid(const std::vector<OpenWorldActive> &active) {
   return true;
 }
 
+bool WeatherChangeFits(float blend, float progress) {
+  return blend >= 0.f && blend <= kMaxWeatherBlend && progress >= 0.f && progress <= 1.f;
+}
 bool WetnessFits(float wetness) {
   return wetness == kNoWetness || (std::isfinite(wetness) && wetness >= 0.f && wetness <= 1.f);
 }
@@ -665,7 +668,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
       item && item->stacks.size() > kMaxWorldItemStacks)
     return std::nullopt;
   if (const auto *world = std::get_if<World>(&message);
-      world && (!WetnessFits(world->rainMoisture) || !WetnessFits(world->rainPuddles)))
+      world && (!WetnessFits(world->rainMoisture) || !WetnessFits(world->rainPuddles) ||
+                !WeatherChangeFits(world->weatherBlend, world->weatherProgress)))
     return std::nullopt;
   if (const auto *vitals = std::get_if<Vitals>(&message); vitals && vitals->life > Life::Out)
     return std::nullopt;

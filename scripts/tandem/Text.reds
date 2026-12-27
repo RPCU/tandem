@@ -481,6 +481,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-partner-riders", "drivers and passengers in the cars near another player when your V is far from them");
     this.Text("Tandem-Degraded-Id-npc-rarity", "an NPC's rarity as the game that runs it has it (boss bars, boss rules, the damage it scales)");
     this.Text("Tandem-Degraded-Id-rain-wetness", "the host's wet streets and puddles after rain");
+    this.Text("Tandem-Degraded-Id-weather-change", "the host's sky while its weather changes");
     this.Text("Tandem-Degraded-Id-vehicle-lamps", "other players' traffic's brake lamps and indicators");
     this.Text("Tandem-Degraded-Id-ride-frame", "a passenger's car in step with the camera");
     this.Text("Tandem-Degraded-Id-engine-time", "other players' cars moving evenly at speed");
@@ -1417,6 +1418,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-partner-riders", "les conducteurs et passagers des voitures proches d'un autre joueur quand votre V en est loin");
     this.Text("Tandem-Degraded-Id-npc-rarity", "la rareté d'un PNJ telle que l'a le jeu qui le fait tourner (barres de boss, règles des boss, les dégâts qu'elle module)");
     this.Text("Tandem-Degraded-Id-rain-wetness", "les rues mouillées et les flaques de l'hôte après la pluie");
+    this.Text("Tandem-Degraded-Id-weather-change", "le ciel de l'hôte pendant que son temps change");
     this.Text("Tandem-Degraded-Id-vehicle-lamps", "les feux stop et les clignotants de la circulation des autres joueurs");
     this.Text("Tandem-Degraded-Id-ride-frame", "la voiture d'un passager au rythme de la caméra");
     this.Text("Tandem-Degraded-Id-engine-time", "les voitures des autres joueurs qui roulent sans à-coups");

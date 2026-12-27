@@ -1487,6 +1487,15 @@ struct TandemNative : Red::IScriptable {
       world.rainMoisture = moisture;
       world.rainPuddles = puddles;
     }
+    // The sky as it stands, its change's length and how far it is (none when
+    // the feature "weather change" is off: the state's name alone).
+    if (weather::Sky sky; engine::ReadSky(weatherSystem.GetPtr(), sky)) {
+      sky = weather::Said(sky);
+      world.weather = sky.to;
+      world.weatherFrom = sky.from;
+      world.weatherBlend = sky.blend;
+      world.weatherProgress = sky.progress;
+    }
     Runtime::Get().SubmitWorld(world);
   }
 
@@ -1529,10 +1538,66 @@ struct TandemNative : Red::IScriptable {
     const auto world = Runtime::Get().HostWorld(changes);
     return world ? Red::CName(world->weather) : Red::CName();
   }
-  // What a guest whose weather is not the host's does (core's
-  // weather::FollowHost): 0 wait, 1 blend into it, 2 set it back at once.
-  static std::int32_t FollowHostWeather(bool hostChanged, bool set, float sinceSet) {
-    return static_cast<std::int32_t>(weather::FollowHost(hostChanged, set, sinceSet));
+  // What a guest does about its sky (core's weather::FollowHost): 0 wait, 1
+  // lay the host's, 2 the same, another mod having changed ours. `same`: ours
+  // goes to the host's state, by its name (read here when we can).
+  static std::int32_t FollowHostWeather(Red::Handle<Red::IScriptable> weatherSystem, bool same,
+                                        bool fresh, bool first, bool hostChanged, float sinceSet) {
+    std::uint32_t changes = 0;
+    const auto world = Runtime::Get().HostWorld(changes);
+    if (!world || world->weather == 0)
+      return 0;
+    weather::Seen seen{.first = first,
+                       .hostChanged = hostChanged,
+                       .same = same,
+                       .fresh = fresh,
+                       .hosts = world->weatherProgress,
+                       .sinceSet = sinceSet};
+    if (weather::Sky ours; engine::ReadSky(weatherSystem.GetPtr(), ours)) {
+      seen.same = ours.to == world->weather;
+      seen.ours = ours.progress;
+    }
+    return static_cast<std::int32_t>(weather::FollowHost(seen));
+  }
+  // The host's sky put here as it stands (engine::LaySky). False: not ours
+  // to put (the feature is off, or our game has not that state).
+  static bool LayHostWeather(Red::Handle<Red::IScriptable> weatherSystem) {
+    std::uint32_t changes = 0;
+    const auto world = Runtime::Get().HostWorld(changes);
+    weather::Sky ours;
+    if (!world || !engine::ReadSky(weatherSystem.GetPtr(), ours))
+      return false;
+    if (!engine::LaySky(weatherSystem.GetPtr(), {.to = world->weather,
+                                                 .from = world->weatherFrom,
+                                                 .blend = world->weatherBlend,
+                                                 .progress = world->weatherProgress}))
+      return false;
+    const auto name = [](std::uint64_t hash) {
+      const auto *text = Red::CName(hash).ToString();
+      return std::string(text ? text : "?");
+    };
+    log::Info("world: the host's sky laid: {} {:.0f} % there{} (ours was {} {:.0f} % there)",
+              name(world->weather), world->weatherProgress * 100.f,
+              world->weatherFrom ? std::format(", from {} over {:.0f} s", name(world->weatherFrom),
+                                               world->weatherBlend)
+                                 : "",
+              name(ours.to), ours.progress * 100.f);
+    return true;
+  }
+
+  // (test) Our sky as the engine has it: "TO PERCENT FROM SECONDS" (none:
+  // not readable).
+  static Red::CString SkySays(Red::Handle<Red::IScriptable> weatherSystem) {
+    weather::Sky sky;
+    if (!engine::ReadSky(weatherSystem.GetPtr(), sky))
+      return "none";
+    const auto name = [](std::uint64_t hash) {
+      const auto *text = Red::CName(hash).ToString();
+      return std::string(hash && text ? text : "none");
+    };
+    return std::format("{} {:.0f} {} {:.0f}", name(sky.to), sky.progress * 100.f, name(sky.from),
+                       sky.blend)
+        .c_str();
   }
 
   // The pause menu pauses everyone: ours opened (true) or closed.
@@ -3156,6 +3221,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(HostGameTime);
   RTTI_METHOD(HostWeather);
   RTTI_METHOD(FollowHostWeather);
+  RTTI_METHOD(LayHostWeather);
+  RTTI_METHOD(SkySays);
   RTTI_METHOD(SendPaused);
   RTTI_METHOD(PausedPlayers);
   RTTI_METHOD(SilentPlayers);
