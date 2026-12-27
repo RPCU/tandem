@@ -424,6 +424,10 @@ off`, sauvegarder quitte la session un instant, sauvegarde votre propre
   participiez est noté comme gagné (`vehicle_rewards = keep` dans
   `tandem.ini` le met aussi dans votre garage).
 
+**Quand la connexion lâche**, vous restez sur place, à l'abri, pendant que
+votre jeu réessaie, jusqu'à deux minutes ; au retour, vous continuez là où
+vous êtes. Si vous êtes à terre, il attend environ 25 secondes.
+
 Quand la session se termine, quelle qu'en soit la raison, votre propre
 sauvegarde se charge : vous revenez là où vous étiez en rejoignant.
 Quelques secondes plus tard votre V a ce qu'il a gagné, le jeu sauvegarde,
@@ -455,7 +459,7 @@ tirs alliés : oui ») :
 
 Santé ennemie et détection multiplient la difficulté du jeu, que la page
 nomme. Un coup ne prend jamais plus de votre santé que ce que permet la
-difficulté. Seul, rien de tout cela ne s'applique. Choisissez une ligne
+difficulté, le tir d'un partenaire aussi (tous les plombs d'un fusil à pompe ensemble). Seul, rien de tout cela ne s'applique. Choisissez une ligne
 pour l'augmenter, ou utilisez les flèches gauche et droite (sur un clavier QWERTY, A et D aussi). La difficulté du jeu de l'hôte s'applique aussi à tout le monde. Les
 règles d'un invité comptent de nouveau quand c'est lui qui héberge.
 
@@ -473,7 +477,8 @@ Ce qui est partagé, en bref :
   romance et les tête-à-tête restent privés : les autres vous voient
   occupé.
 - **Les ennemis et la ville** : tout le monde combat les mêmes ennemis et
-  voit la même foule quand il est près des autres ; la recherche par la
+  voit la même foule quand il est près des autres, avec les mêmes
+  vêtements et les mêmes voitures ; la recherche par la
   police est propre à chaque V, et le niveau de recherche d'un partenaire
   s'affiche sur son marqueur. Portes, ascenseurs, caméras, tourelles,
   barils, vitres et écrans suivent le jeu de l'hôte. L'heure et la météo
@@ -486,7 +491,8 @@ Ce qui est partagé, en bref :
   puis **Raccrocher** ; **Appeler** les partage de nouveau. Avec une
   cyberconsole, analysez le V d'un partenaire : le panneau de piratage propose
   la même chose que le téléphone (échanger, rejoindre, faire venir, voir à
-  travers ses optiques, appeler), sans coût et sans lui faire de mal. Le jeu
+  travers ses optiques, appeler), sans coût et sans lui faire de mal. Les yeux
+  d'un partenaire brillent en doré pendant un appel, en bleu quand il scanne, en rouge quand il pirate. Le jeu
   ferme le téléphone en combat et pendant les scènes ; le panneau propose
   encore l'appel en combat. Le lien avec un partenaire qui part s'arrête de lui-même.
 - **À terre, pas mort** : un V qui mourrait pendant qu'un partenaire est
@@ -695,7 +701,7 @@ fenêtre, par exemple :
 - _Codeware est trop ancien : tandem a besoin de la version 1.22.3.1604 ou
   plus récente._ (Les premières 1.22.3, des 19 et 20 décembre 2026,
   bloquaient le jeu.) Extrayez de nouveau tout le zip de tandem : le bon est
-  dedans (le vôtre est fait pour le patch 2.50).
+  dedans.
 - _TweakXL n'est pas installé : tandem en a besoin, en version 1.13.1 ou
   plus récente._ Extrayez de nouveau tout le zip de tandem : il est dedans.
 - _Ce jeu n'a pas l'extension Phantom Liberty._ tandem en a besoin sur le

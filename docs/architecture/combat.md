@@ -201,7 +201,7 @@
   session the hook does nothing.
   **A partner's hit** (`Outcomes.reds`, `PartnerFire.reds`; built 2026-12-27,
   not yet run in game: `pair-friendly-fire`). Friendly fire on:
-  - *The gun stays up.* Out of a fight the game lowers V's weapon, or will
+  - _The gun stays up._ Out of a fight the game lowers V's weapon, or will
     not fire it, while V aims at a friend (`PlayerPuppet.IsAimingAtFriendly`:
     `ShouldEnterSafe`, the launcher, thrown bodies, melee, a mounted gun, the
     crosshair), and a partner's puppet is one. The flag is set in
@@ -209,7 +209,7 @@
     attitude stays friendly: a launcher's tracking round does not turn to a
     partner (`IsTargetFriendlyNPC`), and a smart gun's lock is the engine's
     (nothing in the scripts; not proven).
-  - *What it takes.* The attacker's side is computed against the puppet, the
+  - _What it takes._ The attacker's side is computed against the puppet, the
     target's by that V's game. One hit takes at most the share of V's health
     the game keeps for an NPC's (`TandemCombat.OneShotCap`: 25 %, 40 %, 60 %
     or 75 % by difficulty, story to very hard), and the pellets of one shot
@@ -218,69 +218,69 @@
     `kHitSameShot`). An enemy's shotgun is the game's: each pellet a hit. An
     explosion whose damage the game sets for a V (a grenade's) stands. It
     downs a V as any hit does (`revive.md`).
-  - *What it leaves burning.* The attack's own effect (burn, poison, shock)
+  - _What it leaves burning._ The attack's own effect (burn, poison, shock)
     is put on V by its own game, and ticks there alone, by its own rules, until
     the effect ends; the partner gone from that game, vanilla drops the ticks
     (no source). An effect the weapon's mods add is not sent.
-  - *The one who shot* gets no XP, no loot, no crime (`OnPreventionDamage`
+  - _The one who shot_ gets no XP, no loot, no crime (`OnPreventionDamage`
     leaves a partner out: nor is it an act that makes the chase after them
     ours); no NPC turns on anyone for it, the attitudes unchanged.
-  - *Before the host's `Rules` came* a guest plays by the default
+  - _Before the host's `Rules` came_ a guest plays by the default
     (`proto::kRulesUnsaid`): a host whose rule is off passes no such hit on
     and lands none.
-  **NPCs hitting guests**: on the host, a hit of one of its NPCs (or a
-  device, a car) on a guest's puppet runs the attacker's side only: the
-  target's stages are skipped for puppets (`ProcessDamageReduction`, dodge,
-  evasion, mitigation, the player incoming multiplier,
-  `CalculateTargetModifiers` with armour, `ProcessBlockAndDeflect`). At
-  `DealDamages` what is left goes as `PlayerHit` (the NPC's session id, the
-  damage per type, attack type, flags, armour penetration, where and which
-  way, the attack and weapon records) to that guest alone; instant kills
-  too. Damage ticks of effects on the puppet are not sent (the guest runs
-  its own copy of the effect). The guest builds a hit on its own V from
-  the NPC's proxy (instigator and source; none when it has no proxy) with
-  the host's numbers and queues it in its damage system, which skips the
-  attacker's stages (`ConvertDPSToHitDamage`, `CalculateSourceModifiers`,
-  `ProcessEffectiveRange`; armour penetration is the host's) and runs the
-  rest by its own rules: armour, resistances, dodge, block and deflect,
-  perks, difficulty, god mode, death, the attack record's status effects,
-  hit reaction, direction indicator and sounds. A melee hit waits until the
-  NPC's proxy is drawn landing it (`TandemFight.MeleeHold`,
-  `combat::MeleeHoldUs`), so a block or parry is timed to the swing on the
-  guest's screen; one blocked or parried there makes the host's NPC recoil
-  (`Defended`). **Never more than the host computed**: a forwarded hit
-  (`PlayerHit`, `AreaHit`) takes at most the damage its sender sent, per
-  type (1 % margin, the 1 point vanilla leaves of each type), at
-  `DealDamages` (`TandemCombat.CapForwarded`): our rules may lower it and
-  raise it only where vanilla means to for a V as target (a known record's
-  `PlayerIncomingDamageMultiplier`, the police's, an explosion's or
-  grenade's fixed share of V's health); with no weapon on either side the
-  one-shot cap our game skips is applied there. A record our game lacks (a
-  mod's; none from the mock player) is stood in by `Attacks.ForwardPush`
-  (melee) or `Attacks.REMOVE_BulletWithDamage` (`TandemCombat.AttackRecord`,
-  logged once a session per record), whose own multiplier for a V is not
-  applied: a 10-physical melee hit through the shove took 392.96. Not yet
-  run in game
-  (scenarios `npcs-hurt-guest`, `combat-melee-guest`: one hit, in health
-  points, at most the 10 sent; `combat-defend`). A hostile NPC a guest hits turns on that
-  guest's puppet (`TargetTrackingExtension.InjectThreat`,
-  `scripts/tandem/Reactions.reds`). A proxy whose owner's NPC fights our V
-  (its combat target our V's puppet there, in combat) is hostile to our V
-  here too (`NpcAnims.reds` `HostileIfTargetsUs`; a shot already did it in
-  `Shots.reds`): a knife fighter stayed neutral to the V it stabbed
-  (`pair-combat-target`, 2026-11-28). A proxy's shot our V blocks,
-  deflects or parries with a blade is the game's own
-  `ProcessBulletBlockAndDeflect` on our V (its perks, its stamina); its
-  owner hears it as `Defended`, and a deflected bullet that hits the copy
-  is our strike (`pair-blade-deflect`; test commands `test give`, `test
+    **NPCs hitting guests**: on the host, a hit of one of its NPCs (or a
+    device, a car) on a guest's puppet runs the attacker's side only: the
+    target's stages are skipped for puppets (`ProcessDamageReduction`, dodge,
+    evasion, mitigation, the player incoming multiplier,
+    `CalculateTargetModifiers` with armour, `ProcessBlockAndDeflect`). At
+    `DealDamages` what is left goes as `PlayerHit` (the NPC's session id, the
+    damage per type, attack type, flags, armour penetration, where and which
+    way, the attack and weapon records) to that guest alone; instant kills
+    too. Damage ticks of effects on the puppet are not sent (the guest runs
+    its own copy of the effect). The guest builds a hit on its own V from
+    the NPC's proxy (instigator and source; none when it has no proxy) with
+    the host's numbers and queues it in its damage system, which skips the
+    attacker's stages (`ConvertDPSToHitDamage`, `CalculateSourceModifiers`,
+    `ProcessEffectiveRange`; armour penetration is the host's) and runs the
+    rest by its own rules: armour, resistances, dodge, block and deflect,
+    perks, difficulty, god mode, death, the attack record's status effects,
+    hit reaction, direction indicator and sounds. A melee hit waits until the
+    NPC's proxy is drawn landing it (`TandemFight.MeleeHold`,
+    `combat::MeleeHoldUs`), so a block or parry is timed to the swing on the
+    guest's screen; one blocked or parried there makes the host's NPC recoil
+    (`Defended`). **Never more than the host computed**: a forwarded hit
+    (`PlayerHit`, `AreaHit`) takes at most the damage its sender sent, per
+    type (1 % margin, the 1 point vanilla leaves of each type), at
+    `DealDamages` (`TandemCombat.CapForwarded`): our rules may lower it and
+    raise it only where vanilla means to for a V as target (a known record's
+    `PlayerIncomingDamageMultiplier`, the police's, an explosion's or
+    grenade's fixed share of V's health); with no weapon on either side the
+    one-shot cap our game skips is applied there. A record our game lacks (a
+    mod's; none from the mock player) is stood in by `Attacks.ForwardPush`
+    (melee) or `Attacks.REMOVE_BulletWithDamage` (`TandemCombat.AttackRecord`,
+    logged once a session per record), whose own multiplier for a V is not
+    applied: a 10-physical melee hit through the shove took 392.96. Not yet
+    run in game
+    (scenarios `npcs-hurt-guest`, `combat-melee-guest`: one hit, in health
+    points, at most the 10 sent; `combat-defend`). A hostile NPC a guest hits turns on that
+    guest's puppet (`TargetTrackingExtension.InjectThreat`,
+    `scripts/tandem/Reactions.reds`). A proxy whose owner's NPC fights our V
+    (its combat target our V's puppet there, in combat) is hostile to our V
+    here too (`NpcAnims.reds` `HostileIfTargetsUs`; a shot already did it in
+    `Shots.reds`): a knife fighter stayed neutral to the V it stabbed
+    (`pair-combat-target`, 2026-11-28). A proxy's shot our V blocks,
+    deflects or parries with a blade is the game's own
+    `ProcessBulletBlockAndDeflect` on our V (its perks, its stamina); its
+    owner hears it as `Defended`, and a deflected bullet that hits the copy
+    is our strike (`pair-blade-deflect`; test commands `test give`, `test
 perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
-  cyberware: `test arms RECORD|holster|report` (the test reset puts back what V wore before), scenarios `arms-host`,
-  `arms-guest`, `pair-arms`). Open: aggro of NPCs not yet hostile to
-  them, loot, the proxy's own weapon (armour needs an attacking weapon
-  object: the proxy's if it holds one, else the guest's own stands in; with
-  neither, no armour), a stand-in melee record cannot be blocked (only an
-  `Attack_Melee` record can, `ProcessDefensiveState`),
-  status effects on the host's puppet (they stay there, unsynced).
+    cyberware: `test arms RECORD|holster|report` (the test reset puts back what V wore before), scenarios `arms-host`,
+    `arms-guest`, `pair-arms`). Open: aggro of NPCs not yet hostile to
+    them, loot, the proxy's own weapon (armour needs an attacking weapon
+    object: the proxy's if it holds one, else the guest's own stands in; with
+    neither, no armour), a stand-in melee record cannot be blocked (only an
+    `Attack_Melee` record can, `ProcessDefensiveState`),
+    status effects on the host's puppet (they stay there, unsynced).
 
 - **Hits between NPCs** (protocol 52; `Combat.reds` `StrikerOf`,
   `ReportOf`, `NpcStrikes`; `Outcomes.reds` `TakeNpcStrike`; rules in
