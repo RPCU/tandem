@@ -1475,6 +1475,7 @@ public class TandemTravel {
   private func WaitToJoin(player: Uint32, offer: Uint32, at: Vector4, yaw: Float, point: TweakDBID, marker: Uint64, along: Bool, chosen: Bool) -> Void {
     let waiting = new TandemTravelOffer();
     waiting.chosen = chosen;
+    waiting.offer = offer;
     waiting.player = player;
     waiting.position = at;
     waiting.yaw = yaw;
@@ -1511,8 +1512,16 @@ public class TandemTravel {
       yaw = waiting.yaw;
     }
     at.W = 1.0;
-    this.Join(waiting.player, 0u, at, yaw, waiting.point, waiting.marker, this.m_waitingAlong, waiting.chosen);
+    let goes = this.Join(waiting.player, 0u, at, yaw, waiting.point, waiting.marker, this.m_waitingAlong, waiting.chosen);
     this.m_joinAnswered = false;
+    if !goes {
+      // Held after all (a fight of theirs or ours began meanwhile: said here):
+      // they were told that we come, and are told that we stay.
+      TandemNative.SendRegroupAnswer(waiting.player, waiting.offer, false);
+      TandemNative.Log(s"travel: the join of \(this.NameOf(waiting.player)) that waited is held: they are told we stay");
+    } else if IsDefined(this.m_waitingJoin) {
+      this.m_waitingJoin.offer = waiting.offer; // (another screen: it waits on)
+    }
   }
 
   // Beside `player` at `at` behind the fast travel's loading screen (the

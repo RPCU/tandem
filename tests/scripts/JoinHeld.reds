@@ -24,6 +24,7 @@ public abstract class VmStubsJoinHeld {
 
   public static func TandemNative_SendRegroupAnswer(player: Uint32, offer: Uint32, accepted: Bool) -> Void {
     TandemVmSetInt("answered", TandemVmGetInt("answered") + 1);
+    TandemVmSetStr("answer", s"\(player) \(offer) \(accepted)");
   }
 }
 
@@ -115,6 +116,17 @@ public func VmAnswer(player: Uint32) -> Void {
   e.player = player;
   e.accepted = false;
   this.Answered(e);
+}
+
+// Our yes to their offer 4 waits for our screen to close; then it closes.
+@addMethod(TandemTravel)
+public func VmWaitThenFree(now: Float) -> Bool {
+  this.m_game = GetGameInstance();
+  this.m_now = now;
+  this.m_you = 2u;
+  this.WaitToJoin(5u, 4u, new Vector4(900.0, 0.0, 0.0, 1.0), 0.0, TDBID.None(), 0ul, false, false);
+  this.JoinWhenFree();
+  return IsDefined(this.m_waitingJoin);
 }
 
 public class TandemVmTestJoinHeld {
@@ -239,6 +251,17 @@ public class TandemVmTestJoinHeld {
     TandemVmTestJoinHeld.Screen(false);
     VmSession.At(5u, new Vector4(20.0, 0.0, 0.0, 1.0));
     TandemVmAssert(!travel.VmFree(310.0), "beside us already");
+  }
+
+  // We said yes under a shop's screen, and a fight held us as it closed: they
+  // waited for a V that never came.
+  public static func TestAYesThatIsHeldIsTakenBack() -> Void {
+    let travel = TandemVmTestJoinHeld.Scene();
+    VmSession.At(5u, new Vector4(900.0, 0.0, 0.0, 1.0));
+    (TandemVmGet("system:FastTravelSystem") as VmFastTravel).VmLock(n"InCombat");
+    TandemVmAssert(!travel.VmWaitThenFree(100.0), "waits no more");
+    TandemVmEqualInt(TandemVmGetInt("answered"), 2, "yes, then no");
+    TandemVmEqualStr(TandemVmGetStr("answer"), "5 4 false", "to them, of that offer");
   }
 
   public static func TestNoAnswerIsSaid() -> Void {
