@@ -529,46 +529,6 @@ public class TandemVmTestRiders {
     TandemVmTestRiders.Done();
   }
 
-  private static func Ragdolls(body: ref<Entity>) -> Int32 {
-    let count = 0;
-    for evt in TandemVmQueued(body) {
-      if StrContains(NameToString(evt.GetClassName()), "Ragdoll") {
-        count += 1;
-      }
-    }
-    return count;
-  }
-
-  // Knocked out in its seat: slumped there as one killed is, no ragdoll of ours
-  // (it hung half through its car); killed as it lies so, not slumped twice; on
-  // a bike (3: none of the seat's) a ragdoll, as before.
-  public static func TestKnockedOutInItsSeatSlumps() -> Void {
-    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
-    let reactions = new TandemReactionsSync();
-    reactions.VmTestStart();
-    TandemVmSet("reactions", reactions);
-    TandemVmSetStr("slumps", "");
-    TandemVmSetInt("seat death", 1);
-    let t = 100.0;
-    while t < 104.0 {
-      npcs.VmTestSeats(t);
-      t += 0.25;
-    }
-    let one = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9601ul)) as NPCPuppet;
-    let two = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9602ul)) as NPCPuppet;
-    npcs.VmTestKnockOut(1u);
-    TandemVmEqualInt(TandemVmTestRiders.Ragdolls(one), 0, "no ragdoll");
-    TandemVmEqualStr(reactions.VmTestSlump(one, 0.1), "1;", "looked at again");
-    TandemVmEqualStr(TandemVmGetStr("slumps"), "1 true;", "slumped, knocked out");
-    TandemVmAssert(one.tandemSlumped, "falls once out of it");
-    reactions.Died(1u);
-    TandemVmSetInt("seat death", 3);
-    npcs.VmTestKnockOut(2u);
-    TandemVmEqualInt(TandemVmTestRiders.Ragdolls(two), 1, "on a bike: a ragdoll");
-    TandemVmSet("reactions", null);
-    TandemVmTestRiders.Done();
-  }
-
   // Drawn, and upright later in our view: out of sight at the second look.
   // Out of its car, on foot: seen again.
   public static func TestOneThatRisesGoesAndIsSeenOnFoot() -> Void {
@@ -738,6 +698,46 @@ public class TandemVmTestRiders {
     npcs.VmTestSeatEvent(2u, 0u, n"None");
     npcs.VmTestSeats(122.0);
     TandemVmAssert(!TandemVmTestRiders.Away(2u), "its owner's got out: on foot, seen");
+    TandemVmTestRiders.Done();
+  }
+
+  private static func Ragdolls(body: ref<Entity>) -> Int32 {
+    let count = 0;
+    for evt in TandemVmQueued(body) {
+      if StrContains(NameToString(evt.GetClassName()), "Ragdoll") {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  // Knocked out in its seat: slumped there as one killed is, no ragdoll of ours
+  // (it hung half through its car); killed as it lies so, not slumped twice; on
+  // a bike (3: none of the seat's) a ragdoll, as before.
+  public static func TestKnockedOutInItsSeatSlumps() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    let reactions = new TandemReactionsSync();
+    reactions.VmTestStart();
+    TandemVmSet("reactions", reactions);
+    TandemVmSetStr("slumps", "");
+    TandemVmSetInt("seat death", 1);
+    let t = 100.0;
+    while t < 104.0 {
+      npcs.VmTestSeats(t);
+      t += 0.25;
+    }
+    let one = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9601ul)) as NPCPuppet;
+    let two = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9602ul)) as NPCPuppet;
+    npcs.VmTestKnockOut(1u);
+    TandemVmEqualInt(TandemVmTestRiders.Ragdolls(one), 0, "no ragdoll");
+    TandemVmEqualStr(reactions.VmTestSlump(one, 0.1), "1;", "looked at again");
+    TandemVmEqualStr(TandemVmGetStr("slumps"), "1 true;", "slumped, knocked out");
+    TandemVmAssert(one.tandemSlumped, "falls once out of it");
+    reactions.Died(1u);
+    TandemVmSetInt("seat death", 3);
+    npcs.VmTestKnockOut(2u);
+    TandemVmEqualInt(TandemVmTestRiders.Ragdolls(two), 1, "on a bike: a ragdoll");
+    TandemVmSet("reactions", null);
     TandemVmTestRiders.Done();
   }
 
