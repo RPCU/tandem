@@ -31,11 +31,11 @@
 //	RegisterHostKeep (19) secret (16) | host token (32) | salt (4) | zero padding to 64 bytes
 //	Challenge     (20) stamp (4) | bits (1) | mac (16)  relay -> host
 //	RegisterHostOpen (21) secret (16) | stamp (4) | bits (1) | mac (16) | nonce (8) | zero padding to 64 bytes
-//	HostID        (22) secret (16) | host key (16) | flags (1) | at: family (1) | address (16) | port (2) | zero padding to 64 bytes
+//	HostID        (22) secret (16) | host key (16) | flags (1) | at: family (1) | address (16) | port (2) | zero padding to 64 bytes [| was: secret (16)]
 //	HostBound     (23) state (1)                   relay -> host
 //	QueryHost     (24) host ID (16) | zero padding to 64 bytes
 //	HostState     (25) state (1)                   relay -> guest
-//	JoinHost      (26) host ID (16) | zero padding to 64 bytes
+//	JoinHost      (26) host ID (16) | secret (16) | zero padding to 64 bytes
 //	HostSession   (27) secret (16) | family (1) | address (0, 4 or 16) | port (0 or 2)  relay -> guest
 //	RegisterHostOpenKeep (28) RegisterHostOpen's fields | keep secret (14)
 //	Announce      (29) secret (16) | flags (1) | players (1) | max (1) | protocol (2) | game (2) | release (3) | name length (1) | name | zero padding to 64 bytes
@@ -67,6 +67,9 @@
 // joinable) and joins by it (JoinHost -> HostSession: the session's secret
 // and where it is, or HostState when it may not). The binding lives on the
 // ID's owner replica (hostOwner), HostIDTTL after its host's last HostID.
+// A guest of a session adds its secret to JoinHost (zeros: none; a relay from
+// before takes it for padding): it is let in, open or not, to that session and
+// to the one its host says goes on from it (HostID's was: its address changed).
 // Guessing an ID is a 2^128 search, an unknown ID reads as offline, and the
 // lookups are limited per source apart from the code lookups.
 //
@@ -157,6 +160,8 @@ const (
 	SecretSize   = 16
 	TokenSize    = 32
 	registerSize = 64
+	// HostID with the session before at its end.
+	hostIDWasSize = registerSize + SecretSize
 
 	// Larger than any ENet datagram (ENet's default MTU is 1392).
 	MaxPayload = 1400
@@ -331,6 +336,7 @@ type datagram struct {
 	// HostID: the host key, its flags and where its session is (invalid:
 	// on the relay asked); QueryHost, JoinHost: the host ID.
 	hostKey [HostIDSize]byte
+	was     [SecretSize]byte // HostID: the session this one goes on from
 	hostID  [HostIDSize]byte
 	at      netip.AddrPort
 	// Announce: the listing; ListSessions: where the page starts.
@@ -434,8 +440,12 @@ func parse(b []byte) (datagram, error) {
 		}
 		d.nonce = binary.BigEndian.Uint32(body)
 	case typeHostID:
-		if len(b) != registerSize {
+		// (The longer one ends with the secret of the session before.)
+		if len(b) != registerSize && len(b) != hostIDWasSize {
 			return d, errMalformed
+		}
+		if len(b) == hostIDWasSize {
+			copy(d.was[:], b[registerSize:])
 		}
 		copy(d.secret[:], body[:SecretSize])
 		at := body[SecretSize:]
@@ -456,6 +466,9 @@ func parse(b []byte) (datagram, error) {
 			return d, errMalformed
 		}
 		copy(d.hostID[:], body[:HostIDSize])
+		if d.kind == typeJoinHost {
+			copy(d.secret[:], body[HostIDSize:])
+		}
 	case typeAnnounce, typeListSessions:
 		return parseLobby(d, b)
 	default:
@@ -688,6 +701,12 @@ func BindHostID(secret [SecretSize]byte, key [HostIDSize]byte, flags byte, at ne
 	return append(b, make([]byte, registerSize-len(b))...)
 }
 
+// BindHostIDAfter is BindHostID for a session that goes on from another of the
+// host's (its address changed, its game crashed): that one's secret.
+func BindHostIDAfter(secret [SecretSize]byte, key [HostIDSize]byte, flags byte, at netip.AddrPort, was [SecretSize]byte) []byte {
+	return append(BindHostID(secret, key, flags, at), was[:]...)
+}
+
 // QueryHost builds a guest's question: is the host of this ID there?
 func QueryHost(id [HostIDSize]byte) []byte {
 	b := append(header(typeQueryHost, registerSize), id[:]...)
@@ -697,6 +716,13 @@ func QueryHost(id [HostIDSize]byte) []byte {
 // JoinHost builds a guest's request for the session of this host ID.
 func JoinHost(id [HostIDSize]byte) []byte {
 	b := append(header(typeJoinHost, registerSize), id[:]...)
+	return append(b, make([]byte, registerSize-len(b))...)
+}
+
+// JoinHostAgain is JoinHost from a guest that was in the host's session: its
+// secret says so (hostid.go, sessionOfGuest).
+func JoinHostAgain(id [HostIDSize]byte, secret [SecretSize]byte) []byte {
+	b := append(append(header(typeJoinHost, registerSize), id[:]...), secret[:]...)
 	return append(b, make([]byte, registerSize-len(b))...)
 }
 

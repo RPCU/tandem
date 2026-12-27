@@ -73,7 +73,7 @@ Rules the packer enforces (it stops with a message):
 
 - **What goes in is a list, not a copy of folders.** A name that looks like
   symbols, a recording, a log, a command file, `recent.txt`,
-  `last-session.txt`, `campaigns.txt`, `host.key`, `recordings/`,
+  `last-session.txt`, `campaigns.txt`, `host.key`, `session.key`, `recordings/`,
   `reports/`, `observer/` or `tandem.ini` itself is refused whatever the
   lists become.
 - **The DLL is this commit's**: the build's name must be found in

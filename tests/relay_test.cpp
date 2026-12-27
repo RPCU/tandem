@@ -6,7 +6,9 @@
 #include "sha256.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/files.hpp"
 #include "tandem/hide_codes.hpp"
+#include "tandem/session_note.hpp"
 #include "tandem/sim/virtual_clock.hpp"
 
 #include <doctest/doctest.h>
@@ -17,6 +19,7 @@
 #include <csignal>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <thread>
@@ -24,6 +27,7 @@
 #include <fcntl.h>
 #include <spawn.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
 extern char **environ;
 
@@ -412,6 +416,8 @@ TEST_CASE("joining again: where the session was, then elsewhere, in turn") {
     CHECK(next.code.empty());
     CHECK(next.secret.has_value() == !byId);
     CHECK(next.hostId.has_value() == byId);
+    // By its ID, it still says which session it was in.
+    CHECK(next.was == (byId ? std::optional(secret) : std::nullopt));
   };
   // Unanswered for another reason (the host not there yet): stays there.
   for (int i = 0; i < 5; ++i) {
@@ -425,7 +431,9 @@ TEST_CASE("joining again: where the session was, then elsewhere, in turn") {
     for (int i = 0; i < 4; ++i) {
       const auto next = moved.Next(configured, host);
       CHECK(next.hostId.has_value() == (i % 2 == 1));
-      CHECK(next.address == (i % 2 == 1 ? "relay.example" : "192.0.2.1"));
+      // (By its ID: the relay that held the session, then the configured.)
+      CHECK(next.address == (i == 3 ? "relay.example" : "192.0.2.1"));
+      CHECK(next.was.has_value() == (i % 2 == 1));
       CHECK_FALSE(moved.Ended(i % 2 == 1 ? "the host is not online" : "could not reach the host"));
     }
     // Gone without a word: by its ID first (the ten seconds of a try in the
@@ -461,6 +469,38 @@ TEST_CASE("joining again: where the session was, then elsewhere, in turn") {
   // In the session again: at its new place.
   rejoin.Joined(secret, "192.0.2.2:3000");
   asks("192.0.2.2", false);
+}
+
+TEST_CASE("a host's session is noted while it lasts, for a game that crashes") {
+  const auto path = std::filesystem::temp_directory_path() /
+                    ("tandem-session-" + std::to_string(::getpid()) + ".key");
+  const net::RelaySecret first{1, 2}, second{3};
+  const auto now = std::filesystem::file_time_type::clock::now;
+  net::SessionNote note(path);
+  CHECK_FALSE(note.Left());
+  CHECK(note.Keep(first, 1'000));
+  // The game crashed: the next one finds it, for a while.
+  CHECK(net::SessionNote(path).Left() == first);
+  CHECK_FALSE(net::SessionNote(path).Left(now() + net::SessionNote::kGoodFor + 1min));
+  // Its address changed: another session at once.
+  CHECK(note.Keep(second, 2'000));
+  CHECK(net::SessionNote(path).Left() == second);
+  // Written again now and then only.
+  std::filesystem::remove(path);
+  CHECK(note.Keep(second, 3'000));
+  CHECK_FALSE(note.Left());
+  CHECK(note.Keep(second, 3'000 + net::SessionNote::kEveryUs));
+  CHECK(note.Left() == second);
+  // Ended with a word: no guest of it is let in the next.
+  note.Over();
+  CHECK_FALSE(net::SessionNote(path).Left());
+  // Not a secret, or nowhere to note it.
+  CHECK(files::WriteWhole(path, "hello\n"));
+  CHECK_FALSE(note.Left());
+  note.Over();
+  CHECK(net::SessionNote().Keep(first, 1));
+  CHECK_FALSE(net::SessionNote().Left());
+  CHECK_FALSE(net::SessionNote(path / "no" / "way").Keep(first, 1));
 }
 
 TEST_CASE("a relay that does not answer leaves direct guests be") {
@@ -989,7 +1029,79 @@ TEST_SUITE("relay") {
     }
   }
 
+  TEST_CASE("an invite-only host whose game crashed and starts again: its guest is back") {
+    const char *binary = std::getenv("TANDEM_RELAY_BIN");
+    if (!binary) {
+      MESSAGE("TANDEM_RELAY_BIN unset: skipped (tests/relay_loopback.sh runs it)");
+      return;
+    }
+    RelayProcess process(binary, NextPort());
+    REQUIRE(process.Start());
+    std::this_thread::sleep_for(300ms);
+    std::string error;
+    auto hosting = process.Options();
+    hosting.hostKey = net::HostKey{0x53, static_cast<std::uint8_t>(NextPort()), 9};
+    hosting.direct = false;
+    const auto bound = [&](Endpoint &host) {
+      return Pump(
+          {&host},
+          [&](std::size_t, const auto &) {
+            const auto status = host.Relay();
+            return status && !status->code.empty() &&
+                   status->hostBound == net::HostPresence::Online;
+          },
+          5s);
+    };
+    auto first = Endpoint::Host({"host"}, NextPort(), error, {}, hosting);
+    REQUIRE_MESSAGE(first, error);
+    REQUIRE(bound(*first));
+    const auto was = first->RelaySessionSecret();
+    REQUIRE(was);
+    first.reset();
+    const auto asks = [&](net::RelayOptions by) {
+      by.hostId = net::HostIdOf(*hosting.hostKey);
+      by.direct = false;
+      return by;
+    };
+    // The next game says which session it goes on from, or nothing.
+    for (const bool said : {true, false}) {
+      CAPTURE(said);
+      auto next = hosting;
+      if (said)
+        next.was = was;
+      auto host = Endpoint::Host({"host"}, NextPort(), error, {}, next);
+      REQUIRE_MESSAGE(host, error);
+      REQUIRE(bound(*host));
+      auto by = asks(process.Options());
+      by.was = was;
+      auto guest = Endpoint::Join({"guest"}, JoinTarget{.relay = by}, error);
+      REQUIRE_MESSAGE(guest, error);
+      std::string ended;
+      Pump(
+          {host.get(), guest.get()},
+          [&](std::size_t i, const std::vector<SessionEvent> &events) {
+            for (const auto &event : events)
+              if (const auto *e = std::get_if<events::Ended>(&event); e && i == 1)
+                ended = e->reason;
+            return guest->IsJoined() || !ended.empty();
+          },
+          10s);
+      CHECK(guest->IsJoined() == said);
+      CHECK((ended.find(net::kRelayHostNotOpen) != std::string::npos) == !said);
+    }
+  }
+
   TEST_CASE("a host whose public address changes: its guest is back by the host's ID") {
+    // Open to a join by its ID, or invite only (the guest's secret says it was
+    // in the session); the line up all along, or down longer than the host
+    // waits for its relay (a router that starts again).
+    bool open = true, cut = false;
+    SUBCASE("open") {}
+    SUBCASE("invite only") { open = false; }
+    SUBCASE("invite only, after a cut") {
+      open = false;
+      cut = true;
+    }
     // (Not the fleet's: another replica would hand out the router's address.)
     const char *binary = std::getenv("TANDEM_RELAY_BIN");
     if (!binary) {
@@ -1005,12 +1117,15 @@ TEST_SUITE("relay") {
     REQUIRE(router.Bound());
     auto hosting = router.Options();
     hosting.hostKey = net::HostKey{0x52, static_cast<std::uint8_t>(NextPort()), 9};
-    hosting.hostOpen = true;
+    hosting.hostOpen = open;
     hosting.direct = false;
+    if (cut)
+      hosting.times.holdMs = 1'000;
     auto host = Endpoint::Host({"host"}, NextPort(), error, {}, hosting);
     REQUIRE_MESSAGE(host, error);
     std::unique_ptr<Endpoint> guest;
     std::string ended;
+    bool down = false;
     const auto play = [&](const std::function<bool()> &done, std::chrono::milliseconds limit) {
       std::vector<Endpoint *> games{host.get()};
       if (guest)
@@ -1018,7 +1133,8 @@ TEST_SUITE("relay") {
       return Pump(
           games,
           [&](std::size_t i, const std::vector<SessionEvent> &events) {
-            router.Serve();
+            if (!down)
+              router.Serve();
             for (const auto &event : events)
               if (const auto *e = std::get_if<events::Ended>(&event); e && i == 1)
                 ended = e->reason;
@@ -1031,7 +1147,8 @@ TEST_SUITE("relay") {
         [&] {
           const auto status = host->Relay();
           code = status ? status->code : "";
-          return !code.empty() && status->hostBound == net::HostPresence::Joinable;
+          return !code.empty() && status->hostBound == (open ? net::HostPresence::Joinable
+                                                             : net::HostPresence::Online);
         },
         5s));
     auto configured = relay;
@@ -1044,9 +1161,15 @@ TEST_SUITE("relay") {
     REQUIRE(guest->RelaySessionSecret());
     rejoin.Joined(*guest->RelaySessionSecret(), guest->Relay()->at);
 
+    if (cut) {
+      down = true;
+      play([] { return false; }, 9s);
+      down = false;
+    }
     router.Move();
     const auto moved = std::chrono::steady_clock::now();
-    REQUIRE(play([&] { return !ended.empty(); }, 12s));
+    if (ended.empty())
+      REQUIRE(play([&] { return !ended.empty(); }, 12s));
     CHECK(ended == "the host is gone");
     // Its tries as the plugin's net thread makes them, a second apart.
     const auto id = net::HostIdOf(*hosting.hostKey);
@@ -1061,6 +1184,17 @@ TEST_SUITE("relay") {
       back = guest->IsJoined();
     }
     CHECK(back);
+    // Who was never in the session is refused by an invite-only host's ID.
+    if (!open) {
+      auto stranger = relay;
+      stranger.hostId = id;
+      stranger.was = net::RelaySecret{9};
+      ended.clear();
+      guest = Endpoint::Join({"stranger"}, JoinTarget{.relay = stranger}, error);
+      REQUIRE_MESSAGE(guest, error);
+      play([&] { return guest->IsJoined() || !ended.empty(); }, 15s);
+      CHECK(ended.find(net::kRelayHostNotOpen) != std::string::npos);
+    }
     const std::chrono::duration<double> took = std::chrono::steady_clock::now() - moved;
     MESSAGE("back in the session ", took.count(), " s after the host moved");
     CHECK(took.count() < 30.); // well within the guest's wait (ComeBack: 120 s)

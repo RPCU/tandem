@@ -190,6 +190,11 @@ struct RelayOptions {
   std::optional<HostKey> hostKey;
   bool hostOpen{};
   std::optional<HostId> hostId;
+  // Host: the secret of the session this one goes on from (its game crashed; a
+  // changed address the link knows itself), told to our host ID's relay.
+  // Guest: the one of the session it was in, said with hostId: a host not
+  // open to its ID takes its own guests back by it. Never logged.
+  std::optional<RelaySecret> was;
   // Host: a public session, listed in the lobby list (RelayLink::SetListing
   // changes it in a session); none: private.
   std::optional<RelayListing> listing;
@@ -212,13 +217,16 @@ struct RelayOptions {
 // session still and a host that does not answer there (its game started again
 // or its address changed: a new session, the old one kept for two minutes) is
 // told by the host's ID too: every other try asks for it, the first
-// after a loss too.
+// after a loss too, at the relay that held the session, then at the configured
+// ones in turn. The secret goes with the ID (RelayOptions::was), to those
+// relays only, as in the tries by the secret.
 class Rejoin {
 public:
   static constexpr int kSilentTries = 2;
   // In the session: its secret, and where it is ("ip:port", "" not known).
   void Joined(const RelaySecret &secret, std::string at);
   bool Known() const { return m_secret.has_value(); }
+  const std::optional<RelaySecret> &Secret() const { return m_secret; }
   // `configured` made this try's (unchanged when nothing is known).
   RelayOptions Next(RelayOptions configured, const std::optional<HostId> &host);
   // That try ended so. True: the session is dead, its secret forgotten (the

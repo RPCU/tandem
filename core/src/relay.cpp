@@ -777,8 +777,14 @@ RelayOptions Rejoin::Next(RelayOptions configured, const std::optional<HostId> &
   options.hostId.reset();
   if (m_silent == 0 && m_absent % 2 == 1 && host) {
     m_elsewhere = true;
-    options.secret.reset();
+    options.was = std::exchange(options.secret, std::nullopt);
     options.hostId = host;
+    const auto places = relays.size() + (m_at.empty() ? 1 : 2);
+    auto place = static_cast<std::size_t>(m_absent / 2) % places;
+    if (!m_at.empty() && place-- == 0)
+      ParseRelayAddress(m_at, options.address, options.port);
+    else if (place > 0)
+      ParseRelayAddress(relays[place - 1], options.address, options.port);
     return options;
   }
   const int turn = m_silent - kSilentTries;
@@ -787,7 +793,7 @@ RelayOptions Rejoin::Next(RelayOptions configured, const std::optional<HostId> &
     // The relays as tandem.ini names them, one more each round.
     const auto round = static_cast<std::size_t>(std::max<int>(turn, 0) / 3) % (relays.size() + 1);
     if (turn >= 0 && turn % 3 == 1 && host) {
-      options.secret.reset();
+      options.was = std::exchange(options.secret, std::nullopt);
       options.hostId = host;
     }
     if (round > 0)
@@ -879,6 +885,7 @@ RelayLink::RelayLink(Role role, RelayOptions options, std::uint16_t enetPort,
     m_enetListen.port = enetPort;
     if (m_options.listing)
       m_status.listed = ListedState::Pending;
+    m_was = m_options.was;
     NewSecret();
     m_phase = Phase::Registering;
     if (m_homes.size() > 1) {
@@ -1015,6 +1022,8 @@ void RelayLink::SendRequest(enet_uint32 now) {
   if (m_phase == Phase::Resolving && m_options.hostId) {
     bytes = Header(kJoinHost);
     bytes.insert(bytes.end(), m_options.hostId->begin(), m_options.hostId->end());
+    if (m_options.was) // one of its guests
+      bytes.insert(bytes.end(), m_options.was->begin(), m_options.was->end());
   } else if (m_phase == Phase::Resolving && m_solving) {
     return; // the solver asks once it holds
   } else if (m_phase == Phase::Resolving && m_solved) {
@@ -1400,7 +1409,9 @@ void RelayLink::BindHostId(enet_uint32 now) {
   }
   bytes.insert(bytes.end(), std::begin(raw), std::end(raw));
   AppendBe16(bytes, static_cast<std::uint16_t>(Same(m_hostAt, m_relay) ? 0 : m_relay.port));
-  const auto padded = Padded(std::move(bytes));
+  auto padded = Padded(std::move(bytes));
+  if (m_was) // past the padding: a relay's older form ends there
+    padded.insert(padded.end(), m_was->begin(), m_was->end());
   SendTo(m_outer, m_hostAt, padded.data(), padded.size());
   m_hostBoundMs = now;
   m_hostBinding = true;
@@ -1448,6 +1459,7 @@ void RelayLink::OnHostReply(const std::uint8_t *data, std::size_t size, enet_uin
   const auto length = size - kHeader;
   if (data[4] == kHostBound && length == 1 && body[0] <= 2) {
     m_status.hostBound = static_cast<HostPresence>(body[0]);
+    m_hostBoundOnce = true;
   } else if (data[4] == kRedirect && length == 1 + 4 + 2 && body[0] == 4 &&
              m_hostRedirects < kMaxRedirects) {
     std::memcpy(&m_hostAt.host, body + 1, 4); // network order already
@@ -1693,7 +1705,13 @@ void RelayLink::OnError(std::uint8_t code) {
     Fail("the relay has too many sessions open");
     break;
   case 5:
-    Fail("another host holds this session on the relay");
+    // Host: a session of its own drawing (nobody else has its secret), known
+    // from another address: ours changed while the line was down, longer than
+    // the relay was waited for (holdMs).
+    if (m_role == Role::Host)
+      OnRefused(code, enet_time_get());
+    else
+      Fail("another host holds this session on the relay");
     break;
   case 6:
     // Another relay configured may hold it (one of another network).
@@ -1733,6 +1751,8 @@ void RelayLink::OnRefused(std::uint8_t code, enet_uint32 now) {
   if (code == 2 || code == 5 || code == 7)
     m_status.hostBound = HostPresence::Unknown;
   if (code == 5) {
+    if (std::exchange(m_hostBoundOnce, false))
+      m_was = m_secret;
     NewSecret();
     StartOver(now);
     m_status.error = "our public address changed: registering anew on the relay";

@@ -173,7 +173,7 @@ The mods that came with tandem (RED4ext, redscript, Codeware, TweakXL) may
 serve your other mods: keep them, or remove them as their own pages explain.
 
 The first one also holds what tandem wrote for you: `tandem.ini`, the hosts
-you joined (`recent.txt`, `campaigns.txt`), your host key (`host.key`), the
+you joined (`recent.txt`, `campaigns.txt`), your host key (`host.key`, and `session.key` while you host), the
 last session's summary and your bug reports. Outside them tandem writes
 nothing but small notes inside the saves made with it (whether a save is a
 co-op campaign, the rewards a guest was already paid). Such a save
