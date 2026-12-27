@@ -192,6 +192,22 @@ public class TandemVmTestPartnerFire {
     TandemVmAssert(player.VmTestLookAt(partner), "the host's rule off: lowered");
   }
 
+  // Our V's swing finds a partner, no other friend; nobody else's does, and
+  // none with the rule off (pair-friendly-fire, 2026-12-27: the bullets of
+  // both Vs went through the partner, no hit made).
+  public static func TestTheBlowFindsThem() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    TandemVmAssert(TandemPartnerFire.Finds(player, partner), "our V's on a partner");
+    TandemVmAssert(!TandemPartnerFire.Finds(player, friend), "on another friend: passed by, as alone");
+    TandemVmAssert(!TandemPartnerFire.Finds(partner, partner), "a partner's own copy here: its game's");
+    TandemVmAssert(!TandemPartnerFire.Finds(friend, partner), "a companion's: not our V's");
+    TandemVmSetInt("hostsFire", 0);
+    TandemVmAssert(!TandemPartnerFire.Finds(player, partner), "the rule off");
+  }
+
   // One hit of a late game's gun: the game's own share, never the whole V.
   public static func TestOneHit() -> Void {
     let player: ref<PlayerPuppet>;

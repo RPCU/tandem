@@ -2856,3 +2856,37 @@ then pair-blade-deflect 09:38 to 09:51; blade-run1 to 3 and gun-run1 to 8
   a jump far enough to snap, a fast travel, a car seat. Detection,
   combat targets, NPC melee (they taunt and never swing) and the
   shooting pause all read the senses. [2.5-untested]
+
+### 13.562 V's own attacks drop every living friend from what they struck before a hit is made: two filters (2026-12-27, pair-friendly-fire's logs of 29ebcd645, 2.51's effect files read with `tools/archive/cr2w.py`, the 2.50 and 2.51 exes read offline)
+
+Source: `weaponShoot` (`96f7411ac281ec5f`), `strongmelee` (`0b79fe7c94dcfda4`),
+`quickmelee` (`a8406969262fab96`), `melee` (`ecfcd0d6152cee6b`), `monowire`
+(`72051923e7dcc01f`), the explosions' (`f89edb1c7b9aab26`) and the
+projectile `bullet` (`57b463d5fad1e4c7`), all root `gameEffectSet`;
+`final-2.51.reds`.
+
+- **Seen.** Out of any fight, each V fired at the other's puppet, 5.2 m off
+  and 0.0 degrees off its chest, the gun up, the rounds gone from the
+  magazine and drawn ending in the chest: no hit reached the pipeline, on
+  either game. NPCs' shots at the same puppets do. [2.51-tested]
+- **The engine's filter.** `gameEffectObjectFilter_PlayerIgnoreFriendlyAndAlive`
+  (0x48 bytes, `ignoreCharacterRecord` +0x40: Silverhand) stands in every
+  gun's effect (`weaponShoot` `player_ray`, the attack record's for V and for
+  NPCs), in the projectile `bullet`, in `strongmelee`'s and `quickmelee`'s
+  swings and impacts, Mantis Blades and the body slam, and in a thrown body's
+  impact. When the instigator is the player, its slot 40 (3128048814) erases
+  from the targets (0xB0 bytes each, 128 at most, their count at +0x5800)
+  those its predicate (2574981144: 0x141E4E620 on 2.51, 0x1402D4DF4 on 2.50)
+  answers true for: a target whose record is not the one named, friendly to
+  the player, with health above 0. The predicate reads the filter at +0x40
+  alone. [2.51-offline]
+- **The scripts' filter.** `IgnoreFriendlyTargets` (attitude alone) stands in
+  `melee`'s `swing` and `impact`, the monowire's `lash` and `grapple`,
+  `bullet_explosion` and `toxic_blood_explosion`. [2.51-offline]
+- **None of the two**: grenades and other explosions, a thrown blade
+  (`melee` `throwImpact`), a ground slam's stomp, the launcher's rounds.
+  [2.51-offline]
+- Used: the predicate hooked: a target it drops is asked about again with a
+  stand-in of the filter that names each record of a player's body
+  (`Character.TandemPuppet…`); false then keeps it, friendly fire on.
+  `IgnoreFriendlyTargets` wrapped. [2.51-untested]

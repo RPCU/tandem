@@ -55,6 +55,10 @@ std::string InstallHunterCount(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginH
 // Game thread: from now on, the V whose count a death leaves alone (its entity
 // id; 0: none, the engine's own way). Whether it is kept.
 bool KeepHunterCount(std::uint64_t entity);
+// At plugin load, on every platform: V's own shots and blows find another V's
+// body while friendly fire is on, which the engine leaves out as a friend's
+// (combat.md §13.562). For the startup line: "on (…)" or "off (why)".
+std::string InstallPartnerHits(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // The first frame: whether the entity scene's request is 2.51's (engine/
 // vehicles.md §13.157); then DisposeAllowed: false while the scene runs its
 // async detach phase or the entity is not attached with nothing pending

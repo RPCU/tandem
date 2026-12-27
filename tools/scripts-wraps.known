@@ -124,6 +124,7 @@ HighLevelTransition.SetIsResurrectionAllowedBasedOnState 73daba6e81df 2.51
 HitReactionComponent.ProcessHitReactionZone 47cc04fe6168 2.51
 HitReactionComponent.ProcessWoundsAndDismemberment bc82ee264783 2.51
 HitReactionComponent.SendTwitchDataToAnimationGraph ecd754f1cde8 2.51
+IgnoreFriendlyTargets.Process d6806a17348b ?
 ImmediateExitWithForceEvents.OnEnter df2b986be0b6 2.51
 InVehicleCombatDecorator.ChaseNewTarget fbb2fb07e979 2.51
 InVehicleCombatDecorator.Deactivate 236126f9d19d 2.51

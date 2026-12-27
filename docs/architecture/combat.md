@@ -199,8 +199,8 @@
   the next hit, x1.0 once the others are gone) and `End` puts back. No stat
   and no effect carries it: nothing of it reaches a save, and out of a
   session the hook does nothing.
-  **A partner's hit** (`Outcomes.reds`, `PartnerFire.reds`; built 2026-12-27,
-  not yet run in game: `pair-friendly-fire`). Friendly fire on:
+  **A partner's hit** (`Outcomes.reds`, `PartnerFire.reds`; built 2026-12-27:
+  `pair-friendly-fire`). Friendly fire on:
   - *The gun stays up.* Out of a fight the game lowers V's weapon, or will
     not fire it, while V aims at a friend (`PlayerPuppet.IsAimingAtFriendly`:
     `ShouldEnterSafe`, the launcher, thrown bodies, melee, a mounted gun, the
@@ -209,6 +209,15 @@
     attitude stays friendly: a launcher's tracking round does not turn to a
     partner (`IsTargetFriendlyNPC`), and a smart gun's lock is the engine's
     (nothing in the scripts; not proven).
+  - *It is found at all.* The game leaves a living friend out of what V's own
+    attack struck, before a hit is made: V's fire went through a partner
+    (`pair-friendly-fire`, 2026-12-27, both ways). The engine's filter for
+    guns and most blows is told a partner is none (`engine/guards.cpp`,
+    `partner hits`), the scripts' for the rest (`IgnoreFriendlyTargets`,
+    `PartnerFire.reds`); any other friend is passed by as alone. Research
+    `combat.md` §13.562. Mended, not run again yet
+    (`pair-friendly-fire-kinds`: a gun, a shotgun, a smart gun, a blade, a
+    thrown knife).
   - *Only what V aims.* A search of the game's own never picks a partner,
     whatever the rule: chain lightning's next targets
     (`TriggerAttackOnNearbyEnemiesEffector.GetClosestEnemies`, which asks no
