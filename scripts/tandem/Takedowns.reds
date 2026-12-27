@@ -1131,6 +1131,9 @@ public class TandemTakedowns extends ScriptableSystem {
       drop.id = n"forceDropBody";
       drop.value = true;
       GetPlayer(this.GetGameInstance()).QueueEvent(drop);
+      // It lies here where our V let it fall, and on every other game where it
+      // lay: back there (pair-corpse-pose 2026-12-27: 8.8 m off for good).
+      TandemCorpses.PutBack(this.GetGameInstance(), event.npc);
     } else if (kind == 3 || kind == 4 || kind == 5 || kind == 6) && IsDefined(proxy) && !proxy.IsDead() {
       GameInstance.GetWorkspotSystem(this.GetGameInstance()).SendFastExitSignal(proxy);
     }

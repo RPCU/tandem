@@ -69,14 +69,41 @@ pause 3 # settle: thrown, and down again
 pmark
 pcmd test query corpses
 expect_partner "corpse: proxy $blown (now|last read|not readable)" 6
+# (How far it throws one is its place's and the ground's: any that moved.)
+off=$(psince | sed -En 's/.*corpse: proxy [0-9]+ (now|last read) ([-0-9.]*) m.*/\2/p' | sort -g | tail -1)
+was=$(sed -En 's/.*corpse: proxy [0-9]+ (now|last read) ([-0-9.]*) m.*/\2/p' <<<"$now" | sort -g | tail -1)
+note "after the blast beside proxy $blown the farthest copy lies ${off:-?} m from where it was laid (${was:-?} m before)"
+awk -v m="${off:-0}" -v w="${was:-0}" 'BEGIN { exit !(m > w + 0.05) }' ||
+  miss "the blast moved none of the laid copies (${was:-?} m before, ${off:-not read} m after)"
+pmark
+pcmd test query corpses shove
+expect_partner "corpse test: proxy $blown shoved" 5
+pause 3 # settle: down again
+pmark
+pcmd test query corpses
+expect_partner "corpse: proxy $blown (now|last read|not readable)" 6
 off=$(psince | sed -En "s/.*corpse: proxy $blown (now|last read) ([-0-9.]*) m.*/\2/p" | tail -1)
-happened 1 "blast beside a laid copy (proxy $blown, now ${off:-?} m from where it lay)"
+happened 1 "laid copy shoved as a shot shoves a body (proxy $blown, now ${off:-?} m from where it was laid)"
 awk -v m="${off:-0}" 'BEGIN { exit !(m > 0.3) }' ||
-  miss "the blast left the laid copy where it was (${off:-not read} m)"
+  miss "a shove left the laid copy where it was (${off:-not read} m)"
+# ---- a pick-up from too far: its owner refuses, and it lies where it lay ----
+pmark
+pcmd test query corpses where
+expect_partner 'corpse test: proxy [0-9]+ lies at ' 5
+read -r taken bx by bz < <(psince | tr -d '\r' | sed -En 's/.*corpse test: proxy ([0-9]+) lies at ([-0-9.]+) ([-0-9.]+) ([-0-9.]+).*/\1 \2 \3 \4/p' | tail -1)
+pat "$bx $(awk -v y="$by" 'BEGIN { print y - 9 }') $bz 0"
 pmark
 pcmd test query corpses pickup
-expect_partner 'corpse test: proxy [0-9]+ taken on our V.s shoulder' 5
-taken=$(psince | sed -En 's/.*corpse test: proxy ([0-9]+) taken.*/\1/p' | tail -1)
+expect_partner "takedowns: host refused our pick up on $taken" 10
+expect_partner "corpse: proxy $taken, .* laid as the others see it" 15
+pmark
+pcmd test query corpses
+expect_partner "corpse: proxy $taken now 0([.][0-2][0-9]*)? m " 6
+# ---- beside it: taken on the shoulder, and put down ----
+pat "$bx $(awk -v y="$by" 'BEGIN { print y - 1.2 }') $bz 0"
+pmark
+pcmd test query corpses pickup
+expect_partner "corpse test: proxy $taken taken on our V.s shoulder" 5
 pause 3 # settle: the pick-up's animation
 pcmd test query corpses
 expect_partner "corpse: proxy $taken carried" 6

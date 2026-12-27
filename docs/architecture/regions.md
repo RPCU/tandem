@@ -508,7 +508,9 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   lesser path. A ragdoll whose physics the engine let go far off is started
   anew (`TandemCorpses.Freed`, `Restart`, research §13.564: its component off and
   on, as asks alone were dropped), not on a body held, burning or dead for less
-  than a second; its copies are told neither its end nor its start.
+  than a second; its copies are told neither its end nor its start. A body our
+  V picked up and its owner refused it (`Takedowns.reds` `OnReply`) is put back
+  the same way (`TandemCorpses.PutBack`).
 - **Measured** (2026-11-28, `pair-corpse-pose`, three gangers thrown, five
   runs): copies within 0.01 to 0.08 m of the owner's bodies; one still
   sliding when read, 0.46 m (sent again since). A copy whose ragdoll has no

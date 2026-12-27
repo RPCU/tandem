@@ -93,6 +93,17 @@ public func VmTestSettles(apart: ref<TandemCorpseApart>, now: Float) -> Bool {
 }
 
 @addMethod(TandemCorpses)
+public func VmTestBack(npc: Uint32) -> Int32 {
+  this.Back(npc);
+  return ArraySize(this.m_apart);
+}
+
+@addMethod(TandemCorpses)
+public func VmTestSettleFirst(now: Float) -> Bool {
+  return this.VmTestSettles(this.m_apart[0], now);
+}
+
+@addMethod(TandemCorpses)
 public func VmTestTold(npc: Uint32) -> Int32 {
   this.Told(npc, 100.0);
   return ArraySize(this.m_shown);
@@ -234,6 +245,22 @@ public class TandemVmTestCorpsesApart {
     }
     TandemVmAssert(!kept, "given up");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said");
+  }
+
+  // Our V took a body its owner would not give, and let it fall 8.8 m off
+  // (pair-corpse-pose 2026-12-27: it stayed there): laid where it lies on every
+  // other game, seen or not; not one nobody told us of.
+  public static func TestARefusedPickUpGoesBack() -> Void {
+    let corpses = TandemVmTestCorpsesApart.Start(8.0);
+    TandemVmEqualInt(corpses.VmTestBack(60u), 0, "none told of it");
+    corpses.VmTestTold(60u);
+    TandemVmEqualInt(corpses.VmTestBack(60u), 1, "to be put back");
+    TandemVmSetInt("corpse in view", 1);
+    TandemVmSetInt("apartCm", 880);
+    TandemVmAssert(corpses.VmTestSettleFirst(100.0), "laid");
+    TandemVmEqualInt(TandemVmGetInt("lays"), 1, "where it lay, under our V's eyes");
+    TandemVmSetInt("apartCm", 2);
+    TandemVmAssert(!corpses.VmTestSettleFirst(101.0), "and it stays");
   }
 
   // Gone for good: forgotten, nothing said.
