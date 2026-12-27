@@ -461,8 +461,9 @@ constexpr Info kCatalogue[] = {
      "looks driverless"},
 };
 
-constexpr std::string_view kPassingLooks[] = {"arms look", "clothes late", "face shape",
-                                              "game key",  "seat stuck",   "rider upright"};
+constexpr std::string_view kPassingLooks[] = {"arms look",    "clothes late", "corpse pose",
+                                              "face shape",   "game key",     "seat stuck",
+                                              "rider upright"};
 
 std::size_t OrderOf(std::string_view id) {
   for (std::size_t i = 0; i < std::size(kCatalogue); ++i)
