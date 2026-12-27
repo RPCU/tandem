@@ -140,6 +140,12 @@ public native class TandemPresence extends IScriptable {
   // Whether an enemy is noticing our V, from its meter's hostile part (0..100)
   // and what was said last.
   public static native func Noticed(was: Bool, meter: Float) -> Bool;
+  // The record players of V's homes (RecordMusic.reds): whether our V's plays (its
+  // scene's fact); whether a partner's, `metres` from us, is near; 1 we play a
+  // partner's music, 2 hushed until none plays, 0 neither.
+  public static native func PlaysRecord(fact: Int32, at: Vector4) -> Bool;
+  public static native func RecordNear(was: Bool, plays: Bool, metres: Float) -> Bool;
+  public static native func RecordStep(was: Int32, ours: Bool, near: Bool) -> Int32;
   public static native func Health(player: Uint32) -> Float;
   public static native func Flags(player: Uint32) -> Int32;
   public static native func SendCue(kind: Int32, arg: Int32, at: Vector4) -> Void;

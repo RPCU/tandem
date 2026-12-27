@@ -1762,7 +1762,7 @@ TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, a
                       .revision = 9,
                       .health = 128,
                       .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading |
-                               kPresenceNoticed | kPresenceGuarded});
+                               kPresenceNoticed | kPresenceGuarded | kPresenceRecord});
   RoundTrips(Cue{.player = 3,
                  .seq = 77,
                  .kind = CueKind::Trace,

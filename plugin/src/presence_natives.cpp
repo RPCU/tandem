@@ -189,6 +189,19 @@ struct TandemPresence : Red::IScriptable {
   // An enemy is noticing our V (presence::Noticed), by its stealth meter.
   static bool Noticed(bool was, float meter) { return presence::Noticed(was, meter); }
 
+  // Record players of V's homes (presence::PlaysRecord, RecordNear,
+  // RecordStep: 1 we started a partner's music, 2 hushed until it ends).
+  static bool PlaysRecord(std::int32_t fact, const Red::Vector4 &at) {
+    return presence::PlaysRecord(fact, Vec(at));
+  }
+  static bool RecordNear(bool was, bool plays, float metres) {
+    return presence::RecordNear(was, plays, metres);
+  }
+  static std::int32_t RecordStep(std::int32_t was, bool ours, bool near) {
+    const auto now = presence::RecordStep({.theirs = was == 1, .hushed = was == 2}, ours, near);
+    return now.theirs ? 1 : now.hushed ? 2 : 0;
+  }
+
   // Another player's health as last heard, 0..1 (-1: never heard).
   static float Health(std::uint32_t player) {
     const auto presence = PresenceState::Get().Remote(player);
@@ -888,6 +901,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemScreenPoint, "TandemScreenPoint", {
 RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(Send);
   RTTI_METHOD(Noticed);
+  RTTI_METHOD(PlaysRecord);
+  RTTI_METHOD(RecordNear);
+  RTTI_METHOD(RecordStep);
   RTTI_METHOD(Health);
   RTTI_METHOD(Flags);
   RTTI_METHOD(SendCue);

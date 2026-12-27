@@ -212,6 +212,24 @@ Status StatusOf(proto::Life life, proto::Place place, std::uint8_t tier, std::ui
 inline constexpr float kNoticedFrom = 25.f, kNoticedUntil = 5.f;
 bool Noticed(bool was, float meter);
 
+// The record players of V's bought homes (kPresenceRecord; activities.md,
+// "V's homes"). Our V's plays: its scene's fact is on, and our V is in that
+// home (a save made there keeps the fact).
+inline constexpr float kRecordHome = 25.f; // metres from the record player
+bool PlaysRecord(std::int32_t fact, const proto::Vec3 &at);
+// Which music our game plays: a partner's, whose V is `metres` from ours
+// (`theirs`: one near says its record plays), is started here; ours never is,
+// the scene does. Ours begun, theirs is ours to stop with it: it stays silent
+// until no partner's plays (`hushed`).
+struct RecordMusic {
+  bool theirs{}; // we started a partner's
+  bool hushed{};
+  friend bool operator==(const RecordMusic &, const RecordMusic &) = default;
+};
+inline constexpr float kRecordNear = 30.f, kRecordGone = 40.f;
+bool RecordNear(bool was, bool plays, float metres);
+RecordMusic RecordStep(RecordMusic was, bool ours, bool near);
+
 // Where the partner is from our camera: how far, and which way when the
 // camera does not see them.
 struct Bearing {

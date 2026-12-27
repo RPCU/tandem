@@ -312,6 +312,27 @@ Status StatusOf(proto::Life life, proto::Place place, std::uint8_t tier, std::ui
 
 bool Noticed(bool was, float meter) { return meter >= (was ? kNoticedUntil : kNoticedFrom); }
 
+namespace {
+// Corpo Plaza, the Glen, Japantown: 2.51's sectors (research §13.540).
+constexpr proto::Vec3 kRecordPlayers[] = {
+    {-1608.87f, 359.98f, 50.f}, {-1518.67f, -975.34f, 87.17f}, {-785.19f, 984.03f, 29.12f}};
+} // namespace
+
+bool PlaysRecord(std::int32_t fact, const proto::Vec3 &at) {
+  return fact > 0 && std::ranges::any_of(kRecordPlayers, [&](const proto::Vec3 &player) {
+           return std::hypot(player.x - at.x, player.y - at.y, player.z - at.z) <= kRecordHome;
+         });
+}
+
+bool RecordNear(bool was, bool plays, float metres) {
+  return plays && metres >= 0.f && metres <= (was ? kRecordGone : kRecordNear);
+}
+
+RecordMusic RecordStep(RecordMusic was, bool ours, bool near) {
+  const bool hushed = near && (was.hushed || ours);
+  return {.theirs = near && !hushed, .hushed = hushed};
+}
+
 Bearing BearingOf(const proto::Vec3 &camera, const proto::Vec3 &forward, float halfFov,
                   const proto::Vec3 &target) {
   Bearing out;

@@ -2043,6 +2043,9 @@ inline constexpr std::uint8_t kPresenceNoticed = 16;
 // a join a player chooses does not land there (jump.hpp JoinHow). Appended
 // 2026-12-26 with 57, no bump.
 inline constexpr std::uint8_t kPresenceGuarded = 32;
+// The record player of the home it is in plays (presence::PlaysRecord): the
+// others there hear its music too. Appended 2026-12-27 with 57, no bump.
+inline constexpr std::uint8_t kPresenceRecord = 64;
 struct Presence {
   PlayerId player{};
   std::uint32_t revision{};
