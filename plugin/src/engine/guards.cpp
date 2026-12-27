@@ -1301,10 +1301,10 @@ void ReportCrashGuards() {
   }
   // (Said at the first, then as the count doubles: an automatic gun's every
   // round is one.)
-  static std::uint64_t s_keptSaid = 0;
+  static std::uint64_t s_partnersSaid = 0;
   if (const auto found = g_partnersKept.load(std::memory_order_relaxed);
-      found && found >= s_keptSaid * 2) {
-    s_keptSaid = found;
+      found && found >= s_partnersSaid * 2) {
+    s_partnersSaid = found;
     log::Info("partner hits: our V's own fire or blow found a partner's body, {} so far", found);
   }
   static std::uint64_t s_teleportSaid = 0;
