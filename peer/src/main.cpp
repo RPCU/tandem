@@ -664,6 +664,7 @@ struct Options {
   int dentTrafficSeconds{-1};
   int ramTrafficSeconds{0};
   float parkedEast{0.f};
+  bool streetThrough{false};
   bool ramDriven{false};
   // Guest: quickhack the nearest shared vehicle this long in, once (-1: never).
   int hackTrafficAtSeconds{-1};
@@ -1332,6 +1333,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     is with us (default 0), round where it is then\n"
          "  --traffic-vehicle REC  the cars' record (Vehicle.v_standard2_archer_hella)\n"
          "  --wreck-at N       host --traffic: the first car burns N seconds in, then blows up\n"
+         "  --street-through   host --traffic 1 --parked-east 25: that car drives, back and\n"
+         "                     forth through the guest's V (25 m each way, 8 m/s)\n"
          "  --parked-east M    host --traffic: the parked car alone, M metres east (+X) of\n"
          "                     the guest, across its way\n"
          "  --dent-traffic N   host --traffic: the parked car is dented N seconds in, its\n"
@@ -1916,6 +1919,10 @@ Options Parse(int argc, char **argv) {
     }
     if (flag == "--ricochet") {
       options.ricochet = true;
+      continue;
+    }
+    if (flag == "--street-through") {
+      options.streetThrough = true;
       continue;
     }
     if (flag == "--ram-driven") {
@@ -6750,6 +6757,7 @@ int main(int argc, char **argv) {
   };
   std::vector<StreetCar> street;
   std::optional<Vec3> streetCentre;
+  std::optional<bool> throughWest; // --street-through: which way it goes
   tandem::traffic::Budget streetBudget;
   auto nextStreetState = std::chrono::steady_clock::now();
   int wreckStep = 0;
@@ -10255,6 +10263,22 @@ int main(int argc, char **argv) {
       namespace proto = tandem::proto;
       const auto place = [&](const StreetCar &car) {
         tandem::traffic::Car at{.id = car.id};
+        if (options.streetThrough) {
+          // A triangle over where the guest's V is as each way begins, along X.
+          constexpr float kReach = 25.f, kSpeed = 8.f;
+          const float phase = std::fmod(static_cast<float>(shared) * kSpeed / (4.f * kReach), 1.f);
+          const bool west = phase < 0.5f;
+          if (otherV && west != throughWest) {
+            streetCentre = otherV->position;
+            throughWest = west;
+          }
+          const float x =
+              west ? kReach - 4.f * kReach * phase : 4.f * kReach * phase - 3.f * kReach;
+          at.position = {streetCentre->x + x, streetCentre->y, streetCentre->z};
+          at.orientation = tandem::sync::FromYaw((west ? 0.5f : -0.5f) * std::numbers::pi_v<float>);
+          at.velocity = {west ? -kSpeed : kSpeed, 0.f, 0.f};
+          return at;
+        }
         at.position = {streetCentre->x + std::cos(car.angle) * car.radius,
                        streetCentre->y + std::sin(car.angle) * car.radius, streetCentre->z};
         // Along the circle, anticlockwise: yaw 0 looks along +Y.
@@ -10263,7 +10287,7 @@ int main(int argc, char **argv) {
         return at;
       };
       if (!streetCentre) {
-        streetCentre = firstRemote->position;
+        streetCentre = options.streetThrough && otherV ? otherV->position : firstRemote->position;
         const bool alone = options.parkedEast > 0.f;
         for (int n = alone ? options.trafficCars : 0; n <= options.trafficCars; ++n) {
           const bool parked = n == options.trafficCars;
@@ -10276,7 +10300,8 @@ int main(int argc, char **argv) {
                         : parked ? 8.f
                                  : 14.f + 4.f * static_cast<float>(n % 3),
               .speed = parked ? 0.f : 7.f,
-              .flags = parked ? proto::kTrafficParked : proto::kTrafficLights};
+              .flags =
+                  parked && !options.streetThrough ? proto::kTrafficParked : proto::kTrafficLights};
           const auto at = place(car);
           endpoint->SendTrafficSpawn({.id = car.id,
                                       .record = TweakDBID(options.trafficVehicle),

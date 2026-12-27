@@ -4,6 +4,7 @@
 # that drives was a wall at speed. The mock player's car goes back and forth
 # through our V along the raised road (--drive-through, east and west) and
 # never stops for a hit; it joins once our V sits in our car.
+# RAM_VEHICLE: what it drives (wheels-shove-bike: a bike).
 # To look at: wheels-ram-hit: the partner's car knocked off its line, its V
 # in it; ours pushed as by a car, not flung away.
 ensure host
@@ -12,16 +13,16 @@ cmd police off
 at jumps-street
 take_car
 mark
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --drive-seconds 60 --body female
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --vehicle "${RAM_VEHICLE:-Vehicle.v_standard2_archer_hella_player}" --drive-seconds 60 --body female
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect 'seated in seat_front_left' 40
-expect "vehicles: our car hit player $pid's car: it gives way here \([0-9.]+ m/s\)" 40
+expect "vehicles: our car hit player $pid's (car|bike): it gives way here \([0-9.]+ m/s\)" 40
 shot wheels-ram-hit
 pause 5 # settle: led back (at most 4 s once free for 0.6 s), a pass or two more
 note "$(since | grep -oE "vehicles: our car hit player .*" | head -4 | tr '\n' ';')"
 await_value rider '~' ' seat_front_left ' 10 mounted puppet
-happened "$(since | grep -c "vehicles: our car hit player $pid's car")" "hits of a partner's driving car and ours"
+happened "$(since | grep -c "vehicles: our car hit player $pid's")" "hits of a partner's driving car and ours"
 cmd god off
 reject 'vehicle [0-9]+ blows up'
 reject 'watchdog: game thread silent'
