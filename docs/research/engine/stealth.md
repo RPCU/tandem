@@ -436,4 +436,12 @@ component.
   [I] the cause, from the code above
 - Tandem leaves out that end for our V in a session (`hunter count`,
   `engine/guards.cpp`): the count goes on through the down.
-  [2.51-untested]
+  With it, `combat-after-down`, soak-guest (9 downs of our V), stealth-guest,
+  story-join and trade-peer passed on one game with no load between
+  (2026-12-27). [2.51-verified]
+- **A proxy's tracker counts too.** Our V's blow on a host's NPC's proxy
+  started the count before the host's word came (state 1 at 06:43:03.48, "1
+  host NPC(s) detect us" at .65, pair-arms 2026-12-27, partner's log):
+  `Toggle(false)` stops no tracker (above). In the logs kept, the count ended
+  with the host's word (within 0.3 s) or up to 6 s after it, by the engine
+  itself. [2.51-verified]
