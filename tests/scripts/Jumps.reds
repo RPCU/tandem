@@ -82,6 +82,11 @@ public func VmBeside(car: ref<GameObject>, to: Vector4, lands: Bool, now: Float)
   return this.Beside(this.MoverOf(car.GetEntityID()), car, car.GetWorldPosition(), to, new Quaternion(0.0, 0.0, 0.0, 1.0), lands, 0.1, now);
 }
 
+@addMethod(TandemVehicleMoves)
+public func VmBy(car: ref<GameObject>, now: Float) -> Void {
+  this.NoteBy(this.MoverOf(car.GetEntityID()), car.GetWorldPosition(), now);
+}
+
 public class TandemVmTestJumps {
   // Player 5's car (9600) at `x`, our V at 0; `ridden`: in our car (9601) there.
   private static func Moves(x: Float, ridden: Bool) -> ref<TandemVehicleMoves> {
@@ -171,18 +176,40 @@ public class TandemVmTestJumps {
     TandemVmEqualInt(TandemVmGetInt("steps"), 2, "looked again: gone");
   }
 
+  // One our car hit, put back where its owner says (the ramming's PutBack: not
+  // placed any more), 5 m off: not held as it is put there, its owner's speed
+  // still known.
+  public static func TestPutBackIsNoSpeed() -> Void {
+    let moves = TandemVmTestJumps.Moves(4.0, true);
+    moves.m_moveKinematic = true;
+    moves.m_moveRead = true;
+    TandemVmSetTime(10.0);
+    TandemVmSetInt("vmHolds", 0);
+    let copy = TandemVmTestJumps.Copy();
+    let moved = moves.MoverOf(copy.GetEntityID());
+    moved.placed = false;
+    moved.told = 12.0;
+    moved.toldKnown = true;
+    moves.MoveBody(moved, copy, new Vector4(9.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
+    TandemVmEqualInt(TandemVmGetInt("vmHolds"), 0, "not held as it is put there");
+    TandemVmAssert(moved.toldKnown && moved.told == 12.0, "its owner's speed kept");
+    TandemVmSetTime(10.1);
+    moves.MoveBody(moved, copy, new Vector4(9.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
+    TandemVmAssert(moved.held, "held again after");
+  }
+
   // Our car's own speed, beside a partner's copy: a push, or thrown.
   public static func TestOurCarIsWatched() -> Void {
     let moves = TandemVmTestJumps.Moves(4.0, true);
     let copy = TandemVmTestJumps.Copy();
     let ours = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9601ul));
     moves.MoverOf(copy.GetEntityID()).told = 12.0;
-    moves.VmBeside(copy, new Vector4(4.0, 0.0, 0.0, 1.0), false, 10.0);
+    moves.VmBy(copy, 10.0);
     TandemVmSetNative(ours, "velocity", ToVariant(new Vector4(6.6, 0.0, 0.0, 0.0)));
-    moves.VmBeside(copy, new Vector4(4.0, 0.0, 0.0, 1.0), false, 10.1);
+    moves.VmBy(copy, 10.1);
     TandemVmAssert(!StrContains(TandemVmGetStr("log"), "our car was thrown"), "a push of the bike's");
     TandemVmSetNative(ours, "velocity", ToVariant(new Vector4(54.0, 0.0, 0.0, 0.0)));
-    moves.VmBeside(copy, new Vector4(40.0, 0.0, 0.0, 1.0), false, 10.2);
+    moves.VmBy(copy, 10.2);
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "our car was thrown"), "thrown, as at the jump");
   }
 

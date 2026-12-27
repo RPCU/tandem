@@ -272,6 +272,7 @@ public class TandemVehicleMoves {
     let now = this.system.WorldNow();
     let id = car.GetEntityID();
     let first = moved.body != id || !moved.placed;
+    let known = moved.body == id && moved.toldKnown;
     if first {
       if moved.held && moved.body != id {
         this.ReleaseBody(moved.body);
@@ -286,7 +287,7 @@ public class TandemVehicleMoves {
       moved.physicsOff = false;
       moved.holdLost = 0;
       moved.ram = 0;
-      moved.toldKnown = false;
+      moved.toldKnown = known;
       moved.beside = EntityID.FromHash(0ul);
     }
     // The step since its last move, exact: from the float clock it came out
@@ -307,6 +308,7 @@ public class TandemVehicleMoves {
       moved.toldKnown = true;
     }
     moved.word = to;
+    this.NoteBy(moved, is, now);
     if first {
       moved.said = to;
     } else if moved.players && this.m_letsLoose && this.Ramming(moved, car, is, to, orientation, now, exact, step) {
@@ -315,7 +317,8 @@ public class TandemVehicleMoves {
     // Put there from afar, not moved: with its hold let go, or the engine takes
     // the way there for its speed, and whatever it touches where it was is
     // hit as hard (433 m/s, 23.77 m in a frame: beside.hpp).
-    let jumps = Vector4.Distance(is, to) > TandemVehicleMoves.SnapDistance();
+    // (Its first place too when it stands elsewhere: one we hit, put back.)
+    let jumps = Vector4.Distance(is, to) > (first ? 0.5 : TandemVehicleMoves.SnapDistance());
     let crowds = car as VehicleObject;
     let letGo = jumps && !(IsDefined(crowds) && crowds.IsCrowdVehicle());
     if letGo && moved.held {
@@ -488,10 +491,6 @@ public class TandemVehicleMoves {
       return to;
     }
     let kind = TandemVehicleMoves.KindOf(car);
-    if moved.partners {
-      this.FindOurs(player, now);
-      this.NoteBy(moved, is, now);
-    }
     let angles = Quaternion.ToEulerAngles(orientation);
     let ways = this.InTheWay(moved, player, to, lands, now);
     let at = to;
@@ -591,6 +590,11 @@ public class TandemVehicleMoves {
   // (game thread, each frame) A partner's copy is by our V's vehicle: what that
   // does to ours is watched for 0.3 s (WatchOurs).
   private func NoteBy(moved: ref<TandemMoved>, is: Vector4, now: Float) -> Void {
+    let player = GetPlayer(this.system.GetGameInstance());
+    if !moved.partners || !IsDefined(player) {
+      return;
+    }
+    this.FindOurs(player, now);
     if IsDefined(this.m_oursHere) && Vector4.Distance(this.m_oursHere.GetWorldPosition(), is) < 6.0 {
       this.m_byAt = now;
       this.m_byTold = moved.told;
