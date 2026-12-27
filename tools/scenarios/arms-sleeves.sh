@@ -1,5 +1,6 @@
 # A partner's gorilla arms under long sleeves: nothing of the forearm comes through a coat or two jackets, the hands whole; a coat that ends at the elbow leaves the forearm as it is
 # shellcheck shell=bash
+# regression: passed in game 2026-12-27 (a man's and a woman's, 973458376)
 # (players.md "Arm cyberware".) BODY=female: hers. To look at, 1.6 m away
 # (arms-sleeves-*): `long` the purple coat it came through at both elbows,
 # `jacket` and `suit` two more; both hands whole, and no gap between cuff and

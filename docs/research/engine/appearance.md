@@ -648,6 +648,8 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   is taken if it is one of that look's children, else the job rolls; what was
   drawn is written back to +0x30. So a body streamed in again keeps its own.
   The look itself, named there, is no child: it is rolled again. [2.51-offline]
+  In game each of 101 and 384 copies was built in the variant named for it, the
+  first time (`pair-people-looks`, 2026-12-27). [2.51-tested]
 - People's `.ent` files list no child (0 of 96 looks in three read): one
   cannot be spawned by its name, and `GetCurrentAppearanceName` answers the
   first. [2.51-offline]
@@ -678,8 +680,9 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   mechanism inside (`…_int_l`) came through it. [2.51-tested] The plates'
   bones are brought to the axis too, and the twist's turned inward
   (`sleeves::kForearms`): 17 mm in his coat and 12 in her suit from below the
-  elbow to the cuff, 14 and 2 to 6 at the elbow itself. [2.51-offline] In game:
-  not seen. [unverified]
+  elbow to the cuff, 14 and 2 to 6 at the elbow itself. [2.51-offline] In game
+  no skin comes through on either body (`arms-sleeves` 15:43 to 15:46).
+  [2.51-tested]
 - **A bone the body's rig has by the same name is one with the body's**: the
   elbow's (`l_elbow_bend_A_mscl_JNT`, `_B`) turned inward pinched every sleeve
   to half its width there (14:58). The plates, the twist, the pistons and the
