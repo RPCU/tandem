@@ -524,6 +524,10 @@ tandem puppet]
   set on a man and a woman, plain and of a brand, on a man's game; blades and
   cable there, a dark man's plain arms dark (`arms-man`, `arms-woman`,
   2026-12-27 06:54 to 07:01). [2.51-tested]
+- **A holstered monowire's hands and a brand's drawn ones have one name**
+  (`a0_002_wa__monowire_whip_{l,r}_cableless`), two meshes: the plain
+  holstered `.ent` also has `…_l_cableless4788`, a brand's `…1231`. Both showed
+  on a branded man (`arms-respawn`, 2026-12-27 07:19). [2.51-tested]
 - **A brand's plates hide the skin**: Arasaka's blade arms, the Mox's fists
   and Darra's launcher have appearances `male` and `female` alone, no skin's
   (the Mox's mesh names `arm_01_ca_pale` itself); a brand's monowire has one a

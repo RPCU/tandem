@@ -56,6 +56,9 @@ public class TandemPuppet {
   public let armsMissing: Bool;
   // The drawn arms we put on its body ourselves (TandemArms.Other; 0 none).
   public let armsPut: Int32;
+  // The holstered monowire's hands its look has, by the parts themselves:
+  // a drawn one's may have their very names (TandemArms.KindOn).
+  public let armsOwn: array<wref<IComponent>>;
   // TandemArms.Reach as its hands were first seen.
   public let armsReach: Float;
   // Its mantis blades' bones are held out (TandemArms.Blades).
