@@ -174,12 +174,12 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // npcs.md "Whom a provoked gang fights"); TimeEffect.beat (a slow motion's
 // sign of life); Appearance.shape (the face's shape and the breast size of
 // the V's creation), .drawnArms and .drawn (its arm cyberware as it is
-// drawn, in its own skin and style), .armColours (that style's two colours);
-// Hello.seat (whose place a return takes); the host time a
-// one-shot with an age limit was made at (PlayerHit, PlayerHack, NpcHack,
-// NpcAction, VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs);
-// VehicleState's, VehicleMotion's and TrafficStates' worldRate (how fast the
-// world of the game that runs the car goes). A game of 56 cannot read them.
+// drawn, in its own skin and style), .armColours (that style's two colours); NpcSpawn.variant
+// (which of its look's variants an NPC is drawn in); Hello.seat (whose place a return takes); the
+// host time a one-shot with an age limit was made at (PlayerHit, PlayerHack, NpcHack, NpcAction,
+// VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs); VehicleState's, VehicleMotion's and
+// TrafficStates' worldRate (how fast the world of the game that runs the car goes). A game of 56
+// cannot read them.
 inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -527,6 +527,9 @@ struct NpcSpawn { // Event channel; kept by the host for late joiners
   Vec3 position;
   float yaw{};
   RecordHint hint; // its NPC type and gender
+  // Which of that look's variants its owner's game built it in (CName hash;
+  // engine/variants.hpp): the look's own name when drawn as itself, 0: not known.
+  std::uint64_t variant{};
   friend bool operator==(const NpcSpawn &, const NpcSpawn &) = default;
 };
 

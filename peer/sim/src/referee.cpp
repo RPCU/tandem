@@ -1353,7 +1353,10 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           timeUs = m.timeUs;
         } else if constexpr (std::is_same_v<M, p::PoseState>) {
           timeUs = m.timeUs;
-        } else if constexpr (std::is_same_v<M, p::NpcSpawn> || std::is_same_v<M, p::NpcDeath>) {
+        } else if constexpr (std::is_same_v<M, p::NpcSpawn>) {
+          finite = Finite(m.position) && std::isfinite(m.yaw);
+          inRange = m.variant == 0 || m.appearance != 0; // a variant is one of a look
+        } else if constexpr (std::is_same_v<M, p::NpcDeath>) {
           finite = Finite(m.position) && std::isfinite(m.yaw);
         } else if constexpr (std::is_same_v<M, p::NpcStates>) {
           timeUs = m.timeUs;

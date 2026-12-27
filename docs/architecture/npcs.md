@@ -179,7 +179,15 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   (`NpcGone`). Its game changing one's look (Adam Smasher's stage, a look
   its behaviour sets) announces it again with the new look (`SayLook`):
   the endpoints keep it for later joiners and links, and a proxy shown
-  already changes to it (`Relook`); the same record in another look is
+  already changes to it (`Relook`). **The same clothes**: many looks are a
+  family's first, and each game rolls one of the family as it builds the
+  body, still answering the first's name (research `appearance.md` §13.530):
+  the spawn says which was drawn (`NpcSpawn.variant`, read by
+  `engine/variants.*` as the body is built), and the copy's body, a new one
+  of it too, is built in that one (`TandemNative.WantVariant`, before it
+  exists: no change in view). A name that look lacks here, or none, is the
+  engine's own roll. After a change of look (`SayLook`) none is said, and a
+  corpse kept for a late joiner says none. The same record in another look is
   the same NPC (the referee's `ids.reused`). A guest spawns a proxy of each with the dynamic entity
   system, switches its brain off at once (`TandemProxies.Pacify`), and two
   seconds later, once its rig has loaded, hands it to tandem's movement

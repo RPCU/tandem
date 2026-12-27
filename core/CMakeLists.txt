@@ -50,6 +50,7 @@ add_library(tandem_core STATIC
   src/moves.cpp
   src/pillion.cpp
   src/puppet_rules.cpp
+  src/look_variants.cpp
   src/hosts.cpp
   src/campaigns.cpp
   src/bosses.cpp

@@ -283,7 +283,7 @@ public abstract class VmStubsNpcShare {
     return slot * 16777216u + Cast<Uint32>(counter);
   }
 
-  public static func TandemNative_SendNpcSpawn(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, hint: TandemRecordHint) -> Void {
+  public static func TandemNative_SendNpcSpawn(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, hint: TandemRecordHint, entity: EntityID) -> Void {
     TandemVmSetStr("spawn", TandemVmGetStr("spawn") + s"\(npc) \(TDBID.ToStringDEBUG(record)) at \(position.X) \(position.Y) \(position.Z);");
   }
 
