@@ -6,13 +6,14 @@
 # the game puts them, `other` red and white, `plain` the usual dark plates;
 # never blue or yellow, bare metal and skin as ever. The colours are judged
 # by the pixels too.
-# share NAME CONDITION: that picture's middle, pixels in 10,000 that meet it;
+# share NAME CONDITION: that picture's middle, pixels in 100,000 that meet it;
 # -1: no picture or no ImageMagick to read it (a rehearsal's), said below.
 share() {
   magick "$out/arms-colours-$1.png" -gravity center -crop 40%x80%+0+0 +repage -alpha off -channel RGB \
-    -fx "$2 ? 1 : 0" -colorspace gray -format '%[fx:round(10000*mean)]' info: 2>/dev/null || echo -1
+    -fx "$2 ? 1 : 0" -colorspace gray -format '%[fx:round(100000*mean)]' info: 2>/dev/null || echo -1
 }
-magenta='r > 0.45 && b > 0.45 && g < 0.6 * r && g < 0.6 * b'
+# (Not the purple of the partner's coat, which a looser one counted: 2026-12-27.)
+magenta='r > 0.65 && b > 0.65 && g < 0.45 * r && g < 0.45 * b'
 blue='b > 0.45 && r < 0.5 * b && g < 0.5 * b'
 ensure host
 address="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450
@@ -46,15 +47,15 @@ expect 'arm tint: a0_005_ma__strongarms_l of default in 00ff00 and ff00ff: [1-9]
 shown own
 seen=$(share own "$magenta") scene=$(share own "$blue")
 note "the partner's own: $seen magenta, $scene of the scene's blue (-1: not judged)"
-[ "$seen" = -1 ] || [ "$seen" -ge 3 ] || fail "the partner's magenta is not on its plates ($seen)"
-[ "$scene" -le 1 ] || fail "the scene's blue is on the partner's plates ($scene)"
+[ "$seen" = -1 ] || [ "$seen" -ge 10 ] || fail "the partner's magenta is not on its plates ($seen)"
+[ "$scene" -le 5 ] || fail "the scene's blue is on the partner's plates ($scene)"
 leaves
 expect 'arm tint: [1-9][0-9]* look.s. nobody wears let go, 0 kept, 0 picture' 15
 joins --arms-style brand --arms-colours FF0000,FFFFFF
 expect 'arm tint: a0_005_ma__strongarms_l of default in ff0000 and ffffff: [1-9][0-9]* of 18 materials' 15
 shown other
-[ "$(share other "$magenta")" -le 1 ] || fail "the last partner's magenta is on this one's plates"
-[ "$(share other "$blue")" -le 1 ] || fail "the scene's blue is on this partner's plates"
+[ "$(share other "$magenta")" -le 5 ] || fail "the last partner's magenta is on this one's plates"
+[ "$(share other "$blue")" -le 5 ] || fail "the scene's blue is on this partner's plates"
 leaves
 expect 'arm tint: [1-9][0-9]* look.s. nobody wears let go, 0 kept, 0 picture' 15
 # No style: nothing is made.
