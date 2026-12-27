@@ -88,7 +88,9 @@ bool Leave::Locked() const {
          m_step == LeaveStep::Dirty || (m_mode == LeaveMode::Home && m_step == LeaveStep::Loading);
 }
 
-bool WritesNow(double since, double sinceMoved) {
+bool WritesNow(double since, double sinceMoved, double sinceGain) {
+  if (sinceGain < since && since >= kGainWriteEvery && sinceMoved >= kPackSettle)
+    return true;
   return since >= 5.0 && (sinceMoved >= kPackSettle || since >= 5.0 + kPackWriteBy);
 }
 
@@ -405,6 +407,29 @@ Blocker SaveBlocker(bool dirty, bool leftDown, bool down, bool pilot,
       why = Blocker::Other;
   }
   return why;
+}
+
+bool LockLasts(std::string_view reason) {
+  constexpr std::string_view passing[] = {"Nothing",       "Script",
+                                          "LoadingScreen", "PlayerStateMachine",
+                                          "PlayerState",   "PlayerOnMovingPlatform"};
+  return std::ranges::find(passing, reason) == std::end(passing);
+}
+
+JoinHold JoinHoldOf(const JoinHoldInput &input) {
+  const bool lasting = input.session || (input.lasting && input.sinceLoad >= kJustLoaded);
+  const bool home = input.home == HomeStep::Giving || input.home == HomeStep::Saving ||
+                    (input.home == HomeStep::Settling && input.pending);
+  // (Given, its save held by a fight: the record stays on disk until a save
+  // has it, and the join has no save of its own to hope for either.)
+  if (home && input.waited < kJoinHomeBy && !(lasting && input.home == HomeStep::Saving))
+    return JoinHold::Wait;
+  if (!input.blocked && !home)
+    return JoinHold::Save;
+  if (!home && !lasting && input.waited < kJoinHomeBy &&
+      (input.waited < kJoinLockBy || input.sinceLoad < kJustLoaded))
+    return JoinHold::Wait;
+  return JoinHold::Without;
 }
 
 bool ExitOwes(bool guest, LeaveStep step, bool owed) {

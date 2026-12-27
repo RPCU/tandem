@@ -6,6 +6,7 @@
 // view to send (newest only, a cut kept owed until sent), and each other
 // player's view as it streams in (scene::CameraTrack per player).
 
+#include "tandem/optics.hpp"
 #include "tandem/protocol.hpp"
 #include "tandem/scene.hpp"
 
@@ -39,8 +40,7 @@ public:
   // player gone, the session over): for one log line each, not one a view.
   struct Ended {
     proto::PlayerId player{};
-    std::uint32_t views{};
-    float seconds{};
+    optics::LookStats stats;
   };
   static constexpr std::uint64_t kQuietUs = 1'000'000;
   std::vector<Ended> Quiet(std::uint64_t nowUs);
@@ -56,8 +56,7 @@ private:
   struct Track {
     scene::CameraTrack track;
     std::uint64_t heardUs{};
-    std::uint32_t views{};   // this stream's, 0: none running
-    std::uint64_t sinceUs{}; // its first view's
+    optics::LookStats stats; // this stream's, no view: none running
   };
   std::map<proto::PlayerId, Track> m_tracks;
 };

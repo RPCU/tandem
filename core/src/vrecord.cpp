@@ -674,10 +674,12 @@ std::optional<std::size_t> Pick(const std::vector<Shelved> &shelf, const Snapsho
   return pick;
 }
 
-std::vector<std::string> Taken(const std::vector<Shelved> &shelf, const Stamps &stamps) {
+std::vector<std::string> Taken(const std::vector<Shelved> &shelf, const Stamps &stamps,
+                               const Hand &hand) {
   std::vector<std::string> files;
   for (const auto &shelved : shelf)
-    if (!shelved.record.applied && Judge(shelved.record, {}, stamps) == Verdict::Done)
+    if (!shelved.record.applied && !(hand.owing && shelved.file == hand.file) &&
+        Judge(shelved.record, {}, stamps) == Verdict::Done)
       files.push_back(shelved.file);
   return files;
 }
@@ -686,6 +688,13 @@ bool Continues(const Hand &hand) { return !hand.file.empty() && !hand.record.app
 
 bool KeepsHand(const Hand &hand, bool giving) {
   return hand.owing || (giving && !hand.file.empty());
+}
+
+void Begins(Hand &hand, std::uint64_t &joinStamp, bool loaded) {
+  if (loaded)
+    joinStamp = 0;
+  if (loaded || !KeepsHand(hand, false))
+    hand = {};
 }
 
 Fix RestoreFor(const Hand &hand, const Snapshot &actual) {

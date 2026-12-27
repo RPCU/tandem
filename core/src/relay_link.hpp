@@ -215,6 +215,10 @@ private:
   enet_uint32 m_hostBoundMs{};
   bool m_hostBinding{};
   int m_hostRedirects{};
+  // Host: the last session our ID was bound to before this one (its secret),
+  // and whether this one's was: the relay knows its guests by it.
+  std::optional<RelaySecret> m_was;
+  bool m_hostBoundOnce{};
   // Host: the lobby list. What we say (m_options.listing), whether the relay
   // has yet to hear it (resent every kResendMs until answered), whether it
   // may still list us (taken off: told until it answers), when last told.

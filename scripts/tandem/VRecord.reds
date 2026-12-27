@@ -77,6 +77,8 @@ public class TandemVRecord {
   private let m_namedSeeds: array<Uint32>;
   private let m_namedKeys: array<Uint64>;
   private let m_loadBaseline: Bool;
+  // The unique items that came since the pack was last read.
+  private let m_cameSince: array<ItemID>;
   // Steps of the last giving that could not be made (told then: SayLeft).
   private let m_left: Int32;
   // Our V before the giving, for the evening's sum (Evening.reds), and the
@@ -120,9 +122,13 @@ public class TandemVRecord {
     if IsDefined(story) && !story.FirstInWorld() && TandemWorldOverlay.TripHome() {
       TandemNative.Log("home: this world is still a host's: our V's record goes on, home by our own save");
     } else {
-      // A world was loaded: the host's world went with the old one; a record
-      // not applied waits for its V (once this world plays).
-      TandemWorldOverlay.HomeLoaded(this.Now());
+      // A world was loaded (Story.reds Begin told it): the host's world went
+      // with the old one; a record not applied waits for its V (once this
+      // world plays). Or a session begins in a world loaded before: the gains
+      // given in no save yet stay in hand, and the join's save's stamp.
+      if IsDefined(story) && !story.JustLoaded() {
+        TandemWorldOverlay.HomeLoaded(this.Now(), false);
+      }
       if TandemWorldOverlay.RecordLoad() {
         TandemNative.Log("home: a co-op record of our V waits on disk: given once this world plays, if it is that V");
       }
@@ -231,6 +237,12 @@ public class TandemVRecord {
 
   public func JoinSaved(success: Bool) -> Void {
     this.m_joinSaved = success ? 1 : -1;
+    // Gains given before it, in no save until this one (a session that had no
+    // host's world, left since): the join's save holds them.
+    if success && TandemWorldOverlay.RecordOwing() {
+      TandemWorldOverlay.RecordApplied();
+      TandemNative.Log("home: the join's save holds our V's co-op gains: the record is applied");
+    }
   }
 
   // script logic: engine glue (save locks, the record's writes) and the
@@ -400,10 +412,11 @@ public class TandemVRecord {
     if this.m_fixRound > 0 && now >= this.m_fixAt {
       this.FixRound(now);
     }
-    // In the host's world: the record, every 5 s; its unique items' own
-    // state, 24 a tick.
+    // In the host's world: the record, every 5 s and soon after a gain
+    // (progress::WritesNow); its unique items' own state, 24 a tick, a new
+    // one's with the write that first has it (m_cameSince).
     if guest && TandemWorldOverlay.Overlay() {
-      if TandemProgress.RecordWritesNow(now - this.m_lastWrite, this.Used().SinceMoved(this.m_game)) && !this.m_testStill {
+      if TandemProgress.RecordWritesNow(now - this.m_lastWrite, this.Used().SinceMoved(this.m_game), this.Used().SinceGain(this.m_game)) && !this.m_testStill {
         this.m_lastWrite = now;
         this.Snapshot(1);
         TandemWorldOverlay.RecordWrite();
@@ -627,6 +640,7 @@ public class TandemVRecord {
     }
     this.m_namedIds = ids;
     this.m_namedSeeds = seeds;
+    this.m_cameSince = news;
     for id in news {
       this.NameItem(id);
     }
@@ -1241,10 +1255,14 @@ public class TandemVRecord {
     return total;
   }
 
+  public static func XpKinds() -> array<gamedataProficiencyType> {
+    return [gamedataProficiencyType.Level, gamedataProficiencyType.StreetCred, gamedataProficiencyType.CoolSkill, gamedataProficiencyType.IntelligenceSkill, gamedataProficiencyType.ReflexesSkill, gamedataProficiencyType.StrengthSkill, gamedataProficiencyType.TechnicalAbilitySkill, gamedataProficiencyType.Espionage];
+  }
+
   // Its XP, perks and attributes.
   private func SnapshotDevelopment(which: Int32, player: ref<PlayerPuppet>) -> Void {
     let dev = PlayerDevelopmentSystem.GetInstance(player);
-    let profs = [gamedataProficiencyType.Level, gamedataProficiencyType.StreetCred, gamedataProficiencyType.CoolSkill, gamedataProficiencyType.IntelligenceSkill, gamedataProficiencyType.ReflexesSkill, gamedataProficiencyType.StrengthSkill, gamedataProficiencyType.TechnicalAbilitySkill, gamedataProficiencyType.Espionage];
+    let profs = TandemVRecord.XpKinds();
     for prof in profs {
       TandemWorldOverlay.SnapXp(which, IntToString(EnumInt(prof)), TandemVRecord.XpOf(player, prof));
     }
@@ -1317,7 +1335,9 @@ public class TandemVRecord {
         if record != moneyRecord && quantity > 0 {
           TandemWorldOverlay.SnapItem(which, record, this.SeedOf(id), quantity);
           if Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) {
-            if which == 0 || which == 3 {
+            // (One our V just gained: with this write. Its state read after it, a
+            // crash before the next brought home a plain one.)
+            if which == 0 || which == 3 || which == 1 && ArrayContains(this.m_cameSince, id) {
               this.ReadData(which, item);
             } else if which == 1 {
               ArrayPush(this.m_dataItems, item);

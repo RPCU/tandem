@@ -934,7 +934,7 @@ bool CameraTrack::At(std::uint64_t nowUs, CameraView &out) const {
   return AtMoment(nowUs > DelayUs() ? nowUs - DelayUs() : 0, out);
 }
 
-bool CameraTrack::AtMoment(std::uint64_t renderUs, CameraView &out) const {
+bool CameraTrack::AtMoment(std::uint64_t renderUs, CameraView &out, std::uint64_t carryUs) const {
   if (m_samples.empty() || renderUs > m_samples.back().timeUs + kStaleUs)
     return false;
   if (renderUs <= m_samples.front().timeUs) {
@@ -959,7 +959,19 @@ bool CameraTrack::AtMoment(std::uint64_t renderUs, CameraView &out) const {
     out.fov = a.view.fov + (b.view.fov - a.view.fov) * t;
     return true;
   }
-  out = m_samples.back().view; // past the newest: held
+  const auto &newest = m_samples.back();
+  out = newest.view; // past the newest: held, but for the way it was going
+  if (carryUs == 0 || newest.cut || m_samples.size() < 2)
+    return true;
+  const auto &before = m_samples[m_samples.size() - 2];
+  const auto apartUs = newest.timeUs - before.timeUs;
+  if (apartUs > 500'000)
+    return true;
+  const float t =
+      static_cast<float>(std::min(renderUs - newest.timeUs, carryUs)) / static_cast<float>(apartUs);
+  out.position.x += (newest.view.position.x - before.view.position.x) * t;
+  out.position.y += (newest.view.position.y - before.view.position.y) * t;
+  out.position.z += (newest.view.position.z - before.view.position.z) * t;
   return true;
 }
 
