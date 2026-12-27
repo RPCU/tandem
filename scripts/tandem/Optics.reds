@@ -188,7 +188,10 @@ public class TandemOptics {
     let ours = TandemRemoteView.Ours(this.m_game);
     let remote = ours.on && ours.sort != 5;
     let view = TandemOpticsRules.View(player);
-    let silent = view.age < 0.0 ? TandemClock.Real(this.m_game) - this.m_since : view.age;
+    // Since this look began, or its last view if that is later: a second look at
+    // the same partner is not ended by the last view of the first.
+    let looked = TandemClock.Real(this.m_game) - this.m_since;
+    let silent = view.age < 0.0 ? looked : MinF(view.age, looked);
     if begin {
       return TandemOpticsRules.MayLook(session, linked, elsewhere, theyLook, distance, down, mounted, scene, remote, 0.0);
     }
@@ -427,8 +430,10 @@ public class TandemOptics {
   // The partner's view on our camera body (Spectate.reds GuestFrame's way).
   private func Frame() -> Void {
     let view = TandemOpticsRules.View(this.m_target);
-    if !view.on {
-      // None yet, or a gap: the last picture stays (the rules end a long one).
+    // None yet, or a gap: the last picture stays (the rules end a long one).
+    // Nor one of a look before (the plugin draws on it for a second): our own
+    // eyes until a view of this one came.
+    if !view.on || view.age > TandemClock.Real(this.m_game) - this.m_since {
       return;
     }
     let eye = TandemOpticsRules.EyeOf(view.x, view.y, view.z, view.i, view.j, view.k, view.r, this.m_yaw, this.m_pitch);
