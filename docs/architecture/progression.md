@@ -772,7 +772,8 @@ held` at each load, its notice once a game run) until that V is loaded.
 Gains given with no save since (`owing`: a session that had no host's
 world, a save that failed) have one copy on disk, their record. A session
 begun again in the same world, no load between, keeps that record in hand
-and its file (`vrecord::Begins`, `vrecord::Taken`): until 2026-12-27 it went
+(`vrecord::Begins`), and a record's file goes only by the stamps the loaded
+save had (`vrecord::Taken`, `VSaveStamps`): until 2026-12-27 it went
 by the running game's stamps, and a crash before any save lost the gains.
 The join's save, once written, applies it (`TandemVRecord.JoinSaved`), and
 its stamp is the new session's record's (cleared in between until

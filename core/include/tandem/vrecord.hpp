@@ -350,7 +350,8 @@ struct Hand {
   bool owing{};
 };
 // The files of the records this save holds already (Done): applied, to be
-// removed (the game ended between the save and the record's mark). Not `hand`'s
+// removed (the game ended between the save and the record's mark). `stamps`: the
+// loaded save's own, read at its load, never the running game's since. Not `hand`'s
 // while it is owing: those stamps are the running game's, no save has them yet,
 // and its file is the only copy of the gains.
 std::vector<std::string> Taken(const std::vector<Shelved> &shelf, const Stamps &stamps,
