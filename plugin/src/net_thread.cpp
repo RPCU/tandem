@@ -449,6 +449,11 @@ struct NetThread::Impl {
     runtime.ForgetClock();
     runtime.ResetSession();
     Regions::Get().Reset();
+    // The partners' views too: another session counts its looks from one again
+    // (a view of an earlier look than the last heard is dropped) and has
+    // another clock.
+    for (const auto &ended : Optics::Get().Clear())
+      OpticsEnded(ended, "another session");
     // (A session that ended without the endpoint's word, ours left: its
     // vendors, hits and rules.)
     Combat::Get().EndSession();
