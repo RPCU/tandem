@@ -19,13 +19,13 @@ expect 'comms: showing the link request of ' 20
 expect 'holocall: ringing from .*: the phone.s own call' 5
 await_report 7 "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 theirs, contact .+ UIIcon.WardrobeOutfitSilhouette; the HUD's ring: [^ ]" comms holocall
 shot pair-phone-ring
-# Taken back and asked again within the first ring's own no-answer time (8 s):
-# that ring's timer does not end this one (2026-12-27: it rang 0.4 s, and
-# nothing was on the phone). Asked once the first ring's call view is gone,
-# some 2.5 s after its end: until then the game itself stops that timer at the
-# next ring (asked again after 2.50 s it rang on, after 2.57 s it did not).
+# Taken back and asked again: it rings on past the first ring's no-answer time
+# (8 s). (The game stops that timer at the next ring, but one that began as it
+# ran out, 8.07 s after the first, was ended by it: nothing on the phone,
+# 2026-12-27. That moment is a few frames wide: tests/scripts/Comms.reds has it,
+# this run only that a second ring stays.)
 pcmd comms unlink Nova
-pause 4 # the call view closes (no line says it has)
+pause 1 # settle: the unlink reaches our game before the new request
 mark
 pcmd comms link Nova
 expect 'holocall: ringing from .*: the phone.s own call' 5
