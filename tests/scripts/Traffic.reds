@@ -20,9 +20,9 @@ public abstract class VmStubsTraffic {
     return -1;
   }
 
-  // Riders for the cars near another V (kRiderReach 45 m, kRiderInterval 0.5 s).
+  // Riders for the cars near another V (kRiderReach 85 m, kRiderInterval 0.5 s).
   public static func TandemTrafficRules_AsksRiders(mine: Bool, nearestOther: Float, due: Bool, asked: Bool) -> Bool {
-    return mine && nearestOther <= 45.0 && (due || !asked);
+    return mine && nearestOther <= 85.0 && (due || !asked);
   }
 
   public static func TandemTrafficRules_RiderInterval() -> Float {

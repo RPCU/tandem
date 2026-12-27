@@ -2656,6 +2656,27 @@ public class TandemTraffic {
     return nearest;
   }
 
+  // (test: `npc riders near`) The driven cars of the others in our V's view within
+  // 30 m: how many have somebody in them as it sees them, how many were told a
+  // rider nobody sees, how many none (pair-near-cars).
+  public func RidersNear(npcs: ref<TandemNpcs>) -> Void {
+    let here = GetPlayer(this.m_game).GetWorldPosition();
+    let counts: array<Int32> = [0, 0, 0];
+    let which = "";
+    for car in this.m_cars {
+      let body = car.mine || (car.flags & 1) != 0 || car.wrecked ? null : TandemTraffic.Body(this.m_game, car.body);
+      if IsDefined(body) && Vector4.Distance(here, body.GetWorldPosition()) < 30.0 && TandemSight.Seen(this.m_game, body, 1.5, 1.0) {
+        let why = "";
+        let seen = npcs.SeenIn(car.id, body, why);
+        counts[seen] += 1;
+        if seen < 2 {
+          which += s"; \(car.id) \(seen == 0 ? "nobody told" : why) at \(Cast<Int32>(Vector4.Distance(here, body.GetWorldPosition()))) m";
+        }
+      }
+    }
+    TandemNative.Log(s"npc riders near: \(counts[0] + counts[1] + counts[2]) cars: \(counts[2]) with somebody, \(counts[1]) told and not seen, \(counts[0]) with nobody told\(which)");
+  }
+
   // A gone body's spawn waits (CheckBody): ours stands there, its first was
   // put off and this moment's spawns are spent, or it is beyond our
   // streaming.
