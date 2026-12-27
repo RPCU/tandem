@@ -311,7 +311,7 @@ struct Options {
   // --hit-record: --hit-npcs strikes, --hack-npcs hacks only NPCs of this
   // record.
   std::string hitRecord;
-  // --hit-you-kind: what --hit-you's hits are (shot, explosion, pressure).
+  // --hit-you-kind: what --hit-you's hits are (shot, explosion, pressure, fire).
   std::string hitYouKind{"shot"};
   // drive: back and forth through your V instead of round it.
   bool driveThrough{};
@@ -976,8 +976,10 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     10 physical every N seconds\n"
          "  --hit-you-melee X  --hit-you: on, the hits are melee (blockable; the guest\n"
          "                     waits for its proxy's swing)\n"
-         "  --hit-you-kind K   --hit-you: shot (default), explosion (Attacks.FragGrenade) or\n"
-         "                     pressure (Attacks.PressureWave): an area attack, 30 physical\n"
+         "  --hit-you-kind K   --hit-you: shot (default), explosion (Attacks.FragGrenade),\n"
+         "                     pressure (Attacks.PressureWave) or fire "
+         "(Attacks.IncendiaryGrenade,\n"
+         "                     which sets the V on fire): an area attack, 30 physical\n"
          "  --difficulty D     host: the session's difficulty: easy | hard | veryhard | story\n"
          "                     (or 0-3); guests play at it\n"
          "  --area-hit N       every N seconds our \"grenade\" hits every other player's V for\n"
@@ -2220,9 +2222,9 @@ Options Parse(int argc, char **argv) {
     else if (flag == "--hit-record")
       options.hitRecord = std::string(value);
     else if (flag == "--hit-you-kind") {
-      constexpr std::string_view kinds[] = {"shot", "explosion", "pressure"};
+      constexpr std::string_view kinds[] = {"shot", "explosion", "pressure", "fire"};
       if (std::ranges::find(kinds, value) == std::end(kinds))
-        Usage("--hit-you-kind is shot, explosion or pressure");
+        Usage("--hit-you-kind is shot, explosion, pressure or fire");
       options.hitYouKind = std::string(value);
     } else if (flag == "--protocol") {
       const auto version = Number<int>(value);
@@ -10198,8 +10200,10 @@ int main(int argc, char **argv) {
                      (options.hitYouMelee && !area ? tandem::proto::kHitMelee : 0)),
                  .position = them.value_or(Vec3{}),
                  .direction = {0.f, area ? 0.f : 1.f, area ? -1.f : 0.f},
-                 .attack =
-                     area ? TweakDBID(wave ? "Attacks.PressureWave" : "Attacks.FragGrenade") : 0}))
+                 .attack = !area                          ? 0
+                           : wave                         ? TweakDBID("Attacks.PressureWave")
+                           : options.hitYouKind == "fire" ? TweakDBID("Attacks.IncendiaryGrenade")
+                                                          : TweakDBID("Attacks.FragGrenade")}))
           Log("npc {} hit player {} for {:.0f} physical{}", shooter, id, physical,
               area                  ? std::format(" ({})", options.hitYouKind)
               : options.hitYouMelee ? std::string(" (melee)")
