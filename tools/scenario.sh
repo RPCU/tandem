@@ -3570,11 +3570,9 @@ run() {
   echo "== $name: $(sed -n 's/^# //p;q' "$file")"
   # A test of the main menu, or of a save loaded from it, sees the title
   # screen and the loading screen's prompt as a player does: without Load
-  # Begone, even where the other runs have it (tools/instance.sh).
-  local -x INSTANCE_LOADBEGONE=${INSTANCE_LOADBEGONE:-auto}
-  if [ "$INSTANCE_LOADBEGONE" = auto ] && grep -qE '^ *(menu_up|loaded|new_game)( |$)' "$file"; then
-    INSTANCE_LOADBEGONE=menu
-  fi
+  # Begone, even in a run that has it (tools/instance.sh).
+  local -x INSTANCE_LOADBEGONE=${INSTANCE_LOADBEGONE:-}
+  ! grep -qE '^ *(menu_up|loaded|new_game)( |$)' "$file" || INSTANCE_LOADBEGONE=''
   local start=$SECONDS said
   golden_tmp=$cache/golden/$name
   if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then

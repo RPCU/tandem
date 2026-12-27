@@ -120,13 +120,11 @@
 #                         apart
 #   INSTANCE_SETTINGS     1 | 0: create applies settings (INSTANCE_TEXTURES Low,
 #                         INSTANCE_VOLUME 0)
-#   INSTANCE_LOADBEGONE   auto | 1 | 0, at each start: auto puts Load Begone in
-#                         when the machine has a copy (laid out as its zip in
-#                         TANDEM_INSTANCES/loadbegone) and else touches
-#                         nothing; 1 wants it (no copy: refused); 0 takes it
-#                         out, its archive too; menu (tools/scenario.sh, for
-#                         a test of the menus) takes it out where auto would
-#                         put it in. `start` says which
+#   INSTANCE_LOADBEGONE   unset | 1 | 0, at each start: 1 puts Load Begone in
+#                         (from TANDEM_INSTANCES/loadbegone, laid out as its
+#                         zip; no copy: refused); unset, a start before put it
+#                         in: taken out again, else nothing is touched; 0
+#                         takes it out, its archive too. `start` says which
 #   INSTANCE_LANGUAGE     settings: the on-screen language (en-us, fr-fr...;
 #                         unset: left as it is)
 #   INSTANCE_PAD          the USB product id of the one pad the game reads
@@ -832,16 +830,10 @@ start() {
   [ -f "$inst/game/red4ext/plugins/tandem/tandem.dll" ] ||
     note "tandem is not deployed there: GAME_DIR=\"$inst/game\" task deploy:files"
 
-  case ${INSTANCE_LOADBEGONE:-auto} in
+  case ${INSTANCE_LOADBEGONE:-} in
   0) loadbegone off ;;
   1) loadbegone on ;;
-  *)
-    if [ ! -f "$root/loadbegone/$loadbegone_dll" ]; then
-      loadbegone say
-    elif [ "${INSTANCE_LOADBEGONE:-auto}" = menu ]; then
-      loadbegone off
-    else loadbegone on; fi
-    ;;
+  *) if [ -f "$inst/game/$loadbegone_dll" ]; then loadbegone off; else loadbegone say; fi ;;
   esac
 
   # Room for one more game.

@@ -1100,11 +1100,8 @@ ensure() {
   # The role and its extra keys, as one word.
   want="$role_name${ini_extra:+,${ini_extra//$'\n'/,}}"
   # Load Begone is a key of its own too: a game with it is no game without
-  # (INSTANCE_LOADBEGONE, tools/instance.sh; the machine has a copy or not).
-  if [ "$instance" != main ] && [[ ${INSTANCE_LOADBEGONE:-auto} == [a1]* ]] &&
-    remote "[ -f '${dir%/*/game}/loadbegone/red4ext/plugins/LoadBegone/LoadBegone.dll' ]"; then
-    want="$want,loadbegone=on"
-  fi
+  # (INSTANCE_LOADBEGONE=1, tools/instance.sh).
+  [ "$instance" = main ] || [ "${INSTANCE_LOADBEGONE:-}" != 1 ] || want="$want,loadbegone=on"
   now=$(stamp)
   started=$(remote "cat '$dir/red4ext/plugins/tandem/.started' 2>/dev/null" || true)
   local current_role
