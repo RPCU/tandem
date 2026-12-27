@@ -266,6 +266,7 @@ RoadBlock.OnPhysicalDestructionEvent 5c748da4ce3f 2.51
 ScannerControlComponent.OnAIEvent d9e8b3ab5b0a 2.51
 ScriptableDeviceComponentPS.FinalizeGetActions 7c0b2598dfea 2.51
 ScriptableDeviceComponentPS.Notify 90ed6735081e 2.51
+ScriptedPuppet.IsQuickHackAble 45e3d9dfe8ba 2.51
 ScriptedPuppet.OnAccessPointMiniGameStatus c6409b4bf6ea 2.51
 ScriptedPuppet.OnHackTargetEvent 105938c60574 2.51
 ScriptedPuppet.OnInteractionActivated 54c70e8d05af 2.51
@@ -274,6 +275,7 @@ ScriptedPuppet.OnScanningLookAtEvent 75b084065441 2.51
 ScriptedPuppet.OnUploadProgressStateChanged 631e233db9a2 2.51
 ScriptedPuppet.OnWorkspotFinishedEvent a38d3a5858e2 2.51
 ScriptedPuppet.OnWorkspotStartedEvent 16ee9d6baf22 2.51
+ScriptedPuppet.SendQuickhackCommands 0be18dd2a6a8 2.51
 ScriptedPuppet.TriggerNewPerkFinisherBluntHold 8bacdd84c0c6 2.51
 ScriptedWeakspotObject.DestroyWeakspot 894348e1f656 2.51
 ScriptedWeakspotObject.OnWeakspotDestroy 6a9a4ed5c99f 2.51
