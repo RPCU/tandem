@@ -32,26 +32,25 @@ constexpr std::size_t kWorkTemplate = 0x18, kTemplateLook = 0x10, kBuilderReques
                       kRequestEntity = 0x20, kRequestVariant = 0x30, kRequestRolls = 0xCB;
 
 struct Code {
+  std::uint32_t hash;
   std::uint32_t offset;
   const char *bytes; // hex, no relative operands
   const char *what;
 };
 constexpr Code kCode[] = {
     // push rbp,r12,r14; lea rbp,[rsp-70h]; sub rsp,170h
-    {0x000, "405541544156488d6c24904881ec70010000", "a body's appearance"},
+    {kBuildAppearance, 0x000, "405541544156488d6c24904881ec70010000", "a body's appearance"},
     // mov rax,[r14]; mov rbx,[r14+18h]; mov rdi,[rax+0A0h]; mov rbx,[rbx+10h];
     // cmp byte [rdi+0CBh],0; je: the look itself
-    {0x110, "498b06498b5e18488bb8a0000000488b5b1080bfcb000000000f84",
+    {kBuildAppearance, 0x110, "498b06498b5e18488bb8a0000000488b5b1080bfcb000000000f84",
      "whether a body's look is rolled"},
     // mov rax,[r14]; mov rcx,[rax+0A0h]; mov rax,r15; cmp byte [rcx+0CBh],0;
     // cmovne rax,rbx; mov [rcx+30h],rax: the variant it has
-    {0x213, "498b06488b88a0000000498bc780b9cb00000000480f45c348894130",
+    {kBuildAppearance, 0x213, "498b06488b88a0000000498bc780b9cb00000000480f45c348894130",
      "where a body's variant is kept"},
+    // mov [rsp+18h],rbx; mov [rsp+10h],rdx; mov [rsp+8],rcx; push rbp to r15
+    {kRollVariant, 0x000, "48895c2418488954241048894c2408", "the roll of a look's variant"},
 };
-// mov [rsp+18h],rbx; mov [rsp+10h],rdx; mov [rsp+8],rcx; pushes; mov rbp,rsp;
-// sub rsp,80h
-constexpr Code kRollCode{0x000, "48895c2418488954241048894c2408555657415441554156415748",
-                         "the roll of a look's variant"};
 
 using BuildAppearance = void (*)(std::uint8_t *, void *);
 BuildAppearance g_build = nullptr;
@@ -77,7 +76,7 @@ struct Building {
 };
 thread_local Building t_building;
 
-// alone: the engine's roll, read.
+// alone: nothing: it reads what the engine rolled; only a copy was asked for in one.
 RED4ext::CName *DetourRoll(void *resource, RED4ext::CName *out, RED4ext::CName look) {
   auto *rolled = g_roll(resource, out, look);
   auto &now = t_building;
@@ -90,7 +89,7 @@ RED4ext::CName *DetourRoll(void *resource, RED4ext::CName *out, RED4ext::CName l
   return rolled;
 }
 
-// alone: notes the variant the engine drew, nobody asked for one.
+// alone: nothing: it notes the variant drawn; only a session asks for one.
 void DetourBuild(std::uint8_t *work, void *context) {
   auto *builder = At<std::uint8_t *>(work, 0);
   auto *request = builder ? At<std::uint8_t *>(builder, kBuilderRequest) : nullptr;
@@ -134,7 +133,10 @@ int Nibble(char c) {
 }
 
 // Whether the code there is the one measured (said when not).
-bool CodeMatches(std::uintptr_t base, const Code &code) {
+bool CodeMatches(const Code &code) {
+  const auto base = FindAddress(kFeature, code.what, code.hash);
+  if (!base)
+    return false;
   std::array<std::uint8_t, 32> bytes{};
   const auto size = std::strlen(code.bytes) / 2;
   const auto at = base + code.offset;
@@ -154,9 +156,9 @@ std::string InstallLookVariants(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugin
   const auto roll = FindAddress(kFeature, "the roll of a look's variant", kRollVariant);
   if (!base || !roll)
     return "off (not found)";
-  bool ok = CodeMatches(roll, kRollCode);
+  bool ok = true;
   for (const auto &code : kCode)
-    ok = CodeMatches(base, code) && ok; // every mismatch named
+    ok = CodeMatches(code) && ok; // every mismatch named
   if (!ok)
     return "off (code differs from 2.51)";
   g_rollTarget = reinterpret_cast<void *>(roll);
