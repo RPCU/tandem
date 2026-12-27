@@ -2054,6 +2054,9 @@ inline constexpr std::uint8_t kPresenceGuarded = 32;
 // The record player of the home it is in plays (presence::PlaysRecord): the
 // others there hear its music too. Appended 2026-12-27 with 57, no bump.
 inline constexpr std::uint8_t kPresenceRecord = 64;
+// On a holocall, a story's or a partner's: its eyes glow as the game has them
+// (presence::EyesOf). Appended 2026-12-27 with 57, no bump. The last free bit.
+inline constexpr std::uint8_t kPresenceCall = 128;
 struct Presence {
   PlayerId player{};
   std::uint32_t revision{};

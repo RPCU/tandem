@@ -146,6 +146,9 @@ public native class TandemPresence extends IScriptable {
   public static native func PlaysRecord(fact: Int32, at: Vector4) -> Bool;
   public static native func RecordNear(was: Bool, plays: Bool, metres: Float) -> Bool;
   public static native func RecordStep(was: Int32, ours: Bool, beside: Bool) -> Int32;
+  // How a partner's eyes glow (Eyes.reds): -1 none, at once; 0 none; 1 a call,
+  // 2 its scanner, 3 its quickhack.
+  public static native func Eyes(status: Int32, hidden: Bool, flags: Int32, abilities: Int32, uploads: Bool) -> Int32;
   public static native func Health(player: Uint32) -> Float;
   public static native func Flags(player: Uint32) -> Int32;
   public static native func SendCue(kind: Int32, arg: Int32, at: Vector4) -> Void;

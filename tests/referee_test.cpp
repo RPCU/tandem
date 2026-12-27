@@ -3668,14 +3668,14 @@ TEST_CASE("referee: levels, rules, visuals and links carry values their versions
   host.Received(2,
                 proto::Presence{.revision = 1,
                                 .flags = proto::kPresenceNoticed | proto::kPresenceGuarded |
-                                         proto::kPresenceRecord},
+                                         proto::kPresenceRecord | proto::kPresenceCall},
                 kSecond);
   CHECK(Rules(host).empty());
   host.Received(2, proto::PlayerLevel{.level = 0}, kSecond);
   host.Received(2, proto::StatusVisuals{.revision = 2, .records = {9, 5}}, kSecond);
   host.Received(2, proto::Link{.revision = 2, .mode = static_cast<proto::LinkMode>(7)}, kSecond);
-  host.Received(2, proto::Presence{.revision = 2, .flags = 0x80}, kSecond);
-  CHECK(Rules(host) == std::vector<std::string>(4, "value.range"));
+  CHECK(Rules(host) ==
+        std::vector<std::string>(3, "value.range")); // (every presence flag is known)
 
   auto guest = Guest();
   guest.Received(1, proto::Rules{.flags = proto::kRuleFriendlyFire}, kSecond);

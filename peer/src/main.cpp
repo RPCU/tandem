@@ -382,6 +382,7 @@ struct Options {
   std::uint32_t replyEntry{};    // join: reply to the text with this choice entry hash
   int suggestIndex{-1};          // join: suggest this option of every hub (-1: never)
   int hoverIndex{-1};            // join: move our cursor to this option of every hub (-1: never)
+  int callAtSeconds{-1};         // on a holocall this long into the session, 10 s (-1: never)
   int sandevistanAtSeconds{-1};  // switch a Sandevistan on this long into the session (-1: never)
   int sandevistanForSeconds{5};  // ...for this long
   float sandevistanScale{0.25f}; // ...asking for this world speed
@@ -1117,6 +1118,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     the session: the host slows the NPCs around this V\n"
          "  --sandevistan-for N  --sandevistan-at: switch it off after N seconds (default 5)\n"
          "  --sandevistan-scale S  --sandevistan-at: the world speed it asks for (default 0.25)\n"
+         "  --call-at N        our V on a holocall N seconds after another player is in, for\n"
+         "                     10 s (its eyes glow on the others' screens)\n"
          "  --scan-at N        as --sandevistan-at, with its scanner's slow motion instead\n"
          "                     (--sandevistan-for and --sandevistan-scale apply)\n"
          "  --grab-npcs N      join: every N seconds grab one of the host's NPCs, then take it\n"
@@ -2043,6 +2046,8 @@ Options Parse(int argc, char **argv) {
       options.gigs.push_back(GigOrderOf(value));
     else if (flag == "--interact-answer")
       options.interactAnswer = InteractVerdictOf(value);
+    else if (flag == "--call-at")
+      options.callAtSeconds = Number<int>(value);
     else if (flag == "--scan-at") {
       options.sandevistanAtSeconds = Number<int>(value);
       options.timeAbility = tandem::proto::kTimeScanning;
@@ -6221,7 +6226,7 @@ int main(int argc, char **argv) {
   std::optional<std::chrono::steady_clock::time_point> chargeFrom;
   int chargeStep = -1;
   float ourHealth = 1.f;
-  bool ourMenu = false, ourLoading = false, presenceSent = false;
+  bool ourMenu = false, ourLoading = false, ourCall = false, presenceSent = false;
   std::size_t reactionStep = 0;
   int holsterStep = 0;
   std::optional<std::chrono::steady_clock::time_point> sharedSince;
@@ -10604,8 +10609,8 @@ int main(int argc, char **argv) {
     }
     // --hurt: our V's health, a quarter down each time, then full again.
     // --menu-at: in a menu for 5 s. Both are our Presence.
-    if (endpoint->IsJoined() &&
-        (options.hurtSeconds || options.menuAtSeconds >= 0 || options.loadingAtSeconds >= 0)) {
+    if (endpoint->IsJoined() && (options.hurtSeconds || options.menuAtSeconds >= 0 ||
+                                 options.loadingAtSeconds >= 0 || options.callAtSeconds >= 0)) {
       bool changed = !presenceSent;
       if (options.hurtSeconds && now >= nextHurt) {
         nextHurt = now + std::chrono::seconds(options.hurtSeconds);
@@ -10648,17 +10653,21 @@ int main(int argc, char **argv) {
                           shared < options.menuAtSeconds + 5;
       const bool inLoading = options.loadingAtSeconds >= 0 && shared >= options.loadingAtSeconds &&
                              shared < options.loadingAtSeconds + 5;
-      changed |= inMenu != ourMenu || inLoading != ourLoading;
+      const bool onCall = options.callAtSeconds >= 0 && shared >= options.callAtSeconds &&
+                          shared < options.callAtSeconds + 10;
+      changed |= inMenu != ourMenu || inLoading != ourLoading || onCall != ourCall;
+      ourCall = onCall;
       ourMenu = inMenu;
       ourLoading = inLoading;
       if (changed) {
         presenceSent = true;
-        endpoint->SetLocalPresence({.health = tandem::presence::HealthCode(ourHealth),
-                                    .flags = static_cast<std::uint8_t>(
-                                        (ourMenu ? tandem::proto::kPresenceMenu : 0) |
-                                        (ourLoading ? tandem::proto::kPresenceLoading : 0))});
-        Log("our V: health {:.0f} %{}{}", ourHealth * 100.f, ourMenu ? ", in a menu" : "",
-            ourLoading ? ", behind a loading screen" : "");
+        endpoint->SetLocalPresence(
+            {.health = tandem::presence::HealthCode(ourHealth),
+             .flags = static_cast<std::uint8_t>((ourMenu ? tandem::proto::kPresenceMenu : 0) |
+                                                (ourLoading ? tandem::proto::kPresenceLoading : 0) |
+                                                (ourCall ? tandem::proto::kPresenceCall : 0))});
+        Log("our V: health {:.0f} %{}{}{}", ourHealth * 100.f, ourMenu ? ", in a menu" : "",
+            ourLoading ? ", behind a loading screen" : "", ourCall ? ", on a call" : "");
       }
     }
     // --holster-at: the weapon away, then drawn again.
