@@ -568,13 +568,15 @@ entered`, and still seated when it can be; a street car's rider out of sight
   were asked for, 1.2 to their seat, 1.4 to a pose that sits), and 3 of 12 cars drove past
   the partner with nobody (`pair-near-cars`). At 85 m for every car: seen 3.3 s after,
   17 of 133 looks at a car near with nobody, and 0.5 ms more of the owner's tick (each
-  rider is an NPC of its), so past 45 m only one that comes (not yet run in game). Of
+  rider is an NPC of its), so past 45 m only one that comes. Of
   those 17 nearly all were riders mounted and shown whose body was 16 to 27 km from
-  its car, for as long as it sat: 9 of the 59 seen near that had our controller before
-  the mount, none of 9 that had not (few: likely the cause, not proven). So a rider
-  still to sit in a street car gets none of ours (`Attach`; on foot it does), and one
-  mounted more than 12 m from its car counts as out of its seat (`OutOfSeat`): out of
-  sight and seated again after 1 s. One never sat: its car, handed over at a light, was
+  its car, for as long as it sat, their car empty in the partner's still. The cause is
+  not known: 9 of the 59 seen near that had our controller before the mount and none
+  of 9 that had not made it a suspect, but in the next run 34 of 38 such riders never
+  had it. (A rider still to sit in a street car gets none of ours all the same,
+  `Attach`; on foot it does.) So one mounted more than 12 m from its car counts as out
+  of its seat (`OutOfSeat`): out of sight and seated again after 1 s. That run: 38 of
+  118 riders, 143 times, up to 12 for one, and 75 cars near of 75 with somebody. One never sat: its car, handed over at a light, was
   taken as the pair of another of its record; two cars one game announced are never a
   pair (`traffic::OneAnnouncer`). From a car within
   reach to its riders seated there: their spawn, at most 0.1 s to
