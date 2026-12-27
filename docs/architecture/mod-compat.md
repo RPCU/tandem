@@ -87,7 +87,9 @@ Each stand-in is checked to exist in this game before it is used.
 - **A record of another kind is as one our game lacks** (`mods::ClassesOf`,
   the TweakDB record's own class): a character named as a car is never handed
   to the engine as one. A look's piece is a resource, whose kind is known only
-  once it is loaded: there its presence alone is checked. Test: "a record of
+  once it is loaded: the plugin loads it and reads its class before the engine is
+  given it (`lookkind.cpp`, `puppets::PieceStep`; one that is no `.app` ends
+  the game, research `appearance.md` §13.528), else it is left off. Test: "a record of
   another kind…" (`tests/mods_test.cpp`).
 - **Items are refused, never lost.** A dropped bag's stack our game lacks is
   left out of our copy (`Loot.reds`: taken here, so it stays in the host's

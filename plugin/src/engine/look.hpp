@@ -60,7 +60,9 @@ std::vector<proto::ShapePart> TakeShapeSteps(std::uint64_t entity,
 // look many times crashed NCO's observers). One that wears other keys is not
 // given these on top (the engine's change only adds: both looks would show):
 // puppets::kLookWearsAnother (-2), its body is to be built again. Answers the
-// number scheduled, 0 when skipped, -1 on failure (logged).
+// number scheduled, 0 when skipped, -1 on failure (logged),
+// puppets::kLookLoading while the class of a piece is not known (lookkind.hpp):
+// nothing done yet, ask again.
 std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
                           const std::vector<proto::AppearanceKey> &keys);
 

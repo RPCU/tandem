@@ -54,6 +54,16 @@ Relook RelookStep(bool wears, std::uint64_t worn, std::uint64_t wanted);
 // What the natives answer the script for Relook::Rebuild (a count of keys
 // otherwise, -1 a failure).
 inline constexpr std::int32_t kLookWearsAnother = -2;
+// A look's piece names a resource by its path. The engine looks an appearance
+// up in it whatever it is, and dies in one that is none (research
+// appearance.md §13.528), so each is loaded and its class read first: worn
+// once it is an appearance; left off when it is not, did not load, or is
+// still loading after kPieceLoads s. The native's answer meanwhile, for the
+// script to ask again on the next tick: kLookLoading.
+inline constexpr std::int32_t kLookLoading = -3;
+inline constexpr float kPieceLoads = 20.f;
+enum class Piece : std::uint8_t { Wait = 0, Wear = 1, LeaveOff = 2 };
+Piece PieceStep(bool loaded, bool failed, bool isAppearance, float waited);
 // A stand-in fits one of our own puppet bodies (Character.TandemPuppet*),
 // not the test's (Character.TandemPuppetTest).
 bool StandsIn(std::string_view record);

@@ -593,3 +593,24 @@ t0_000_pwa_base__full_seamfix MorphTargetSkinnedMesh2004 …`. [2.51-tested]
   switched off one by one. [unverified]
 - An `IComponent`'s `appearancePath` (Codeware) should be the `.app` it came
   from; not read on a puppet. [unverified]
+
+### 13.528 A look's key whose resource is no appearance: the engine dies
+
+Read in the 2.51 exe (offline), from the appearance changer's schedule
+(386815609, 0x14075D354) down. [2.51-offline], not run in game.
+
+- One job loads every key's resource (`EntityBuilder_LoadAllCustomAppearance`,
+  0x140A0D5CC), one per key looks its appearance up
+  (`EntityBuilder_LoadCustomAppearance`, 0x140BA59DC). There:
+  - a load that failed (the token's +0x5C) is skipped: a path nobody has is
+    harmless;
+  - a loaded one is taken as an `appearanceAppearanceResource` by a checked
+    cast (0x140199C64: the class 0x143BC31D8, whose getter is the first slot
+    of that class's vtable 0x14303F3F0): null for any other class;
+  - the lookup (0x140199AC8) is then called on it with no test: it takes the
+    lock at +0xF0 of a null.
+- So the path of any file of the game that is no `.app` (a mesh, an entity),
+  sent as a piece of a V's look, ends every game that dresses that V.
+  `ResourceDepot::ResourceExists` says only that there is such a file.
+- `lookkind.cpp` loads each piece by path first (the loader's request, as
+  conversations and lipsync do) and reads its class.

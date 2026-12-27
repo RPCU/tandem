@@ -658,7 +658,8 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteAppearanceChanges(player: Uint32) -> Int32
   public static native func RemoteItems(player: Uint32) -> array<TweakDBID>
   // The keys scheduled (0: what it wears already), -1 none or failed, -2 it
-  // wears another look: nothing scheduled, its body is to be built again.
+  // wears another look: nothing scheduled, its body is to be built again, -3
+  // its pieces still load: nothing yet, ask again on the next tick.
   public static native func ApplyRemoteLook(entity: ref<Entity>, player: Uint32) -> Int32
   // What this puppet is still to be given of its player's shape (its face,
   // breast size, long nails): a region, then its target, each in turn; None:

@@ -517,8 +517,19 @@ public class TandemVmTestPuppets {
     let rebuilds = system.VmTestRebuilds();
     TandemVmEqualInt(ArraySize(rebuilds), 0, "what it wears already: no new body");
     TandemVmEqualStr(TandemVmGetStr("log"), "player 8: their look (0 keys scheduled, 0 clothes)", "said");
-    // Other keys: nothing scheduled, a new body asked for, once.
+    // Its pieces still load: asked again each tick until they have, once.
     TandemVmSetInt("lookChanges", 2);
+    TandemVmSetInt("lookKeys", -3);
+    system.VmTestDrive();
+    system.VmTestDrive();
+    TandemVmEqualInt(TandemVmGetInt("looksAsked"), 3, "asked again on the next tick");
+    TandemVmSetInt("lookKeys", 0);
+    system.VmTestDrive();
+    system.VmTestDrive();
+    TandemVmEqualInt(TandemVmGetInt("looksAsked"), 4, "taken: not asked again");
+    TandemVmSetInt("looksAsked", 1);
+    // Other keys: nothing scheduled, a new body asked for, once.
+    TandemVmSetInt("lookChanges", 3);
     TandemVmSetInt("lookKeys", -2);
     system.VmTestDrive();
     rebuilds = system.VmTestRebuilds();
