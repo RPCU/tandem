@@ -13,6 +13,11 @@ public abstract class VmStubsRamming {
     return true;
   }
 
+  public static func TandemWheels_SendBump(other: Uint32, impulse: Vector4, position: Vector4) -> Void {
+    TandemVmSetInt("vmBumps", TandemVmGetInt("vmBumps") + 1);
+    TandemVmSetInt("vmBumpX", RoundF(impulse.X * 100.0));
+  }
+
   public static func TandemMoveRules_MoveStep(step: Float) -> Float {
     return step;
   }
