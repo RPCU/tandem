@@ -50,6 +50,7 @@
 #include "tandem/session.hpp"
 #include "tandem/weather.hpp"
 
+#include <RED4ext/Scripting/Natives/entIPlacedComponent.hpp>
 #include <RedLib.hpp>
 
 #include <windows.h>
@@ -1087,6 +1088,18 @@ struct TandemNative : Red::IScriptable {
   // arms neither (engine/ownlook.hpp).
   static bool HasOwnLook(Red::Handle<Red::ent::Entity> entity) {
     return entity && engine::HasOwnLook(entity->entityID.hash);
+  }
+
+  // (tests) The body's placed parts without a transform binding.
+  static std::int32_t LooseParts(Red::Handle<Red::ent::Entity> entity) {
+    auto *placed = RED4ext::CRTTISystem::Get()->GetClass("entIPlacedComponent");
+    std::int32_t loose = 0;
+    if (entity && placed)
+      for (const auto &component : entity->components)
+        if (component && component->GetType()->IsA(placed) &&
+            !static_cast<RED4ext::ent::IPlacedComponent *>(component.GetPtr())->parentTransform)
+          ++loose;
+    return loose;
   }
 
   // The arm cyberware drawn in this puppet's hand (`arms`:
@@ -3342,6 +3355,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ArmTint);
   RTTI_METHOD(TakeShape);
   RTTI_METHOD(HasOwnLook);
+  RTTI_METHOD(LooseParts);
   RTTI_METHOD(WearFeet);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);

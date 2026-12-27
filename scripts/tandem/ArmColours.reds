@@ -85,12 +85,15 @@ public abstract class TandemArmColours {
 
   // The styled plates on a partner's body in its own two colours (the plugin's
   // engine/armtint.hpp): each part that has some, as it comes. True: all are,
-  // and were before this look. Parts of a drawn arm are off until then
-  // (`hold`), so that none is seen in our V's colours first.
+  // and were before this look. The parts of a drawn arm are off until then
+  // (`hold`, which looks at those alone), so that none is seen in our V's
+  // colours first; its own arms stay on meanwhile.
   public static func Paint(puppet: ref<TandemPuppet>, body: ref<GameObject>, hold: Bool) -> Bool {
     let settled = true;
-    for component in body.GetComponents() {
-      if StrBeginsWith(NameToString(component.GetName()), "a0_") {
+    let components = body.GetComponents();
+    let wires = hold && TandemArms.HasWires(body, components);
+    for component in components {
+      if StrBeginsWith(NameToString(component.GetName()), "a0_") && (!hold || TandemArms.KindOn(component, wires, puppet.armsOwn) >= 2) {
         let look = TandemNative.ArmTint(component, puppet.player);
         if IsNameValid(look) {
           settled = false;

@@ -703,7 +703,10 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   an added `meshMeshAppearance` has for its chunks, is drawn. [2.51-tested]
 - A mesh finds a material by name in `materialEntries` (its lock +0x218), first
   the entry's weak handle (`0x140DA4960`); an appearance has its mesh at +0x50.
-  The mesh's own materials are let go when nobody shows their look. [2.51-offline]
+  The mesh's own materials are let go when nobody shows their look. Every
+  reader of the entries takes that lock; a load that ends (`0x140DA6467`) looks
+  for its entry by number, within the size, and by name, and leaves one that has
+  a material of its own. The appearances have no lock. [2.51-offline]
 - **The plates** (42 pairs of picture and mask, every brand): `BaseColor` is grey
   (140 to 254) wherever a colour goes, to be multiplied by it; the mask is red
   for the first, green for the second, black on bare metal, skin and print, both
@@ -715,11 +718,32 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   sizes one after the other, and in `textureData` the bytes as `raw` with state 2
   (loaded). `PostLoad` (2.51 `0x14061CC80`) makes the texture on the video card
   at once (its vtable's +0x158, +0x160 `0x14061CD90`), kept at +0x68; the game's
-  own `fx_dirt_3x3.xbm` is such a file. [2.51-offline] In game: not seen.
-  [unverified]
+  own `fx_dirt_3x3.xbm` is such a file. [2.51-offline] In game the plates are in
+  their player's colours (`arms-colours` 16:43, `pair-arms-colours` 16:54).
+  [2.51-tested]
 - `DynamicTexture` with an `ImageTextureGenerator` (+0x88; vtable +0x110, 2.51
   `0x1434613D0`, 3750239561, takes a PNG; `dataFormat` +0x58) has one size only and is uploaded a
   frame later: given at once, the plates were black. [2.51-tested] Not used.
 - A `CBitmapTexture`'s data can be asked for again once it is on the video card:
   its blob (+0x88) has a deferred buffer (+0x78), `LoadRefAsync` (3857663888)
   gives a copy, whose +0x18 is set when it is there. [2.51-offline]
+
+### 13.533 The parts of a body that hang from no other are gathered in a list of 192, with no check (2026-12-27, a dump of `pair-arms-wear` 16:56, 2.51 read)
+
+- **The crash**: a write in `0x1417AD4E0`, at `0x1417AD605`. It goes through an
+  entity's components (+0xA0, count +0xAC) as parts were put on it (its caller
+  `0x1417A9FB0`), and notes each placed one (`entIPlacedComponent`) without a
+  transform binding (`0x1417A9040`), to hang it from the body's root: 16 bytes
+  each on its stack, the count right behind the 192nd. The 193rd overwrites the
+  count with its own address, the 194th is written wherever that points.
+  [2.51-offline]
+- In the dump the 192 are 192 different parts, the 193rd's address is the count,
+  and 27 more components were to come. Our own V, 0.17 s after a third style was
+  put on it with its gorilla arms just drawn; a partner's plates were not at
+  work. Whether each style leaves parts behind, or V has near 192 at any time and
+  the old and the new arms are there together: `test query loose`,
+  `pair-arms-wear`. [unverified]
+- Barghest's holstered gorilla arms (`…_barghest__cyberware_01_tpp.app`) name
+  their parts as drawn ones (`a0_005_ma__strongarms_l`), the only brand of the
+  gorilla arms that does; its drawn hand has 25 and 24 materials, its holstered
+  one 17 and 16, the plain one 18 and 17. [2.51-offline]

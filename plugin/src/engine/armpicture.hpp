@@ -16,6 +16,7 @@
 #include <RED4ext/Scripting/Natives/CResource.hpp>
 
 #include <cstdint>
+#include <set>
 #include <string>
 
 namespace tandem::plugin::engine {
@@ -36,4 +37,5 @@ PictureStep PictureOf(const PictureKey &key, RED4ext::Handle<RED4ext::CResource>
 // still shows one keeps it as long as it does.
 void ForgetPictures(std::uint64_t colours);
 std::size_t PicturesKept();
+std::set<std::uint64_t> PairsOfPictures(); // the colours they are in
 } // namespace tandem::plugin::engine

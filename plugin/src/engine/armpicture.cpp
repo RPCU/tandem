@@ -332,4 +332,11 @@ void ForgetPictures(std::uint64_t colours) {
 }
 
 std::size_t PicturesKept() { return g_pictures.size(); }
+
+std::set<std::uint64_t> PairsOfPictures() {
+  std::set<std::uint64_t> pairs;
+  for (const auto &[key, making] : g_pictures)
+    pairs.insert(key.colours);
+  return pairs;
+}
 } // namespace tandem::plugin::engine

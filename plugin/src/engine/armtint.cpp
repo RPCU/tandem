@@ -82,13 +82,15 @@ Layout g_known;
 struct Made {
   RED4ext::WeakHandle<RED4ext::CResource> mesh;
   CName appearance, source; // and the mesh's own it was made from
-  std::vector<CName> materials;
   std::uint64_t colours{};
 };
 std::vector<Made> g_made;
 // Since when each pair of g_made is worn by nobody.
 std::map<std::uint64_t, std::uint64_t> g_unusedUs;
-constexpr std::uint64_t kUnusedUs = 10'000'000, kRetiredUs = 5'000'000;
+constexpr std::uint64_t kUnusedUs = 10'000'000;
+// The pairs the loaded meshes have at once, whoever wore them: a pair is some
+// 6 MB of pictures a brand, kept with its mesh.
+constexpr std::size_t kMostPairs = 16;
 
 template <class T> T *Value(RED4ext::ent::IComponent *component, const char *property) {
   auto *found = component->GetType()->GetProperty(property);
@@ -154,58 +156,46 @@ RED4ext::Handle<RED4ext::IMaterial> Painted(const CMaterialInstance &from,
   return copy;
 }
 
-// The mesh's list of appearances has no lock, and jobs read it: it is changed
-// in a new buffer, whose address goes in before its size when it grows and
-// after it when it shrinks. The old one is let go seconds later.
-using List = RED4ext::DynArray<RED4ext::Handle<Appearance>>;
+// A loaded mesh is only ever added to: nothing of ours is taken out of its
+// lists, nor moved, before the mesh itself is let go. The engine's readers of
+// the materials take the mesh's lock, and one that comes back from loading
+// looks for the entry it left by number and name (2.51 0x140DA6467); the
+// appearances have no lock. So each list grows in a new buffer, whose address
+// goes in before its size, and the old one stays as it was for whoever is still
+// at it, until the mesh is gone.
 struct RawList {
   void *entries;
   std::uint32_t capacity;
   std::uint32_t size;
 };
-static_assert(sizeof(List) == sizeof(RawList));
 struct Retired {
-  std::unique_ptr<List> list;
-  std::uint64_t atUs;
+  RED4ext::WeakHandle<RED4ext::CResource> mesh;
+  std::shared_ptr<void> list;
 };
 std::vector<Retired> g_retired;
 
-template <class Keep>
-void Relist(CMesh *mesh, const RED4ext::Handle<Appearance> &added, Keep &&keep) {
-  auto next = std::make_unique<List>(mesh->appearances.GetAllocator());
-  next->Reserve(mesh->appearances.Size() + 1);
-  for (const auto &one : mesh->appearances)
-    if (keep(one))
-      next->PushBack(one);
-  if (added)
-    next->PushBack(added);
+template <class T>
+void Append(const RED4ext::Handle<RED4ext::CResource> &mesh, RED4ext::DynArray<T> &list,
+            const std::vector<T> &added) {
+  static_assert(sizeof(RED4ext::DynArray<T>) == sizeof(RawList));
+  auto next = std::make_shared<RED4ext::DynArray<T>>(list.GetAllocator());
+  next->Reserve(list.Size() + static_cast<std::uint32_t>(added.size()));
+  for (const auto &one : list)
+    next->PushBack(one);
+  for (const auto &one : added)
+    next->PushBack(one);
   auto &from = *reinterpret_cast<RawList *>(next.get());
-  auto &to = *reinterpret_cast<volatile RawList *>(&mesh->appearances);
+  auto &to = *reinterpret_cast<volatile RawList *>(&list);
   const RawList old{to.entries, to.capacity, to.size};
-  if (from.size >= old.size) {
-    to.entries = from.entries;
-    to.size = from.size;
-  } else {
-    to.size = from.size;
-    to.entries = from.entries;
-  }
+  to.entries = from.entries;
   to.capacity = from.capacity;
+  to.size = from.size;
   from = old;
-  g_retired.push_back({std::move(next), net::NowUs()});
+  g_retired.push_back({mesh, std::move(next)});
 }
 
-void LetGo(const Made &made) {
-  const auto resource = made.mesh.Lock();
-  auto *mesh = static_cast<CMesh *>(resource.GetPtr());
-  if (!mesh)
-    return;
-  Relist(mesh, {}, [&](const RED4ext::Handle<Appearance> &one) {
-    return !one || one->name != made.appearance;
-  });
-  const Writes _(mesh);
-  for (std::uint32_t i = mesh->materialEntries.Size(); i-- > 0;)
-    if (std::ranges::find(made.materials, mesh->materialEntries[i].name) != made.materials.end())
-      mesh->materialEntries.RemoveAt(i);
+bool Loaded(const RED4ext::WeakHandle<RED4ext::CResource> &mesh) {
+  return static_cast<bool>(mesh.Lock());
 }
 } // namespace
 
@@ -267,6 +257,14 @@ CName ArmTint(RED4ext::ent::IComponent *component, std::uint64_t colours) {
   if (!from ||
       *reinterpret_cast<CMesh **>(reinterpret_cast<std::uint8_t *>(from) + kAppearanceMesh) != mesh)
     return {};
+  std::set<std::uint64_t> pairs{colours};
+  for (const auto &made : g_made)
+    pairs.insert(made.colours);
+  if (pairs.size() > kMostPairs) {
+    g_known.ok = false;
+    FeatureOff(feature::kArmTint, std::format("more than {} pairs of colours at once", kMostPairs));
+    return {};
+  }
   // Its plates' materials, held from here: the engine lets go of them once the
   // look they are of is not shown.
   std::map<std::uint64_t, RED4ext::Handle<RED4ext::IMaterial>> plates;
@@ -325,20 +323,23 @@ CName ArmTint(RED4ext::ent::IComponent *component, std::uint64_t colours) {
   }
   {
     const Writes _(mesh);
+    std::vector<RED4ext::CMeshMaterialEntry> added;
     for (auto &[name, copy] : copies) {
       // (There already: another look of this mesh in the same pair.)
       const auto there = std::ranges::any_of(mesh->materialEntries,
                                              [&](const auto &entry) { return entry.name == name; });
       if (there)
         continue;
-      RED4ext::CMeshMaterialEntry added{};
-      added.name = name;
-      added.isLocalInstance = true;
-      added.material = copy;
-      added.materialWeak = copy;
-      mesh->materialEntries.EmplaceBack(added);
-      made.materials.push_back(name);
+      // (Its number is never looked up: the entry has its material.)
+      RED4ext::CMeshMaterialEntry entry{};
+      entry.name = name;
+      entry.isLocalInstance = true;
+      entry.material = copy;
+      entry.materialWeak = copy;
+      added.push_back(entry);
     }
+    if (!added.empty())
+      Append(token->resource, mesh->materialEntries, added);
   }
   auto *appearance = static_cast<Appearance *>(g_known.appearance->CreateInstance(true));
   if (!appearance)
@@ -353,7 +354,7 @@ CName ArmTint(RED4ext::ent::IComponent *component, std::uint64_t colours) {
   }
   *reinterpret_cast<CMesh **>(reinterpret_cast<std::uint8_t *>(appearance) + kAppearanceMesh) =
       mesh;
-  Relist(mesh, handle, [](const auto &) { return true; });
+  Append(token->resource, mesh->appearances, {handle});
   log::Info("arm tint: {} of {} in {:06x} and {:06x}: {} of {} materials",
             component->name.ToString(), source.ToString(), colours >> 24 & 0xFFFFFF,
             colours & 0xFFFFFF, renamed.size(), from->chunkMaterials.Size());
@@ -363,36 +364,27 @@ CName ArmTint(RED4ext::ent::IComponent *component, std::uint64_t colours) {
 
 void KeepArmTints(std::span<const std::uint64_t> colours) {
   const auto now = net::NowUs();
-  std::erase_if(g_retired, [now](const Retired &old) { return now - old.atUs > kRetiredUs; });
-  std::set<std::uint64_t> all;
-  for (const auto &made : g_made)
-    all.insert(made.colours);
-  std::size_t gone = 0;
-  for (const auto pair : all) {
-    if (std::ranges::find(colours, pair) != colours.end()) {
-      g_unusedUs.erase(pair);
+  std::erase_if(g_retired, [](const Retired &old) { return !Loaded(old.mesh); });
+  std::erase_if(g_made, [](const Made &made) { return !Loaded(made.mesh); });
+  std::erase_if(g_unusedUs, [&](const auto &pair) {
+    return std::ranges::find(colours, pair.first) != colours.end();
+  });
+  // A pair nobody wears: its pictures go with the last material that has them.
+  for (const auto pair : PairsOfPictures()) {
+    if (std::ranges::find(colours, pair) != colours.end())
       continue;
-    }
     const auto since = g_unusedUs.try_emplace(pair, now).first->second;
     if (!colours.empty() && now - since < kUnusedUs)
       continue;
-    // A look goes with the materials it added: another of the same mesh and
-    // pair goes too.
-    for (const auto &made : g_made)
-      if (made.colours == pair) {
-        LetGo(made);
-        ++gone;
-      }
-    std::erase_if(g_made, [pair](const Made &made) { return made.colours == pair; });
     g_unusedUs.erase(pair);
     ForgetPictures(pair);
+    log::Info("arm tint: nobody wears {:06x} and {:06x}: let go, {} picture(s) kept; {} look(s) "
+              "stay with their mesh",
+              pair >> 24 & 0xFFFFFF, pair & 0xFFFFFF, PicturesKept(), g_made.size());
   }
   if (colours.empty()) {
     ForgetPictures(0);
     g_black = {};
   }
-  if (gone > 0)
-    log::Info("arm tint: {} look(s) nobody wears let go, {} kept, {} picture(s)", gone,
-              g_made.size(), PicturesKept());
 }
 } // namespace tandem::plugin::engine

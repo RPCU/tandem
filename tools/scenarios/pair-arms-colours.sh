@@ -5,11 +5,20 @@
 # -brands, and -partner of each (that game's view): the other V 2 m ahead with
 # gorilla arms out, its plates in ITS two colours (the note has all four), our
 # own fists in ours. Bare metal and skin as ever.
+# lit NAME: that picture is no white screen (the host's was, 11 s after a jump
+# to noon, 2026-12-27): most of it at the top of every colour fails.
+lit() {
+  local white
+  white=$(magick "$out/$1.png" -alpha off -channel RGB -fx 'r > 0.97 && g > 0.97 && b > 0.97 ? 1 : 0' \
+    -colorspace gray -format '%[fx:round(100*mean)]' info: 2>/dev/null || echo -1)
+  [ "$white" -lt 60 ] || fail "$1: $white % of the screen is white"
+}
 ensure host
 partner_join
 cmd weather mod 24h_weather_sunny
 pcmd weather mod 24h_weather_sunny
 cmd test noon # the host's clock, both games'
+pause 15      # settle: the light of noon, from whatever hour it was
 query here position
 read -r hx hy hz hyaw <<<"$here"
 pat "$(awk -v x="$hx" -v y="$hy" -v z="$hz" -v w="$hyaw" 'BEGIN { r = w * atan2(0, -1) / 180
@@ -18,7 +27,9 @@ cmd test arms Items.StrongArms
 pcmd test arms Items.StrongArms
 expect 'test arms: Items.StrongArms .* installed and drawn' 20
 expect_partner 'test arms: Items.StrongArms .* installed and drawn' 20
-# styles NAME OURS THEIRS: "N A B" each, and the picture of both.
+# styles NAME OURS THEIRS: "N A B" each, and the picture of both. (A style that
+# is worn already says nothing new on the other's game.)
+ours_on=''
 styles() {
   mark
   pmark
@@ -29,12 +40,26 @@ styles() {
   expect 'test style: strongarms [0-9]+ on, its colours [0-9]+ and [0-9]+' 5
   expect_partner 'test style: strongarms [0-9]+ on, its colours [0-9]+ and [0-9]+' 5
   expect 'arm tint: a0_005_[mw]a__strongarms_l.* in [0-9a-f]+ and [0-9a-f]+: [1-9][0-9]* of' 40
-  expect_partner 'arm tint: a0_005_[mw]a__strongarms_l.* in [0-9a-f]+ and [0-9a-f]+: [1-9][0-9]* of' 40
+  [ "$2" = "$ours_on" ] || expect_partner 'arm tint: a0_005_[mw]a__strongarms_l.* in [0-9a-f]+ and [0-9a-f]+: [1-9][0-9]* of' 40
   note "$1: ours $(since | grep -aoE 'its colours [0-9]+ and [0-9]+' | tail -1), the partner's $(psince | grep -aoE 'its colours [0-9]+ and [0-9]+' | tail -1)"
+  if [ "$1" = same ]; then
+    # The first styled arms of the session: a still a second for 15 s, none
+    # white (the host's was at 16:53:59, 2026-12-27, once).
+    local i
+    for i in $(seq 1 15); do
+      shotpair "pair-arms-colours-first-$i"
+      lit "pair-arms-colours-first-$i"
+      lit "pair-arms-colours-first-$i-partner"
+      pause 0.5 # settle: some time between two stills
+    done
+  fi
   pause 3 # settle: the new arms out on both
   aim_at_partner ours
   aim_at_partner partner
   shotpair "pair-arms-colours-$1"
+  lit "pair-arms-colours-$1"
+  lit "pair-arms-colours-$1-partner"
+  ours_on=$2
 }
 styles same "${OURS:-0 0 1}" "${THEIRS:-0 2 3}"
 styles brands "${OURS:-0 0 1}" "${OTHER:-3 0 1}"

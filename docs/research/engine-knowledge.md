@@ -368,6 +368,7 @@ found through this table, each number once.
 | 13.519 | A V's chosen breast size and genitals show on a bare body alone: the controller, the slots and tags it asks, and what a puppet's follows | `appearance.md` |
 | 13.531 | The gorilla arms have a rig of their own: the forearms' plates, twist and elbow bones are leaves no garment hangs on; which of their pieces hold the hand | `appearance.md` |
 | 13.532 | A styled arm's plates: their picture is light grey where a colour goes, a mask says which; the material's own pair is read by nothing; the engine takes a picture made at run time | `appearance.md` |
+| 13.533 | The parts of a body that hang from no other are gathered in a list of 192, with no check: one more crashes the game; Barghest's holstered gorilla arms are named as drawn ones | `appearance.md` |
 | 13.515 | A bump throws an NPC off its bike by script (`HandleBikeCollisionReaction`): a ragdoll at 0.30 s, out of the seat at 0.40 s, from 6.5 m/s (a player's 13); a partner's puppet on a copy too | `vehicles.md` |
 | 13.518 | A car hitting V on foot (`gameOnCarHitPlayer`): two makers, the push 0 to 500 as the car's speed goes 0 to 50 m/s | `vehicles.md` |
 | 13.525 | The routes on the minimap and the world map: a line widget each (quest, tracked by hand, Delamain, autodrive), the first two bound to one yellow, Delamain's to a purple | `ui.md` |

@@ -122,9 +122,10 @@ public abstract class TandemArms {
     return TandemArms.Hand(name) ? 2 : 3;
   }
 
-  // As Kind, of a part on a body: `own` are the hands of the holstered
-  // monowire its look has (OwnWires). Theirs and a brand's drawn ones have the
-  // same names: both showed, one in another (arms-respawn, 2026-12-27).
+  // As Kind, of a part on a body: `own` are the holstered
+  // parts of its look with a drawn one's name (OwnParts): the monowire's hands,
+  // Barghest's gorilla arms. Both showed, one in another (arms-respawn,
+  // pair-arms-colours, 2026-12-27).
   public static func KindOn(component: ref<IComponent>, wires: Bool, own: array<wref<IComponent>>) -> Int32 {
     for part in own {
       if part == component {
@@ -134,14 +135,14 @@ public abstract class TandemArms {
     return TandemArms.Kind(NameToString(component.GetName()), wires);
   }
 
-  // The monowire hands on a body before a drawn arm's parts are asked for: its
+  // The parts named as a drawn arm's on a body before any is asked for: its
   // look's own, as the drawn ones come by that ask alone (Other), and another
   // look is another body.
-  public static func OwnWires(body: ref<GameObject>) -> array<wref<IComponent>> {
+  public static func OwnParts(body: ref<GameObject>) -> array<wref<IComponent>> {
     let own: array<wref<IComponent>>;
     let components = body.GetComponents();
     for component in components {
-      if TandemArms.Kind(NameToString(component.GetName()), true) == 2 && TandemArms.Kind(NameToString(component.GetName()), false) == 1 {
+      if TandemArms.Kind(NameToString(component.GetName()), true) >= 2 {
         ArrayPush(own, component);
       }
     }
@@ -174,7 +175,7 @@ public abstract class TandemArms {
   // hands without a cable alone (`…_whip_l_cableless`), as the holstered one
   // has; a man's plain one has `a0_002_ma__monowire_whip_l`. Taken for her own,
   // hers was "not there" though on her body (arms-woman, 2026-12-26).
-  private static func HasWires(body: ref<GameObject>, components: array<ref<IComponent>>) -> Bool {
+  public static func HasWires(body: ref<GameObject>, components: array<ref<IComponent>>) -> Bool {
     return TandemArms.Number(TandemArms.Drawn(body)) == 3 && TandemArms.BareHands(components);
   }
 
@@ -334,8 +335,8 @@ public abstract class TandemArms {
     if wanted != 0 && Equals(body.GetResolvedGenderName(), player.GetResolvedGenderName()) && !TandemNative.HasOwnLook(body) {
       return;
     }
-    if wanted != 0 {
-      puppet.armsOwn = TandemArms.OwnWires(body);
+    if wanted != 0 && puppet.armsPut == 0 {
+      puppet.armsOwn = TandemArms.OwnParts(body);
     }
     let keys = TandemNative.DrawArms(body, puppet.player, wanted, Equals(body.GetResolvedGenderName(), n"Male"));
     if keys == -2 {

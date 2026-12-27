@@ -9,7 +9,8 @@
 //                           linear), as if our V had a style: what styled
 //                           plates with no colours of their own are drawn in
 //   test noon               the world's clock on to the next noon, to judge
-//                           colours by (never back; the clock stays there)
+//                           colours by (never back; the clock stays there;
+//                           from 11 to 14 h it is left alone)
 //
 // The style is taken off again by the test reset (Back).
 
@@ -23,8 +24,11 @@ public abstract class TandemStyleTest {
       let time = GameInstance.GetTimeSystem(game);
       let day = 86400;
       let now = GameTime.GetSeconds(time.GetGameTime());
-      time.SetGameTimeBySeconds(now + (day + day / 2 - now % day) % day);
-      TandemNative.Log("test style: noon");
+      let hour = now % day / 3600;
+      if hour < 11 || hour > 13 {
+        time.SetGameTimeBySeconds(now + (day + day / 2 - now % day) % day);
+      }
+      TandemNative.Log(s"test style: noon (it was \(hour) h)");
       return true;
     }
     if !StrBeginsWith(command, "test style ") && !StrBeginsWith(command, "test scene ") {

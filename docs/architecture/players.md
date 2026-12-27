@@ -389,15 +389,17 @@ material, in an appearance added to the loaded mesh for that pair
 (`engine/armtint.*`; research appearance.md §13.532). Looked at once a second
 and each tick while an arm is drawn: the drawn arm's parts are off, its own arms
 on, until theirs is there, 3 s at most (`TandemArms.Painted`, core
-`puppets::PlatesStep`). A pair nobody
-here wears is let go after 10 s, all at once with the last. A picture that cannot
+`puppets::PlatesStep`). A pair's pictures
+are let go once nobody here wears it, after 10 s, all at once with the last; the
+looks and materials stay in their mesh until the engine lets go of that (nothing
+of ours is taken out of a loaded mesh), at most 16 pairs at once. A picture that cannot
 be made: `arm tint` is degraded, and the scene's pair is the first styled
 partner's while our own V has no style (`TandemArmColours`, core
 `puppets::SceneArmColours`), looked at again when the game hands ours over
 (`tandemSetOurs`), ours for all otherwise (`arm colours: player N's, our V has no
 style`, `arm colours: our own V's again`). Lines: `arm tint: a picture
-of …`, `arm tint: PART of LOOK in A and B: …`, `arm tint: N look(s) nobody wears
-let go`. Scenarios `arms-colours`, `pair-arms-colours`; tests: `test style KIND N
+of …`, `arm tint: PART of LOOK in A and B: …`, `arm tint: nobody wears A and B:
+let go`. Scenarios `arms-colours`, `pair-arms-colours`, `pair-arms-wear`; tests: `test style KIND N
 A B`, `test scene A B`, `test noon` (`StyleTest.reds`). Scenario `pair-arms`: a
 close-up of each arm, drawn and put away, before any fight; a line missing
 is judged once every arm has its pictures. The launcher is drawn only while
