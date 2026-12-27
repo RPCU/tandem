@@ -76,6 +76,8 @@ void Runtime::Start(proto::Body body) {
       std::lock_guard _(m_posesLock);
       m_corpses.clear();
       m_corpseArrivals.clear();
+      m_corpseAsks.clear();
+      m_corpseSeen.Clear();
       m_deathPoses.clear();
     }
     // Our crowd held off where another game ran the old world's street: the
@@ -2990,6 +2992,32 @@ std::optional<proto::CorpsePose> Runtime::CorpseOf(proto::NpcId npc) {
 void Runtime::ForgetCorpse(proto::NpcId npc) {
   std::lock_guard _(m_posesLock);
   m_corpses.erase(npc);
+}
+
+void Runtime::PushCorpseSeen(const proto::CorpseSeen &seen) {
+  std::lock_guard _(m_posesLock);
+  if (!seen.bodies.empty())
+    m_corpseSeen.Heard(seen, net::NowUs());
+  else if (m_corpseAsks.size() < 64)
+    m_corpseAsks.push_back(seen.npc);
+}
+
+std::vector<proto::NpcId> Runtime::TakeCorpseAsks() {
+  std::lock_guard _(m_posesLock);
+  return std::exchange(m_corpseAsks, {});
+}
+
+void Runtime::AskCorpse(proto::NpcId npc) {
+  std::lock_guard _(m_posesLock);
+  m_corpseSeen.Asked(npc);
+}
+
+std::optional<proto::CorpsePose> Runtime::TakeCorpseSeen(proto::NpcId npc) {
+  std::lock_guard _(m_posesLock);
+  auto rest = m_corpseSeen.Take(npc, net::NowUs());
+  if (rest)
+    m_corpses[npc] = *rest;
+  return rest;
 }
 
 void Runtime::PushDeathPose(const proto::DeathPose &pose) {
