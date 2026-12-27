@@ -3486,6 +3486,10 @@ public class TandemNpcs {
       this.PlacedReport(player);
       return;
     }
+    if StrBeginsWith(command, "npc rider ") {
+      TandemRiderProbe.Command(this.m_game, this, StrAfterFirst(command, "npc rider "));
+      return;
+    }
     if Equals(command, "npc riders") {
       this.RidersReport();
       return;

@@ -33,6 +33,12 @@ public class TandemAwayPlayer {
   public let glitchIn: Bool;
 }
 
+// Whether its meshes are hidden: as HideBody last asked. The engine keeps one bit
+// for it on each component, no count, and no script reads it (0x140402318, bit 2
+// at +0x12A, 2.50): nobody but HideBody sets it, so its last word is what shows.
+@addField(GameObject)
+public let tandemMeshesHidden: Bool;
+
 public class TandemElsewhere {
   private let m_game: GameInstance;
   private let m_lastTick: Float;
@@ -423,6 +429,7 @@ public class TandemElsewhere {
       return;
     }
     TandemElsewhere.HideVisuals(body, hide);
+    body.tandemMeshesHidden = hide;
     let transactions = GameInstance.GetTransactionSystem(game);
     let slots = TandemOutfit.Slots();
     ArrayPush(slots, t"AttachmentSlots.WeaponRight");

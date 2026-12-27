@@ -586,6 +586,31 @@ public class TandemVmTestLedger {
     TandemVmSetInt("a hiding", 0);
   }
 
+  // Hidden before the engine finds it (a body still short of its attach), so out
+  // of the list and into it again: shown then, it stays shown. What was still to be
+  // hidden "3 s on" for its first time in the list hid it for good, 0.4 s after a
+  // street rider was drawn (street-rider-probe, 2026-12-27).
+  public static func TestOneHiddenBeforeItIsFoundStaysShown() -> Void {
+    let visibility = TandemVmTestLedger.Hidden();
+    let rider = TandemVmTestLedger.Ganger(9986ul, 60.0);
+    TandemVmSetInt("hidden:9986", 0);
+    let id = rider.GetEntityID();
+    let at = rider.GetWorldPosition();
+    visibility.VmTestAway(rider, true);
+    TandemVmRemove(rider);
+    TandemVmTestLedger.Frames(visibility, 0.5);
+    TandemVmPlace(rider, id, at, 0.0);
+    TandemVmAssert(!visibility.IsAbsent(rider), "not found: out of the list");
+    visibility.VmTestAway(rider, true);
+    TandemVmTestLedger.Frames(visibility, 2.1);
+    TandemVmAssert(TandemVmGetInt("hidden:9986") > 0, "hidden again while it is away");
+    visibility.VmTestAbsent(rider, false);
+    let last = TandemVmGetInt("hidden:9986");
+    TandemVmTestLedger.Frames(visibility, 5.0);
+    TandemVmEqualInt(TandemVmGetInt("hidden:9986"), last, "shown: never hidden again");
+    TandemVmSetInt("a hiding", 0);
+  }
+
   // The longest any waits for its turn, in frames, once all are hidden: ours
   // for a scene, all for their meshes; what one frame does at most.
   public static func TestTheLongestWaitOf75() -> Void {

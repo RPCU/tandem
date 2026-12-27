@@ -1033,7 +1033,12 @@ public class TandemVisibility {
     TandemNative.Log(s"visibility: test: at \(at.X) \(at.Y) \(at.Z), \(bestAt) m off, state \(EnumInt(best.GetHighLevelStateFromBlackboard())), \(shots) shot(s) since, health \(health)\(best.HasIndividualTimeDilation(n"tandemAbsent") ? ", its time stopped" : "")\(this.InScene(best.GetEntityID()) ? ", in a scene" : ""), our V's view \(viewed == best ? "finds it" : "does not find it")\(hit), \(TandemVisibility.StillOn(best))");
   }
 
+  // Out of the list: what was to be hidden again for it (HideNew) is not. One
+  // dropped as the engine did not find its body yet came back as another, was shown,
+  // and was hidden for good by the first one's last turn (a street rider nobody
+  // saw, 2026-12-27).
   private func Drop(i: Int32) -> Void {
+    this.m_absent[i].away = false;
     ArrayErase(this.m_absent, i);
     this.m_looks.Erased(i);
     this.m_hides.Erased(i);
