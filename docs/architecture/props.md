@@ -423,7 +423,7 @@ checked once a second (32 entries at most).
   toward it), `props at HEX`,
   `props parts HEX` (each body of an entity, how it stands),
   `props find [M]` (the physics props round V); `test query prop HEX` (the body's place, how it
-  stands, the entity's place). A prop past part 0 is named `HEX/PART`;
+  stands, the entity's place; `none`, `broken`, `gone`: it reads the origin). A prop past part 0 is named `HEX/PART`;
   a world node's body too (`props look`, `push`, `at` take it; `props
 nodes [M]`: the node bodies round V, how each stands; a node's push is
   a touch's, followed once found moving).
