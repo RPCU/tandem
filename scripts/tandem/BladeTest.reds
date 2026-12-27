@@ -175,11 +175,14 @@ public abstract class TandemBladeTest {
     }
     TandemBladeTest.NoteArms(player, EquipmentSystem.GetData(player));
     let id = ItemID.FromTDBID(record);
-    let install = new EquipRequest();
-    install.owner = player;
-    install.itemID = id;
-    install.addToInventory = !GameInstance.GetTransactionSystem(game).HasItem(player, id);
-    equipment.QueueRequest(install);
+    // (Worn already: drawn alone. No ripperdoc installs an arm at each draw.)
+    if ItemID.GetTDBID(TandemArms.Worn(EquipmentSystem.GetData(player))) != record {
+      let install = new EquipRequest();
+      install.owner = player;
+      install.itemID = id;
+      install.addToInventory = !GameInstance.GetTransactionSystem(game).HasItem(player, id);
+      equipment.QueueRequest(install);
+    }
     let kind = IsDefined(item.ItemType()) ? ToString(item.ItemType().Type()) : "?";
     // A launcher is drawn only while its button is held (let go, it fires):
     // put on the gadget button here, held by the pilot (launcher.pilot).

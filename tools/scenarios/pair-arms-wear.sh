@@ -1,41 +1,59 @@
-# Two games, styled arms worn as a player does: twelve times the partner takes another style and pair, its arms off and on again past the time a pair is kept, then two changes at once, then it leaves and joins: no crash on either game, no part left behind on its own V, its colours here each time
+# Two games, styled arms worn as a player does: ten times the partner takes another style and pair with its arms away, draws them, puts them away past the time a pair is kept; then two changes at once, then it leaves and joins: no crash, no part left behind on its own V nor on its body here (TINT=off: the plates left as they are; QUICK=1: a style put on just after the draw)
 # shellcheck shell=bash disable=SC2154
 # needs two games
 # (players.md "Arm cyberware"; research appearance.md §13.533.) The partner's
-# game died here at its third style (2026-12-27 16:56): its own V had more than
-# 192 parts that hang from no other. `loose` is what its V has with its arms
-# away, at the start and after each round: it must not grow. ROUNDS=N.
+# game died here at its third style (2026-12-27 16:56), put on 0.3 s after the
+# draw: a body there had more than 192 parts that hang from no other. The notes
+# have, each round, all the parts and those: its V and its body here, arms out
+# and away; at the end the names of those that came to stay. ROUNDS=N.
 ensure host
 partner_join
-rounds=${ROUNDS:-12}
+rounds=${ROUNDS:-10}
+if [ "${TINT:-on}" = off ]; then
+  cmd test tint off
+  pcmd test tint off
+fi
+note "tint ${TINT:-on}, ${QUICK:+a style put on just after the draw}${QUICK:-as at the glamdoc}, $rounds rounds"
 cmd test arms Items.StrongArms
 expect 'test arms: Items.StrongArms .* installed and drawn' 20
 cmd test style strongarms 0 0 1
 expect 'test style: strongarms 0 on' 5
+pcmd test arms Items.StrongArms
+expect_partner 'test arms: Items.StrongArms .* installed and drawn' 20
+pause 2 # settle: put on for the first time
 pcmd test arms holster
-pause 6 # settle: its hands empty
-pquery first loose
-read -r _ loose0 <<<"$first"
-note "its V at the start: $first (all, hanging from no other)"
-most=0
-# wear NAME STYLE: its arms out in that style, its colours on this game.
-wear() {
-  local name=$1 parts loose
+pause 6 # settle: its hands empty, its V as at rest
+# parts WHEN: both counts, told; `loose` and `body` are those that hang from
+# no other, on its V and on its body here.
+parts() {
+  local mine theirs
+  pquery theirs loose
+  query mine loose puppet
+  read -r _ loose <<<"$theirs"
+  read -r _ body <<<"$mine"
+  note "$1: its V $theirs, its body here $mine"
+}
+names() { # names WHO: of the last count, one a line
+  if [ "$1" = v ]; then run_lines partner; else run_lines; fi | tr -d '\r' |
+    grep -aoE "loose parts$([ "$1" = v ] || echo ' \(puppet\)'): .*" | tail -1 | sed 's/.*: //' | tr ' ' '\n' | sort
+}
+parts 'at rest'
+loose0=$loose body0=$body
+v0=$(names v) b0=$(names body)
+wear() { # NAME STYLE
   mark
   pmark
+  # shellcheck disable=SC2086 # three words
+  [ -n "${QUICK:-}" ] || pcmd test style strongarms $2
+  [ -n "${QUICK:-}" ] || pause 1.5 # settle: the style on its V, as its player walks out
   pcmd test arms Items.StrongArms
   expect_partner 'test arms: Items.StrongArms .* installed and drawn' 20
-  # shellcheck disable=SC2086 # three words
-  pcmd test style strongarms $2
+  # shellcheck disable=SC2086
+  [ -z "${QUICK:-}" ] || pcmd test style strongarms $2
   expect_partner 'test style: strongarms [0-9]+ on, its colours [0-9]+ and [0-9]+' 5
-  # (Those of a pair it wore before are there already: nothing is said.)
-  expect "own arms hidden, Items.StrongArms drawn in its hand" 40
-  pause 2 # settle: the parts of the style on its V
-  pquery parts loose
-  read -r _ loose <<<"$parts"
-  [ "$loose" -le "$most" ] || most=$loose
-  note "$name ($2): its V $parts"
-  [ "$loose" -lt 180 ] || fail "$name: its V has $loose parts that hang from no other (192 is the engine's end)"
+  expect 'own arms hidden, Items.StrongArms drawn in its hand' 40
+  pause 2 # settle: the parts of the style on both
+  parts "$1 ($2), arms out"
 }
 off() {
   pcmd test arms holster
@@ -46,11 +64,11 @@ styles=('0 2 3' '3 0 1' '1 1 2' '4 3 0')
 for i in $(seq 1 "$rounds"); do
   wear "round $i" "${styles[$((i % 4))]}"
   off 13
-  pquery parts loose
-  read -r _ loose <<<"$parts"
-  note "round $i, arms away: its V $parts"
-  [ "$loose" -le $((loose0 + 12)) ] || fail "round $i: $((loose - loose0)) parts stay on its V"
+  parts "round $i, arms away"
 done
+grown=$((loose - loose0)) bodygrown=$((body - body0))
+note "came to stay on its V: $(comm -13 <(echo "$v0") <(names v) | tr '\n' ' ')"
+note "came to stay on its body here: $(comm -13 <(echo "$b0") <(names body) | tr '\n' ' ')"
 wear 'at once 1' '3 0 1'
 off 1
 wear 'at once 2' '0 2 3'
@@ -58,15 +76,18 @@ mark
 pcmd coop leave
 expect 'player [0-9]+ left' 13
 pause 13 # settle: every pair let go
-# shellcheck disable=SC2154 # scenario.sh's
 pcmd coop join "127.0.0.1:$game_port"
 expect_partner 'in the session as player [0-9]+' 30
 expect 'joined \(player [0-9]+' 15
 wear 'after a join' '3 0 1'
-note "the most on its V: $most of 192"
+note "parts guard: $(run_lines partner | grep -acE 'parts guard: a body') time(s) on the partner's game, $(run_lines | grep -acE 'parts guard: a body') on ours"
 cmd test style off
 pcmd test style off
 pcmd test arms holster
-reject 'engine: .*arm tint off'
+cmd test tint on
+pcmd test tint on
+[ "$grown" -le 4 ] || fail "$grown parts came to stay on its V"
+[ "$bodygrown" -le 4 ] || fail "$bodygrown parts came to stay on its body here"
+reject 'engine: .*(arm tint|parts guard) off'
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

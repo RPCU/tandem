@@ -222,10 +222,14 @@ void CheckArmTint() {
     FeatureOn(feature);
 }
 
-bool ArmTintOn() { return g_known.ok; }
+static bool g_testOff = false; // game thread
+
+bool ArmTintOn() { return g_known.ok && !g_testOff; }
+
+void TestArmTint(bool on) { g_testOff = !on; }
 
 CName ArmTint(RED4ext::ent::IComponent *component, std::uint64_t colours) {
-  if (!component || colours == 0 || !g_known.ok)
+  if (!component || colours == 0 || !ArmTintOn())
     return {};
   auto *path = Value<std::uint64_t>(component, "mesh");
   auto *shown = Value<CName>(component, "meshAppearance");

@@ -8,6 +8,8 @@
 //   test scene A B          the scene's pair alone (0xRRGGBB in decimal,
 //                           linear), as if our V had a style: what styled
 //                           plates with no colours of their own are drawn in
+//   test tint off|on        a partner's plates left as they are on our game,
+//                           from its next body on; on again by the reset
 //   test noon               the world's clock on to the next noon, to judge
 //                           colours by (never back; the clock stays there;
 //                           from 11 to 14 h it is left alone)
@@ -29,6 +31,11 @@ public abstract class TandemStyleTest {
         time.SetGameTimeBySeconds(now + (day + day / 2 - now % day) % day);
       }
       TandemNative.Log(s"test style: noon (it was \(hour) h)");
+      return true;
+    }
+    if StrBeginsWith(command, "test tint ") {
+      TandemNative.TestArmTint(!Equals(command, "test tint off"));
+      TandemNative.Log(s"test style: a partner's plates \(Equals(command, "test tint off") ? "left as they are" : "in its own colours")");
       return true;
     }
     if !StrBeginsWith(command, "test style ") && !StrBeginsWith(command, "test scene ") {
@@ -100,6 +107,7 @@ public abstract class TandemStyleTest {
   // The test reset: our V without the tests' style. (A V that came with one of
   // its own is not given it back: a test save has none.)
   public static func Back(player: ref<PlayerPuppet>) -> Void {
+    TandemNative.TestArmTint(true);
     if !IsDefined(player) || !player.tandemTestStyle {
       return;
     }

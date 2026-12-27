@@ -135,6 +135,7 @@ add_library(tandem SHARED
   src/engine/hooks.cpp
   src/engine/forceguard.cpp
   src/engine/guards.cpp
+  src/engine/partsguard.cpp
   src/engine/crowd.cpp
   src/engine/riders.cpp
   src/engine/nodeprops.cpp

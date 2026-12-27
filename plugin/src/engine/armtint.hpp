@@ -24,6 +24,8 @@ namespace tandem::plugin::engine {
 // picture could not be made: a partner's plates are in the scene's pair.
 void CheckArmTint();
 bool ArmTintOn();
+// (tests) Off: no plate is touched from now on, and none told as degraded.
+void TestArmTint(bool on);
 
 // The appearance this mesh component is to be changed to for its plates to be
 // in `colours` (Appearance.armColours; 0: none), or kArmTintWaits while its

@@ -67,6 +67,7 @@ inline constexpr std::string_view kSceneSections = "scene sections";
 inline constexpr std::string_view kSceneFades = "scene fades";
 inline constexpr std::string_view kVehicleTeleportGuard = "vehicle teleport guard";
 inline constexpr std::string_view kVehicleCameraGuard = "vehicle camera guard";
+inline constexpr std::string_view kPartsGuard = "parts guard";
 inline constexpr std::string_view kPartnerRiders = "partner riders";
 inline constexpr std::string_view kNpcRarity = "npc rarity";
 inline constexpr std::string_view kKinematicForceGuard = "kinematic force guard";

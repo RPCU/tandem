@@ -728,21 +728,24 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   its blob (+0x88) has a deferred buffer (+0x78), `LoadRefAsync` (3857663888)
   gives a copy, whose +0x18 is set when it is there. [2.51-offline]
 
-### 13.533 The parts of a body that hang from no other are gathered in a list of 192, with no check (2026-12-27, a dump of `pair-arms-wear` 16:56, 2.51 read)
+### 13.533 The parts of a body that hang from no other are gathered in a list of 192, with no check (2026-12-27, a dump of two games' styled arms at 16:56, 2.51 read)
 
-- **The crash**: a write in `0x1417AD4E0`, at `0x1417AD605`. It goes through an
-  entity's components (+0xA0, count +0xAC) as parts were put on it (its caller
-  `0x1417A9FB0`), and notes each placed one (`entIPlacedComponent`) without a
-  transform binding (`0x1417A9040`), to hang it from the body's root: 16 bytes
-  each on its stack, the count right behind the 192nd. The 193rd overwrites the
-  count with its own address, the 194th is written wherever that points.
-  [2.51-offline]
-- In the dump the 192 are 192 different parts, the 193rd's address is the count,
-  and 27 more components were to come. Our own V, 0.17 s after a third style was
-  put on it with its gorilla arms just drawn; a partner's plates were not at
-  work. Whether each style leaves parts behind, or V has near 192 at any time and
-  the old and the new arms are there together: `test query loose`,
-  `pair-arms-wear`. [unverified]
+- **The crash**: a write in `0x1417AD4E0` (2098209992), at `0x1417AD605`. As
+  parts are put on an entity (its caller `0x1417A9FB0`) it goes through the
+  entity's components (+0xA0, count +0xAC) and gathers each placed one
+  (`entIPlacedComponent`) that hangs from no other (`0x1417A9040`, 2134974303: no
+  `entITransformAttachment` that is on), to hang it from the body's root or
+  skeleton: 16 bytes each on its stack, the count right behind the 192nd. The
+  193rd overwrites the count with its own address, the 194th is written wherever
+  that points. [2.51-offline]
+- What an earlier pass hung (an attachment's +0x50, bit 2) is taken off first
+  (`0x1417A9140`, 4011596609), so all of them are gathered each time. Both read
+  the entity's list and nothing else of it; each part is looked at by itself. So
+  a list can be handed over in stretches, and no part is left out. [2.51-offline]
+- In the dump the 192 are 192 different parts, the count is the 193rd's address,
+  27 more components were to come. By the timing it was our V, 0.17 s after a
+  third glamdoc's style was put on it, its gorilla arms just drawn. What fills
+  the list: `test query loose`. [unverified]
 - Barghest's holstered gorilla arms (`…_barghest__cyberware_01_tpp.app`) name
   their parts as drawn ones (`a0_005_ma__strongarms_l`), the only brand of the
   gorilla arms that does; its drawn hand has 25 and 24 materials, its holstered

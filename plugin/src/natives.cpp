@@ -19,6 +19,7 @@
 #include "engine/look.hpp"
 #include "engine/lookkind.hpp"
 #include "engine/ownlook.hpp"
+#include "engine/partsguard.hpp"
 #include "engine/physics.hpp"
 #include "engine/pose.hpp"
 #include "engine/posescan.hpp"
@@ -50,7 +51,6 @@
 #include "tandem/session.hpp"
 #include "tandem/weather.hpp"
 
-#include <RED4ext/Scripting/Natives/entIPlacedComponent.hpp>
 #include <RedLib.hpp>
 
 #include <windows.h>
@@ -1090,16 +1090,12 @@ struct TandemNative : Red::IScriptable {
     return entity && engine::HasOwnLook(entity->entityID.hash);
   }
 
-  // (tests) The body's placed parts without a transform binding.
+  // (tests) engine/partsguard.hpp: a body's parts that hang from no other.
   static std::int32_t LooseParts(Red::Handle<Red::ent::Entity> entity) {
-    auto *placed = RED4ext::CRTTISystem::Get()->GetClass("entIPlacedComponent");
-    std::int32_t loose = 0;
-    if (entity && placed)
-      for (const auto &component : entity->components)
-        if (component && component->GetType()->IsA(placed) &&
-            !static_cast<RED4ext::ent::IPlacedComponent *>(component.GetPtr())->parentTransform)
-          ++loose;
-    return loose;
+    return engine::LooseParts(entity.GetPtr());
+  }
+  static Red::CString LoosePartNames(Red::Handle<Red::ent::Entity> entity) {
+    return Red::CString(engine::LoosePartNames(entity.GetPtr()).c_str());
   }
 
   // The arm cyberware drawn in this puppet's hand (`arms`:
@@ -1168,6 +1164,8 @@ struct TandemNative : Red::IScriptable {
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
     return engine::ArmTint(component.GetPtr(), appearance ? appearance->armColours : 0);
   }
+  // (tests) A partner's plates left as they are, as if the tint were off.
+  static void TestArmTint(bool on) { engine::TestArmTint(on); }
   inline static puppets::SceneArmColours s_armColours;
 
   // What this puppet's morph target manager is still to be asked for its
@@ -3353,9 +3351,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ArmColour);
   RTTI_METHOD(ArmColoursWhose);
   RTTI_METHOD(ArmTint);
+  RTTI_METHOD(TestArmTint);
   RTTI_METHOD(TakeShape);
   RTTI_METHOD(HasOwnLook);
   RTTI_METHOD(LooseParts);
+  RTTI_METHOD(LoosePartNames);
   RTTI_METHOD(WearFeet);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);

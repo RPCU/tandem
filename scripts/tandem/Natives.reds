@@ -706,10 +706,11 @@ public native class TandemNative extends IScriptable {
   // Whether this puppet took nothing of our V's look as its body started: all
   // it wears is ours to put on, its drawn arms too (DrawArms).
   public static native func HasOwnLook(entity: ref<Entity>) -> Bool
-  // (tests) How many parts of this body hang from no other: the engine keeps
-  // 192 at most as parts are put on it, and dies at the next (research
-  // appearance.md §13.533).
+  // (tests) A body's parts that hang from no other, which the engine has room
+  // for 192 of (the plugin's engine/partsguard.hpp): how many (-1: not known),
+  // and their names, each once with how often.
   public static native func LooseParts(entity: ref<Entity>) -> Int32
+  public static native func LoosePartNames(entity: ref<Entity>) -> String
   // The arm cyberware drawn in a puppet's hand (arms: 0 none, 1 mantis
   // blades, 2 gorilla arms, 3 monowire, 4 launcher): its meshes on the body,
   // in its player's own skin and style. The keys put on, 0 nothing to change,
@@ -725,6 +726,8 @@ public native class TandemNative extends IScriptable {
   // to be in this player's own two colours; n"tandem_tint_waits": their picture
   // is being made, ask again; None: nothing to change (no plates, or they are).
   public static native func ArmTint(component: ref<IComponent>, player: Uint32) -> CName
+  // (tests) false: a partner's plates left as they are from now on.
+  public static native func TestArmTint(on: Bool) -> Void
   // This player's puppet holds mantis blades (`entity`: its body, or the
   // item): put out while their own graph has them folded. True: found on it;
   // null: let go.
