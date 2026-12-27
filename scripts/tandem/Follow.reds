@@ -19,15 +19,20 @@ public class TandemFollow {
   private let m_listening: Bool;
   private let m_held: Bool;
   private let m_taken: Bool;
+  // The colour of the route to a partner's mark (Route.reds).
+  private let m_route: ref<TandemRoute>;
   // The markers offered already.
   private let m_asked: array<Uint64>;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
+    this.m_route = new TandemRoute();
+    this.m_route.Start(game);
   }
 
   public func Stop() -> Void {
     this.End();
+    this.m_route.Stop();
     ArrayClear(this.m_asked);
   }
 
@@ -49,6 +54,7 @@ public class TandemFollow {
       this.m_lastLook = now;
       this.Look(now, system, waypoints, busy);
     }
+    this.m_route.Tick(now);
   }
 
   // Twice a second: whether what is offered still stands (the marker there,

@@ -131,7 +131,12 @@ recommendation below as built, and no text chat (6).
    NAME's waypoint" on the phone's key for 15 s, once per waypoint; a press
    tracks the marker as the map does (`TandemStory.TrackPin`; not offered with
    the feature `activity marks` off), and the route moves with it, however it
-   came to be tracked. Without the press nothing is tracked. **With nothing tracked by hand, the tracked
+   came to be tracked. Without the press nothing is tracked. **Its route has a
+   colour of its own** (`Route.reds`, not run in game): the line of what is
+   tracked by hand takes the purple of Delamain's route while that is a
+   partner's waypoint, ping or marker, on the minimap and the world map; the
+   game draws the player's own pin and the tracked quest in one yellow (research
+   `ui.md` §13.525). The tracked quest is never touched. **With nothing tracked by hand, the tracked
    objective is the waypoint** (`WaypointKind::Objective`, protocol 9):
    `JournalManager.GetTrackedEntry` as a `JournalQuestObjectiveBase`, its
    quest mappins' positions
