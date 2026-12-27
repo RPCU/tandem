@@ -383,7 +383,11 @@ public class TandemCorpses {
     let inSeat = VehicleComponent.IsMountedToVehicle(body.GetGame(), body);
     let last = TandemPresence.LastDyingReaction(watch.npc);
     let state = TandemCorpses.RagdollState(body);
-    if TandemPresence.UnreadLiesAsCopies(watch.npc, inSeat) {
+    if TandemOutcomes.IsChild(body) {
+      // Killed on our own game alone (Outcomes.reds IsChild): it has neither a
+      // death animation nor a ragdoll, on any game.
+      TandemNative.Log(s"corpse: npc \(watch.npc) is a child: the game has no death for it on any game, nothing to send");
+    } else if TandemPresence.UnreadLiesAsCopies(watch.npc, inSeat) {
       TandemNative.Log(s"corpse: npc \(watch.npc) lies in its death animation, never ragdolled (\(why); \(state)): its copies play the same death, nothing to send");
     } else {
       let seated = inSeat ? ", in a vehicle seat" : "";

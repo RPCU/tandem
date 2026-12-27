@@ -446,7 +446,8 @@ and apply, research `engine/presence.md` §13.162).
   copies lie as it does (`corpse: npc N lies in its death animation, never
 ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   game since; a death with no hit tells one too, `npcs.md`, `DiesUnhit`);
-  else the `corpse pose` fallback, naming its last reaction.
+  else the `corpse pose` fallback, naming its last reaction. A child's
+  (research §13.526) is none: it has no death animation nor ragdoll anywhere.
   A body gone before it was read (streamed out, removed) ends with a debug
   line, no fallback: its copies go with it. One
   read and sent, unreadable since (put to sleep), is no more watched: its

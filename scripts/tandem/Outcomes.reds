@@ -429,10 +429,16 @@ public class TandemOutcomes {
     }
   }
 
+  // script logic: a chain of guards, each another rule's answer (a child, the
+  // scene's and the duel's refusals), around one engine call
   private func TakeStrike(event: TandemFightEvent, npcs: ref<TandemNpcs>) -> Void {
     let body = GameInstance.FindEntityByID(this.m_game, npcs.EntityOfNpc(event.npc)) as ScriptedPuppet;
     if !IsDefined(body) || body.IsDead() {
       TandemNative.Log(s"outcomes: player \(event.player)'s strike on \(event.npc): no live NPC");
+      return;
+    }
+    if TandemOutcomes.IsChild(body) {
+      TandemNative.LogDebug(s"outcomes: player \(event.player)'s strike on \(event.npc) dropped: a child");
       return;
     }
     if (event.flags & 7168) != 0 {
@@ -570,6 +576,17 @@ public class TandemOutcomes {
     if !body.IsCharacterCivilian() && Equals(GameObject.GetAttitudeBetween(body, attacker), EAIAttitude.AIA_Hostile) {
       TargetTrackingExtension.InjectThreat(body, attacker);
     }
+  }
+
+  // A child of the crowd: the game never hurts one. V's gun lowers at one,
+  // a driving V's game takes them off the street
+  // (DespawnChildCommunityWhenPlayerInVehicle), and their bodies have no hit,
+  // death or ragdoll animation (research npcs.md §13.526). A partner's car, or
+  // its NPC's bullet, met our copy of one all the same: its strike killed it,
+  // and it stayed there dead on its feet. Nothing from another game hurts one.
+  public static func IsChild(body: ref<ScriptedPuppet>) -> Bool {
+    let record = IsDefined(body) ? TweakDBInterface.GetCharacterRecord(body.GetRecordID()) : null;
+    return IsDefined(record) && record.IsChild() || IsDefined(body) && body.IsCharacterChildren();
   }
 
   // Vanilla never kills this NPC by a hit before it lies defeated
