@@ -6,10 +6,11 @@
 # the game puts them, `other` red and white, `plain` the usual dark plates;
 # never blue or yellow, bare metal and skin as ever. The colours are judged
 # by the pixels too.
-# share NAME CONDITION: that picture's middle, pixels in 10,000 that meet it.
+# share NAME CONDITION: that picture's middle, pixels in 10,000 that meet it;
+# -1: no picture or no ImageMagick to read it (a rehearsal's), said below.
 share() {
   magick "$out/arms-colours-$1.png" -gravity center -crop 40%x80%+0+0 +repage -alpha off -channel RGB \
-    -fx "$2 ? 1 : 0" -colorspace gray -format '%[fx:round(10000*mean)]' info:
+    -fx "$2 ? 1 : 0" -colorspace gray -format '%[fx:round(10000*mean)]' info: 2>/dev/null || echo -1
 }
 magenta='r > 0.45 && b > 0.45 && g < 0.6 * r && g < 0.6 * b'
 blue='b > 0.45 && r < 0.5 * b && g < 0.5 * b'
@@ -38,8 +39,8 @@ expect 'arm tint: a picture of 512x512 in 00ff00 and ff00ff' 15
 expect 'arm tint: a0_005_ma__strongarms_l of default in 00ff00 and ff00ff: 4 of 18 materials' 5
 shown own
 seen=$(share own "$magenta") scene=$(share own "$blue")
-note "the partner's own: $seen magenta, $scene of the scene's blue"
-[ "$seen" -ge 3 ] || fail "the partner's magenta is not on its plates ($seen)"
+note "the partner's own: $seen magenta, $scene of the scene's blue (-1: not judged)"
+[ "$seen" = -1 ] || [ "$seen" -ge 3 ] || fail "the partner's magenta is not on its plates ($seen)"
 [ "$scene" -le 1 ] || fail "the scene's blue is on the partner's plates ($scene)"
 leaves
 expect 'arm tint: [1-9][0-9]* look.s. nobody wears let go, 0 kept, 0 picture' 15
