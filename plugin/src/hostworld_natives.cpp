@@ -391,6 +391,8 @@ struct TandemWorldOverlay : Red::IScriptable {
     story.VLockersCarried().clear();
     story.Home().Loaded(now);
     vrecord::Begins(story.VHand(), story.VJoinStamp(), loaded);
+    if (loaded)
+      story.VSaveTold() = false;
     story.HostWorldUsed() = false;
     // A save loaded by the player as we waited for a lost line: no waiting in
     // place any more, its saves are the game's (the tries go on, 5 s apart).
@@ -488,6 +490,12 @@ struct TandemWorldOverlay : Red::IScriptable {
   static void SaveStamps(std::uint64_t owed, std::uint64_t took) {
     auto &story = Story::Get();
     story.VStamps() = {.owed = owed, .took = took};
+    // The first told since a load are the save's: only those say what a save
+    // on disk holds (RecordLoad); the later ones are the running game's.
+    if (!story.VSaveTold()) {
+      story.VSaveTold() = true;
+      story.VSaveStamps() = story.VStamps();
+    }
   }
   // The trades it says our V agreed to (trade::Packed), told with them; and
   // those of the record just given, for the next save.
@@ -688,7 +696,7 @@ struct TandemWorldOverlay : Red::IScriptable {
       if (loaded.record)
         story.VShelf().push_back({file, std::move(*loaded.record)});
     }
-    for (const auto &file : vrecord::Taken(story.VShelf(), story.VStamps(), story.VHand())) {
+    for (const auto &file : vrecord::Taken(story.VShelf(), story.VSaveStamps(), story.VHand())) {
       log::Info("home: {} is in this save already: done with", file);
       remove(dir / file);
       std::erase_if(story.VShelf(),

@@ -1950,23 +1950,24 @@ struct GivenInASession {
   Snapshot saved = Base();   // and its V
   Hand hand;
   Stamps running;
+  Stamps loaded; // the loaded save's (VSaveStamps)
   std::uint64_t joinStamp{};
 
   GivenInASession() {
     Record record{.session = 1000, .baseline = Base(), .now = Base()};
     record.now.money += 777;
     disk = {{"vrecord-1000.txt", record}};
-    save = {.owed = 1000, .took = 0};
+    save = loaded = {.owed = 1000, .took = 0};
     // Given: the running game's V has them, its stamps say so (RecordGiven).
     hand = {.record = record, .file = "vrecord-1000.txt", .owing = true};
     running = {.owed = 0, .took = 1000};
   }
   // As hostworld_natives.cpp: HomeLoaded, then RecordLoad with those stamps.
-  void StoryBegins(bool loaded) {
-    if (loaded)
-      running = save;
-    Begins(hand, joinStamp, loaded);
-    for (const auto &file : Taken(disk, running, hand))
+  void StoryBegins(bool load) {
+    if (load)
+      running = loaded = save;
+    Begins(hand, joinStamp, load);
+    for (const auto &file : Taken(disk, loaded, hand))
       std::erase_if(disk, [&](const Shelved &shelved) { return shelved.file == file; });
   }
   // What a start after a crash gives: the money the V has then.
@@ -1996,6 +1997,37 @@ TEST_CASE("home: gains given in a session outlive it, no save holding them") {
   again.save = {.owed = 0, .took = 1000};
   again.saved.money = with;
   CHECK(again.MoneyAtTheNextLoad() == with);
+  CHECK(again.disk.empty());
+}
+
+// A join chosen inside a session: "home first", our own save loads and the join
+// begins with it, the gains given in the new session, no save between
+// (instance c, 2026-12-27 12:02).
+TEST_CASE("home: gains carried into a session joined from another outlive every way on") {
+  const auto with = Base().money + 777;
+  const auto carried = [] {
+    GivenInASession s;
+    // The host's world applies: the record goes on as this session's, in force
+    // again (Begin), its writes with what the V earns there.
+    CHECK(Begin(s.hand, 3000, s.saved, {"vrecord-1000.txt"}));
+    s.hand.record.now.money += 23;
+    Put(s.disk, s.hand.file, s.hand.record);
+    return s;
+  };
+  // A crash there: both sessions' gains, by the one record.
+  auto crash = carried();
+  CHECK(crash.MoneyAtTheNextLoad() == with + 23);
+  // That session ends and another begins with no load and no save between
+  // (whatever led there: a load that never came): the running game's stamps say
+  // the record is taken, no save does; it stays.
+  auto again = carried();
+  again.StoryBegins(false);
+  REQUIRE(again.disk.size() == 1);
+  CHECK(again.MoneyAtTheNextLoad() == with + 23);
+  // Its gains saved at home, at last: once.
+  again.save = {.owed = 0, .took = 1000};
+  again.saved.money = with + 23;
+  CHECK(again.MoneyAtTheNextLoad() == with + 23);
   CHECK(again.disk.empty());
 }
 

@@ -202,6 +202,10 @@ public:
   // What the loaded save says of the records (the script's persistent
   // fields, told at each load and as they change).
   vrecord::Stamps &VStamps() { return m_vstamps; }
+  // The loaded save's own (RecordLoad), and whether they were told since the
+  // load.
+  vrecord::Stamps &VSaveStamps() { return m_vsaveStamps; }
+  bool &VSaveTold() { return m_vsaveTold; }
   // The save this world was loaded from (campaign_natives.cpp WorldLoaded).
   vrecord::SaveSeen &VSave() { return m_vsave; }
   // The stamp the join's save was written with (0: none): the session's
@@ -295,6 +299,8 @@ private:
   progress::Home m_home;
   vrecord::Hand m_vhand;
   vrecord::Stamps m_vstamps;
+  vrecord::Stamps m_vsaveStamps;
+  bool m_vsaveTold{};
   vrecord::SaveSeen m_vsave;
   std::uint64_t m_vjoinStamp{};
   std::string m_vbagsRecord;
