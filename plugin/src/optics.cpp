@@ -35,7 +35,7 @@ std::optional<proto::OpticsView> Optics::Take() {
 bool Optics::Push(const proto::OpticsView &view, std::uint64_t nowUs) {
   std::lock_guard _(m_lock);
   auto &entry = m_tracks[view.player];
-  if (!entry.track.Push(view.camera))
+  if (!entry.track.Push(view.camera, nowUs))
     return false;
   entry.heardUs = nowUs;
   if (entry.views++ > 0)

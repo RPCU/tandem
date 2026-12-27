@@ -1623,6 +1623,40 @@ TEST_CASE("the watch camera: a view survives the wire, a cut is told from a move
   CHECK_FALSE(scene::IsCut(a, b, 0.033f));
 }
 
+TEST_CASE("a guest's camera track: a camera that moves goes on evenly, whatever the line takes") {
+  // 30 views a second of a camera at 3 m/s, `transitUs` on their way, drawn 60
+  // times a second: the frames it stood still, over the last three seconds.
+  const auto still = [](std::uint64_t transitUs, bool told) {
+    constexpr std::uint64_t kStep = 33'333, kFrame = 16'667;
+    scene::CameraTrack track;
+    std::uint32_t seq = 0;
+    std::uint64_t at = kT0;
+    int out = 0;
+    float last = -1.f;
+    for (std::uint64_t now = kT0; now < kT0 + 5'000'000; now += kFrame) {
+      for (; at + transitUs <= now; at += kStep) {
+        const float x = 3.f * static_cast<float>(at - kT0) / 1e6f;
+        auto camera = scene::PackCamera(1, {{x, 0.f, 2.f}, {}, 50.f}, false);
+        camera.seq = ++seq;
+        camera.timeUs = at;
+        track.Push(camera, told ? at + transitUs : 0);
+      }
+      scene::CameraView view;
+      if (now < kT0 + 2'000'000 || !track.At(now, view))
+        continue;
+      out += view.position.x == last ? 1 : 0;
+      last = view.position.x;
+    }
+    return out;
+  };
+  for (const std::uint64_t transitUs : {2'000ull, 40'000ull, 90'000ull, 200'000ull}) {
+    CAPTURE(transitUs);
+    CHECK(still(transitUs, true) == 0);
+  }
+  // Without the line's part (as it was): half the frames of a 90 ms line.
+  CHECK(still(90'000, false) > 60);
+}
+
 TEST_CASE("a guest's camera track: drawn in the past, blended, a cut jumps, a silence ends it") {
   scene::CameraTrack track;
   scene::CameraView out;

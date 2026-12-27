@@ -117,7 +117,7 @@ public:
   // and the one to show now (game thread).
   void SubmitCamera(const proto::SceneCamera &camera);
   std::optional<proto::SceneCamera> TakeCamera();
-  void PushCamera(const proto::SceneCamera &camera);
+  void PushCamera(const proto::SceneCamera &camera, std::uint64_t hostNowUs);
   bool CameraAt(std::uint64_t hostNowUs, std::uint32_t play, scene::CameraView &out);
   // Guest, spectating: the host's view now, whatever play it is of (a scene
   // or a moment outside one).
