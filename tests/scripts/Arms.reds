@@ -114,12 +114,12 @@ public static func VmTestSets(puppet: ref<TandemPuppet>, body: ref<GameObject>) 
 
 @replaceMethod(TandemArms)
 public static func Number(drawn: TweakDBID) -> Int32 {
-  return drawn == t"Items.NanoWires" ? 3 : drawn == t"Items.MantisBlades" ? 1 : drawn == t"Items.ProjectileLauncher" ? 4 : 0;
+  return drawn == t"Items.NanoWires" ? 3 : drawn == t"Items.MantisBlades" ? 1 : drawn == t"Items.ProjectileLauncher" ? 4 : drawn == t"Items.StrongArms" ? 2 : 0;
 }
 
 @replaceMethod(TandemArms)
 public static func Drawn(body: ref<GameObject>) -> TweakDBID {
-  return TandemVmGetInt("monowire") == 1 ? t"Items.NanoWires" : TDBID.None();
+  return TandemVmGetInt("monowire") == 1 ? t"Items.NanoWires" : TandemVmGetInt("fists") == 1 ? t"Items.StrongArms" : TDBID.None();
 }
 
 public class TandemVmTestArms {
@@ -231,6 +231,30 @@ public class TandemVmTestArms {
     TandemVmAssert(!TandemArms.TwoSets(his, 3, true), "a brand's, or a woman's");
     TandemVmAssert(TandemArms.TwoSets(TandemVmTestArms.Both(his, wire), 3, false), "ours over his");
     TandemVmAssert(!TandemArms.TwoSets(["a0_003_wa__mantisblade_upperarm_left", "a0_003_wa__mantisblade_right", "a0_003_wa__mantisblade_left", "a0_003_wa__mantisblade_right_blade", "a0_003_wa__mantisblade_left_blade"], 1, false), "a woman's blades");
+  }
+
+  // One brand's holstered gorilla arms (Barghest's) are named as drawn ones
+  // are: his own stayed on under the drawn pair, and "two sets" was said, as
+  // he changed his style (pair-arms-colours, 2026-12-27: its log's names).
+  public static func TestHisOwnHolsteredFistsNamedAsDrawn() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let him = new VmMeshedPuppet();
+    let puppet = new TandemPuppet();
+    puppet.bodyOn = true;
+    him.VmWear(["a0_000_pma_base__nails_l", "a0_005_ma__strongarms_r", "a0_005_ma__strongarms_cyberware_r", "a0_005_ma__strongarms_cyberware_l", "a0_005_ma__strongarms_l"], false);
+    TandemVmSetInt("drawAnswer", 3);
+    TandemVmSetInt("fists", 1);
+    TandemArms.VmTestOther(puppet, him, t"Items.StrongArms");
+    TandemVmEqualInt(ArraySize(puppet.armsOwn), 4, "his own four, before the drawn ones came");
+    TandemVmEqualInt(TandemArms.ItemHands(him, puppet.armsOwn), 0, "none of the item's yet: his own stay");
+    him.VmWear(["a0_005_ma__strongarms_int_r", "a0_005_ma__strongarms_r", "a0_005_ma__strongarms_cyberware_r", "a0_005_ma__strongarms_cyberware_l", "a0_005_ma__strongarms_int_l", "a0_005_ma__strongarms_l", "a0_005_ma__strongarms_l", "a0_005_ma__strongarms_r"], false);
+    TandemVmEqualInt(TandemArms.ItemHands(him, puppet.armsOwn), 4, "the drawn ones alone");
+    TandemVmEqualInt(TandemArms.VmTestOwn(puppet, him), 5, "his own five go (Hide takes these)");
+    // Blades drawn straight from the fists: those there now are no part of his look.
+    TandemArms.VmTestOther(puppet, him, t"Items.MantisBlades");
+    TandemVmEqualInt(ArraySize(puppet.armsOwn), 4, "the drawn fists are not taken for his own");
+    TandemVmSetInt("fists", 0);
   }
 
   // His own holstered monowire has the very names of a brand's drawn one
