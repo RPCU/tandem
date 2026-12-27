@@ -672,8 +672,11 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
 - At 0.7 (plates) and 0.3 (twist, elbow) of their size the least room under
   that coat goes from 8 to 17 mm below the elbow, from 8 to 14 mm further
   down, and the styled plate is 3 to 7 mm inside; past the wrist nothing
-  moves. [2.51-offline] In game: not seen. [unverified]
-- **A garment's reach**: `CMesh.boundingBox` in the bind pose, both bodies'
-  elbow 0.36 m and wrist 0.466 m to the side: that coat 0.53, a jacket 0.52, a
-  shirt 0.45, `Coat_04_rich_02` 0.42 (it ends at the elbow, and is tagged
-  `LongSleeve`), a tank top 0.17. [2.51-offline]
+  moves. [2.51-offline] In game the arms are drawn so, and nothing comes
+  through three long sleeves (`arms-sleeves` 14:04). [2.51-tested]
+- **A garment's reach** to the side (`CMesh.boundingBox` in the bind pose; the
+  elbow at 0.36 m): of the 112 torso garments with sleeves, a man's to the elbow
+  or a little past it 0.38 to 0.474, to the wrist from 0.489; a woman's 0.38 to
+  0.446 and from 0.451. `Coat_04_rich_02` ends at the elbow with a wide cuff
+  (0.458, 0.416) and is tagged `LongSleeve`. A shirt under a coat may have its
+  sleeves not drawn, its measure the same. [2.51-offline]

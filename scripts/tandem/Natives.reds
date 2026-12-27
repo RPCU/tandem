@@ -724,7 +724,7 @@ public native class TandemNative extends IScriptable {
   // This player's gorilla arms (`entity`: the item, or its body): their
   // forearms small enough for the sleeves `body` wears down to its wrists, as
   // they are under any other. True: found on it; null: let go.
-  public static native func PoseSleeves(player: Uint32, entity: ref<Entity>, body: ref<Entity>) -> Bool
+  public static native func PoseSleeves(player: Uint32, entity: ref<Entity>, body: ref<Entity>, male: Bool) -> Bool
   // Our V has its launcher out and its right hand empty: that arm, which
   // the game leaves straight out to the side, is sent hanging.
   public static native func PoseLauncher(drawn: Bool)
