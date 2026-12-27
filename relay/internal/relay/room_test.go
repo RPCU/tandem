@@ -70,6 +70,36 @@ func TestLivingGuestsKeepTheirPlaces(t *testing.T) {
 	}
 }
 
+// Every guest has the session's secret: only a guest's own key gets its channel
+// from another address, or a player with the code took a partner's place as
+// soon as that one was silent for a moment.
+func TestAGuestsChannelIsAskedForWithItsOwnKey(t *testing.T) {
+	s := newServer(t)
+	now := time.Now()
+	key, wrong := [GuestKeySize]byte{1, 2, 3}, [GuestKeySize]byte{1, 2, 4}
+	mustHandle(t, s, hostA, RegisterHost(secret, token), now)
+	ch := mustHandle(t, s, guestA, RegisterGuestAs(secret, key), now).Channel
+
+	now = now.Add(2 * movedAfter) // silent, as one whose line hangs
+	for name, req := range map[string][]byte{
+		"another guest's key": RejoinGuestAs(secret, ch, wrong),
+		"no key":              RejoinGuest(secret, ch),
+	} {
+		if r := mustHandle(t, s, nobody, req, now); !r.Registered || r.Channel == ch {
+			t.Fatalf("%s: %+v", name, r)
+		}
+		s.forget(nobody)
+	}
+	out, ok := s.handle(guestA, Data(0, []byte("still here")), now)
+	if r := mustReply(t, out, ok); out.to != hostA || r.Channel != ch {
+		t.Fatalf("the silent one lost its place: %+v", r)
+	}
+	now = now.Add(2 * movedAfter)
+	if r := mustHandle(t, s, guestB, RejoinGuestAs(secret, ch, key), now); r.Channel != ch {
+		t.Fatalf("its own key, a new address: %+v", r)
+	}
+}
+
 // A player's address changes mid-session (Wi-Fi to cable, a router that
 // started again, a VPN): asked for from the new one, its channel is still
 // its own, so the host's game hears the same player and nothing ends.

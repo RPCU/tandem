@@ -11,7 +11,7 @@
 //	magic "TNR1" (4) | type (1) | body
 //
 //	RegisterHost  (1)  secret (16) | host token (32) | zero padding to 64 bytes
-//	RegisterGuest (2)  secret (16) | zero padding to 64 bytes
+//	RegisterGuest (2)  secret (16) | guest key (16) | zero padding to 64 bytes
 //	Registered    (3)  channel (2)                 relay -> client
 //	Data          (4)  channel (2) | payload
 //	Keepalive     (5)  -                           client -> relay
@@ -21,7 +21,7 @@
 //	ResolveCode   (9)  code (6) | zero padding to 64 bytes
 //	Secret        (10) secret (16)                 relay -> guest
 //	Redirect      (11) family (1) | address (4 or 16) | port (2)  relay -> client
-//	RejoinGuest   (12) secret (16) | channel (2) | zero padding to 64 bytes
+//	RejoinGuest   (12) secret (16) | channel (2) | guest key (16) | zero padding to 64 bytes
 //	ReclaimCode   (13) secret (16) | code (6) | seconds left (2) | zero padding to 64 bytes
 //	Addresses     (14) flags (1) | count (1) | count x (IPv4 (4) | port (2)) | zero padding to 64 bytes
 //	Introduce     (15) channel (2) | nonce (4) | flags (1) | public IPv4 (4) | port (2) | LAN IPv4 (4) | port (2)  relay -> client
@@ -44,6 +44,12 @@
 //	SessionList   (32) region (1) | shard (1) | next region (1) | next shard (1) | label length (1) | label | count (1) |
 //	                   count x (code (6) | flags (1) | players (1) | max (1) | protocol (2) | game (2) | release (3) | name length (1) | name)  relay -> anyone
 //	ResolveCodeProved (33) code (6) | stamp (4) | bits (1) | mac (16) | nonce (8) | zero padding to 64 bytes
+//
+// The guest key is the guest's own, made anew by each game that joins and told
+// to nobody else: every guest has the session's secret, and with it alone could
+// ask for the channel of another who fell silent (registerGuest). Zeros: a
+// guest from before it, whose place anyone may ask for as before. A relay from
+// before it takes it for padding.
 //
 // The lobby list (lobby.go): a registered host whose player chose "public"
 // lists its session (Announce, every refresh; flags 0 takes it off), shown
@@ -193,6 +199,9 @@ const (
 	typeResolveCodeProved msgType = 33
 )
 
+// GuestKeySize: a guest's own key (RegisterGuest, RejoinGuest).
+const GuestKeySize = 16
+
 // KeepSecretSize: an open host's kept-code secret (RegisterHostOpenKeep),
 // what fits after RegisterHostOpen's fields in 64 bytes.
 const KeepSecretSize = 14
@@ -305,6 +314,8 @@ type datagram struct {
 	code    [CodeSize]byte
 	// ReclaimCode: the code's seconds left.
 	left uint16
+	// RegisterGuest, RejoinGuest: the guest's own key.
+	guestKey [GuestKeySize]byte
 	// Addresses.
 	flags byte
 	lan   [MaxLAN]netip.AddrPort
@@ -360,6 +371,7 @@ func parse(b []byte) (datagram, error) {
 			return d, errMalformed
 		}
 		copy(d.secret[:], body[:SecretSize])
+		copy(d.guestKey[:], body[SecretSize:])
 	case typeData:
 		if len(body) < 2 || len(body)-2 > MaxPayload {
 			return d, errMalformed
@@ -394,6 +406,7 @@ func parse(b []byte) (datagram, error) {
 		}
 		copy(d.secret[:], body[:SecretSize])
 		d.channel = binary.BigEndian.Uint16(body[SecretSize:])
+		copy(d.guestKey[:], body[SecretSize+2:])
 	case typeReclaimCode:
 		if len(b) != registerSize {
 			return d, errMalformed
@@ -541,6 +554,13 @@ func RegisterGuest(secret [SecretSize]byte) []byte {
 	return append(b, make([]byte, registerSize-len(b))...)
 }
 
+// RegisterGuestAs is RegisterGuest from a guest with a key of its own.
+func RegisterGuestAs(secret [SecretSize]byte, key [GuestKeySize]byte) []byte {
+	b := RegisterGuest(secret)
+	copy(b[headerSize+SecretSize:], key[:])
+	return b
+}
+
 // Data wraps a payload for a channel.
 func Data(channel uint16, payload []byte) []byte {
 	b := header(typeData, 2+len(payload))
@@ -582,6 +602,13 @@ func RejoinGuest(secret [SecretSize]byte, channel uint16) []byte {
 	b = append(b, secret[:]...)
 	b = binary.BigEndian.AppendUint16(b, channel)
 	return append(b, make([]byte, registerSize-len(b))...)
+}
+
+// RejoinGuestAs is RejoinGuest from a guest with a key of its own.
+func RejoinGuestAs(secret [SecretSize]byte, channel uint16, key [GuestKeySize]byte) []byte {
+	b := RejoinGuest(secret, channel)
+	copy(b[headerSize+SecretSize+2:], key[:])
+	return b
 }
 
 // ReclaimCode builds a registered host's request for the code it had, with

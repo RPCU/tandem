@@ -831,6 +831,12 @@ RelayLink::RelayLink(Role role, RelayOptions options, std::uint16_t enetPort,
   }
   std::random_device random;
   m_probeNonce = random() | 1;
+  if (m_role == Role::Guest)
+    for (std::size_t i = 0; i < m_guestKey.size(); i += 4) {
+      const auto word = random();
+      for (std::size_t j = 0; j < 4; ++j)
+        m_guestKey[i + j] = static_cast<std::uint8_t>(word >> (8 * j));
+    }
   m_outer = OpenSocket(nullptr);
   if (m_outer == ENET_SOCKET_NULL) {
     Fail("could not open a socket to the relay");
@@ -1043,9 +1049,11 @@ void RelayLink::SendRequest(enet_uint32 now) {
     bytes = Header(kRejoinGuest);
     bytes.insert(bytes.end(), m_secret.begin(), m_secret.end());
     AppendBe16(bytes, m_channel);
+    bytes.insert(bytes.end(), m_guestKey.begin(), m_guestKey.end());
   } else {
     bytes = Header(kRegisterGuest);
     bytes.insert(bytes.end(), m_secret.begin(), m_secret.end());
+    bytes.insert(bytes.end(), m_guestKey.begin(), m_guestKey.end());
   }
   ToRelay(Padded(std::move(bytes)), now);
   m_requestMs = now;
