@@ -242,6 +242,9 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func CarGiveRefused(mine: Bool, claimed: Bool, boarded: Bool, remote: Bool, taken: Bool, away: Bool) -> Bool
   public static native func StaysInOurTraffic(crowd: Bool, managed: Bool, takerDrivesIt: Bool) -> Bool
   public static native func DrivesOn(flags: Int32, remote: Bool) -> Bool
+  // One of ours nobody else has, standing in our V's sight: 0 it waits, 1 drawn
+  // out now, 2 gone (`fading`: seconds since it began, below 0: not yet).
+  public static native func FadeStep(stood: Float, parked: Bool, nearest: Float, fading: Float) -> Int32
   // A partner's V there, turned so (radians), sees a car at that place.
   public static native func LooksAt(from: Vector4, yaw: Float, at: Vector4) -> Bool
   // A partner's car pushed one of ours: out of its lane; into it again.

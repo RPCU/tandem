@@ -2530,7 +2530,8 @@ public class TandemSystem extends ScriptableSystem {
     // reward, solo too (the reward earned in co-op is not paid again after
     // the trip home: own-hustle-home). test reload: our save loaded again.
     // npc hostile …, record watch …: record-drain's run without a session.
-    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || StrBeginsWith(command, "npc hostile") || StrBeginsWith(command, "record watch ") || TandemSystem.RecordCommand(command);
+    // weather mod …: a game's own weather before it joins (pair-weather).
+    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || StrBeginsWith(command, "npc hostile") || StrBeginsWith(command, "record watch ") || StrBeginsWith(command, "weather mod ") || TandemSystem.RecordCommand(command);
   }
 
   // recorder_full, solo (RecordSolo.reds): the commands that make what it

@@ -274,7 +274,11 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   dropped it, the car read from the event's `carId`). Once: the driver's game, its
   car running into that V's puppet, sends nothing of the collision, even
   with friendly fire on (its V's `Attacks.VehicleCollision` is not
-  `TandemOutcomes.HurtsPartner`: `TandemCombat.IsVehicleCollision`). Scenario `wheels-run-over` (the mock player drives
+  `TandemOutcomes.HurtsPartner`: `TandemCombat.IsVehicleCollision`). The same
+  of a crash with a car a partner's V rides in: neither that car's damage nor its
+  passengers' is told (`TandemWheelsSync.ByCollision`,
+  `TandemCombat.IsPassengersCrash`: `Attacks.NPCCarInCollision` gave a
+  partner's V and its bike 6410 health points at 7.4 m/s, 2026-12-27). Scenario `wheels-run-over` (the mock player drives
   through our V, `--drive-through`): hit, never twice within 1 s, alive;
   four hits of 10 % in 20 s, 2026-12-07.
 - **In our slow motion a partner's car pushes our V by its own speed.** The

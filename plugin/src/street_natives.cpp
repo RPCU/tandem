@@ -622,6 +622,9 @@ struct TandemTrafficRules : Red::IScriptable {
     return traffic::StaysInOurTraffic(crowd, managed, takerDrivesIt);
   }
   static bool DrivesOn(std::int32_t flags, bool remote) { return traffic::DrivesOn(flags, remote); }
+  static std::int32_t FadeStep(float stood, bool parked, float nearest, float fading) {
+    return static_cast<std::int32_t>(traffic::FadeStep(stood, parked, nearest, fading));
+  }
   static bool LooksAt(Red::Vector4 from, float yaw, Red::Vector4 at) {
     return traffic::LooksAt(Flat(from), yaw, Flat(at));
   }
@@ -870,6 +873,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(CarGiveRefused);
   RTTI_METHOD(StaysInOurTraffic);
   RTTI_METHOD(DrivesOn);
+  RTTI_METHOD(FadeStep);
   RTTI_METHOD(LooksAt);
   RTTI_METHOD(Shoved);
   RTTI_METHOD(LaneAgain);

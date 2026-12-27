@@ -914,7 +914,7 @@ public class TandemWheelsSync {
       return;
     }
     // Two vehicles that ran into each other: its driver's game has that hit too,
-    // and its damage (a partner's bike took 1000 health points of our word at
+    // and its damage (a partner's bike took 6410 health points of our word at
     // the first touch and blew up, wheels-shove-bike 2026-12-27).
     if !TandemWheels.IsStreet(named) && TandemWheelsSync.ByCollision(hit) {
       return;
@@ -1140,10 +1140,11 @@ public class TandemWheelsSync {
     TandemNative.Log(s"wheels: player \(event.player)'s car ran into npc \(event.npc) (flags \(event.a))");
   }
 
-  // A hit two vehicles gave each other: a vehicle's, no weapon in it, no blast.
+  // A hit two vehicles gave each other, or who rides in one: a vehicle's, no
+  // weapon in it, no blast.
   public static func ByCollision(hit: ref<gameHitEvent>) -> Bool {
     let source = hit.attackData.GetSource() as VehicleObject;
-    return TandemCombat.IsVehicleCollision(hit) || IsDefined(source) && !IsDefined(hit.attackData.GetWeapon()) && !TandemCombat.IsVehicleExplosion(hit);
+    return TandemCombat.IsVehicleCollision(hit) || TandemCombat.IsPassengersCrash(hit) || IsDefined(source) && !IsDefined(hit.attackData.GetWeapon()) && !TandemCombat.IsVehicleExplosion(hit);
   }
 
   // Our car and another vehicle bumped (VehicleObject.OnVehicleBumpEvent).
