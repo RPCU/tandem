@@ -293,6 +293,7 @@ public class TandemGrabs {
             spots.StopNpcInWorkspot(npc);
           }
           TandemNative.Log(s"grabs: our npc's pair with player \(player)'s puppet is over after \(FloatToStringPrec(age, 1)) s: \(TandemGrabs.PairEndName(end))\(end != 1 && inSpot ? ", our npc taken out of its workspot" : "")\(left ? ", the puppet out of its own" : "")");
+          system.NotePaired(player);
           this.m_heldPuppet[i] = none;
           this.m_heldBy[i] = none;
           this.m_heldSince[i] = 0.0;

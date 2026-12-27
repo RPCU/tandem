@@ -361,7 +361,11 @@ go` says how. Its twin on the owner (`combat::OwnersPairEnd`,
 our npc's pair with player N's puppet is over …` says how. Left there,
    Cerberus stood 28-37 s in its finisher after the partner's V was out,
    its senses off and every V's detection at 0, so the partner put back
-   by it was never seen (`boss-cerberus` 2026-12-21 13:31). The
+   by it was never seen (`boss-cerberus` 2026-12-21 13:31). A partner up
+   elsewhere after it gets a new body there (`TandemPuppet.wasPaired`,
+   `SnapPuppet`): teleported, the old one was taken by a controller of the
+   game's and stood frozen for 10 s, twice of twice (2026-12-27; what starts
+   it is not known; not yet run in game). The
    victim's proxy plays the pair with its V (`NpcAnim.workspot` replays the
    owner's workspots, not this one, which the proxy starts itself; a proxy
    in a pair of its game's own is never entered in the owner's half alone).
