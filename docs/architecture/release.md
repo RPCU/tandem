@@ -187,7 +187,7 @@ logs what it found, and keeps it in `Runtime::installation`.
 | Codeware ≥ 1.22.3                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                                                                                                                          |
 | TweakXL ≥ 1.13.1                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                                                                                                                          |
 | redscript is installed            | `engine/tools/scc.exe` exists (it has no version to read)                   | a line in the log (no script runs to say more)                                                                                                     |
-| tandem's scripts and tweaks exist | `compat::ScriptsFolder`, `r6/tweaks/tandem` hold files                          | co-op off                                                                                                                                          |
+| tandem's scripts and tweaks exist | `compat::ScriptsFolder`, `r6/tweaks/tandem` hold files                      | co-op off                                                                                                                                          |
 | a version that cannot be read     | a DLL without a version resource                                            | a line in the log                                                                                                                                  |
 
 ArchiveXL is read and reported, never required: tandem ships no archive.

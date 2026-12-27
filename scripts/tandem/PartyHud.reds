@@ -183,8 +183,9 @@ public class TandemPartyEntry {
   public let starsArt: Bool;
   public let wanted: Int32;
   public let wantedState: Int32;
-  // What it does (DoingText), as last logged.
+  // What it does (DoingKey), as last logged, and its text.
   public let doing: String;
+  public let doingText: String;
   // What it shows, as last logged.
   public let status: Int32;
   public let health: Int32;
@@ -950,25 +951,29 @@ public class TandemPartyHud {
   // is slowed with it, and is told whose it was once a session only), it is
   // in combat (proto::kPresenceCombat, 4: someone hostile has seen it), or an
   // enemy is noticing it (proto::kPresenceNoticed, 16).
-  public static func DoingText(status: Int32, flags: Int32, abilities: Int32, opt english: Bool) -> String {
+  public static func DoingKey(status: Int32, flags: Int32, abilities: Int32) -> String {
     if status != 0 {
       return "";
     }
     if (abilities & 8) != 0 {
-      return TandemText.T(english, "Party-Scanning");
+      return "Party-Scanning";
     }
     if (flags & 4) != 0 {
-      return TandemText.T(english, "Party-Combat");
+      return "Party-Combat";
     }
-    return (flags & 16) != 0 ? TandemText.T(english, "Party-Noticed") : "";
+    return (flags & 16) != 0 ? "Party-Noticed" : "";
   }
 
-  // On a change (scenarios read it).
-  private func SayDoing(entry: ref<TandemPartyEntry>, doing: String) -> Void {
+  // Its text; read and logged (scenarios read it) on a change only: the
+  // English of a key builds all our texts, 2.3 ms on each tick of a
+  // partner's fight (perf's "drive presence", 2026-12-27).
+  private func SayDoing(entry: ref<TandemPartyEntry>, doing: String) -> String {
     if NotEquals(doing, entry.doing) {
       entry.doing = doing;
-      TandemNative.LogDebug(s"hud: player \(entry.player) doing: \(StrLen(doing) > 0 ? doing : "nothing to say")");
+      entry.doingText = StrLen(doing) > 0 ? TandemText.Get(doing) : "";
+      TandemNative.LogDebug(s"hud: player \(entry.player) doing: \(StrLen(doing) > 0 ? TandemText.English(doing) : "nothing to say")");
     }
+    return entry.doingText;
   }
 
   // Where a V elsewhere is (proto::Place, Elsewhere.reds).
@@ -1803,10 +1808,10 @@ public class TandemPartyHud {
         text = TandemText.F("Party-Wanted", s"\(stage)");
       }
       let abilities = TandemNative.TimeAbilities(player);
+      let doing = this.SayDoing(entry, TandemPartyHud.DoingKey(status, flags, abilities));
       if StrLen(text) == 0 {
-        text = TandemPartyHud.DoingText(status, flags, abilities);
+        text = doing;
       }
-      this.SayDoing(entry, TandemPartyHud.DoingText(status, flags, abilities, true));
       entry.Say(entry.state, 1, text);
       let timed = status == 1 && left >= 0.0;
       entry.state.SetVisible(!timed && StrLen(text) > 0);
