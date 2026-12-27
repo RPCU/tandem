@@ -16,7 +16,28 @@ public func VmStreetPlaces() -> Void {
       let to = TandemStreet.Position(car.id);
       if to.W != 0.0 {
         to.W = 1.0;
-        TandemVmPlace(body, car.body, to, 0.0);
+        // (Turned as its owner says: what is ahead of it goes by that.)
+        let turn = Quaternion.ToEulerAngles(TandemStreet.Orientation(car.id));
+        TandemVmPlace(body, car.body, to, turn.Yaw);
+      }
+    }
+  }
+}
+
+// Where the engine put a standing car that joined its lanes (TandemDriveOn),
+// one after the other as that run's were: the case's `# joins:`.
+@addMethod(TandemTraffic)
+public func VmStreetJoins() -> Void {
+  let joins = StrSplit(TandemBench.Env("TANDEM_STREET_JOINS"), ";");
+  for car in this.m_cars {
+    let body = GameInstance.FindEntityByID(this.m_game, car.body) as VmCar;
+    let n = TandemVmGetInt("street joined");
+    if car.mine && IsDefined(body) && body.vmWoken > 0 && n < ArraySize(joins) {
+      body.vmWoken = 0;
+      TandemVmSetInt("street joined", n + 1);
+      let to = StrSplit(joins[n], " ");
+      if ArraySize(to) == 4 {
+        TandemVmPlace(body, car.body, new Vector4(StringToFloat(to[0]), StringToFloat(to[1]), StringToFloat(to[2]), 1.0), StringToFloat(to[3]));
       }
     }
   }
@@ -100,6 +121,7 @@ public class TandemVmTestRealReplay {
       TandemBench.Frame(33.333);
       TandemVmFrame(0.033333);
       system.Traffic().VmStreetPlaces();
+      system.Traffic().VmStreetJoins();
       system.Npcs().VmStreetBodies();
       if i % 60 == 30 {
         system.Traffic().ListReport();

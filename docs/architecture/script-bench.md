@@ -206,6 +206,13 @@ ones, `show` names the heaviest functions, `callers` who
 makes each engine call and who asks each function, `read FILE...` compares counts
 kept with `VM_COST_OUT`.
 
+`TandemVmTestRealWhole` (`task scripts:sessions -- TandemVmTestRealWhole`)
+counts the whole tick of a guest on the plugin's own code, alone and among
+110 people and ten cars; with `VM_COST_OUT=FILE` its counts are kept, for
+`tools/scripts-cost.py callers FILE`. In the VM the texts are not merged into
+the game's: `TandemText.Get` builds the English ones at each call there
+(`revive`, `time`), not in game.
+
 A count is not a time: it leaves out what the engine does inside a call. A
 cheaper count is a gain only once `perf:` lines in game say so. How far the
 two agree (pair-crowd-crossings, the host with 125 NPCs, rc-041d and
