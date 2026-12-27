@@ -26,6 +26,8 @@ expect 'pose stream: our V is on a call, its hands free' 5
 pause 1 # settle: the hand up
 cmd test arms Items.MantisBlades
 expect 'pose stream: our V is no longer sent in the call.s pose' 10
+# The partner hears it: our V's hand is its game's to draw, not ours alone.
+expect_peer 'player [0-9]+ holds 0x[0-9a-f]{6,} / 0x0' 10
 pause 0.6 # settle: the hand down (0.2 s), and back from the mock
 shot "${SHOTS:-presence-call-pose}-gun"
 cmd test arms holster
@@ -36,4 +38,6 @@ pause 1 # settle: the hand down
 shot "${SHOTS:-presence-call-pose}-after"
 happened 3 "calls our V was sent with its hand at its ear"
 cmd god off
+# Both still there: our game answers, and finds the partner's V before ours.
+aim_at_partner ours tandem-peer
 reject 'watchdog: game thread silent'

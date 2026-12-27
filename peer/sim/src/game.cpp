@@ -499,6 +499,21 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
             m_world->OnHackDone(*done);
           else if (const auto *weak = std::get_if<p::WeakSpotHit>(&e.message))
             m_world->OnWeakSpot(*weak, nowUs, out);
+          else if (const auto *corpse = std::get_if<p::CorpseSeen>(&e.message)) {
+            // A body of ours another game sees, or one its owner cannot read:
+            // as our copy of it lies, when its rig was measured (RestOf), as
+            // the plugin answers only a copy it can read.
+            const auto it = m_scene.npcs.find(corpse->npc);
+            if (!corpse->bodies.empty()) {
+              m_world->OnCorpseSeen(*corpse, nowUs);
+            } else if (it != m_scene.npcs.end() && it->second.body) {
+              if (auto bodies = RestOf(it->second.record); !bodies.empty())
+                out.push_back({p::CorpseSeen{.npc = corpse->npc,
+                                             .position = it->second.position,
+                                             .yaw = it->second.yaw,
+                                             .bodies = std::move(bodies)}});
+            }
+          }
         } else if constexpr (std::is_same_v<E, events::NpcRamBy>) {
           m_world->OnRam(e.ram, nowUs, out);
         } else if constexpr (std::is_same_v<E, events::NpcEffectBy>) {

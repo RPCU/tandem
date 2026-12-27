@@ -205,6 +205,8 @@ HostWorld::HostWorld(Config config, Random random, Coverage *coverage)
                                 "npc.placed",
                                 "npc.vendor",
                                 "npc.corpse-pose",
+                                "npc.corpse-asked",
+                                "npc.corpse-told-by-other",
                                 "npc.crime-guest",
                                 "npc.crime-host",
                                 "npc.defended",
@@ -691,10 +693,26 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
       auto bodies = npc.wounded ? std::vector<p::RagdollBody>{} : RestOf(npc.spec.record);
       if (bodies.empty())
         continue;
+      // One the engine let go, its owner cannot read (Corpses.reds: far from its
+      // V, and one in four here wherever it is): the others are asked.
+      if (Distance(npc.position, self.position) > presence::kSettleReach || id % 4 == 0) {
+        m_restSeen.Asked(id);
+        out.push_back({p::CorpseSeen{.npc = id}});
+        Hit("npc.corpse-asked");
+        continue;
+      }
       out.push_back({p::CorpsePose{
           .npc = id, .position = npc.position, .yaw = npc.yaw, .bodies = std::move(bodies)}});
       Hit("npc.corpse-pose");
     }
+
+  // How another game sees one we could not read: our word from then on.
+  for (const auto &[id, npc] : m_npcs)
+    if (npc.body && npc.holder == p::kNoPlayer)
+      if (auto rest = m_restSeen.Take(id, nowUs)) {
+        out.push_back({std::move(*rest)});
+        Hit("npc.corpse-told-by-other");
+      }
 
   if (nowUs >= m_nextStatesUs) {
     m_nextStatesUs = nowUs + 100'000;
@@ -1562,6 +1580,17 @@ void HostWorld::OnHackDone(const p::HackDone &done) {
     Hit("npc.hack-done");
 }
 
+void HostWorld::OnCorpseSeen(const p::CorpseSeen &seen, std::uint64_t nowUs) {
+  m_restSeen.Heard(seen, nowUs);
+}
+
+std::vector<p::RagdollBody> RestOf(std::uint64_t record) {
+  for (const auto &spec : HostWorld::DefaultCast())
+    if (TweakDBID(spec.record) == record)
+      return RestOf(spec.record);
+  return {};
+}
+
 void HostWorld::OnTraced(const p::HackTraced &traced, std::uint64_t nowUs, Outbox &out) {
   // The trace ran to its end: the netrunner and its squad know where that V is.
   auto *runner = Find(traced.npc);
@@ -1698,6 +1727,7 @@ void HostWorld::Release(p::NpcId id) {
 
 void HostWorld::Forget() {
   m_npcs.clear();
+  m_restSeen.Clear();
   m_uploads.clear();
   m_endings.clear();
   m_bubbles.Clear();
@@ -1722,6 +1752,7 @@ void HostWorld::Rebuild(std::uint64_t nowUs, Outbox &out) {
       out.push_back({p::NpcGone{.npc = id, .reason = p::kGoneAway}});
   }
   m_npcs.clear();
+  m_restSeen.Clear();
   m_uploads.clear();
   m_endings.clear();
   m_bubbles.Clear();
