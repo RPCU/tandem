@@ -398,6 +398,17 @@ public abstract class TandemPuppetDriving {
     if !IsDefined(body) || position.W == 0.0 || GameInstance.GetMountingFacility(game).IsMountedToAnything(puppet.id) {
       return;
     }
+    // Teleported after a boss's grab, as its V got up elsewhere, the body was
+    // taken by a controller of the game's (type 1, priority 2) within 30 ms and
+    // stood frozen for as long as it was waited for, twice of twice; of 319
+    // other teleports of a night none did it (boss-cerberus, boss-grab-owner,
+    // 2026-12-27; what starts it is not known). A new body there instead.
+    if puppet.wasPaired && TandemNative.RemoteLife(puppet.player) == 0 {
+      puppet.wasPaired = false;
+      TandemNative.Log(s"player \(puppet.player): up elsewhere after a boss's grab: a new body there, the old one not moved");
+      system.AskRebuild(puppet.player);
+      return;
+    }
     let angles = Quaternion.ToEulerAngles(body.GetWorldOrientation());
     // From afar (a fast travel, a join's arrival, a respawn): out of sight
     // for the jump, then in with the animation system's fade, the way the

@@ -475,6 +475,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "the guard against an engine crash when the car you sit in is gone");
     this.Text("Tandem-Degraded-Id-seat-lost", "getting out of a car that is gone");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "the guard against a physics crash on a held car or prop");
+    this.Text("Tandem-Degraded-Id-hunter-count", "the engine's own word on who hunts your V after it went down");
     this.Text("Tandem-Degraded-Id-targeting-guard", "the guard against an engine crash as a game loads");
     this.Text("Tandem-Degraded-Id-scripts-natives", "tandem's scripts of the same release as its DLL (install both again)");
     this.Text("Tandem-Degraded-Id-partner-riders", "drivers and passengers in the cars near another player when your V is far from them");
@@ -1395,6 +1396,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "la protection contre un plantage du moteur quand la voiture où vous êtes disparaît");
     this.Text("Tandem-Degraded-Id-seat-lost", "sortir d'une voiture qui a disparu");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "la protection contre un plantage de la physique sur une voiture ou un objet tenu");
+    this.Text("Tandem-Degraded-Id-hunter-count", "ce que dit le moteur de qui traque votre V après sa mise à terre");
     this.Text("Tandem-Degraded-Id-targeting-guard", "la protection contre un plantage du moteur au chargement d'une partie");
     this.Text("Tandem-Degraded-Id-scripts-natives", "les scripts de tandem de la même version que sa DLL (réinstaller les deux)");
     this.Text("Tandem-Degraded-Id-partner-riders", "les conducteurs et passagers des voitures proches d'un autre joueur quand votre V en est loin");

@@ -262,6 +262,10 @@ constexpr Info kCatalogue[] = {
     {"scripts natives", Degraded, State,
      "the installed scripts declare natives this DLL does not register as they say: another "
      "release's scripts; install the same release's files again"},
+    // V's count of who hunts it, kept through a down (engine/guards.cpp).
+    {"hunter count", Degraded, State,
+     "after our V went down, the engine no longer says who hunts it: tandem looks for its hunters "
+     "around it instead"},
     // An engine guard (engine/guards.cpp), off when its code is not 2.50's.
     {"targeting guard", Degraded, State,
      "the engine's crash on V taking control before the targeting system is attached to the "
@@ -461,8 +465,9 @@ constexpr Info kCatalogue[] = {
      "looks driverless"},
 };
 
-constexpr std::string_view kPassingLooks[] = {"arms look", "clothes late", "face shape",
-                                              "game key",  "seat stuck",   "rider upright"};
+constexpr std::string_view kPassingLooks[] = {"arms look",    "clothes late", "corpse pose",
+                                              "face shape",   "game key",     "seat stuck",
+                                              "rider upright"};
 
 std::size_t OrderOf(std::string_view id) {
   for (std::size_t i = 0; i < std::size(kCatalogue); ++i)

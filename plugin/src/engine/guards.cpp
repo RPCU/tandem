@@ -34,6 +34,10 @@
 // thread; a spawn that ran first read through null. The guard keeps that
 // call until the attach has run, then makes it.
 
+// Beside them, on every platform (stealth.md §13.527): V's count of those who
+// hunt it, which the engine drops for good at V's death, kept in a session,
+// where a V that lies down gets up again.
+
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
@@ -642,6 +646,57 @@ void NotifyDetour(void *self, std::uint16_t mask) {
   g_notifyOriginal(self, mask);
 }
 
+// AITargetTrackerComponent's answer to its own entity's death or defeat
+// (0x141FCD050 on 2.51 behind the jump 0x141FCD140 both events call;
+// 0x14039EAC0 on 2.50; stealth.md §13.527): its threats cleared, its place in
+// the tracker manager given back, its count of the trackers that hold its
+// entity as hostile zeroed (+0x200), and the byte every one of its functions
+// asks first (+0x1FC) off, which only its initialization sets again. V's
+// "started" and "stopped being tracked as hostile" come from that count alone.
+constexpr std::uint32_t kTrackerEnd = 4134343353;
+constexpr std::size_t kTrackerEntity = 0x120;
+// Its start, up to its first call: the component's lock (+0x230) taken.
+constexpr std::array<std::uint8_t, 0x22> kTrackerEndStart{
+    0x48, 0x89, 0x5C, 0x24, 0x08,             // mov [rsp+8], rbx
+    0x48, 0x89, 0x74, 0x24, 0x10,             // mov [rsp+0x10], rsi
+    0x48, 0x89, 0x7C, 0x24, 0x18,             // mov [rsp+0x18], rdi
+    0x41, 0x56,                               // push r14
+    0x48, 0x83, 0xEC, 0x70,                   // sub rsp, 0x70
+    0x48, 0x8D, 0x99, 0x30, 0x02, 0x00, 0x00, // lea rbx, [rcx+0x230]
+    0x48, 0x8B, 0xF9,                         // mov rdi, rcx
+    0x48, 0x8B, 0xCB,                         // mov rcx, rbx
+};
+// The entity's id (+0x120) read, and the two stores.
+constexpr std::size_t kTrackerEndIdAt = 0x30;
+constexpr std::array<std::uint8_t, 7> kTrackerEndId{0x48, 0x8B, 0x97, 0x20, 0x01, 0x00, 0x00};
+constexpr std::size_t kTrackerEndStoresAt = 0xC1;
+constexpr std::array<std::uint8_t, 18> kTrackerEndStores{
+    0x40, 0x88, 0xB7, 0xFC, 0x01, 0x00, 0x00, // mov [rdi+0x1FC], sil
+    0x4C, 0x8D, 0x5C, 0x24, 0x70,             // lea r11, [rsp+0x70]
+    0x89, 0xB7, 0x00, 0x02, 0x00, 0x00,       // mov [rdi+0x200], esi
+};
+using TrackerEnd = void (*)(void *);
+TrackerEnd g_trackerEndOriginal = nullptr;
+void *g_trackerEndTarget = nullptr;
+// Our V's entity id while its count is kept (a session), else 0.
+std::atomic<std::uint64_t> g_countedV{0};
+std::atomic<std::uint64_t> g_countsKept{0};
+
+// Where an entity's events are handled, any thread: one read, one count.
+// alone: nothing: the id is 0 without a session, every tracker ends as the engine has it.
+void TrackerEndDetour(void *tracker) {
+  if (const auto ours = g_countedV.load(std::memory_order_relaxed)) {
+    std::uint64_t entity = 0;
+    std::memcpy(&entity, reinterpret_cast<const std::uint8_t *>(tracker) + kTrackerEntity,
+                sizeof entity);
+    if (entity == ours) {
+      g_countsKept.fetch_add(1, std::memory_order_relaxed);
+      return;
+    }
+  }
+  g_trackerEndOriginal(tracker);
+}
+
 template <std::size_t N>
 bool Matches(const char *guard, const char *what, std::uintptr_t at,
              const std::array<std::uint8_t, N> &expected) {
@@ -946,6 +1001,37 @@ std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plug
   return "on";
 }
 
+std::string InstallHunterCount(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  const auto f = feature::kHunterCount;
+  const auto end = Follow(FindAddress(f, "the target tracker's end at a death", kTrackerEnd));
+  if (!end)
+    return "off (not found)";
+  constexpr const char *guard = "hunter count";
+  bool ok = Matches(guard, "its start", end, kTrackerEndStart);
+  ok = Matches(guard, "its entity's id", end + kTrackerEndIdAt, kTrackerEndId) && ok;
+  ok = Matches(guard, "its stores", end + kTrackerEndStoresAt, kTrackerEndStores) && ok;
+  if (!ok) {
+    FeatureOff(f, "the target tracker's end at a death differs from 2.51");
+    return "off (code differs from 2.51)";
+  }
+  g_trackerEndTarget = reinterpret_cast<void *>(end);
+  if (!sdk->hooking->Attach(handle, g_trackerEndTarget, reinterpret_cast<void *>(&TrackerEndDetour),
+                            reinterpret_cast<void **>(&g_trackerEndOriginal))) {
+    FeatureOff(f, "could not hook the target tracker's end at a death");
+    g_trackerEndTarget = nullptr;
+    return "off (hook refused)";
+  }
+  FeatureOn(f);
+  return "on (a pass-through without a session)";
+}
+
+bool KeepHunterCount(std::uint64_t entity) {
+  if (!FeatureIsOn(feature::kHunterCount))
+    return false;
+  g_countedV.store(entity, std::memory_order_relaxed);
+  return entity != 0;
+}
+
 void CheckDisposeGate() {
   const auto f = feature::kDisposeGate;
   const auto request = Follow(FindAddress(f, "the entity scene's request", kSceneRequest));
@@ -1126,6 +1212,11 @@ void ReportCrashGuards() {
         "its camera left as it is",
         cameras);
   }
+  static std::uint64_t s_countSaid = 0;
+  if (const auto counts = g_countsKept.load(std::memory_order_relaxed); counts != s_countSaid) {
+    s_countSaid = counts;
+    log::Info("hunter count: our V went down and still counts who hunts it, {} so far", counts);
+  }
   static std::uint64_t s_teleportSaid = 0;
   const auto n = g_notifySkipped.load(std::memory_order_relaxed);
   const auto slides = g_slideSkipped.load(std::memory_order_relaxed);
@@ -1152,6 +1243,11 @@ void RemoveCrashGuards(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle ha
     sdk->hooking->Detach(handle, g_attachTarget);
     g_controlTarget = nullptr;
     g_attachTarget = nullptr;
+  }
+  if (g_trackerEndTarget) {
+    g_countedV.store(0, std::memory_order_relaxed);
+    sdk->hooking->Detach(handle, g_trackerEndTarget);
+    g_trackerEndTarget = nullptr;
   }
   if (g_cameraTarget) {
     sdk->hooking->Detach(handle, g_cameraTarget);

@@ -157,6 +157,8 @@ public class TandemPuppet {
   // Its attitude group (Attitudes.reds), as read back once set.
   public let grouped: Bool;
   public let group: CName;
+  // It was in a boss's grab here (Grabs.reds EndPairs): not to be teleported.
+  public let wasPaired: Bool;
   // Teleports the movement controller asked for (SnapPuppet).
   public let snaps: Int32;
   // When the body was last put where its player is (SnapPuppet; 0: never).
@@ -1886,6 +1888,10 @@ public class TandemSystem extends ScriptableSystem {
   private func TickOnce() -> Void {
     this.StepClocks();
     this.LockTestSaves();
+    // Our V out of a combat nobody holds it in, in a session and after it.
+    if this.m_playing {
+      TandemHunted.Tick(this.GetGameInstance(), this.Now(), this.m_you);
+    }
     // What the world streamed in and out since, session or not (queued by
     // wraps that may run on job threads: StreamingNatives.reds).
     this.DrainStreamed();
@@ -3892,6 +3898,15 @@ public class TandemSystem extends ScriptableSystem {
       TandemNative.Log(s"player \(wearer): plays as Johnny: his body");
     } else {
       TandemNative.Log(s"player \(wearer): is V again: their body");
+    }
+  }
+
+  // This player's puppet was in a boss's grab, over now (SnapPuppet).
+  public func NotePaired(player: Uint32) -> Void {
+    for puppet in this.m_puppets {
+      if puppet.player == player {
+        puppet.wasPaired = true;
+      }
     }
   }
 

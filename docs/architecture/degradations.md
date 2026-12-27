@@ -107,7 +107,8 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   next 6 s later (the HUD's line shows one message). A passing look, over
   before its notice would be read or worth less than it, has no notice
   (`degraded::Notices`; the rest as any fallback: log, status panel, tests):
-  `arms look`, `clothes late`, `face shape`, `game key`, `seat stuck`,
+  `arms look`, `clothes late`, `corpse pose` (a dead body's pose stays, but
+  a player can do nothing about it), `face shape`, `game key`, `seat stuck`,
   `rider upright`. **Notices** on a bad
   day (`degraded::Pacer`, its doctest in `tests/degraded_rules_test.cpp`):
   at most 3 such notices within 60 s; past them, everything queued is told
@@ -178,6 +179,7 @@ names of `engine-access.md`.
 | `vehicle camera guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on V's vehicle camera when the vehicle under V is gone is not guarded (`../research/engine/vehicles.md` §13.474) |
 | `kinematic force guard` | degraded | state | `engine/forceguard.cpp` (PhysX3_x64.dll's code) | a force on a body held kinematic (another game's car, a prop another game moves) is not stopped: the physics step can crash (`../research/engine/vehicles.md` §13.237) |
 | `scripts natives` | degraded | state | `scripts_check.cpp` | the installed `*Natives.reds` declare natives this DLL does not register as they say (another release's scripts): each difference logged (`scripts natives: …`), checked once at the first frame (`natives::Compare`, `tests/natives_contract_test.cpp`) |
+| `hunter count` | degraded | state | `engine/guards.cpp` (code) | after our V went down, the engine no longer says who hunts it: tandem looks for its hunters around it (200 m) instead (`Hunted.reds`, `../research/engine/stealth.md` §13.527) |
 | `targeting guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on V taking control before the targeting system is attached to the world (at a load) is not guarded (`../research/engine/re.md` §13.244) |
 | `partner riders` | degraded | state | `engine/riders.cpp` (code, classes) | a crowd car of ours near another V and far from ours has nobody at its wheel on either game (`../research/engine/traffic-police.md` §13.221) |
 | `npc rarity` | degraded | state | `engine/rarity.cpp` (code, class size) | an NPC's copy keeps the rarity its own body got: boss bars, boss rules and the damage a rarity scales can differ from its owner's (`../research/engine/combat.md` §13.223) |
@@ -248,7 +250,7 @@ names of `engine-access.md`.
 | `partner call` | degraded | fallback | `Holocall.reds` (`PartnerContact` null: `gameJournalContact` not as measured) | a partner's link request rings as a notice and hints, not as the phone's own call (`comms.md`, "The call on screen") |
 | `wanted stars` | degraded | fallback | `PartyHud.reds` `Wanted` (the game's wanted bar not found on the HUD) | a wanted partner's level written in its party entry, not drawn as the game's stars (`police.md`) |
 | `placed entry shared` | degraded | fallback | `Npcs.reds` `Admitted` (every member id of its community entry taken: `regions::kEntryMembers` NPCs of it still shared, or dead in the session; `TandemRegions.PlacedFree`) | shared as an ordinary NPC: no twin in the other games, its death not kept by the ledger (`regions.md` §13, 3) |
-| `corpse pose` | degraded | fallback | `Corpses.reds` (the owner: the body's ragdoll not read, unless it lies in the death animation its copies played, `presence::UnreadLiesAsCopies`; a copy: its ragdoll not laid, another rig or none, or given up unlaid after its second try: gone, the session over) | the copy lies as its own ragdoll left it (`regions.md`, "Corpses") |
+| `corpse pose` | degraded | fallback | `Corpses.reds` (the owner: the body's ragdoll not read, unless it lies in the death animation its copies played, `presence::UnreadLiesAsCopies`; a copy: its ragdoll not laid, another rig or none, or given up unlaid after its second try: gone, the session over); no notice (`degraded::Notices`) | the copy lies as its own ragdoll left it (`regions.md`, "Corpses") |
 | `held back acts` | degraded | fallback | `Npcs.reds` `CheckCalm` (one of our own held back in the world is in combat since it was put out of its fight, `TandemProxies.OutOfFight`, its time running outside a scene, or its brain or threats on; by its state alone, `TandemVisibility.OnlyItsState`, it is calmed with a debug line) | put at rest again; it stays unseen, its shots dropped (`regions.md`) |
 | `held back stays away` | degraded | fallback | `PuppetVisibility.reds` `CheckBack` (one shown again: a part of it still off two seconds later, asked twice) | that NPC may not be hit, or stands still, until it streams in anew |
 | `rider upright` | degraded | fallback | `Npcs.reds` `ShowSitting` (core `npcs::DrawsRider`: its hips read upright, or not at all, 5 s after it sat), once a session | that rider and any like it stay out of sight, their car looks driverless (`traffic.md`, "Occupants") |

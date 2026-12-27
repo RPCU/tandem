@@ -175,6 +175,10 @@ public abstract class VmStubsPuppets {
     return StrLen(TandemVmGetStr("driver")) > 0 ? StringToInt(TandemVmGetStr("driver"), 1) : 1;
   }
 
+  public static func TandemNative_RemotePlacement(player: Uint32) -> Int32 {
+    return 0;
+  }
+
   public static func TandemNative_TakeSnap(player: Uint32) -> Bool {
     TandemVmSetInt("snapsAsked", TandemVmGetInt("snapsAsked") + 1);
     return false;
@@ -357,6 +361,29 @@ public class TandemVmTestPuppets {
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing degraded");
     TandemVmSetInt("idle gives way", 0);
     TandemVmSetStr("driver", "");
+  }
+
+  // Up elsewhere after a boss's grab (boss-grab-owner, 2026-12-27: teleported,
+  // its body stood frozen for 10 s): a new body, asked for once; still down, or
+  // never in one, it is teleported.
+  public static func TestUpAfterAGrabGetsANewBody() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    system.Visibility();
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 40.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(5u, body);
+    VmSession.At(5u, new Vector4(0.0, 5.0, 0.0, 1.0));
+    TandemVmSetNative(body, "teleports", ToVariant(0));
+    TandemVmSetInt("life:5", 2);
+    system.NotePaired(5u);
+    TandemPuppetDriving.SnapPuppet(system, puppet);
+    TandemVmAssert(FromVariant<Int32>(TandemVmNative(body, "teleports")) == 1, "still down: teleported");
+    TandemVmSetInt("life:5", 0);
+    TandemPuppetDriving.SnapPuppet(system, puppet);
+    TandemVmAssert(FromVariant<Int32>(TandemVmNative(body, "teleports")) == 1, "up: not teleported");
+    TandemVmAssert(ArrayContains(system.VmTestRebuilds(), 5u), "a new body");
+    TandemPuppetDriving.SnapPuppet(system, puppet);
+    TandemVmAssert(FromVariant<Int32>(TandemVmNative(body, "teleports")) == 2, "once");
   }
 
   // The idle controller on it and ours still not taken: not forgotten.
