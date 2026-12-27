@@ -210,7 +210,13 @@ loss costs its own sessions a short hold (below), nobody else's.
     new mapping), once its old address is silent for 0.75 s (`movedAfter`):
     its game asks after 1 s without a word from the relay, is not answered
     while the old address may speak yet, asks again every 0.5 s and stays in
-    the session. If the old address speaks, it gets another channel.
+    the session. If the old address speaks, it gets another channel. Its own
+    key goes with both registrations (16 random bytes a game keeps to itself,
+    where there was padding): with another key it gets another channel too,
+    or any guest, who has the secret, could take the place of one silent for
+    0.75 s. A guest from before the key sends zeros, and is moved as before;
+    a relay from before it takes it for padding. Test:
+    `TestAGuestsChannelIsAskedForWithItsOwnKey`.
   - meanwhile the session **holds** its relayed players (below), so
     nobody leaves: positions freeze for the gap, then play goes on. Test
     "a relay that restarts within the hold" (`tests/relay_test.cpp`) kills
@@ -654,7 +660,7 @@ Wire format (`relay/internal/relay/wire.go`, big-endian, `TNR1` + type):
 | Type                   | Body                                                         | Direction                    |
 | ---------------------- | ------------------------------------------------------------ | ---------------------------- |
 | 1 `RegisterHost`       | secret 16, host token 32, pad to 64                          | host → relay                 |
-| 2 `RegisterGuest`      | secret 16, pad to 64                                         | guest → relay                |
+| 2 `RegisterGuest`      | secret 16, guest key 16, pad to 64                           | guest → relay                |
 | 3 `Registered`         | channel 2                                                    | relay → client               |
 | 4 `Data`               | channel 2, ENet datagram                                     | both ways                    |
 | 5 `Keepalive`          | —                                                            | client → relay               |
@@ -664,7 +670,7 @@ Wire format (`relay/internal/relay/wire.go`, big-endian, `TNR1` + type):
 | 9 `ResolveCode`        | code 6, pad to 64                                            | guest → relay (unregistered) |
 | 10 `Secret`            | secret 16                                                    | relay → guest                |
 | 11 `Redirect`          | family 1 (4 or 6), address 4 or 16, port 2                   | relay → client               |
-| 12 `RejoinGuest`       | secret 16, channel 2, pad to 64                              | guest → relay                |
+| 12 `RejoinGuest`       | secret 16, channel 2, guest key 16, pad to 64                | guest → relay                |
 | 13 `ReclaimCode`       | secret 16, code 6, seconds left 2, pad 64                    | host → relay                 |
 | 14 `Addresses`         | flags 1, count 1, count × (IPv4 4, port 2), pad 64           | client → relay               |
 | 15 `Introduce`         | channel 2, nonce 4, flags 1, public 4+2, LAN 4+2             | relay → host and guest       |

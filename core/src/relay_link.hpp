@@ -6,6 +6,7 @@
 
 #include "tandem/relay.hpp"
 
+#include <array>
 #include <enet/enet.h>
 
 #include <cstdint>
@@ -176,6 +177,9 @@ private:
   bool m_secretGiven{};
   // Guest: the channel the relay gave us, asked for again after a restart.
   std::uint16_t m_channel{};
+  // Guest: ours alone, told to the relay with each registration: only who
+  // has it may ask for our channel (relay/internal/relay/wire.go).
+  std::array<std::uint8_t, 16> m_guestKey{};
 
   // Guest: ENet talks to m_inner from m_enetSource; what it says before the
   // relay registered us waits (a few datagrams: its connect).

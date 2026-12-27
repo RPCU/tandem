@@ -234,6 +234,8 @@ type client struct {
 	public  netip.AddrPort
 	session *session
 	channel uint16 // 0 for the host
+	// A guest's own key, as it registered (wire.go). Immutable.
+	key [GuestKeySize]byte
 
 	// Nanoseconds since the server's epoch.
 	lastSeen atomic.Int64
@@ -1011,8 +1013,11 @@ func (s *Server) registerGuest(out []byte, from, who netip.AddrPort, d datagram,
 		// address changed, and the host goes on hearing the same guest.
 		// One that spoke a moment ago may have just moved: no answer until
 		// movedAfter has passed since the first asking (the game asks
-		// again), and another channel if it spoke meanwhile.
-		if old := sess.guests[d.channel]; old != nil {
+		// again), and another channel if it spoke meanwhile. Only by its own
+		// key: another guest of the session, who has the secret too, is given
+		// another channel.
+		if old := sess.guests[d.channel]; old != nil &&
+			subtle.ConstantTimeCompare(old.key[:], d.guestKey[:]) == 1 {
 			if s.silentFor(old, now) >= movedAfter {
 				s.log.Info("guest moved", "guest", from, "channel", d.channel, "host", sess.host.addr)
 				s.forget(old.addr)
@@ -1046,7 +1051,7 @@ func (s *Server) registerGuest(out []byte, from, who netip.AddrPort, d datagram,
 	if channel >= sess.nextChannel {
 		sess.nextChannel = channel + 1
 	}
-	guest := &client{addr: from, public: who, session: sess, channel: channel}
+	guest := &client{addr: from, public: who, session: sess, channel: channel, key: d.guestKey}
 	guest.lastSeen.Store(s.mono(now))
 	sess.guests[channel] = guest
 	sess.mu.Unlock()
