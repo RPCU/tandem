@@ -733,6 +733,14 @@ public class TandemVmTestRiders {
     TandemVmEqualStr(reactions.VmTestSlump(one, 0.1), "1;", "looked at again");
     TandemVmEqualStr(TandemVmGetStr("slumps"), "1 true;", "slumped, knocked out");
     TandemVmAssert(one.tandemSlumped, "falls once out of it");
+    TandemVmTestRiders.Hips(1u, 10);
+    TandemVmEqualStr(reactions.VmTestSlump(one, 2.0), "2;", "over: it sits");
+    TandemVmEqualInt(TandemVmTestRiders.Ragdolls(one), 0, "still no ragdoll");
+    TandemVmTestRiders.Hips(1u, 85);
+    TandemVmEqualStr(reactions.VmTestSlump(one, 2.1), "2;", "over: it stands");
+    TandemVmEqualInt(TandemVmTestRiders.Ragdolls(one), 1, "a ragdoll after all");
+    TandemVmAssert(!one.tandemSlumped, "as any other");
+    TandemVmTestRiders.Hips(1u, 0);
     reactions.Died(1u);
     TandemVmSetInt("seat death", 3);
     npcs.VmTestKnockOut(2u);

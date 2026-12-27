@@ -16,8 +16,9 @@ done
 expect 'npc punch: ' 5
 expect_peer 'npc 50002 knocked out by player' 10
 expect 'npcs: proxy 50002 knocked out' 10
-expect 'reaction: proxy 50002 knocked out in its seat seat_front_left: the seat.s death \(type [12]\), no ragdoll' 5
+expect 'reaction: proxy 50002 knocked out in its seat seat_front_left: the seat.s death \(type 1\), no ragdoll' 5
 # As one dead in its seat sits (hips 0.10 m, head 0.60 over its root).
-expect 'reaction: proxy 50002 knocked out in its seat: hips -?[0-9.]+ m over its root, head -?[0-9.]+ m, ragdoll false' 5
+expect 'reaction: proxy 50002 knocked out in its seat: hips -?0\.[0-2][0-9]* m over its root, head -?[0-9.]+ m, ragdoll false' 5
+reject 'reaction: proxy 50002 does not slump'
 shot presence-seat-knockout
 reject 'watchdog: game thread silent'

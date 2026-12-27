@@ -245,6 +245,8 @@ public class TandemReactionsSync {
       death.at = now;
       // (Killed as it lay knocked out there: it lies so already.)
       if !body.tandemSlumped {
+        // (Its pose plays, and is read, whether our camera sees it or not.)
+        TandemReactionsSync.Awake(body, true);
         this.DiesSeated(death.npc, body, death.knockedOut);
       }
       body.tandemSlumped = true;
@@ -254,8 +256,20 @@ public class TandemReactionsSync {
       return 1;
     }
     let bones = TandemNpcs.Bones(body);
+    TandemReactionsSync.Awake(body, false);
+    // Stood up instead (one knocked out read 0.85 m, 2026-12-27; one that sits
+    // 0.05 to 0.16): a ragdoll after all, as any other.
+    if bones.W > 0.0 && bones.X > 0.5 {
+      TandemNative.Log(s"reaction: proxy \(death.npc) does not slump in its seat (hips \(bones.X) m over its root): ragdoll");
+      this.LiesUntold(death, body);
+      return 2;
+    }
     TandemNative.LogDebug(s"reaction: proxy \(death.npc) \(death.knockedOut ? "knocked out" : "dead") in its seat: hips \(bones.X) m over its root, head \(bones.Y) m, ragdoll \(body.IsRagdolling())");
     return 2;
+  }
+
+  private static func Awake(body: ref<NPCPuppet>, on: Bool) -> Void {
+    GameObject.ToggleForcedVisibilityInAnimSystemEvent(body, n"tandem_slump", on);
   }
 
   // One told no death reaction, in no seat (or out of it since): a ragdoll.
@@ -285,7 +299,9 @@ public class TandemReactionsSync {
   // VehicleDeathTask.Activate and SendVehNPCDeathData play it (final-2.51.reds
   // 469553, 469612), its type by presence::SeatDeathType.
   private func DiesSeated(npc: Uint32, body: ref<NPCPuppet>, knockedOut: Bool) -> Void {
-    let type = TandemReactionsSync.SeatDeath(this.m_game, body);
+    // (Knocked out: the slump, a driver in a fight too: with that one's own, 2, it
+    // read as standing in its car, presence-seat-knockout 2026-12-27.)
+    let type = knockedOut ? 1 : TandemReactionsSync.SeatDeath(this.m_game, body);
     // Its seat's workspot from its start, as VehicleDeathTask.Activate.
     let spots = GameInstance.GetWorkspotSystem(this.m_game);
     if spots.IsActorInWorkspot(body) {
