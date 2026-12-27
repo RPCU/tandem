@@ -266,6 +266,7 @@ public class TandemVehicleMoves {
       moved.teleportOnly = false;
       moved.physicsOff = false;
       moved.holdLost = 0;
+      moved.shovedAt = 0.0;
     }
     // The step since its last move, exact: from the float clock it came out
     // 0.031 and 0.039 s in turn at 30 fps on an old save (TandemClock
@@ -276,7 +277,14 @@ public class TandemVehicleMoves {
       return; // a pause: no world time passed
     }
     let is = car.GetWorldPosition();
-    let to = Vector4(position.X, position.Y, position.Z, 1.0);
+    let to = this.Nudged(moved, is, Vector4(position.X, position.Y, position.Z, 1.0), now);
+    if to.W == 0.0 {
+      // Pushed by our car: its physics' for a moment (Shove).
+      moved.at = now;
+      moved.atExact = exact;
+      moved.kinematic = false;
+      return;
+    }
     let gap = Vector4.Distance(is, to);
     let last = Vector4(moved.x, moved.y, moved.z, 1.0);
     if !first && moved.kinematic {
@@ -506,6 +514,77 @@ public class TandemVehicleMoves {
       TandemNative.LogDebug(line);
     }
     return true;
+  }
+
+  // Left to its physics this long after our push, then led back to where its
+  // owner says over that long: its own game gives it the push 0.4 s later
+  // (vehiclecombat::BumpLedger), so it is on its way there by then.
+  public static func ShoveFor() -> Float {
+    return 0.8;
+  }
+
+  public static func EaseFor() -> Float {
+    return 0.7;
+  }
+
+  // Our car ran into a partner's that stands (vehicle-combat.md, "Two
+  // players' cars"): held where its owner says, it was a wall. It takes the
+  // push here (m/s, `push`, at most 6) as its own game will give it: out of
+  // our hold, an impulse of its mass. Not one that moves (its stream is where
+  // it is), a bike (it would fall), nor the one our V rides in.
+  public func Shove(car: ref<VehicleObject>, push: Vector4) -> Void {
+    if !IsDefined(car) || IsDefined(car as BikeObject) {
+      return;
+    }
+    let id = car.GetEntityID();
+    let now = this.system.WorldNow();
+    for moved in this.m_movers {
+      if moved.body == id && moved.held && moved.rested && moved.shovedAt <= 0.0 && id != this.RideParent(now) {
+        this.ReleaseBody(id);
+        car.PhysicsWakeUp();
+        let way = Vector4(push.X, push.Y, push.Z, 0.0);
+        let speed = Vector4.Length(way);
+        way = speed > 6.0 ? way * (6.0 / speed) : way;
+        let impulse = new PhysicalImpulseEvent();
+        impulse.radius = 1.0;
+        let at = car.GetWorldPosition();
+        impulse.worldPosition.X = at.X;
+        impulse.worldPosition.Y = at.Y;
+        impulse.worldPosition.Z = at.Z + 0.5;
+        let mass = car.GetTotalMass();
+        impulse.worldImpulse.X = way.X * mass;
+        impulse.worldImpulse.Y = way.Y * mass;
+        impulse.worldImpulse.Z = way.Z * mass;
+        car.QueueEvent(impulse);
+        moved.shovedAt = MaxF(now, 0.001);
+        moved.shovedOff = Vector4(0.0, 0.0, 0.0, 0.0);
+        TandemNative.Log(s"vehicles: a partner's standing car takes our push here (\(Vector4.Length(way)) m/s)");
+        return;
+      }
+    }
+  }
+
+  // Where a body goes that was pushed (Shove): nowhere for a moment (W 0.0),
+  // then to its owner's word from where the push left it; any other: `to`.
+  public func Nudged(moved: ref<TandemMoved>, is: Vector4, to: Vector4, now: Float) -> Vector4 {
+    if moved.shovedAt <= 0.0 {
+      return to;
+    }
+    let since = now - moved.shovedAt;
+    if since < TandemVehicleMoves.ShoveFor() {
+      return Vector4(0.0, 0.0, 0.0, 0.0);
+    }
+    if moved.shovedOff.W == 0.0 {
+      let off = is - to;
+      moved.shovedOff = Vector4(off.X, off.Y, off.Z, 1.0);
+    }
+    let t = (since - TandemVehicleMoves.ShoveFor()) / TandemVehicleMoves.EaseFor();
+    if t >= 1.0 {
+      moved.shovedAt = 0.0;
+      return to;
+    }
+    let left = 1.0 - t * t * (3.0 - 2.0 * t);
+    return Vector4(to.X + moved.shovedOff.X * left, to.Y + moved.shovedOff.Y * left, to.Z + moved.shovedOff.Z * left, 1.0);
   }
 
   // Nothing is said of where it is now (its owner's stream stopped, a
