@@ -92,6 +92,8 @@ constexpr Info kCatalogue[] = {
     {"prompt drawn", Degraded, Fallback, "one body's prompt is drawn, not the game's own"},
     {"vehicle teleported", Degraded, Fallback,
      "one vehicle another game runs is teleported, not moved"},
+    {"ram too fast", Degraded, Fallback,
+     "a partner's car ours ran into went faster than any car on our screen: held again, a wall"},
     {"street body respawned", Degraded, Fallback,
      "a street vehicle's body was gone and was spawned again"},
     {"proxy respawned", Degraded, Fallback,

@@ -1,5 +1,4 @@
 # As host, a partner's car drives into ours at 12 m/s, our V at the wheel: both take the hit as two cars do, on our screen; its V stays in it, and it is on its own game's way again
-# (off: `m_letsLoose`, a copy is held as before: fails until it is on)
 # shellcheck shell=bash disable=SC2317,SC2154
 # vehicle-combat.md, "Two players' cars" (TandemVehicleMoves.Ramming): a car
 # that drives was a wall at speed. The mock player's car goes back and forth
@@ -14,7 +13,8 @@ cmd police off
 at jumps-street
 take_car
 mark
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --vehicle "${RAM_VEHICLE:-Vehicle.v_standard2_archer_hella_player}" --drive-seconds 60 --body female
+# no ground: --drive-road is the road's height for the mock's car, no spot of ours
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --drive-road -918.99,62.84,0.022 --vehicle "${RAM_VEHICLE:-Vehicle.v_standard2_archer_hella_player}" --drive-seconds 60 --body female
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect 'seated in seat_front_left' 40
@@ -24,6 +24,11 @@ pause 5 # settle: led back (at most 4 s once free for 0.6 s), a pass or two more
 note "$(since | grep -oE "vehicles: our car hit player .*" | head -4 | tr '\n' ';')"
 await_value rider '~' ' seat_front_left ' 10 mounted puppet
 happened "$(since | grep -c "vehicles: our car hit player $pid's")" "hits of a partner's driving car and ours"
+note "$(since | grep -oE 'our car leaned .*' | tr '\n' ';')"
 cmd god off
 reject 'vehicle [0-9]+ blows up'
+lost=$(since | grep -oE 'vehicle [0-9]+ lost its [A-Za-z0-9_]+ here only' | sort | uniq -c | tr '\n' ';' || true)
+note "parts knocked off on our screen alone: ${lost:-none}"
+reject 'hit something here at ([6-9][0-9]|[0-9]{3,})\.'
+reject 'the car we hit read'
 reject 'watchdog: game thread silent'

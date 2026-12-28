@@ -74,6 +74,14 @@ public class TandemWheelsSync {
   private let m_now: Float;
   // Our car: the one we drive or last drove, and how we last said it stands.
   private let m_own: wref<VehicleObject>;
+  // Its lean after a touch (Lean): what it touched, since when, the most; and
+  // its lean and speed the tick before.
+  private let m_leanHit: EntityID;
+  private let m_leanOf: EntityID;
+  private let m_leanFrom: Float;
+  private let m_leanMost: Float;
+  private let m_leanBefore: Float;
+  private let m_leanSpeed: Float;
   private let m_ownRef: Uint32;
   private let m_sentHealth: Float;
   private let m_sentFlags: Int32;
@@ -334,6 +342,7 @@ public class TandemWheelsSync {
     this.TakeEvents(system);
     this.Drove();
     this.Pushes();
+    this.Lean(system);
     if now - this.m_lastSample >= 0.25 || this.m_dirty {
       this.m_lastSample = now;
       this.m_dirty = false;
@@ -514,6 +523,11 @@ public class TandemWheelsSync {
   }
 
   // ---- our car ----
+
+  // The last vehicle of its own our V drove (null: none, or out of our world).
+  public func OurLast() -> ref<VehicleObject> {
+    return this.m_own;
+  }
 
   private func SampleOwn(system: ref<TandemSystem>) -> Void {
     let player = GetPlayer(this.m_game);
@@ -1157,6 +1171,7 @@ public class TandemWheelsSync {
       return;
     }
     let theirs = mine == vehicle ? other : vehicle;
+    this.m_leanHit = theirs.GetEntityID();
     let player = system.LastCarOwnerOf(theirs.GetEntityID());
     if player == 0u {
       return; // a shared world vehicle's is Traffic.reds's
@@ -1165,10 +1180,9 @@ public class TandemWheelsSync {
     if mine == vehicle {
       TandemWheels.NoteContact(player, impact);
     }
-    // One that has its weight here: what it took is read from its speed
-    // (TandemVehicleMoves.Ramming).
+    // One that has its weight here is free from now on (Ramming).
     if system.Moves().HasWeight(theirs.GetEntityID()) {
-      return;
+      system.Moves().Touched(theirs.GetEntityID(), impact);
     }
     // One per contact, by player: its slot, else a free one (0), else the
     // first (more drivers than slots: a bump told once more).
@@ -1189,9 +1203,43 @@ public class TandemWheelsSync {
     this.m_bumpAt[i] = this.m_now;
     let way = theirs.GetWorldPosition() - mine.GetWorldPosition();
     way.Z = 0.0;
-    way = Vector4.Normalize(way) * impact;
+    let push = TandemBesideRules.Push(impact, system.Moves().OursBefore(mine.GetEntityID(), Vector4.Length(mine.GetLinearVelocity())), system.Moves().ToldOf(theirs.GetEntityID()));
+    way = Vector4.Normalize(way) * push;
     TandemWheels.SendBump(player, way, theirs.GetWorldPosition());
-    TandemNative.Log(s"wheels: our car pushed player \(player)'s car at \(impact) m/s");
+    TandemNative.Log(s"wheels: our car pushed player \(player)'s car at \(push) m/s (the engine's figure: \(impact))");
+  }
+
+  // (debug) How far our car leans in the 1.5 s after it touched a vehicle, a
+  // partner's copy, a street car or one of our own game's alike: a copy that is
+  // no car to the engine makes ours climb it. Noted by Bumped (any thread: an
+  // id), read each tick.
+  private func Lean(system: ref<TandemSystem>) -> Void {
+    if !IsDefined(this.m_own) {
+      return;
+    }
+    let up = this.m_own.GetWorldUp();
+    let lean = Rad2Deg(AcosF(ClampF(up.Z, -1.0, 1.0)));
+    if !EntityID.IsDefined(this.m_leanOf) {
+      if EntityID.IsDefined(this.m_leanHit) {
+        this.m_leanOf = this.m_leanHit;
+        this.m_leanFrom = this.m_now;
+        this.m_leanMost = 0.0;
+      } else {
+        this.m_leanBefore = lean;
+        this.m_leanSpeed = Vector4.Length(this.m_own.GetLinearVelocity());
+        return;
+      }
+    }
+    this.m_leanHit = EntityID.FromHash(0ul);
+    this.m_leanMost = MaxF(this.m_leanMost, lean);
+    if this.m_now - this.m_leanFrom < 1.5 && this.m_now >= this.m_leanFrom {
+      return;
+    }
+    let player = system.LastCarOwnerOf(this.m_leanOf);
+    let traffic = system.Traffic();
+    let whose = player != 0u ? s"player \(player)'s" : (IsDefined(traffic) && traffic.ProxyOfBody(this.m_leanOf) != 0u ? "another game's street car" : "a car of our game");
+    TandemNative.LogDebug(s"wheels: our car leaned \(this.m_leanMost) degrees at most in 1.5 s after it touched \(whose), at \(this.m_leanSpeed) m/s, \(this.m_leanBefore) before");
+    this.m_leanOf = EntityID.FromHash(0ul);
   }
 
   // Pushes the others' cars gave ours that our game did not feel itself.

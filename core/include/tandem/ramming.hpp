@@ -42,28 +42,56 @@ enum class Phase : std::int32_t {
 inline constexpr float kLooseFor = 0.25f;
 inline constexpr float kFreeFor = 0.6f;
 inline constexpr float kBikeFreeFor = 0.35f;
-// Led back over kBackLeast, longer from farther off (`off`, m): pulled at
-// kPull m/s at most. Faster, it was drawn back into the car that had hit it,
-// a second hit of the one (two games 0.25 s apart, ramming_test.cpp).
-inline constexpr float kBackLeast = 0.7f;
-inline constexpr float kBackMost = 4.0f;
-inline constexpr float kPull = 1.5f;
-float BackFor(float off);
-// Farther than this from its driver's word it is put there, as any copy.
-inline constexpr float kLost = 12.0f;
-// `since`: seconds in this phase (Loose: since a hit was last coming).
-Phase Next(Phase phase, bool rams, bool hit, bool bike, float since, float off);
-
-// Loose or on its way back, it was hit: its speed is not the one its last
-// move gave it (level: its suspension's rise and fall is none).
+// A touch of our car's, as the engine says it (its bump event, m/s of speed
+// given), from here on is a hit. Never read from the copy's own speed: let
+// loose, a bike slows by itself, and was "hit" nine times by nothing
+// (wheels-shove-bike, 2026-12-27).
 inline constexpr float kHit = 1.5f;
-bool Hit(const proto::Vec3 &given, const proto::Vec3 &has);
+// On its way back it is there within kThere and kTurned; not there in time it
+// is put there without a way: after kBackHidden where nobody sees it,
+// kBackMost in our sight, or as soon as it is kLost off. Only where nothing
+// stands in its place; else it waits.
+inline constexpr float kThere = 0.2f;
+inline constexpr float kTurned = 0.1f; // rad
+inline constexpr float kBackHidden = 1.0f;
+inline constexpr float kBackMost = 6.0f;
+inline constexpr float kLost = 12.0f;
+// Faster than any car: it is held as before, said as degraded.
+inline constexpr float kTooFast = 60.0f;
 
-// The share of the way still off its driver's word, `since` seconds into the
-// way back from `off` m: 1 at first, 0 at its end, no jolt at either.
-float Left(float since, float off);
-// Its turn on the way back: `off`, its turn from the driver's word as the
-// way back began (Off), `left` of it kept.
-proto::Quat Off(const proto::Quat &is, const proto::Quat &said);
-proto::Quat Led(const proto::Quat &off, const proto::Quat &said, float left);
+// One let loose, as it is this frame.
+struct Now {
+  bool rams{};   // our car is about to touch it
+  float touch{}; // our car's touch since the last frame (0: none)
+  bool bike{};
+  float since{};  // seconds in this phase (Loose: since `rams` last)
+  float gap{};    // m from where its driver's game says it is
+  float turned{}; // rad from how it says it is turned
+  float speed{};  // it reads, m/s
+  bool clear{};   // nothing stands in its place
+  bool seen{};    // our V sees it
+};
+enum class Then : std::int32_t {
+  Held = 0,
+  Loose = 1,
+  Free = 2,
+  Back = 3,
+  Put = 4,     // put there by a teleport, then held
+  TooFast = 5, // the same, and said
+};
+Then Next(Phase phase, const Now &now);
+
+// Where one let loose goes in the next `seconds`: along its driver's way,
+// `their` velocity, and no faster than kCatchUp (loose) or kPull (on its way
+// back) over it toward `said`: from where it is, never the whole way at once.
+// The step, over a frame, was the speed the engine read: 340 m/s from 11 m
+// off. On its way back it stands (the same place) while that would press it
+// into our car.
+inline constexpr float kCatchUp = 4.0f;
+inline constexpr float kPull = 1.5f;
+proto::Vec3 Toward(const Body &it, const proto::Vec3 &said, const proto::Vec3 &their,
+                   const Body *ours, bool back, float seconds);
+// Its turn after the next `seconds`, toward how its driver's game says it is.
+inline constexpr float kTurn = 2.5f; // rad/s, and as fast as that turns itself
+proto::Quat Turned(const proto::Quat &is, const proto::Quat &said, float seconds);
 } // namespace tandem::ramming

@@ -20,8 +20,10 @@
 #include "ride_record.hpp"
 #include "runtime.hpp"
 
+#include "tandem/beside.hpp"
 #include "tandem/moves.hpp"
 #include "tandem/npcs.hpp"
+#include "tandem/pose.hpp"
 #include "tandem/puppet_rules.hpp"
 #include "tandem/ramming.hpp"
 #include "tandem/vehicle_combat.hpp"
@@ -188,6 +190,12 @@ struct TandemWheels : Red::IScriptable {
                             orientation.j, orientation.k, orientation.r);
     return engine::MoveVehicle(vehicle.instance, position.X, position.Y, position.Z, orientation.i,
                                orientation.j, orientation.k, orientation.r, seconds, worldRate);
+  }
+  static float MoveSeconds(float seconds, float worldRate) {
+    float real = 0.f;
+    if (!engine::EngineStep(real, Runtime::Get().EngineFrame()))
+      real = 0.f;
+    return moves::MoveSeconds(seconds, 0.f, real, worldRate);
   }
   // The engine's kinematic state for a vehicle driven by Move
   // (engine/vehiclemove.hpp): on, its body is kinematic and Move puts it
@@ -853,6 +861,58 @@ struct TandemMoveRules : Red::IScriptable {
   RTTI_IMPL_TYPEINFO(TandemMoveRules);
   RTTI_IMPL_ALLOCATOR();
 };
+
+// Where a copy may be put beside our V's vehicle or our V (tandem/beside.hpp,
+// its doctests in tests/beside_test.cpp; VehicleMoves.reds MoveBody). `kind`:
+// 0 a car, 1 a bike, 2 our V on foot. Pure: any thread.
+struct TandemBesideRules : Red::IScriptable {
+  static Red::Vector4 Landing(std::int32_t ourKind, Red::Vector4 ours, float ourYaw,
+                              std::int32_t kind, Red::Vector4 it, float yaw) {
+    const auto at = beside::Landing(BoxOf(ourKind, ours, ourYaw), BoxOf(kind, it, yaw));
+    return {at.x, at.y, at.z, 1.f};
+  }
+  static Red::Vector4 Step(std::int32_t ourKind, Red::Vector4 ours, float ourYaw, Red::Vector4 is,
+                           std::int32_t kind, Red::Vector4 it, float yaw, float told,
+                           float seconds) {
+    const auto at =
+        beside::Step(BoxOf(ourKind, ours, ourYaw), Of(is), BoxOf(kind, it, yaw), told, seconds);
+    return {at.x, at.y, at.z, 1.f};
+  }
+  static float Told(float before, bool known, float went, float seconds) {
+    return beside::Told(before, known, went, seconds);
+  }
+  // W 1: clear of us, it may jump; 0: its next step away.
+  static Red::Vector4 Leave(std::int32_t ourKind, Red::Vector4 ours, float ourYaw, float going,
+                            std::int32_t kind, Red::Vector4 is, float yaw, float told,
+                            float seconds) {
+    const auto next =
+        beside::Leave(BoxOf(ourKind, ours, ourYaw), going, BoxOf(kind, is, yaw), told, seconds);
+    return {next.at.x, next.at.y, next.at.z, next.apart ? 1.f : 0.f};
+  }
+  static Red::Quaternion Turned(Red::Quaternion is, Red::Quaternion said, float seconds) {
+    const auto q =
+        beside::Turned({is.i, is.j, is.k, is.r}, {said.i, said.j, said.k, said.r}, seconds);
+    return {q.i, q.j, q.k, q.r};
+  }
+  static float Push(float impact, float ours, float told) {
+    return beside::Push(impact, ours, told);
+  }
+  static bool Thrown(float change, float before, float told) {
+    return beside::Thrown(change, before, told);
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemBesideRules);
+  RTTI_IMPL_ALLOCATOR();
+
+private:
+  static beside::Box BoxOf(std::int32_t kind, const Red::Vector4 &at, float yaw) {
+    return beside::BoxOf(kind == 2   ? beside::Kind::Foot
+                         : kind == 1 ? beside::Kind::Bike
+                                     : beside::Kind::Car,
+                         Of(at), yaw);
+  }
+};
+
 // A partner's car our car runs into (tandem/ramming.hpp, tests/
 // ramming_test.cpp; VehicleMoves.reds Ramming): `TandemRamRules`. Pure: any
 // thread.
@@ -862,21 +922,37 @@ struct TandemRamRules : Red::IScriptable {
     return ramming::Rams({Of(ours), Of(oursVelocity), oursYaw},
                          {Of(theirs), Of(theirsVelocity), theirsYaw});
   }
-  // The phase after: 0 held, 1 loose, 2 free, 3 led back.
-  static std::int32_t Next(std::int32_t phase, bool rams, bool hit, bool bike, float since,
-                           float off) {
+  // What then (ramming::Then): 0 held, 1 loose, 2 free, 3 led back, 4 put
+  // there, 5 too fast.
+  static std::int32_t Next(std::int32_t phase, bool rams, float touch, bool bike, float since,
+                           float gap, float turned, float speed, bool clear, bool seen) {
     return static_cast<std::int32_t>(
-        ramming::Next(static_cast<ramming::Phase>(phase), rams, hit, bike, since, off));
+        ramming::Next(static_cast<ramming::Phase>(phase), {.rams = rams,
+                                                           .touch = touch,
+                                                           .bike = bike,
+                                                           .since = since,
+                                                           .gap = gap,
+                                                           .turned = turned,
+                                                           .speed = speed,
+                                                           .clear = clear,
+                                                           .seen = seen}));
   }
-  static bool Hit(Red::Vector4 given, Red::Vector4 has) { return ramming::Hit(Of(given), Of(has)); }
-  static float Left(float since, float off) { return ramming::Left(since, off); }
-  static Red::Quaternion Off(Red::Quaternion is, Red::Quaternion said) {
-    const auto q = ramming::Off({is.i, is.j, is.k, is.r}, {said.i, said.j, said.k, said.r});
-    return {q.i, q.j, q.k, q.r};
+  // Where it goes in the next `seconds` (`ours`: W 0, no car of ours).
+  static Red::Vector4 Toward(Red::Vector4 is, float yaw, Red::Vector4 said, Red::Vector4 their,
+                             Red::Vector4 ours, Red::Vector4 oursVelocity, float oursYaw, bool back,
+                             float seconds) {
+    const ramming::Body it{.at = Of(is), .yaw = yaw};
+    const ramming::Body car{Of(ours), Of(oursVelocity), oursYaw};
+    const auto to =
+        ramming::Toward(it, Of(said), Of(their), ours.W > 0.f ? &car : nullptr, back, seconds);
+    return {to.x, to.y, to.z, 1.f};
   }
-  static Red::Quaternion Led(Red::Quaternion off, Red::Quaternion said, float left) {
+  static float Angle(Red::Quaternion is, Red::Quaternion said) {
+    return pose::Angle({is.i, is.j, is.k, is.r}, {said.i, said.j, said.k, said.r});
+  }
+  static Red::Quaternion Turned(Red::Quaternion is, Red::Quaternion said, float seconds) {
     const auto q =
-        ramming::Led({off.i, off.j, off.k, off.r}, {said.i, said.j, said.k, said.r}, left);
+        ramming::Turned({is.i, is.j, is.k, is.r}, {said.i, said.j, said.k, said.r}, seconds);
     return {q.i, q.j, q.k, q.r};
   }
 
@@ -1044,6 +1120,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheelsPush, "TandemWheelsPush", {
 RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(CanMove);
   RTTI_METHOD(Move);
+  RTTI_METHOD(MoveSeconds);
   RTTI_METHOD(RideEarly);
   RTTI_METHOD(RideEarlyIs);
   RTTI_METHOD(RideEarlyFor);
@@ -1567,13 +1644,22 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemMoveRules, "TandemMoveRules", {
   RTTI_METHOD(RideTeleports);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemBesideRules, "TandemBesideRules", {
+  RTTI_METHOD(Landing);
+  RTTI_METHOD(Step);
+  RTTI_METHOD(Leave);
+  RTTI_METHOD(Told);
+  RTTI_METHOD(Turned);
+  RTTI_METHOD(Push);
+  RTTI_METHOD(Thrown);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRamRules, "TandemRamRules", {
   RTTI_METHOD(Rams);
   RTTI_METHOD(Next);
-  RTTI_METHOD(Hit);
-  RTTI_METHOD(Left);
-  RTTI_METHOD(Off);
-  RTTI_METHOD(Led);
+  RTTI_METHOD(Toward);
+  RTTI_METHOD(Angle);
+  RTTI_METHOD(Turned);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {

@@ -18,6 +18,17 @@ public abstract class VmStubsRamming {
     TandemVmSetInt("vmBumpX", RoundF(impulse.X * 100.0));
   }
 
+  // Our ground, "vmGround" cm over what is asked about (Ramming's InGround asks
+  // from 1.5 m above it).
+  public static func SpatialQueriesSystem_SyncRaycastByCollisionGroup(start: Vector4, end: Vector4, collisionGroup: CName, out result: TraceResult, opt staticOnly: Bool, opt dynamicOnly: Bool) -> Bool {
+    result.position = Vector4.Vector4To3(new Vector4(start.X, start.Y, start.Z - 1.5 + Cast<Float>(TandemVmGetInt("vmGround")) / 100.0, 1.0));
+    return true;
+  }
+
+  public static func TraceResult_IsValid(self: TraceResult) -> Bool {
+    return true;
+  }
+
   public static func TandemMoveRules_MoveStep(step: Float) -> Float {
     return step;
   }
@@ -27,35 +38,39 @@ public abstract class VmStubsRamming {
     return TandemVmGetInt("vmRams") == 1;
   }
 
-  // As core's (tests/ramming_test.cpp), its times cut to one of each.
-  public static func TandemRamRules_Next(phase: Int32, rams: Bool, hit: Bool, bike: Bool, since: Float, off: Float) -> Int32 {
-    if off > 12.0 {
-      return 0;
+  // As core's (tests/ramming_test.cpp).
+  public static func TandemRamRules_Next(phase: Int32, rams: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool) -> Int32 {
+    if phase == 0 {
+      return rams ? 1 : 0;
+    }
+    if speed > 60.0 {
+      return 5;
+    }
+    if gap > 12.0 && clear {
+      return 4;
     }
     switch phase {
-      case 0:
-        return rams ? 1 : 0;
       case 1:
-        return hit ? 2 : (rams || since < 0.25 ? 1 : 0);
+        return touch >= 1.5 ? 2 : (rams || since < 0.25 ? 1 : (gap <= 0.2 ? 0 : 3));
       case 2:
         return since < 0.6 ? 2 : 3;
     }
-    return hit ? 2 : (since < 0.7 ? 3 : 0);
+    if touch >= 1.5 {
+      return 2;
+    }
+    return gap <= 0.2 ? 0 : (clear && since >= 6.0 ? 4 : 3);
   }
 
-  public static func TandemRamRules_Hit(given: Vector4, has: Vector4) -> Bool {
-    return AbsF(has.X - given.X) >= 1.5;
+  // A tenth of a metre a round toward its place.
+  public static func TandemRamRules_Toward(is: Vector4, yaw: Float, said: Vector4, their: Vector4, ours: Vector4, oursVelocity: Vector4, oursYaw: Float, back: Bool, seconds: Float) -> Vector4 {
+    return new Vector4(is.X + ClampF(said.X - is.X, -0.1, 0.1), is.Y, is.Z, 1.0);
   }
 
-  public static func TandemRamRules_Left(since: Float, off: Float) -> Float {
-    return 1.0 - MinF(since / 0.7, 1.0);
+  public static func TandemRamRules_Angle(is: Quaternion, said: Quaternion) -> Float {
+    return 0.0;
   }
 
-  public static func TandemRamRules_Off(is: Quaternion, said: Quaternion) -> Quaternion {
-    return is;
-  }
-
-  public static func TandemRamRules_Led(off: Quaternion, said: Quaternion, left: Float) -> Quaternion {
+  public static func TandemRamRules_Turned(is: Quaternion, said: Quaternion, seconds: Float) -> Quaternion {
     return said;
   }
 }
@@ -87,7 +102,7 @@ public func VmDrives(car: ref<VehicleObject>, now: Float) -> Void {
 public class TandemVmTestRamming {
   private static func Moves() -> ref<TandemVehicleMoves> {
     VmScene.Reset();
-    for name in ["vmHolds", "vmMoves", "vmBumps", "vmBumpX", "vmRidden", "vmRams"] {
+    for name in ["vmHolds", "vmMoves", "vmRidden", "vmRams"] {
       TandemVmSetInt(name, 0);
     }
     let moves = new VmRamMoves();
@@ -96,6 +111,8 @@ public class TandemVmTestRamming {
     system.VmParks(5u, EntityID.FromHash(9600ul));
     moves.system = system;
     moves.m_moveHold = true;
+    ArrayResize(moves.m_touchBodies, 8);
+    ArrayResize(moves.m_touches, 8);
     let moved = moves.MoverOf(EntityID.FromHash(9600ul));
     moved.held = true;
     moved.placed = true;
@@ -115,8 +132,8 @@ public class TandemVmTestRamming {
     return moves.VmRam(TandemVmTestRamming.Car(9600ul), new Vector4(10.0, 5.0, 0.0, 1.0), now);
   }
 
-  // Its weight back before the touch, its driver's word still followed; hit,
-  // its physics' own, the push told once; led back; held again.
+  // Its weight back before the touch, its driver's word still followed; free
+  // after our car's touch alone; led back a little a frame; held again.
   public static func TestAPartnersCarGivesWay() -> Void {
     let moves = TandemVmTestRamming.Moves();
     let moved = moves.m_movers[0];
@@ -128,30 +145,65 @@ public class TandemVmTestRamming {
     TandemVmEqualInt(TandemVmGetInt("vmHolds"), 100, "its weight back");
     TandemVmEqualInt(TandemVmGetInt("vmMoves"), 1, "moved by its driver's word still");
     TandemVmAssert(moves.HasWeight(moved.body), "said so");
-    TandemVmEqualInt(TandemVmGetInt("vmBumps"), 0, "not hit yet");
-    // Hit: 4 m/s its last move did not give it.
+    // It slows by itself, nobody at its wheel here: no hit (nine of a bike's,
+    // wheels-shove-bike 2026-12-27).
     TandemVmSetNative(car, "velocity", ToVariant(new Vector4(4.0, 0.0, 0.0, 0.0)));
     TandemVmTestRamming.Round(moves, 10.2);
-    TandemVmEqualInt(moved.ram, 2, "free");
-    TandemVmEqualInt(TandemVmGetInt("vmMoves"), 1, "its physics' own");
+    TandemVmEqualInt(moved.ram, 1, "not touched: not free");
+    moves.Touched(moved.body, 4.9);
     TandemVmTestRamming.Round(moves, 10.3);
-    TandemVmTestRamming.Round(moves, 10.4);
-    TandemVmEqualInt(TandemVmGetInt("vmBumps"), 1, "one hit, told once");
-    TandemVmEqualInt(TandemVmGetInt("vmBumpX"), 400, "as hard as it took it");
-    // 1.4 m on: led back from there.
+    TandemVmEqualInt(moved.ram, 2, "touched by our car: free");
+    TandemVmEqualInt(TandemVmGetInt("vmMoves"), 2, "its physics' own");
+    // 1.4 m on: led back from there, a step a frame.
     TandemVmSetInt("vmRams", 0);
     TandemVmSetNative(car, "position", ToVariant(new Vector4(11.4, 5.0, 0.0, 1.0)));
     TandemVmSetNative(car, "velocity", ToVariant(new Vector4(0.0, 0.0, 0.0, 0.0)));
-    TandemVmTestRamming.Round(moves, 10.85);
+    TandemVmTestRamming.Round(moves, 10.95);
     TandemVmEqualInt(moved.ram, 3, "led back");
-    TandemVmEqualInt(TandemVmGetInt("vmMovedX"), 1140, "from where the hit left it");
-    moved.ramGiven = new Vector4(0.0, 0.0, 0.0, 1.0);
-    TandemVmTestRamming.Round(moves, 11.2);
-    TandemVmEqualInt(TandemVmGetInt("vmMovedX"), 1070, "half the way");
-    moved.ramGiven = new Vector4(0.0, 0.0, 0.0, 1.0);
+    TandemVmAssert(Abs(TandemVmGetInt("vmMovedX") - 1130) <= 1, "from where it is, not the whole way");
+    TandemVmSetNative(car, "position", ToVariant(new Vector4(10.1, 5.0, 0.0, 1.0)));
     TandemVmAssert(!TandemVmTestRamming.Round(moves, 11.6), "there: MoveBody holds it again");
     TandemVmEqualInt(moved.ram, 0, "a copy as any");
-    TandemVmEqualInt(TandemVmGetInt("vmBumps"), 1, "nothing more told");
+  }
+
+  // Not back in time: put there by a teleport, never into our car standing in
+  // its place. Faster than any car: held again, said as degraded.
+  public static func TestItIsPutBackOrHeldAgain() -> Void {
+    let moves = TandemVmTestRamming.Back(new Vector4(13.0, 5.0, 0.0, 1.0));
+    let moved = moves.m_movers[0];
+    TandemVmSetNative(TandemVmTestRamming.Car(9601ul), "position", ToVariant(new Vector4(8.0, 5.0, 0.0, 1.0)));
+    TandemVmTestRamming.Round(moves, 40.0);
+    TandemVmAssert(moved.placed && moved.ram == 3, "our car in its place: it waits");
+    TandemVmSetNative(TandemVmTestRamming.Car(9601ul), "position", ToVariant(new Vector4(-20.0, 5.0, 0.0, 1.0)));
+    TandemVmAssert(TandemVmTestRamming.Round(moves, 40.1), "taken here");
+    TandemVmAssert(moved.placed && moved.ram == 0, "MoveBody's again: off our car, then there");
+    moves = TandemVmTestRamming.Back(new Vector4(13.0, 5.0, 0.0, 1.0));
+    moved = moves.m_movers[0];
+    TandemVmSetNative(TandemVmTestRamming.Car(9600ul), "velocity", ToVariant(new Vector4(1698.9, 0.0, 0.0, 0.0)));
+    TandemVmTestRamming.Round(moves, 11.0);
+    TandemVmAssert(moved.placed && moved.ram == 0, "1699 m/s: no car's, held again");
+  }
+
+  // Its driver's word 0.8 m in our ground: it keeps its hold, our car about to
+  // hit it or not; on it, it gives way.
+  public static func TestOneInTheGroundIsNotLetLoose() -> Void {
+    let moves = TandemVmTestRamming.Moves();
+    TandemVmSetInt("vmRams", 1);
+    TandemVmSetInt("vmGround", 80);
+    TandemVmAssert(!TandemVmTestRamming.Round(moves, 10.0), "MoveBody's: a wall");
+    TandemVmEqualInt(TandemVmGetInt("vmHolds"), 0, "held");
+    TandemVmSetInt("vmGround", -30);
+    TandemVmAssert(TandemVmTestRamming.Round(moves, 10.3), "on the ground: loose");
+    TandemVmSetInt("vmGround", 0);
+  }
+
+  // One on its way back since 10 s, where it is.
+  private static func Back(at: Vector4) -> ref<TandemVehicleMoves> {
+    let moves = TandemVmTestRamming.Moves();
+    moves.m_movers[0].ram = 3;
+    moves.m_movers[0].ramAt = 10.0;
+    TandemVmSetNative(TandemVmTestRamming.Car(9600ul), "position", ToVariant(at));
+    return moves;
   }
 
   // The car our V rides in, or a hit by a car our V does not drive: never.
@@ -168,15 +220,6 @@ public class TandemVmTestRamming {
     TandemVmSetInt("vmRidden", 9600);
     TandemVmTestRamming.Round(moves, 10.2);
     TandemVmEqualInt(moves.m_movers[0].ram, 0, "our V in it now: held");
-    // Something else stops it, our car far off: no hit of ours.
-    moves = TandemVmTestRamming.Moves();
-    TandemVmSetInt("vmRams", 1);
-    TandemVmTestRamming.Round(moves, 10.1);
-    TandemVmSetNative(TandemVmTestRamming.Car(9601ul), "position", ToVariant(new Vector4(-20.0, 5.0, 0.0, 1.0)));
-    TandemVmSetNative(TandemVmTestRamming.Car(9600ul), "velocity", ToVariant(new Vector4(4.0, 0.0, 0.0, 0.0)));
-    TandemVmTestRamming.Round(moves, 10.2);
-    TandemVmEqualInt(moves.m_movers[0].ram, 1, "not hit by us");
-    TandemVmEqualInt(TandemVmGetInt("vmBumps"), 0, "nothing told");
     moves = TandemVmTestRamming.Moves();
     TandemVmSetInt("vmRams", 1);
     moves.VmDrives(null, 10.0);

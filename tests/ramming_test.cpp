@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <functional>
 #include <limits>
 #include <tuple>
 #include <utility>
@@ -60,64 +61,155 @@ TEST_CASE("ramming: a car about to be hit is let loose, a graze or a convoy is n
   CHECK_FALSE(ramming::Rams(Car(0, 0, 10), lost));
 }
 
-TEST_CASE("ramming: loose, free, led back, held again") {
+TEST_CASE("ramming: loose, free after a touch of ours alone, led back, held again") {
   using ramming::Next;
-  CHECK(Next(Phase::Held, false, true, false, 9.f, 0.f) == Phase::Held);
-  CHECK(Next(Phase::Held, true, false, false, 9.f, 0.f) == Phase::Loose);
-  // Missed after all: held again a moment later.
-  CHECK(Next(Phase::Loose, false, false, false, 0.2f, 0.f) == Phase::Loose);
-  CHECK(Next(Phase::Loose, false, false, false, 0.26f, 0.f) == Phase::Held);
-  CHECK(Next(Phase::Loose, true, false, false, 5.f, 0.f) == Phase::Loose);
-  CHECK(Next(Phase::Loose, true, true, false, 0.f, 0.f) == Phase::Free);
-  // Free: a second touch of the same hit is no new one. A bike less long.
-  CHECK(Next(Phase::Free, true, true, false, 0.5f, 0.f) == Phase::Free);
-  CHECK(Next(Phase::Free, false, false, false, 0.61f, 0.f) == Phase::Back);
-  CHECK(Next(Phase::Free, false, false, true, 0.36f, 0.f) == Phase::Back);
-  // Hit again on its way back: free again.
-  CHECK(Next(Phase::Back, true, true, false, 0.1f, 0.f) == Phase::Free);
-  CHECK(Next(Phase::Back, false, false, false, 0.5f, 0.f) == Phase::Back);
-  CHECK(Next(Phase::Back, false, false, false, 0.71f, 0.f) == Phase::Held);
-  // From farther off, pulled no faster: 3 m take 3 s. Lost: put there.
-  CHECK(ramming::BackFor(3.f) == doctest::Approx(3.f));
-  CHECK(Next(Phase::Back, false, false, false, 2.9f, 3.f) == Phase::Back);
-  CHECK(Next(Phase::Back, false, false, false, 3.1f, 3.f) == Phase::Held);
-  CHECK(ramming::BackFor(50.f) == ramming::kBackMost);
-  CHECK(Next(Phase::Free, false, false, false, 0.1f, 13.f) == Phase::Held);
-  CHECK(Next(Phase::Back, false, false, false, 0.1f, std::nanf("")) == Phase::Held);
-  // Hit: its speed is no longer the one it was given (its bounce is none).
-  CHECK_FALSE(ramming::Hit({0, 15, 0}, {0.5f, 14, -3}));
-  CHECK(ramming::Hit({0, 15, 0}, {0, 17, 0}));
-  CHECK(ramming::Left(0.f, 0.f) == 1.f);
-  CHECK(ramming::Left(0.35f, 0.f) == doctest::Approx(0.5f));
-  CHECK(ramming::Left(0.7f, 0.f) == 0.f);
-  CHECK(ramming::Left(9.f, 0.f) == 0.f);
-  // Its turn: as it was found at first, its driver's at the end.
-  const proto::Quat said{0, 0, 0.7071068f, 0.7071068f}, tipped{0.3826834f, 0, 0, 0.9238795f};
-  const auto off = ramming::Off(tipped, said);
-  const auto dot = [](const proto::Quat &a, const proto::Quat &b) {
-    return std::abs(a.i * b.i + a.j * b.j + a.k * b.k + a.r * b.r);
+  using ramming::Now;
+  using ramming::Then;
+  const auto now = [](auto set) {
+    Now n{.clear = true, .seen = true};
+    set(n);
+    return n;
   };
-  CHECK(dot(ramming::Led(off, said, 1.f), tipped) == doctest::Approx(1.f));
-  CHECK(dot(ramming::Led(off, said, 0.f), said) == doctest::Approx(1.f));
+  CHECK(Next(Phase::Held, now([](Now &n) { n.touch = 9.f; })) == Then::Held);
+  CHECK(Next(Phase::Held, now([](Now &n) { n.rams = true; })) == Then::Loose);
+  // Missed after all: held again a moment later, led back if it is off by then.
+  CHECK(Next(Phase::Loose, now([](Now &n) { n.since = 0.2f; })) == Then::Loose);
+  CHECK(Next(Phase::Loose, now([](Now &n) { n.since = 0.26f; })) == Then::Held);
+  CHECK(Next(Phase::Loose, now([](Now &n) { n.since = 0.26f, n.gap = 0.5f; })) == Then::Back);
+  // It slows by itself as nobody drives it: no hit. (wheels-shove-bike: nine
+  // of them, 1.6 to 2.4 m/s, before our car had touched it.)
+  CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = true, n.speed = 9.6f; })) == Then::Loose);
+  CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = true, n.touch = 1.4f; })) == Then::Loose);
+  CHECK(Next(Phase::Loose, now([](Now &n) { n.touch = 4.9f; })) == Then::Free);
+  CHECK(Next(Phase::Free, now([](Now &n) { n.touch = 4.9f, n.since = 0.5f; })) == Then::Free);
+  CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.61f; })) == Then::Back);
+  CHECK(Next(Phase::Free, now([](Now &n) { n.bike = true, n.since = 0.36f; })) == Then::Back);
+  // On its way back: hit again; there, but lying on its side still; there.
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.touch = 2.f; })) == Then::Free);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 5.f; })) == Then::Back);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 0.1f, n.turned = 1.4f; })) == Then::Back);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 0.1f; })) == Then::Held);
+  // Not in time: put there, sooner where nobody sees it; never into what
+  // stands there: it waits.
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 6.f; })) == Then::Put);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 1.1f, n.seen = false; })) ==
+        Then::Put);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 60.f, n.clear = false; })) ==
+        Then::Back);
+  CHECK(Next(Phase::Free, now([](Now &n) { n.gap = 13.f; })) == Then::Put);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 13.f, n.clear = false; })) == Then::Back);
+  // Faster than any car: that ends it, whatever it is.
+  for (const auto phase : {Phase::Loose, Phase::Free, Phase::Back}) {
+    CHECK(Next(phase, now([](Now &n) { n.speed = 1698.9f; })) == Then::TooFast);
+    CHECK(Next(phase, now([](Now &n) { n.speed = std::nanf(""); })) == Then::TooFast);
+  }
+}
+
+TEST_CASE("ramming: never moved faster than its driver goes and a little") {
+  const auto speed = [](const proto::Vec3 &from, const proto::Vec3 &to, float seconds) {
+    return std::hypot(to.x - from.x, to.y - from.y, to.z - from.z) / seconds;
+  };
+  // 11.3 m off (wheels-shove-bike): the whole way in a frame read 340 m/s.
+  for (const float seconds : {0.007f, 0.016f, 0.033f, 0.1f})
+    for (const float off : {0.3f, 5.4f, 9.7f, 11.3f, 40.f})
+      for (const bool back : {false, true}) {
+        CAPTURE(off);
+        const Body it{.at = {off, 0, 0}};
+        const auto to = ramming::Toward(it, {0, 0, 0}, {0, 12, 0}, nullptr, back, seconds);
+        CHECK(speed(it.at, to, seconds) <= 12.f + ramming::kCatchUp + 0.1f);
+        CHECK(to.x < off);
+      }
+  // Where it should be: its driver's word, to the place.
+  auto to = ramming::Toward({.at = {0, 0, 0}}, {0, 0.4f, 0}, {0, 12, 0}, nullptr, false, 0.0333f);
+  CHECK(to.y == doctest::Approx(0.4f));
+  // Its word jumped 30 m: no speed of its.
+  to = ramming::Toward({.at = {0, 0, 0}}, {0, 30, 0}, {0, 900, 0}, nullptr, true, 0.0333f);
+  CHECK(to.y < 0.1f);
+  // Our car stands in its way back: it waits, never pressed into it. Ours
+  // moving off faster, or beside its way: on it goes.
+  const Body ours{.at = {0, 0, 0}};
+  const Body it{.at = {0, 5.1f, 0}};
+  CHECK(ramming::Toward(it, {0, 0, 0}, {}, &ours, true, 0.0333f).y == 5.1f);
+  const Body leaves{.at = {0, 0, 0}, .velocity = {0, -4, 0}};
+  CHECK(ramming::Toward(it, {0, 0, 0}, {}, &leaves, true, 0.0333f).y < 5.1f);
+  const Body beside{.at = {6, 3, 0}};
+  CHECK(ramming::Toward(it, {0, 0, 0}, {}, &beside, true, 0.0333f).y < 5.1f);
+  // Lying on its side: turned up over half a second or more, not in a frame.
+  const proto::Quat lies{0, 0.7071068f, 0, 0.7071068f}, up{};
+  proto::Quat turn = lies;
+  int frames = 0;
+  while (std::abs(turn.r) < 0.9988f && frames < 200) {
+    const auto next = ramming::Turned(turn, up, 0.0333f);
+    CHECK(std::abs(next.r) - std::abs(turn.r) < 0.05f);
+    turn = next;
+    ++frames;
+  }
+  CHECK(frames > 12);
+  CHECK(frames < 30);
 }
 
 namespace {
-// One line, two games, a car each: game 0 drives car 0, behind, game 1 car 1.
-// Each game draws the other's car `delay` late, and works a hit out between
-// what it has: two cars of one mass, or a wall for a copy held.
+constexpr double kStep = 1.0 / 60.0;
+constexpr double kLength = 5.0;
+constexpr double kBounce = 1.2; // two cars that touch: 1 and what they spring back
+
+Body On(double at, double speed) {
+  return {.at = {0, static_cast<float>(at), 0}, .velocity = {0, static_cast<float>(speed), 0}};
+}
+
+// A copy on one line, moved as the game's script moves one (Ramming).
+struct Copy {
+  double at{}, speed{};
+  double drag{}; // m/s²: free, nobody drives it: it slows by itself
+  Phase phase = Phase::Held;
+  double since{}, touch{};
+  double fastest{}; // past its driver's word, as we moved it
+  int freed = 0, put = 0;
+
+  bool Gives() const { return phase != Phase::Held; }
+  void Move(double said, double their, const Body &ours, bool rams, bool clear) {
+    const ramming::Now now{
+        .rams = rams,
+        .touch = static_cast<float>(touch),
+        .since = static_cast<float>(since),
+        .gap = static_cast<float>(std::abs(said - at - their * kStep)),
+        .speed = static_cast<float>(std::abs(speed)),
+        .clear = clear,
+        .seen = true,
+    };
+    touch = 0.0;
+    const auto then = ramming::Next(phase, now);
+    REQUIRE(then != ramming::Then::TooFast);
+    put += then == ramming::Then::Put;
+    const auto next = then == ramming::Then::Put ? Phase::Held : static_cast<Phase>(then);
+    if (next != phase || (next == Phase::Loose && rams))
+      since = 0.0;
+    freed += next == Phase::Free && phase != Phase::Free;
+    phase = next;
+    since += kStep;
+    if (next == Phase::Held) {
+      at = said;
+      speed = their;
+    } else if (next == Phase::Free) {
+      speed -= std::clamp(speed, -drag * kStep, drag * kStep);
+    } else {
+      const auto to = ramming::Toward(On(at, 0.0), {0, static_cast<float>(said), 0},
+                                      {0, static_cast<float>(their), 0}, &ours, next == Phase::Back,
+                                      static_cast<float>(kStep));
+      speed = (static_cast<double>(to.y) - static_cast<float>(at)) / kStep;
+      fastest = std::max(fastest, std::abs(speed) - std::abs(their));
+    }
+  }
+};
+
+// Two games, a car each: game 0 drives car 0, behind, game 1 car 1. Each
+// draws the other's `delay` late and works a hit out between what it has.
 struct TwoGames {
-  static constexpr double kStep = 1.0 / 60.0;
-  static constexpr double kLength = 5.0;
-  static constexpr double kBounce = 0.2;
   struct Side {
-    double at{}, speed{};       // its own car, for real
-    double copy{}, copySpeed{}; // the other's, as drawn here
-    double given{};             // the speed its last move gave the copy
-    double off{};               // from its driver's word as the way back began
-    Phase phase = Phase::Held;
-    double since{};
-    int freed = 0;
+    double at{}, speed{};                       // its own car, for real
+    Copy copy;                                  // the other's, as drawn here
     double pushed{};                            // all our car took, m/s
+    double told = -9.0;                         // when we last told theirs of a push
     std::deque<std::pair<double, double>> said; // our car, newest last
     vehiclecombat::BumpLedger ledger;
   };
@@ -137,7 +229,7 @@ struct TwoGames {
       for (int i = 60; i >= 0; --i)
         s.said.emplace_back(s.at - s.speed * i * kStep, s.speed);
     for (int i = 0; i < 2; ++i)
-      std::tie(side[i].copy, side[i].copySpeed) = Drawn(1 - i);
+      std::tie(side[i].copy.at, side[i].copy.speed) = Drawn(1 - i);
   }
   static std::uint64_t Us(double t) { return 1'000'000'000 + static_cast<std::uint64_t>(t * 1e6); }
   std::pair<double, double> Drawn(int who) const {
@@ -145,67 +237,34 @@ struct TwoGames {
     const auto back = static_cast<std::size_t>(std::lround(delay / kStep));
     return said[said.size() - 1 - std::min(back, said.size() - 1)];
   }
-  void Move(int i) {
-    auto &s = side[i];
-    const auto [to, speed] = Drawn(1 - i);
-    const auto body = [](double at, double v) {
-      return Body{.at = {0, static_cast<float>(at), 0}, .velocity = {0, static_cast<float>(v), 0}};
-    };
-    const bool rams = yields && ramming::Rams(body(s.at, s.speed), body(to, speed));
-    const bool hit =
-        (s.phase == Phase::Loose || s.phase == Phase::Back) &&
-        ramming::Hit({0, static_cast<float>(s.given), 0}, {0, static_cast<float>(s.copySpeed), 0});
-    const auto next =
-        ramming::Next(s.phase, rams, hit, false, static_cast<float>(s.since),
-                      static_cast<float>(s.phase == Phase::Free ? s.copy - to : s.off));
-    if (next == Phase::Loose && rams)
-      s.since = 0.0;
-    if (next != s.phase) {
-      s.since = 0.0;
-      if (next == Phase::Free) {
-        ++s.freed;
-        // The push it gave theirs goes to its driver's game.
-        wire.push_back({now + delay / 2,
-                        {1 - i,
-                         {.player = static_cast<proto::PlayerId>(i + 1),
-                          .impulse = {0, static_cast<float>(s.copySpeed - s.given), 0},
-                          .atUs = Us(now)}}});
-      }
-      if (next == Phase::Back)
-        s.off = s.copy - to;
-    }
-    s.phase = next;
-    s.since += kStep;
-    if (next == Phase::Free)
-      return;
-    const double left = next == Phase::Back
-                            ? ramming::Left(static_cast<float>(s.since), static_cast<float>(s.off))
-                            : 0.0;
-    const double target = to + s.off * left;
-    if (next == Phase::Held) {
-      s.copy = target;
-      s.copySpeed = s.given = speed;
-    } else {
-      s.copySpeed = s.given = (target - s.copy) / kStep;
-    }
-  }
   void Physics(int i) {
     auto &s = side[i];
     // Our car's place on the line: behind the other's (0) or ahead (1).
-    auto &rear = i == 0 ? s.at : s.copy, &rearV = i == 0 ? s.speed : s.copySpeed;
-    auto &front = i == 0 ? s.copy : s.at, &frontV = i == 0 ? s.copySpeed : s.speed;
+    auto &rear = i == 0 ? s.at : s.copy.at, &rearV = i == 0 ? s.speed : s.copy.speed;
+    auto &front = i == 0 ? s.copy.at : s.at, &frontV = i == 0 ? s.copy.speed : s.speed;
     if (front - rear < kLength && rearV > frontV) {
-      const double closing = (1 + kBounce) * (rearV - frontV);
-      const bool wall = s.phase == Phase::Held;
-      const double ours = wall ? closing : closing / 2, theirs = wall ? 0.0 : closing / 2;
+      const double closing = kBounce * (rearV - frontV);
+      const double ours = s.copy.Gives() ? closing / 2 : closing, theirs = closing - ours;
       rearV -= i == 0 ? ours : theirs;
       frontV += i == 0 ? theirs : ours;
+      if (!s.copy.Gives()) // (a wall takes nothing)
+        (i == 0 ? frontV : rearV) = Drawn(1 - i).second;
       s.pushed += ours;
       s.ledger.Contact(static_cast<proto::PlayerId>(2 - i), Us(now), static_cast<float>(ours));
+      s.copy.touch = std::max(s.copy.touch, s.copy.Gives() ? theirs : 0.0);
+      // The engine's bump event, once a contact, told to its driver's game.
+      if (s.copy.Gives() && theirs > 0.5 && now - s.told >= 0.4) {
+        s.told = now;
+        wire.push_back({now + delay / 2,
+                        {1 - i,
+                         {.player = static_cast<proto::PlayerId>(i + 1),
+                          .impulse = {0, static_cast<float>(i == 0 ? theirs : -theirs), 0},
+                          .atUs = Us(now)}}});
+      }
     }
     s.at += s.speed * kStep;
-    if (s.phase != Phase::Held)
-      s.copy += s.copySpeed * kStep;
+    if (s.copy.Gives())
+      s.copy.at += s.copy.speed * kStep;
     s.said.emplace_back(s.at, s.speed);
   }
   void Run(double seconds) {
@@ -219,42 +278,110 @@ struct TwoGames {
         it = wire.erase(it);
       }
       for (int i = 0; i < 2; ++i) {
-        for (const auto &push : side[i].ledger.Due(Us(now))) {
-          side[i].speed += push.impulse.y;
-          side[i].pushed += std::abs(push.impulse.y);
+        auto &s = side[i];
+        for (const auto &push : s.ledger.Due(Us(now))) {
+          s.speed += push.impulse.y;
+          s.pushed += std::abs(push.impulse.y);
         }
-        Move(i);
+        const auto [to, speed] = Drawn(1 - i);
+        s.copy.Move(to, speed, On(s.at, s.speed),
+                    yields && ramming::Rams(On(s.at, s.speed), On(to, speed)),
+                    std::abs(to - s.at) >= kLength);
       }
       for (int i = 0; i < 2; ++i)
         Physics(i);
     }
   }
 };
+
+// One game: our car, the copies of others by their drivers' word, parked cars
+// of its own, a wall. A copy held, or a wall, does not give.
+struct Street {
+  struct Thing {
+    double at{}, speed{};
+    std::function<std::pair<double, double>(double)> word; // a copy: place, speed
+    bool wall = false;
+    Copy copy;
+
+    double &At() { return word ? copy.at : at; }
+    double &Speed() { return word ? copy.speed : speed; }
+    bool Gives() const { return !wall && (!word || copy.Gives()); }
+  };
+  std::vector<Thing> things; // [0]: our car
+  double now = 0.0;
+
+  explicit Street(std::vector<Thing> all) : things(std::move(all)) {
+    for (auto &t : things)
+      if (t.word)
+        std::tie(t.copy.at, t.copy.speed) = t.word(0.0);
+  }
+  void Run(double seconds, const std::function<void(double, Thing &)> &drive = {}) {
+    for (const double end = now + seconds; now < end; now += kStep) {
+      if (drive)
+        drive(now, things[0]);
+      const auto ours = On(things[0].at, things[0].speed);
+      for (auto &t : things) {
+        if (!t.word)
+          continue;
+        const auto [said, their] = t.word(now);
+        bool clear = true;
+        for (auto &other : things)
+          if (&other != &t && std::abs(said - other.At()) < kLength)
+            clear = false;
+        t.copy.Move(said, their, ours, ramming::Rams(ours, On(said, their)), clear);
+      }
+      for (int again = 0; again < 4; ++again)
+        for (auto &a : things)
+          for (auto &b : things) {
+            if (!(a.At() < b.At()) || b.At() - a.At() >= kLength || a.Speed() <= b.Speed())
+              continue;
+            const bool ga = a.Gives(), gb = b.Gives();
+            if (!ga && !gb)
+              continue;
+            const double closing = kBounce * (a.Speed() - b.Speed());
+            const double da = ga ? (gb ? closing / 2 : closing) : 0.0, db = closing - da;
+            if (ga)
+              a.Speed() -= da;
+            if (gb)
+              b.Speed() += db;
+            if (&b == &things[0] && a.word)
+              a.copy.touch = std::max(a.copy.touch, da);
+            if (&a == &things[0] && b.word && gb)
+              b.copy.touch = std::max(b.copy.touch, db);
+          }
+      for (auto &t : things)
+        if (t.Gives())
+          t.At() += t.Speed() * kStep;
+    }
+  }
+};
+Street::Thing Drives(double at, double speed) { return {.at = at, .speed = speed}; }
+Street::Thing Stands(double at) {
+  return {.word = [at](double) { return std::pair{at, 0.0}; }};
+}
 } // namespace
 
 TEST_CASE("ramming: one hit counts once in two games, 0.1 to 0.25 s apart") {
   for (const double delay : {0.1, 0.15, 0.25}) {
     CAPTURE(delay);
-    // Into one that stands, into one that drives, and gently.
+    // Into one that stands, into one that drives, gently, and hard.
     for (const auto &[behind, ahead] :
          {std::pair{10.0, 0.0}, {20.0, 12.0}, {5.0, 0.0}, {25.0, 0.0}}) {
       CAPTURE(behind);
       TwoGames games(behind, ahead, 6.0, delay);
-      games.Run(6.0);
+      games.Run(8.0);
       const double fair = 0.6 * (behind - ahead); // two cars of one mass
       // Both end as after one hit between two cars, neither pushed twice.
-      CHECK(games.side[0].pushed >= fair * 0.75);
-      CHECK(games.side[0].pushed <= fair * 1.5);
-      CHECK(games.side[1].pushed >= fair * 0.75);
-      CHECK(games.side[1].pushed <= fair * 1.5);
-      CHECK(games.side[0].freed == 1);
-      CHECK(games.side[1].freed <= 1);
-      // Each copy is where its driver says again.
-      for (int i = 0; i < 2; ++i) {
-        CHECK(games.side[i].phase == Phase::Held);
-        // (drawn a frame before its driver's newest word)
-        CHECK(std::abs(games.side[i].copy - games.Drawn(1 - i).first) < 0.5);
+      for (const auto &s : games.side) {
+        CHECK(s.pushed >= fair * 0.75);
+        CHECK(s.pushed <= fair * 1.5);
+        CHECK(s.copy.freed <= 1);
+        CHECK(s.copy.fastest <= ramming::kCatchUp + 0.1);
       }
+      CHECK(games.side[0].copy.freed == 1);
+      // Each copy is where its driver says again (a frame's way apart).
+      for (int i = 0; i < 2; ++i)
+        CHECK(std::abs(games.side[i].copy.at - games.Drawn(1 - i).first) < 0.8);
     }
   }
 }
@@ -273,7 +400,91 @@ TEST_CASE("ramming: two in convoy, touching now and then, never free each other"
       games.Run(0.5);
       games.side[0].speed = 15.8; // its driver keeps on it
     }
-    CHECK(games.side[0].freed == 0);
-    CHECK(games.side[1].freed == 0);
+    CHECK(games.side[0].copy.freed == 0);
+    CHECK(games.side[1].copy.freed == 0);
+  }
+}
+
+TEST_CASE("ramming: hit again and again, against a wall, wedged, two at once") {
+  const double most = ramming::kCatchUp + 0.1;
+  SUBCASE("hit every 3 s, then left alone: back in its place") {
+    Street s({Drives(-9, 8), Stands(0)});
+    s.Run(9.0, [](double now, Street::Thing &ours) {
+      if (std::fmod(now, 3.0) < kStep && now < 7.0)
+        ours.speed = 8.0;
+    });
+    s.things[0].at = -60.0;
+    s.things[0].speed = 0.0;
+    s.Run(8.0);
+    const auto &copy = s.things[1].copy;
+    CHECK(copy.freed >= 1);
+    CHECK(copy.phase == Phase::Held);
+    CHECK(copy.at == 0.0);
+    CHECK(copy.fastest <= most);
+  }
+  SUBCASE("a wall behind it, our car left against it: it waits, then goes home") {
+    Street s({Drives(-12, 10), Stands(0), {.at = 6, .wall = true}});
+    s.Run(10.0);
+    CHECK(s.things[1].copy.freed == 1);
+    CHECK(s.things[1].copy.at <= 1.1);
+    CHECK(s.things[1].copy.fastest <= most);
+    s.Run(10.0, [](double, Street::Thing &ours) { ours.speed = -4.0; });
+    CHECK(s.things[1].copy.at == 0.0);
+  }
+  SUBCASE("our car stands in its place: it waits beside, never pressed into it") {
+    Street s({Drives(-9, 8), Stands(0)});
+    s.Run(12.0, [](double now, Street::Thing &ours) {
+      if (now < 0.6)
+        ours.speed = 9.0;
+      else if (now > 1.0)
+        ours.speed = std::clamp(-2.0 * ours.at, -3.0, 3.0);
+    });
+    const auto &copy = s.things[1].copy;
+    CHECK(copy.put == 0);
+    CHECK(std::abs(copy.at) >= kLength - 0.1);
+    CHECK(copy.fastest <= most);
+    CHECK(std::abs(s.things[0].at) < 0.5); // nor ours by it
+    s.Run(10.0, [](double, Street::Thing &ours) { ours.speed = -4.0; });
+    CHECK(copy.at == 0.0);
+  }
+  SUBCASE("wedged between our car and a parked one") {
+    Street s({Drives(-9, 8), Stands(0), Drives(5.2, 0)});
+    s.Run(12.0);
+    CHECK(s.things[1].copy.freed == 1);
+    CHECK(s.things[1].copy.fastest <= most);
+    CHECK(std::abs(s.things[2].speed) < 6.0);
+  }
+  SUBCASE("knocked into another copy: only our car's touch frees one") {
+    Street s({Drives(-9, 10), Stands(0), Stands(6)});
+    s.Run(12.0);
+    CHECK(s.things[1].copy.freed == 1);
+    CHECK(s.things[1].copy.fastest <= most);
+    CHECK(s.things[2].copy.freed == 0);
+    CHECK(s.things[2].copy.at == 6.0);
+  }
+  SUBCASE("one that never stops, back and forth through our standing car") {
+    // The mock's (--drive-through): 25 m each way at 12 m/s.
+    Street s({Drives(0, 0),
+              {.word =
+                   [](double now) {
+                     const double p = std::fmod(now * 0.12, 1.0);
+                     return p < 0.5 ? std::pair{-25.0 + 100.0 * p, 12.0}
+                                    : std::pair{75.0 - 100.0 * p, -12.0};
+                   },
+               .copy = {.drag = 6.0}}});
+    s.Run(25.0, [](double, Street::Thing &ours) { ours.at = ours.speed = 0.0; });
+    CHECK(s.things[1].copy.fastest <= most);
+    CHECK(s.things[1].copy.freed <= 8); // one a pass, about
+  }
+  SUBCASE("it brakes before our car: no touch, never free") {
+    Street s({Drives(3.5, 0),
+              {.word =
+                   [](double now) {
+                     return now < 1.4 ? std::pair{-25.0 + 12.0 * now, 12.0} : std::pair{-8.2, 0.0};
+                   },
+               .copy = {.drag = 6.0}}});
+    s.Run(6.0);
+    CHECK(s.things[1].copy.freed == 0);
+    CHECK(s.things[1].copy.phase == Phase::Held);
   }
 }

@@ -7,7 +7,6 @@
 # partner's bike up at 7.4 m/s (wheels-shove-bike 2026-12-27).
 # To look at: pair-cars-touch: the two cars nose to side, whole, on both screens.
 ensure host
-at jumps-street
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 cmd police off
@@ -16,6 +15,9 @@ pcmd police off
 pat "$(spot jumps-street | awk '{ a = $4 * atan2(1, 1) / 45; printf "%.2f %.2f %.2f %s", $1 - 40 * sin(a), $2 + 40 * cos(a), $3, $4 }')"
 take_car partner
 await_value driver '~' ' seat_front_left ' 30 mounted player "$pid"
+# (Ours there last, and into its car at once: waiting 35 s on the road, our V
+# was carried off by a street car, 507 m on, 2026-12-27.)
+at jumps-street
 take_car
 await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
 # car_health ours|partner: how whole that game says its own car is, 0 to 1.
@@ -33,27 +35,47 @@ car_health() {
     since | grep -aoE "$line" | tail -1 | grep -oE '[0-9.]+$'
   fi
 }
-ours0=$(car_health ours)
 theirs0=$(car_health partner)
 query v0 health
 pquery pv0 health
 query stood car player "$pid"
 query from_at position
+gap=$(awk -v a="$from_at" -v b="$stood" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.0f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }')
+note "our car $gap m from the guest's"
+expect_value "$gap" '<=' 150
 {
-  echo 'limit 30'
+  echo 'limit 60'
   echo 'needs veh == 1'
   echo 'calibrate steer'
-  # (10 m beyond it: `drive` stops steering 6 m short of its place.)
-  echo "drive $(awk -v a="$from_at" -v b="$stood" 'BEGIN { split(a, p, " "); split(b, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy) + 0.01; printf "%.2f %.2f", q[1] + 10 * dx / d, q[2] + 10 * dy / d }') speed 4"
-  echo 'trigger lt 1 2'
+  # (To it, `drive` letting go 6 m short with our nose on it, then straight on:
+  # aimed 10 m beyond along the first line it passed 2 m beside it, 2026-12-28.)
+  echo "drive $(awk '{ printf "%.2f %.2f", $1, $2 }' <<<"$stood") speed 4"
+  echo 'trigger rt 0.35 4'
 } >"$out/touch.pilot"
-mark
+{
+  echo 'limit 8'
+  echo 'needs veh == 1'
+  echo 'trigger lt 1 3'
+} >"$out/stop.pilot"
 pmark
 $game pilot run "$out/touch.pilot" >"$out/pilot-touch.log" 2>&1 &
 drives=$!
-expect "wheels: our car pushed player $pid's car at [0-9.]+ m/s" 35
-shotpair pair-cars-touch
+# (The steering's calibration drives round at 9 m/s, and took our car into the
+# parapet, 0.14 of its health, 2026-12-27: its health is read after that.)
+for _ in $(seq 1 40); do
+  grep -q 'ok: calibrate steer' "$out/pilot-touch.log" && break
+  sleep 0.5
+done
+grep -q 'ok: calibrate steer' "$out/pilot-touch.log" || fail "the pilot did not calibrate ($out/pilot-touch.log)"
+ours0=$(car_health ours)
+mark
+expect "wheels: our car pushed player $pid's car at [0-9.]+ m/s" 65
+# Stopped there: it drove on, stood across the lanes 140 m from the guest, and
+# the guest's traffic was put into it (2026-12-27).
+$game pilot stop >/dev/null 2>&1 || true
 wait "$drives" || true
+$game pilot run "$out/stop.pilot" >"$out/pilot-stop.log" 2>&1 || true
+shotpair pair-cars-touch
 pause 4 # settle: a hit told, and its answer, come within a second
 note "touches: $(since | grep -aoE "our car pushed player [0-9]+'s car at [0-9.]+ m/s" | grep -oE '[0-9.]+ m/s' | tr '\n' ' ')"
 # (Before the healths are asked: car_health marks the logs anew.)
