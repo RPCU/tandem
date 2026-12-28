@@ -15,24 +15,32 @@ pcmd police off
 cmd god immortal
 pcmd god immortal
 lost=0
-# drive_into SPEED METRES: our car, at the wheel already, into the partner put that far
-# ahead of it in its lane. (Put there first, they stopped the lane's traffic between
-# the two, and our car stood behind it: 2026-12-28.) The lane goes due east and climbs
-# 3 cm a metre (62.44 at x -939.9, 63.80 at -869.7).
+# drive_into SPEED METRES PAST: our car, at the wheel already, into the partner put so
+# many METRES ahead of its nose's way, on to PAST metres beyond them. (Put there first,
+# they stopped the lane's traffic between the two; due east, the car turned round
+# first: it parks on either side of the road, facing its lane's way. 2026-12-28.)
+printf 'limit 10\nneeds veh == 1\nshow\n' >"$out/heading.pilot"
 drive_into() {
-  local speed=$1 ahead=$2 car_at stood_at line drives
+  local speed=$1 ahead=$2 past=$3 car_at stood_at line drives hx hy placed
+  $game pilot run "$out/heading.pilot" >"$out/pilot-heading-$speed.log" 2>&1 || true
+  hx=$(grep -aoE ' hx=-?[0-9.]+' "$out/pilot-heading-$speed.log" | tail -1 | cut -d= -f2)
+  hy=$(grep -aoE ' hy=-?[0-9.]+' "$out/pilot-heading-$speed.log" | tail -1 | cut -d= -f2)
+  [ -n "$hx" ] && [ -n "$hy" ] || fail "staging: the pilot does not say where our car faces ($out/pilot-heading-$speed.log)"
   query car_at car player 1
+  # (The road climbs eastward by 2 to 3 cm a metre: never under it.)
   # no ground: the lane ahead of the car, read from where the car stands
-  pat "$(awk -v a="$car_at" -v d="$ahead" 'BEGIN { split(a, p, " "); printf "%.2f %.2f %.2f 90", p[1] + d, p[2], p[3] + 0.03 * d + 0.3 }')"
+  pat "$(awk -v a="$car_at" -v d="$ahead" -v hx="$hx" -v hy="$hy" 'BEGIN { split(a, p, " "); up = hx > 0 ? 0.03 * d * hx : 0; printf "%.2f %.2f %.2f %.1f", p[1] + d * hx, p[2] + d * hy, p[3] + up + 0.3, atan2(hx, -hy) * 45 / atan2(1, 1) }')"
   pcmd god heal
   query car_at car player 1
   pquery stood_at position
+  note "our car at $car_at faces $hx $hy, the partner at $stood_at: $(awk -v a="$car_at" -v b="$stood_at" -v hx="$hx" -v hy="$hy" 'BEGIN { split(a, p, " "); split(b, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; printf "%.1f m ahead, %.1f m to its side", dx * hx + dy * hy, dx * hy - dy * hx }')"
+  placed=$(awk -v a="$car_at" -v b="$stood_at" -v hx="$hx" -v hy="$hy" 'BEGIN { split(a, p, " "); split(b, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; s = dx * hy - dy * hx; print (dx * hx + dy * hy > 6 && s < 1 && s > -1) ? "ok" : "off" }')
+  [ "$placed" = ok ] || fail "staging: the partner does not stand ahead of our car"
   {
     echo 'limit 30'
     echo 'needs veh == 1'
-    # (No `calibrate steer`: it swerves out of the lane. Past them: `drive` stops
-    # steering 6 m short of its place.)
-    echo "optional drive $(awk -v b="$stood_at" 'BEGIN { split(b, q, " "); printf "%.2f %.2f", q[1] + 25, q[2] }') speed $speed timeout 16"
+    # (`drive` eases off from 1.5 s of its speed before its place.)
+    echo "optional drive $(awk -v b="$stood_at" -v d="$past" -v hx="$hx" -v hy="$hy" 'BEGIN { split(b, q, " "); printf "%.2f %.2f", q[1] + d * hx, q[2] + d * hy }') speed $speed timeout 16"
     echo 'trigger lt 1 3'
   } >"$out/into-$speed.pilot"
   mark
@@ -62,8 +70,8 @@ drive_into() {
 take_car
 query seated mounted
 [[ $seated == *seat_front_left* ]] || fail "staging: our V is not at the wheel: $seated"
-drive_into 4 16
-drive_into 12 38
+drive_into 4 16 14
+drive_into 12 38 28
 $game pilot run tools/pilot/routines/stop-and-leave.pilot >"$out/leave.log" 2>&1 || true
 happened 2 'drives of our car into the partner'
 # (Asked once both are measured: the ragdoll on, they are the comparison.)
