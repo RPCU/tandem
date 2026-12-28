@@ -10,18 +10,20 @@ ensure host
 cmd god on
 cmd police off
 at jumps-street
-# (It stands 18 m east of our V, up the street, across it, on the road: as low
+# (It stands 45 m east of our V, up the street, across it: 18 m off, our car was
+# called to its side and nudged it at 2.4 m/s as the pilot calibrated, 2026-12-28.
+# On the road: as low
 # as V's feet it was 0.80 m in it, and thrown up out of it under our car, the
 # 61 degrees.)
 # no ground: --drive-road is the road's height for the mock's car, no spot of ours
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --vehicle "${RAM_VEHICLE:-Vehicle.v_standard2_archer_hella_player}" --drive-speed 0 --drive-radius 18 --drive-road -918.99,62.84,0.022 --drive-seconds 240 --body female
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --vehicle "${RAM_VEHICLE:-Vehicle.v_standard2_archer_hella_player}" --drive-speed 0 --drive-radius 45 --drive-road -918.99,62.84,0.022 --drive-seconds 240 --body female
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect 'seated in seat_front_left' 40
 take_car
 query stood car player "$pid"
 {
-  echo 'limit 30'
+  echo 'limit 40'
   echo 'needs veh == 1'
   echo 'calibrate steer'
   # (To it, `drive` letting go 6 m short with our nose on it, then straight on:
@@ -33,7 +35,7 @@ query stood car player "$pid"
 mark
 $game pilot run "$out/shove.pilot" >"$out/pilot-shove.log" 2>&1 &
 driver=$!
-expect "vehicles: our car hit player [0-9]+'s (car|bike): it gives way here \([0-9.]+ m/s\)" 30
+expect "vehicles: our car hit player [0-9]+'s (car|bike): it gives way here \([0-9.]+ m/s\)" 40
 shot wheels-shove-hit
 # How far it went while free, by its own line: asked for at the touch it had
 # gone 0.06 m, and 1.03 m half a second later (2026-12-27).
@@ -45,6 +47,11 @@ query back car player "$pid"
 metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'; }
 expect "wheels: our car leaned [0-9.]+ degrees at most in 1.5 s after it touched player $pid's" 5
 note "$(since | grep -oE 'our car leaned .*' | tr '\n' ';')"
+# Against a standing car of our own game ours leaned 6.0 degrees at most, six
+# touches at 2.4 to 13.4 m/s (wheels-shove-own, 2026-12-28); 4 more for the road
+# and the angle it comes at.
+leaned=$(since | grep -oE "our car leaned [0-9.]+ degrees at most in 1.5 s after it touched player $pid's" | grep -oE '[0-9]+\.[0-9]+' | grep -vx '1.5' | sort -rn | head -1)
+expect_value "$leaned" '<=' "${LEAN_MOST:-10}"
 note "the partner's car: $went m off once hit, $(metres "$stood" "$back") m off 5 s later"
 expect_value "$went" '>=' 0.1
 expect_value "$(metres "$stood" "$back")" '<=' 0.5
