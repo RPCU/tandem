@@ -908,6 +908,14 @@ public class TandemVehicleMoves {
     let bike = IsDefined(car as BikeObject);
     let rams = IsDefined(ours) && TandemRamRules.Rams(at, going, yaw, ourBike, said, their, body.GetWorldYaw(), bike);
     let touch = this.TakeTouch(id);
+    // Free, and no touch told: our own car's speed says the hit.
+    if moved.ram == 2 && !moved.ramHit && touch <= 0.0 && IsDefined(ours) && this.m_oursSpeedOf == ours.GetEntityID() {
+      touch = TandemRamRules.Jolt(this.m_oursLast2, Vector4.Length(going), seconds);
+      let wheels = this.system.Wheels();
+      if touch > 0.0 && IsDefined(wheels) {
+        wheels.HitUntold(id, this.m_oursLast2);
+      }
+    }
     if moved.ram == 0 && (!rams || this.InGround(moved, said, now)) {
       return false;
     }

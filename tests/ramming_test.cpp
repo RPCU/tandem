@@ -678,3 +678,19 @@ TEST_CASE("ramming: a car of ours at a standing one, as the six good hits, is le
     CHECK(Drive(Car(0, -12, speed), Car(0, 0, 0, 90), 8.45f / speed - 0.2f).freed == 0);
   }
 }
+
+TEST_CASE("ramming: our car's own jolt is a hit the engine did not tell") {
+  constexpr float kFrame = 1.f / 30.f;
+  // The hits of 2026-12-28: told as 0.94 and 1.18 m/s, and not at all.
+  CHECK(ramming::Jolt(9.52f, 4.82f, kFrame) == doctest::Approx(4.7f));
+  CHECK(ramming::Jolt(8.33f, 5.40f, kFrame) == doctest::Approx(2.93f));
+  // Full brakes, at 30 frames a second and at 10; driving on; speeding up.
+  CHECK(ramming::Jolt(9.0f, 9.0f - 12.5f * kFrame, kFrame) == 0.f);
+  CHECK(ramming::Jolt(9.0f, 7.75f, 0.1f) == 0.f);
+  CHECK(ramming::Jolt(9.0f, 8.9f, kFrame) == 0.f);
+  CHECK(ramming::Jolt(5.0f, 9.0f, kFrame) == 0.f);
+  // At 120 frames a second a hit is as hard; nothing read is none.
+  CHECK(ramming::Jolt(8.33f, 5.40f, 1.f / 120.f) > 2.f);
+  CHECK(ramming::Jolt(std::nanf(""), 5.f, kFrame) == 0.f);
+  CHECK(ramming::Jolt(9.f, 5.f, 0.f) == 0.f);
+}

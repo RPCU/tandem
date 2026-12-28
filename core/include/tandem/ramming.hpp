@@ -64,6 +64,12 @@ inline constexpr float kMissedFor = 0.3f;
 // said 0.94 and 1.18 m/s of two that took ours from 9.5 to 4.8 and from 8.0 to 3.9;
 // taken for misses, the copy was led back against our car (2026-12-28).
 inline constexpr float kHit = 1.5f;
+// The engine may tell no touch at all (8.3 to 5.4 m/s in a frame, 2026-12-28):
+// our own car's speed says it then. How much it lost in this step, when that is a
+// hit's: kJolt or more, faster than any brakes (12.5 m/s² at full); else 0.
+inline constexpr float kJolt = 1.0f;
+inline constexpr float kNoBrakes = 25.0f; // m/s²
+float Jolt(float before, float now, float seconds);
 // On its way back it is there within kThere and kTurned; not there in time it
 // is put there without a way: after kBackHidden where nobody sees it,
 // kBackMost in our sight, or as soon as it is kLost off. Only where nothing

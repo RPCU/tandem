@@ -230,7 +230,9 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   after all, it is led back 0.3 s later. Only where our own car goes into it: one
   that comes at ours standing is its driver's to run until they touch, and one
   that passes beside, however near, is never let go (a bike by its own box, the
-  0.3 m of room along the way they close alone; `wheels-pass-by`). Our car's touch says it is hit (`Touched`: the engine's own bump event, 1.5 m/s or
+  0.3 m of room along the way they close alone; `wheels-pass-by`). Any touch it is told then is the hit, and so
+  is our own car's jolt where the engine tells none (`ramming::Jolt`: 8.3 to 5.4 m/s
+  in a frame). Our car's touch says it is hit (`Touched`: the engine's own bump event, 1.5 m/s or
   more; never its speed, which falls by itself with nobody driving it: a bike was
   "hit" nine times by nothing, `wheels-shove-bike` 2026-12-27): it is its
   physics' for 0.6 s (a bike 0.35 s, nobody holds it up here), what it took
