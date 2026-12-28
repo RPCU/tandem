@@ -47,10 +47,10 @@ expect_value "$gap" '<=' 150
   echo 'limit 60'
   echo 'needs veh == 1'
   echo 'calibrate steer'
-  # (To it, `drive` letting go 6 m short with our nose on it, then straight on:
-  # aimed 10 m beyond along the first line it passed 2 m beside it, 2026-12-28.)
-  echo "drive $(awk '{ printf "%.2f %.2f", $1, $2 }' <<<"$stood") speed 4"
-  echo 'trigger rt 0.35 4'
+  # (As wheels-shove: outside `drive` the pilot has no pedals and `drive` stops
+  # 6 m short, so onto its line first, then to a goal 15 m beyond.)
+  awk -v a="$from_at" -v b="$stood" 'BEGIN { split(a, p, " "); split(b, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy) + 0.01; dx /= d; dy /= d
+    printf "drive %.2f %.2f within 3 speed 6\ndrive %.2f %.2f speed 4 timeout 25\n", q[1] - 14 * dx, q[2] - 14 * dy, q[1] + 15 * dx, q[2] + 15 * dy }'
 } >"$out/touch.pilot"
 {
   echo 'limit 8'
