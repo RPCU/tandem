@@ -231,6 +231,8 @@ struct Config {
   // (engine/scenetest.cpp): its hooks go in only when this is on.
   bool sceneTest{false};
   bool trace{false};
+  // (test) A reference released once too often, named (engine/handle_watch.hpp).
+  bool handleWatch{false};
   // Golden traces (tandem/trace.hpp; engine/boundary.hpp): off by default.
   bool golden{false};
   // The run record (run_record.hpp): as `test` unless written.

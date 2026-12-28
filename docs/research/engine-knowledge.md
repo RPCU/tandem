@@ -374,6 +374,7 @@ found through this table, each number once.
 | 13.525 | The routes on the minimap and the world map: a line widget each (quest, tracked by hand, Delamain, autodrive), the first two bound to one yellow, Delamain's to a purple | `ui.md` |
 | 13.640 | One release too many, and how the allocator then fails (`0x140291c43`, `0x1406d407d`); every handle tandem's C++ holds, read | `re.md` |
 | 13.641 | The move component's lock: around a controller's Attach and Detach, not around its send (`0x14223A881`); two threads never detach one controller; a send meeting a detach of the game's not excluded, closed on our side | `puppets.md` |
+| 13.640 | The same crash again, and what it reads: counters two bytes off their blocks (`0x140291c43`, a handle released twice too often); the handle watch | `re.md` |
 
 ## Top traps (one line each)
 

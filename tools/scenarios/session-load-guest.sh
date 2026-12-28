@@ -5,7 +5,7 @@
 # detach comes; before 2026-12-14 a guest's story stopped there and its
 # quest freeze ended (read offline); until pass 4 the session's bags were
 # not shown to our new world.
-ensure join
+ensure join handle_watch=on
 peer host --mode front --body male --restrict GameplayRestriction.NoCombat --restrict-at 4 --restrict-for 120 --drop-item Items.FirstAidWhiffV0
 expect 'in the session as player' 30
 expect 'loot: world item [0-9]+ from player [0-9]+ lies at' 30

@@ -9,6 +9,7 @@
 #include "engine/crowd.hpp"
 #include "engine/forceguard.hpp"
 #include "engine/guards.hpp"
+#include "engine/handle_watch.hpp"
 #include "engine/hooks.hpp"
 #include "engine/lipsync.hpp"
 #include "engine/nodeprops.hpp"
@@ -145,6 +146,7 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   // A test game: a few TweakDB records' reference counts, once a second, a
   // session started or not (engine/record_watch.hpp).
   tandem::plugin::engine::WatchRecordCounts(tandem::plugin::Runtime::Get().config.test);
+  tandem::plugin::engine::RunHandleWatch();
   // Once, at the first frame: what of the engine this game lets us use
   // (engine/access.hpp). A blocked plugin touches nothing and checks nothing.
   if (!tandem::plugin::engine::AccessChecked() && !tandem::plugin::Runtime::Get().Blocked()) {
@@ -385,6 +387,8 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // hooking a running game races its other threads. Without a session the
     // hooks only pass through (no puppet registered, no pose source).
     engine::InstallHooks(sdk, handle);
+    // A test probe: references released too often (engine/handle_watch.hpp).
+    engine::InstallHandleWatch(sdk, handle, runtime.config.handleWatch);
     // Proton only: an engine crash of its own, made likelier by our proxies'
     // deletions (engine/guards.cpp). Whatever the role: solo plays too.
     const auto guard = engine::InstallCrashGuards(sdk, handle);
@@ -543,6 +547,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     if (!tandem::net::WaitForLookups(std::chrono::seconds{2}))
       log::Warn("unload: {} name lookup(s) still out", tandem::net::LookupsRunning());
     Recording::Get().Shutdown();
+    engine::RemoveHandleWatch(g_sdk, handle);
     engine::RemoveHooks(g_sdk, handle);
     engine::RemoveCrashGuards(g_sdk, handle);
     engine::RemoveForceGuard(g_sdk, handle);
