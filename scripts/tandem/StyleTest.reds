@@ -16,8 +16,50 @@
 //
 // The style is taken off again by the test reset (Back).
 
+// A style changes only once V's arms have been away for 3 s: the engine takes a
+// drawn arm's parts off by the style of that moment, so one changed before
+// leaves the old ones on V, more each time, until the game dies (research
+// appearance.md §13.533; a reset did it, 2026-12-28 09:24). `test style` and
+// the reset wait for it (TandemStyleWait); arms still out after 20 s: nothing
+// is changed, and that is said.
+
 @addField(PlayerPuppet)
 public let tandemTestStyle: Bool;
+
+// The style that waits for the arms ("": none), and the looks in a row that saw
+// them away.
+@addField(PlayerPuppet)
+public let tandemStyleNext: String;
+
+public class TandemStyleWait extends DelayCallback {
+  public let m_player: wref<PlayerPuppet>;
+  public let m_next: String;
+  public let m_away: Int32;
+  public let m_looks: Int32;
+
+  public func Call() -> Void {
+    // (Another was asked for since: this one is over.)
+    if !IsDefined(this.m_player) || NotEquals(this.m_player.tandemStyleNext, this.m_next) {
+      return;
+    }
+    this.m_looks += 1;
+    this.m_away = TDBID.IsValid(TandemArms.Drawn(this.m_player)) ? 0 : this.m_away + 1;
+    if this.m_away < 12 && this.m_looks < 80 {
+      TandemStyleWait.Again(this);
+      return;
+    }
+    this.m_player.tandemStyleNext = "";
+    if this.m_away < 12 {
+      TandemNative.Log("test style: our V's arms are still out after 20 s: its style is not changed");
+      return;
+    }
+    TandemStyleTest.Change(this.m_player, StrBeforeLast(this.m_next, "#"));
+  }
+
+  public static func Again(wait: ref<TandemStyleWait>) -> Void {
+    GameInstance.GetDelaySystem(wait.m_player.GetGame()).DelayCallback(wait, 0.25, false);
+  }
+}
 
 public abstract class TandemStyleTest {
   // True: the command was one of ours.
@@ -56,13 +98,37 @@ public abstract class TandemStyleTest {
       }
       return true;
     }
+    TandemStyleTest.Ask(player, command);
+    return true;
+  }
+
+  // `command` once our V's arms are away; what waited before is dropped.
+  private static func Ask(player: ref<PlayerPuppet>, command: String) -> Void {
+    let wait = new TandemStyleWait();
+    wait.m_player = player;
+    wait.m_next = s"\(command)#\(EngineTime.ToFloat(GameInstance.GetEngineTime(player.GetGame())))";
+    player.tandemStyleNext = wait.m_next;
+    TandemStyleWait.Again(wait);
+  }
+
+  // A style waits for our V's arms: the reset is not done before.
+  public static func Waits(player: ref<PlayerPuppet>) -> Int32 {
+    return IsDefined(player) && NotEquals(player.tandemStyleNext, "") ? 1 : 0;
+  }
+
+  public static func Change(player: ref<PlayerPuppet>, command: String) -> Void {
+    let game = player.GetGame();
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"CyberwareCustomizationSystem") as CyberwareCustomizationSystem;
+    if !IsDefined(system) {
+      return;
+    }
+    let words = StrSplit(command, " ");
     if ArraySize(words) != 6 {
       TandemStyleTest.Off(system);
       TandemNative.Log("test style: none");
-      return true;
+      return;
     }
     TandemStyleTest.On(game, player, system, StringToName(words[2]), StringToInt(words[3], 0), StringToInt(words[4], 0), StringToInt(words[5], 0));
-    return true;
   }
 
   private static func On(game: GameInstance, player: ref<PlayerPuppet>, system: ref<CyberwareCustomizationSystem>, kind: CName, which: Int32, first: Int32, second: Int32) -> Void {
@@ -112,10 +178,7 @@ public abstract class TandemStyleTest {
       return;
     }
     player.tandemTestStyle = false;
-    let system = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"CyberwareCustomizationSystem") as CyberwareCustomizationSystem;
-    if IsDefined(system) {
-      TandemStyleTest.Off(system);
-    }
+    TandemStyleTest.Ask(player, "test style off");
   }
 }
 

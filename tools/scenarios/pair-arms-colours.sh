@@ -33,12 +33,17 @@ ours_on=''
 styles() {
   mark
   pmark
+  # (A style changes once the arms are away: `test style` waits for it.)
+  cmd test arms holster
+  pcmd test arms holster
   # shellcheck disable=SC2086 # three words
   cmd test style strongarms $2
   # shellcheck disable=SC2086
   pcmd test style strongarms $3
-  expect 'test style: strongarms [0-9]+ on, its colours [0-9]+ and [0-9]+' 5
-  expect_partner 'test style: strongarms [0-9]+ on, its colours [0-9]+ and [0-9]+' 5
+  expect 'test style: strongarms [0-9]+ on, its colours [0-9]+ and [0-9]+' 12
+  expect_partner 'test style: strongarms [0-9]+ on, its colours [0-9]+ and [0-9]+' 12
+  cmd test arms Items.StrongArms
+  pcmd test arms Items.StrongArms
   expect 'arm tint: a0_005_[mw]a__strongarms_l.* in [0-9a-f]+ and [0-9a-f]+: [1-9][0-9]* of' 40
   [ "$2" = "$ours_on" ] || expect_partner 'arm tint: a0_005_[mw]a__strongarms_l.* in [0-9a-f]+ and [0-9a-f]+: [1-9][0-9]* of' 40
   note "$1: ours $(since | grep -aoE 'its colours [0-9]+ and [0-9]+' | tail -1), the partner's $(psince | grep -aoE 'its colours [0-9]+ and [0-9]+' | tail -1)"
@@ -63,8 +68,12 @@ styles() {
 }
 styles same "${OURS:-0 0 1}" "${THEIRS:-0 2 3}"
 styles brands "${OURS:-0 0 1}" "${OTHER:-3 0 1}"
+cmd test arms holster
+pcmd test arms holster
 cmd test style off
 pcmd test style off
+expect 'test style: none' 12
+expect_partner 'test style: none' 12
 reject 'engine: .*arm tint off'
 reject_partner 'engine: .*arm tint off'
 reject 'watchdog: game thread silent'

@@ -673,7 +673,7 @@ public class TandemTestReset {
       return;
     }
     if this.m_step == 3 {
-      let waiting = TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving();
+      let waiting = TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving() + TandemStyleTest.Waits(GetPlayer(this.m_game));
       let unwell = TandemTestReset.Unwell(this.m_game, GetPlayer(this.m_game));
       let settled = Equals(unwell, "") || now - this.m_since > TandemTestReset.SoloSettle();
       // Out of the conversation it left (LeaveTalk): its scene ends a few
@@ -776,7 +776,7 @@ public class TandemTestReset {
     let near = Vector4.Distance(at, TandemTestReset.Field()) < 3.0;
     let least = this.m_wasNear ? 0.5 : 3.0;
     // (and our vehicles' gated deletions done: Entities.reds)
-    let settled = now - this.m_since >= least && now - this.m_stillSince >= 1.5 && near && TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving() == 0;
+    let settled = now - this.m_since >= least && now - this.m_stillSince >= 1.5 && near && TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving() + TandemStyleTest.Waits(player) == 0;
     if !settled && now - this.m_since < 20.0 || !screens.Shut(now) && now - this.m_since < 8.0 {
       return;
     }
