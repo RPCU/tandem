@@ -92,6 +92,18 @@ proto::Vec3 Step(const Box &ours, const proto::Vec3 &is, const Box &it, float to
   return next.at;
 }
 
+Leaving Leave(const Box &ours, float going, const Box &is, float told, float seconds) {
+  const auto known = [](float speed) { return std::isfinite(speed) ? std::abs(speed) : 0.f; };
+  const auto apart = Between(ours, is);
+  const float clear = kApart + known(going) * kLag;
+  if (apart.gap >= clear || !(seconds > 0.f))
+    return {true, is.at};
+  // (The whole step to the last: cut short near the end, it stayed 1.24 m ahead
+  // of a car that followed, and never jumped.)
+  const float by = (std::max(known(going), known(told)) + kOver) * seconds;
+  return {false, {is.at.x + apart.x * by, is.at.y + apart.y * by, is.at.z}};
+}
+
 float Told(float before, bool known, float went, float seconds) {
   if (!std::isfinite(went) || !(seconds > 0.f))
     return known ? before : 0.f;

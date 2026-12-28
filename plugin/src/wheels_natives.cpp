@@ -880,6 +880,14 @@ struct TandemBesideRules : Red::IScriptable {
   static float Told(float before, bool known, float went, float seconds) {
     return beside::Told(before, known, went, seconds);
   }
+  // W 1: clear of us, it may jump; 0: its next step away.
+  static Red::Vector4 Leave(std::int32_t ourKind, Red::Vector4 ours, float ourYaw, float going,
+                            std::int32_t kind, Red::Vector4 is, float yaw, float told,
+                            float seconds) {
+    const auto next =
+        beside::Leave(BoxOf(ourKind, ours, ourYaw), going, BoxOf(kind, is, yaw), told, seconds);
+    return {next.at.x, next.at.y, next.at.z, next.apart ? 1.f : 0.f};
+  }
   static Red::Quaternion Turned(Red::Quaternion is, Red::Quaternion said, float seconds) {
     const auto q =
         beside::Turned({is.i, is.j, is.k, is.r}, {said.i, said.j, said.k, said.r}, seconds);
@@ -1622,6 +1630,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemMoveRules, "TandemMoveRules", {
 RTTI_DEFINE_CLASS(tandem::plugin::TandemBesideRules, "TandemBesideRules", {
   RTTI_METHOD(Landing);
   RTTI_METHOD(Step);
+  RTTI_METHOD(Leave);
   RTTI_METHOD(Told);
   RTTI_METHOD(Turned);
   RTTI_METHOD(Push);
