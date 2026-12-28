@@ -15,8 +15,11 @@ relay_here --max-sessions-per-source 8
 here_ip=${RELAY%:*}
 mkdir -p "$out"
 shaper=''
+# (Under a name of its own: each mock player started here ends every running
+# tandem-peer first, and cut the host's line with it, 2026-12-28.)
+cp -f build/linux/peer/tandem-peer build/linux/peer/tandem-shape
 line_up() {
-  nohup build/linux/peer/tandem-peer shape "$shape_port" "$RELAY" --latency 5 >>"$out/shape.log" 2>&1 &
+  nohup build/linux/peer/tandem-shape shape "$shape_port" "$RELAY" --latency 5 >>"$out/shape.log" 2>&1 &
   shaper=$!
   peer_started "$shaper"
 }
@@ -59,7 +62,11 @@ stranger() {
 # back HOW SECS: the partner is in again by itself, where it stood, in a new
 # session of the host on the relay.
 back() {
-  expect_partner 'session: back by itself, in place' "$2"
+  # (A wait that ran out just before says how long our game took, no more.)
+  if pawait 'session: (back by itself, in place|waited for the host in vain)' "$2" | has 'in vain'; then
+    fail "not staged: past the 120 s a guest waits, $((SECONDS - cut_at)) s from the cut"
+  fi
+  expect_partner 'session: back by itself, in place' 5
   reject_partner 'session: waited for the host in vain'
   reject_partner 'save: leave session -> loading'
   expect 'joined \(player [0-9]+|is back on a new connection|back from away' 15
@@ -81,6 +88,7 @@ expect 'join code [0-9A-Z-]+ \(relay' 40
 back "the host's address changed" 60
 pshot pair-invite-back-moved
 stranger 'after the host moved'
+kill -0 "$shaper" 2>/dev/null || fail "not staged: the host's line went down by itself (shape.log)"
 # ---- the host's game killed and started again ----
 # (In play for a while first: lost again within 10 s, the same 120 s go on.)
 pause 12 # measure: the guest's next wait is a whole one
@@ -90,8 +98,11 @@ pmark
 cut_at=$SECONDS
 $game stop >/dev/null || fail "not staged: our game did not stop"
 remote "[ -s '$dir/red4ext/plugins/tandem/session.key' ]" || fail "not staged: our game ended with a word, its note is gone: no crash"
-expect_partner "story: our line is lost: waiting in the host's world" 15
-$game start >"$out/start.log" 2>&1 || fail "not staged: our game did not start again: $(tail -1 "$out/start.log")"
+# (Started at once: its start takes some 95 s of the partner's 120.)
+$game start >"$out/start.log" 2>&1 &
+starter=$!
+expect_partner "story: our line is lost: waiting in the host's world" 20
+wait "$starter" || fail "not staged: our game did not start again: $(tail -1 "$out/start.log")"
 mark
 mark_line=0
 mirror "$dir/$mark_file" 0
