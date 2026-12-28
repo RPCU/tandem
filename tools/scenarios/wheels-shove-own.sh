@@ -7,6 +7,7 @@
 ensure host
 cmd god on
 cmd police off
+# no ground: on the lane of jumps-street, 15 m up it, its height by our car there (62.84 at -918.99, 0.022 a metre)
 at "-903.49 1907.55 62.85 -90"
 cmd vehicle pillion solo Vehicle.v_standard2_archer_hella_player
 expect 'vehicle pillion solo: .* spawning \(true\)' 5
@@ -27,6 +28,7 @@ expect 'wheels: our car leaned [0-9.]+ degrees at most in 1.5 s after it touched
 shot wheels-shove-own-hit
 wait "$driver" || true
 note "$(since | grep -oE 'our car leaned .*' | tr '\n' ';')"
+happened "$(since | grep -c 'after it touched a car of our game')" 'hits of ours on a car of our own game'
 cmd vehicle pillion solo gone
 cmd god off
 reject 'watchdog: game thread silent'

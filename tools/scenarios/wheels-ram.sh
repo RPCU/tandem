@@ -13,6 +13,7 @@ cmd police off
 at jumps-street
 take_car
 mark
+# no ground: --drive-road is the road's height for the mock's car, no spot of ours
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --drive-road -918.99,62.84,0.022 --vehicle "${RAM_VEHICLE:-Vehicle.v_standard2_archer_hella_player}" --drive-seconds 60 --body female
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')

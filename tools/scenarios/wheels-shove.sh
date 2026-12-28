@@ -13,6 +13,7 @@ at jumps-street
 # (It stands 18 m east of our V, up the street, across it, on the road: as low
 # as V's feet it was 0.80 m in it, and thrown up out of it under our car, the
 # 61 degrees.)
+# no ground: --drive-road is the road's height for the mock's car, no spot of ours
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --vehicle "${RAM_VEHICLE:-Vehicle.v_standard2_archer_hella_player}" --drive-speed 0 --drive-radius 18 --drive-road -918.99,62.84,0.022 --drive-seconds 240 --body female
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
