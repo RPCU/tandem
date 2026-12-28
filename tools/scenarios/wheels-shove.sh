@@ -30,17 +30,17 @@ expect_value "$apart" '>=' 30
   echo 'limit 40'
   echo 'needs veh == 1'
   echo 'calibrate steer'
-  # (To it, `drive` letting go 6 m short with our nose on it, then straight on:
-  # past it, it went beside it, 2026-12-27 and 28.)
-  echo "drive $(awk '{ printf "%.2f %.2f", $1, $2 }' <<<"$stood") speed 9"
-  # (It has braked by then: at 0.6 for 1.5 s our car stopped short, 2026-12-28.)
-  echo 'trigger rt 1 2.5'
-  echo 'trigger lt 1 2'
+  # (`drive` brakes to a stop 6 m short of its goal, and outside it the pilot
+  # has no pedals: aimed at the car, ours stopped 0.3 m from it, 2026-12-28. So
+  # first onto its line 22 m before it, then to a goal 15 m beyond.)
+  awk -v a="$from_at" -v b="$stood" 'BEGIN { split(a, p, " "); split(b, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy) + 0.01; dx /= d; dy /= d
+    printf "drive %.2f %.2f within 3 speed 9\ndrive %.2f %.2f speed 9 timeout 12\n", q[1] - 22 * dx, q[2] - 22 * dy, q[1] + 15 * dx, q[2] + 15 * dy }'
 } >"$out/shove.pilot"
 mark
 $game pilot run "$out/shove.pilot" >"$out/pilot-shove.log" 2>&1 &
 driver=$!
 expect "vehicles: our car hit player [0-9]+'s (car|bike): it gives way here \([0-9.]+ m/s\)" 40
+$game pilot stop >/dev/null 2>&1 || true # (it would push on)
 shot wheels-shove-hit
 # How far it went while free, by its own line: asked for at the touch it had
 # gone 0.06 m, and 1.03 m half a second later (2026-12-27).
@@ -55,6 +55,8 @@ note "$(since | grep -oE 'our car leaned .*' | tr '\n' ';')"
 # Against a standing car of our own game ours leaned 11.4 degrees at most, 13
 # touches at 2.4 to 13.4 m/s (wheels-shove-own, 2026-12-28); 4 more for the road
 # and the angle it comes at.
+came=$(since | grep -oE "after it touched player $pid's, at [0-9.]+" | grep -oE '[0-9.]+$' | sort -rn | head -1)
+expect_value "$came" '>=' 5
 leaned=$(since | grep -oE "our car leaned [0-9.]+ degrees at most in 1.5 s after it touched player $pid's" | grep -oE '[0-9]+\.[0-9]+' | grep -vx '1.5' | sort -rn | head -1)
 expect_value "$leaned" '<=' 15
 note "the partner's car: $went m off once hit, $(metres "$stood" "$back") m off 5 s later"

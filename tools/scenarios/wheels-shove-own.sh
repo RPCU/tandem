@@ -18,14 +18,14 @@ mark
   echo 'limit 40'
   echo 'needs veh == 1'
   echo 'calibrate steer'
-  echo 'drive -873.99 1907.55 speed 9'
-  # (It has braked by then: at 0.6 for 1.5 s our car stopped short, 2026-12-28.)
-  echo 'trigger rt 1 2.5'
-  echo 'trigger lt 1 2'
+  # (As wheels-shove: onto its line, then to a goal 15 m beyond it.)
+  echo 'drive -895.99 1907.55 within 3 speed 9'
+  echo 'drive -858.99 1907.55 speed 9 timeout 12'
 } >"$out/shove.pilot"
 $game pilot run "$out/shove.pilot" >"$out/pilot-shove.log" 2>&1 &
 driver=$!
 expect 'wheels: our car leaned [0-9.]+ degrees at most in 1.5 s after it touched a car of our game' 40
+$game pilot stop >/dev/null 2>&1 || true # (it would push on)
 shot wheels-shove-own-hit
 wait "$driver" || true
 note "$(since | grep -oE 'our car leaned .*' | tr '\n' ';')"

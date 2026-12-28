@@ -220,7 +220,8 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   driver's game says, a copy has no weight: a wall, twice the hit for our
   car. When our car will touch it within 0.35 s, closing at 2.5 m/s or more
   where they touch (two boxes of a car's size; a graze, two abreast or in a
-  row close slower, never), the copy has its weight back (`Loose`), moved by its
+  row close slower, never: below that, 9 km/h, a partner's car stays solid, a
+  stated limit of 0.5.0), the copy has its weight back (`Loose`), moved by its
   driver's stream still, so the engine works the hit out between two cars.
   Our car's touch frees it (`Touched`: the engine's own bump event, 1.5 m/s or
   more; never its speed, which falls by itself with nobody driving it: a bike was
