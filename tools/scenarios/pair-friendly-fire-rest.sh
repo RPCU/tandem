@@ -261,11 +261,6 @@ leap() {
   expect 'test stat: CanUseNewMeleewareAttackSpyTree is [1-9]' 5
   cmd test stat CanMeleeLeap
   expect 'test stat: CanMeleeLeap is [1-9]' 5
-  # The Relic's perk gives the blades their charge (ChargeTime, on the weapon):
-  # without it they leapt uncharged, and only a charged leap ends in its blow
-  # (2026-12-28: "charged false of 0 s", three leaps, no blow).
-  cmd test stat weapon ChargeTime
-  expect 'test stat: ChargeTime is [1-9]' 5
   for apart in 0.9 0.9 4; do
     at test-field
     enemies 1 mark_at
@@ -280,6 +275,10 @@ leap() {
     query before npc "$id" health
     mark
     pmark
+    # Only a charged leap ends in the Relic's blow, and enemies' deaths charge
+    # the blades, not the hold (2026-12-28: six leaps, none charged, no blow).
+    cmd test arms charged
+    expect 'test arms: charged true' 5
     play leap leap-ahead "$(look_at "$mark_at")"
     got=$(await "partner fire: the Relic's blow" 3 || true)
     note "the partner $apart m beside it: $(since | tr -d '\r' | sed -nE "s/.*partner fire: our V's (charged blow .*)/\1/p" | tail -1)"
@@ -289,7 +288,7 @@ leap() {
   shotpair pair-friendly-fire-rest-leap
   if [ -z "$got" ]; then
     if since | has -E 'charged false of'; then
-      miss "Mantis Blades: nothing to judge, the blades were not charged (staging: test stat weapon ChargeTime)"
+      miss "Mantis Blades: nothing to judge, the blades were not charged (staging: test arms charged)"
     else
       miss 'Mantis Blades: nothing to judge, no leap of three ended in the blow'
     fi
