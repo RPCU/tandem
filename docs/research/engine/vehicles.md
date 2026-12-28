@@ -2162,3 +2162,17 @@ false)` answered V's own car at 0.52 m, and with line of sight and
   another) was not followed. [unverified]
 - The script queues `Attacks.CarHitPlayer` whatever the speed, once per 5 s,
   and gives V the impulse when it is not zero. [2.51-offline]
+
+### 13.571 The physics state's bits 0x20 and 0x40: a vehicle not yet in the engine's physics; a copy held from its first frame may keep them (2026-12-28, the 2.50 exe read with `tools/re`, logs of game 2.51)
+
+- **Set and cleared by the state's own setter** (2592348558, §13.155): `0x20`
+  is set where a vehicle is attached (`0x140593118`, unless `0x80` is); both are
+  cleared one after the other by `0x1404d9e88`, `0x14059bfb8` and `0x14250deba`,
+  `0x20` alone by `0x1404da14c`, `0x1406e4980` and `0x1408a2c40`. [2.5-static]
+- **With either set the body is an immovable one**, tandem's hold (`0x100`) let go
+  or not (§13.155's rule: any bit but `0x1` and `0x10`): four hits on a partner's
+  standing car at 8 to 11 m/s (`wheels-shove`): at state 32 up to the touch our car
+  went from 10.8 to 0.8 m/s; at state 0, from 8.6, 9.7 and 8.1 to 4.7, 3.6 and 3.6;
+  against a car of our own game from 9.6 to 5.1. [2.51-tested]
+- **tandem since**: a copy given its weight is taken into the physics by the
+  same setter (`engine::TakeIntoPhysics`), with ground under it. [2.51-untested]

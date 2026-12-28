@@ -388,6 +388,20 @@ std::int32_t VehiclePhysicsState(RED4ext::ent::Entity *entity) {
               : -1;
 }
 
+bool TakeIntoPhysics(RED4ext::ent::Entity *entity) {
+  const auto set = SetPhysicsState();
+  const auto *base = BodyOf(entity);
+  if (g_mode != Mode::Kinematic || !set || !base)
+    return false;
+  const auto state = *reinterpret_cast<const std::uint32_t *>(base + kPhysicsState);
+  for (const std::uint32_t bit : {0x20u, 0x40u})
+    if ((state & bit) != 0)
+      set(entity, bit, true);
+  const auto now = *reinterpret_cast<const std::uint32_t *>(base + kPhysicsState);
+  log::Debug("vehicle move: taken into the engine's physics (state 0x{:X} -> 0x{:X})", state, now);
+  return (now & moves::kNotInPhysics) == 0;
+}
+
 bool HoldVehicle(RED4ext::ent::Entity *entity, bool on) {
   if (g_mode != Mode::Kinematic)
     return !on;

@@ -12,6 +12,14 @@
 
 using namespace tandem;
 
+TEST_CASE("moves: a body the engine has not taken into its physics gives no way") {
+  for (const std::int32_t state : {32, 33, 64, 96, 288, 352})
+    CHECK(moves::GivesNoWay(state));
+  // Its own, asleep, in the traffic's lane, our hold alone, not readable.
+  for (const std::int32_t state : {0, 0x10, 1, 0x100, -1})
+    CHECK_FALSE(moves::GivesNoWay(state));
+}
+
 TEST_CASE(
     "moves: the path: kinematic held, velocity, else teleports; refused when the check fails") {
   using moves::kPathHold, moves::kPathMoved, moves::kPathOff;

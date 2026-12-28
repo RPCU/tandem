@@ -231,6 +231,9 @@ struct TandemWheels : Red::IScriptable {
   static bool Hold(Red::Handle<Red::ent::Entity> vehicle, bool on) {
     return engine::HoldVehicle(vehicle.instance, on);
   }
+  static bool TakeIntoPhysics(Red::Handle<Red::ent::Entity> vehicle) {
+    return engine::TakeIntoPhysics(vehicle.instance);
+  }
   static bool Held(Red::Handle<Red::ent::Entity> vehicle) {
     return engine::VehicleHeld(vehicle.instance);
   }
@@ -841,6 +844,7 @@ struct TandemMoveRules : Red::IScriptable {
     return moves::StaysAtRest(same, rested, gap);
   }
   static bool MayHold(bool hold, bool teleportOnly) { return moves::MayHold(hold, teleportOnly); }
+  static bool GivesNoWay(std::int32_t state) { return moves::GivesNoWay(state); }
   static bool HoldLost(bool held, std::int32_t state) { return moves::HoldLost(held, state); }
   static bool MovesKinematic(bool kinematic, bool hold, bool held, bool teleportOnly, bool first,
                              float gap) {
@@ -1142,6 +1146,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(RideRecord);
   RTTI_METHOD(CanHold);
   RTTI_METHOD(Hold);
+  RTTI_METHOD(TakeIntoPhysics);
   RTTI_METHOD(Held);
   RTTI_METHOD(AimGuns);
   RTTI_METHOD(StopAim);
@@ -1644,6 +1649,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemMoveRules, "TandemMoveRules", {
   RTTI_METHOD(SameTransform);
   RTTI_METHOD(StaysAtRest);
   RTTI_METHOD(MayHold);
+  RTTI_METHOD(GivesNoWay);
   RTTI_METHOD(HoldLost);
   RTTI_METHOD(MovesKinematic);
   RTTI_METHOD(MoveStep);

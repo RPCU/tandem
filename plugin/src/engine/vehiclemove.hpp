@@ -41,6 +41,10 @@ bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float 
 // one measured (CanHoldVehicles). Game thread.
 bool CanHoldVehicles();
 bool HoldVehicle(RED4ext::ent::Entity *entity, bool on);
+// Into the engine's physics, by its own setter as it does it itself: the bits
+// that keep a new vehicle out of them (moves::kNotInPhysics) cleared. False: not
+// a vehicle we can read, or the setter is not the one measured.
+bool TakeIntoPhysics(RED4ext::ent::Entity *entity);
 // The state bit is set now.
 bool VehicleHeld(RED4ext::ent::Entity *entity);
 // The whole physics state (vehicleBaseObject +0x260: 0x1 traffic, 0x10

@@ -99,6 +99,9 @@ public native class TandemWheels extends IScriptable {
   // be used here, and whether a body is in it now.
   public static native func CanHold() -> Bool
   public static native func Hold(vehicle: ref<Entity>, on: Bool) -> Bool
+  // Let go too of what the engine keeps a new vehicle out of its physics by
+  // (moves::kNotInPhysics): held from its first frame, a copy may keep it.
+  public static native func TakeIntoPhysics(vehicle: ref<Entity>) -> Bool
   public static native func Held(vehicle: ref<Entity>) -> Bool
   // Our vehicle's own guns turned to a remote gunner's world point at each
   // of its weapons' turns for the next half second (false: the feature is
@@ -253,6 +256,8 @@ public native class TandemMoveRules extends IScriptable {
   // Held from its first placement, asked again at every move; a hold the
   // engine took away (state -1: not readable).
   public static native func MayHold(hold: Bool, teleportOnly: Bool) -> Bool
+  // A body in this physics state gives way to nothing (moves::GivesNoWay).
+  public static native func GivesNoWay(state: Int32) -> Bool
   public static native func HoldLost(held: Bool, state: Int32) -> Bool
   public static native func MovesKinematic(kinematic: Bool, hold: Bool, held: Bool, teleportOnly: Bool, first: Bool, gap: Float) -> Bool
   public static native func MoveStep(step: Float) -> Float

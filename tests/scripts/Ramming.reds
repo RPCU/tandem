@@ -29,6 +29,16 @@ public abstract class VmStubsRamming {
     return true;
   }
 
+  public static func TandemMoveRules_GivesNoWay(state: Int32) -> Bool {
+    return TandemVmGetInt("vmStuck") > 0;
+  }
+
+  public static func TandemWheels_TakeIntoPhysics(vehicle: ref<Entity>) -> Bool {
+    TandemVmSetInt("vmStuck", 0);
+    TandemVmSetInt("vmTaken", TandemVmGetInt("vmTaken") + 1);
+    return true;
+  }
+
   public static func TandemMoveRules_MoveStep(step: Float) -> Float {
     return step;
   }
@@ -186,6 +196,20 @@ public class TandemVmTestRamming {
     TandemVmSetNative(TandemVmTestRamming.Car(9600ul), "velocity", ToVariant(new Vector4(1698.9, 0.0, 0.0, 0.0)));
     TandemVmTestRamming.Round(moves, 11.0);
     TandemVmAssert(moved.placed && moved.ram == 0, "1699 m/s: no car's, held again");
+  }
+
+  // One the engine has not taken into its physics yet (state 32): it is, as it
+  // gets its weight, once.
+  public static func TestOneNotInPhysicsIsTaken() -> Void {
+    let moves = TandemVmTestRamming.Moves();
+    TandemVmSetInt("vmTaken", 0);
+    TandemVmSetInt("vmStuck", 1);
+    TandemVmTestRamming.Round(moves, 10.0);
+    TandemVmEqualInt(TandemVmGetInt("vmTaken"), 0, "no hit coming: as it is");
+    TandemVmSetInt("vmRams", 1);
+    TandemVmTestRamming.Round(moves, 10.1);
+    TandemVmTestRamming.Round(moves, 10.2);
+    TandemVmEqualInt(TandemVmGetInt("vmTaken"), 1, "taken into the physics");
   }
 
   // Just before the touch it is left alone, not put back on its driver's place

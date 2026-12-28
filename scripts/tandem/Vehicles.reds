@@ -578,6 +578,8 @@ public class TandemMoved {
   public let partners: Bool;
   // Its driver's word is in our ground, asked last at (Ramming, InGround).
   public let inGround: Bool;
+  // ... or has ground of ours under it, to stand on once it has its weight.
+  public let onGround: Bool;
   public let groundAt: Float;
   public let nears: array<EntityID>;
   public let nearsAt: Float;

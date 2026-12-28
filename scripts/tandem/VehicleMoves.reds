@@ -929,6 +929,10 @@ public class TandemVehicleMoves {
     if next != moved.ram {
       this.RamPhase(moved, body, next, gap);
     }
+    // (Asked each frame: the hold's last word may come after ours.)
+    if next < 3 && moved.onGround && TandemMoveRules.GivesNoWay(TandemWheels.PhysicsState(body)) {
+      TandemWheels.TakeIntoPhysics(body);
+    }
     if next == 2 {
       if touch >= 1.5 && !moved.ramHit {
         moved.ramHit = true;
@@ -962,6 +966,7 @@ public class TandemVehicleMoves {
       let under = Vector4(said.X, said.Y, said.Z - 1.0, 1.0);
       let found = GameInstance.GetSpatialQueriesSystem(this.system.GetGameInstance()).SyncRaycastByCollisionGroup(top, under, n"Static", hit, true, false) && TraceResult.IsValid(hit);
       let was = moved.inGround;
+      moved.onGround = found;
       moved.inGround = found && hit.position.Z > said.Z + 0.1;
       if moved.inGround && !was {
         TandemNative.Log(s"vehicles: a partner's car is \(hit.position.Z - said.Z) m in our ground by its driver's word: held, a wall");

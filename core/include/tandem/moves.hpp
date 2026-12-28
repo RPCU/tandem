@@ -124,6 +124,14 @@ std::int32_t SnapReason(bool first, bool kinematic, bool teleportOnly, bool hold
 // to 12-06). Never put back: the lane spot is stale once the car moved.
 inline constexpr std::uint32_t kTrafficPhysics = 0x1;
 inline constexpr std::uint32_t kDrivenKinematically = 0x100;
+// Set as the engine makes a vehicle, and cleared, both, once it takes it into
+// its physics (research §13.571): while either is, its body does not give way,
+// whatever else is let go. A copy held from its first frame may keep them: our
+// car stopped dead against one at 32 (wheels-shove, 2026-12-28).
+inline constexpr std::uint32_t kNotInPhysics = 0x20 | 0x40;
+inline constexpr bool GivesNoWay(std::int32_t state) {
+  return state > 0 && (static_cast<std::uint32_t>(state) & kNotInPhysics) != 0;
+}
 inline constexpr bool LeavesTraffic(std::uint32_t state) {
   return (state & kDrivenKinematically) != 0 && (state & kTrafficPhysics) != 0;
 }

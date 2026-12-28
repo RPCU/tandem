@@ -66,7 +66,13 @@ leaned=$(since | grep -oE "our car leaned [0-9.]+ degrees at most in 1.5 s after
 expect_value "$leaned" '<=' 15
 note "the partner's car: $went m off once hit, $(metres "$stood" "$back") m off 5 s later"
 expect_value "$went" '>=' 0.1
-expect_value "$(metres "$stood" "$back")" '<=' 0.5
+# (Back in its place only once ours is out of it: 5.5 m, IsClear.)
+query ours position
+if awk -v d="$(metres "$ours" "$stood")" 'BEGIN { exit !(d > 5.5) }'; then
+  expect_value "$(metres "$stood" "$back")" '<=' 0.5
+else
+  note "ours stands in its place ($(metres "$ours" "$stood") m from it): it waits, not judged"
+fi
 await_value rider '~' ' seat_front_left ' 5 mounted puppet
 hits=$(since | grep -c 'vehicles: our car hit player' || true)
 note "$hits hit(s) told"
