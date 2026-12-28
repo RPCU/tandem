@@ -46,10 +46,6 @@ public let tandemButtonBefore: ItemID;
 @addField(PlayerPuppet)
 public let tandemTestStats: array<ref<gameStatModifierData>>;
 
-// Whose each is: our V's, or its weapon's.
-@addField(PlayerPuppet)
-public let tandemTestStatsOn: array<EntityID>;
-
 @addField(PlayerPuppet)
 public let tandemTestEffectors: array<TweakDBID>;
 
@@ -209,6 +205,18 @@ public abstract class TandemBladeTest {
       TandemNative.Log("test arms: launcher asked for as its button does");
       return;
     }
+    if Equals(what, "charged") {
+      // The arms' charge, full: what the Relic's blow and its longer leap ask
+      // (IsCharged). In play an enemy's death fills it by 30
+      // (Espionage_Central_Milestone_1); holding the attack does not.
+      let arms = GameObject.GetActiveWeapon(player);
+      if IsDefined(arms) {
+        GameInstance.GetStatPoolsSystem(game).RequestSettingStatPoolValue(Cast<StatsObjectID>(arms.GetEntityID()), gamedataStatPoolType.WeaponCharge, 100.0, player, true);
+        arms.SetCharged(true);
+      }
+      TandemNative.Log(s"test arms: charged \(IsDefined(arms) && arms.IsCharged())");
+      return;
+    }
     if Equals(what, "holster") {
       TandemBladeTest.PutAway(player, equipment);
       TandemNative.Log("test arms: holstered");
@@ -359,16 +367,6 @@ public abstract class TandemBladeTest {
   }
 
   private static func Stat(game: GameInstance, player: ref<PlayerPuppet>, name: String) -> Void {
-    // "weapon NAME": on the weapon in its hand instead (ChargeTime: the Relic's
-    // perk gives it to the blades, without which they never charge).
-    let weapon = StrBeginsWith(name, "weapon ") ? GameObject.GetActiveWeapon(player) : null;
-    if StrBeginsWith(name, "weapon ") {
-      name = StrAfterFirst(name, " ");
-      if !IsDefined(weapon) {
-        TandemNative.Log(s"test stat: \(name): no weapon in our V's hand");
-        return;
-      }
-    }
     let value = EnumValueFromString("gamedataStatType", name);
     if !IsDefined(player) || value < 0l {
       TandemNative.Log(s"test stat: no stat \(name)");
@@ -377,11 +375,9 @@ public abstract class TandemBladeTest {
     let type = IntEnum<gamedataStatType>(Cast<Int32>(value));
     let more = RPGManager.CreateStatModifier(type, gameStatModifierType.Additive, 1.0);
     let stats = GameInstance.GetStatsSystem(game);
-    let on = IsDefined(weapon) ? weapon.GetEntityID() : player.GetEntityID();
-    let id = Cast<StatsObjectID>(on);
+    let id = Cast<StatsObjectID>(player.GetEntityID());
     stats.AddModifier(id, more);
     ArrayPush(player.tandemTestStats, more);
-    ArrayPush(player.tandemTestStatsOn, on);
     TandemNative.Log(s"test stat: \(name) is \(stats.GetStatValue(id, type))");
   }
 
@@ -402,16 +398,13 @@ public abstract class TandemBladeTest {
     if taken == 0 {
       return;
     }
-    let i = 0;
-    while i < ArraySize(player.tandemTestStats) {
-      GameInstance.GetStatsSystem(game).RemoveModifier(Cast<StatsObjectID>(player.tandemTestStatsOn[i]), player.tandemTestStats[i]);
-      i += 1;
+    for more in player.tandemTestStats {
+      GameInstance.GetStatsSystem(game).RemoveModifier(Cast<StatsObjectID>(player.GetEntityID()), more);
     }
     for id in player.tandemTestEffectors {
       GameInstance.GetEffectorSystem(game).RemoveEffector(player.GetEntityID(), id);
     }
     ArrayClear(player.tandemTestStats);
-    ArrayClear(player.tandemTestStatsOn);
     ArrayClear(player.tandemTestEffectors);
     TandemNative.Log(s"test stat: \(taken) of the tests' stats and effectors off our V");
   }
