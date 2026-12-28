@@ -183,3 +183,35 @@ TEST_CASE("beside: thrown, or only pushed") {
   for (const float change : {4.5f, 6.7f, 6.6f, 6.0f, 7.1f})
     CHECK_FALSE(beside::Thrown(change, 0.f, 12.f));
 }
+
+TEST_CASE("beside: a copy whose place jumps leaves us first, and pushes nobody") {
+  // Pressed to our bonnet as in the recordings, our car following at 11 m/s:
+  // it gets clear, no faster than 14 m/s, never nearer.
+  auto ours = kOurs;
+  auto it = Bike(-911.5f + 3.5f); // 0.15 m in
+  float gap = beside::Between(ours, it).gap;
+  CHECK(gap == doctest::Approx(-0.15f).epsilon(0.05));
+  int frames = 0;
+  for (; frames < 60; ++frames) {
+    const auto next = beside::Leave(ours, 11.f, it, 12.f, kFrame);
+    if (next.apart)
+      break;
+    CHECK(Speed(it.at, next.at, kFrame) <= 14.01f);
+    it.at = next.at;
+    CHECK(beside::Between(ours, it).gap > gap); // off us, not into us
+    ours.at.x += 11.f * kFrame;
+    gap = beside::Between(ours, it).gap;
+  }
+  CHECK(frames > 0);
+  CHECK(frames < 25); // 1.75 m at 3 m/s more than ours
+  CHECK(gap >= beside::kApart + 11.f * beside::kLag - 0.01f);
+  // Clear, or on a bridge above: it may jump at once.
+  CHECK(beside::Leave(kOurs, 0.f, Bike(-911.5f + 4.3f), 12.f, kFrame).apart);
+  auto above = Bike(-911.5f);
+  above.at.z += 5.f;
+  CHECK(beside::Leave(kOurs, 0.f, above, 12.f, kFrame).apart);
+  // Both standing: 2 m/s.
+  const auto slow = beside::Leave(kOurs, 0.f, Bike(-911.5f + 3.5f), 0.f, kFrame);
+  CHECK(Speed(Bike(-911.5f + 3.5f).at, slow.at, kFrame) ==
+        doctest::Approx(beside::kOver).epsilon(0.02));
+}

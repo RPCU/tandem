@@ -269,6 +269,8 @@ public native class TandemMoveRules extends IScriptable {
 public native class TandemBesideRules extends IScriptable {
   public static native func Landing(ourKind: Int32, ours: Vector4, ourYaw: Float, kind: Int32, it: Vector4, yaw: Float) -> Vector4
   public static native func Step(ourKind: Int32, ours: Vector4, ourYaw: Float, is: Vector4, kind: Int32, it: Vector4, yaw: Float, told: Float, seconds: Float) -> Vector4
+  // W 1.0: clear of us, it may jump; 0.0: its next step away.
+  public static native func Leave(ourKind: Int32, ours: Vector4, ourYaw: Float, going: Float, kind: Int32, is: Vector4, yaw: Float, told: Float, seconds: Float) -> Vector4
   public static native func Told(before: Float, known: Bool, went: Float, seconds: Float) -> Float
   public static native func Turned(is: Quaternion, said: Quaternion, seconds: Float) -> Quaternion
   public static native func Push(impact: Float, ours: Float, told: Float) -> Float

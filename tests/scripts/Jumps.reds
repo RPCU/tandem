@@ -25,6 +25,14 @@ public abstract class VmStubsJumps {
 
   public static func TandemWheels_NoteContact(player: Uint32, strength: Float) -> Void {}
 
+  // Clear of us from 5 m on; else a metre further.
+  public static func TandemBesideRules_Leave(ourKind: Int32, ours: Vector4, ourYaw: Float, going: Float, kind: Int32, is: Vector4, yaw: Float, told: Float, seconds: Float) -> Vector4 {
+    if Vector4.Distance(ours, is) >= 5.0 {
+      return new Vector4(is.X, is.Y, is.Z, 1.0);
+    }
+    return new Vector4(is.X + 1.0, is.Y, is.Z, 0.0);
+  }
+
   public static func TandemBesideRules_Push(impact: Float, ours: Float, told: Float) -> Float {
     return MinF(impact, (ours + told) * 1.2);
   }
@@ -182,11 +190,34 @@ public class TandemVmTestJumps {
     TandemVmEqualInt(TandemVmGetInt("steps"), 2, "looked again: gone");
   }
 
-  // One our car hit, put back where its owner says (the ramming's PutBack: not
-  // placed any more), 5 m off: not held as it is put there, its owner's speed
+  // Its owner's word jumps while it touches our car: off us first, held, step
+  // by step, and there only once it is clear.
+  public static func TestItLeavesUsBeforeItJumps() -> Void {
+    let moves = TandemVmTestJumps.Moves(3.5, true);
+    moves.m_moveKinematic = true;
+    moves.m_moveRead = true;
+    TandemVmSetTime(10.0);
+    let copy = TandemVmTestJumps.Copy();
+    let moved = moves.MoverOf(copy.GetEntityID());
+    moved.placed = true;
+    moved.x = 3.5;
+    moved.word = new Vector4(3.5, 0.0, 0.0, 1.0);
+    TandemVmSetInt("vmMoves", 0);
+    moves.MoveBody(moved, copy, new Vector4(28.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
+    TandemVmEqualInt(TandemVmGetInt("vmMoves"), 1, "moved, not teleported");
+    TandemVmEqualInt(TandemVmGetInt("vmMovedX"), 450, "a step off us");
+    TandemVmAssert(moved.held, "held for it");
+    TandemVmPlace(copy, copy.GetEntityID(), new Vector4(5.5, 0.0, 0.0, 1.0), 0.0);
+    TandemVmSetTime(10.1);
+    moves.MoveBody(moved, copy, new Vector4(28.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
+    TandemVmEqualInt(TandemVmGetInt("vmMoves"), 1, "clear: no more steps");
+    TandemVmAssert(!moved.held && moved.x == 28.0, "there by the jump");
+  }
+
+  // One not placed any more, its owner's word 5 m off: not held as it is put there, its owner's speed
   // still known.
   public static func TestPutBackIsNoSpeed() -> Void {
-    let moves = TandemVmTestJumps.Moves(4.0, true);
+    let moves = TandemVmTestJumps.Moves(6.0, true);
     moves.m_moveKinematic = true;
     moves.m_moveRead = true;
     TandemVmSetTime(10.0);
@@ -196,11 +227,11 @@ public class TandemVmTestJumps {
     moved.placed = false;
     moved.told = 12.0;
     moved.toldKnown = true;
-    moves.MoveBody(moved, copy, new Vector4(9.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
+    moves.MoveBody(moved, copy, new Vector4(11.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
     TandemVmEqualInt(TandemVmGetInt("vmHolds"), 0, "not held as it is put there");
     TandemVmAssert(moved.toldKnown && moved.told == 12.0, "its owner's speed kept");
     TandemVmSetTime(10.1);
-    moves.MoveBody(moved, copy, new Vector4(9.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
+    moves.MoveBody(moved, copy, new Vector4(11.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
     TandemVmAssert(moved.held, "held again after");
   }
 
@@ -251,7 +282,7 @@ public class TandemVmTestJumps {
   // the engine takes the way for its speed (433 m/s on our standing car,
   // wheels-shove-bike 2026-12-27); held again on the next move.
   public static func TestAJumpIsNoSpeed() -> Void {
-    let moves = TandemVmTestJumps.Moves(4.0, true);
+    let moves = TandemVmTestJumps.Moves(6.0, true);
     moves.m_moveKinematic = true;
     moves.m_moveRead = true;
     TandemVmSetTime(10.0);
@@ -261,8 +292,8 @@ public class TandemVmTestJumps {
     moved.placed = true;
     moved.held = true;
     moved.kinematic = true;
-    moved.x = 4.0;
-    moved.word = new Vector4(4.0, 0.0, 0.0, 1.0);
+    moved.x = 6.0;
+    moved.word = new Vector4(6.0, 0.0, 0.0, 1.0);
     ArrayPush(moves.m_held, moved);
     moves.MoveBody(moved, copy, new Vector4(28.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
     TandemVmEqualInt(TandemVmGetInt("vmHolds"), 100, "let go, and not held again this tick");

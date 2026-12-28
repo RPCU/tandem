@@ -165,12 +165,12 @@ public class TandemVmTestRamming {
     TandemVmAssert(moved.placed && moved.ram == 3, "our car in its place: it waits");
     TandemVmSetNative(TandemVmTestRamming.Car(9601ul), "position", ToVariant(new Vector4(-20.0, 5.0, 0.0, 1.0)));
     TandemVmAssert(TandemVmTestRamming.Round(moves, 40.1), "taken here");
-    TandemVmAssert(!moved.placed && moved.ram == 0, "put there: a first placement, a teleport");
+    TandemVmAssert(moved.placed && moved.ram == 0, "MoveBody's again: off our car, then there");
     moves = TandemVmTestRamming.Back(new Vector4(13.0, 5.0, 0.0, 1.0));
     moved = moves.m_movers[0];
     TandemVmSetNative(TandemVmTestRamming.Car(9600ul), "velocity", ToVariant(new Vector4(1698.9, 0.0, 0.0, 0.0)));
     TandemVmTestRamming.Round(moves, 11.0);
-    TandemVmAssert(!moved.placed && moved.ram == 0, "1699 m/s: no car's, held again");
+    TandemVmAssert(moved.placed && moved.ram == 0, "1699 m/s: no car's, held again");
   }
 
   // One on its way back since 10 s, where it is.

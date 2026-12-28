@@ -45,6 +45,24 @@ inline constexpr float kOver = 2.0f;
 inline constexpr float kPress = 0.15f;
 proto::Vec3 Step(const Box &ours, const proto::Vec3 &is, const Box &it, float told, float seconds);
 
+// Before its place jumps, a copy leaves what it touches: a jump takes the
+// engine's body from where it stood, so whatever touches it there is hit by the
+// whole way in a frame. Of 38 jumps in five recordings every one begun
+// against our car threw it (40 to 50 m/s), and one that passed right through it
+// from 6 m off did nothing (2026-12-27 and 28; letting go of its hold did not
+// help). `apart`: kApart clear of `ours`, and of where that is kLag later (the
+// hit came 52 to 59 ms after the jump was asked for: the body is there until
+// then), it may jump. Else `at`, its next step
+// straight away from us, faster than we follow (`going`, m/s) and than it is
+// `told`, but no faster than that: moving off, it pushes nobody of ours.
+inline constexpr float kApart = 0.5f;
+inline constexpr float kLag = 0.1f;
+struct Leaving {
+  bool apart{};
+  proto::Vec3 at;
+};
+Leaving Leave(const Box &ours, float going, const Box &is, float told, float seconds);
+
 // How fast its owner's word goes, from how far it went this step; a jump of
 // the word is no speed: it grows by kGain m/s a second at most. `known`: a
 // speed was read before (else this one, kFirst at most).
