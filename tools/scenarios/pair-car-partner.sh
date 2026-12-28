@@ -15,28 +15,30 @@ pcmd police off
 cmd god immortal
 pcmd god immortal
 lost=0
-# drive_into SPEED: a new start on the same lane, the partner 40 m ahead in it.
+# drive_into SPEED METRES: our car, at the wheel already, into the partner put that far
+# ahead of it in its lane. (Put there first, they stopped the lane's traffic between
+# the two, and our car stood behind it: 2026-12-28.) The lane goes due east and climbs
+# 3 cm a metre (62.44 at x -939.9, 63.80 at -869.7).
 drive_into() {
-  local speed=$1 car_at stood_at line drives
-  at jumps-street
-  pat "$(spot jumps-street | awk '{ a = $4 * atan2(1, 1) / 45; printf "%.2f %.2f %.2f %s", $1 - 40 * sin(a), $2 + 40 * cos(a), $3, $4 }')"
+  local speed=$1 ahead=$2 car_at stood_at line drives
+  query car_at car player 1
+  # no ground: the lane ahead of the car, read from where the car stands
+  pat "$(awk -v a="$car_at" -v d="$ahead" 'BEGIN { split(a, p, " "); printf "%.2f %.2f %.2f 90", p[1] + d, p[2], p[3] + 0.03 * d + 0.3 }')"
   pcmd god heal
-  take_car
-  await_value driver '~' ' seat_front_left ' 30 mounted player 1
-  query car_at position
+  query car_at car player 1
   pquery stood_at position
   {
-    echo 'limit 40'
+    echo 'limit 30'
     echo 'needs veh == 1'
-    echo 'calibrate steer'
-    # (Past them: `drive` stops steering 6 m short of its place.)
-    echo "optional drive $(awk -v a="$car_at" -v b="$stood_at" 'BEGIN { split(a, p, " "); split(b, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy) + 0.01; printf "%.2f %.2f", q[1] + 25 * dx / d, q[2] + 25 * dy / d }') speed $speed timeout 25"
+    # (No `calibrate steer`: it swerves out of the lane. Past them: `drive` stops
+    # steering 6 m short of its place.)
+    echo "optional drive $(awk -v b="$stood_at" 'BEGIN { split(b, q, " "); printf "%.2f %.2f", q[1] + 25, q[2] }') speed $speed timeout 16"
     echo 'trigger lt 1 3'
   } >"$out/into-$speed.pilot"
   mark
   pmark
-  cmd touch probe 28 puppet 1
-  pcmd touch probe 28 v 1
+  cmd touch probe 22 puppet 1
+  pcmd touch probe 22 v 1
   $game pilot run "$out/into-$speed.pilot" >"$out/pilot-into-$speed.log" 2>&1 &
   drives=$!
   # The car within 6 m of them: the picture, about at the touch.
@@ -56,10 +58,13 @@ drive_into() {
   since | grep -aE "puppet [0-9]+: controller detached|player [0-9]+: our controller (gone|back)|player [0-9]+: on foot, its body frozen|own hit on [0-9]+ left to their game \(type 0\)" |
     tail -6 | while read -r line; do note "$line"; done
   if since | has -E "puppet $pid: controller detached"; then lost=$((lost + 1)); fi
-  $game pilot run tools/pilot/routines/stop-and-leave.pilot >"$out/leave-$speed.log" 2>&1 || true
 }
-drive_into 4
-drive_into 12
+take_car
+query seated mounted
+[[ $seated == *seat_front_left* ]] || fail "staging: our V is not at the wheel: $seated"
+drive_into 4 16
+drive_into 12 38
+$game pilot run tools/pilot/routines/stop-and-leave.pilot >"$out/leave.log" 2>&1 || true
 happened 2 'drives of our car into the partner'
 # (Asked once both are measured: the ragdoll on, they are the comparison.)
 expect_value "$lost" = 0
