@@ -41,7 +41,9 @@ public class TandemHeldNpc {
 // Our V's takedown action (TandemTakedowns.OurAction), or a refused grab
 // to forget, queued by a wrap for the tick (TandemObjectKind.Takedown).
 public class TandemTakedownNews {
+  // held: by the queue, until the tick takes it (a frame at most)
   public let actor: ref<GameObject>;
+  // held: as the actor
   public let target: ref<GameObject>;
   public let kind: Int32;
   public let name: CName;

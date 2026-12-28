@@ -313,7 +313,11 @@ public class TandemNpcs {
   // listed ones and their bodies (their states, read fresh at its end).
   private let m_roundOn: Bool;
   private let m_roundAt: Float;
-  private let m_roundAround: array<ref<NPCPuppet>>;
+  // Bodies kept from one frame to another are weak, here and in the three
+  // lists below: a load keeps the session, and an NPC held past its world
+  // was destroyed with the next one's systems, its persistent state's count
+  // given back already (research re.md §13.642).
+  private let m_roundAround: array<wref<NPCPuppet>>;
   private let m_roundVerdicts: array<Int32>;
   private let m_roundKnowns: array<ref<TandemNpcKnown>>;
   private let m_roundNext: Int32;
@@ -327,7 +331,7 @@ public class TandemNpcs {
   // HoldBackDue reads at its end rather than asking again.
   private let m_roundAdmitIds: array<EntityID>;
   private let m_roundAdmits: array<Int32>;
-  private let m_roundBodies: array<ref<NPCPuppet>>;
+  private let m_roundBodies: array<wref<NPCPuppet>>;
   // This round's states (Share): ids, places, orientations, detected masks.
   private let m_shareIds: array<Uint32>;
   private let m_sharePositions: array<Vector4>;
@@ -394,14 +398,16 @@ public class TandemNpcs {
   private let m_freshIds: array<EntityID>;
   // Seated in the vehicles of ours we share (RefreshSeated): who, when read,
   // and how many the NPCs around our V lacked.
-  private let m_seatedRiders: array<ref<NPCPuppet>>;
+  private let m_seatedRiders: array<wref<NPCPuppet>>;
+  private let m_seatedIds: array<EntityID>; // theirs, in the same order
   private let m_seatedAt: Float;
   private let m_seatedMissing: Int32;
   // The NPCs that came into our world (TandemAttitudes.TakeAttached), and
   // those of them within our region the NPCs around our V lacked
   // (RefreshUnlisted): when read, how many.
   private let m_attachedIds: array<EntityID>;
-  private let m_unlisted: array<ref<NPCPuppet>>;
+  private let m_unlisted: array<wref<NPCPuppet>>;
+  private let m_unlistedIds: array<EntityID>; // theirs, in the same order
   private let m_unlistedAt: Float;
   private let m_unlistedLogged: Int32;
   // The budget a receiver holds (npcs::Shares): how many we share it cut
@@ -2253,7 +2259,11 @@ public class TandemNpcs {
     this.m_roundRiding = this.OnMetro();
     this.SharePart(36);
     this.m_stands.Round(this.m_now);
-    this.m_roundAround = this.Around(player, this.OtherVs(watched));
+    let around = this.Around(player, this.OtherVs(watched));
+    ArrayClear(this.m_roundAround);
+    for npc in around {
+      ArrayPush(this.m_roundAround, npc);
+    }
     this.SharePart(27);
     TandemNative.PerfNote(2, ArraySize(this.m_roundAround));
     let here = player.GetWorldPosition();
@@ -2268,7 +2278,7 @@ public class TandemNpcs {
     this.m_roundLedger = TandemNpcRules.LedgerOn(this.m_roundHides, this.m_you, this.m_ledger.On(), TandemRegions.DeathsNear(here.X, here.Y, here.Z, 2000.0));
     // No more than a receiver's puppet slots hold, the nearest first.
     this.SharePart(37);
-    this.m_roundVerdicts = this.Budget(this.m_roundAround, here, this.m_roundRiding, watched);
+    this.m_roundVerdicts = this.Budget(around, here, this.m_roundRiding, watched);
     this.SharePart(27);
     this.m_roundKnowns = this.m_budgetKnown;
     this.m_roundNext = 0;
@@ -2387,7 +2397,13 @@ public class TandemNpcs {
     // Not listed: dead (a corpse stays known, reported dead once, until it
     // goes), or gone.
     this.SharePart(40);
-    this.Sweep(player, this.m_roundAround);
+    let around: array<ref<NPCPuppet>>;
+    for npc in this.m_roundAround {
+      if IsDefined(npc) {
+        ArrayPush(around, npc);
+      }
+    }
+    this.Sweep(player, around);
     this.SharePart(41);
     this.m_riders = this.m_roundWithdrawn + this.m_roundRiders;
     for known in this.m_known {
@@ -2625,10 +2641,10 @@ public class TandemNpcs {
     if !TandemElsewhere.AwayFromBody(this.m_game) {
       this.RefreshSeated(here, found);
       this.AddAsked(found);
-      this.AddHeld(around, more, this.m_seatedRiders);
+      this.AddHeld(around, more, this.m_seatedRiders, this.m_seatedIds);
       // And those in our region the targeting system does not list.
       this.RefreshUnlisted(here, found, others);
-      this.AddHeld(around, more, this.m_unlisted);
+      this.AddHeld(around, more, this.m_unlisted, this.m_unlistedIds);
     }
     this.LookUpMore(more);
     return around;
@@ -2637,18 +2653,20 @@ public class TandemNpcs {
   // The NPCs held from an earlier round, each as its body is now (Live),
   // once each; those added go in `more` too, for the round's look-up
   // (LookUpMore), which so keys the attached body.
-  private func AddHeld(out around: array<ref<NPCPuppet>>, out more: array<ref<NPCPuppet>>, held: array<ref<NPCPuppet>>) -> Void {
-    for npc in held {
-      let body = this.Live(npc);
+  private func AddHeld(out around: array<ref<NPCPuppet>>, out more: array<ref<NPCPuppet>>, held: array<wref<NPCPuppet>>, ids: array<EntityID>) -> Void {
+    let i = 0;
+    while i < ArraySize(held) {
+      let body = this.Live(held[i], ids[i]);
       if IsDefined(body) && !ArrayContains(around, body) {
         ArrayPush(around, body);
         ArrayPush(more, body);
       }
+      i += 1;
     }
   }
 
   // The body an NPC held from an earlier round (a seated rider, an unlisted
-  // one) has now: itself while it is attached. Once detached, it is the
+  // one) has now: itself while it is attached. Once detached or gone, it is the
   // body its entity id has now (null: none). Without this a detached body
   // stayed in the round until the next refresh, beside the one the street
   // spawned again under its id (its OnGameAttached). Both were sampled as one
@@ -2658,11 +2676,10 @@ public class TandemNpcs {
   // this the round's ref compare is a compare by id, the attached body
   // winning. IsAttached is read every round; the id is looked up only for a
   // detached one.
-  private func Live(npc: ref<NPCPuppet>) -> ref<NPCPuppet> {
-    if !IsDefined(npc) || npc.IsAttached() {
+  private func Live(npc: ref<NPCPuppet>, id: EntityID) -> ref<NPCPuppet> {
+    if IsDefined(npc) && npc.IsAttached() {
       return npc;
     }
-    let id = npc.GetEntityID();
     let body = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
     return IsDefined(body) && body.IsAttached() ? body : null;
   }
@@ -2794,6 +2811,7 @@ public class TandemNpcs {
     this.SharePart(33);
     this.m_unlistedAt = this.m_now;
     ArrayClear(this.m_unlisted);
+    ArrayClear(this.m_unlistedIds);
     let kept: array<EntityID>;
     let riding = this.OnMetro();
     // Before the round lists any (its count of listed ones so far: none).
@@ -2822,6 +2840,7 @@ public class TandemNpcs {
         let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(ArrayContains(knownIds, id), candidate, distance, TandemNpcs.NearestV(at, others), far);
         if unlisted > 0 {
           ArrayPush(this.m_unlisted, npc);
+          ArrayPush(this.m_unlistedIds, id);
         }
         if unlisted == 2 {
           far += 1;
@@ -2843,6 +2862,7 @@ public class TandemNpcs {
     }
     this.m_seatedAt = this.m_now;
     ArrayClear(this.m_seatedRiders);
+    ArrayClear(this.m_seatedIds);
     let traffic = TandemTraffic.Of(this.m_game);
     if !IsDefined(traffic) {
       return;
@@ -2852,6 +2872,7 @@ public class TandemNpcs {
     for rider in riders {
       if !ArrayContains(found, rider) {
         ArrayPush(this.m_seatedRiders, rider);
+        ArrayPush(this.m_seatedIds, rider.GetEntityID());
       }
     }
     let missing = ArraySize(this.m_seatedRiders);
@@ -2872,8 +2893,9 @@ public class TandemNpcs {
     }
     let riders = traffic.AskedRiders();
     for rider in riders {
-      if !ArrayContains(found, rider) && !ArrayContains(this.m_seatedRiders, rider) {
+      if !ArrayContains(found, rider) && !ArrayContains(this.m_seatedIds, rider.GetEntityID()) {
         ArrayPush(this.m_seatedRiders, rider);
+        ArrayPush(this.m_seatedIds, rider.GetEntityID());
       }
     }
   }

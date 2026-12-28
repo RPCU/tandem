@@ -544,12 +544,14 @@ public func VmTestForget(npc: Uint32) -> Void {
 @addMethod(TandemNpcs)
 public func VmTestHoldUnlisted(npc: ref<NPCPuppet>) -> Void {
   ArrayPush(this.m_unlisted, npc);
+  ArrayPush(this.m_unlistedIds, npc.GetEntityID());
 }
 
 // A rider of one of our shared cars, held as RefreshSeated holds it.
 @addMethod(TandemNpcs)
 public func VmTestHoldRider(npc: ref<NPCPuppet>) -> Void {
   ArrayPush(this.m_seatedRiders, npc);
+  ArrayPush(this.m_seatedIds, npc.GetEntityID());
 }
 
 // The round's NPCs (Around) with what its look-up found for each: entity

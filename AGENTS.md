@@ -249,6 +249,11 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   the VM writes the dropped answer to address 8 and the game is gone
   (research `re.md` §13.481; `tools/scripts-droppedref.py`, run by
   `scripts:check`).
+- **No field holds an entity by `ref`** (`array<ref<NPCPuppet>>` neither):
+  a session outlives a load, and an NPC held past its world released its
+  persistent state once too often (research `re.md` §13.642). A `wref`, or
+  its EntityID; `// held: <until when>` above one that must
+  (`tools/scripts-held.py`, run by `scripts:check`).
 - **Never look an item up by an id made again** from its record and seed
   (`CreateFromSeedWithOffset`; `FromTDBID` of a unique record): each gets a
   new running number the inventory and `==` compare. Find it in

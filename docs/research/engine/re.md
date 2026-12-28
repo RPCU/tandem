@@ -1174,3 +1174,29 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   capture copied where it should move): a small leak. [2.51-offline]
 - Not covered: fields two threads write (the game's scripts and natives),
   TweakXL.
+
+### 13.642 An NPC our lists held past its world, and the release too many it makes (2026-12-28, the handle watch's one line in 15 loads inside a session, on 10932593a; the 2.51 exe read)
+
+- **Caught**, 2.2 s after the load was asked, 1 ms after "puppet 1: controller
+  detached", the moment of the crash of 03:02:37: a handle released with no
+  reference left, its counter in the allocator's queue of freed blocks (it reads
+  as a link, `0x93c03b58`). The game did not fall that time. [2.51-verified]
+- **Whose**: `gameComponent.persistentState` (+0x98, released at `0x14240032D`)
+  of an `AIHumanComponent` (0x5B8 bytes, `0x1422D0AC0`) of a puppet (0x618,
+  `0x142173610`: `gamePuppet` and its scripted classes). [2.51-verified]
+- **Who let the puppet go**: the last reference was an element of an array
+  field of a plain script object (0x40), itself a field of a scriptable system
+  of the world that ended, destroyed as the container makes the next one's
+  systems (`0x1421228A0`). In the scripts, the game's and ours, one pair of
+  classes has that shape: `TandemSystem.m_npcs` or `m_recordNpcs`, a
+  `TandemNpcs`, whose `m_roundAround`, `m_roundBodies`, `m_seatedRiders` and
+  `m_unlisted` were `array<ref<NPCPuppet>>`. A load inside a session keeps
+  them as they stand. Which of the four: not in the line. Other mods'
+  classes: not read. [2.51-offline]
+- **Mended**: the four are weak, and `tools/scripts-held.py` refuses a strong
+  one. An NPC then goes with its own world. [2.5-untested]
+- **Not known**: who gave the state's count back first. The state outlived by
+  its component is what vanilla never has, so the world's end is the
+  suspect. That the crashes of 2026-12-27 21:43 and 2026-12-28 03:02 are
+  this one: same moment of a load, same damage (§13.640), not shown. Not the one
+  of 2026-12-24 05:34: it had no session. [unverified]

@@ -77,8 +77,8 @@ public class TandemThrowCopy {
 // (TandemObjectKind.Throw; TandemThrows.Drain acts on it): the hooks only
 // read and queue (research engine/re.md §13.229).
 public class TandemThrowNews {
-  // The projectile (held by the queue until the tick takes it, a frame at
-  // most), or the smart weapon that fired.
+  // The projectile, or the smart weapon that fired.
+  // held: by the queue, until the tick takes it (a frame at most)
   public let object: ref<ItemObject>;
   // -1: it left the hand; -2: a smart round fired; 0 exploded, 1 stuck,
   // 2 gone: its end.
