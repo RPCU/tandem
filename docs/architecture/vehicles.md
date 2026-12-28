@@ -371,6 +371,39 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
     against that move's target). Scenarios
     `ride-traffic`, `ride-kinematic`.
 
+- **A copy beside us** (`tandem::beside`, `TandemVehicleMoves.Beside`): the
+  engine pushes what a kinematic body touches by the way it is moved over the
+  step. A bike's copy put 23.77 m on from our standing car's bonnet hit it at
+  433 m/s (`wheels-shove-bike` with the ramming off, 2026-12-27; the cause is
+  inferred: that way over the 55 ms frame is that speed). So a copy that
+  jumps (over the 8 m snap) **leaves what it touches first**
+  (`TandemVehicleMoves.Leaves`, `beside::Leave`): the engine takes the body from
+  where it stood some 55 ms after the jump is asked for, and hits what touches it
+  there by the whole way (every jump begun against our car threw it, 40 to 50
+  m/s; one through it from 6 m off did nothing; letting its hold go alone did
+  not help, 2026-12-28). So it is moved straight off, `beside::kOver` faster
+  than our car and its owner go, until it is `beside::kApart` and `kLag` of our
+  car's way clear; then it jumps.
+  Were our car thrown all the same, what is over two vehicles' meeting is taken
+  back the next frame (`TakeBack`, not seen in game). The jump has its hold let go for that tick (not a crowd car
+  of our own: its lane would take it back); one put down (a first placement, a
+  jump) lands `beside::kClear` beside what is ours there, never inside, and
+  stays out of it until its place is clear: our V's vehicle, our V on foot, the
+  last vehicle our V left within 15 m, and, for a partner's car, the street cars
+  our game runs there. Within `beside::kNear` of these vehicles it goes at its
+  owner's speed and `beside::kOver` at most, pressed in no deeper
+  than `beside::kPress`, over the time it had (`moves::MoveSeconds`: in our slow
+  motion its own world's). A jump of the word is no speed (`beside::Told`).
+  Within 6 m of one it turns at `beside::kTurn` at most. Our V on foot is run
+  over as before. The cost: each partner's car goes through the street's list
+  five times a second (`NearStreet`), and each frame asks for the 6 nearest at
+  most; a street proxy asks for our V's vehicles alone, within 25 m of our V.
+  **The engine's bump figure is no speed of ours** (`impactVelocityChange`:
+  what a free body of its mass would have taken): 32.5 m/s was said for a
+  touch that changed our car by 6.6. What we tell the other game
+  (`VehicleBump`) is capped by `beside::Push`; our car itself is watched
+  (`WatchOurs`: `our car was pushed`, `our car was thrown`).
+  Scenario `wheels-copy-jumps`.
 - **A puppet in its seat** (`TandemSeats.CheckSeat`, `Remount`). Measured on two games (`vehicle ride watch`,
   `scripts/tandem/RideWatch.reds`: a seated puppet's origin and hips in its
   car's frame): on the driver's game the rider's puppet, in the real car,

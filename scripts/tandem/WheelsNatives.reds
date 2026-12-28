@@ -71,6 +71,10 @@ public native class TandemWheels extends IScriptable {
   // ... and whether it can be used in this game (the layout check).
   public static native func CanMove() -> Bool
   public static native func Move(vehicle: ref<Entity>, position: Vector4, orientation: Quaternion, seconds: Float, worldRate: Float) -> Bool
+  // The time a copy had for a step of `seconds` of our world, its own running at
+  // `worldRate` (moves::MoveSeconds, as Move reads it): `seconds`, or longer in
+  // our slow motion.
+  public static native func MoveSeconds(seconds: Float, worldRate: Float) -> Float
   // The ride's frame (vehicles.md, "The ride's frame"), test switches: the
   // early move of the car our V rides in that another game drives (false:
   // it cannot run), the car and its owner every tick (null: none), whether
@@ -257,6 +261,20 @@ public native class TandemMoveRules extends IScriptable {
   public static native func SnapReason(first: Bool, kinematic: Bool, teleportOnly: Bool, hold: Bool, held: Bool) -> Int32
   public static native func StillHeld(held: Bool, at: Float, now: Float) -> Bool
   public static native func RideTeleports(holdOff: Bool, waiting: Int32, frames: Int32) -> Bool
+}
+
+// Where a copy may be put beside our V's vehicle or our V (tandem/beside.hpp,
+// its doctests in tests/beside_test.cpp; plugin/src/wheels_natives.cpp).
+// Kinds: 0 a car, 1 a bike, 2 our V on foot. Pure: any thread.
+public native class TandemBesideRules extends IScriptable {
+  public static native func Landing(ourKind: Int32, ours: Vector4, ourYaw: Float, kind: Int32, it: Vector4, yaw: Float) -> Vector4
+  public static native func Step(ourKind: Int32, ours: Vector4, ourYaw: Float, is: Vector4, kind: Int32, it: Vector4, yaw: Float, told: Float, seconds: Float) -> Vector4
+  // W 1.0: clear of us, it may jump; 0.0: its next step away.
+  public static native func Leave(ourKind: Int32, ours: Vector4, ourYaw: Float, going: Float, kind: Int32, is: Vector4, yaw: Float, told: Float, seconds: Float) -> Vector4
+  public static native func Told(before: Float, known: Bool, went: Float, seconds: Float) -> Float
+  public static native func Turned(is: Quaternion, said: Quaternion, seconds: Float) -> Quaternion
+  public static native func Push(impact: Float, ours: Float, told: Float) -> Float
+  public static native func Thrown(change: Float, before: Float, told: Float) -> Bool
 }
 
 // A partner's car our car runs into (tandem/ramming.hpp, its doctests in

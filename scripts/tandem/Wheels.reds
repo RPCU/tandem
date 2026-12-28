@@ -515,6 +515,11 @@ public class TandemWheelsSync {
 
   // ---- our car ----
 
+  // The last vehicle of its own our V drove (null: none, or out of our world).
+  public func OurLast() -> ref<VehicleObject> {
+    return this.m_own;
+  }
+
   private func SampleOwn(system: ref<TandemSystem>) -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
@@ -1189,9 +1194,10 @@ public class TandemWheelsSync {
     this.m_bumpAt[i] = this.m_now;
     let way = theirs.GetWorldPosition() - mine.GetWorldPosition();
     way.Z = 0.0;
-    way = Vector4.Normalize(way) * impact;
+    let push = TandemBesideRules.Push(impact, system.Moves().OursBefore(mine.GetEntityID(), Vector4.Length(mine.GetLinearVelocity())), system.Moves().ToldOf(theirs.GetEntityID()));
+    way = Vector4.Normalize(way) * push;
     TandemWheels.SendBump(player, way, theirs.GetWorldPosition());
-    TandemNative.Log(s"wheels: our car pushed player \(player)'s car at \(impact) m/s");
+    TandemNative.Log(s"wheels: our car pushed player \(player)'s car at \(push) m/s (the engine's figure: \(impact))");
   }
 
   // Pushes the others' cars gave ours that our game did not feel itself.

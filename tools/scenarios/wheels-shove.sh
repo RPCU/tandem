@@ -17,14 +17,14 @@ pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect 'seated in seat_front_left' 40
 take_car
 query stood car player "$pid"
-query ours position
 {
   echo 'limit 30'
   echo 'needs veh == 1'
   echo 'calibrate steer'
-  # (10 m beyond it: `drive` stops steering 6 m short of its place, and our car
-  # went past, 2026-12-27.)
-  echo "drive $(awk -v a="$ours" -v b="$stood" 'BEGIN { split(a, p, " "); split(b, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy) + 0.01; printf "%.2f %.2f", q[1] + 10 * dx / d, q[2] + 10 * dy / d }') speed 9"
+  # (To it, `drive` letting go 6 m short with our nose on it, then straight on:
+  # past it, it went beside it, 2026-12-27 and 28.)
+  echo "drive $(awk '{ printf "%.2f %.2f", $1, $2 }' <<<"$stood") speed 9"
+  echo 'trigger rt 0.6 1.5'
   echo 'trigger lt 1 2'
 } >"$out/shove.pilot"
 mark
