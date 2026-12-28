@@ -1030,9 +1030,18 @@ TEST_CASE("puppets: another arm alone is changed on the body it is on") {
   // Two parts in the place of one, and back.
   const auto more = puppets::ArmsAlone(was, {head, torso, fists, plain, nails});
   CHECK_FALSE(more); // nothing goes: never one arm on top of another
-  const auto both = puppets::ArmsAlone(was, {head, torso, fists, head, nails});
+  const auto link = Key("arms\\personal_link.app", "default");
+  const auto both = puppets::ArmsAlone(was, {head, torso, fists, link, nails});
   REQUIRE(both);
   CHECK(both->on.size() == 2);
+  // The same head and body named in another order, as a look read again.
+  const auto hair = Key("hh_000_base__hair.app", "red");
+  const auto turned =
+      puppets::ArmsAlone({head, hair, torso, plain, nails}, {hair, head, torso, nails, fists});
+  REQUIRE(turned);
+  CHECK(turned->off == std::vector{plain});
+  CHECK(turned->on == std::vector{fists});
+  CHECK_FALSE(puppets::ArmsAlone({head, hair, torso, plain}, {head, torso, fists}));
   // Another head, another skin, no torso, the same look, an arm less.
   CHECK_FALSE(puppets::ArmsAlone(was, {fists, torso, fists, nails}));
   CHECK_FALSE(puppets::ArmsAlone(was, {head, Key("t0_000_base__full.app", "dark"), fists, nails}));

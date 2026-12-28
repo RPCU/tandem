@@ -127,22 +127,27 @@ std::string_view SkinOf(const std::vector<proto::AppearanceKey> &look, bool male
 
 std::optional<ArmsSwap> ArmsAlone(const std::vector<proto::AppearanceKey> &worn,
                                   const std::vector<proto::AppearanceKey> &wanted) {
-  const auto arms = [](const std::vector<proto::AppearanceKey> &look) {
+  // What one has and the other lacks, wherever each stands in it: a look read
+  // again may name the same head in another order. All of it after the torso.
+  const auto lacks = [](const std::vector<proto::AppearanceKey> &look,
+                        const std::vector<proto::AppearanceKey> &other)
+      -> std::optional<std::vector<proto::AppearanceKey>> {
     const auto torso =
         std::ranges::find(look, Body("t0_000_base__full.app"), &proto::AppearanceKey::resource);
-    return torso == look.end() ? torso : torso + 1;
+    std::vector<proto::AppearanceKey> out;
+    for (auto key = look.begin(); key != look.end(); ++key) {
+      if (std::ranges::contains(other, *key) || std::ranges::contains(out, *key))
+        continue;
+      if (torso == look.end() || key <= torso)
+        return std::nullopt;
+      out.push_back(*key);
+    }
+    return out;
   };
-  const auto from = arms(worn), to = arms(wanted);
-  if (from == worn.end() || to == wanted.end() ||
-      !std::ranges::equal(worn.begin(), from, wanted.begin(), to))
+  auto off = lacks(worn, wanted), on = lacks(wanted, worn);
+  if (!off || !on)
     return std::nullopt;
-  ArmsSwap swap;
-  std::ranges::copy_if(from, worn.end(), std::back_inserter(swap.off), [&](const auto &key) {
-    return std::find(to, wanted.end(), key) == wanted.end();
-  });
-  std::ranges::copy_if(to, wanted.end(), std::back_inserter(swap.on), [&](const auto &key) {
-    return std::find(from, worn.end(), key) == worn.end();
-  });
+  ArmsSwap swap{std::move(*off), std::move(*on)};
   if (swap.off.empty() || swap.on.empty())
     return std::nullopt;
   return swap;

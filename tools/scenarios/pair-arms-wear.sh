@@ -1,4 +1,4 @@
-# Two games, styled arms worn as a player does: ten times the partner takes another style and pair with its arms away, draws them, puts them away past the time a pair is kept; then two changes at once, then it leaves and joins: no crash, no part left behind on its own V nor on its body here (TINT=off: the plates left as they are; QUICK=1: a style put on just after the draw)
+# Two games, styled arms worn as a player does: ten times the partner takes another style and pair with its arms away, draws them, puts them away past the time a pair is kept; then two changes at once, then it leaves and joins: no crash, no part left behind on its own V nor on its body here (TINT=off: the plates left as they are)
 # shellcheck shell=bash disable=SC2154
 # needs two games
 # (players.md "Arm cyberware"; research appearance.md §13.533.) The partner's
@@ -13,11 +13,13 @@ if [ "${TINT:-on}" = off ]; then
   cmd test tint off
   pcmd test tint off
 fi
-note "tint ${TINT:-on}, ${QUICK:+a style put on just after the draw}${QUICK:-as at the glamdoc}, $rounds rounds, ${GAP:-3} s between arms away and style off"
+note "tint ${TINT:-on}, $rounds rounds"
 cmd test arms Items.StrongArms
 expect 'test arms: Items.StrongArms .* installed and drawn' 20
+cmd test arms holster
 cmd test style strongarms 0 0 1
-expect 'test style: strongarms 0 on' 5
+expect 'test style: strongarms 0 on' 12
+cmd test arms Items.StrongArms
 pcmd test arms Items.StrongArms
 expect_partner 'test arms: Items.StrongArms .* installed and drawn' 20
 pause 2 # settle: put on for the first time
@@ -46,24 +48,21 @@ v0=$(names v) b0=$(names body)
 wear() { # NAME STYLE
   mark
   pmark
+  # (Once its arms are away: `test style` waits for it, research §13.533.)
   # shellcheck disable=SC2086 # three words
-  [ -n "${QUICK:-}" ] || pcmd test style strongarms $2
-  [ -n "${QUICK:-}" ] || pause 1.5 # settle: the style on its V, as its player walks out
+  pcmd test style strongarms $2
+  expect_partner 'test style: strongarms [0-9]+ on, its colours [0-9]+ and [0-9]+' 12
+  pause 1.5 # settle: the style on its V, as its player walks out
   pcmd test arms Items.StrongArms
   expect_partner 'test arms: Items.StrongArms .* installed and drawn' 20
-  # shellcheck disable=SC2086
-  [ -z "${QUICK:-}" ] || pcmd test style strongarms $2
-  expect_partner 'test style: strongarms [0-9]+ on, its colours [0-9]+ and [0-9]+' 5
   expect 'own arms hidden, Items.StrongArms drawn in its hand' 40
   pause 2 # settle: the parts of the style on both
   parts "$1 ($2), arms out"
 }
 off() {
   pcmd test arms holster
-  # (A style changed while the arms still go away leaves their parts on V, the
-  # engine asking the new style what to take off: research §13.533. GAP=0: so.)
-  pause "${GAP:-3}" # settle: its arms away before the style goes
   pcmd test style off
+  expect_partner 'test style: none' 12
   pause "$1" # settle: past the 10 s a pair is kept
 }
 styles=('0 2 3' '3 0 1' '1 1 2' '4 3 0')
@@ -90,9 +89,12 @@ expect_partner 'in the session as player [0-9]+' 30
 expect 'joined \(player [0-9]+' 15
 wear 'after a join' '3 0 1'
 note "parts guard: $(run_lines partner | grep -acE 'parts guard: a body') time(s) on the partner's game, $(run_lines | grep -acE 'parts guard: a body') on ours"
+cmd test arms holster
+pcmd test arms holster
 cmd test style off
 pcmd test style off
-pcmd test arms holster
+expect 'test style: none' 12
+expect_partner 'test style: none' 12
 cmd test tint on
 pcmd test tint on
 [ "$built" = 0 ] || fail 'a change of its arms built its body again'
