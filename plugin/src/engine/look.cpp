@@ -325,9 +325,9 @@ std::string Differs(const std::vector<proto::AppearanceKey> &worn,
 }
 
 // `pending`'s keys on `entity`, unless it wears a look already: the same one
-// is kept (0), another is refused (puppets::kLookWearsAnother: its body is
-// built again) unless its arms alone differ (SwapArms). The look is remembered
-// once the engine has it.
+// is kept (0; under other names too, SameLook), another is refused (puppets::kLookWearsAnother: its
+// body is built again) unless its arms alone differ (SwapArms). The look is remembered once the
+// engine has it.
 std::int32_t Wear(const RED4ext::Handle<RED4ext::ent::Entity> &entity, std::uint64_t hash,
                   std::shared_ptr<PendingChange> pending,
                   const std::vector<proto::AppearanceKey> &keys = {}) {
@@ -338,6 +338,10 @@ std::int32_t Wear(const RED4ext::Handle<RED4ext::ent::Entity> &entity, std::uint
   case puppets::Relook::Keep:
     return 0;
   case puppets::Relook::Rebuild:
+    if (puppets::SameLook(worn->second.keys, keys)) {
+      worn->second.hash = hash;
+      return 0;
+    }
     if (const auto swapped = SwapArms(entity, worn->second, hash, keys))
       return *swapped;
     log::Info("look: entity {:x} wears another look: not given this one on top{}", id,
