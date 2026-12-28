@@ -293,6 +293,10 @@ tandem puppet]
   give eyes, lashes and brows an `archive_xl\…\{he,hel,heb}_000_{pwa,pma}__basehead….app`
   of each body. A key of them names nothing in a game without ArchiveXL
   (a release brings it). [2.51-offline]
+  One V's look is read under ArchiveXL's names first and under the game's
+  after its first style change, the appearances' names the same (two runs,
+  2026-12-28; why is not known): `puppets::SameLook` and `ArmsAlone` take
+  them for one. [2.51-tested]
 - **A woman's arms**: her options have no group `holstered_default` (a man's
   do) but `holstered_default_tpp` and `_fpp`, which `perspectiveInfo` maps it
   to; the arms getter (`0x1430D13B0`, its lookup `0x1430D1C40`) goes through

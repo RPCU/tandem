@@ -87,6 +87,8 @@ pause 13 # settle: every pair let go
 pcmd coop join "127.0.0.1:$game_port"
 expect_partner 'in the session as player [0-9]+' 30
 expect 'joined \(player [0-9]+' 15
+# (It left with them out, and has them out still: a style waits for them.)
+pcmd test arms holster
 wear 'after a join' '3 0 1'
 note "parts guard: $(run_lines partner | grep -acE 'parts guard: a body') time(s) on the partner's game, $(run_lines | grep -acE 'parts guard: a body') on ours"
 cmd test arms holster
