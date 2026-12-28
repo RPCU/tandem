@@ -70,6 +70,13 @@ for i in $(seq 1 "$rounds"); do
   wear "round $i" "${styles[$((i % 4))]}"
   off 13
   parts "round $i, arms away"
+  # (From the first round's end: a style's own holstered arms are on from then
+  # on, 8 parts more than at rest without one, 2026-12-28. More each round is
+  # what killed the game.)
+  if [ "$i" = 1 ]; then
+    loose0=$loose body0=$body
+    v0=$(names v) b0=$(names body)
+  fi
 done
 grown=$((loose - loose0)) bodygrown=$((body - body0))
 swaps=$(($(said 'its arms alone are others') - swaps0))
