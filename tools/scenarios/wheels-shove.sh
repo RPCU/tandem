@@ -10,8 +10,10 @@ ensure host
 cmd god on
 cmd police off
 at jumps-street
-# (It stands 18 m east of our V, up the street, across it.)
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --vehicle "${RAM_VEHICLE:-Vehicle.v_standard2_archer_hella_player}" --drive-speed 0 --drive-radius 18 --drive-seconds 240 --body female
+# (It stands 18 m east of our V, up the street, across it, on the road: as low
+# as V's feet it was 0.80 m in it, and thrown up out of it under our car, the
+# 61 degrees.)
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --vehicle "${RAM_VEHICLE:-Vehicle.v_standard2_archer_hella_player}" --drive-speed 0 --drive-radius 18 --drive-road -918.99,62.84,0.022 --drive-seconds 240 --body female
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect 'seated in seat_front_left' 40
@@ -40,6 +42,8 @@ wait "$driver" || true
 pause 5 # settle: led back (at most 4 s once free for 0.6 s)
 query back car player "$pid"
 metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'; }
+expect "wheels: our car leaned [0-9.]+ degrees at most in 1.5 s after it touched player $pid's" 5
+note "$(since | grep -oE 'our car leaned .*' | tr '\n' ';')"
 note "the partner's car: $went m off once hit, $(metres "$stood" "$back") m off 5 s later"
 expect_value "$went" '>=' 0.1
 expect_value "$(metres "$stood" "$back")" '<=' 0.5

@@ -18,6 +18,17 @@ public abstract class VmStubsRamming {
     TandemVmSetInt("vmBumpX", RoundF(impulse.X * 100.0));
   }
 
+  // Our ground, "vmGround" cm over what is asked about (Ramming's InGround asks
+  // from 1.5 m above it).
+  public static func SpatialQueriesSystem_SyncRaycastByCollisionGroup(start: Vector4, end: Vector4, collisionGroup: CName, out result: TraceResult, opt staticOnly: Bool, opt dynamicOnly: Bool) -> Bool {
+    result.position = Vector4.Vector4To3(new Vector4(start.X, start.Y, start.Z - 1.5 + Cast<Float>(TandemVmGetInt("vmGround")) / 100.0, 1.0));
+    return true;
+  }
+
+  public static func TraceResult_IsValid(self: TraceResult) -> Bool {
+    return true;
+  }
+
   public static func TandemMoveRules_MoveStep(step: Float) -> Float {
     return step;
   }
@@ -171,6 +182,19 @@ public class TandemVmTestRamming {
     TandemVmSetNative(TandemVmTestRamming.Car(9600ul), "velocity", ToVariant(new Vector4(1698.9, 0.0, 0.0, 0.0)));
     TandemVmTestRamming.Round(moves, 11.0);
     TandemVmAssert(moved.placed && moved.ram == 0, "1699 m/s: no car's, held again");
+  }
+
+  // Its driver's word 0.8 m in our ground: it keeps its hold, our car about to
+  // hit it or not; on it, it gives way.
+  public static func TestOneInTheGroundIsNotLetLoose() -> Void {
+    let moves = TandemVmTestRamming.Moves();
+    TandemVmSetInt("vmRams", 1);
+    TandemVmSetInt("vmGround", 80);
+    TandemVmAssert(!TandemVmTestRamming.Round(moves, 10.0), "MoveBody's: a wall");
+    TandemVmEqualInt(TandemVmGetInt("vmHolds"), 0, "held");
+    TandemVmSetInt("vmGround", -30);
+    TandemVmAssert(TandemVmTestRamming.Round(moves, 10.3), "on the ground: loose");
+    TandemVmSetInt("vmGround", 0);
   }
 
   // One on its way back since 10 s, where it is.

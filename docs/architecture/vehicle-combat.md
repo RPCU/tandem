@@ -246,6 +246,13 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   (`tests/ramming_test.cpp`). Not run in game; a truck's length is not read (let
   loose later, a wall still at a low speed). Scenarios `wheels-shove`,
   `wheels-shove-bike`, `wheels-ram` (the hitter's side), `wheels-pushed` (the owner's).
+  **How far ours leans** at a touch is logged for every vehicle it touches
+  (`TandemWheelsSync.Lean`: `our car leaned N degrees at most in 1.5 s after it
+  touched …`), a car of our own game being the reference (`wheels-shove-own`).
+  A copy whose driver's word is in our ground keeps its hold (`InGround`): given
+  its weight there it is thrown up out of the ground, 1.04 m under our car, which
+  leaned 61 degrees (2026-12-27; the mock's car stood 0.80 m in the road:
+  `--drive-road` puts it on it).
 - **A car into an NPC.** On the driver's game the proxy is hit by the
   game's own vehicle hit (the damage goes to the NPC's owner as
   `NpcStrike`, as any hit on a proxy); the physical half goes as `NpcRam`

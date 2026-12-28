@@ -16,7 +16,7 @@ cmd police off
 at jumps-street
 take_car
 mark
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --vehicle Vehicle.v_sportbike2_arch_player --drive-seconds 60 --body female
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --drive-road -918.99,62.84,0.022 --vehicle Vehicle.v_sportbike2_arch_player --drive-seconds 60 --body female
 expect 'joined \(player [0-9]+' 20
 expect 'seated in seat_front_left' 40
 expect "wheels: our car pushed player [0-9]+'s car at [0-9.]+ m/s" 40

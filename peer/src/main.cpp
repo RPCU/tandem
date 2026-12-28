@@ -239,9 +239,12 @@ struct Options {
   int shapeAtSeconds{-1};       // --shape-at: --shape-then's, this long after we joined
   int dressSeconds{-1};         // --dress: our clothes changed and back, from then on
   int driveSeconds{0};          // drive: get out after this long (0: never)
-  float parkWalk{-1.f};     // drive: out of the car this long, walks 5 m off and back (-1: never)
-  int sceneSeconds{0};      // drive --scene: a plain ride after this long (0: a scene to the end)
-  float driveRadius{12.f};  // drive: the circle's radius round your V
+  float parkWalk{-1.f};    // drive: out of the car this long, walks 5 m off and back (-1: never)
+  int sceneSeconds{0};     // drive --scene: a plain ride after this long (0: a scene to the end)
+  float driveRadius{12.f}; // drive: the circle's radius round your V
+  // --drive-road: where a car stands on the road there, at one x, and the
+  // road's climb a metre along +X.
+  std::optional<std::array<float, 3>> driveRoad;
   float driveSpeed{8.f};    // drive: the car's speed on it, m/s (0: stands there, seated)
   float seatFrom{0.f};      // drive: on foot this far from our car, then seated at once (0: no)
   int seatLoadSeconds{8};   // --seat-from: a loading screen this long from then on
@@ -927,6 +930,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     a ride that leaves a guest on foot behind)\n"
          "  --drive-speed M    drive: the car's speed round it, in m/s (default 8, up to 60;\n"
          "                     0: it stands there, seated)\n"
+         "  --drive-road X,Z,G drive: the car's height on the road: Z at X, G m up a metre\n"
+         "                     along +X (default: as high as your V stands, which is in\n"
+         "                     the road for a car, and more where it climbs)\n"
          "  --drive-through    drive: back and forth through your V (25 m each way, 12 m/s)\n"
          "                     instead of round it: our car runs into your V on every pass\n"
          "  --radio STATION    drive: the car's radio plays STATION (0-13 or its name,\n"
@@ -2384,7 +2390,16 @@ Options Parse(int argc, char **argv) {
       options.freezeSeconds = std::clamp(Number<float>(value), 0.f, 6.f);
     else if (flag == "--drive-radius")
       options.driveRadius = std::clamp(Number<float>(value), 3.f, 400.f);
-    else if (flag == "--drive-speed")
+    else if (flag == "--drive-road") {
+      std::array<float, 3> road{};
+      std::size_t from = 0;
+      for (auto &part : road) {
+        const auto to = value.find(',', from);
+        part = Number<float>(value.substr(from, to == value.npos ? to : to - from));
+        from = to == value.npos ? value.size() : to + 1;
+      }
+      options.driveRoad = road;
+    } else if (flag == "--drive-speed")
       options.driveSpeed = std::clamp(Number<float>(value), 0.f, 60.f);
     else if (flag == "--radio") {
       if (value == "off")
@@ -4715,6 +4730,15 @@ private:
     return out;
   }
 
+  // Where a car stands at `at` (--drive-road). As low as V's feet, 0.80 m into a
+  // road that climbs, a copy given its weight was thrown up out of the ground
+  // under our car (wheels-shove, 2026-12-27).
+  Vec3 OnRoad(Vec3 at) const {
+    if (const auto &road = m_options.driveRoad)
+      at.z = (*road)[1] + (*road)[2] * (at.x - (*road)[0]);
+    return at;
+  }
+
   // --drive-through: back and forth along X through where your V was as it
   // last turned, 25 m out each way at 12 m/s: the car runs into your V on
   // every pass. (Through where V is now, a V it pushed took the car along,
@@ -4743,7 +4767,7 @@ private:
     body.velocity = velocity;
     body.orientation = facing;
     tandem::proto::VehicleState car;
-    car.position = at;
+    car.position = OnRoad(at);
     car.orientation = facing;
     car.velocity = velocity;
     return {body, car};
@@ -4775,7 +4799,7 @@ public:
     body.velocity = velocity;
     body.orientation = facing;
     tandem::proto::VehicleState car;
-    car.position = at;
+    car.position = OnRoad(at);
     car.orientation = facing;
     car.velocity = velocity;
     return {body, car};

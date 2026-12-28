@@ -906,7 +906,7 @@ public class TandemVehicleMoves {
     let yaw = IsDefined(ours) ? ours.GetWorldYaw() : 0.0;
     let rams = IsDefined(ours) && TandemRamRules.Rams(at, going, yaw, said, their, body.GetWorldYaw());
     let touch = this.TakeTouch(id);
-    if moved.ram == 0 && !rams {
+    if moved.ram == 0 && (!rams || this.InGround(moved, said, now)) {
       return false;
     }
     let faces = body.GetWorldOrientation();
@@ -938,6 +938,26 @@ public class TandemVehicleMoves {
     }
     this.Moved(moved, to, turned, now, exact);
     return true;
+  }
+
+  // Its driver's word is in our ground (their game's ground differs, or is not
+  // ours yet): held, it does no harm there; with its weight it is thrown up out
+  // of it, 1.04 m under our car, which leaned 61 degrees (2026-12-27). Asked four
+  // times a second at most, one our car is about to hit alone.
+  private func InGround(moved: ref<TandemMoved>, said: Vector4, now: Float) -> Bool {
+    if now - moved.groundAt >= 0.25 || now < moved.groundAt {
+      moved.groundAt = now;
+      let hit: TraceResult;
+      let top = Vector4(said.X, said.Y, said.Z + 1.5, 1.0);
+      let under = Vector4(said.X, said.Y, said.Z - 1.0, 1.0);
+      let found = GameInstance.GetSpatialQueriesSystem(this.system.GetGameInstance()).SyncRaycastByCollisionGroup(top, under, n"Static", hit, true, false) && TraceResult.IsValid(hit);
+      let was = moved.inGround;
+      moved.inGround = found && hit.position.Z > said.Z + 0.1;
+      if moved.inGround && !was {
+        TandemNative.Log(s"vehicles: a partner's car is \(hit.position.Z - said.Z) m in our ground by its driver's word: held, a wall");
+      }
+    }
+    return moved.inGround;
   }
 
   // Into its next phase: its weight back, hit, or on its way back.

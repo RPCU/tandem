@@ -576,6 +576,9 @@ public class TandemMoved {
   // A partner's own car (MoverOf); the street cars of ours it is about to
   // touch, looked for five times a second (NearStreet).
   public let partners: Bool;
+  // Its driver's word is in our ground, asked last at (Ramming, InGround).
+  public let inGround: Bool;
+  public let groundAt: Float;
   public let nears: array<EntityID>;
   public let nearsAt: Float;
   // Run into by our car (TandemVehicleMoves.Ramming): its phase
