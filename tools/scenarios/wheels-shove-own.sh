@@ -19,7 +19,8 @@ mark
   echo 'needs veh == 1'
   echo 'calibrate steer'
   echo 'drive -873.99 1907.55 speed 9'
-  echo 'trigger rt 0.6 1.5'
+  # (It has braked by then: at 0.6 for 1.5 s our car stopped short, 2026-12-28.)
+  echo 'trigger rt 1 2.5'
   echo 'trigger lt 1 2'
 } >"$out/shove.pilot"
 $game pilot run "$out/shove.pilot" >"$out/pilot-shove.log" 2>&1 &

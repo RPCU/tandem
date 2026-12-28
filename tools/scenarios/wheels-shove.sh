@@ -33,7 +33,8 @@ expect_value "$apart" '>=' 30
   # (To it, `drive` letting go 6 m short with our nose on it, then straight on:
   # past it, it went beside it, 2026-12-27 and 28.)
   echo "drive $(awk '{ printf "%.2f %.2f", $1, $2 }' <<<"$stood") speed 9"
-  echo 'trigger rt 0.6 1.5'
+  # (It has braked by then: at 0.6 for 1.5 s our car stopped short, 2026-12-28.)
+  echo 'trigger rt 1 2.5'
   echo 'trigger lt 1 2'
 } >"$out/shove.pilot"
 mark
@@ -51,11 +52,11 @@ query back car player "$pid"
 metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'; }
 expect "wheels: our car leaned [0-9.]+ degrees at most in 1.5 s after it touched player $pid's" 5
 note "$(since | grep -oE 'our car leaned .*' | tr '\n' ';')"
-# Against a standing car of our own game ours leaned 8.0 degrees at most, eleven
+# Against a standing car of our own game ours leaned 11.4 degrees at most, 13
 # touches at 2.4 to 13.4 m/s (wheels-shove-own, 2026-12-28); 4 more for the road
 # and the angle it comes at.
 leaned=$(since | grep -oE "our car leaned [0-9.]+ degrees at most in 1.5 s after it touched player $pid's" | grep -oE '[0-9]+\.[0-9]+' | grep -vx '1.5' | sort -rn | head -1)
-expect_value "$leaned" '<=' 12
+expect_value "$leaned" '<=' 15
 note "the partner's car: $went m off once hit, $(metres "$stood" "$back") m off 5 s later"
 expect_value "$went" '>=' 0.1
 expect_value "$(metres "$stood" "$back")" '<=' 0.5
