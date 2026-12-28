@@ -38,8 +38,12 @@ public abstract class VmStubsRamming {
     return TandemVmGetInt("vmRams") == 1;
   }
 
+  public static func TandemRamRules_Soon(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float) -> Bool {
+    return TandemVmGetInt("vmSoon") == 1;
+  }
+
   // As core's (tests/ramming_test.cpp).
-  public static func TandemRamRules_Next(phase: Int32, rams: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool) -> Int32 {
+  public static func TandemRamRules_Next(phase: Int32, rams: Bool, soon: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool) -> Int32 {
     if phase == 0 {
       return rams ? 1 : 0;
     }
@@ -51,9 +55,9 @@ public abstract class VmStubsRamming {
     }
     switch phase {
       case 1:
-        return touch >= 1.5 ? 2 : (rams || since < 0.25 ? 1 : (gap <= 0.2 ? 0 : 3));
+        return touch >= 1.5 || soon ? 2 : (rams || since < 0.25 ? 1 : (gap <= 0.2 ? 0 : 3));
       case 2:
-        return since < 0.6 ? 2 : 3;
+        return touch >= 1.5 || since < (hit ? 0.6 : 0.3) ? 2 : 3;
     }
     if touch >= 1.5 {
       return 2;
@@ -182,6 +186,25 @@ public class TandemVmTestRamming {
     TandemVmSetNative(TandemVmTestRamming.Car(9600ul), "velocity", ToVariant(new Vector4(1698.9, 0.0, 0.0, 0.0)));
     TandemVmTestRamming.Round(moves, 11.0);
     TandemVmAssert(moved.placed && moved.ram == 0, "1699 m/s: no car's, held again");
+  }
+
+  // Just before the touch it is left alone, not put back on its driver's place
+  // until the engine tells the touch, frames later (a wall: 9.9 m/s to 0.9).
+  public static func TestItIsLeftAloneBeforeTheTouch() -> Void {
+    let moves = TandemVmTestRamming.Moves();
+    TandemVmSetInt("vmRams", 1);
+    TandemVmTestRamming.Round(moves, 10.0);
+    TandemVmEqualInt(TandemVmGetInt("vmMoves"), 1, "loose: moved by its driver's word");
+    TandemVmSetInt("vmSoon", 1);
+    TandemVmTestRamming.Round(moves, 10.1);
+    TandemVmTestRamming.Round(moves, 10.2);
+    TandemVmEqualInt(moves.m_movers[0].ram, 2, "free, no touch told yet");
+    TandemVmEqualInt(TandemVmGetInt("vmMoves"), 1, "left alone");
+    TandemVmAssert(!moves.m_movers[0].ramHit, "not hit yet");
+    moves.Touched(EntityID.FromHash(9600ul), 4.0);
+    TandemVmTestRamming.Round(moves, 10.3);
+    TandemVmAssert(moves.m_movers[0].ramHit, "hit");
+    TandemVmSetInt("vmSoon", 0);
   }
 
   // Its driver's word 0.8 m in our ground: it keeps its hold, our car about to

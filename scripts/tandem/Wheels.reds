@@ -82,6 +82,7 @@ public class TandemWheelsSync {
   private let m_leanMost: Float;
   private let m_leanBefore: Float;
   private let m_leanSpeed: Float;
+  private let m_leanLeft: Float;
   private let m_ownRef: Uint32;
   private let m_sentHealth: Float;
   private let m_sentFlags: Int32;
@@ -1224,6 +1225,7 @@ public class TandemWheelsSync {
         this.m_leanOf = this.m_leanHit;
         this.m_leanFrom = this.m_now;
         this.m_leanMost = 0.0;
+        this.m_leanLeft = 0.0;
       } else {
         this.m_leanBefore = lean;
         this.m_leanSpeed = Vector4.Length(this.m_own.GetLinearVelocity());
@@ -1232,13 +1234,16 @@ public class TandemWheelsSync {
     }
     this.m_leanHit = EntityID.FromHash(0ul);
     this.m_leanMost = MaxF(this.m_leanMost, lean);
+    if this.m_now - this.m_leanFrom <= 0.2 {
+      this.m_leanLeft = Vector4.Length(this.m_own.GetLinearVelocity());
+    }
     if this.m_now - this.m_leanFrom < 1.5 && this.m_now >= this.m_leanFrom {
       return;
     }
     let player = system.LastCarOwnerOf(this.m_leanOf);
     let traffic = system.Traffic();
     let whose = player != 0u ? s"player \(player)'s" : (IsDefined(traffic) && traffic.ProxyOfBody(this.m_leanOf) != 0u ? "another game's street car" : "a car of our game");
-    TandemNative.LogDebug(s"wheels: our car leaned \(this.m_leanMost) degrees at most in 1.5 s after it touched \(whose), at \(this.m_leanSpeed) m/s, \(this.m_leanBefore) before");
+    TandemNative.LogDebug(s"wheels: our car leaned \(this.m_leanMost) degrees at most in 1.5 s after it touched \(whose), at \(this.m_leanSpeed) m/s, \(this.m_leanBefore) before; \(this.m_leanLeft) m/s left 0.2 s after");
     this.m_leanOf = EntityID.FromHash(0ul);
   }
 

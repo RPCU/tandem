@@ -585,4 +585,6 @@ public class TandemMoved {
   // (ramming::Phase: 0 held, 1 loose, 2 free, 3 led back) and since when.
   public let ram: Int32;
   public let ramAt: Float;
+  // Free: our car has touched it (Free comes just before the touch).
+  public let ramHit: Bool;
 }

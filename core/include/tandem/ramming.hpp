@@ -29,7 +29,14 @@ struct Body {
 inline constexpr float kAhead = 0.35f;
 inline constexpr float kRam = 2.5f;
 inline constexpr float kNear = 0.3f;
-bool Rams(const Body &ours, const Body &theirs);
+bool Rams(const Body &ours, const Body &theirs, float ahead = kAhead);
+// So soon that the copy is left to itself now, before the touch: the engine
+// tells a touch two or three frames after it, and a copy put back on its
+// driver's place in each of those is a wall. Our car went from 9.9 m/s to 0.9 in
+// two frames against one that stood, from 9.6 to 5.1 against a car of our own
+// game (wheels-shove, 2026-12-28).
+inline constexpr float kSoon = 0.12f;
+bool Soon(const Body &ours, const Body &theirs);
 
 enum class Phase : std::int32_t {
   Held = 0,  // where its driver says, no weight
@@ -42,6 +49,8 @@ enum class Phase : std::int32_t {
 inline constexpr float kLooseFor = 0.25f;
 inline constexpr float kFreeFor = 0.6f;
 inline constexpr float kBikeFreeFor = 0.35f;
+// Left to itself and not touched after all: led back this soon.
+inline constexpr float kMissedFor = 0.3f;
 // A touch of our car's, as the engine says it (its bump event, m/s of speed
 // given), from here on is a hit. Never read from the copy's own speed: let
 // loose, a bike slows by itself, and was "hit" nine times by nothing
@@ -62,9 +71,11 @@ inline constexpr float kTooFast = 60.0f;
 // One let loose, as it is this frame.
 struct Now {
   bool rams{};   // our car is about to touch it
+  bool soon{};   // ... within kSoon
+  bool hit{};    // free: our car has touched it since
   float touch{}; // our car's touch since the last frame (0: none)
   bool bike{};
-  float since{};  // seconds in this phase (Loose: since `rams` last)
+  float since{};  // seconds in this phase (Loose: since `rams` last; Free: since a touch)
   float gap{};    // m from where its driver's game says it is
   float turned{}; // rad from how it says it is turned
   float speed{};  // it reads, m/s

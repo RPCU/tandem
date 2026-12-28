@@ -82,8 +82,14 @@ TEST_CASE("ramming: loose, free after a touch of ours alone, led back, held agai
   CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = true, n.touch = 1.4f; })) == Then::Loose);
   CHECK(Next(Phase::Loose, now([](Now &n) { n.touch = 4.9f; })) == Then::Free);
   CHECK(Next(Phase::Free, now([](Now &n) { n.touch = 4.9f, n.since = 0.5f; })) == Then::Free);
-  CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.61f; })) == Then::Back);
-  CHECK(Next(Phase::Free, now([](Now &n) { n.bike = true, n.since = 0.36f; })) == Then::Back);
+  CHECK(Next(Phase::Free, now([](Now &n) { n.hit = true, n.since = 0.59f; })) == Then::Free);
+  CHECK(Next(Phase::Free, now([](Now &n) { n.hit = true, n.since = 0.61f; })) == Then::Back);
+  CHECK(Next(Phase::Free, now([](Now &n) { n.hit = n.bike = true, n.since = 0.36f; })) ==
+        Then::Back);
+  // Left to itself before the touch; missed after all: led back soon.
+  CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = n.soon = true; })) == Then::Free);
+  CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.29f; })) == Then::Free);
+  CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.31f; })) == Then::Back);
   // On its way back: hit again; there, but lying on its side still; there.
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.touch = 2.f; })) == Then::Free);
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 5.f; })) == Then::Back);
@@ -165,11 +171,14 @@ struct Copy {
   double since{}, touch{};
   double fastest{}; // past its driver's word, as we moved it
   int freed = 0, put = 0;
+  bool hit = false; // free: touched since
 
   bool Gives() const { return phase != Phase::Held; }
   void Move(double said, double their, const Body &ours, bool rams, bool clear) {
+    const bool touched = touch >= ramming::kHit;
     const ramming::Now now{
         .rams = rams,
+        .hit = hit,
         .touch = static_cast<float>(touch),
         .since = static_cast<float>(since),
         .gap = static_cast<float>(std::abs(said - at - their * kStep)),
@@ -182,8 +191,9 @@ struct Copy {
     REQUIRE(then != ramming::Then::TooFast);
     put += then == ramming::Then::Put;
     const auto next = then == ramming::Then::Put ? Phase::Held : static_cast<Phase>(then);
-    if (next != phase || (next == Phase::Loose && rams))
+    if (next != phase || (next == Phase::Loose && rams) || (touched && !hit))
       since = 0.0;
+    hit = next == Phase::Free && (hit || touched);
     freed += next == Phase::Free && phase != Phase::Free;
     phase = next;
     since += kStep;
@@ -487,4 +497,70 @@ TEST_CASE("ramming: hit again and again, against a wall, wedged, two at once") {
     CHECK(s.things[1].copy.freed == 0);
     CHECK(s.things[1].copy.phase == Phase::Held);
   }
+}
+
+namespace {
+// Our car at `speed` into a copy that stands, both 1.5 t, as the engine does it
+// at `step`: a touch gives both their share, and is told `late` frames after.
+// The script puts a copy that is not left to itself back on its place, at rest.
+double After(double speed, double step, int late, bool before) {
+  double at = -12.0, theirs = 0.0, their = 0.0;
+  Phase phase = Phase::Held;
+  double since = 0.0;
+  bool hit = false;
+  std::deque<double> told(static_cast<std::size_t>(late), 0.0);
+  for (double t = 0.0; t < 2.5; t += step) {
+    // The script's tick.
+    const auto ours = On(at, speed), it = On(0.0, 0.0);
+    const bool rams = ramming::Rams(ours, it);
+    const double touch = told.front();
+    told.pop_front();
+    const auto then = ramming::Next(phase, {.rams = rams,
+                                            .soon = before && rams && ramming::Soon(ours, it),
+                                            .hit = hit,
+                                            .touch = static_cast<float>(touch),
+                                            .since = static_cast<float>(since),
+                                            .gap = static_cast<float>(std::abs(theirs)),
+                                            .speed = static_cast<float>(std::abs(their)),
+                                            .seen = true});
+    const auto next = static_cast<Phase>(then);
+    if (next != phase || (next == Phase::Loose && rams) || (touch >= ramming::kHit && !hit))
+      since = 0.0;
+    hit = next == Phase::Free && (hit || touch >= ramming::kHit);
+    phase = next;
+    since += step;
+    if (phase == Phase::Held || phase == Phase::Loose)
+      theirs = their = 0.0;
+    // The engine's step.
+    double gave = 0.0;
+    if (theirs - at < kLength && speed > their) {
+      const double meets = (speed - their) * kBounce;
+      const bool wall = phase == Phase::Held;
+      gave = wall ? 0.0 : meets / 2.0;
+      speed -= wall ? meets : meets / 2.0;
+      their += gave;
+    }
+    told.push_back(gave);
+    at += speed * step;
+    theirs += their * step;
+    if (hit && since > 0.3)
+      return speed;
+  }
+  return speed;
+}
+} // namespace
+
+TEST_CASE("ramming: a copy hit at 10 m/s is no wall, however late the touch is told") {
+  // Two of the game's own cars: 9.6 to 5.1 m/s (wheels-shove-own). Told at
+  // once, or three frames late at 30 frames a second.
+  for (const double step : {1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0})
+    for (const int late : {1, 2, 3}) {
+      CAPTURE(step);
+      CAPTURE(late);
+      const double left = After(9.9, step, late, true);
+      CHECK(left > 3.0);
+      CHECK(left < 6.5);
+    }
+  // Left to itself by the touch's report alone: our car stops dead, as in game.
+  CHECK(After(9.9, 1.0 / 30.0, 3, false) < 1.6);
 }

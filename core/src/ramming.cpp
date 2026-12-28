@@ -45,20 +45,22 @@ bool Finite(const Body &b) {
 constexpr float kLevel = 2.0f; // m: one on a bridge over the other
 } // namespace
 
-bool Rams(const Body &ours, const Body &theirs) {
+bool Rams(const Body &ours, const Body &theirs, float ahead) {
   if (!Finite(ours) || !Finite(theirs) || std::abs(ours.at.z - theirs.at.z) > kLevel)
     return false;
   const Flat between{theirs.at.x - ours.at.x, theirs.at.y - ours.at.y};
   const Flat closing{ours.velocity.x - theirs.velocity.x, ours.velocity.y - theirs.velocity.y};
   constexpr int kSteps = 14;
   for (int i = 0; i <= kSteps; ++i) {
-    const float t = kAhead * static_cast<float>(i) / kSteps;
+    const float t = ahead * static_cast<float>(i) / kSteps;
     Flat way{};
     if (Touch({between.x - closing.x * t, between.y - closing.y * t}, ours.yaw, theirs.yaw, way))
       return Along(closing, way) >= kRam;
   }
   return false;
 }
+
+bool Soon(const Body &ours, const Body &theirs) { return Rams(ours, theirs, kSoon); }
 
 Then Next(Phase phase, const Now &now) {
   if (phase == Phase::Held)
@@ -70,13 +72,19 @@ Then Next(Phase phase, const Now &now) {
   const bool there = now.gap <= kThere && now.turned <= kTurned;
   switch (phase) {
   case Phase::Loose:
-    if (now.touch >= kHit)
+    if (now.touch >= kHit || now.soon)
       return Then::Free;
     if (now.rams || now.since < kLooseFor)
       return Then::Loose;
     return there ? Then::Held : Then::Back;
   case Phase::Free:
-    return now.since < (now.bike ? kBikeFreeFor : kFreeFor) ? Then::Free : Then::Back;
+    if (now.touch >= kHit)
+      return Then::Free;
+    return now.since < (!now.hit   ? kMissedFor
+                        : now.bike ? kBikeFreeFor
+                                   : kFreeFor)
+               ? Then::Free
+               : Then::Back;
   default:
     if (now.touch >= kHit)
       return Then::Free;

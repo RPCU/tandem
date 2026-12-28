@@ -912,7 +912,8 @@ public class TandemVehicleMoves {
     let faces = body.GetWorldOrientation();
     let speed = moved.ram > 0 ? Vector4.Length(body.GetLinearVelocity()) : 0.0;
     let gap = Vector4.Distance(is, said - their * seconds);
-    let next = TandemRamRules.Next(moved.ram, rams, touch, IsDefined(car as BikeObject), now - moved.ramAt, gap, TandemRamRules.Angle(faces, turn), speed, moved.ram < 2 || this.IsClear(moved.body, said, at), moved.ram < 3 || TandemSight.Seen(this.system.GetGameInstance(), body, 1.5, 2.5));
+    let soon = rams && TandemRamRules.Soon(at, going, yaw, said, their, body.GetWorldYaw());
+    let next = TandemRamRules.Next(moved.ram, rams, soon, moved.ramHit, touch, IsDefined(car as BikeObject), now - moved.ramAt, gap, TandemRamRules.Angle(faces, turn), speed, moved.ram < 2 || this.IsClear(moved.body, said, at), moved.ram < 3 || TandemSight.Seen(this.system.GetGameInstance(), body, 1.5, 2.5));
     if next == 0 {
       return this.Unram(moved);
     }
@@ -926,9 +927,18 @@ public class TandemVehicleMoves {
       moved.ramAt = now;
     }
     if next != moved.ram {
-      this.RamPhase(moved, body, next, touch, gap);
+      this.RamPhase(moved, body, next, gap);
     }
     if next == 2 {
+      if touch >= 1.5 && !moved.ramHit {
+        moved.ramHit = true;
+        moved.ramAt = now;
+        TandemNative.Log(s"vehicles: our car hit \(this.WhoseCar(moved.body, body)): it gives way here (\(touch) m/s)");
+      }
+      if now - moved.ramAt < 0.4 {
+        // (What the engine makes of it: 0 its own physics, all of them.)
+        TandemNative.LogDebug(s"vehicles: hit frame: physics state \(TandemWheels.PhysicsState(body)), it goes \(speed) m/s, ours \(Vector4.Length(going)), \(gap) m off its driver's word, \(Vector4.Distance(at, is)) m from ours, touch \(touch)");
+      }
       return true;
     }
     let to = TandemRamRules.Toward(is, body.GetWorldYaw(), said, their, at, going, yaw, next == 3, seconds);
@@ -961,21 +971,28 @@ public class TandemVehicleMoves {
   }
 
   // Into its next phase: its weight back, hit, or on its way back.
-  private func RamPhase(moved: ref<TandemMoved>, body: ref<VehicleObject>, next: Int32, touch: Float, gap: Float) -> Void {
+  private func RamPhase(moved: ref<TandemMoved>, body: ref<VehicleObject>, next: Int32, gap: Float) -> Void {
     if moved.ram == 0 {
       this.ReleaseBody(moved.body);
       body.PhysicsWakeUp();
     }
     if next == 2 {
-      let player = this.system.LastCarOwnerOf(moved.body);
-      let traffic = this.system.Traffic();
-      let whose = player != 0u ? s"player \(player)'s \(IsDefined(body as BikeObject) ? "bike" : "car")" : s"vehicle \(IsDefined(traffic) ? traffic.ProxyOfBody(moved.body) : 0u)";
-      TandemNative.Log(s"vehicles: our car hit \(whose): it gives way here (\(touch) m/s)");
+      moved.ramHit = false;
     }
     if next == 3 && moved.ram == 2 {
-      TandemNative.LogDebug(s"vehicles: the car we hit is led back, \(gap) m off its driver's word");
+      TandemNative.LogDebug(moved.ramHit ? s"vehicles: the car we hit is led back, \(gap) m off its driver's word" : s"vehicles: our car missed the one it was about to hit: led back, \(gap) m off its driver's word");
     }
     moved.ram = next;
+  }
+
+  // A copy as the log names it.
+  private func WhoseCar(id: EntityID, body: ref<VehicleObject>) -> String {
+    let player = this.system.LastCarOwnerOf(id);
+    if player != 0u {
+      return s"player \(player)'s \(IsDefined(body as BikeObject) ? "bike" : "car")";
+    }
+    let traffic = this.system.Traffic();
+    return s"vehicle \(IsDefined(traffic) ? traffic.ProxyOfBody(id) : 0u)";
   }
 
   // Nothing stands where its driver says it is: our car, or one of the street's.

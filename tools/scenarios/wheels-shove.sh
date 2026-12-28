@@ -57,6 +57,11 @@ note "$(since | grep -oE 'our car leaned .*' | tr '\n' ';')"
 # and the angle it comes at.
 came=$(since | grep -oE "after it touched player $pid's, at [0-9.]+" | grep -oE '[0-9.]+$' | sort -rn | head -1)
 expect_value "$came" '>=' 5
+# No wall: a car of our own game took 9.6 m/s down to 5.1 (2026-12-28); against
+# the partner's ours stopped dead, two frames after the touch.
+left=$(since | grep -E "after it touched player $pid's, at $came" | grep -oE '[0-9.]+ m/s left' | grep -oE '^[0-9.]+' | head -1)
+note "our car came at $came m/s and had $left m/s 0.2 s after"
+expect_value "$left" '>=' "$(awk -v c="$came" 'BEGIN { printf "%.2f", c * 0.3 }')"
 leaned=$(since | grep -oE "our car leaned [0-9.]+ degrees at most in 1.5 s after it touched player $pid's" | grep -oE '[0-9]+\.[0-9]+' | grep -vx '1.5' | sort -rn | head -1)
 expect_value "$leaned" '<=' 15
 note "the partner's car: $went m off once hit, $(metres "$stood" "$back") m off 5 s later"
