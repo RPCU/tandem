@@ -5,6 +5,7 @@
 //                           strongarms, launcher), in the Ath and Bth of its
 //                           brand's five colours: put on as the glamdoc does
 //   test style off          none
+//   test style now …        either, asked for at once with the arms out too
 //   test scene A B          the scene's pair alone (0xRRGGBB in decimal,
 //                           linear), as if our V had a style: what styled
 //                           plates with no colours of their own are drawn in
@@ -96,6 +97,12 @@ public abstract class TandemStyleTest {
         system.TandemTestScene(TandemArmColours.Unpacked(StringToInt(words[2], 0)), TandemArmColours.Unpacked(StringToInt(words[3], 0)));
         TandemNative.Log(s"test style: the scene's pair is \(words[2]) and \(words[3])");
       }
+      return true;
+    }
+    // (`now`: asked of the game at once, whatever the arms do: its own wait,
+    // TandemArmStyleWait, is what is tried.)
+    if StrBeginsWith(command, "test style now ") {
+      TandemStyleTest.Change(player, "test style " + StrAfterFirst(command, "test style now "));
       return true;
     }
     TandemStyleTest.Ask(player, command);

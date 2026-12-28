@@ -780,8 +780,12 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   parts, 41 loose at most, no growth; 0 s: 183/37 after the fourth, 398/114 after
   the seventh, 1478/474 and a crash after the eighth. Changed with the arms
   out, three times, does it too: 815 parts, then 1486 and a crash as a test reset
-  took arms and style off together (2026-12-28 09:24). `test style` and the reset
-  wait since until the arms are away for 3 s. From which gap on is not
+  took arms and style off together (2026-12-28 09:24). The 256 list
+  again: the overrun count taken for a size, hence the assertion. So the parts
+  guard cannot cure it; the style waits until the arms are away for 3 s
+  (`TandemArmStyleWait`, a wrap of `RestoreCyberwareCustomization`, solo too): the
+  game asks for one at each jacket put on or off, arms out or not
+  (`PlayerPuppet.OnItemAddedToSlot`). From which gap on is not
   known, nor whether a load clears them. [2.51-tested]
 - A second list with no check: `0x141810360` gathers what hangs from one part,
   256 places, the count right behind; the crash at `0x14181043A` (18:32:24, 2120

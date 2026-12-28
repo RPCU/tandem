@@ -220,6 +220,7 @@ PlayerPuppet.OnDodgeToAvoidCombatEvent 7ea545ff41ad 2.51
 PlayerPuppet.OnItemAddedToInventory c9df11f0f5eb 2.51
 PlayerPuppet.OnItemBeingRemovedFromInventory 4f8e1bb67806 2.51
 PlayerPuppet.OnItemChangedEvent 041ca249478d ?
+PlayerPuppet.OnItemRemovedFromSlot 20c6f678d549 ?
 PlayerPuppet.OnMeleeHitEvent c744481461a5 2.51
 PlayerPuppet.OnResurrected 02b8b485e1a7 2.51
 PlayerPuppet.OnRewardEvent db70abcabb4c 2.51

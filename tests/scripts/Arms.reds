@@ -227,6 +227,24 @@ public class TandemVmTestArms {
     TandemVmSetInt("fists", 0);
   }
 
+  // The game's own style changes wait for our V's arms too (a jacket put on
+  // with them out).
+  public static func TestTheGamesStyleWaitsForTheArms() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetTime(10.0);
+    TandemVmSetInt("fists", 0);
+    TandemVmAssert(!TandemArmStyleWait.Busy(player), "never out: at once");
+    TandemVmSetInt("fists", 1);
+    TandemVmAssert(TandemArmStyleWait.Busy(player), "out: it waits");
+    TandemVmSetInt("fists", 0);
+    player.tandemArmsAwayAt = TandemArmStyleWait.Now(player) - 1.0;
+    TandemVmAssert(TandemArmStyleWait.Busy(player), "just away: it waits");
+    player.tandemArmsAwayAt = TandemArmStyleWait.Now(player) - 3.5;
+    TandemVmAssert(!TandemArmStyleWait.Busy(player), "away for 3 s: now");
+    TandemVmAssert(!TandemArmStyleWait.Busy(null), "no V yet (a load): at once");
+  }
+
   // Its look's arms alone are others (a glamdoc's style), its drawn ones out:
   // those go first, nothing is drawn meanwhile, and they come back over the new
   // ones, whose names are read then.
