@@ -1,7 +1,7 @@
 # A partner's puppet asked to ragdoll, as a car it touches would do, stays on its feet and ours: never lost, never built again
 # shellcheck shell=bash disable=SC2317
 # (soak-host and traffic-hack, 2026-12-27: its body lost for 8 s and more, then built
-# again.) Red while its ragdoll can come on: run once so, to see that a
+# again.) Red without `NoRagdoll` (PuppetDriving.reds): run once so, to see that a
 # ragdoll does what those logs show: the notes below say its marks, the loss and
 # vanilla's own ragdoll hit a moment after.
 ensure host
