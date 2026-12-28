@@ -51,7 +51,7 @@ note "$(since | grep -oE 'our car leaned .*' | tr '\n' ';')"
 # touches at 2.4 to 13.4 m/s (wheels-shove-own, 2026-12-28); 4 more for the road
 # and the angle it comes at.
 leaned=$(since | grep -oE "our car leaned [0-9.]+ degrees at most in 1.5 s after it touched player $pid's" | grep -oE '[0-9]+\.[0-9]+' | grep -vx '1.5' | sort -rn | head -1)
-expect_value "$leaned" '<=' "${LEAN_MOST:-10}"
+expect_value "$leaned" '<=' 10
 note "the partner's car: $went m off once hit, $(metres "$stood" "$back") m off 5 s later"
 expect_value "$went" '>=' 0.1
 expect_value "$(metres "$stood" "$back")" '<=' 0.5
