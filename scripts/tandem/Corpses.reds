@@ -1138,6 +1138,12 @@ public class TandemCorpses {
   // script logic: (test) a test command, no rule of play
   public func TestTouch(what: String) -> Void {
     let player = GetPlayer(this.m_game);
+    // "shove 19": that NPC's body, the same one on both games.
+    let named = 0u;
+    if StrContains(what, " ") {
+      named = Cast<Uint32>(StringToInt(StrAfterFirst(what, " "), 0));
+      what = StrBeforeFirst(what, " ");
+    }
     if Equals(what, "drop") {
       let drop = new PSMPostponedParameterBool();
       drop.id = n"forceDropBody";
@@ -1147,8 +1153,8 @@ public class TandemCorpses {
       return;
     }
     let first = Equals(what, "blast") || Equals(what, "shove") || Equals(what, "first");
-    let npc = 0u;
-    let body = this.TestBody(first, npc);
+    let npc = named;
+    let body = named != 0u ? this.TestNamed(named) : this.TestBody(first, npc);
     if !IsDefined(body) {
       TandemNative.Log("corpse test: no body here");
       return;
@@ -1185,6 +1191,17 @@ public class TandemCorpses {
     carry.stateMachineName = n"CarriedObject";
     player.QueueEvent(carry);
     TandemNative.Log(s"corpse test: proxy \(npc) taken on our V's shoulder");
+  }
+
+  private func TestNamed(npc: Uint32) -> ref<NPCPuppet> {
+    let system = TandemSystem.Of(this.m_game);
+    let npcs = IsDefined(system) ? system.NpcsSync() : null;
+    if !IsDefined(npcs) {
+      return null;
+    }
+    // (EntityOfNpc knows no dead copy.)
+    let copy = npcs.ProxyEntity(npc);
+    return GameInstance.FindEntityByID(this.m_game, EntityID.IsDefined(copy) ? copy : npcs.EntityOfNpc(npc)) as NPCPuppet;
   }
 
   // The first or last copy laid here, else of the test's own bodies.
@@ -1224,7 +1241,8 @@ public class TandemCorpses {
 // it down: what a laid body must still do. "shove": the first is pushed as the
 // game pushes a dead body that is shot; "where", "first": where the last, the
 // first lies (its chest). Where no copy is laid (their owner's game), the first
-// and last of the test's own bodies: what the game's own do.
+// and last of the test's own bodies: what the game's own do. "blast N",
+// "shove N", "first N": NPC N's body, ours or its copy.
 // "test query corpses": the report.
 public class TandemCorpsesTest {
   private static func Cut(game: GameInstance) -> Void {
@@ -1247,7 +1265,7 @@ public class TandemCorpsesTest {
     if !StrBeginsWith(command, "test query corpses kill") {
       let corpses = TandemCorpses.Of(game);
       let what = StrAfterFirst(command, "corpses ");
-      if IsDefined(corpses) && (Equals(what, "blast") || Equals(what, "shove") || Equals(what, "where") || Equals(what, "first") || Equals(what, "pickup") || Equals(what, "drop")) {
+      if IsDefined(corpses) && (StrBeginsWith(what, "blast") || StrBeginsWith(what, "shove") || Equals(what, "where") || StrBeginsWith(what, "first") || Equals(what, "pickup") || Equals(what, "drop")) {
         corpses.TestTouch(what);
       } else if IsDefined(corpses) {
         corpses.Report();

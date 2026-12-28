@@ -370,6 +370,34 @@ public class TandemVmTestPartnerFire {
     TandemVmEqualInt(TandemPartnerFire.KindOfEffect(gamedataStatusEffectType.Knockdown), 0, "no damage of its own");
   }
 
+  // An incendiary grenade's own hit takes nothing, all of it is the fire it
+  // leaves: the game deals no such hit (pair-friendly-fire-rest, 2026-12-28:
+  // the enemy beside the partner burnt, nothing reached the partner). Theirs
+  // all the same; the fire counts as that shot's on their game.
+  public static func TestAFireThatHasNoBlow() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    let game = GetGameInstance();
+    let fire = new VmLeaves();
+    fire.vmEffect = VmScene.Record(t"BaseStatusEffect.Burning", gamedataStatusEffectType.Burning, []);
+    let record = new VmFireRecord();
+    record.vmId = t"Attacks.Test";
+    record.vmPlayerMultiplier = 1.0;
+    record.vmLeaves = [fire];
+    let thrown = TandemVmTestPartnerFire.Hit(partner, player, gamedataAttackType.Explosion, 0.0, 0u, record);
+    TandemVmAssert(TandemPartnerFire.OnlyLeaves(game, thrown), "sent for its fire");
+    TandemVmAssert(!TandemPartnerFire.OnlyLeaves(game, TandemVmTestPartnerFire.Hit(partner, player, gamedataAttackType.Explosion, 50.0, 0u, record)), "one with a blow: dealt, sent there");
+    TandemVmAssert(!TandemPartnerFire.OnlyLeaves(game, TandemVmTestPartnerFire.Hit(partner, player, gamedataAttackType.Explosion, 0.0, 0u, TandemVmTestPartnerFire.Record())), "one that leaves nothing: not sent");
+    TandemVmAssert(!TandemPartnerFire.OnlyLeaves(game, TandemVmTestPartnerFire.Hit(friend, player, gamedataAttackType.Explosion, 0.0, 0u, record)), "on anyone else: the game's");
+    TandemVmSetStr("left", "");
+    TandemPartnerFire.Landed(game, TandemVmTestPartnerFire.Hit(player, partner, gamedataAttackType.Explosion, 0.0, 3u, record));
+    TandemVmEqualStr(TandemVmGetStr("left"), "shot 3 of 2 kind 1;", "on their game: that shot's fire, under its cap");
+    TandemVmSetInt("hostsFire", 0);
+    TandemVmAssert(!TandemPartnerFire.OnlyLeaves(game, thrown), "the rule off");
+  }
+
   // Shooting a partner is no act of ours the police go by; anyone else is.
   public static func TestNoCrime() -> Void {
     let player: ref<PlayerPuppet>;

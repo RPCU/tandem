@@ -320,6 +320,11 @@ public class TandemTakedowns extends ScriptableSystem {
     return true;
   }
 
+  // Its owner said it died, and our takedown of it still plays (DefersDeath).
+  public func DeathWaits(npc: Uint32) -> Bool {
+    return ArrayContains(this.m_deferredNpc, npc);
+  }
+
   // ---- every frame ----
 
   public func Tick(now: Float, you: Uint32) -> Void {

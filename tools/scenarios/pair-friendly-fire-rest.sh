@@ -82,7 +82,7 @@ knock='<TDBID:EB73C8BE:1A>'
 # blast_hits: our hits on the partner since the mark, but the knock.
 blast_hits() { since | grep -aE "$sent" | grep -avF "$knock" || true; }
 grenade() {
-  local name=$1 item=$2 aim try before after stars got='' count damage near='' radius='' beside_them='' foe='' foe_was foe_now ours_was ours_now
+  local name=$1 item=$2 aim try before after stars got='' count=0 damage=0 full near='' radius='' beside_them='' foe='' foe_was foe_now ours_was ours_now passed_by=''
   at test-field
   # An enemy 6 m ahead, the partner 1.5 m beside it: what the blast does to an
   # enemy tells what it should do to them. (Our V stands outside its 4 m.)
@@ -115,11 +115,16 @@ grenade() {
     note "$name grenade aimed $aim m ahead: it went off ${near:-?} m from the partner, its radius ${radius:-?} m; $(blast_hits | grep -c .) hit(s) of its blast on them; the enemy beside them ${foe_was:-?} -> ${foe_now:-?} %, our V $ours_was -> $ours_now %"
     got=$(blast_hits | tail -1)
     [ -z "$got" ] || break
+    # One that went off within its radius of them and hurt the enemy beside them.
+    if awk -v w="${foe_was:-0}" -v n="${foe_now:-0}" -v m="${near:-99}" -v r="${radius:-0}" 'BEGIN { exit !(m + 0 < r - 0.5 && n + 0 < w - 1) }'; then
+      passed_by="$foe_was -> $foe_now %) and them not at all ($near m off, its radius $radius m"
+      break
+    fi
   done
   shotpair "pair-friendly-fire-rest-$name"
   if [ -z "$got" ]; then
-    if awk -v w="${foe_was:-0}" -v n="${foe_now:-0}" 'BEGIN { exit !(n + 0 < w - 1) }'; then
-      miss "$name grenade: it hurt the enemy beside the partner ($foe_was -> $foe_now %) and them not at all ($near m off, its radius $radius m): a partner is passed by"
+    if [ -n "$passed_by" ]; then
+      miss "$name grenade: it hurt the enemy beside the partner ($passed_by): a partner is passed by"
     else
       miss "$name grenade: nothing to judge, none of three thrown went off near the partner (its log: $out/pilot-grenade-$name.log)"
     fi
@@ -127,12 +132,17 @@ grenade() {
   fi
   happened 1 "$name grenade of our V's went off ${near:-?} m from the partner (aimed $try m ahead)"
   expect "$sent" 5
-  expect_partner 'combat: npc hit applied to our V: [1-9]' 5
-  if [ "$name" = incendiary ]; then
+  # (An incendiary's own hit takes nothing: all of it is its fire.)
+  if [ "$name" != incendiary ]; then
+    expect_partner 'combat: npc hit applied to our V: [1-9]' 5
+  else
     expect_partner "$tick" 5
     burnt_out count damage
     note "incendiary: the partner burnt for $count tick(s), $damage damage in all, and no more"
     expect_value "$count" '>=' 5
+    pquery full health points
+    # (The cap is 60 % of their maximum, whole health here.)
+    expect_value "$damage" '<=' "$(awk -v f="$full" 'BEGIN { printf "%.1f", 0.6 * f + 1 }')"
   fi
   pquery after health low
   expect_changed "$before" "$after" down
@@ -251,6 +261,11 @@ leap() {
   expect 'test stat: CanUseNewMeleewareAttackSpyTree is [1-9]' 5
   cmd test stat CanMeleeLeap
   expect 'test stat: CanMeleeLeap is [1-9]' 5
+  # The Relic's perk gives the blades their charge (ChargeTime, on the weapon):
+  # without it they leapt uncharged, and only a charged leap ends in its blow
+  # (2026-12-28: "charged false of 0 s", three leaps, no blow).
+  cmd test stat weapon ChargeTime
+  expect 'test stat: ChargeTime is [1-9]' 5
   for apart in 0.9 0.9 4; do
     at test-field
     enemies 1 mark_at
@@ -273,7 +288,11 @@ leap() {
   pause 2 # settle: time-based: the game lands the blow a moment after it chose whom (grandFinaleAttackDelay)
   shotpair pair-friendly-fire-rest-leap
   if [ -z "$got" ]; then
-    miss 'Mantis Blades: nothing to judge, no leap of three ended in the blow'
+    if since | has -E 'charged false of'; then
+      miss "Mantis Blades: nothing to judge, the blades were not charged (staging: test stat weapon ChargeTime)"
+    else
+      miss 'Mantis Blades: nothing to judge, no leap of three ended in the blow'
+    fi
     return 0
   fi
   got=${got##*partner fire: }

@@ -268,6 +268,17 @@ public class TandemVmTestTakedownsShared {
     TandemVmAssert(!takedowns.DefersDeath(42u, 1u, true), "a partner's takedown: at once");
   }
 
+  // While our takedown plays, the death its owner said waits: the copy is no
+  // orphan, though its owner shares it no more (pair-takedown-pay, 2026-12-28:
+  // removed 3 s after the kill, before it had died here).
+  public static func TestADeathThatWaits() -> Void {
+    let takedowns = TandemVmTestTakedownsShared.Guest();
+    takedowns.VmTestHeldBy(41u, 2u, 3);
+    TandemVmAssert(!takedowns.DeathWaits(41u), "alive for its owner");
+    TandemVmAssert(takedowns.DefersDeath(41u, 2u, true), "after the animation");
+    TandemVmAssert(takedowns.DeathWaits(41u) && !takedowns.DeathWaits(42u), "it is known to be dead");
+  }
+
   // The layers a body got, "+Grapple -BossTakedownLayer", from its events.
   private static func Layers(body: ref<NPCPuppet>, from: Int32) -> String {
     let out = "";
