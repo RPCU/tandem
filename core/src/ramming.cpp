@@ -1,7 +1,7 @@
 #include "tandem/ramming.hpp"
 
+#include "tandem/beside.hpp"
 #include "tandem/pose.hpp"
-#include "tandem/traffic.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -16,20 +16,26 @@ Flat Forward(float yaw) {
   return {-std::sin(r), std::cos(r)};
 }
 float Along(Flat a, Flat b) { return a.x * b.x + a.y * b.y; }
-float Reach(Flat forward, Flat axis) {
+float Reach(const beside::Box &box, Flat forward, Flat axis) {
   const Flat right{forward.y, -forward.x};
-  return traffic::kHalfLength * std::abs(Along(forward, axis)) +
-         traffic::kHalfWidth * std::abs(Along(right, axis));
+  return box.halfLength * std::abs(Along(forward, axis)) +
+         box.halfWidth * std::abs(Along(right, axis));
 }
-// The two boxes, `between` their middles, are within kNear of each other: the
-// way they touch (the side that parts them most) in `way`, from ours to theirs.
-bool Touch(Flat between, float yawA, float yawB, Flat &way) {
-  const Flat a = Forward(yawA), b = Forward(yawB);
+beside::Box BoxOf(const Body &b) {
+  return beside::BoxOf(b.bike ? beside::Kind::Bike : beside::Kind::Car, b.at, b.yaw);
+}
+// The two boxes, `between` their middles, are within kNear of each other along
+// `closing`, the way they come together, and touch across it: the side that
+// parts them most in `way`, from ours to theirs.
+bool Touch(Flat between, const Body &ours, const Body &theirs, Flat closing, Flat &way) {
+  const Flat a = Forward(ours.yaw), b = Forward(theirs.yaw);
+  const auto boxA = BoxOf(ours), boxB = BoxOf(theirs);
+  const float speed = std::hypot(closing.x, closing.y);
   float most = -1e9f;
   for (const Flat axis : {a, Flat{a.y, -a.x}, b, Flat{b.y, -b.x}}) {
     const float along = Along(between, axis);
-    const float gap = std::abs(along) - Reach(a, axis) - Reach(b, axis);
-    if (gap > kNear)
+    const float gap = std::abs(along) - Reach(boxA, a, axis) - Reach(boxB, b, axis);
+    if (gap > (speed > 0.f ? kNear * std::abs(Along(closing, axis)) / speed : kNear))
       return false;
     if (gap > most) {
       most = gap;
@@ -45,22 +51,33 @@ bool Finite(const Body &b) {
 constexpr float kLevel = 2.0f; // m: one on a bridge over the other
 } // namespace
 
-bool Rams(const Body &ours, const Body &theirs, float ahead) {
+namespace {
+// They touch within `ahead`: the way from ours to theirs there, in `way`.
+bool Meets(const Body &ours, const Body &theirs, float ahead, Flat &closing, Flat &way) {
   if (!Finite(ours) || !Finite(theirs) || std::abs(ours.at.z - theirs.at.z) > kLevel)
     return false;
   const Flat between{theirs.at.x - ours.at.x, theirs.at.y - ours.at.y};
-  const Flat closing{ours.velocity.x - theirs.velocity.x, ours.velocity.y - theirs.velocity.y};
+  closing = {ours.velocity.x - theirs.velocity.x, ours.velocity.y - theirs.velocity.y};
   constexpr int kSteps = 14;
   for (int i = 0; i <= kSteps; ++i) {
     const float t = ahead * static_cast<float>(i) / kSteps;
-    Flat way{};
-    if (Touch({between.x - closing.x * t, between.y - closing.y * t}, ours.yaw, theirs.yaw, way))
-      return Along(closing, way) >= kRam;
+    if (Touch({between.x - closing.x * t, between.y - closing.y * t}, ours, theirs, closing, way))
+      return true;
   }
   return false;
 }
+} // namespace
 
-bool Soon(const Body &ours, const Body &theirs) { return Rams(ours, theirs, kSoon); }
+bool Rams(const Body &ours, const Body &theirs, float ahead) {
+  Flat closing{}, way{};
+  return Meets(ours, theirs, ahead, closing, way) && Along(closing, way) >= kRam;
+}
+
+bool Soon(const Body &ours, const Body &theirs) {
+  Flat closing{}, way{};
+  return Meets(ours, theirs, kSoon, closing, way) && Along(closing, way) >= kRam &&
+         Along({ours.velocity.x, ours.velocity.y}, way) >= kRam;
+}
 
 Then Next(Phase phase, const Now &now) {
   if (phase == Phase::Held)
@@ -114,8 +131,9 @@ proto::Vec3 Toward(const Body &it, const proto::Vec3 &said, const proto::Vec3 &t
                        it.at.z + way.z * seconds};
   if (back && ours && Finite(*ours) && std::abs(ours->at.z - to.z) <= kLevel) {
     Flat push{};
-    if (Touch({to.x - ours->at.x, to.y - ours->at.y}, ours->yaw, it.yaw, push) &&
-        Along({way.x - ours->velocity.x, way.y - ours->velocity.y}, push) < 0.f)
+    const Flat goes{ours->velocity.x - way.x, ours->velocity.y - way.y};
+    if (Touch({to.x - ours->at.x, to.y - ours->at.y}, *ours, it, goes, push) &&
+        Along(goes, push) > 0.f)
       return it.at;
   }
   return to;

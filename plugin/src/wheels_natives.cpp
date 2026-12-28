@@ -921,15 +921,16 @@ private:
 // ramming_test.cpp; VehicleMoves.reds Ramming): `TandemRamRules`. Pure: any
 // thread.
 struct TandemRamRules : Red::IScriptable {
-  static bool Rams(Red::Vector4 ours, Red::Vector4 oursVelocity, float oursYaw, Red::Vector4 theirs,
-                   Red::Vector4 theirsVelocity, float theirsYaw) {
-    return ramming::Rams({Of(ours), Of(oursVelocity), oursYaw},
-                         {Of(theirs), Of(theirsVelocity), theirsYaw});
+  // `ourBike`, `bike`: a bike's box, not a car's.
+  static bool Rams(Red::Vector4 ours, Red::Vector4 oursVelocity, float oursYaw, bool ourBike,
+                   Red::Vector4 theirs, Red::Vector4 theirsVelocity, float theirsYaw, bool bike) {
+    return ramming::Rams({Of(ours), Of(oursVelocity), oursYaw, ourBike},
+                         {Of(theirs), Of(theirsVelocity), theirsYaw, bike});
   }
-  static bool Soon(Red::Vector4 ours, Red::Vector4 oursVelocity, float oursYaw, Red::Vector4 theirs,
-                   Red::Vector4 theirsVelocity, float theirsYaw) {
-    return ramming::Soon({Of(ours), Of(oursVelocity), oursYaw},
-                         {Of(theirs), Of(theirsVelocity), theirsYaw});
+  static bool Soon(Red::Vector4 ours, Red::Vector4 oursVelocity, float oursYaw, bool ourBike,
+                   Red::Vector4 theirs, Red::Vector4 theirsVelocity, float theirsYaw, bool bike) {
+    return ramming::Soon({Of(ours), Of(oursVelocity), oursYaw, ourBike},
+                         {Of(theirs), Of(theirsVelocity), theirsYaw, bike});
   }
   // What then (ramming::Then): 0 held, 1 loose, 2 free, 3 led back, 4 put
   // there, 5 too fast.
@@ -950,11 +951,11 @@ struct TandemRamRules : Red::IScriptable {
                                                            .seen = seen}));
   }
   // Where it goes in the next `seconds` (`ours`: W 0, no car of ours).
-  static Red::Vector4 Toward(Red::Vector4 is, float yaw, Red::Vector4 said, Red::Vector4 their,
-                             Red::Vector4 ours, Red::Vector4 oursVelocity, float oursYaw, bool back,
-                             float seconds) {
-    const ramming::Body it{.at = Of(is), .yaw = yaw};
-    const ramming::Body car{Of(ours), Of(oursVelocity), oursYaw};
+  static Red::Vector4 Toward(Red::Vector4 is, float yaw, bool bike, Red::Vector4 said,
+                             Red::Vector4 their, Red::Vector4 ours, Red::Vector4 oursVelocity,
+                             float oursYaw, bool ourBike, bool back, float seconds) {
+    const ramming::Body it{.at = Of(is), .yaw = yaw, .bike = bike};
+    const ramming::Body car{Of(ours), Of(oursVelocity), oursYaw, ourBike};
     const auto to =
         ramming::Toward(it, Of(said), Of(their), ours.W > 0.f ? &car : nullptr, back, seconds);
     return {to.x, to.y, to.z, 1.f};

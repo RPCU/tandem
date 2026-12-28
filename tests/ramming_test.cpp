@@ -564,3 +564,110 @@ TEST_CASE("ramming: a copy hit at 10 m/s is no wall, however late the touch is t
   // Left to itself by the touch's report alone: our car stops dead, as in game.
   CHECK(After(9.9, 1.0 / 30.0, 3, false) < 1.6);
 }
+
+namespace {
+// A copy driven past or at our car, as the script runs one, at 30 frames a
+// second: how far it falls behind its driver's word at most, how often it is
+// let go, and put there by a jump.
+struct Pass {
+  float behind{};
+  int freed{}, jumps{};
+  bool rammed{};
+};
+Pass Drive(Body ours, Body word, float seconds) {
+  constexpr float kFrame = 1.f / 30.f;
+  Pass out;
+  auto it = word;
+  Phase phase = Phase::Held;
+  float since = 0.f;
+  for (float t = 0.f; t < seconds; t += kFrame) {
+    ours.at.x += ours.velocity.x * kFrame;
+    ours.at.y += ours.velocity.y * kFrame;
+    word.at.x += word.velocity.x * kFrame;
+    word.at.y += word.velocity.y * kFrame;
+    const bool rams = ramming::Rams(ours, word);
+    out.rammed |= rams;
+    const float gap = std::hypot(word.at.x - it.at.x, word.at.y - it.at.y);
+    out.behind = std::max(out.behind, phase == Phase::Held ? 0.f : gap);
+    const auto then = ramming::Next(phase, {.rams = rams,
+                                            .soon = rams && ramming::Soon(ours, word),
+                                            .bike = word.bike,
+                                            .since = since,
+                                            .gap = gap,
+                                            .clear = true,
+                                            .seen = true});
+    out.jumps += then == ramming::Then::Put;
+    const auto next = then == ramming::Then::Put ? Phase::Held : static_cast<Phase>(then);
+    if (next != phase || (next == Phase::Loose && rams))
+      since = 0.f;
+    out.freed += next == Phase::Free && phase != Phase::Free;
+    phase = next;
+    since += kFrame;
+    if (phase == Phase::Held) {
+      it.at = word.at;
+    } else if (phase == Phase::Free) { // rolling, at three quarters of its speed (the log's)
+      it.at.x += word.velocity.x * 0.75f * kFrame;
+      it.at.y += word.velocity.y * 0.75f * kFrame;
+    } else {
+      it.at = ramming::Toward(it, word.at, word.velocity, &ours, phase == Phase::Back, kFrame);
+    }
+  }
+  return out;
+}
+} // namespace
+
+TEST_CASE("ramming: a bike that rides past our standing car keeps its way") {
+  const auto ours = Car(0, 0, 0);
+  // Its box 0.45 m each side, ours 1.05: from a hand's breadth to a metre off.
+  for (const float x : {1.55f, 1.6f, 1.8f, 2.0f, 2.5f}) {
+    CAPTURE(x);
+    auto bike = Car(x, -20, 12);
+    bike.bike = true;
+    const auto pass = Drive(ours, bike, 4.f);
+    CHECK_FALSE(pass.rammed);
+    CHECK(pass.freed == 0);
+    CHECK(pass.jumps == 0);
+    CHECK(pass.behind == 0.f);
+    // A car taken for it, as before: it was.
+    bike.bike = false;
+    if (x < 2.f)
+      CHECK(Drive(ours, bike, 4.f).rammed);
+  }
+  // At it: its driver's to run until they touch, not let go before.
+  auto at = Car(0, -20, 12);
+  at.bike = true;
+  CHECK(Drive(ours, at, 1.2f).rammed);
+  CHECK(Drive(ours, at, 1.2f).freed == 0);
+  // Ours into it, standing: let go before the touch.
+  auto stands = Car(0, 20, 0);
+  stands.bike = true;
+  CHECK(Drive(Car(0, 0, 12), stands, 1.4f).freed == 1);
+}
+
+TEST_CASE("ramming: two cars that pass 0.2 m apart at 15 m/s each pass") {
+  const auto pass = Drive(Car(0, -30, 15), Car(2.3f, 30, 15, 180), 4.f);
+  CHECK_FALSE(pass.rammed);
+  CHECK(pass.freed == 0);
+  CHECK(pass.jumps == 0);
+  // Taking a corner of it is no miss.
+  CHECK(Drive(Car(0, -30, 15), Car(2.0f, 30, 15, 180), 2.f).rammed);
+  // Freed for a touch that does not come (it steers off): back on its way
+  // without a jump, a little behind for a moment.
+  auto word = Car(0.f, 6.f, 8.f);
+  Body it = word;
+  it.at.y -= 0.9f;
+  const Body ours{.at = {0, -9, 0}};
+  for (int i = 0; i < 40; ++i) {
+    word.at.y += 8.f / 30.f;
+    it.at = ramming::Toward(it, word.at, word.velocity, &ours, true, 1.f / 30.f);
+  }
+  CHECK(std::abs(word.at.y - it.at.y) < 0.05f);
+}
+
+TEST_CASE("ramming: a car of ours at a standing one, as the six good hits, is let go in time") {
+  for (const float speed : {8.7f, 10.1f, 8.05f, 10.7f, 10.2f, 7.8f}) {
+    CAPTURE(speed);
+    // Nose on its side, as wheels-shove.
+    CHECK(Drive(Car(0, -12, speed), Car(0, 0, 0, 90), 12.f / speed).freed == 1);
+  }
+}

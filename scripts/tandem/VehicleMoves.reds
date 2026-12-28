@@ -904,7 +904,9 @@ public class TandemVehicleMoves {
     let at = IsDefined(ours) ? ours.GetWorldPosition() : Vector4(0.0, 0.0, 0.0, 0.0);
     let going = IsDefined(ours) ? ours.GetLinearVelocity() : Vector4(0.0, 0.0, 0.0, 0.0);
     let yaw = IsDefined(ours) ? ours.GetWorldYaw() : 0.0;
-    let rams = IsDefined(ours) && TandemRamRules.Rams(at, going, yaw, said, their, body.GetWorldYaw());
+    let ourBike = IsDefined(ours as BikeObject);
+    let bike = IsDefined(car as BikeObject);
+    let rams = IsDefined(ours) && TandemRamRules.Rams(at, going, yaw, ourBike, said, their, body.GetWorldYaw(), bike);
     let touch = this.TakeTouch(id);
     if moved.ram == 0 && (!rams || this.InGround(moved, said, now)) {
       return false;
@@ -912,8 +914,8 @@ public class TandemVehicleMoves {
     let faces = body.GetWorldOrientation();
     let speed = moved.ram > 0 ? Vector4.Length(body.GetLinearVelocity()) : 0.0;
     let gap = Vector4.Distance(is, said - their * seconds);
-    let soon = rams && TandemRamRules.Soon(at, going, yaw, said, their, body.GetWorldYaw());
-    let next = TandemRamRules.Next(moved.ram, rams, soon, moved.ramHit, touch, IsDefined(car as BikeObject), now - moved.ramAt, gap, TandemRamRules.Angle(faces, turn), speed, moved.ram < 2 || this.IsClear(moved.body, said, at), moved.ram < 3 || TandemSight.Seen(this.system.GetGameInstance(), body, 1.5, 2.5));
+    let soon = rams && TandemRamRules.Soon(at, going, yaw, ourBike, said, their, body.GetWorldYaw(), bike);
+    let next = TandemRamRules.Next(moved.ram, rams, soon, moved.ramHit, touch, bike, now - moved.ramAt, gap, TandemRamRules.Angle(faces, turn), speed, moved.ram < 2 || this.IsClear(moved.body, said, at), moved.ram < 3 || TandemSight.Seen(this.system.GetGameInstance(), body, 1.5, 2.5));
     if next == 0 {
       return this.Unram(moved);
     }
@@ -945,7 +947,7 @@ public class TandemVehicleMoves {
       }
       return true;
     }
-    let to = TandemRamRules.Toward(is, body.GetWorldYaw(), said, their, at, going, yaw, next == 3, seconds);
+    let to = TandemRamRules.Toward(is, body.GetWorldYaw(), bike, said, their, at, going, yaw, ourBike, next == 3, seconds);
     let turned = next == 3 ? TandemRamRules.Turned(faces, turn, seconds) : turn;
     if !TandemWheels.Move(car, to, turned, seconds, moved.worldRate) {
       return this.Unram(moved);

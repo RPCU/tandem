@@ -44,11 +44,11 @@ public abstract class VmStubsRamming {
   }
 
   // As told by the test: a hit coming.
-  public static func TandemRamRules_Rams(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float) -> Bool {
+  public static func TandemRamRules_Rams(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool {
     return TandemVmGetInt("vmRams") == 1;
   }
 
-  public static func TandemRamRules_Soon(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float) -> Bool {
+  public static func TandemRamRules_Soon(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool {
     return TandemVmGetInt("vmSoon") == 1;
   }
 
@@ -76,7 +76,7 @@ public abstract class VmStubsRamming {
   }
 
   // A tenth of a metre a round toward its place.
-  public static func TandemRamRules_Toward(is: Vector4, yaw: Float, said: Vector4, their: Vector4, ours: Vector4, oursVelocity: Vector4, oursYaw: Float, back: Bool, seconds: Float) -> Vector4 {
+  public static func TandemRamRules_Toward(is: Vector4, yaw: Float, bike: Bool, said: Vector4, their: Vector4, ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, back: Bool, seconds: Float) -> Vector4 {
     return new Vector4(is.X + ClampF(said.X - is.X, -0.1, 0.1), is.Y, is.Z, 1.0);
   }
 

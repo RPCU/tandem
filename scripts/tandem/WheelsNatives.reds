@@ -285,12 +285,13 @@ public native class TandemBesideRules extends IScriptable {
 // A partner's car our car runs into (tandem/ramming.hpp, its doctests in
 // tests/ramming_test.cpp; plugin/src/wheels_natives.cpp). Pure: any thread.
 public native class TandemRamRules extends IScriptable {
-  public static native func Rams(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float) -> Bool
-  public static native func Soon(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float) -> Bool
+  // `ourBike`, `bike`: a bike's box, not a car's.
+  public static native func Rams(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool
+  public static native func Soon(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool
   // What then: 0 held, 1 loose, 2 free, 3 led back, 4 put there, 5 too fast.
   public static native func Next(phase: Int32, rams: Bool, soon: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool) -> Int32
   // Where it goes in the next `seconds` (`ours`: W 0.0, no car of ours).
-  public static native func Toward(is: Vector4, yaw: Float, said: Vector4, their: Vector4, ours: Vector4, oursVelocity: Vector4, oursYaw: Float, back: Bool, seconds: Float) -> Vector4
+  public static native func Toward(is: Vector4, yaw: Float, bike: Bool, said: Vector4, their: Vector4, ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, back: Bool, seconds: Float) -> Vector4
   public static native func Angle(is: Quaternion, said: Quaternion) -> Float
   public static native func Turned(is: Quaternion, said: Quaternion, seconds: Float) -> Quaternion
 }

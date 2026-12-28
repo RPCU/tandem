@@ -320,6 +320,7 @@ struct Options {
   std::string hitYouKind{"shot"};
   // drive: back and forth through your V instead of round it.
   bool driveThrough{};
+  float driveBeside{}; // --drive-beside: that far off your V's middle, along +Y
   // --protocol, --hello-layout old: a game of another release.
   std::uint16_t protocol{tandem::proto::kProtocolVersion};
   bool oldHelloLayout{};
@@ -930,6 +931,7 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     a ride that leaves a guest on foot behind)\n"
          "  --drive-speed M    drive: the car's speed round it, in m/s (default 8, up to 60;\n"
          "                     0: it stands there, seated)\n"
+         "  --drive-beside M   drive: with --drive-through, M metres beside your V (+Y)\n"
          "  --drive-road X,Z,G drive: the car's height on the road: Z at X, G m up a metre\n"
          "                     along +X (default: as high as your V stands, which is in\n"
          "                     the road for a car, and more where it climbs)\n"
@@ -2390,6 +2392,8 @@ Options Parse(int argc, char **argv) {
       options.freezeSeconds = std::clamp(Number<float>(value), 0.f, 6.f);
     else if (flag == "--drive-radius")
       options.driveRadius = std::clamp(Number<float>(value), 3.f, 400.f);
+    else if (flag == "--drive-beside")
+      options.driveBeside = std::clamp(Number<float>(value), -20.f, 20.f);
     else if (flag == "--drive-road") {
       std::array<float, 3> road{};
       std::size_t from = 0;
@@ -4757,7 +4761,7 @@ private:
     }
     const auto target = *m_through;
     const float s = east ? -kReach + 4.f * kReach * phase : 3.f * kReach - 4.f * kReach * phase;
-    const Vec3 at{target.x + s, target.y, target.z};
+    const Vec3 at{target.x + s, target.y + m_options.driveBeside, target.z};
     const Vec3 velocity{east ? kSpeed : -kSpeed, 0.f, 0.f};
     // The game's forward is +Y turned by yaw: -90 degrees faces +X.
     const auto facing = tandem::sync::FromYaw(east ? -std::numbers::pi_v<float> / 2.f

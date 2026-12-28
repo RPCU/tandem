@@ -21,11 +21,13 @@ struct Body {
   proto::Vec3 at;
   proto::Vec3 velocity;
   float yaw{}; // degrees, 0: +Y, counter-clockwise
+  bool bike{}; // a bike's box, not a car's (beside::BoxOf)
 };
 
 // Our car touches theirs within kAhead at these speeds, closing on it at
-// kRam or more where they touch: a car's box each (its size not read), kNear
-// apart. A graze, or two side by side or in a row, closes slower: never.
+// kRam or more where they touch: a car's or a bike's box each (its size not
+// read), kNear apart along the way they close. A graze, or two side by side or
+// in a row, closes slower: never; nor one that passes beside, however near.
 inline constexpr float kAhead = 0.35f;
 inline constexpr float kRam = 2.5f;
 inline constexpr float kNear = 0.3f;
@@ -34,7 +36,10 @@ bool Rams(const Body &ours, const Body &theirs, float ahead = kAhead);
 // tells a touch two or three frames after it, and a copy put back on its
 // driver's place in each of those is a wall. Our car went from 9.9 m/s to 0.9 in
 // two frames against one that stood, from 9.6 to 5.1 against a car of our own
-// game (wheels-shove, 2026-12-28).
+// game (wheels-shove, 2026-12-28). Only where OUR car goes into it, at kRam: one
+// that comes at ours standing is its driver's to run until they touch (a bike
+// freed for passing stopped, and was put on 12 m a second later, 13 of 13,
+// wheels-copy-jumps 2026-12-28).
 inline constexpr float kSoon = 0.12f;
 bool Soon(const Body &ours, const Body &theirs);
 

@@ -1,0 +1,32 @@
+# As host, at the wheel of our standing car: a partner's bike rides past it 0.3 m off its side at 12 m/s, both ways; it keeps its way on our screen, never let go, never put on by a jump, and our car is not touched
+# shellcheck shell=bash disable=SC2317,SC2154
+# vehicle-combat.md, "Two players' cars". Taken for a car, the bike counted as
+# about to be hit, was let go, stopped, and was put on 12 m a second later
+# (wheels-copy-jumps, 13 passes of 13, 2026-12-28). The mock player's bike goes
+# back and forth 1.8 m beside our V along the road (--drive-beside): our car's
+# side is 1.05 m off its middle, the bike's 0.45.
+# To look at: wheels-pass-by: our car as it stood, the bike beside it or gone by.
+ensure host
+cmd god on
+cmd police off
+at jumps-street
+take_car
+mark
+# no ground: --drive-road is the road's height for the mock's bike, no spot of ours
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --drive-beside 1.8 --drive-road -918.99,62.84,0.022 --vehicle Vehicle.v_sportbike2_arch_player --drive-seconds 60 --body female
+expect 'joined \(player [0-9]+' 20
+pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
+expect 'seated in seat_front_left' 40
+query stood position
+pause 25 # measure: time-based: some six passes of 4 s
+shot wheels-pass-by
+query stands position
+moved=$(awk -v a="$stood" -v b="$stands" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }')
+note "our car moved $moved m"
+expect_value "$moved" '<=' 0.5
+await_value rider '~' ' seat_front_left ' 10 mounted player "$pid"
+reject 'vehicles: (our car missed the one|the car we hit is)'
+reject 'vehicles: body [0-9]+ [0-9.]+ m from its place: teleported'
+reject 'vehicles: our car hit player'
+cmd god off
+reject 'watchdog: game thread silent'

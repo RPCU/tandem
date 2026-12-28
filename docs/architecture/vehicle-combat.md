@@ -227,7 +227,10 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   tells a touch two or three frames late, and put back on its driver's place in
   each of those it was a wall (ours from 9.9 m/s to 0.9 in two frames, from 9.6 to
   5.1 against a car of our own game, `wheels-shove` 2026-12-28); not touched
-  after all, it is led back 0.3 s later. Our car's touch says it is hit (`Touched`: the engine's own bump event, 1.5 m/s or
+  after all, it is led back 0.3 s later. Only where our own car goes into it: one
+  that comes at ours standing is its driver's to run until they touch, and one
+  that passes beside, however near, is never let go (a bike by its own box, the
+  0.3 m of room along the way they close alone; `wheels-pass-by`). Our car's touch says it is hit (`Touched`: the engine's own bump event, 1.5 m/s or
   more; never its speed, which falls by itself with nobody driving it: a bike was
   "hit" nine times by nothing, `wheels-shove-bike` 2026-12-27): it is its
   physics' for 0.6 s (a bike 0.35 s, nobody holds it up here), what it took
