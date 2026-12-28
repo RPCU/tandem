@@ -1191,8 +1191,8 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   classes has that shape: `TandemSystem.m_npcs` or `m_recordNpcs`, a
   `TandemNpcs`, whose `m_roundAround`, `m_roundBodies`, `m_seatedRiders` and
   `m_unlisted` were `array<ref<NPCPuppet>>`. A load inside a session keeps
-  them as they stand. Which of the four: not in the line. Other mods'
-  classes: not read. [2.51-offline]
+  them as they stand. Which of the four: not in the line. The
+  other mods' scripts of the cached base hold no such array. [2.51-offline]
 - **Mended**: the four are weak, and `tools/scripts-held.py` refuses a strong
   one. An NPC then goes with its own world. [2.5-untested]
 - **Not known**: who gave the state's count back first. The state outlived by
