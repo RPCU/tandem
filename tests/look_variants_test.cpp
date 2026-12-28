@@ -1,6 +1,11 @@
 #include "tandem/look_variants.hpp"
+#include "tandem/strong_count.hpp"
 
 #include <doctest/doctest.h>
+
+#include <atomic>
+#include <thread>
+#include <vector>
 
 using tandem::variants::Book;
 
@@ -26,6 +31,34 @@ TEST_CASE("a body's variant is kept by its id, and a copy's is asked for") {
   book.Built(0, 1), book.Want(0, 1);
   CHECK(book.VariantOf(0) == 0);
   CHECK(book.Wanted(0, 0xF0) == 0);
+}
+
+TEST_CASE("a builder nobody holds any more is not taken") {
+  // A partner's game died here: the job came after its asker had let go, the
+  // count was 0 and the memory another's (2026-12-28 00:59).
+  std::int32_t gone = 0;
+  CHECK_FALSE(tandem::TakeStrong(gone));
+  CHECK(gone == 0);
+  std::int32_t held = 1;
+  CHECK(tandem::TakeStrong(held));
+  CHECK(held == 2);
+  // Let go of by its last holder while others ask: once 0, never up again.
+  for (int round = 0; round < 200; ++round) {
+    std::int32_t count = 1;
+    std::atomic<int> taken{0};
+    std::vector<std::jthread> threads;
+    for (int i = 0; i < 4; ++i)
+      threads.emplace_back([&] {
+        if (tandem::TakeStrong(count)) {
+          ++taken;
+          std::atomic_ref(count).fetch_sub(1);
+        }
+      });
+    std::atomic_ref(count).fetch_sub(1);
+    threads.clear();
+    CHECK(count == 0);
+    CHECK_FALSE(tandem::TakeStrong(count));
+  }
 }
 
 TEST_CASE("a night's crowd does not pile up in the book") {
