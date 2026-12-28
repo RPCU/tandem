@@ -650,6 +650,13 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   The look itself, named there, is no child: it is rolled again. [2.51-offline]
   In game each of 101 and 384 copies was built in the variant named for it, the
   first time (`pair-people-looks`, 2026-12-27). [2.51-tested]
+- **The builder may be gone as the job runs.** The job looks at "called off"
+  first (work +0x08, its +0x5C), then takes a weak handle to the builder (work
+  +0x20, the count +0x28; 0: it returns) and only then reads it; it lets go by
+  2816742918 (true: the last), 2574584325 and 1100747769. [2.51-offline] Seen
+  with the count 0 and a triangle list in the builder's place: our hook read
+  first, and a partner's game died (`pair-regroup-seated`, 2026-12-28 00:59).
+  [2.51-tested]
 - People's `.ent` files list no child (0 of 96 looks in three read): one
   cannot be spawned by its name, and `GetCurrentAppearanceName` answers the
   first. [2.51-offline]
