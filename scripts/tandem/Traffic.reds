@@ -730,6 +730,17 @@ public class TandemTraffic {
     return 0u;
   }
 
+  // The shared vehicles our game runs within `reach` of `at`, 6 at most.
+  public func OursNear(at: Vector4, reach: Float) -> array<EntityID> {
+    let near: array<EntityID>;
+    for car in this.m_cars {
+      if car.mine && ArraySize(near) < 6 && Vector4.Distance(Vector4(car.x, car.y, car.z, 1.0), at) < reach {
+        ArrayPush(near, car.body);
+      }
+    }
+    return near;
+  }
+
   // A car our V took (it got in): a player's car from then on, never shared.
   public func Taken(body: EntityID) -> Bool {
     return ArrayContains(this.m_taken, body);
