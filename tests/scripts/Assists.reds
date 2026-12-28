@@ -68,6 +68,7 @@ public class VmTagged extends StatusEffect_Record {
 public func VmTestDies(npc: Uint32) -> Void {
   let known = this.FindNpc(npc);
   this.Died(known, GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet, GetPlayer(this.m_game));
+  this.PayFallen();
 }
 
 // Whose kill the NPC our game runs under this number is, as it says it.
@@ -281,6 +282,39 @@ public class TandemVmTestAssists {
     TandemVmSetInt("started", 0);
   }
 
+  // Our tick can see the death before the game has named and paid its killer
+  // (combat-shared-xp, 2026-12-28: npc 715, our V's own kill, paid 14 and 12):
+  // we wait for the game, the enemy scaled until it has paid.
+  public static func TestTheGamePaysItsKillerFirst() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let npcs = TandemSystem.Of(GetGameInstance()).m_npcs;
+    let enemy = scene.gang[1];
+    npcs.VmTestKnown(31u, enemy.GetEntityID());
+    npcs.VmTestAt(100.0);
+    npcs.NoteOwnHit(enemy.GetEntityID());
+    TandemAssists.Hurt(enemy, 53.0);
+    TandemVmSetStr("forgotScale", "");
+    npcs.VmTestDies(31u);
+    TandemVmEqualInt(TandemVmGetInt("rewards"), 0, "nobody named yet: not paid as a helper");
+    TandemVmEqualStr(TandemVmGetStr("forgotScale"), "", "nor its scaling taken off");
+    enemy.SetKiller(scene.bodies[0]);
+    npcs.VmTestAt(100.1);
+    npcs.PayFallen();
+    TandemVmEqualInt(TandemVmGetInt("rewards"), 0, "the game named our V: it paid");
+    TandemVmEqualStr(TandemVmGetStr("forgotScale"), "31", "now it is");
+    // One the game names nobody for (a kill of ours it saw no hit of).
+    let other = scene.gang[0];
+    npcs.VmTestKnown(32u, other.GetEntityID());
+    npcs.NoteOwnHit(other.GetEntityID());
+    TandemAssists.Hurt(other, 53.0);
+    npcs.VmTestDies(32u);
+    npcs.VmTestAt(101.0);
+    npcs.PayFallen();
+    npcs.PayFallen();
+    TandemVmEqualInt(TandemVmGetInt("rewards"), 1, "paid by us, once");
+    TandemVmSetInt("started", 0);
+  }
+
   // The reward grows with the enemy's health (9 and a hundredth of it), scaled
   // for the players here: the killer is paid while it is, so is who helped
   // (combat-shared-xp 2026-12-27: 12 XP against the killer's 14).
@@ -291,6 +325,7 @@ public class TandemVmTestAssists {
     npcs.VmTestKnown(31u, enemy.GetEntityID());
     npcs.VmTestAt(100.0);
     npcs.NoteActor(31u, 2u);
+    enemy.SetKiller(scene.bodies[1]);
     TandemAssists.Hurt(enemy, 20.0);
     TandemVmSetStr("forgotScale", "");
     npcs.VmTestDies(31u);

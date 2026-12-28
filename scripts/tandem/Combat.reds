@@ -1617,6 +1617,7 @@ private final func ProcessPipeline(hitEvent: ref<gameHitEvent>, cache: ref<Cache
   let proxy = TandemCombat.ProxyNpc(game, hitEvent.target) != 0u;
   let poise = proxy && IsDefined(outcomes) ? outcomes.Began(hitEvent) : 0.0;
   wrappedMethod(hitEvent, cache);
+  TandemPartnerFire.Ended(game, hitEvent);
   if proxy && IsDefined(outcomes) {
     outcomes.Ended(hitEvent, poise);
   }

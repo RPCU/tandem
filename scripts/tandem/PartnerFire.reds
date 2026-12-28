@@ -143,6 +143,53 @@ public abstract class TandemPartnerFire {
     }
   }
 
+  // Our V's hit on a partner that takes nothing itself and leaves what does (an
+  // incendiary's: all of it is its fire). The game marks it as dealing no
+  // damage and never gets to DealDamages, where the others are sent. One that
+  // leaves none of that (a flashbang, smoke) stays unsent.
+  // job thread safe: it only reads
+  public static func OnlyLeaves(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+    if !IsDefined(hitEvent.attackData) || !TandemPartnerFire.NoBlow(hitEvent) || TandemCombat.PuppetPlayer(game, hitEvent.target) == 0u {
+      return false;
+    }
+    return TandemOutcomes.HurtsPartner(game, hitEvent) && TandemPartnerFire.LeavesHarm(hitEvent.attackData.GetAttackDefinition());
+  }
+
+  private static func NoBlow(hitEvent: ref<gameHitEvent>) -> Bool {
+    return IsDefined(hitEvent.attackComputed) && hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health) <= 0.0;
+  }
+
+  private static func LeavesHarm(definition: ref<IAttack>) -> Bool {
+    let effects: array<wref<StatusEffectAttackData_Record>>;
+    if IsDefined(definition) && IsDefined(definition.GetRecord()) {
+      definition.GetRecord().StatusEffects(effects);
+    }
+    for effect in effects {
+      if TandemPartnerFire.KindOfEffect(effect.StatusEffect().StatusEffectType().Type()) != 0 {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // A hit's pipeline is over: one with no blow, told or noted.
+  // job thread safe: it reads the hit; the message and the count are the plugin's, under its lock
+  public static func Ended(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Void {
+    if TandemPartnerFire.OnlyLeaves(game, hitEvent) {
+      TandemOutcomes.SendAreaHit(game, TandemCombat.PuppetPlayer(game, hitEvent.target), hitEvent);
+    }
+    TandemPartnerFire.Landed(game, hitEvent);
+  }
+
+  // The victim's game: such a hit has run here on our V. What it leaves is that
+  // shot's all the same, one hit's share in all (Cap notes a hit with a blow).
+  // job thread safe: the count is the plugin's, under its lock
+  public static func Landed(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Void {
+    if TandemPartnerFire.HasShot(hitEvent) && TandemPartnerFire.NoBlow(hitEvent) {
+      TandemPartnerFire.Leaves(hitEvent.tandemForwarded.shot, TandemCombat.PuppetPlayer(game, hitEvent.attackData.GetInstigator()), hitEvent.attackData.GetAttackDefinition(), 0.0, EngineTime.ToFloat(GameInstance.GetSimTime(game)));
+    }
+  }
+
   // The effects this attack puts on our V, said to be this shot's: those its
   // record names, the only ones a partner's hit brings here (one its weapon's
   // mods or ammunition add stays on its game). The game's grenades name theirs

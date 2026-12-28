@@ -284,6 +284,14 @@ public class TandemSentDamage {
 @addField(gameHitEvent)
 public let tandemForwarded: ref<TandemSentDamage>;
 
+// One our game ran that died, until the game has paid its killer (PayFallen).
+public class TandemFallen {
+  public let npc: Uint32;
+  public let id: EntityID;
+  public let killer: Uint32;
+  public let at: Float;
+}
+
 public class TandemNpcs {
   private let m_game: GameInstance;
   // Our V where the last check saw it, and when it last moved far at once.
@@ -297,6 +305,8 @@ public class TandemNpcs {
   // The NPCs we share that stand near a V (Near): their places go 30 times
   // a second between two whole lists (netcode.md, NPC motion).
   private let m_lastNear: Float;
+  // The dead we ran whose share is still to be paid (PayFallen).
+  private let m_fallen: array<ref<TandemFallen>>;
   private let m_nearBodies: array<wref<NPCPuppet>>;
   private let m_nearIds: array<Uint32>;
   private let m_nearDetected: array<Int32>;
@@ -729,6 +739,7 @@ public class TandemNpcs {
     let begun = this.TickRound(now, begins);
     this.SharePart(48);
     this.Slice(begun);
+    this.PayFallen();
     // Scaled, sampled and read whole in this tick (perf.hpp TickNote).
     TandemNative.PerfNote(4, this.m_tickScaled);
     TandemNative.PerfNote(5, this.m_tickSampled);
@@ -1051,6 +1062,7 @@ public class TandemNpcs {
     ArrayClear(this.m_takes);
     ArrayClear(this.m_takesAt);
     ArrayClear(this.m_known);
+    ArrayClear(this.m_fallen);
     this.m_anims.Clear();
     ArrayClear(this.m_missingIds);
     ArrayClear(this.m_missingSince);
@@ -3315,20 +3327,51 @@ public class TandemNpcs {
     if IsDefined(this.m_bosses) {
       this.m_bosses.DeathTold(known.npc);
     }
+    let fallen = new TandemFallen();
+    fallen.npc = known.npc;
+    fallen.id = known.id;
+    fallen.killer = killer;
+    fallen.at = this.m_now;
+    ArrayPush(this.m_fallen, fallen);
+    // Its quest and important items reach the guests' corpses (Loot.reds).
+    TandemLoot.HostCorpse(this.m_game, known.id, known.npc);
+  }
+
+  // The dead we ran, once the game has named and paid their killer: it does so
+  // in a task after the frame of the death (HandleDeath), which our tick may see
+  // first (combat-shared-xp, 2026-12-28: our V's own kill was taken for one the
+  // game named nobody for, and paid twice). It names nobody at all for some:
+  // half a second.
+  public func PayFallen() -> Void {
+    let kept: array<ref<TandemFallen>>;
+    for fallen in this.m_fallen {
+      let body = GameInstance.FindEntityByID(this.m_game, fallen.id) as ScriptedPuppet;
+      if IsDefined(body) && !IsDefined(body.GetKiller()) && this.m_now - fallen.at < 0.5 {
+        ArrayPush(kept, fallen);
+      } else {
+        this.PayFor(fallen, body);
+      }
+    }
+    this.m_fallen = kept;
+  }
+
+  private func PayFor(fallen: ref<TandemFallen>, body: ref<ScriptedPuppet>) -> Void {
+    let player = GetPlayer(this.m_game);
     // A guest's kill we helped with, or ours the game named nobody for:
     // our share of the skill XP is paid as a guest's is (Die), and does not
     // stay queued in our save (the game only pays it on a kill it names
     // our V for).
-    let named = body.GetKiller() as GameObject;
-    if killer != this.m_you || !IsDefined(named) || named != player {
-      this.PayAssist(player, known.id);
-      TandemAssists.Fell(this.m_game, body as NPCPuppet, known.npc, killer, false);
+    let named: wref<GameObject> = null;
+    if IsDefined(body) {
+      named = body.GetKiller() as GameObject;
+    }
+    if fallen.killer != this.m_you || !IsDefined(named) || named != player {
+      this.PayAssist(player, fallen.id);
+      TandemAssists.Fell(this.m_game, body as NPCPuppet, fallen.npc, fallen.killer, false);
     }
     // (After the pay: the game's reward grows with its health, which the
     // killer was paid for as we had scaled it.)
-    this.m_scaling.Forget(known.npc);
-    // Its quest and important items reach the guests' corpses (Loot.reds).
-    TandemLoot.HostCorpse(this.m_game, known.id, known.npc);
+    this.m_scaling.Forget(fallen.npc);
   }
 
   // One we ran is gone (streamed out, out of range): said, forgotten.
@@ -5424,6 +5467,12 @@ public class TandemNpcs {
     return TandemNpcRules.Streamed(this.m_vJumpedAt, now);
   }
 
+  // Dead here, or for its owner, and here once our takedown of it is over
+  // (TandemTakedowns.DefersDeath).
+  private static func Fell(proxy: ref<TandemNpcProxy>, takedowns: ref<TandemTakedowns>) -> Bool {
+    return proxy.dead || (IsDefined(takedowns) && takedowns.DeathWaits(proxy.npc));
+  }
+
   // Our proxies against the session's record: an orphan goes, one whose body
   // is gone goes and is spawned again (the NPCs it was: the ones lost).
   private func CheckProxies(now: Float, streamed: Bool) -> array<Uint32> {
@@ -5435,7 +5484,7 @@ public class TandemNpcs {
       // (A corpse or an unconscious body stays where it fell: the host's
       // record lets go of a knocked-out NPC too, its body is ours to keep.)
       // (npcs::Orphan, BodyGone.)
-      let orphan = TandemNpcRules.Orphan(proxy.dead, proxy.down, TandemSync.IsNpcShared(proxy.npc), proxy.orphanSince, now);
+      let orphan = TandemNpcRules.Orphan(TandemNpcs.Fell(proxy, takedowns), proxy.down, TandemSync.IsNpcShared(proxy.npc), proxy.orphanSince, now);
       proxy.orphanSince = orphan.since;
       if orphan.due {
         TandemNative.Log(s"consistency: proxy \(proxy.npc) has no NPC on the host, removed");
@@ -6464,6 +6513,7 @@ public class TandemNpcs {
     }
     ArrayClear(this.m_proxies);
     ArrayClear(this.m_known);
+    ArrayClear(this.m_fallen);
     this.m_anims.Clear();
   }
 

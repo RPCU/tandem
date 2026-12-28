@@ -246,7 +246,11 @@
     went down or got up; then each tick alone); a second attack has a share of its
     own, and so has another partner. The game itself has no such limit: a fire
     blast takes 83 % of a V alone, and took 84 % of a partner (2026-12-27). An
-    enemy's fire is the game's. An effect the weapon's mods add is not sent, and a gun's own
+    enemy's fire is the game's. An attack that takes nothing itself (an
+    incendiary grenade: all of it is its fire) is one the game marks as no
+    damage before `DealDamages`: sent as its pipeline ends
+    (`TandemPartnerFire.OnlyLeaves`), and its fire held to the same share. One
+    that leaves nothing that hurts (a flashbang, smoke) is not sent. An effect the weapon's mods add is not sent, and a gun's own
     burn or poison rate takes on no V, whoever fires (vanilla
     `ApplyStatusEffectByApplicationRate` returns at a player): only an attack
     that carries its effect burns one (a grenade, Johnny's pistol's quick

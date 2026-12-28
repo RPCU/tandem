@@ -168,6 +168,9 @@ curve / constant / none); what a scaled NPC drops.
   last one who did (`TandemAssists.Kills`, research `combat.md` §13.563). A
   guest's takedown, which the host's game gives its own V, is the guest's
   (`TandemAssists.Taken`): its pay, and its crime.
+  The owner's game pays a share, and takes the body's scaling off, only once the
+  game has named and paid the killer, a task after the death (`PayFallen`; half
+  a second when it names nobody): before, our V's own kill was paid twice.
 - **Who took part** is paid the kill's level XP and street cred too (a
   bounty's eddies stay the killer's), whole, worked out from that enemy's level, by its own game, once per NPC (the user, 2026-12-26; core
   `combat::TookPartIn`, `Assists.reds`; paid before the body's scaling for the
