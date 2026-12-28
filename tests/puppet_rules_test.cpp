@@ -1050,3 +1050,26 @@ TEST_CASE("puppets: another arm alone is changed on the body it is on") {
   CHECK_FALSE(puppets::ArmsAlone(was, {head, torso, plain}));
   CHECK_FALSE(puppets::ArmsAlone({}, now));
 }
+
+TEST_CASE("puppets: eyes, lashes and brows under ArchiveXL's names are the game's") {
+  // The two looks of 2026-12-28 11:06, their keys that differed: another style
+  // of the arms, and one face named twice.
+  const proto::AppearanceKey eyes{0x7aa10b870b773e8b, 0x1071a544bd0da7b3},
+      brows{0x9abf187c3555613c, 0x6875ad728eaa4cf8}, lashes{0x5ffbfe358af802dd, 0xfad0da2e569314a2},
+      eyes2{0xdea52cf038a18f64, 0x1071a544bd0da7b3}, brows2{0xfbe31b1dab0b8915, 0x6875ad728eaa4cf8},
+      lashes2{0xf1da7edfe34c0b1e, 0xfad0da2e569314a2}, plain{0x9fe8cc9d970ce64a, 0x49a80e5de57789a},
+      styled{0xc174f742769a60bf, 0x1f6a59a2cea667b0};
+  const auto torso = Key("t0_000_base__full.app", "pale");
+  const std::vector was{eyes, brows, lashes, torso, plain};
+  const auto swap = puppets::ArmsAlone(was, {eyes2, brows2, lashes2, torso, styled});
+  REQUIRE(swap);
+  CHECK(swap->off == std::vector{plain});
+  CHECK(swap->on == std::vector{styled});
+  CHECK(puppets::SameLook(was, {eyes2, brows2, lashes2, torso, plain}));
+  CHECK_FALSE(puppets::SameLook(was, {eyes2, brows2, lashes2, torso, styled}));
+  // Eyes of another colour are others, under either name.
+  const proto::AppearanceKey green{eyes2.resource, 1};
+  CHECK_FALSE(puppets::SameLook(was, {green, brows2, lashes2, torso, plain}));
+  CHECK_FALSE(puppets::ArmsAlone(was, {green, brows2, lashes2, torso, styled}));
+  CHECK_FALSE(puppets::SameLook({}, {}));
+}

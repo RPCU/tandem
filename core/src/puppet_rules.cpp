@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <iterator>
+#include <map>
+#include <string>
 
 namespace tandem::puppets {
 namespace {
@@ -123,7 +126,44 @@ std::string_view SkinOf(const std::vector<proto::AppearanceKey> &look, bool male
             return skin;
   return {};
 }
+
+// The game's name of an eye, lash or brow app that ArchiveXL renames
+// (its PlayerCustomization{Eyes,Lashes,Brows}Fix.xl; research appearance.md
+// §13.500), any other as it is.
+std::uint64_t GamesApp(std::uint64_t resource) {
+  static const auto kRenamed = [] {
+    std::map<std::uint64_t, std::uint64_t> renamed;
+    const std::string heads = "characters\\head\\player_base_heads\\appearances\\head\\";
+    const auto add = [&](const std::string &part, const std::string &rest) {
+      for (const char *body : {"_pwa", "_pma"})
+        renamed[Fnv("archive_xl\\" + heads + part + body + rest)] =
+            Fnv("base\\" + heads + part + rest);
+    };
+    add("he_000", "__basehead.app");
+    add("hel_000", "__basehead.app");
+    for (int brow = 1; brow <= 13; ++brow)
+      add("eyebrows\\heb_000", std::format("__basehead_{:02}.app", brow));
+    return renamed;
+  }();
+  const auto found = kRenamed.find(resource);
+  return found == kRenamed.end() ? resource : found->second;
+}
+
+bool Has(const std::vector<proto::AppearanceKey> &look, const proto::AppearanceKey &key) {
+  return std::ranges::any_of(look, [&](const proto::AppearanceKey &other) {
+    return other.definition == key.definition && GamesApp(other.resource) == GamesApp(key.resource);
+  });
+}
 } // namespace
+
+bool SameLook(const std::vector<proto::AppearanceKey> &worn,
+              const std::vector<proto::AppearanceKey> &wanted) {
+  const auto within = [](const auto &look, const auto &other) {
+    return std::ranges::all_of(look, [&](const auto &key) { return Has(other, key); });
+  };
+  return !worn.empty() && worn.size() == wanted.size() && within(worn, wanted) &&
+         within(wanted, worn);
+}
 
 std::optional<ArmsSwap> ArmsAlone(const std::vector<proto::AppearanceKey> &worn,
                                   const std::vector<proto::AppearanceKey> &wanted) {
@@ -136,7 +176,7 @@ std::optional<ArmsSwap> ArmsAlone(const std::vector<proto::AppearanceKey> &worn,
         std::ranges::find(look, Body("t0_000_base__full.app"), &proto::AppearanceKey::resource);
     std::vector<proto::AppearanceKey> out;
     for (auto key = look.begin(); key != look.end(); ++key) {
-      if (std::ranges::contains(other, *key) || std::ranges::contains(out, *key))
+      if (Has(other, *key) || Has(out, *key))
         continue;
       if (torso == look.end() || key <= torso)
         return std::nullopt;

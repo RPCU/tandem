@@ -64,6 +64,10 @@ struct ArmsSwap {
 };
 std::optional<ArmsSwap> ArmsAlone(const std::vector<proto::AppearanceKey> &worn,
                                   const std::vector<proto::AppearanceKey> &wanted);
+// The two are one look, in any order, an eye, lash or brow named by the game or
+// by ArchiveXL (its copies of them; a V's look is read under either).
+bool SameLook(const std::vector<proto::AppearanceKey> &worn,
+              const std::vector<proto::AppearanceKey> &wanted);
 // What the natives answer when it could be so, but a drawn arm is on the
 // body: that one is put away first, and the look asked again.
 inline constexpr std::int32_t kLookArmsOut = -4;
