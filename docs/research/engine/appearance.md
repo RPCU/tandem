@@ -791,6 +791,11 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   game asks for one at each jacket put on or off, arms out or not
   (`PlayerPuppet.OnItemAddedToSlot`). From which gap on is not
   known, nor whether a load clears them. [2.51-tested]
+- A style taken off with the arms away leaves its holstered arms beside the
+  plain ones until the next draw: 37 or 41 loose parts by the style where V at
+  rest has 29, the same in ten rounds, and 29 with none of them once drawn
+  (2026-12-28). Whether changes in a row with no draw add up: `arms-style-undrawn`.
+  [2.51-tested]
 - A second list with no check: `0x141810360` gathers what hangs from one part,
   256 places, the count right behind; the crash at `0x14181043A` (18:32:24, 2120
   parts). A third end, at 1478: the engine's own assertion on an offset over 32
