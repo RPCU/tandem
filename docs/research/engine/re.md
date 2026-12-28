@@ -1200,3 +1200,32 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   suspect. That the crashes of 2026-12-27 21:43 and 2026-12-28 03:02 are
   this one: same moment of a load, same damage (§13.640), not shown. Not the one
   of 2026-12-24 05:34: it had no session. [unverified]
+
+### 13.640 The same crash again, and what it reads: counters two bytes off their blocks (2026-12-27, a minidump of 2.51 read offline, the engine's allocator run on a CPU emulator)
+
+- session-load-guest, 587a563d9, a guest 3 s in the world it loaded inside the
+  session: a read through `0x0001000000030000` at `0x140291c43`. No tandem frame.
+  [2.51-offline]
+- **The stack, unwound**: `0x140291c20` (a thread's heap takes back the small
+  blocks other threads freed: a queue through each block's first 8 bytes, head
+  +0x298, tail +0x2D8), `0x140291a00` (a small block asked for), `0x14028b1c0`,
+  `0x14169d410`, `0x1402feb60` (a class makes an instance, 0x1E0 bytes), Codeware's
+  hook on that, `0x143827900`, `0x1438262d0`, `0x14381ac10`, `0x143819660`,
+  `0x140393370` (a streamed package's objects made), the job system. That thread
+  only found the damage. [2.51-offline]
+- **The damage**: the block at `0x1aa1a3488`, of the 8-byte class (`rax`: its slab's
+  +0x20), a handle's counter's size. The same thread had just been given
+  `0x1aa1a3506` and `0x1aa1a350e` for 8 bytes each (left on its stack): two
+  bytes off. [2.51-offline]
+- **How**: a freed block's first word links to the next free one or, with bit 0
+  set, to the slab's untouched rest. A strong count lowered twice there moves
+  that by -2: every counter made from it on lies two bytes low, over two blocks.
+  Run in the emulator (six blocks, one freed, its word -2, three counters of
+  strong 1 and weak 3): the next blocks end in `e`, `6`, `e`, and the aligned words
+  read `0x0001000000030000`, the crash's own value. [2.51-offline]
+- So, as §13.472 (-2 there too, with no session and an older build): some object's
+  handle was released twice after its last reference had gone. Whose, and by
+  whom, is in neither dump. How the block at `0x1aa1a3488`, on its boundary, came to
+  lie among the shifted ones is not explained. [unverified]
+- To name it: `tandem.ini` `handle_watch = on` (`engine/handle_watch.cpp`;
+  architecture `testing.md`, "The handle watch").
