@@ -10,6 +10,7 @@ ensure host
 at test-field
 partner_join
 expect_partner "outcomes: the host's rules: friendly fire on" 20
+pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 cmd god immortal
 pcmd god immortal
 mkdir -p "$out"
@@ -49,7 +50,7 @@ note "on our game: $(since | grep -aoE "touch probe: player [0-9]+'s body: .*" |
 note "on theirs: $(psince | grep -aoE 'touch probe: our V: .*' | tail -1)"
 since | grep -aE "puppet [0-9]+: controller detached|player [0-9]+: our controller (gone|back)|player [0-9]+: on foot, its body frozen|own hit on [0-9]+ left to their game \(type 0\)" |
   tail -6 | while read -r line; do note "$line"; done
-reject 'puppet [0-9]+: controller detached'
+reject "puppet $pid: controller detached"
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'
 cmd god off
