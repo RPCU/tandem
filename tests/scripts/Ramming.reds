@@ -67,7 +67,7 @@ public abstract class VmStubsRamming {
       case 1:
         return touch >= 1.5 || soon ? 2 : (rams || since < 0.25 ? 1 : (gap <= 0.2 ? 0 : 3));
       case 2:
-        return touch >= 1.5 || since < (hit ? 0.6 : 0.3) ? 2 : 3;
+        return touch > 0.0 || since < (hit ? 0.6 : 0.3) ? 2 : 3;
     }
     if touch >= 1.5 {
       return 2;
@@ -225,9 +225,9 @@ public class TandemVmTestRamming {
     TandemVmEqualInt(moves.m_movers[0].ram, 2, "free, no touch told yet");
     TandemVmEqualInt(TandemVmGetInt("vmMoves"), 1, "left alone");
     TandemVmAssert(!moves.m_movers[0].ramHit, "not hit yet");
-    moves.Touched(EntityID.FromHash(9600ul), 4.0);
+    moves.Touched(EntityID.FromHash(9600ul), 0.94);
     TandemVmTestRamming.Round(moves, 10.3);
-    TandemVmAssert(moves.m_movers[0].ramHit, "hit");
+    TandemVmAssert(moves.m_movers[0].ramHit, "hit, however weak the engine says it was");
     TandemVmSetInt("vmSoon", 0);
   }
 

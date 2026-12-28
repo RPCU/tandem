@@ -60,6 +60,9 @@ inline constexpr float kMissedFor = 0.3f;
 // given), from here on is a hit. Never read from the copy's own speed: let
 // loose, a bike slows by itself, and was "hit" nine times by nothing
 // (wheels-shove-bike, 2026-12-27).
+// Let go because our car goes into it (Soon), any touch is that hit: the engine
+// said 0.94 and 1.18 m/s of two that took ours from 9.5 to 4.8 and from 8.0 to 3.9;
+// taken for misses, the copy was led back against our car (2026-12-28).
 inline constexpr float kHit = 1.5f;
 // On its way back it is there within kThere and kTurned; not there in time it
 // is put there without a way: after kBackHidden where nobody sees it,

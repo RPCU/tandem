@@ -936,7 +936,7 @@ public class TandemVehicleMoves {
       TandemWheels.TakeIntoPhysics(body);
     }
     if next == 2 {
-      if touch >= 1.5 && !moved.ramHit {
+      if touch > 0.0 && !moved.ramHit {
         moved.ramHit = true;
         moved.ramAt = now;
         TandemNative.Log(s"vehicles: our car hit \(this.WhoseCar(moved.body, body)): it gives way here (\(touch) m/s)");

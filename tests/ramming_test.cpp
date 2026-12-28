@@ -90,6 +90,10 @@ TEST_CASE("ramming: loose, free after a touch of ours alone, led back, held agai
   CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = n.soon = true; })) == Then::Free);
   CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.29f; })) == Then::Free);
   CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.31f; })) == Then::Back);
+  // A weak touch then is the hit all the same; loose, or led back, it is not.
+  CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.31f, n.touch = 0.94f; })) == Then::Free);
+  CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = true, n.touch = 0.94f; })) == Then::Loose);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.touch = 0.94f; })) == Then::Back);
   // On its way back: hit again; there, but lying on its side still; there.
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.touch = 2.f; })) == Then::Free);
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 5.f; })) == Then::Back);
@@ -175,7 +179,7 @@ struct Copy {
 
   bool Gives() const { return phase != Phase::Held; }
   void Move(double said, double their, const Body &ours, bool rams, bool clear) {
-    const bool touched = touch >= ramming::kHit;
+    const bool touched = touch >= ramming::kHit || (phase == Phase::Free && touch > 0.0);
     const ramming::Now now{
         .rams = rams,
         .hit = hit,
@@ -524,9 +528,10 @@ double After(double speed, double step, int late, bool before) {
                                             .speed = static_cast<float>(std::abs(their)),
                                             .seen = true});
     const auto next = static_cast<Phase>(then);
-    if (next != phase || (next == Phase::Loose && rams) || (touch >= ramming::kHit && !hit))
+    const bool touched = touch >= ramming::kHit || (phase == Phase::Free && touch > 0.0);
+    if (next != phase || (next == Phase::Loose && rams) || (touched && !hit))
       since = 0.0;
-    hit = next == Phase::Free && (hit || touch >= ramming::kHit);
+    hit = next == Phase::Free && (hit || touched);
     phase = next;
     since += step;
     if (phase == Phase::Held || phase == Phase::Loose)

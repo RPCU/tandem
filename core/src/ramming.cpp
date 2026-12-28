@@ -95,7 +95,7 @@ Then Next(Phase phase, const Now &now) {
       return Then::Loose;
     return there ? Then::Held : Then::Back;
   case Phase::Free:
-    if (now.touch >= kHit)
+    if (now.touch > 0.f)
       return Then::Free;
     return now.since < (!now.hit   ? kMissedFor
                         : now.bike ? kBikeFreeFor

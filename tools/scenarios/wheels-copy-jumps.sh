@@ -30,7 +30,8 @@ shot wheels-copy-jumps
 note "jumps: $(since | grep -oE '[0-9.]+ m from its place: teleported' | grep -oE '^[0-9]+' | tr '\n' ' ')m; hits: $(since | grep -oE "our car pushed player [0-9]+'s car at [0-9.]+" | grep -oE '[0-9.]+$' | tr '\n' ' ')m/s"
 happened "$(since | grep -c 'm from its place: teleported' || true)" "jumps of the bike's copy"
 note "our car's speed, by its own body: changes of $(since | grep -oE 'its speed changed by [0-9.]+' | grep -oE '[0-9.]+$' | sort -rn | head -5 | tr '\n' ' ')m/s at most in a frame"
-happened "$(since | grep -c 'vehicles: our car was pushed: its speed changed by' || true)" "pushes read on our car itself"
+# (Hits, not pushes of 3 m/s and more on ours: a bike has its own weight now.)
+happened "$(since | grep -cE "vehicles: our car hit player [0-9]+'s bike" || true)" "hits of the bike and our car"
 reject 'vehicles: our car was thrown'
 # (What we tell its driver's game: 12 m/s, our car's own and a bounce.)
 reject "our car pushed player [0-9]+'s car at ([3-9][0-9]|[0-9]{3,})\."
