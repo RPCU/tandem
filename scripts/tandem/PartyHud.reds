@@ -1854,8 +1854,17 @@ public class TandemPartyHud {
         this.Unanchor(entry);
       }
       let placed = IsDefined(entry.head) && entry.head.updates > 0;
+      // (Compared only as near as one is drawn: at 185 m, a partner just put
+      // far away, the engine told no place for 3 s, and our own was taken for
+      // the rest of the session, 2026-12-28.)
       if IsDefined(entry.head) {
-        this.Compare(entry, now);
+        if TandemPresence.NameplateOpacity(far, plates) > 0.0 || TandemPresence.StandingSign(status, far) > 0.0 {
+          this.Compare(entry, now);
+        } else {
+          entry.apart = -1.0;
+          entry.apartSince = -1.0;
+          entry.woken = false;
+        }
       }
       this.PlateUnder(entry, placed);
       if placed {
