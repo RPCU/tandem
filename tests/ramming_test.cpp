@@ -667,7 +667,9 @@ TEST_CASE("ramming: two cars that pass 0.2 m apart at 15 m/s each pass") {
 TEST_CASE("ramming: a car of ours at a standing one, as the six good hits, is let go in time") {
   for (const float speed : {8.7f, 10.1f, 8.05f, 10.7f, 10.2f, 7.8f}) {
     CAPTURE(speed);
-    // Nose on its side, as wheels-shove.
-    CHECK(Drive(Car(0, -12, speed), Car(0, 0, 0, 90), 12.f / speed).freed == 1);
+    // Nose on its side, as wheels-shove: 8.45 m of way (to a moment after the
+    // touch: nothing here stops our car, it would meet it again inside it).
+    CHECK(Drive(Car(0, -12, speed), Car(0, 0, 0, 90), 8.45f / speed + 0.1f).freed == 1);
+    CHECK(Drive(Car(0, -12, speed), Car(0, 0, 0, 90), 8.45f / speed - 0.2f).freed == 0);
   }
 }
