@@ -306,6 +306,24 @@ std::optional<std::int32_t> SwapArms(const RED4ext::Handle<RED4ext::ent::Entity>
   return scheduled;
 }
 
+// For the log: which keys (their place in the look, resource:definition) one
+// look has and the other has not.
+std::string Differs(const std::vector<proto::AppearanceKey> &worn,
+                    const std::vector<proto::AppearanceKey> &wanted) {
+  if (worn.empty() || wanted.empty())
+    return {};
+  std::string out;
+  const auto say = [&](char sign, const auto &look, const auto &other) {
+    for (std::size_t i = 0; i < look.size(); ++i)
+      if (!std::ranges::contains(other, look[i]))
+        out += std::format(" {}{}/{:x}:{:x}", sign, i, look[i].resource, look[i].definition);
+  };
+  say('-', worn, wanted);
+  say('+', wanted, worn);
+  return std::format(" ({} keys, then {}:{})", worn.size(), wanted.size(),
+                     out.empty() ? " the same, in another order" : out);
+}
+
 // `pending`'s keys on `entity`, unless it wears a look already: the same one
 // is kept (0), another is refused (puppets::kLookWearsAnother: its body is
 // built again) unless its arms alone differ (SwapArms). The look is remembered
@@ -322,7 +340,8 @@ std::int32_t Wear(const RED4ext::Handle<RED4ext::ent::Entity> &entity, std::uint
   case puppets::Relook::Rebuild:
     if (const auto swapped = SwapArms(entity, worn->second, hash, keys))
       return *swapped;
-    log::Info("look: entity {:x} wears another look: not given this one on top", id);
+    log::Info("look: entity {:x} wears another look: not given this one on top{}", id,
+              Differs(worn->second.keys, keys));
     return puppets::kLookWearsAnother;
   case puppets::Relook::Schedule:
     break;
