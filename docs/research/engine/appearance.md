@@ -794,7 +794,8 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
 - A style taken off with the arms away leaves its holstered arms beside the
   plain ones until the next draw: 37 or 41 loose parts by the style where V at
   rest has 29, the same in ten rounds, and 29 with none of them once drawn
-  (2026-12-28). Whether changes in a row with no draw add up: `arms-style-undrawn`.
+  (2026-12-28). Twelve changes in a row with no draw do
+  not add up: 29 and 41 by turns, 29 once drawn (`arms-style-undrawn`).
   [2.51-tested]
 - A second list with no check: `0x141810360` gathers what hangs from one part,
   256 places, the count right behind; the crash at `0x14181043A` (18:32:24, 2120
