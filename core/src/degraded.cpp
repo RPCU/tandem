@@ -27,6 +27,8 @@ constexpr Info kCatalogue[] = {
      "a partner of our own V's sex wears our V's hair, face and body under its own"},
     {"look variants", Degraded, State,
      "passers-by and enemies another game runs may wear other clothes here than there"},
+    {"arm tint", Degraded, State,
+     "a partner's styled arms are drawn in our own V's colours while ours are styled too"},
     {"third-person mark", Degraded, State, "a puppet's clothes may stay first-person ones"},
     {"quest prefabs", Degraded, State, "a guest does not see the host's quest interiors"},
     {"workspots", Degraded, State, "an NPC's workspot is not read: it is not shown working"},
@@ -459,6 +461,10 @@ constexpr Info kCatalogue[] = {
     // Our V in a vehicle that goes (engine/guards.cpp, Aboard.reds).
     {"vehicle camera guard", Degraded, State,
      "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},
+    // A body with many parts (engine/partsguard.cpp).
+    {"parts guard", Degraded, State,
+     "the engine's crash on a body with more than 192 parts that hang from no other is not "
+     "guarded"},
     {"seat lost", Degraded, Fallback,
      "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
     {"bike seat kept", Degraded, Fallback,

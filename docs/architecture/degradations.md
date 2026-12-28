@@ -175,6 +175,7 @@ names of `engine-access.md`.
 | `look keys` | degraded | state | `engine/look.cpp` | our own look is not read or sent |
 | `own look` | degraded | state | `engine/ownlook.cpp` `InstallOwnLook`, `CheckOwnLook` (the hooks on the game's customization controllers) | a partner of our V's own sex wears our V's hair, face and body under its own, and draws our arm cyberware |
 | `look variants` | degraded | state | `engine/variants.cpp` `InstallLookVariants` (the hook on what builds a body's appearance) | a copy of an NPC rolls its own variant of its look: other colours or clothes than on its owner's game (../research/engine/appearance.md §13.530) |
+| `arm tint` | degraded | state | `engine/armtint.cpp` `CheckArmTint` (a mesh's and a material's layout, the loader) | a partner's styled arms are drawn in our own V's two colours while ours are styled too (../research/engine/appearance.md §13.462) |
 | `look shape` | degraded | state | `engine/look.cpp` `CheckLookShape` | the shape of our V's face and its breast size are not sent: the others see the default ones |
 | `third-person mark` | degraded | state | `engine/access.cpp` | a puppet's clothes may stay first-person ones |
 | `quest prefabs` | degraded | state | `engine/prefabs.cpp` | a guest does not see the host's quest interiors |
@@ -187,6 +188,7 @@ names of `engine-access.md`.
 | `slide guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on an NPC proxy seated in a vehicle is not guarded (`../research/engine/npcs.md` §13.154) |
 | `vehicle teleport guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on a vehicle teleported while its physics are not ready (a car just spawned or being removed) is not guarded (`../research/engine/puppets.md` §13.198) |
 | `vehicle camera guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on V's vehicle camera when the vehicle under V is gone is not guarded (`../research/engine/vehicles.md` §13.474) |
+| `parts guard` | degraded | state | `engine/partsguard.cpp` | the engine's own crash on a body with more than 192 parts that hang from no other is not guarded (`../research/engine/appearance.md` §13.533) |
 | `kinematic force guard` | degraded | state | `engine/forceguard.cpp` (PhysX3_x64.dll's code) | a force on a body held kinematic (another game's car, a prop another game moves) is not stopped: the physics step can crash (`../research/engine/vehicles.md` §13.237) |
 | `scripts natives` | degraded | state | `scripts_check.cpp` | the installed `*Natives.reds` declare natives this DLL does not register as they say (another release's scripts): each difference logged (`scripts natives: …`), checked once at the first frame (`natives::Compare`, `tests/natives_contract_test.cpp`) |
 | `hunter count` | degraded | state | `engine/guards.cpp` (code) | after our V went down, the engine no longer says who hunts it: tandem looks for its hunters around it (200 m) instead (`Hunted.reds`, `../research/engine/stealth.md` §13.527) |

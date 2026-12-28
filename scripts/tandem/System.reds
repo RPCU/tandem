@@ -54,8 +54,10 @@ public class TandemPuppet {
   public let armsDrawnAt: Float;
   public let armsSeen: Int32;
   public let armsMissing: Bool;
-  // The drawn arms we put on its body ourselves (TandemArms.Other; 0 none).
+  // The drawn arms we put on its body ourselves (TandemArms.Other; 0 none),
+  // and that they wait for another look's arms under them (MakeRoom).
   public let armsPut: Int32;
+  public let armsWait: Bool;
   // Its feet as its look goes on: 0 not asked yet, 1 flat, 2 in shoes; and as
   // they are on its body (TandemOutfit.Feet).
   public let feet: Int32;
@@ -67,6 +69,13 @@ public class TandemPuppet {
   public let armsReach: Float;
   // Its mantis blades' bones are held out (TandemArms.Blades).
   public let armsBlades: Bool;
+  // Its drawn arm's parts held back until they are in its own colours, and
+  // since when it is drawn (TandemArmColours.Paint).
+  public let armsUnpainted: array<wref<IComponent>>;
+  public let armsHeldAt: Float;
+  // Its look's arms are new on the same body until then (TandemArms.Fresh).
+  public let armsFreshUntil: Float;
+  public let armsPainted: Bool;
   // Its gorilla arms' forearms are looked after under a sleeve.
   public let armsSleeves: Bool;
   // Asks refused in a row (the body not there yet): asked again sooner.
@@ -4563,6 +4572,14 @@ public class TandemSystem extends ScriptableSystem {
       puppet.appearanceChanges = -1;
       return;
     }
+    if keys == -4 {
+      // Its arms alone are others (a glamdoc's style), exchanged on this body:
+      // the drawn ones go first, and come back in the new style.
+      TandemArms.MakeRoom(puppet, entity as ScriptedPuppet);
+      puppet.appearanceChanges = -1;
+      return;
+    }
+    puppet.armsWait = false;
     if keys == -2 {
       // Another look than the one this body wears (their hair after a
       // mirror, an arm after a ripperdoc, their own after a stand-in's): the
@@ -4577,6 +4594,7 @@ public class TandemSystem extends ScriptableSystem {
     if keys >= 0 {
       // Theirs (0: what it already wears).
       puppet.bodyOn = true;
+      puppet.armsFreshUntil = had && keys > 0 ? this.Now() + 1.5 : 0.0;
       TandemVisibility.Show(this.GetGameInstance(), puppet.player, n"nolook", 0.3);
       TandemOutfit.Shape(entity, puppet.player, items);
       puppet.feet = TandemOutfit.Shod(entity, items) ? 2 : 1;

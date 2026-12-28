@@ -175,7 +175,7 @@ public abstract class TandemArms {
   // hands without a cable alone (`…_whip_l_cableless`), as the holstered one
   // has; a man's plain one has `a0_002_ma__monowire_whip_l`. Taken for her own,
   // hers was "not there" though on her body (arms-woman, 2026-12-26).
-  private static func HasWires(body: ref<GameObject>, components: array<ref<IComponent>>) -> Bool {
+  public static func HasWires(body: ref<GameObject>, components: array<ref<IComponent>>) -> Bool {
     return TandemArms.Number(TandemArms.Drawn(body)) == 3 && TandemArms.BareHands(components);
   }
 
@@ -308,7 +308,9 @@ public abstract class TandemArms {
     let drawn = TandemArms.Drawn(body);
     TandemArms.Other(puppet, body as ScriptedPuppet, drawn);
     TandemArms.See(system, puppet, body, drawn);
-    let step = TandemPuppetRules.ArmsStep(puppet.armsSeen >= 2, puppet.armsHidden, puppet.armsCheckAt, system.Now());
+    TandemArms.Fresh(system, puppet, body);
+    TandemArms.Painted(system, puppet, body, drawn);
+    let step = TandemPuppetRules.ArmsStep(puppet.armsSeen >= 2 && ArraySize(puppet.armsUnpainted) == 0, puppet.armsHidden, puppet.armsCheckAt, system.Now());
     if step == 0 {
       return;
     }
@@ -328,7 +330,7 @@ public abstract class TandemArms {
   private static func Other(puppet: ref<TandemPuppet>, body: ref<ScriptedPuppet>, drawn: TweakDBID) -> Void {
     let wanted = TandemArms.Number(drawn);
     let player = GetPlayer(body.GetGame());
-    if wanted == puppet.armsPut || !puppet.bodyOn || !IsDefined(player) {
+    if wanted == puppet.armsPut || !TandemArms.Ready(puppet) || !IsDefined(player) {
       return;
     }
     if wanted != 0 && Equals(body.GetResolvedGenderName(), player.GetResolvedGenderName()) && !TandemNative.HasOwnLook(body) {
@@ -343,6 +345,26 @@ public abstract class TandemArms {
     }
     puppet.armsPut = wanted;
     TandemNative.Log(s"arms: player \(puppet.player)'s \(TDBID.IsValid(drawn) ? TandemNames.Of(drawn) : "drawn arms") \(wanted == 0 ? "off its body" : "on its body"): \(keys) keys");
+  }
+
+  // Drawn arms may be put on: its look is on, its arms not being exchanged.
+  private static func Ready(puppet: ref<TandemPuppet>) -> Bool {
+    return puppet.bodyOn && !puppet.armsWait;
+  }
+
+  // Its look's arms are exchanged (TandemSystem.Redress): the drawn ones off
+  // its body until they are, its own seen meanwhile.
+  public static func MakeRoom(puppet: ref<TandemPuppet>, body: ref<ScriptedPuppet>) -> Void {
+    puppet.armsWait = true;
+    if IsDefined(body) && puppet.armsPut != 0 && TandemNative.DrawArms(body, puppet.player, 0, Equals(body.GetResolvedGenderName(), n"Male")) != -2 {
+      puppet.armsPut = 0;
+      puppet.armsSeen = 0;
+      puppet.armsCheckAt = 0.0;
+      // None of its parts stays held back, and the next ones are again.
+      TandemArmColours.Show(puppet);
+      puppet.armsPainted = false;
+      TandemNative.Log(s"arms: player \(puppet.player)'s drawn arms off its body for its others");
+    }
   }
 
   // Which of the game's four arm cyberware (core's puppets::DrawnArms).
@@ -464,15 +486,44 @@ public abstract class TandemArms {
     return Vector4.Distance(from, to);
   }
 
+  // Its look's arms just exchanged on its body (TandemSystem.Redress): the new
+  // ones in its own colours as they come, not at the next second's look; the
+  // time drawn ones may be held back starts once these are done.
+  private static func Fresh(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>) -> Void {
+    if puppet.armsWait {
+      puppet.armsHeldAt = system.Now();
+    } else if system.Now() < puppet.armsFreshUntil {
+      TandemArmColours.Paint(puppet, body, false);
+    }
+  }
+
+  // A drawn arm of a style is seen in its player's own colours from the start:
+  // each part as it comes is off, its own arms on, until the picture of its
+  // plates is on it (core's PlatesStep). Each tick until its hands are seen so.
+  private static func Painted(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
+    if puppet.armsPainted || !TDBID.IsValid(drawn) {
+      return;
+    }
+    let settled = TandemArmColours.Paint(puppet, body, true);
+    let step = TandemPuppetRules.PlatesStep(settled, puppet.armsSeen >= 2, system.Now() - puppet.armsHeldAt);
+    if step != 0 {
+      TandemArmColours.Show(puppet);
+    }
+    puppet.armsPainted = step == 2;
+  }
+
   // A look at the drawn item's hands, when due (Drive); another item in its
   // hand, or none, starts over.
   private static func See(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
     if drawn != puppet.armsDrawn {
       puppet.armsDrawn = drawn;
       puppet.armsDrawnAt = system.Now();
+      puppet.armsHeldAt = system.Now();
       puppet.armsSeen = 0;
       puppet.armsCheckAt = 0.0;
       puppet.armsMissing = false;
+      puppet.armsPainted = false;
+      TandemArmColours.Show(puppet);
       if puppet.armsBlades {
         puppet.armsBlades = false;
         TandemNative.PoseBlades(puppet.player, null);

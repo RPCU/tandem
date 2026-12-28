@@ -1,8 +1,9 @@
 // The two colours of a glamdoc's style (docs/architecture/players.md, "Arm
 // cyberware"): the renderer has one pair for the whole scene, our own V's, and
-// only a style's plates read it. While our V has no style, a partner's styled
-// arms are in their own colours; whose they are is core's rule
-// (puppets::SceneArmColours). Handed to the renderer alone, as the game hands
+// only a style's plates read it. A partner's plates have a picture of their own
+// in its colours (Paint). Where the plugin cannot make one ("arm tint"), the
+// scene's pair is a partner's while our V has no style: whose is core's rule
+// (puppets::SceneArmColours), handed to the renderer alone, as the game hands
 // ours: nothing of it is in a save.
 
 public abstract class TandemArmColours {
@@ -50,6 +51,10 @@ public abstract class TandemArmColours {
     for puppet in puppets {
       if puppet.bodyOn {
         ArrayPush(there, puppet.player);
+        let body = system.PuppetOf(puppet.player);
+        if IsDefined(body) {
+          TandemArmColours.Paint(puppet, body, false);
+        }
       }
     }
     TandemArmColours.Drive(system.GetGameInstance(), there);
@@ -76,6 +81,43 @@ public abstract class TandemArmColours {
       system.TandemColours(saved.enabled, TandemArmColours.Saved(saved, false), TandemArmColours.Saved(saved, true));
       TandemNative.Log("arm colours: our own V's again");
     }
+  }
+
+  // The styled plates on a partner's body in its own two colours (the plugin's
+  // engine/armtint.hpp): each part that has some, as it comes. True: all are,
+  // and were before this look. The parts of a drawn arm are off until then
+  // (`hold`, which looks at those alone), so that none is seen in our V's
+  // colours first; its own arms stay on meanwhile.
+  public static func Paint(puppet: ref<TandemPuppet>, body: ref<GameObject>, hold: Bool) -> Bool {
+    let settled = true;
+    let components = body.GetComponents();
+    let wires = hold && TandemArms.HasWires(body, components);
+    for component in components {
+      if StrBeginsWith(NameToString(component.GetName()), "a0_") && (!hold || TandemArms.KindOn(component, wires, puppet.armsOwn) >= 2) {
+        let look = TandemNative.ArmTint(component, puppet.player);
+        if IsNameValid(look) {
+          settled = false;
+          if hold && component.IsEnabled() {
+            component.Toggle(false);
+            ArrayPush(puppet.armsUnpainted, component);
+          }
+          if NotEquals(look, n"tandem_tint_waits") {
+            component.ChangeAppearance(look);
+          }
+        }
+      }
+    }
+    return settled;
+  }
+
+  // A drawn arm's parts held back (Paint) are seen again.
+  public static func Show(puppet: ref<TandemPuppet>) -> Void {
+    for component in puppet.armsUnpainted {
+      if IsDefined(component) {
+        component.Toggle(true);
+      }
+    }
+    ArrayClear(puppet.armsUnpainted);
   }
 
   private static func System(game: GameInstance) -> ref<CyberwareCustomizationSystem> {

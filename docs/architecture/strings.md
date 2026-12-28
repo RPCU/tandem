@@ -309,6 +309,7 @@ into the others as `{1}` or `{2}`.
 | `Degraded-Id-look-twice` | a partner's own look alone (parts of your V's are under it) | l'apparence d'un partenaire seule (des parties de celle de votre V sont dessous) | Degraded.reds |
 | `Degraded-Id-own-look` | a partner's own look (one of your V's sex may show your V's hair and face with theirs) | l'apparence propre d'un partenaire (celle de votre V peut se mêler à la sienne s'il est du même sexe) | Degraded.reds |
 | `Degraded-Id-look-variants` | the same clothes on both screens for passers-by and enemies | les mêmes vêtements sur les deux écrans pour les passants et les ennemis | Degraded.reds |
+| `Degraded-Id-arm-tint` | a partner's styled arms in the partner's own colours | les bras stylés d'un partenaire dans ses propres couleurs | Degraded.reds |
 | `Degraded-Id-look-shape` | the shape of your face sent to the others | l'envoi de la forme de votre visage aux autres | Degraded.reds |
 | `Degraded-Id-face-shape` | a player's own face could not be shown: a default one | le visage d'un joueur n'a pas pu être montré : un visage par défaut | Degraded.reds |
 | `Degraded-Id-clothes-late` | a player's clothes came late: seen without some of them for a moment | les vêtements d'un joueur ont tardé : vu un moment sans certains d'entre eux | Degraded.reds |

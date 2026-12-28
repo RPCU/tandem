@@ -10,6 +10,9 @@
 //                         hand (a blade or not), the three perks' levels,
 //                         stamina, the melee state (block, deflect), time
 //                         dilation
+//   test parts stretch N  every body's loose parts handed to the engine N at
+//                         a time (the plugin's engine/partsguard.hpp; 0: as
+//                         it is without this; the reset's too)
 //   test arms RECORD      arm cyberware (Items.MantisBlades, Items.StrongArms,
 //                         Items.NanoWires, Items.ProjectileLauncher) installed
 //                         in the arms' slot, as a build installs it
@@ -91,6 +94,15 @@ public abstract class TandemBladeTest {
       TandemBladeTest.Effector(game, player, StrAfterFirst(command, "test effector "));
       return true;
     }
+    if TandemStyleTest.Command(game, command) {
+      return true;
+    }
+    if StrBeginsWith(command, "test parts stretch ") {
+      let most = StringToInt(StrAfterFirst(command, "test parts stretch "), 0);
+      TandemNative.TestPartsStretch(most);
+      TandemNative.Log(s"test parts: \(most) of a body's loose parts at a time (0: the guard's own number)");
+      return true;
+    }
     if StrBeginsWith(command, "test arms ") {
       TandemBladeTest.Arms(game, player, StrAfterFirst(command, "test arms "));
       return true;
@@ -111,6 +123,8 @@ public abstract class TandemBladeTest {
 
   public static func ArmsReset(player: ref<PlayerPuppet>) -> Void {
     TandemBladeTest.StatsReset(player);
+    TandemStyleTest.Back(player);
+    TandemNative.TestPartsStretch(0);
     let equipment = GameInstance.GetScriptableSystemsContainer(player.GetGame()).Get(n"EquipmentSystem") as EquipmentSystem;
     TandemBladeTest.ArmsBack(player, equipment, EquipmentSystem.GetData(player));
   }
@@ -204,11 +218,14 @@ public abstract class TandemBladeTest {
     }
     TandemBladeTest.NoteArms(player, EquipmentSystem.GetData(player));
     let id = ItemID.FromTDBID(record);
-    let install = new EquipRequest();
-    install.owner = player;
-    install.itemID = id;
-    install.addToInventory = !GameInstance.GetTransactionSystem(game).HasItem(player, id);
-    equipment.QueueRequest(install);
+    // (Worn already: drawn alone. No ripperdoc installs an arm at each draw.)
+    if ItemID.GetTDBID(TandemArms.Worn(EquipmentSystem.GetData(player))) != record {
+      let install = new EquipRequest();
+      install.owner = player;
+      install.itemID = id;
+      install.addToInventory = !GameInstance.GetTransactionSystem(game).HasItem(player, id);
+      equipment.QueueRequest(install);
+    }
     let kind = IsDefined(item.ItemType()) ? ToString(item.ItemType().Type()) : "?";
     // A launcher is drawn only while its button is held (let go, it fires):
     // put on the gadget button here, held by the pilot (launcher.pilot).

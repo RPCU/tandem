@@ -1,6 +1,7 @@
 // The simulated second game (docs/architecture/sim.md): its models alone,
 // then simulated games against each other over loopback, refereed.
 
+#include "tandem/puppet_rules.hpp"
 #include "tandem/sim/game.hpp"
 #include "tandem/sim/host_pace.hpp"
 #include "tandem/sim/looks.hpp"
@@ -1127,6 +1128,14 @@ TEST_CASE("sim look: the saved body keys, male by default") {
   CHECK(sim::Reskin(dark.look, "no_such_skin") == 0);
   CHECK(sim::Reskin(dark.look, "05_bl_espresso") == 3);
   CHECK(sim::BrandArms(dark)[0] != arms(proto::Body::Male, "mantis")[0]);
+  // A glamdoc's style changes a V's arms alone, on the body it is on.
+  proto::Appearance fists{.body = proto::Body::Female};
+  for (const auto &part : sim::StockLook(proto::Body::Female))
+    fists.look.push_back(sim::KeyOf(part));
+  const auto swap = puppets::ArmsAlone(fists.look, sim::StyledFists(fists).look);
+  REQUIRE(swap);
+  CHECK(swap->off.size() == 1);
+  CHECK(swap->on.size() == 1);
   // The shoes off: one piece less, with its hint.
   const auto bare = sim::Barefoot(look);
   CHECK(bare.items.size() == look.items.size() - 1);

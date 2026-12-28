@@ -92,6 +92,14 @@ Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now) {
   return !hidden || now >= armsCheckAt ? Arms::Hide : Arms::Keep;
 }
 
+Plates PlatesStep(bool settled, bool seen, float since) {
+  if (since >= kPlatesHeldS)
+    return Plates::Done;
+  if (!settled)
+    return Plates::Hold;
+  return seen ? Plates::Done : Plates::Go;
+}
+
 namespace {
 constexpr std::string_view kBodies = "base\\characters\\common\\player_base_bodies\\appearances\\";
 constexpr std::uint64_t Body(std::string_view app) { return Fnv(app, Fnv(kBodies)); }
@@ -116,6 +124,29 @@ std::string_view SkinOf(const std::vector<proto::AppearanceKey> &look, bool male
   return {};
 }
 } // namespace
+
+std::optional<ArmsSwap> ArmsAlone(const std::vector<proto::AppearanceKey> &worn,
+                                  const std::vector<proto::AppearanceKey> &wanted) {
+  const auto arms = [](const std::vector<proto::AppearanceKey> &look) {
+    const auto torso =
+        std::ranges::find(look, Body("t0_000_base__full.app"), &proto::AppearanceKey::resource);
+    return torso == look.end() ? torso : torso + 1;
+  };
+  const auto from = arms(worn), to = arms(wanted);
+  if (from == worn.end() || to == wanted.end() ||
+      !std::ranges::equal(worn.begin(), from, wanted.begin(), to))
+    return std::nullopt;
+  ArmsSwap swap;
+  std::ranges::copy_if(from, worn.end(), std::back_inserter(swap.off), [&](const auto &key) {
+    return std::find(to, wanted.end(), key) == wanted.end();
+  });
+  std::ranges::copy_if(to, wanted.end(), std::back_inserter(swap.on), [&](const auto &key) {
+    return std::find(from, worn.end(), key) == worn.end();
+  });
+  if (swap.off.empty() || swap.on.empty())
+    return std::nullopt;
+  return swap;
+}
 
 std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::AppearanceKey> &look,
                                                 bool male, DrawnArms arms) {

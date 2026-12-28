@@ -135,11 +135,14 @@ add_library(tandem SHARED
   src/engine/hooks.cpp
   src/engine/forceguard.cpp
   src/engine/guards.cpp
+  src/engine/partsguard.cpp
   src/engine/crowd.cpp
   src/engine/riders.cpp
   src/engine/nodeprops.cpp
   src/engine/look.cpp
   src/engine/lookkind.cpp
+  src/engine/armpicture.cpp
+  src/engine/armtint.cpp
   src/engine/ownlook.cpp
   src/engine/variants.cpp
   src/engine/trace.cpp

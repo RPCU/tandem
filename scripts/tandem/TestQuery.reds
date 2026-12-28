@@ -45,6 +45,10 @@
 //   mounted [player N | puppet]  the vehicle and seat our V (or player N's
 //                         puppet, or the first remote player's) is mounted
 //                         in: RECORD SLOT ENTITYHASH
+//   loose [puppet]        our V's parts (or the first remote player's
+//                         puppet's): all, and those that hang from no other,
+//                         which the engine has room for 192 of (-1: not
+//                         known); their names go to the log
 //   arms                  the first remote player's puppet, its arms as they
 //                         show: "RECORD own N hands N other N", the arm
 //                         cyberware in its hand (none), its own arm parts on,
@@ -348,6 +352,20 @@ public class TandemTestQuery {
       }
       if IsDefined(who) {
         value = TandemTestQuery.Mounted(game, who);
+      }
+    } else if Equals(what, "loose") {
+      let whose: ref<GameObject> = player;
+      if Equals(arg, "puppet") {
+        let them = system.PuppetPlayers();
+        whose = null;
+        if ArraySize(them) > 0 {
+          whose = system.PuppetOf(them[0]);
+        }
+      }
+      if IsDefined(whose) {
+        let all = whose.GetComponents();
+        value = s"\(ArraySize(all)) \(TandemNative.LooseParts(whose))";
+        TandemNative.Log(s"loose parts\(Equals(arg, "puppet") ? " (puppet)" : ""): \(TandemNative.LoosePartNames(whose))");
       }
     } else if Equals(what, "arms") {
       value = TandemArms.Report(system);

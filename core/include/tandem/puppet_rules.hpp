@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -52,6 +53,20 @@ Dressed DressStep(bool clothesOn, float waited, bool again, bool needed);
 // again and the new one dressed.
 enum class Relook : std::uint8_t { Schedule = 0, Keep = 1, Rebuild = 2 };
 Relook RelookStep(bool wears, std::uint64_t worn, std::uint64_t wanted);
+// Another look whose arms alone differ (a glamdoc's style, another arm
+// cyberware): those can be taken off and the new ones put on in one change, as
+// a drawn arm's are, and the body stays: a new one is not there for a second
+// and a half (2026-12-27). The arms come after the torso in a look (engine/
+// look.cpp CollectKeys). None: something else differs, the torso is in none
+// of them, or there is nothing to put in the place of what goes.
+struct ArmsSwap {
+  std::vector<proto::AppearanceKey> off, on;
+};
+std::optional<ArmsSwap> ArmsAlone(const std::vector<proto::AppearanceKey> &worn,
+                                  const std::vector<proto::AppearanceKey> &wanted);
+// What the natives answer when it could be so, but a drawn arm is on the
+// body: that one is put away first, and the look asked again.
+inline constexpr std::int32_t kLookArmsOut = -4;
 // What the natives answer the script for Relook::Rebuild (a count of keys
 // otherwise, -1 a failure).
 inline constexpr std::int32_t kLookWearsAnother = -2;
@@ -92,6 +107,14 @@ std::string_view ArmsGroup(std::string_view holstered);
 bool ArmsPart(std::string_view component);
 enum class Arms : std::uint8_t { Keep = 0, Hide = 1, Show = 2 };
 Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now);
+// A drawn arm of a style: its plates are held back, off, until they are in
+// their player's own colours, and none is ever left off. `settled`: none waits
+// for its picture and none was changed at this look; `seen`: every hand of it
+// is on the body; `since`: seconds since it was drawn. Go: those held are shown,
+// and looked at again (more may come); Done: shown for good.
+inline constexpr float kPlatesHeldS = 3.0f;
+enum class Plates : std::uint8_t { Hold = 0, Go = 1, Done = 2 };
+Plates PlatesStep(bool settled, bool seen, float since);
 // The item in its hand has no mesh of its own: the engine's arms controller
 // puts the drawn arms on the body from our own V's customization, in our
 // skin and style, and has none for a body of the other sex (research

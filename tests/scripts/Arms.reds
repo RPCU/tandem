@@ -188,6 +188,38 @@ public class TandemVmTestArms {
     TandemVmEqualStr(TandemVmGetStr("drawn"), "4m 0m ", "put away");
   }
 
+  // Its look's arms alone are others (a glamdoc's style), its drawn ones out:
+  // those go first, nothing is drawn meanwhile, and they come back over the new
+  // ones, whose names are read then.
+  public static func TestDrawnArmsMakeRoomForTheLooks() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let him = VmScene.Npc(5003ul, t"Character.TandemPuppetMa", new Vector4(0.0, 6.0, 0.0, 1.0));
+    let puppet = new TandemPuppet();
+    puppet.bodyOn = true;
+    TandemVmSetStr("drawn", "");
+    TandemVmSetInt("drawAnswer", 3);
+    TandemArms.VmTestOther(puppet, him, t"Items.MantisBlades");
+    puppet.armsSeen = 3;
+    puppet.armsPainted = true;
+    ArrayPush(puppet.armsUnpainted, null);
+    TandemVmSetInt("drawAnswer", -2);
+    TandemArms.MakeRoom(puppet, him);
+    TandemVmEqualInt(puppet.armsPut, 1, "busy: still on it");
+    TandemVmSetInt("drawAnswer", 0);
+    TandemArms.MakeRoom(puppet, him);
+    TandemVmEqualInt(puppet.armsPut, 0, "off it");
+    TandemVmEqualInt(puppet.armsSeen, 0, "its own arms are seen again");
+    TandemVmEqualInt(ArraySize(puppet.armsUnpainted), 0, "no part of it stays held back");
+    TandemVmAssert(!puppet.armsPainted, "the next ones wait for their colours again");
+    TandemVmSetInt("drawAnswer", 3);
+    TandemArms.VmTestOther(puppet, him, t"Items.MantisBlades");
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "1m 0m 0m ", "not drawn again before the look has its arms");
+    puppet.armsWait = false;
+    TandemArms.VmTestOther(puppet, him, t"Items.MantisBlades");
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "1m 0m 0m 1m ", "in the new style");
+  }
+
   // The meshes the engine puts on a partner's body for the cyberware in its
   // hand are not its own: switched off with them, its sleeves were empty
   // (pair-arms' log, 2026-12-24: these are its names).
