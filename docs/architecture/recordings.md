@@ -25,7 +25,7 @@
   synthetic motion when neither has it.
   **A recording of another build**: a message that changed since decodes no
   more. The mock does not play such a file (`replay: FILE is of another build: N
-  of M NpcSpawn not readable; record it anew`, exit 3: any lost of a kind the
+of M NpcSpawn not readable; record it anew`, exit 3: any lost of a kind the
   replay needs, `play::NeededBy`, or a whole kind). `tandem-peer
 recording-check FILE…` says it without playing, `tools/scenario.sh` asks it
   before a scenario's replay and fails there, and `tools/sweep.sh` asks for all

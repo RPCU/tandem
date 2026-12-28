@@ -97,10 +97,14 @@ public class TandemStoryWorld {
     let hit: TraceResult;
     let below = Vector4(at.X, at.Y, at.Z - 3.0, 1.0);
     let from = Vector4(at.X, at.Y, at.Z + 0.5, 1.0);
-    let grounded = GameInstance.GetSpatialQueriesSystem(this.m_game).SyncRaycastByCollisionGroup(from, below, n"Static", hit, true, false) && TraceResult.IsValid(hit);
+    // Streets and floors are Static, open ground a height field of its own
+    // group; how our V moves says the rest (core gates::Grounded).
+    let queries = GameInstance.GetSpatialQueriesSystem(this.m_game);
+    let traced = queries.SyncRaycastByCollisionGroup(from, below, n"Static", hit, true, false) && TraceResult.IsValid(hit) || queries.SyncRaycastByCollisionGroup(from, below, n"Terrain", hit, true, false) && TraceResult.IsValid(hit);
+    let psm = GameInstance.GetBlackboardSystem(this.m_game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
     // (On the sides of the gates it joined from, no gate strands it: its
     // own story had it there.)
-    let strand = TandemStory.Stranded(ours, this.m_strandLifted, grounded, this.m_joined, (this.m_joinedWhere & 4) != 0, (this.m_joinedWhere & 8) != 0);
+    let strand = TandemStory.Stranded(ours, this.m_strandLifted, traced, TandemMovement.Flags(psm), this.m_joined, (this.m_joinedWhere & 4) != 0, (this.m_joinedWhere & 8) != 0);
     if strand == 0 {
       return;
     }

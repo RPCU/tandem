@@ -34,6 +34,7 @@ BaseStatusEffect.SandevistanPlayerBuff
 BaseStatusEffect.Stun
 BaseStatusEffect.SuicideWithWeapon
 BaseStatusEffect.SystemCollapse
+BaseStatusEffect.Tech_Right_Milestone_3_Buff
 BaseStatusEffect.Unconscious
 BaseStatusEffect.WeaponMalfunction
 Character.Cyberninja_Oda boss named
@@ -130,6 +131,7 @@ Items.Preset_Overture_Default - right left
 Items.Preset_Overture_Kerry - right left
 Items.Preset_Pulsar_Neon - right left
 Items.Preset_Saratoga_Default - right left
+Items.Preset_Silverhand_3516 - right left
 Items.Preset_Unity_Default - right left
 Items.Preset_Yukimura_Default - right left
 Items.ProjectileLauncher - left
@@ -142,6 +144,7 @@ MinigameAction.NetworkCameraFriendly
 MinigameAction.NetworkCameraShutdown
 MinigameAction.NetworkDataMineLootAll
 MinigameAction.NetworkLowerICEMedium
+NewPerks.Tech_Master_Perk_5_inline11
 Oda.Emergency
 Oda.Masked
 Oda.Phase1

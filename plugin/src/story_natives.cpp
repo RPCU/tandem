@@ -728,6 +728,11 @@ struct TandemStory : Red::IScriptable {
     return tandem::conversations::TellRefusedShop(
         entity, entity != 0 && engine::ShopTalkRefused(vendor.value), told);
   }
+  // A shop's record: its conversation did not start for our V here, the last
+  // time it would have (the host's, or a quest's).
+  static bool ShopTalkWithheld(Red::TweakDBID vendor) {
+    return engine::ShopTalkWithheld(vendor.value);
+  }
   // Spike C2: log phases and their journal nodes.
   static void QuestTrace(bool on) { engine::SetQuestTrace(on); }
   static Red::CString FreezeReport() { return Red::CString(engine::QuestFreezeReport().c_str()); }
@@ -2688,13 +2693,16 @@ struct TandemStory : Red::IScriptable {
   }
   // A leave without the trip home (gates::Stranded): 0 where our story has
   // it, 1 past one of its gates, 2 in a host's prefab our world dropped.
-  static std::int32_t Stranded(std::int32_t ours, bool lifted, bool grounded, bool joined,
-                               bool jWatson, bool jDogtown) {
+  // `traced`: ground found under our V; `flags`: its movement's
+  // (TandemMovement.Flags; gates::Grounded).
+  static std::int32_t Stranded(std::int32_t ours, bool lifted, bool traced, std::int32_t flags,
+                               bool joined, bool jWatson, bool jDogtown) {
     std::optional<gates::Spot> join;
     if (joined)
       join = gates::Spot{.x = 0, .y = 0, .z = 0, .inWatson = jWatson, .inDogtown = jDogtown};
     return static_cast<std::int32_t>(
-        gates::Stranded(static_cast<std::uint8_t>(ours), lifted, grounded, join));
+        gates::Stranded(static_cast<std::uint8_t>(ours), lifted,
+                        gates::Grounded(traced, static_cast<std::uint16_t>(flags)), join));
   }
   // Where it goes (gates::Back): the fast-travel points first (StrandPoint,
   // in their order), then -1 the join spot, -2 nowhere, else a point's index.
@@ -3178,6 +3186,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ActivitiesGrouped);
   RTTI_METHOD(KeepConversations);
   RTTI_METHOD(TellRefusedShop);
+  RTTI_METHOD(ShopTalkWithheld);
   RTTI_METHOD(ActivitiesSend);
   RTTI_METHOD(ActivitiesSteps);
   RTTI_METHOD(ActivitiesLift);

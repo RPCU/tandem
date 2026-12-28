@@ -1,5 +1,7 @@
 #include "tandem/prefabs.hpp"
 
+#include "tandem/movement.hpp"
+
 #include <algorithm>
 
 namespace tandem::prefabs {
@@ -117,6 +119,14 @@ bool OpenSide(std::uint8_t ours, bool inWatson, bool inDogtown) {
   if (!Open(ours, Gate::Dogtown) && inDogtown)
     return false;
   return true;
+}
+
+bool Grounded(bool traced, std::uint16_t flags) {
+  const auto move = movement::Unpack(flags);
+  const auto placement = movement::PlacementOf(move);
+  return traced || (move.known && ((placement == movement::Placement::Ground &&
+                                    move.detailed != movement::Detailed::NotInBaseLocomotion) ||
+                                   placement == movement::Placement::Swim));
 }
 
 Strand Stranded(std::uint8_t ours, bool lifted, bool grounded, const std::optional<Spot> &joined) {

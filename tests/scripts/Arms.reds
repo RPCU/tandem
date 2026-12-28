@@ -188,6 +188,95 @@ public class TandemVmTestArms {
     TandemVmEqualStr(TandemVmGetStr("drawn"), "4m 0m ", "put away");
   }
 
+  // A test's style waits until our V's arms have been away for 3 s: changed
+  // sooner, the engine left their parts on V (a reset killed the game,
+  // 2026-12-28 09:24).
+  public static func TestAStyleWaitsForTheArms() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let wait = new TandemStyleWait();
+    wait.m_player = player;
+    wait.m_next = "test style off#1";
+    player.tandemStyleNext = wait.m_next;
+    TandemVmSetInt("fists", 1);
+    let i = 0;
+    while i < 20 {
+      wait.Call();
+      i += 1;
+    }
+    TandemVmEqualInt(TandemStyleTest.Waits(player), 1, "its arms are out");
+    TandemVmSetInt("fists", 0);
+    i = 0;
+    while i < 11 {
+      wait.Call();
+      i += 1;
+    }
+    TandemVmEqualInt(TandemStyleTest.Waits(player), 1, "not away long enough");
+    wait.Call();
+    TandemVmEqualInt(TandemStyleTest.Waits(player), 0, "away for 3 s: changed");
+    // Out for good: given up, and never changed under them.
+    TandemVmSetInt("fists", 1);
+    wait.m_looks = 0;
+    player.tandemStyleNext = wait.m_next;
+    i = 0;
+    while i < 80 {
+      wait.Call();
+      i += 1;
+    }
+    TandemVmEqualStr(TandemVmGetStr("log"), "test style: our V's arms are still out after 20 s: its style is not changed", "said");
+    TandemVmSetInt("fists", 0);
+  }
+
+  // The game's own style changes wait for our V's arms too (a jacket put on
+  // with them out).
+  public static func TestTheGamesStyleWaitsForTheArms() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetTime(10.0);
+    TandemVmSetInt("fists", 0);
+    TandemVmAssert(!TandemArmStyleWait.Busy(player), "never out: at once");
+    TandemVmSetInt("fists", 1);
+    TandemVmAssert(TandemArmStyleWait.Busy(player), "out: it waits");
+    TandemVmSetInt("fists", 0);
+    player.tandemArmsAwayAt = TandemArmStyleWait.Now(player) - 1.0;
+    TandemVmAssert(TandemArmStyleWait.Busy(player), "just away: it waits");
+    player.tandemArmsAwayAt = TandemArmStyleWait.Now(player) - 3.5;
+    TandemVmAssert(!TandemArmStyleWait.Busy(player), "away for 3 s: now");
+    TandemVmAssert(!TandemArmStyleWait.Busy(null), "no V yet (a load): at once");
+  }
+
+  // Its look's arms alone are others (a glamdoc's style), its drawn ones out:
+  // those go first, nothing is drawn meanwhile, and they come back over the new
+  // ones, whose names are read then.
+  public static func TestDrawnArmsMakeRoomForTheLooks() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let him = VmScene.Npc(5003ul, t"Character.TandemPuppetMa", new Vector4(0.0, 6.0, 0.0, 1.0));
+    let puppet = new TandemPuppet();
+    puppet.bodyOn = true;
+    TandemVmSetStr("drawn", "");
+    TandemVmSetInt("drawAnswer", 3);
+    TandemArms.VmTestOther(puppet, him, t"Items.MantisBlades");
+    puppet.armsSeen = 3;
+    puppet.armsPainted = true;
+    ArrayPush(puppet.armsUnpainted, null);
+    TandemVmSetInt("drawAnswer", -2);
+    TandemArms.MakeRoom(puppet, him);
+    TandemVmEqualInt(puppet.armsPut, 1, "busy: still on it");
+    TandemVmSetInt("drawAnswer", 0);
+    TandemArms.MakeRoom(puppet, him);
+    TandemVmEqualInt(puppet.armsPut, 0, "off it");
+    TandemVmEqualInt(puppet.armsSeen, 0, "its own arms are seen again");
+    TandemVmEqualInt(ArraySize(puppet.armsUnpainted), 0, "no part of it stays held back");
+    TandemVmAssert(!puppet.armsPainted, "the next ones wait for their colours again");
+    TandemVmSetInt("drawAnswer", 3);
+    TandemArms.VmTestOther(puppet, him, t"Items.MantisBlades");
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "1m 0m 0m ", "not drawn again before the look has its arms");
+    puppet.armsWait = false;
+    TandemArms.VmTestOther(puppet, him, t"Items.MantisBlades");
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "1m 0m 0m 1m ", "in the new style");
+  }
+
   // The meshes the engine puts on a partner's body for the cyberware in its
   // hand are not its own: switched off with them, its sleeves were empty
   // (pair-arms' log, 2026-12-24: these are its names).

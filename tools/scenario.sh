@@ -779,6 +779,7 @@ peer() {
 # $out/relay.log. Nothing outside the harness to start first: a RELAY
 # naming this machine where none ran (b29-b32) failed coop-code and
 # coop-host-id on every sweep.
+# relay_here [FLAGS]: tandem-relay serve's own, after the harness's.
 relay_pid=''
 relay_here() {
   local anya_ip here_ip relay_port bin=build/linux/relay/tandem-relay i
@@ -805,7 +806,7 @@ relay_here() {
   mkdir -p "$(dirname "$bin")" "$out"
   (cd relay && go build -o "../$bin" ./cmd/tandem-relay) || fail "the relay did not build (go build ./cmd/tandem-relay)"
   nohup "$bin" serve --udp ":$relay_port" --http 127.0.0.1:0 --readers 1 --host-tokens= \
-    --allow-any-host --expect-public-clients=false --drain-timeout 0s >"$out/relay.log" 2>&1 &
+    --allow-any-host --expect-public-clients=false --drain-timeout 0s "$@" >"$out/relay.log" 2>&1 &
   relay_pid=$!
   for i in $(seq 1 50); do
     grep -q '"msg":"relay up"' "$out/relay.log" && break
@@ -1511,7 +1512,12 @@ node_prop() {
       at "$(awk -v x="$x" -v y="$y" -v z="$z" 'BEGIN { print x + 1.5, y, z }')" try || continue
     fi
     query body prop "$name"
-    [ "$body" != none ] && [ "$body" != broken ] || continue
+    case $body in
+    none | broken | gone)
+      note "a world node's body passed over: $name is $body in our world"
+      continue
+      ;;
+    esac
     read -r bx by bz how _ kin _ <<<"$body"
     prop=${name%/*} prop_part=${name#*/} prop_from="$x $y $z" prop_at="$bx $by $bz"
     note "a world node's body: $name, placed at $x $y $z, here at $prop_at ($how, kinematic $kin)"

@@ -802,6 +802,8 @@ read):
 | `mounted [player N \| puppet]` | `RECORD SLOT ENTITYHASH` of the vehicle our V (player N's puppet, the first remote player's) is mounted in (`MountingFacility`) |
 | `held [player N \| puppet]` | `RIGHT LEFT HOW`: the records in the right and left hand slots of our V (player N's puppet, the first remote player's; `none`: empty; `TransactionSystem`) and `dual` when the game dual wields them (our V: its state machine's `IsDualWielding`; a puppet: two weapons in hand, both tagged `DualWield`), else `single` |
 | `npc ID health` | a shared NPC's health, percent: our own NPC or our proxy |
+| `npc ID hurt` | the share of its health our V's hits took, percent |
+| `npc ID bounty` | the street cred the game drew for it |
 | `npc ID position` | where it stands here, our own or our proxy: X Y Z (2 decimals) |
 | `wanted` | our V's wanted level, 0..5 (`PreventionSystem.GetHeatStageAsInt`) |
 | `attitude group NAME` | `V a/b puppet c/d`: the group's relation to V's group / V's to it, then to the first puppet's group / its to it (`AttitudeSystem.GetAttitudeRelation`, the group table; 0 friendly, 1 neutral, 2 hostile) |
@@ -1085,7 +1087,9 @@ RRGGBB[,RRGGBB][@HUE]` gives the car a custom paint (`CarPaint`: its
   `--host-key HEX` (32 hex digits; host, with `--relay`): binds that host
   ID on the relay and tells it to guests (`HostCard`), logging `host ID
 HEX (open to a join by it)`; `--host-invite`: bound, not open to a join
-  by it (relay.md, "Host IDs"; scenario `coop-host-id`).
+  by it (relay.md, "Host IDs"; scenario `coop-host-id`). `join --host-id HEX
+--relay …`: a past guest that knows the ID and has no code
+  (`pair-invite-back`: refused).
 - `--protocol N` (any mode): a game of another release: its Hello says
   protocol N (`Identity::protocol`), and as a host it takes only guests of
   N; `--hello-layout old` lays its Hello out as protocol 6's, which no later

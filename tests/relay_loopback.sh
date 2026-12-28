@@ -101,6 +101,20 @@ if [ -z "$joined" ]; then
 fi
 echo "tandem-peer hosted at the entrance with no token (a proof of work) and joined by code $code at another replica"
 
+# An invite-only host, and one that knows its ID and has no code: refused.
+key=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
+"$peer" host --mode idle --port 0 --relay "$replica0" --host-key "$key" --host-invite >"$work/invite.log" 2>&1 &
+id=$(wait_for "$work/invite.log" 's/.*host ID \([0-9a-f]\{32\}\) (invite only).*/\1/p')
+code=$(wait_for "$work/invite.log" 's/.*join code \([0-9A-Z-]*\) .*/\1/p')
+sleep 1 # (the ID is bound as the host registers, beside its code)
+"$peer" join --host-id "$id" --relay "$replica0" --mode idle >"$work/stranger.log" 2>&1 || true
+if [ -z "$id" ] || [ -z "$code" ] || ! grep -q 'session ended: .*not open to a join by its ID' "$work/stranger.log"; then
+  echo "tandem-peer join --host-id of an invite-only host: not refused as such" >&2
+  cat "$work/invite.log" "$work/stranger.log" >&2
+  exit 1
+fi
+echo "an invite-only host refused one that knows its ID"
+
 # Behind a tunnel that says who its clients are in PROXY v2 headers
 # (playit.gg): the relay trusts only the forwarder's address (127.0.0.2),
 # which keeps a socket per client and sends the header first on each.

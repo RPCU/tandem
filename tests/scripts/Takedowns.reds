@@ -88,6 +88,8 @@ public abstract class VmStubsTakedowns {
     return TandemVmGetInt("reach") != 0;
   }
 
+  public static func TandemNative_SendNpcHold(npc: Uint32, player: Uint32, how: Int32, name: CName) -> Void {}
+
   public static func TandemNative_SendNpcActionReply(player: Uint32, npc: Uint32, kind: Int32, accepted: Bool, reason: Int32) -> Void {
     TandemVmSetStr("reply", s"to \(player) npc \(npc) kind \(kind) accepted \(accepted) reason \(reason)");
   }
@@ -153,7 +155,34 @@ public abstract class VmTakedowns {
   }
 }
 
+@wrapMethod(TandemCorpses)
+public static func Watch(game: GameInstance, npc: Uint32, id: EntityID) -> Void {
+  TandemVmSetStr("read anew", TandemVmGetStr("read anew") + s"\(npc) ");
+  wrappedMethod(game, npc, id);
+}
+
+@addMethod(TandemTakedowns)
+public func VmTestOwn(npc: Uint32, kind: Int32) -> Void {
+  this.LiesAnew(npc, kind);
+}
+
 public class TandemVmTestTakedowns {
+  // A body of ours carried off and put down, long after its death: where it
+  // then lies is read and told anew; not one that lives.
+  public static func TestADroppedBodyIsReadAnew() -> Void {
+    let takedowns = VmTakedowns.Scene();
+    TandemVmSetStr("read anew", "");
+    takedowns.VmTestOwn(40u, 8);
+    TandemVmEqualStr(TandemVmGetStr("read anew"), "", "it lives");
+    let body = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9401ul));
+    VmScene.Pools().Set(body.GetEntityID(), gamedataStatPoolType.Health, 0.0);
+    takedowns.VmTestOwn(40u, 7);
+    TandemVmEqualStr(TandemVmGetStr("read anew"), "", "picked up: not yet");
+    takedowns.VmTestOwn(40u, 8);
+    takedowns.VmTestOwn(40u, 9);
+    TandemVmEqualStr(TandemVmGetStr("read anew"), "40 40 ", "put down, thrown");
+  }
+
   // No puppet of that player here: not possible (1).
   public static func TestNoPuppet() -> Void {
     let takedowns = VmTakedowns.Scene();
@@ -186,6 +215,19 @@ public class TandemVmTestTakedowns {
     TandemVmEqualStr(TandemVmGetStr("reachAsked"), "", "no reach for a drop");
     TandemVmEqualStr(TandemVmGetStr("late"), "kind 8 finisher false held false theirs false", "what the rule was asked");
     TandemVmEqualStr(TandemVmGetStr("reply"), "to 2 npc 40 kind 8 accepted false reason 4", "not theirs to drop");
+  }
+
+  // A takedown accepted: whatever the game's effect kills the body with, it is
+  // that player's (Assists.reds Taken), until they let it go.
+  public static func TestATakedownIsItsPlayers() -> Void {
+    let takedowns = VmTakedowns.Scene();
+    let game = GetGameInstance();
+    let body = GameInstance.FindEntityByID(game, EntityID.FromHash(9401ul)) as NPCPuppet;
+    takedowns.VmTestRequest(40u, 2u, 4);
+    TandemVmEqualStr(TandemVmGetStr("reply"), "to 2 npc 40 kind 4 accepted true reason 0", "played");
+    TandemVmAssert(body.tandemTakenBy == EntityID.FromHash(9402ul), "theirs");
+    takedowns.VmTestRequest(40u, 2u, 2);
+    TandemVmAssert(!EntityID.IsDefined(body.tandemTakenBy), "let go: nobody's");
   }
 
   // A grab of one down: not possible (1), the reach never asked.
@@ -224,6 +266,17 @@ public class TandemVmTestTakedownsShared {
     TandemVmAssert(takedowns.DefersDeath(41u, 2u, true), "our takedown plays: after it");
     takedowns.VmTestHeldBy(42u, 1u, 3);
     TandemVmAssert(!takedowns.DefersDeath(42u, 1u, true), "a partner's takedown: at once");
+  }
+
+  // While our takedown plays, the death its owner said waits: the copy is no
+  // orphan, though its owner shares it no more (pair-takedown-pay, 2026-12-28:
+  // removed 3 s after the kill, before it had died here).
+  public static func TestADeathThatWaits() -> Void {
+    let takedowns = TandemVmTestTakedownsShared.Guest();
+    takedowns.VmTestHeldBy(41u, 2u, 3);
+    TandemVmAssert(!takedowns.DeathWaits(41u), "alive for its owner");
+    TandemVmAssert(takedowns.DefersDeath(41u, 2u, true), "after the animation");
+    TandemVmAssert(takedowns.DeathWaits(41u) && !takedowns.DeathWaits(42u), "it is known to be dead");
   }
 
   // The layers a body got, "+Grapple -BossTakedownLayer", from its events.

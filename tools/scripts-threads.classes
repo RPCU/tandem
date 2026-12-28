@@ -84,6 +84,7 @@ LoadingScreenLogicController < ILoadingLogicController < inkLogicController < in
 MappinUIUtils
 MarketSystem < IMarketSystem < ScriptableSystem < IScriptableSystem < IScriptable
 MeleeAttackGenericEvents < MeleeEventsTransition < MeleeTransition < DefaultTransition < StateFunctor < IScriptable
+MeleeLeapDecisions < MeleeTransition < DefaultTransition < StateFunctor < IScriptable
 MeleeProjectile < BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
 MeleeStrongAttackEvents < MeleeAttackGenericEvents < MeleeEventsTransition < MeleeTransition < DefaultTransition < StateFunctor < IScriptable
 MenuScenario_ArcadeMinigame < MenuScenario_BaseMenu < inkMenuScenario < IScriptable

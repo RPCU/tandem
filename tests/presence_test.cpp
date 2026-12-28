@@ -1138,22 +1138,41 @@ TEST_CASE("presence: a partner's eyes glow on a call, scanning and hacking, one 
   CHECK(eyes(proto::kPresenceCall, 0, true, Status::Up, true) == Eyes::Cut);
 }
 
-TEST_CASE("corpses: one that lies apart is seen to as our V comes near, never under its eyes") {
+TEST_CASE("corpses: one that lies apart is seen to as our V comes near, not under its eyes") {
   using presence::SettleBody;
   using enum presence::SettleStep;
   // Too far, or no body: left.
   for (const float metres : {-1.f, 70.5f, 82.f, std::nanf("")})
-    CHECK(SettleBody(metres, false, 0, -1.f) == Wait);
+    CHECK(SettleBody(metres, false, 0, -1.f, 9.f) == Wait);
   // Past 25 m it is too small to be seen moving; nearer, out of the picture.
-  CHECK(SettleBody(70.f, true, 0, -1.f) == Try);
-  CHECK(SettleBody(25.f, true, 0, -1.f) == Try);
-  CHECK(SettleBody(24.f, true, 0, -1.f) == Wait);
-  CHECK(SettleBody(24.f, false, 0, -1.f) == Try);
-  // Once a second, ten times; walked away from, it waits, and is not given up.
-  CHECK(SettleBody(40.f, false, 3, 0.5f) == Wait);
-  CHECK(SettleBody(40.f, false, 9, 1.f) == Try);
-  CHECK(SettleBody(40.f, false, 10, 1.f) == Fail);
-  CHECK(SettleBody(90.f, false, 10, 1.f) == Wait);
+  CHECK(SettleBody(70.f, true, 0, -1.f, -1.f) == TryFar);
+  CHECK(SettleBody(25.f, true, 0, -1.f, -1.f) == TryFar);
+  CHECK(SettleBody(24.f, true, 0, -1.f, -1.f) == Wait);
+  CHECK(SettleBody(24.f, false, 0, -1.f, -1.f) == Try);
+  // Seen, but far off its place: put right all the same.
+  CHECK(SettleBody(24.f, true, 0, -1.f, 0.9f) == Wait);
+  CHECK(SettleBody(2.f, true, 0, -1.f, 1.1f) == Try);
+  // Once a second; ten times near it. From farther it is tried for as long as
+  // our V is there and not given up: nobody can tell from there how it lies.
+  CHECK(SettleBody(20.f, false, 3, 0.5f, 0.f) == Wait);
+  CHECK(SettleBody(20.f, false, 9, 1.f, 0.f) == Try);
+  CHECK(SettleBody(20.f, false, 10, 1.f, 0.f) == Fail);
+  CHECK(SettleBody(40.f, false, 10, 0.5f, 0.f) == Wait);
+  CHECK(SettleBody(40.f, false, 10, 1.f, 0.f) == TryFar);
+  CHECK(SettleBody(90.f, false, 10, 1.f, 0.f) == Wait);
+}
+
+TEST_CASE("corpses: a body off its place moves unseen, one hanging or sunk at once") {
+  using presence::MayMoveBody, presence::OffBy;
+  CHECK(OffBy(0.3f, 0.4f, 0.f) == doctest::Approx(0.5f));
+  // Half a metre up or down is as a metre along the ground.
+  CHECK(OffBy(0.f, 0.f, -0.6f) == doctest::Approx(1.2f));
+  CHECK(MayMoveBody(5.f, false, 0.4f));
+  CHECK_FALSE(MayMoveBody(5.f, true, 0.4f));
+  CHECK_FALSE(MayMoveBody(5.f, true, -1.f));
+  CHECK(MayMoveBody(5.f, true, OffBy(0.f, 0.f, 0.6f)));
+  CHECK(MayMoveBody(5.f, true, 1.2f));
+  CHECK(MayMoveBody(25.f, true, 0.4f));
 }
 
 TEST_CASE("corpses: of two who see a body, the lowest player's word, once") {

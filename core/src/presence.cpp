@@ -717,12 +717,22 @@ std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs, std:
   return out;
 }
 
-SettleStep SettleBody(float metres, bool inView, int tries, float since) {
+float OffBy(float dx, float dy, float dz) {
+  return std::max(std::sqrt(dx * dx + dy * dy + dz * dz), 2.f * std::fabs(dz));
+}
+
+bool MayMoveBody(float metres, bool inView, float off) {
+  return !inView || !(metres < kSettleUnseen) || off > kSettleOff;
+}
+
+SettleStep SettleBody(float metres, bool inView, int tries, float since, float off) {
   if (!(metres >= 0.f && metres <= kSettleReach) || (since >= 0.f && since < kSettleEvery))
     return SettleStep::Wait;
+  if (metres >= kSettleUnseen)
+    return SettleStep::TryFar;
   if (tries >= kSettleTries)
     return SettleStep::Fail;
-  return inView && metres < kSettleUnseen ? SettleStep::Wait : SettleStep::Try;
+  return MayMoveBody(metres, inView, off) ? SettleStep::Try : SettleStep::Wait;
 }
 
 void SeenRests::Asked(proto::NpcId npc) {

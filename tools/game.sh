@@ -48,6 +48,8 @@
 #                              when the DLL, tweaks or role changed
 #   tools/game.sh healthy      the game plays and its game thread ticks (its run's
 #                              logs say so, or it takes a command)
+#                              (TANDEM_PARTS_STRETCH=20: then every body's
+#                              parts handed to the engine 20 at a time)
 #   tools/game.sh test-reset   one known state (cmd test reset: on foot, up, healed,
 #                              at the test field, tests' leftovers gone); prints
 #                              its result, fails unless "ready"
@@ -1157,7 +1159,13 @@ test_reset() {
     return 1
   }
   echo "${line#*] }"
-  case $line in *'test reset: ready'*) skip_choices && return 0 ;; esac
+  case $line in *'test reset: ready'*)
+    skip_choices || return 1
+    # A run with the parts guard at work on every body (engine/partsguard.hpp).
+    [ -z "${TANDEM_PARTS_STRETCH:-}" ] || cmd test parts stretch "$TANDEM_PARTS_STRETCH" >/dev/null
+    return 0
+    ;;
+  esac
   return 1
 }
 

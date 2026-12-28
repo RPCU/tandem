@@ -45,6 +45,10 @@
 //   mounted [player N | puppet]  the vehicle and seat our V (or player N's
 //                         puppet, or the first remote player's) is mounted
 //                         in: RECORD SLOT ENTITYHASH
+//   loose [puppet]        our V's parts (or the first remote player's
+//                         puppet's): all, and those that hang from no other,
+//                         which the engine has room for 192 of (-1: not
+//                         known); their names go to the log
 //   arms                  the first remote player's puppet, its arms as they
 //                         show: "RECORD own N hands N other N", the arm
 //                         cyberware in its hand (none), its own arm parts on,
@@ -64,6 +68,8 @@
 //                         gunner), or player N's as we last heard them
 //   npc ID health         a shared NPC's health, percent: our own NPC or
 //                         our proxy of it
+//   npc ID hurt           the share of its health our V's hits took, percent
+//   npc ID bounty         the street cred the game drew for it
 //   npc ID position       where it stands here, our own or our proxy of it:
 //                         X Y Z (2 decimals)
 //   threat puppet         the largest threat value an NPC we run near our V
@@ -347,6 +353,20 @@ public class TandemTestQuery {
       if IsDefined(who) {
         value = TandemTestQuery.Mounted(game, who);
       }
+    } else if Equals(what, "loose") {
+      let whose: ref<GameObject> = player;
+      if Equals(arg, "puppet") {
+        let them = system.PuppetPlayers();
+        whose = null;
+        if ArraySize(them) > 0 {
+          whose = system.PuppetOf(them[0]);
+        }
+      }
+      if IsDefined(whose) {
+        let all = whose.GetComponents();
+        value = s"\(ArraySize(all)) \(TandemNative.LooseParts(whose))";
+        TandemNative.Log(s"loose parts\(Equals(arg, "puppet") ? " (puppet)" : ""): \(TandemNative.LoosePartNames(whose))");
+      }
     } else if Equals(what, "arms") {
       value = TandemArms.Report(system);
     } else if Equals(what, "hands") {
@@ -396,6 +416,21 @@ public class TandemTestQuery {
         if EntityID.IsDefined(id) && IsDefined(npc) {
           value = TandemTestQuery.Health(game, npc);
         }
+      }
+    } else if Equals(what, "npc") && count > 4 && Equals(words[4], "hurt") {
+      // (combat-shared-xp) The share of its health our V's hits took (Assists.reds).
+      let owners = system.Npcs();
+      let struck = IsDefined(owners) ? GameInstance.FindEntityByID(game, owners.EntityOfNpc(Cast<Uint32>(StringToInt(arg, 0)))) as NPCPuppet : null;
+      if IsDefined(struck) {
+        value = FloatToStringPrec(struck.tandemHurt, 1);
+      }
+    } else if Equals(what, "npc") && count > 4 && Equals(words[4], "bounty") {
+      // (combat-shared-xp) The street cred the game drew for it (its Bounty).
+      let sharers = system.Npcs();
+      let worth = IsDefined(sharers) ? GameInstance.FindEntityByID(game, sharers.EntityOfNpc(Cast<Uint32>(StringToInt(arg, 0)))) as NPCPuppet : null;
+      if IsDefined(worth) {
+        let bounty = worth.GetBounty();
+        value = IntToString(bounty.m_streetCredAmount);
       }
     } else if Equals(what, "npc") && count > 4 && Equals(words[4], "position") {
       let walkers = system.Npcs();
@@ -530,7 +565,7 @@ public class TandemTestQuery {
       value = "unknown";
     }
     if Equals(value, "unknown") {
-      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, restrictions, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], weapons [player N], npc ID health|position, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
+      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, restrictions, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], weapons [player N], npc ID health|position|hurt|bounty, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
       return;
     }
     TandemNative.Log(s"test query: \(asked) = \(value)");

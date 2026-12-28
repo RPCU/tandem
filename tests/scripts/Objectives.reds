@@ -14,7 +14,7 @@ public abstract class VmStubsObjectives {
   }
 
   public static func TandemStory_Frozen() -> Bool {
-    return true;
+    return TandemVmGetInt("thawed") == 0;
   }
 
   // story::PinFor's kPinAtPlace: no proxy, no pin of the game's own here.

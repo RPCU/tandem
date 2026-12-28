@@ -207,6 +207,8 @@ found through this table, each number once.
 | 13.215 | A world node instance's wake (its woke bit, a hit with no impulse); a body's changes queued, a later one of a kind overwriting the first; the fracture notice at a wake; the bag and postal box by the test field | `devices.md` |
 | 13.216 | How a vendor's default dialogue waits for V: its talk choice's reach (Misty: 2.8 m, 82°, the scene's interaction shape); where Misty and Viktor stand (sectors); the targeting system did not list Misty, never shared by the host | `story.md` |
 | 13.217 | A crowd car's riders: spawned by its occupant spawner only with the car's full appearance (17.3 m gate), kept mounted but detached while far from the camera: not found, not shareable | `traffic-police.md` |
+| 13.564 | Why a far body never ragdolls again, and why a laid one never slept: the engine drops requests while its component says active, and no handler takes `RagdollPutToSleepEvent`; the engine's own sleep of a ragdoll (code 0x0D per actor) | `presence.md` |
+| 13.563 | A kill with no hit is paid to whoever did the body its last damage, whenever that was (takedown, thrown body, kill effect): `FindAndRewardKiller` reads the damage history before the V `Kill` names | `combat.md` |
 | 13.562 | V's own attacks drop every living friend from what they struck, before a hit is made: the engine's `PlayerIgnoreFriendlyAndAlive` (guns, `strongmelee`, `quickmelee`), the scripts' `IgnoreFriendlyTargets` (`melee`, monowire); grenades and thrown blades ask neither | `combat.md` |
 | 13.561 | A car joins the traffic in one frame out of the camera's sight, by driving in it: 82 of 165 handed over jumped 4.85 m; none in our V's sight, `useKinematic` on or off | `traffic-police.md` |
 | 13.560 | A crowd car whose look is a family's first: drawn as any of the family (`parentAppearance`), saying the first: other colours on a partner's screen; the paint is on its body's mesh | `traffic-police.md` |
@@ -367,9 +369,14 @@ found through this table, each number once.
 | 13.530 | A person's look that is a family's first (`parentAppearance`) is drawn as any of the family, rolled as the body is built, the entity answering the first: other clothes on a partner's screen; the request's field that names one | `appearance.md` |
 | 13.519 | A V's chosen breast size and genitals show on a bare body alone: the controller, the slots and tags it asks, and what a puppet's follows | `appearance.md` |
 | 13.531 | The gorilla arms have a rig of their own: the forearms' plates, twist and elbow bones are leaves no garment hangs on; which of their pieces hold the hand | `appearance.md` |
+| 13.532 | A styled arm's plates: their picture is light grey where a colour goes, a mask says which; the material's own pair is read by nothing; the engine takes a picture made at run time | `appearance.md` |
+| 13.533 | The parts of a body that hang from no other are gathered in a list of 192, with no check: one more crashes the game; Barghest's holstered gorilla arms are named as drawn ones | `appearance.md` |
 | 13.515 | A bump throws an NPC off its bike by script (`HandleBikeCollisionReaction`): a ragdoll at 0.30 s, out of the seat at 0.40 s, from 6.5 m/s (a player's 13); a partner's puppet on a copy too | `vehicles.md` |
 | 13.518 | A car hitting V on foot (`gameOnCarHitPlayer`): two makers, the push 0 to 500 as the car's speed goes 0 to 50 m/s | `vehicles.md` |
 | 13.525 | The routes on the minimap and the world map: a line widget each (quest, tracked by hand, Delamain, autodrive), the first two bound to one yellow, Delamain's to a purple | `ui.md` |
+| 13.640 | One release too many, and how the allocator then fails (`0x140291c43`, `0x1406d407d`); every handle tandem's C++ holds, read | `re.md` |
+| 13.641 | The move component's lock: around a controller's Attach and Detach, not around its send (`0x14223A881`); two threads never detach one controller; a send meeting a detach of the game's not excluded, closed on our side | `puppets.md` |
+| 13.642 | An NPC our lists held past its world, and the release too many it makes: `gameComponent.persistentState` let go with no reference left, as the next world's systems are made; the lists weak now | `re.md` |
 
 ## Top traps (one line each)
 

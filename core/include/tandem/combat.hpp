@@ -592,8 +592,24 @@ public:
   // What of `damage` lands: the hits of shot `shot` take `cap` together at
   // most (0 or less: no cap). `whole`: an attack whose damage the game sets
   // itself (an explosion's fixed share of V's health) lands whole when it is
-  // the shot's first. Shot 0 (no shot: a tick of a burn): that hit alone.
+  // the shot's first. Shot 0 (no shot): that hit alone.
   float Lands(std::uint32_t shot, float damage, float cap, bool whole);
+  // A hit of `from`, of shot `shot`, landed `lands` and leaves an effect of
+  // `kind` (Leaves::Burn…) on our V: from here on `from`'s ticks of that kind
+  // are that shot's, until none has come for kQuiet. `now`: the game's
+  // simulated time, seconds (a tick's own clock: it stops in a pause).
+  enum class Leaves : std::uint8_t { None = 0, Burn = 1, Poison = 2, Shock = 3, Bleed = 4 };
+  // (The game's effects tick every 0.1 to 2.5 s, 2.51's TweakDB.)
+  static constexpr float kQuiet = 3.f;
+  void Left(std::uint32_t shot, proto::PlayerId from, Leaves kind, float lands, float now);
+  // What of a tick's `damage` lands: the attack that left it, its hits and its
+  // ticks take `cap` together at most (one fire blast took 84 % of a healthy
+  // partner, 2026-12-27). One nobody is known to have left: that tick alone.
+  // (A tick names no attack: one of the same kind and player that starts while
+  // a known one runs counts to that one.)
+  float Ticks(proto::PlayerId from, Leaves kind, float damage, float cap, float now);
+  // Our V went down, or got up: what was left on it is over.
+  void Forget();
   void Clear();
 
 private:
@@ -607,6 +623,11 @@ private:
   };
   std::map<proto::PlayerId, Sent> m_sent;
   std::map<proto::PlayerId, std::uint32_t> m_last;
+  struct LeftBy {
+    Taken taken;
+    float at{}; // its last hit or tick
+  };
+  std::map<std::pair<proto::PlayerId, Leaves>, LeftBy> m_left;
   std::array<Taken, 32> m_taken{}; // by shot number: the last ones
   std::uint32_t m_shots{};
 };

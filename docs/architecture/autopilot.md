@@ -221,6 +221,8 @@ pause menu, the map or Steam's overlay.
 | `fight`                              | gun, quickhack, fists on a hostile NPC (a proxy as a guest) |                                   |
 | `arms`                               | the arms drawn: light swings, charged ones, until it falls  | `test arms RECORD` first          |
 | `stealth`, `grab`                    | crouch up to an NPC, non-lethal takedown; grab then kill    |                                   |
+| `throw-gadget`                       | the gadget on the button, held and let go                   | `test gadget RECORD`, `rb=mouse2` |
+| `leap-ahead`, `quick-melee`          | a charged blow held and let go; a gun's quick melee         | the blade, the gun in hand        |
 | `sandevistan`                        | the operating system on, a sprint in slowed time            | V wears one                       |
 | `down`                               | health to nothing, revived by the other player              | a session, `tandem-peer --revive` |
 | `call`                               | a test call comes in, V answers                             | a session                         |

@@ -1,0 +1,12 @@
+# The gadget on our V's button (`test gadget RECORD`) thrown once where V
+# looks: the button held, as a player who aims it, then let go. The scenario
+# puts its `act look X Y Z S` at "# LOOK". On a keyboard: --keys rb=mouse2
+# (the pilot binds no key to rb).
+limit 25
+needs veh == 0
+# LOOK
+wait 1
+hold rb
+wait 1
+release rb
+wait 1

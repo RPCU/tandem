@@ -87,7 +87,7 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   in its own clothes), built again as their V once their look has keys.
   A body wears one look for its life: the engine's appearance change only
   adds the keys it is given (research `appearance.md` §5), so a puppet whose
-  player's keys change (a mirror's hair, a ripperdoc's arms, their own look
+  player's keys change (a mirror's hair, their own look
   after a stand-in's) is built again and the new body dressed
   (`ApplyRemoteLook` -2, `puppets::RelookStep`; the same keys again are
   skipped; a new body's entity id forgets what an earlier entity of that id
@@ -325,8 +325,11 @@ arms area holds, never the game's `GetActiveMeleeWare`, weapons only, which
 left the launcher out, its category Cyberware), any
 other the plain `holstered_default`; a group our V's state gives no keys
 for sends the plain arms (fallback `arms look`). A change of arms at a
-ripperdoc is a change of look: the puppet is built again with it
-(`puppets::RelookStep`). Drawn: the cyberware's weapon item in the puppet's
+ripperdoc or a glamdoc is a change of look whose arms alone differ
+(`puppets::ArmsAlone`: what comes after the torso): taken off and put on in one
+change on the same body (`engine/look.cpp` `SwapArms`), where a new body is gone
+for 1.5 s; drawn arms go first and come back after (`ApplyRemoteLook` -4,
+`TandemArms.MakeRoom`). Scenario `arms-swap`, not yet run in game. Drawn: the cyberware's weapon item in the puppet's
 hand brings arms and hands of its own, whose meshes the engine puts on the
 body's own list of components, named as its own are. The puppet's own arms
 (its look's: the plain arms, the holstered cyberware's, kind 1 of
@@ -379,15 +382,28 @@ sleeve and a launcher under one are the game's own look, as in photo mode:
 nothing read in it changes a coat for a drawn arm (research §13.521; our V
 in photo mode, in a coat, not looked at yet).
 A style's
-two colours are one pair a scene, the renderer's, read by a style's plates
-alone: `Appearance.armColours` says its player's, and while our own V has no
-style the first partner there with one has theirs on (`TandemArmColours`, core
-`puppets::SceneArmColours`), ours back as they leave, as we choose a style, as
-the session or the world ends, and looked at again when the game hands ours
-over (`tandemSetOurs`); nothing of it is saved, and nothing is asked of the
-engine without such a partner. With a style on both, each game shows its own
-V's colours on both. Lines: `arm colours: player N's, our V has no style`,
-`arm colours: our own V's again` (`arms-colours`, not run yet). Scenario `pair-arms`: a
+two colours are one pair a scene, the renderer's, our own V's, read by a style's
+plates alone; `Appearance.armColours` says each player's. **A partner's plates
+have a picture of their own**: made on the file thread from the arm's own two
+pictures (light grey where a colour goes, a mask of which; `armpaint::Paint`,
+some 30 ms and 1 MB of video memory a picture of 512 a side, a third more with its smaller
+sizes), given to the engine as a texture (`engine/armpicture.*`) and put on a copy of the plates'
+material, in an appearance added to the loaded mesh for that pair
+(`engine/armtint.*`; research appearance.md §13.532). Looked at once a second
+and each tick while an arm is drawn: the drawn arm's parts are off, its own arms
+on, until theirs is there, 3 s at most (`TandemArms.Painted`, core
+`puppets::PlatesStep`). A pair's pictures
+are let go once nobody here wears it, after 10 s, all at once with the last; the
+looks and materials stay in their mesh until the engine lets go of that (nothing
+of ours is taken out of a loaded mesh), at most 16 pairs at once. A picture that cannot
+be made: `arm tint` is degraded, and the scene's pair is the first styled
+partner's while our own V has no style (`TandemArmColours`, core
+`puppets::SceneArmColours`), looked at again when the game hands ours over
+(`tandemSetOurs`), ours for all otherwise (`arm colours: player N's, our V has no
+style`, `arm colours: our own V's again`). Lines: `arm tint: a picture
+of …`, `arm tint: PART of LOOK in A and B: …`, `arm tint: nobody wears A and B:
+let go`. Scenarios `arms-colours`, `pair-arms-colours`, `pair-arms-wear`; tests: `test style KIND N
+A B`, `test scene A B`, `test noon` (`StyleTest.reds`). Scenario `pair-arms`: a
 close-up of each arm, drawn and put away, before any fight; a line missing
 is judged once every arm has its pictures. The launcher is drawn only while
 its button is held (`launcher.pilot`). Its clips move V's left arm alone and

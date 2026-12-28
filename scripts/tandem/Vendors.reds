@@ -52,6 +52,11 @@ public class TandemVendors {
   private let m_shop: Int32;
   // The vendor beside us while a conversation held our V (0: none), said once.
   private let m_talking: Uint32;
+  // What holds our V now (a scene at tier 2 and up, or a dialogue): since
+  // when, and when its choices were last up (Talks).
+  private let m_held: Bool;
+  private let m_heldSince: Float;
+  private let m_heldHub: Bool;
   private let m_savedVisualizers: VisualizersInfo;
   private let m_listening: Bool;
   private let m_lastScan: Float;
@@ -512,6 +517,33 @@ public class TandemVendors {
     return TandemProgress.VendorShop(body.IsVendor(), entity, far, body.IsDead(), TandemProgress.VendorDead(entity), this.Free(player), ownFound, ownVendor, ownAlive, accessible);
   }
 
+  // Whether what holds our V is a conversation (core vendors::Talks).
+  private func Talks(player: ref<PlayerPuppet>, npc: Uint32) -> Bool {
+    let tier = PlayerPuppet.GetSceneTier(player);
+    let hub = TandemPrompts.DialogUp(this.m_game) || this.HostsHub();
+    if hub || tier < 2 || !this.m_held {
+      this.m_heldSince = this.m_now;
+    }
+    this.m_held = hub || tier >= 2;
+    this.m_heldHub = this.m_held && (hub || this.m_heldHub);
+    return TandemProgress.VendorTalks(hub, tier, this.m_heldHub, this.Withheld(npc), this.m_now - this.m_heldSince);
+  }
+
+  // Our own vendor's conversation did not start for our V (quests.cpp).
+  private func Withheld(npc: Uint32) -> Bool {
+    let own = npc != 0u ? this.OwnOf(npc) : null;
+    return IsDefined(own) && TandemStory.ShopTalkWithheld(MarketSystem.GetVendorID(own));
+  }
+
+  // The host's choices, drawn on our screen and off the board (Dialogue.reds):
+  // a conversation of theirs we take part in.
+  private func HostsHub() -> Bool {
+    let story = TandemStorySystem.Get(this.m_game);
+    let dialogue = IsDefined(story) ? story.Dialogue() : null;
+    let hub: ListChoiceHubData;
+    return IsDefined(dialogue) && dialogue.DrawnHub(hub);
+  }
+
   // The game's interaction prompt on the vendor beside us: [F] Trade, its
   // name above. Shown whatever the answer: a press says why it is shut.
   private func Prompt(player: ref<PlayerPuppet>) -> Void {
@@ -520,7 +552,8 @@ public class TandemVendors {
     let shop = IsDefined(body) ? this.Decide(player, npc, body) : 3;
     // A conversation holding our V owns the key (a vendor's own dialogue
     // carries its shop's option): no prompt beside it, the game's or ours.
-    let talking = IsDefined(body) && TandemPrompts.Talking(this.m_game, player);
+    let scene = PlayerPuppet.GetSceneTier(player) >= 2;
+    let talking = this.Talks(player, npc) && IsDefined(body);
     if talking && npc != this.m_talking {
       TandemNative.Log(s"vendor: beside \(TandemVendors.NameOf(body)) (npc \(npc)): no trade prompt while a conversation holds our V (its choices own the key)");
     }
@@ -533,10 +566,12 @@ public class TandemVendors {
     }
     this.Greet(npc, body);
     this.m_shop = shop;
-    this.m_offerNpc = npc;
-    this.m_offerBody = body;
+    // (In a scene that holds our V and offers it nothing the prompt is ours,
+    // drawn: whether the game activates a body's layer then is not known.)
+    this.m_offerNpc = scene ? 0u : npc;
+    this.m_offerBody = scene ? null : body;
     let prompts = this.m_system.Prompts();
-    if IsDefined(prompts) && this.OfferProxy(prompts) {
+    if !scene && IsDefined(prompts) && this.OfferProxy(prompts) {
       // On the proxy itself, by the game's own interaction (Prompts.reds).
       this.HidePrompt();
       return;
@@ -568,7 +603,7 @@ public class TandemVendors {
     ArrayPush(visualizers.visIds, TandemVendors.HubId());
     board.SetVariant(GetAllBlackboardDefs().UIInteractions.VisualizersInfo, ToVariant(visualizers), true);
     if npc != this.m_target {
-      TandemNative.Log(s"vendor: beside \(TandemVendors.NameOf(body)) (npc \(npc), \(TandemProgress.VendorShopName(shop))): trade prompt shown");
+      TandemNative.Log(s"vendor: beside \(TandemVendors.NameOf(body)) (npc \(npc), \(TandemProgress.VendorShopName(shop))): trade prompt shown\(scene ? s" (a scene holds our V and offers it no choice: \(this.m_now - this.m_heldSince) s)" : "")");
     }
     this.m_target = npc;
     this.m_body = body;

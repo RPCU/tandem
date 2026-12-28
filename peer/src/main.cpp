@@ -232,6 +232,8 @@ struct Options {
   bool echoLook{};
   std::string lookKeys; // --look-keys DIR ("": the default)
   std::optional<unsigned> lookSeed;
+  int armsChangeSeconds{-1};    // --arms-change: a glamdoc's fists this long after we joined
+  int armsAgainSeconds{0};      // --arms-again: plain and styled in turn, this often after
   int lookChangeSeconds{-1};    // --look-change: another look this long after we joined
   std::string shape, shapeThen; // --shape, --shape-then ("": the default's)
   int shapeAtSeconds{-1};       // --shape-at: --shape-then's, this long after we joined
@@ -810,6 +812,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --public           host: listed in the relay's lobby list (the co-op menu's\n"
          "                     Public sessions), by our --name and players\n"
          "  --code CODE        join: the host's join code (needs --relay)\n"
+         "  --host-id HEX      join: by the host's ID, as a past guest with no code\n"
+         "                     (needs --relay; an invite-only host's relay refuses it)\n"
          "  --mode M           mirror | ghost | front | drive | course | path | metro |\n"
          "                     watch | region | show | idle (default mirror)\n"
          "  --region-far M     region: start this far from the other V (default 1000)\n"
@@ -862,6 +866,10 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --seed N           --look random: the same outfit every time for N\n"
          "  --look-change S    --look random: S seconds after we joined another look, its\n"
          "                     last body key left out (as after a mirror), once\n"
+         "  --arms-change S    --look random: S seconds after we joined our V has the Mox's\n"
+         "                     gorilla arms from a glamdoc, once\n"
+         "  --arms-again S     --arms-change: every S seconds after it, plain again and\n"
+         "                     back in turn, for the rest of the session\n"
          "  --barefoot S       --look random: S seconds after we joined our V takes its\n"
          "                     shoes off\n"
          "  --skin NAME        --look random: our V in that skin of the creator's\n"
@@ -2438,6 +2446,10 @@ Options Parse(int argc, char **argv) {
         options.shapeAtSeconds = 15;
     } else if (flag == "--shape-at") {
       options.shapeAtSeconds = std::max(0, Number<int>(value));
+    } else if (flag == "--arms-change") {
+      options.armsChangeSeconds = std::max(0, Number<int>(value));
+    } else if (flag == "--arms-again") {
+      options.armsAgainSeconds = std::max(1, Number<int>(value));
     } else if (flag == "--look-change") {
       options.lookChangeSeconds = Number<int>(value);
     } else if (flag == "--dress") {
@@ -2677,6 +2689,13 @@ Options Parse(int argc, char **argv) {
       if (!code)
         Usage(std::format("not a join code: {}", value));
       options.code = *code;
+    } else if (flag == "--host-id") {
+      const auto id = tandem::net::ParseHostId(value);
+      if (!id)
+        Usage("--host-id is 32 hex digits");
+      if (!options.relay)
+        options.relay.emplace();
+      options.relay->hostId = *id;
     } else if (flag == "--story") {
       options.storyFile = value;
     } else if (flag == "--restrict") {
@@ -2790,7 +2809,10 @@ Options Parse(int argc, char **argv) {
   if (options.mode == Mode::Path && options.pathFile.empty() && !options.check)
     Usage("--mode path needs --path FILE");
   if (!options.host && !options.check) {
-    if (options.address.empty() && options.code.empty())
+    const bool byId = options.relay && options.relay->hostId;
+    if (byId && (options.relay->address.empty() || !options.code.empty()))
+      Usage("--host-id needs --relay, and goes without --code");
+    if (options.address.empty() && options.code.empty() && !byId)
       Usage("join needs an address or --code");
     if (!options.code.empty() && (!options.relay || options.relay->address.empty()))
       Usage("--code needs --relay");
@@ -5858,9 +5880,11 @@ int main(int argc, char **argv) {
 
   std::string error;
   // A guest with a code but no address goes through the relay only.
-  const tandem::JoinTarget target{.address = options.address,
-                                  .port = options.port,
-                                  .relay = options.code.empty() ? std::nullopt : options.relay};
+  const tandem::JoinTarget target{
+      .address = options.address,
+      .port = options.port,
+      .relay = options.code.empty() && !(options.relay && options.relay->hostId) ? std::nullopt
+                                                                                 : options.relay};
   // A bad network: the shaper takes the public side of the direct link
   // (host: the port the others join; guest: a local port the endpoint joins),
   // the endpoint sits behind it on loopback. The relay path is not shaped.
@@ -6038,6 +6062,9 @@ int main(int argc, char **argv) {
         options.relay
             ? std::format(", and on relay {}:{}", options.relay->address, options.relay->port)
             : "");
+  else if (options.address.empty() && options.relay->hostId)
+    Log("joining by a host ID through relay {}:{} as {}", options.relay->address,
+        options.relay->port, options.name);
   else if (options.address.empty())
     Log("joining code {} through relay {}:{} as {}", tandem::net::DisplayJoinCode(options.code),
         options.relay->address, options.relay->port, options.name);
@@ -6515,6 +6542,10 @@ int main(int argc, char **argv) {
     std::optional<std::chrono::steady_clock::time_point> parkedAt;
   } summon;
   std::string showing; // --mode show: the step shown
+  // --arms-change: the same.
+  std::optional<std::chrono::steady_clock::time_point> armsChangeFrom;
+  bool armsChanged = false;
+  int armsChanges = 0;
   // --look-change: since when we are in, and whether it was sent.
   std::optional<std::chrono::steady_clock::time_point> lookChangeFrom;
   bool lookChanged = false;
@@ -8458,6 +8489,29 @@ int main(int argc, char **argv) {
           summon.boarded = true;
           puppeteer.UnparkFrom(summon.stop, nowUs);
           Log("summon: we get in our car");
+        }
+      }
+      // --arms-change: a glamdoc's style: our look's arms alone; --arms-again:
+      // off and on in turn.
+      if (options.armsChangeSeconds >= 0 && !armsChanged && endpoint->IsJoined()) {
+        if (!armsChangeFrom)
+          armsChangeFrom = now;
+        if (now >= *armsChangeFrom + std::chrono::seconds(options.armsChangeSeconds)) {
+          armsChanged = options.armsAgainSeconds == 0;
+          *armsChangeFrom += std::chrono::seconds(options.armsAgainSeconds);
+          const auto plain = RandomLook(options.body, options.voice, lookSeed, ownKeys,
+                                        options.lookPieces, ourShape);
+          auto styled = tandem::sim::StyledFists(plain);
+          if (styled.look == plain.look) {
+            armsChanged = true;
+            Log("arms change: no plain arms in our look to change (--look random, --look-keys)");
+          } else {
+            ++armsChanges;
+            options.brandArms = armsChanges % 2 == 1;
+            Log("arms change: our look sent again with {} ({})",
+                options.brandArms ? "a glamdoc's fists" : "its plain arms", armsChanges);
+            endpoint->SetLocalAppearance(withArms(options.brandArms ? std::move(styled) : plain));
+          }
         }
       }
       // --look-change: another body look, once (a mirror's, a ripperdoc's).

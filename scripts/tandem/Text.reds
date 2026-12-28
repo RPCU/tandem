@@ -451,6 +451,11 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Fallback", "Co-op hiccup: {1}");
     this.Text("Tandem-Degraded-Many", "Co-op runs with {1} more limits or hiccups: pause menu, Co-op lists them");
     this.Text("Tandem-Degraded-Other", "{1}'s game runs without: {2}");
+    this.Text("Tandem-Degraded-OtherChosen", "{1} plays with this off, by their settings: {2}");
+    this.Text("Tandem-Degraded-Theirs-host-world", "the host's world in place of theirs (they see their own story's areas and people)");
+    this.Text("Tandem-Degraded-Theirs-host-entries", "the host's story people and crowds in their world (they see their own story's)");
+    this.Text("Tandem-Degraded-Theirs-own-crowd-kept", "a partner's street in place of their own passers-by and traffic (they see some twice)");
+    this.Text("Tandem-Degraded-Theirs-boss-grab-handed", "a boss's grab of another player shown on their screen");
     this.Text("Tandem-Degraded-OtherBack", "{1}'s game is back to normal: {2}");
     this.Text("Tandem-Degraded-StatusOff", "Runs without: {1}");
     this.Text("Tandem-Degraded-StatusChosen", "Runs without (your setting): {1}");
@@ -465,6 +470,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-look-shape", "the shape of your face sent to the others");
     this.Text("Tandem-Degraded-Id-look-variants", "the same clothes on both screens for passers-by and enemies");
     this.Text("Tandem-Degraded-Id-own-look", "a partner's own look (one of your V's sex may show your V's hair and face with theirs)");
+    this.Text("Tandem-Degraded-Id-arm-tint", "a partner's styled arms in the partner's own colours");
     this.Text("Tandem-Degraded-Id-third-person-mark", "third-person clothes on other players");
     this.Text("Tandem-Degraded-Id-quest-prefabs", "the host's quest interiors");
     this.Text("Tandem-Degraded-Id-workspots", "NPCs shown at their work spots");
@@ -475,6 +481,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "the guard against an engine crash when a car is moved as it appears or goes");
     this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "the guard against an engine crash when the car you sit in is gone");
     this.Text("Tandem-Degraded-Id-seat-lost", "getting out of a car that is gone");
+    this.Text("Tandem-Degraded-Id-parts-guard", "the guard against an engine crash on a body wearing too many parts");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "the guard against a physics crash on a held car or prop");
     this.Text("Tandem-Degraded-Id-hunter-count", "the engine's own word on who hunts your V after it went down");
     this.Text("Tandem-Degraded-Id-partner-hits", "your V's shots and blows on another player");
@@ -543,7 +550,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-placed-entry-shared", "an NPC matched with its own copy in each game (it may show twice)");
     this.Text("Tandem-Degraded-Id-corpse-pose", "a body lying as its owner's lies (it lies as its own fall left it)");
     this.Text("Tandem-Degraded-Id-held-back-acts", "our own copy of someone another player's game runs, put at rest (it is kept out of sight)");
-    this.Text("Tandem-Degraded-Id-held-back-stays-away", "someone of your own world who is back after another player left (they may not react, or not be hit)");
+    this.Text("Tandem-Degraded-Id-held-back-stays-away", "someone who was out of sight and is back (they may not react, or not be hit)");
     this.Text("Tandem-Degraded-Id-limb-cut-unshared", "an enemy's lost limb on the other players' screens (it keeps it there)");
     this.Text("Tandem-Degraded-Id-boss-state", "a boss in the same phase and with the same broken plates as for its host (it shows its own)");
     this.Text("Tandem-Degraded-Id-weak-spot-scaling", "an enemy's weak spots as tough as the rest of it for the players near it (they break faster)");
@@ -1394,6 +1401,11 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Fallback", "Petit raté de la coop : {1}");
     this.Text("Tandem-Degraded-Many", "La coop a {1} autres limites ou ratés : menu pause, Coop en donne la liste");
     this.Text("Tandem-Degraded-Other", "Le jeu de {1} fonctionne sans : {2}");
+    this.Text("Tandem-Degraded-OtherChosen", "{1} joue avec ceci désactivé, selon ses réglages : {2}");
+    this.Text("Tandem-Degraded-Theirs-host-world", "le monde de l'hôte à la place du sien (son jeu montre les zones et les personnages de sa propre histoire)");
+    this.Text("Tandem-Degraded-Theirs-host-entries", "les personnages et les foules de l'histoire de l'hôte dans son monde (son jeu montre ceux de sa propre histoire)");
+    this.Text("Tandem-Degraded-Theirs-own-crowd-kept", "la rue d'un partenaire à la place de ses propres passants et de sa circulation (son jeu en montre certains en double)");
+    this.Text("Tandem-Degraded-Theirs-boss-grab-handed", "la saisie d'un autre joueur par un boss, montrée sur son écran");
     this.Text("Tandem-Degraded-OtherBack", "Le jeu de {1} est revenu à la normale : {2}");
     this.Text("Tandem-Degraded-StatusOff", "Fonctionne sans : {1}");
     this.Text("Tandem-Degraded-StatusChosen", "Fonctionne sans (votre réglage) : {1}");
@@ -1408,6 +1420,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-look-shape", "l'envoi de la forme de votre visage aux autres");
     this.Text("Tandem-Degraded-Id-look-variants", "les mêmes vêtements sur les deux écrans pour les passants et les ennemis");
     this.Text("Tandem-Degraded-Id-own-look", "l'apparence propre d'un partenaire (celle de votre V peut se mêler à la sienne s'il est du même sexe)");
+    this.Text("Tandem-Degraded-Id-arm-tint", "les bras stylés d'un partenaire dans ses propres couleurs");
     this.Text("Tandem-Degraded-Id-third-person-mark", "les vêtements à la troisième personne des autres joueurs");
     this.Text("Tandem-Degraded-Id-quest-prefabs", "les intérieurs de quête de l'hôte");
     this.Text("Tandem-Degraded-Id-workspots", "les PNJ affichés à leur poste d'activité");
@@ -1418,6 +1431,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "la protection contre un plantage du moteur quand une voiture est déplacée au moment où elle apparaît ou disparaît");
     this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "la protection contre un plantage du moteur quand la voiture où vous êtes disparaît");
     this.Text("Tandem-Degraded-Id-seat-lost", "sortir d'une voiture qui a disparu");
+    this.Text("Tandem-Degraded-Id-parts-guard", "la protection contre un plantage du moteur sur un corps qui porte trop de pièces");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "la protection contre un plantage de la physique sur une voiture ou un objet tenu");
     this.Text("Tandem-Degraded-Id-hunter-count", "ce que dit le moteur de qui traque votre V après sa mise à terre");
     this.Text("Tandem-Degraded-Id-partner-hits", "les tirs et les coups de votre V sur un autre joueur");
@@ -1486,7 +1500,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-placed-entry-shared", "un PNJ apparié à sa propre copie dans chaque jeu (il peut apparaître deux fois)");
     this.Text("Tandem-Degraded-Id-corpse-pose", "un corps couché comme celui de son propriétaire (il reste comme sa chute l'a laissé)");
     this.Text("Tandem-Degraded-Id-held-back-acts", "la mise au repos de notre propre copie d'un personnage géré par la partie d'un autre joueur (elle reste hors de vue)");
-    this.Text("Tandem-Degraded-Id-held-back-stays-away", "un personnage de votre monde, de retour après le départ d'un autre joueur (il peut ne pas réagir, ou ne pas être touché)");
+    this.Text("Tandem-Degraded-Id-held-back-stays-away", "un personnage qui était hors de vue et qui est de retour (il peut ne pas réagir, ou ne pas être touché)");
     this.Text("Tandem-Degraded-Id-limb-cut-unshared", "le membre perdu d'un ennemi sur l'écran des autres joueurs (il l'y garde)");
     this.Text("Tandem-Degraded-Id-boss-state", "un boss dans la même phase et avec les mêmes plaques brisées que chez son hôte (il montre les siennes)");
     this.Text("Tandem-Degraded-Id-weak-spot-scaling", "les points faibles d'un ennemi aussi résistants que le reste de son corps pour les joueurs proches (ils cèdent plus vite)");

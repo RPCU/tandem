@@ -163,9 +163,18 @@ curve / constant / none); what a scaled NPC drops.
   street cred and bounty by its own rules, and its queued skill XP. Every
   other player who hit that body is paid their queued skill XP (the assist).
   The host is "every other player" too when a guest lands the kill.
+  A kill with no hit (a takedown, a thrown body, a body disposed of, a kill
+  effect) is its V's, whoever shot the body last: the game would pay the
+  last one who did (`TandemAssists.Kills`, research `combat.md` §13.563). A
+  guest's takedown, which the host's game gives its own V, is the guest's
+  (`TandemAssists.Taken`): its pay, and its crime.
+  The owner's game pays a share, and takes the body's scaling off, only once the
+  game has named and paid the killer, a task after the death (`PayFallen`; half
+  a second when it names nobody): before, our V's own kill was paid twice.
 - **Who took part** is paid the kill's level XP and street cred too (a
   bounty's eddies stay the killer's), whole, worked out from that enemy's level, by its own game, once per NPC (the user, 2026-12-26; core
-  `combat::TookPartIn`, `Assists.reds`): its V within 100 m, in the same
+  `combat::TookPartIn`, `Assists.reds`; paid before the body's scaling for the
+  players goes, as its killer is: the reward grows with its health): its V within 100 m, in the same
   world, and one of: its own hits took 10 % of the enemy's health (5 % of a
   boss's), the last within 120 s; a harmful effect or quickhack of its own on
   it within 60 s (no ping); it sits in the car of who brought it down; it

@@ -638,6 +638,80 @@ public class TandemVmTestLedger {
     TandemVmSetInt("a hiding", 0);
   }
 
+  // One shown again in a seat, its targeting parts off: the game keeps a
+  // passenger's off (the host's Johnny in a player's car, 2026-12-27). Not
+  // asked for, not reported; once it is out, left off all the same, it is.
+  public static func TestAPassengersAimPartsAreTheGames() -> Void {
+    let visibility = TandemVmTestLedger.Back(9989ul);
+    TandemVmSetInt("a seat", 1);
+    let at = TandemVmTestLedger.LooksBack(visibility, 10.0, 6);
+    TandemVmEqualInt(TandemVmGetInt("parts back"), 0, "never asked for in its seat: no friend for our aim help");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "and no notice");
+    TandemVmSetInt("a seat", 0);
+    at = TandemVmTestLedger.LooksBack(visibility, at, 1);
+    TandemVmEqualInt(TandemVmGetInt("parts back"), 1, "out, still off: asked for");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "once more first");
+    at = TandemVmTestLedger.LooksBack(visibility, at, 1);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "off for good: reported");
+    TandemVmTestLedger.LooksBack(visibility, at, 3);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "once");
+    TandemVmTestLedger.BackOver();
+  }
+
+  // The game gives them back as it gets out: nothing asked, nothing said.
+  public static func TestAPassengerOutOfItsSeatIsLeftAlone() -> Void {
+    let visibility = TandemVmTestLedger.Back(9990ul);
+    TandemVmSetInt("a seat", 1);
+    let at = TandemVmTestLedger.LooksBack(visibility, 10.0, 3);
+    TandemVmSetInt("a seat", 0);
+    TandemVmSetInt("part on", 1);
+    TandemVmTestLedger.LooksBack(visibility, at, 3);
+    TandemVmEqualInt(TandemVmGetInt("parts back"), 0, "its own");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "no notice");
+    TandemVmTestLedger.BackOver();
+  }
+
+  // On foot, one we left off is still found, asked twice and reported.
+  public static func TestOneLeftOffOnFootIsReported() -> Void {
+    let visibility = TandemVmTestLedger.Back(9994ul);
+    let at = TandemVmTestLedger.LooksBack(visibility, 10.0, 1);
+    TandemVmEqualInt(TandemVmGetInt("parts back"), 1, "asked for again");
+    TandemVmTestLedger.LooksBack(visibility, at, 1);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "reported");
+    TandemVmTestLedger.BackOver();
+  }
+
+  // An NPC just shown again, one targeting part of it that was on and is off.
+  private static func Back(id: Uint64) -> ref<TandemVisibility> {
+    let visibility = TandemVmTestLedger.Hidden();
+    let body = TandemVmTestLedger.Ganger(id, 60.0);
+    visibility.VmTestAway(body, true);
+    visibility.VmTestPartOff(body);
+    visibility.VmTestPartsBack(body);
+    visibility.VmTestAbsent(body, false);
+    TandemVmSetInt("a part off", 1);
+    TandemVmSetInt("part on", 0);
+    TandemVmSetInt("parts back", 0);
+    TandemVmSetInt("fallbacks", 0);
+    return visibility;
+  }
+
+  private static func BackOver() -> Void {
+    TandemVmSetInt("a part off", 0);
+    TandemVmSetInt("a seat", 0);
+    TandemVmSetInt("a hiding", 0);
+  }
+
+  private static func LooksBack(visibility: ref<TandemVisibility>, at: Float, times: Int32) -> Float {
+    let i = 0;
+    while i < times {
+      at += 1.1;
+      visibility.VmTestCheckBack(at);
+      i += 1;
+    }
+    return at;
+  }
+
   // The longest any waits for its turn, in frames, once all are hidden: ours
   // for a scene, all for their meshes; what one frame does at most.
   public static func TestTheLongestWaitOf75() -> Void {
@@ -1018,6 +1092,21 @@ public func VmTestPartsBack(body: ref<GameObject>) -> Void {
 @replaceMethod(TandemVisibility)
 private static func PartOn(part: ref<IComponent>) -> Void {
   TandemVmSetInt("parts back", TandemVmGetInt("parts back") + 1);
+}
+
+@wrapMethod(TandemVisibility)
+private static func PartIsOn(part: ref<IComponent>) -> Bool {
+  return TandemVmGetInt("a part off") == 0 ? wrappedMethod(part) : TandemVmGetInt("part on") == 1;
+}
+
+@wrapMethod(TandemVisibility)
+private static func Sits(npc: ref<NPCPuppet>) -> Bool {
+  return TandemVmGetInt("a part off") == 0 ? wrappedMethod(npc) : TandemVmGetInt("a seat") == 1;
+}
+
+@addMethod(TandemVisibility)
+public func VmTestCheckBack(now: Float) -> Void {
+  this.CheckBack(now);
 }
 
 @addMethod(TandemVisibility)

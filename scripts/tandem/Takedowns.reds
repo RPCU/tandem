@@ -41,7 +41,9 @@ public class TandemHeldNpc {
 // Our V's takedown action (TandemTakedowns.OurAction), or a refused grab
 // to forget, queued by a wrap for the tick (TandemObjectKind.Takedown).
 public class TandemTakedownNews {
+  // held: by the queue, until the tick takes it (a frame at most)
   public let actor: ref<GameObject>;
+  // held: as the actor
   public let target: ref<GameObject>;
   public let kind: Int32;
   public let name: CName;
@@ -316,6 +318,11 @@ public class TandemTakedowns extends ScriptableSystem {
     ArrayPush(this.m_deferredPool, pool);
     ArrayPush(this.m_deferredAt, held.since + 6.0);
     return true;
+  }
+
+  // Its owner said it died, and our takedown of it still plays (DefersDeath).
+  public func DeathWaits(npc: Uint32) -> Bool {
+    return ArrayContains(this.m_deferredNpc, npc);
   }
 
   // ---- every frame ----
@@ -775,11 +782,23 @@ public class TandemTakedowns extends ScriptableSystem {
     } else {
       this.Forget(npc);
       this.Announce(npc, 0u, 0, n"None");
+      this.LiesAnew(npc, kind);
       if kind == 10 {
         this.DisposedLater(npc, this.m_you);
       }
     }
     TandemNative.Log(s"takedowns: our \(TandemTakedowns.KindName(kind)) on \(npc) shown to the guests");
+  }
+
+  // A body of ours dropped (8) or thrown (9): where it then lies is told
+  // anew. It was read for 20 s after its death alone, and one carried later lay
+  // on every game where that game's own let it fall (pair-corpse-pose,
+  // 2026-12-27: 1.9 m apart).
+  private func LiesAnew(npc: Uint32, kind: Int32) -> Void {
+    let body = kind == 8 || kind == 9 ? this.BodyOf(npc) : null;
+    if IsDefined(body) && (body.IsDead() || ScriptedPuppet.IsDefeated(body) || ScriptedPuppet.IsUnconscious(body)) {
+      TandemCorpses.Watch(this.GetGameInstance(), npc, body.GetEntityID());
+    }
   }
 
   private func DisposedLater(npc: Uint32, player: Uint32) -> Void {
@@ -904,6 +923,7 @@ public class TandemTakedowns extends ScriptableSystem {
       ScriptedPuppet.SetBloodPuddleSettings(body, false);
       let held = this.Hold(event.npc, event.player, 3, event.name);
       held.outcome = kind == 5 ? 0 : kind;
+      TandemAssists.Taken(body, puppet);
       held.endAt = this.m_now + 4.0;
       this.NoteActor(event.npc, event.player);
       if kind == 4 {
@@ -925,6 +945,7 @@ public class TandemTakedowns extends ScriptableSystem {
     } else if kind == 6 {
       let held = this.Hold(event.npc, event.player, 4, event.name);
       held.outcome = 6;
+      TandemAssists.Taken(body, puppet);
       held.endAt = this.m_now + 5.0;
       this.NoteActor(event.npc, event.player);
       if Equals(event.name, n"tandem_blunt_hold") {
@@ -967,6 +988,7 @@ public class TandemTakedowns extends ScriptableSystem {
         TandemTakedowns.Throw(game, body, puppet, Vector4(event.dx, event.dy, event.dz, 0.0));
       }
       this.Announce(event.npc, 0u, 0, n"None");
+      this.LiesAnew(event.npc, kind);
       TandemNative.Log(s"takedowns: \(event.npc) \(kind == 9 ? "thrown" : "dropped") by player \(event.player)");
     } else if kind == 10 {
       let held = this.Find(event.npc);
@@ -1001,6 +1023,7 @@ public class TandemTakedowns extends ScriptableSystem {
   // carrier's shoulder. `alive`: it fights back (vanilla's break free).
   private func Free(body: ref<NPCPuppet>, held: ref<TandemHeldNpc>, alive: Bool) -> Void {
     let game = this.GetGameInstance();
+    TandemAssists.Taken(body, null);
     this.Ungrapple(body, held);
     if held.mounted {
       TandemTakedowns.Unmount(game, body);
@@ -1131,6 +1154,9 @@ public class TandemTakedowns extends ScriptableSystem {
       drop.id = n"forceDropBody";
       drop.value = true;
       GetPlayer(this.GetGameInstance()).QueueEvent(drop);
+      // It lies here where our V let it fall, and on every other game where it
+      // lay: back there (pair-corpse-pose 2026-12-27: 8.8 m off for good).
+      TandemCorpses.PutBack(this.GetGameInstance(), event.npc);
     } else if (kind == 3 || kind == 4 || kind == 5 || kind == 6) && IsDefined(proxy) && !proxy.IsDead() {
       GameInstance.GetWorkspotSystem(this.GetGameInstance()).SendFastExitSignal(proxy);
     }

@@ -44,6 +44,7 @@ public abstract class VmStubsAssists {
 @replaceMethod(RPGManager)
 public final static func GiveReward(gi: GameInstance, rewardID: TweakDBID, opt target: StatsObjectID, opt moneyMultiplier: Float) -> Void {
   TandemVmSetInt("rewards", TandemVmGetInt("rewards") + 1);
+  TandemVmSetInt("reward unscaled", StrLen(TandemVmGetStr("forgotScale")));
   TandemVmSetStr("reward", s"\(rewardID == t"RPGActionRewards.NeutralizeNormalEnemy") \(Equals(target, Cast<StatsObjectID>(EntityID.FromHash(9511ul))))");
 }
 
@@ -61,6 +62,26 @@ public class VmTagged extends StatusEffect_Record {
   public func GameplayTagsContains(item: CName) -> Bool {
     return ArrayContains(this.vmTags, item);
   }
+}
+
+@addMethod(TandemNpcs)
+public func VmTestDies(npc: Uint32) -> Void {
+  let known = this.FindNpc(npc);
+  this.Died(known, GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet, GetPlayer(this.m_game));
+  this.PayFallen();
+}
+
+// Whose kill the NPC our game runs under this number is, as it says it.
+@addMethod(TandemNpcs)
+public func VmTestWhose(npc: Uint32) -> Uint32 {
+  let known = this.FindNpc(npc);
+  return this.KillerOf(GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet, known, GetPlayer(this.m_game));
+}
+
+@addMethod(TandemNpcs)
+public func VmTestAt(now: Float) -> Void {
+  this.m_now = now;
+  this.m_you = 1u;
 }
 
 public class TandemVmTestAssists {
@@ -170,6 +191,147 @@ public class TandemVmTestAssists {
     npcs.DefeatCredit(30u, 2u);
     TandemVmEqualInt(TandemVmGetInt("rewards"), 1, "once");
     TandemVmAssert(npcs.ProxyOf(30u).rewarded, "none for its next end");
+    TandemVmSetInt("started", 0);
+  }
+
+  // The game keeps the damage of the last frame it took any, and pays the kill
+  // to whose that was: a kill with no hit (a takedown, a thrown body, a kill
+  // effect) went to whoever had shot it last, whenever that was
+  // (combat-shared-xp, 2026-12-27: our V's to the partner, unpaid). (The
+  // game's own Kill and RewardKiller call their super, which the VM sends back
+  // to the wrap: what the wraps call is run here.)
+  public static func TestAKillWithNoHit() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let npcs = TandemSystem.Of(GetGameInstance()).m_npcs;
+    let enemy = scene.gang[1];
+    npcs.VmTestKnown(31u, enemy.GetEntityID());
+    npcs.VmTestAt(100.0);
+    npcs.NoteActor(31u, 2u);
+    npcs.VmTestAt(100.3);
+    TandemAssists.Kills(enemy, scene.bodies[0]);
+    // The game would name the partner, by its shot.
+    let named = TandemAssists.Killer(enemy, scene.bodies[1]);
+    TandemVmAssert(named == scene.bodies[0], "the game pays our V, who killed it");
+    enemy.SetKiller(named);
+    TandemVmEqualInt(Cast<Int32>(npcs.VmTestWhose(31u)), 1, "and so do we");
+    TandemVmSetInt("started", 0);
+  }
+
+  // The same the other way: a partner's takedown just after our V's shot.
+  public static func TestAPartnersKillWithNoHit() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let npcs = TandemSystem.Of(GetGameInstance()).m_npcs;
+    let enemy = scene.gang[1];
+    npcs.VmTestKnown(31u, enemy.GetEntityID());
+    npcs.VmTestAt(100.0);
+    npcs.NoteOwnHit(enemy.GetEntityID());
+    npcs.VmTestAt(100.3);
+    npcs.NoteActor(31u, 2u);
+    TandemAssists.Kills(enemy, scene.bodies[1]);
+    let named = TandemAssists.Killer(enemy, scene.bodies[0]);
+    TandemVmAssert(named == scene.bodies[1], "the game pays our V nothing");
+    enemy.SetKiller(named);
+    TandemVmEqualInt(Cast<Int32>(npcs.VmTestWhose(31u)), 2, "theirs");
+    TandemVmSetInt("started", 0);
+  }
+
+  // A partner's takedown, run here with its puppet: the game's effect kills in
+  // our V's name, in the frame the partner was noted (takedowns-host,
+  // 2026-12-27: "killer: player 1", and our V the crime). It is theirs, for
+  // the game too; let go, a kill of ours is ours again.
+  public static func TestAPartnersTakedownTheGameGivesOurV() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let npcs = TandemSystem.Of(GetGameInstance()).m_npcs;
+    let enemy = scene.gang[1];
+    npcs.VmTestKnown(31u, enemy.GetEntityID());
+    npcs.VmTestAt(100.0);
+    npcs.NoteActor(31u, 2u);
+    TandemAssists.Taken(enemy, scene.bodies[1]);
+    TandemVmAssert(TandemAssists.Kills(enemy, scene.bodies[0]) == scene.bodies[1], "the game is told the partner");
+    TandemVmAssert(TandemAssists.Killer(enemy, scene.bodies[0]) == scene.bodies[1], "and pays our V nothing");
+    // Even named our V, it is no hit of ours.
+    enemy.SetKiller(scene.bodies[0]);
+    TandemVmEqualInt(Cast<Int32>(npcs.VmTestWhose(31u)), 2, "the partner's kill");
+    TandemAssists.Taken(enemy, null);
+    TandemVmAssert(TandemAssists.Kills(enemy, scene.bodies[0]) == scene.bodies[0], "let go: ours");
+    TandemVmEqualInt(Cast<Int32>(npcs.VmTestWhose(31u)), 1, "ours, said too");
+    TandemVmSetInt("started", 0);
+  }
+
+  // A death by a hit is its hit's, as the game has it, whoever is named: our
+  // hit then the partner's killing one is the partner's. Nor does a kill that
+  // did not take (a second heart), a kill by nobody or by another NPC say
+  // whose the death is later on.
+  public static func TestAHitThatKills() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let npcs = TandemSystem.Of(GetGameInstance()).m_npcs;
+    let enemy = scene.gang[1];
+    npcs.VmTestKnown(31u, enemy.GetEntityID());
+    TandemAssists.Kills(enemy, null);
+    TandemAssists.Kills(enemy, scene.gang[0]);
+    TandemVmAssert(TandemAssists.Killer(enemy, scene.bodies[1]) == scene.bodies[1], "nobody's kill, an NPC's");
+    TandemAssists.Kills(enemy, scene.bodies[0]);
+    TandemVmSetTime(110.0);
+    npcs.VmTestAt(110.0);
+    npcs.NoteActor(31u, 2u);
+    let named = TandemAssists.Killer(enemy, scene.bodies[1]);
+    TandemVmAssert(named == scene.bodies[1], "whose hit it was");
+    // The strike's death the game names our V for.
+    enemy.SetKiller(scene.bodies[0]);
+    TandemVmEqualInt(Cast<Int32>(npcs.VmTestWhose(31u)), 2, "the partner's");
+    TandemVmSetInt("started", 0);
+  }
+
+  // Our tick can see the death before the game has named and paid its killer
+  // (combat-shared-xp, 2026-12-28: npc 715, our V's own kill, paid 14 and 12):
+  // we wait for the game, the enemy scaled until it has paid.
+  public static func TestTheGamePaysItsKillerFirst() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let npcs = TandemSystem.Of(GetGameInstance()).m_npcs;
+    let enemy = scene.gang[1];
+    npcs.VmTestKnown(31u, enemy.GetEntityID());
+    npcs.VmTestAt(100.0);
+    npcs.NoteOwnHit(enemy.GetEntityID());
+    TandemAssists.Hurt(enemy, 53.0);
+    TandemVmSetStr("forgotScale", "");
+    npcs.VmTestDies(31u);
+    TandemVmEqualInt(TandemVmGetInt("rewards"), 0, "nobody named yet: not paid as a helper");
+    TandemVmEqualStr(TandemVmGetStr("forgotScale"), "", "nor its scaling taken off");
+    enemy.SetKiller(scene.bodies[0]);
+    npcs.VmTestAt(100.1);
+    npcs.PayFallen();
+    TandemVmEqualInt(TandemVmGetInt("rewards"), 0, "the game named our V: it paid");
+    TandemVmEqualStr(TandemVmGetStr("forgotScale"), "31", "now it is");
+    // One the game names nobody for (a kill of ours it saw no hit of).
+    let other = scene.gang[0];
+    npcs.VmTestKnown(32u, other.GetEntityID());
+    npcs.NoteOwnHit(other.GetEntityID());
+    TandemAssists.Hurt(other, 53.0);
+    npcs.VmTestDies(32u);
+    npcs.VmTestAt(101.0);
+    npcs.PayFallen();
+    npcs.PayFallen();
+    TandemVmEqualInt(TandemVmGetInt("rewards"), 1, "paid by us, once");
+    TandemVmSetInt("started", 0);
+  }
+
+  // The reward grows with the enemy's health (9 and a hundredth of it), scaled
+  // for the players here: the killer is paid while it is, so is who helped
+  // (combat-shared-xp 2026-12-27: 12 XP against the killer's 14).
+  public static func TestAHelperIsPaidForTheEnemyAsItWas() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let npcs = TandemSystem.Of(GetGameInstance()).m_npcs;
+    let enemy = scene.gang[1];
+    npcs.VmTestKnown(31u, enemy.GetEntityID());
+    npcs.VmTestAt(100.0);
+    npcs.NoteActor(31u, 2u);
+    enemy.SetKiller(scene.bodies[1]);
+    TandemAssists.Hurt(enemy, 20.0);
+    TandemVmSetStr("forgotScale", "");
+    npcs.VmTestDies(31u);
+    TandemVmEqualInt(TandemVmGetInt("rewards"), 1, "paid");
+    TandemVmEqualInt(TandemVmGetInt("reward unscaled"), 0, "before its scaling is taken off");
+    TandemVmEqualStr(TandemVmGetStr("forgotScale"), "31", "which it then is");
     TandemVmSetInt("started", 0);
   }
 }

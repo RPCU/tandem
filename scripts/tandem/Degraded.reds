@@ -22,6 +22,15 @@ public class TandemDegradedBack {
   public let english: String;
 }
 
+// What another player's game runs without, to be told: it can come before the
+// name of a player who joins ("Player 4's game runs without", 2026-12-27).
+public class TandemDegradedTheirs {
+  public let player: Uint32;
+  public let at: Float; // real time
+  public let chosen: Bool;
+  public let ids: array<String>;
+}
+
 public class TandemDegradedSay {
   // How long that player must have stayed.
   public static func BackAfter() -> Float {
@@ -60,6 +69,88 @@ public class TandemDegradedSay {
     system.m_degradedBack = waits;
   }
 
+  // How long a player's name is waited for.
+  public static func NameWithin() -> Float {
+    return 5.0;
+  }
+
+  private static func HasName(player: Uint32) -> Bool {
+    for one in TandemNative.SessionPlayers() {
+      if one.id == player {
+        return StrLen(one.name) > 0;
+      }
+    }
+    return false;
+  }
+
+  // Whether that player's game still runs without it: the plugin forgets a
+  // player's as they leave or lose their line.
+  private static func StillTheirs(entries: array<TandemDegradedEntry>, player: Uint32, id: String) -> Bool {
+    for entry in entries {
+      if entry.player == player && Equals(entry.id, id) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // What the other games run without, each told once its player has a name; what
+  // ended, or whose player left, before it could be told is dropped.
+  private static func TellTheirs(game: GameInstance, system: ref<TandemSystem>) -> Void {
+    if ArraySize(system.m_degradedTheirs) == 0 {
+      return;
+    }
+    let now = TandemClock.Real(game);
+    let entries = TandemDegraded.Entries();
+    let waits: array<ref<TandemDegradedTheirs>>;
+    for theirs in system.m_degradedTheirs {
+      let ids: array<String>;
+      for id in theirs.ids {
+        if TandemDegradedSay.StillTheirs(entries, theirs.player, id) {
+          ArrayPush(ids, id);
+        }
+      }
+      if ArraySize(ids) == 0 {
+        TandemNative.LogDebug(s"degraded: player \(theirs.player) left, or it ended: what its game ran without is not told");
+      } else if !TandemDegradedSay.HasName(theirs.player) && now - theirs.at < TandemDegradedSay.NameWithin() {
+        ArrayPush(waits, theirs);
+      } else {
+        TandemDegradedSay.SayTheirs(game, theirs.player, theirs.chosen, ids);
+      }
+    }
+    system.m_degradedTheirs = waits;
+  }
+
+  // A fault in red; a setting of theirs is none.
+  private static func SayTheirs(game: GameInstance, player: Uint32, chosen: Bool, ids: array<String>) -> Void {
+    let who = TandemCoop.NameOf(player);
+    let what = TandemDegradedSay.Names(ids, true, false);
+    let english = TandemDegradedSay.Names(ids, true, true);
+    if chosen {
+      TandemText.Say(game, SimpleMessageType.Neutral, 6.0, "Degraded-OtherChosen", TandemText.F("Degraded-OtherChosen", who, what), TandemText.FE(true, "Degraded-OtherChosen", who, english));
+    } else {
+      TandemText.Say(game, SimpleMessageType.Negative, 10.0, "Degraded-Other", TandemText.F("Degraded-Other", who, what), TandemText.FE(true, "Degraded-Other", who, english));
+    }
+  }
+
+  private static func Names(ids: array<String>, theirs: Bool, english: Bool) -> String {
+    let text = "";
+    for id in ids {
+      if StrLen(text) > 0 {
+        text += "; ";
+      }
+      text += theirs ? TandemDegradedSay.TheirName(id, english) : TandemDegradedSay.Name(id, english);
+    }
+    return text;
+  }
+
+  // An id of another player's game: words of its own where ours say "you".
+  public static func TheirName(id: String, opt english: Bool) -> String {
+    let key = "Degraded-Theirs-" + StrReplaceAll(id, " ", "-");
+    let words = TandemText.T(english, key);
+    return Equals(words, key) ? TandemDegradedSay.Name(id, english) : words;
+  }
+
   // What an id means, for the player; the id itself when a newer build's
   // game said one we have no words for.
   public static func Name(id: String, opt english: Bool) -> String {
@@ -73,6 +164,7 @@ public class TandemDegradedSay {
   // session, with the reason (co-op cannot be right without it).
   public static func Tick(game: GameInstance, system: ref<TandemSystem>) -> Void {
     TandemDegradedSay.TellBack(game, system);
+    TandemDegradedSay.TellTheirs(game, system);
     // One notice's worth: entries of one kind about one game (the plugin
     // hands out the next ones a few seconds later: the HUD's line shows one
     // message at a time).
@@ -81,26 +173,23 @@ public class TandemDegradedSay {
       return;
     }
     let first = news[0];
-    let what = "";
-    let english = "";
+    let ids: array<String>;
     let leave = "";
     for entry in news {
-      if StrLen(what) > 0 {
-        what += "; ";
-        english += "; ";
-      }
-      what += TandemDegradedSay.Name(entry.id);
-      english += TandemDegradedSay.Name(entry.id, true);
+      ArrayPush(ids, entry.id);
       if TandemDegradedRules.EndsSession(entry.core, entry.chosen, entry.over, entry.fallback, entry.player != 0u) {
         leave = entry.id;
       }
     }
+    let what = TandemDegradedSay.Names(ids, first.player != 0u, false);
+    let english = TandemDegradedSay.Names(ids, first.player != 0u, true);
     // (degraded::NoticeOf: 0 another player's, 1 theirs back, 2 ours back,
     // 3 a fallback, 4 a switch chosen, 5 off.)
     let notice = TandemDegradedRules.NoticeOf(first.player != 0u, first.over, first.fallback, first.chosen);
     if first.many {
       // A bad day (degraded::Pacer): the rest at once, as a count; the
-      // status panel lists them. (What is over is no limit.)
+      // status panel lists them. (What is over is no limit, nor what a player who
+      // has left ran without.)
       let count = TandemDegradedSay.StillOff(news);
       if count > 0 {
         TandemText.Say(game, SimpleMessageType.Negative, 10.0, "Degraded-Many", TandemText.F("Degraded-Many", s"\(count)"), TandemText.FE(true, "Degraded-Many", s"\(count)"));
@@ -113,8 +202,13 @@ public class TandemDegradedSay {
       back.english = english;
       ArrayPush(system.m_degradedBack, back);
     } else if notice == 0 {
-      let who = TandemCoop.NameOf(first.player);
-      TandemText.Say(game, SimpleMessageType.Negative, 10.0, "Degraded-Other", TandemText.F("Degraded-Other", who, what), TandemText.FE(true, "Degraded-Other", who, english));
+      let theirs = new TandemDegradedTheirs();
+      theirs.player = first.player;
+      theirs.at = TandemClock.Real(game);
+      theirs.chosen = first.chosen;
+      theirs.ids = ids;
+      ArrayPush(system.m_degradedTheirs, theirs);
+      TandemDegradedSay.TellTheirs(game, system);
     } else if notice == 2 {
       TandemText.Say(game, SimpleMessageType.Neutral, 6.0, "Degraded-Back", TandemText.F("Degraded-Back", what), TandemText.FE(true, "Degraded-Back", english));
     } else if notice == 3 {
@@ -134,9 +228,12 @@ public class TandemDegradedSay {
   }
 
   private static func StillOff(news: array<TandemDegradedEntry>) -> Int32 {
+    let entries = TandemDegraded.Entries();
     let count = 0;
     for entry in news {
-      count += entry.over ? 0 : 1;
+      if !entry.over && (entry.player == 0u || TandemDegradedSay.StillTheirs(entries, entry.player, entry.id)) {
+        count += 1;
+      }
     }
     return count;
   }
@@ -176,7 +273,8 @@ public class TandemDegradedSay {
     for entry in TandemDegraded.Entries() {
       let what = TandemDegradedSay.Name(entry.id, english);
       if entry.player != 0u {
-        ArrayPush(lines, TandemText.FE(english, "Degraded-Other", TandemCoop.NameOf(entry.player), what));
+        let key = entry.chosen ? "Degraded-OtherChosen" : "Degraded-Other";
+        ArrayPush(lines, TandemText.FE(english, key, TandemCoop.NameOf(entry.player), TandemDegradedSay.TheirName(entry.id, english)));
       } else if entry.fallback {
         ArrayPush(lines, TandemText.FE(english, "Degraded-StatusFallback", what, s"\(entry.count)"));
       } else if entry.chosen {

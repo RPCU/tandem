@@ -92,6 +92,14 @@ Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now) {
   return !hidden || now >= armsCheckAt ? Arms::Hide : Arms::Keep;
 }
 
+Plates PlatesStep(bool settled, bool seen, float since) {
+  if (since >= kPlatesHeldS)
+    return Plates::Done;
+  if (!settled)
+    return Plates::Hold;
+  return seen ? Plates::Done : Plates::Go;
+}
+
 namespace {
 constexpr std::string_view kBodies = "base\\characters\\common\\player_base_bodies\\appearances\\";
 constexpr std::uint64_t Body(std::string_view app) { return Fnv(app, Fnv(kBodies)); }
@@ -116,6 +124,34 @@ std::string_view SkinOf(const std::vector<proto::AppearanceKey> &look, bool male
   return {};
 }
 } // namespace
+
+std::optional<ArmsSwap> ArmsAlone(const std::vector<proto::AppearanceKey> &worn,
+                                  const std::vector<proto::AppearanceKey> &wanted) {
+  // What one has and the other lacks, wherever each stands in it: a look read
+  // again may name the same head in another order. All of it after the torso.
+  const auto lacks = [](const std::vector<proto::AppearanceKey> &look,
+                        const std::vector<proto::AppearanceKey> &other)
+      -> std::optional<std::vector<proto::AppearanceKey>> {
+    const auto torso =
+        std::ranges::find(look, Body("t0_000_base__full.app"), &proto::AppearanceKey::resource);
+    std::vector<proto::AppearanceKey> out;
+    for (auto key = look.begin(); key != look.end(); ++key) {
+      if (std::ranges::contains(other, *key) || std::ranges::contains(out, *key))
+        continue;
+      if (torso == look.end() || key <= torso)
+        return std::nullopt;
+      out.push_back(*key);
+    }
+    return out;
+  };
+  auto off = lacks(worn, wanted), on = lacks(wanted, worn);
+  if (!off || !on)
+    return std::nullopt;
+  ArmsSwap swap{std::move(*off), std::move(*on)};
+  if (swap.off.empty() || swap.on.empty())
+    return std::nullopt;
+  return swap;
+}
 
 std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::AppearanceKey> &look,
                                                 bool male, DrawnArms arms) {

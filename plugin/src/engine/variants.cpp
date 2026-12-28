@@ -7,6 +7,7 @@
 #include "access.hpp"
 #include "guarded.hpp"
 #include "tandem/look_variants.hpp"
+#include "tandem/strong_count.hpp"
 #include "variants.hpp"
 
 #include <array>
@@ -24,12 +25,21 @@ constexpr std::string_view kFeature = feature::kLookVariants;
 // +0x18 (its name in the .app at +0x10). The builder: its request at +0xA0. The
 // request: the entity's id +0x20, the look asked for +0x28, the variant +0x30
 // (read before the roll, written after it) and whether to roll at all +0xCB.
+// The builder may be gone by the time the job runs: whoever asked for the body
+// let go of it, and its memory is something else's. The job says "called off"
+// first (+0x08, its +0x5C), then takes a weak handle to the builder (+0x20, its
+// count +0x28) and only then looks at it: so do we. (A hook that looked first
+// crashed a partner's game, 2026-12-28 00:59: the count was 0.)
 constexpr std::uint32_t kBuildAppearance = 368711144;
 // The roll (0x1418791A0, called by that job alone): (the .app resource, where
 // the name goes, the look): the look's name or one of its children's.
 constexpr std::uint32_t kRollVariant = 2956074170;
 constexpr std::size_t kWorkTemplate = 0x18, kTemplateLook = 0x10, kBuilderRequest = 0xA0,
-                      kRequestEntity = 0x20, kRequestVariant = 0x30, kRequestRolls = 0xCB;
+                      kRequestEntity = 0x20, kRequestVariant = 0x30, kRequestRolls = 0xCB,
+                      kWorkState = 0x08, kStateOff = 0x5C, kWorkHandle = 0x20;
+// How the job lets go of the builder: one holder less (true: it was the last),
+// then what it had, then its memory.
+constexpr std::uint32_t kLetGo = 2816742918, kEmpty = 2574584325, kFree = 1100747769;
 
 struct Code {
   std::uint32_t hash;
@@ -48,6 +58,18 @@ constexpr Code kCode[] = {
     // cmovne rax,rbx; mov [rcx+30h],rax: the variant it has
     {kBuildAppearance, 0x213, "498b06488b88a0000000498bc780b9cb00000000480f45c348894130",
      "where a body's variant is kept"},
+    // mov rax,[rcx+8]; mov r12,rdx; mov r14,rcx; cmp byte [rax+5Ch],0; jne: off
+    {kBuildAppearance, 0x012, "488b41084c8be24c8bf180785c000f85", "whether a body is called off"},
+    // mov rax,[rcx+28h]; mov rax,[r14+20h]: the builder's weak handle
+    {kBuildAppearance, 0x026, "488b4128", "a body's builder: its count"},
+    {kBuildAppearance, 0x071, "498b4620", "a body's builder"},
+    // push rbx; sub rsp,20h; mov rdx,[rcx+8]; mov rbx,rcx; test rdx,rdx
+    {kLetGo, 0x000, "40534883ec20488b5108488bd94885d2", "one holder less"},
+    // mov [rsp+10h],rbx; mov [rsp+18h],rsi; push rdi; sub rsp,20h; mov rbx,rcx;
+    // add rcx,0F8h
+    {kEmpty, 0x000, "48895c24104889742418574883ec20488bd94881c1f8000000", "a builder's end"},
+    // sub rsp,38h; mov r9,rcx; mov [rsp+20h],rcx
+    {kFree, 0x000, "4883ec384c8bc948894c2420", "a builder's memory given back"},
     // mov [rsp+18h],rbx; mov [rsp+10h],rdx; mov [rsp+8],rcx; push rbp to r15
     {kRollVariant, 0x000, "48895c2418488954241048894c2408", "the roll of a look's variant"},
 };
@@ -58,14 +80,50 @@ using RollVariant = RED4ext::CName *(*)(void *, RED4ext::CName *, RED4ext::CName
 RollVariant g_roll = nullptr;
 void *g_target = nullptr, *g_rollTarget = nullptr;
 
+template <class T> T &At(std::uint8_t *base, std::size_t offset) {
+  return *reinterpret_cast<T *>(base + offset);
+}
+
+// The engine's handle: a thing and the count of who holds it.
+struct Handle {
+  std::uint8_t *object;
+  std::int32_t *count;
+};
+using LetGo = bool (*)(Handle *);
+using OfBuilder = void (*)(std::uint8_t *);
+LetGo g_letGo = nullptr;
+OfBuilder g_empty = nullptr, g_free = nullptr;
+
+// The builder this job is for, held as long as this lives; none: called off, or
+// gone, and its memory is another's.
+class Builder {
+public:
+  explicit Builder(std::uint8_t *work) {
+    const auto *state = At<std::uint8_t *>(work, kWorkState);
+    const auto &weak = At<Handle>(work, kWorkHandle);
+    if (state[kStateOff] == 0 && weak.count && TakeStrong(*weak.count))
+      m_held = weak;
+  }
+  ~Builder() {
+    // (Let go of by everyone else meanwhile: its end is ours to see to, as it
+    // is the job's.)
+    if (auto *object = m_held.object; m_held.count && g_letGo(&m_held) && object) {
+      g_empty(object);
+      g_free(object);
+    }
+  }
+  Builder(const Builder &) = delete;
+  Builder &operator=(const Builder &) = delete;
+  bool Held() const { return m_held.object != nullptr; }
+
+private:
+  Handle m_held{};
+};
+
 // Taken for a moment on a job thread, never across an engine call.
 std::mutex g_lock;
 variants::Book g_book;
 std::atomic<std::uint32_t> g_built{0}, g_asked{0}, g_other{0};
-
-template <class T> T &At(std::uint8_t *base, std::size_t offset) {
-  return *reinterpret_cast<T *>(base + offset);
-}
 
 // The body this thread builds the appearance of. The job calls the roll itself,
 // on its own thread; what it rolled is taken there, never from the request once
@@ -91,26 +149,31 @@ RED4ext::CName *DetourRoll(void *resource, RED4ext::CName *out, RED4ext::CName l
 
 // alone: nothing: it notes the variant drawn; only a session asks for one.
 void DetourBuild(std::uint8_t *work, void *context) {
-  auto *builder = At<std::uint8_t *>(work, 0);
-  auto *request = builder ? At<std::uint8_t *>(builder, kBuilderRequest) : nullptr;
-  auto *look = At<std::uint8_t *>(work, kWorkTemplate);
-  if (!request || !look)
-    return g_build(work, context);
-  const auto entity = At<std::uint64_t>(request, kRequestEntity);
-  const auto parent = At<std::uint64_t>(look, kTemplateLook);
-  std::uint64_t wanted = 0;
+  std::uint64_t entity = 0, wanted = 0;
   {
-    std::lock_guard _(g_lock);
-    wanted = g_book.Wanted(entity, parent);
+    const Builder builder(work);
+    auto *built = builder.Held() ? At<std::uint8_t *>(work, 0) : nullptr;
+    auto *request = built ? At<std::uint8_t *>(built, kBuilderRequest) : nullptr;
+    auto *look = request ? At<std::uint8_t *>(work, kWorkTemplate) : nullptr;
+    if (look) {
+      entity = At<std::uint64_t>(request, kRequestEntity);
+      const auto parent = At<std::uint64_t>(look, kTemplateLook);
+      {
+        std::lock_guard _(g_lock);
+        wanted = g_book.Wanted(entity, parent);
+      }
+      if (wanted != 0 && wanted != parent) {
+        At<std::uint64_t>(request, kRequestVariant) = wanted;
+        At<std::uint8_t>(request, kRequestRolls) = 1;
+      }
+      // Not rolled: the variant the request names, if the engine finds it among
+      // the look's own (else it rolls); no roll at all: the look itself.
+      const bool rolls = At<std::uint8_t>(request, kRequestRolls) != 0;
+      t_building = {true, wanted, rolls ? At<std::uint64_t>(request, kRequestVariant) : parent};
+    }
   }
-  if (wanted != 0 && wanted != parent) {
-    At<std::uint64_t>(request, kRequestVariant) = wanted;
-    At<std::uint8_t>(request, kRequestRolls) = 1;
-  }
-  // Not rolled: the variant the request names, if the engine finds it among the
-  // look's own (else it rolls); no roll at all: the look itself.
-  const bool rolls = At<std::uint8_t>(request, kRequestRolls) != 0;
-  t_building = {true, wanted, rolls ? At<std::uint64_t>(request, kRequestVariant) : parent};
+  if (!t_building.on)
+    return g_build(work, context); // nobody's any more: the job does nothing
   g_build(work, context);
   const auto drawn = t_building.drawn;
   t_building = {};
@@ -161,6 +224,12 @@ std::string InstallLookVariants(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugin
     ok = CodeMatches(code) && ok; // every mismatch named
   if (!ok)
     return "off (code differs from 2.51)";
+  g_letGo = reinterpret_cast<LetGo>(FindAddress(kFeature, "one holder less", kLetGo));
+  g_empty = reinterpret_cast<OfBuilder>(FindAddress(kFeature, "a builder's end", kEmpty));
+  g_free =
+      reinterpret_cast<OfBuilder>(FindAddress(kFeature, "a builder's memory given back", kFree));
+  if (!g_letGo || !g_empty || !g_free)
+    return "off (not found)";
   g_rollTarget = reinterpret_cast<void *>(roll);
   if (!sdk->hooking->Attach(handle, g_rollTarget, reinterpret_cast<void *>(&DetourRoll),
                             reinterpret_cast<void **>(&g_roll))) {

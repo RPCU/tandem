@@ -41,6 +41,11 @@ public:
   void SendPartnerHit(proto::AreaHit hit, float at);
   std::uint32_t PartnerShot(proto::PlayerId from, bool same);
   float PartnerLands(std::uint32_t shot, float damage, float cap, bool whole);
+  void PartnerLeft(std::uint32_t shot, proto::PlayerId from, combat::PartnerShots::Leaves kind,
+                   float lands, float now);
+  float PartnerTicks(proto::PlayerId from, combat::PartnerShots::Leaves kind, float damage,
+                     float cap, float now);
+  void PartnerForget();
   proto::Rules Rules() const {
     const auto rules = m_rules.load(std::memory_order_relaxed);
     return {.flags = static_cast<std::uint8_t>(rules & 0xFF),

@@ -272,6 +272,18 @@ TEST_CASE("puppets: its own arms hidden while an arm cyberware is drawn, shown a
   CHECK(puppets::ArmsStep(false, false, 0.0f, 5.0f) == Arms::Keep);
 }
 
+TEST_CASE("puppet rules: a styled arm's plates wait for their colours, and none stays off") {
+  using puppets::Plates;
+  CHECK(puppets::PlatesStep(false, false, 0.1f) == Plates::Hold);
+  // Its other parts were seen first and its picture came 1.4 s later: held for
+  // good, the plates were not drawn at all (arms-colours, 2026-12-27 16:02).
+  CHECK(puppets::PlatesStep(false, true, 1.4f) == Plates::Hold);
+  CHECK(puppets::PlatesStep(true, true, 1.5f) == Plates::Done);
+  CHECK(puppets::PlatesStep(true, false, 0.3f) == Plates::Go);
+  CHECK(puppets::PlatesStep(false, true, 3.0f) == Plates::Done);
+  CHECK(puppets::PlatesStep(false, false, 9.0f) == Plates::Done);
+}
+
 namespace {
 std::uint64_t Fnv(std::string_view text) {
   std::uint64_t hash = 0xCBF29CE484222325;
@@ -1002,4 +1014,39 @@ TEST_CASE("the scene's arm colours are a partner's only while our V has no style
   // The game sets its own while we have none (a load): theirs again.
   CHECK(scene.Next(false, false, one) == Step::Theirs);
   CHECK(scene.Next(false, true, one) == Step::Theirs);
+}
+
+TEST_CASE("puppets: another arm alone is changed on the body it is on") {
+  const auto head = Key("h0_000_base__basehead.app", "pale"),
+             torso = Key("t0_000_base__full.app", "pale"),
+             plain = Key("a0_000_base__full.app", "pale"),
+             nails = Key("a0_000_base__nails.app", "one"),
+             fists = Key("arms\\strong_arms\\mox_tpp.app", "male");
+  const std::vector was{head, torso, plain, nails}, now{head, torso, fists, nails};
+  const auto swap = puppets::ArmsAlone(was, now);
+  REQUIRE(swap);
+  CHECK(swap->off == std::vector{plain});
+  CHECK(swap->on == std::vector{fists});
+  // Two parts in the place of one, and back.
+  const auto more = puppets::ArmsAlone(was, {head, torso, fists, plain, nails});
+  CHECK_FALSE(more); // nothing goes: never one arm on top of another
+  const auto link = Key("arms\\personal_link.app", "default");
+  const auto both = puppets::ArmsAlone(was, {head, torso, fists, link, nails});
+  REQUIRE(both);
+  CHECK(both->on.size() == 2);
+  // The same head and body named in another order, as a look read again.
+  const auto hair = Key("hh_000_base__hair.app", "red");
+  const auto turned =
+      puppets::ArmsAlone({head, hair, torso, plain, nails}, {hair, head, torso, nails, fists});
+  REQUIRE(turned);
+  CHECK(turned->off == std::vector{plain});
+  CHECK(turned->on == std::vector{fists});
+  CHECK_FALSE(puppets::ArmsAlone({head, hair, torso, plain}, {head, torso, fists}));
+  // Another head, another skin, no torso, the same look, an arm less.
+  CHECK_FALSE(puppets::ArmsAlone(was, {fists, torso, fists, nails}));
+  CHECK_FALSE(puppets::ArmsAlone(was, {head, Key("t0_000_base__full.app", "dark"), fists, nails}));
+  CHECK_FALSE(puppets::ArmsAlone({head, plain}, {head, fists}));
+  CHECK_FALSE(puppets::ArmsAlone(was, was));
+  CHECK_FALSE(puppets::ArmsAlone(was, {head, torso, plain}));
+  CHECK_FALSE(puppets::ArmsAlone({}, now));
 }

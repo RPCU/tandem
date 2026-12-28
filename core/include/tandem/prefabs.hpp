@@ -112,6 +112,12 @@ struct Spot {
   bool inWatson{}, inDogtown{};
   friend bool operator==(const Spot &, const Spot &) = default;
 };
+// Whether our V has ground after the prefabs went (`grounded`): traced
+// under it, or its own movement (PlayerState flags `flags`,
+// movement::Pack) stands or swims; in the air, in a car or not known, the
+// trace alone says it. The trace alone took the test field, our V standing
+// on it, for a dropped prefab (prefabs-guest, 2026-12-27).
+bool Grounded(bool traced, std::uint16_t flags);
 // `joined`: where our V stood at the join (none kept: a crash, an old
 // session). On the same sides of the gates as then, no gate strands it: its
 // own story had it there (a prologue outside Watson, the Heist, the

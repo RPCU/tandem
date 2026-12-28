@@ -217,7 +217,8 @@
     `PartnerFire.reds`); any other friend is passed by as alone. Research
     `combat.md` §13.562. Mended: a pistol, a
     shotgun, a smart gun, a blade and a thrown knife all land (2026-12-27,
-    host to guest, `pair-friendly-fire-kinds`).
+    host to guest, `pair-friendly-fire-kinds`). Grenades, burns, chain
+    lightning and the blades' leap: `pair-friendly-fire-rest`, not run yet.
   - _Only what V aims._ A search of the game's own never picks a partner,
     whatever the rule: chain lightning's next targets
     (`TriggerAttackOnNearbyEnemiesEffector.GetClosestEnemies`, which asks no
@@ -239,7 +240,21 @@
   - _What it leaves burning._ The attack's own effect (burn, poison, shock)
     is put on V by its own game, and ticks there alone, by its own rules, until
     the effect ends; the partner gone from that game, vanilla drops the ticks
-    (no source). An effect the weapon's mods add is not sent.
+    (no source). The attack, its hits and all its ticks take one hit's share
+    together (`combat::PartnerShots` `Left`, `Ticks`: a tick is the last attack
+    of that player that left such an effect, until none has come for 3 s, or our V
+    went down or got up; then each tick alone); a second attack has a share of its
+    own, and so has another partner. The game itself has no such limit: a fire
+    blast takes 83 % of a V alone, and took 84 % of a partner (2026-12-27). An
+    enemy's fire is the game's. An attack that takes nothing itself (an
+    incendiary grenade: all of it is its fire) is one the game marks as no
+    damage before `DealDamages`: sent as its pipeline ends
+    (`TandemPartnerFire.OnlyLeaves`), and its fire held to the same share. One
+    that leaves nothing that hurts (a flashbang, smoke) is not sent. An effect the weapon's mods add is not sent, and a gun's own
+    burn or poison rate takes on no V, whoever fires (vanilla
+    `ApplyStatusEffectByApplicationRate` returns at a player): only an attack
+    that carries its effect burns one (a grenade, Johnny's pistol's quick
+    melee).
   - _The one who shot_ gets no XP, no loot, no crime (`OnPreventionDamage`
     leaves a partner out: nor is it an act that makes the chase after them
     ours); no NPC turns on anyone for it, the attitudes unchanged.

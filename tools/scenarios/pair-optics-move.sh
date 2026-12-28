@@ -32,7 +32,7 @@ eyes() {
   metres=${at%% *}
   expect_value "$metres" '<=' "$2"
   samples=$((samples + 1))
-  worst=$(awk -v a="$worst" -v b="$metres" 'BEGIN { print a > b + 0 ? a : b }')
+  worst=$(awk -v a="$worst" -v b="$metres" 'BEGIN { print (a + 0 > b + 0 ? a : b) }')
 }
 # begun LOG LINE: the pilot in the background has come that far.
 begun() {

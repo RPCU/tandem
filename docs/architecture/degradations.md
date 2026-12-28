@@ -61,7 +61,7 @@ still listed, as `unknown id` (and fails every scenario).
 | Log | error when it starts | warning when it starts | warning | warning the first time of an id, debug after |
 | This player | the Co-op page's popup and the notice `Session-CoreOff`; in a session: `Degraded-Off`, then the session is left (`Degraded-CoreEnded`) | notice `Degraded-Off` at its start and at each session's start | notice `Degraded-Chosen` | notice `Degraded-Fallback`, the first time of an id (a passing look: none) |
 | Kept visible | the Co-op page lists only "Write a bug report" | the status panel: "Runs without: …" | "Runs without (your setting): …" | "Hiccup, N time(s): …" |
-| Other players | (no session) | notice `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` (neutral) when it ends and that player is still here 2 s on | the same | not told |
+| Other players | (no session) | notice `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` (neutral) when it ends and that player is still here 2 s on | notice `Degraded-OtherChosen` (neutral: "NAME plays with this off, by their settings: …"), its status line too | not told |
 | A scenario | fails | fails unless `expect_degraded ID` / `allow_fallback ID` | the same | fails unless `allow_fallback ID` |
 
 - **The log**: `degraded: ID is off: REASON` (`is OFF, co-op cannot run
@@ -118,7 +118,11 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   waits 2 s (`TandemDegradedSay.TellBack`): what a game ran without is forgotten
   as its player leaves, crashes or loses its line (`net_thread.cpp`, and the
   host's word to the other guests), and that is not told: "NAME left" says
-  it. The states
+  it. **What another game runs without** waits up to 5 s for its player's
+  name (`TellTheirs`; it can come before the join's), and is dropped, from the
+  count too, once `TandemDegraded.Entries` no longer has it (it ended, or
+  that player left). Where an id's words say "you", another player's game has
+  its own (`Degraded-Theirs-…`). The states
   that hold are queued again when a session is entered. Its notices are
   always shown (`TandemText.Importance` 2, whatever `notices` says). The
   status panel (`TandemCoop.StatusLines`, the pause menu's Co-op page and
@@ -171,6 +175,7 @@ names of `engine-access.md`.
 | `look keys` | degraded | state | `engine/look.cpp` | our own look is not read or sent |
 | `own look` | degraded | state | `engine/ownlook.cpp` `InstallOwnLook`, `CheckOwnLook` (the hooks on the game's customization controllers) | a partner of our V's own sex wears our V's hair, face and body under its own, and draws our arm cyberware |
 | `look variants` | degraded | state | `engine/variants.cpp` `InstallLookVariants` (the hook on what builds a body's appearance) | a copy of an NPC rolls its own variant of its look: other colours or clothes than on its owner's game (../research/engine/appearance.md §13.530) |
+| `arm tint` | degraded | state | `engine/armtint.cpp` `CheckArmTint` (a mesh's and a material's layout, the loader) | a partner's styled arms are drawn in our own V's two colours while ours are styled too (../research/engine/appearance.md §13.462) |
 | `look shape` | degraded | state | `engine/look.cpp` `CheckLookShape` | the shape of our V's face and its breast size are not sent: the others see the default ones |
 | `third-person mark` | degraded | state | `engine/access.cpp` | a puppet's clothes may stay first-person ones |
 | `quest prefabs` | degraded | state | `engine/prefabs.cpp` | a guest does not see the host's quest interiors |
@@ -183,6 +188,7 @@ names of `engine-access.md`.
 | `slide guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on an NPC proxy seated in a vehicle is not guarded (`../research/engine/npcs.md` §13.154) |
 | `vehicle teleport guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on a vehicle teleported while its physics are not ready (a car just spawned or being removed) is not guarded (`../research/engine/puppets.md` §13.198) |
 | `vehicle camera guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on V's vehicle camera when the vehicle under V is gone is not guarded (`../research/engine/vehicles.md` §13.474) |
+| `parts guard` | degraded | state | `engine/partsguard.cpp` | the engine's own crash on a body with more than 192 parts that hang from no other is not guarded (`../research/engine/appearance.md` §13.533) |
 | `kinematic force guard` | degraded | state | `engine/forceguard.cpp` (PhysX3_x64.dll's code) | a force on a body held kinematic (another game's car, a prop another game moves) is not stopped: the physics step can crash (`../research/engine/vehicles.md` §13.237) |
 | `scripts natives` | degraded | state | `scripts_check.cpp` | the installed `*Natives.reds` declare natives this DLL does not register as they say (another release's scripts): each difference logged (`scripts natives: …`), checked once at the first frame (`natives::Compare`, `tests/natives_contract_test.cpp`) |
 | `hunter count` | degraded | state | `engine/guards.cpp` (code) | after our V went down, the engine no longer says who hunts it: tandem looks for its hunters around it (200 m) instead (`Hunted.reds`, `../research/engine/stealth.md` §13.527) |
@@ -261,7 +267,7 @@ names of `engine-access.md`.
 | `placed entry shared` | degraded | fallback | `Npcs.reds` `Admitted` (every member id of its community entry taken: `regions::kEntryMembers` NPCs of it still shared, or dead in the session; `TandemRegions.PlacedFree`) | shared as an ordinary NPC: no twin in the other games, its death not kept by the ledger (`regions.md` §13, 3) |
 | `corpse pose` | degraded | fallback | `Corpses.reds` (a body that lies on this game as on no other, our V within 70 m: neither laid as told nor read in ten tries, `presence::SettleBody`; the owner: one held, never read; a copy given up unlaid after its second try: gone, the session over); no notice (`degraded::Notices`) | the body lies as its own ragdoll left it (`regions.md`, "Corpses") |
 | `held back acts` | degraded | fallback | `Npcs.reds` `CheckCalm` (one of our own held back in the world is in combat since it was put out of its fight, `TandemProxies.OutOfFight`, its time running outside a scene, or its brain or threats on; by its state alone, `TandemVisibility.OnlyItsState`, it is calmed with a debug line) | put at rest again; it stays unseen, its shots dropped (`regions.md`) |
-| `held back stays away` | degraded | fallback | `PuppetVisibility.reds` `CheckBack` (one shown again: a part of it still off two seconds later, asked twice) | that NPC may not be hit, or stands still, until it streams in anew |
+| `held back stays away` | degraded | fallback | `PuppetVisibility.reds` `CheckBack` (one shown again, ours or a proxy: a part of it still off two seconds later, asked twice; its targeting parts in a vehicle only once it is out, the game keeps a passenger's off) | that NPC may not be hit, or stands still, until it streams in anew |
 | `rider upright` | degraded | fallback | `Npcs.reds` `ShowSitting` (core `npcs::DrawsRider`: its hips read upright, or not at all, 5 s after it sat), once a session | that rider and any like it stay out of sight, their car looks driverless; on a bike they are shown as they are, standing maybe (`traffic.md`, "Occupants") |
 | `downed pose` | degraded | fallback | `Revive.reds` `StandsDown` (a downed partner's puppet that is to lie in a workspot, core `revive::DownedPose`, and has not for 8 s) | its puppet stands (`revive.md`). Lying there because no pose of theirs shows it is the intended way, no fallback |
 | `limb cut unshared` | degraded | fallback | `Outcomes.reds` `SendCut` (the owner's cut is part of a limb, no whole one: vanilla never asks for one) | the copies keep those bodies (`combat.md`, wounds) |

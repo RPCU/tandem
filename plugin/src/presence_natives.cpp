@@ -502,9 +502,30 @@ struct TandemPresence : Red::IScriptable {
     return out;
   }
   // What to do now with a body not laid or not read (presence::SettleBody): 0
-  // wait, 1 try, 2 it stays as it fell.
-  static std::int32_t SettleBody(float metres, bool inView, std::int32_t tries, float since) {
-    return static_cast<std::int32_t>(presence::SettleBody(metres, inView, tries, since));
+  // wait, 1 try, 2 it stays as it fell, 3 try, from too far to count.
+  static std::int32_t SettleBody(float metres, bool inView, std::int32_t tries, float since,
+                                 float off) {
+    return static_cast<std::int32_t>(presence::SettleBody(metres, inView, tries, since, off));
+  }
+  // Whether a body off its place may be moved now (presence::MayMoveBody).
+  static bool MayMoveBody(float metres, bool inView, float off) {
+    return presence::MayMoveBody(metres, inView, off);
+  }
+  // How far off the place told of it a body here lies (presence::OffBy): its
+  // worst body's, or its entity's when its ragdoll cannot be read; -1 when none
+  // was told.
+  static float CorpseOff(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity,
+                         Red::Vector4 position, std::int32_t limbs) {
+    const auto corpse = Runtime::Get().CorpseOf(npc);
+    if (!corpse || !entity)
+      return -1.f;
+    std::string why;
+    const float worst = Worst(*corpse, engine::ReadRagdoll(entity.GetPtr(), why),
+                              static_cast<std::uint32_t>(limbs), presence::OffBy);
+    return worst >= 0.f
+               ? worst
+               : presence::OffBy(position.X - corpse->position.x, position.Y - corpse->position.y,
+                                 position.Z - corpse->position.z);
   }
   static std::string SayCorpse(std::uint32_t npc, Red::Handle<Red::ent::Entity> &entity,
                                const Red::Vector4 &position, float yaw, bool answer) {
@@ -715,8 +736,12 @@ struct TandemPresence : Red::IScriptable {
   // The worst distance between a told body and a ragdoll read, -1 when they
   // are not the same bodies.
   // A copy with fewer bodies is measured on those matched (as laid).
+  static float Straight(float dx, float dy, float dz) {
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+  }
   static float Worst(const proto::CorpsePose &corpse,
-                     const std::vector<engine::RagdollBody> &bodies, std::uint32_t limbs = 0) {
+                     const std::vector<engine::RagdollBody> &bodies, std::uint32_t limbs = 0,
+                     float (*apart)(float, float, float) = Straight) {
     if (bodies.empty() || bodies.size() > corpse.bodies.size())
       return -1.f;
     const auto told = Told(corpse.position, corpse.bodies);
@@ -732,8 +757,7 @@ struct TandemPresence : Red::IScriptable {
     float worst = 0.f;
     for (std::size_t i = 0; i < bodies.size(); ++i) {
       const auto &t = told[keep[i]];
-      const float dx = bodies[i].x - t.x, dy = bodies[i].y - t.y, dz = bodies[i].z - t.z;
-      worst = std::max(worst, std::sqrt(dx * dx + dy * dy + dz * dz));
+      worst = std::max(worst, apart(bodies[i].x - t.x, bodies[i].y - t.y, bodies[i].z - t.z));
     }
     return worst;
   }
@@ -986,6 +1010,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(TakeCorpseSeen);
   RTTI_METHOD(TakeCorpseAsks);
   RTTI_METHOD(SettleBody);
+  RTTI_METHOD(MayMoveBody);
+  RTTI_METHOD(CorpseOff);
   RTTI_METHOD(LayCorpse);
   RTTI_METHOD(LayDeathBody);
   RTTI_METHOD(CorpseApart);

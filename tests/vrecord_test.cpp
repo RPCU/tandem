@@ -2054,6 +2054,40 @@ TEST_CASE("home: gains given in a session, held by the next join's save, are not
   CHECK(second.disk.empty());
 }
 
+// The save is written, the record's file could not be marked (a full disk), and
+// more sessions follow before the next load.
+TEST_CASE("home: a record a save holds goes at the next read, its mark unwritten") {
+  GivenInASession s;
+  CHECK(Applied(s.hand, s.loaded, s.running));
+  CHECK(s.hand.record.applied);
+  CHECK_FALSE(Applied(s.hand, s.loaded, s.running)); // once
+  s.save = s.running;
+  s.saved.money += 777;
+  // The next session, no load between: done with, not waiting for ever once a
+  // later record's stamp takes its place in the save.
+  s.StoryBegins(false);
+  CHECK(s.disk.empty());
+  s.save.took = 2000;
+  CHECK(s.MoneyAtTheNextLoad() == Base().money + 777);
+}
+
+// Saved with the gains, then the player loads the save before them: that save's
+// own word, told first (Story.reds Begin), is the one its records go by.
+TEST_CASE("home: an older save loaded after the gains were saved speaks for itself") {
+  // The record's file could not be marked: still the older save's, given to it.
+  GivenInASession back;
+  const auto older = back.save;
+  CHECK(Applied(back.hand, back.loaded, back.running));
+  back.save = older; // (its V the one before the gains, `saved`)
+  CHECK(back.MoneyAtTheNextLoad() == Base().money + 777);
+  REQUIRE(back.disk.size() == 1);
+  // And the save with them, loaded again: not twice.
+  back.save = {.owed = 0, .took = 1000};
+  back.saved.money += 777;
+  CHECK(back.MoneyAtTheNextLoad() == Base().money + 777);
+  CHECK(back.disk.empty());
+}
+
 TEST_CASE("home: a join's stamp and a record in hand end with their world") {
   GivenInASession other;
   other.joinStamp = 2000;

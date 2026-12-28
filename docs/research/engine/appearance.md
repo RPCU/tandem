@@ -650,6 +650,13 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   The look itself, named there, is no child: it is rolled again. [2.51-offline]
   In game each of 101 and 384 copies was built in the variant named for it, the
   first time (`pair-people-looks`, 2026-12-27). [2.51-tested]
+- **The builder may be gone as the job runs.** The job looks at "called off"
+  first (work +0x08, its +0x5C), then takes a weak handle to the builder (work
+  +0x20, the count +0x28; 0: it returns) and only then reads it; it lets go by
+  2816742918 (true: the last), 2574584325 and 1100747769. [2.51-offline] Seen
+  with the count 0 and a triangle list in the builder's place: our hook read
+  first, and a partner's game died (`pair-regroup-seated`, 2026-12-28 00:59).
+  [2.51-tested]
 - People's `.ent` files list no child (0 of 96 looks in three read): one
   cannot be spawned by its name, and `GetCurrentAppearanceName` answers the
   first. [2.51-offline]
@@ -693,3 +700,98 @@ Read in the 2.51 exe (offline), from the appearance changer's schedule
   0.446 and from 0.451. `Coat_04_rich_02` ends at the elbow with a wide cuff
   (0.458, 0.416) and is tagged `LongSleeve`. A shirt under a coat may have its
   sleeves not drawn, its measure the same. [2.51-offline]
+
+### 13.532 A styled arm's plates: their picture is light grey where a colour goes, and the engine takes one made at run time (2026-12-27, the files, 2.50 and 2.51 read; `arm-tint` 13:08 and 13:47)
+
+- **The material's own pair is read by nothing**: `CWCustomizationDebug` 1 with
+  a `…Primary` and a `…Secondary` on a copy of the material leaves the plates in
+  the scene's pair, while the same copy with `CWCustomizationMask` black and a
+  `BaseColorScale` shows it. So a material added to a loaded mesh, under a name
+  an added `meshMeshAppearance` has for its chunks, is drawn. [2.51-tested]
+- A mesh finds a material by name in `materialEntries` (its lock +0x218), first
+  the entry's weak handle (`0x140DA4960`); an appearance has its mesh at +0x50.
+  The mesh's own materials are let go when nobody shows their look. Every
+  reader of the entries takes that lock; a load that ends (`0x140DA6467`) looks
+  for its entry by number, within the size, and by name, and leaves one that has
+  a material of its own. The appearances have no lock. [2.51-offline]
+- **The plates** (42 pairs of picture and mask, every brand): `BaseColor` is grey
+  (140 to 254) wherever a colour goes, to be multiplied by it; the mask is red
+  for the first, green for the second, black on bare metal, skin and print, both
+  sRGB. One piece mostly has both. [2.51-offline]
+- **A texture made in memory**: a new `CBitmapTexture` (`setup` +0x54:
+  `TCM_None`, `TRF_TrueColor`, `isGamma`) whose +0x88 is a new
+  `rendRenderTextureBlobPC` (0xD0): header version 2 (1 or 2 are taken), `flags`
+  bit 0 (else it is refused), one `mipMapInfo` a size, a row 4 bytes a pixel, the
+  sizes one after the other, and in `textureData` the bytes as `raw` with state 2
+  (loaded). `PostLoad` (2.51 `0x14061CC80`) makes the texture on the video card
+  at once (its vtable's +0x158, +0x160 `0x14061CD90`), kept at +0x68; the game's
+  own `fx_dirt_3x3.xbm` is such a file. [2.51-offline] In game the plates are in
+  their player's colours (`arms-colours` 16:43, `pair-arms-colours` 16:54).
+  [2.51-tested]
+- `DynamicTexture` with an `ImageTextureGenerator` (+0x88; vtable +0x110, 2.51
+  `0x1434613D0`, 3750239561, takes a PNG; `dataFormat` +0x58) has one size only and is uploaded a
+  frame later: given at once, the plates were black. [2.51-tested] Not used.
+- A `CBitmapTexture`'s data can be asked for again once it is on the video card:
+  its blob (+0x88) has a deferred buffer (+0x78), `LoadRefAsync` (3857663888)
+  gives a copy, whose +0x18 is set when it is there. [2.51-offline]
+
+### 13.533 The parts of a body that hang from no other are gathered in a list of 192, with no check (2026-12-27, a dump of two games' styled arms at 16:56, 2.51 read)
+
+- **The crash**: a write in `0x1417AD4E0` (2098209992), at `0x1417AD605`. As
+  parts are put on an entity (its caller `0x1417A9FB0`) it goes through the
+  entity's components (+0xA0, count +0xAC) and gathers each placed one
+  (`entIPlacedComponent`) that hangs from no other (`0x1417A9040`, 2134974303: no
+  `entITransformAttachment` that is on), to hang it from the body's root or
+  skeleton: 16 bytes each on its stack, the count right behind the 192nd. The
+  193rd overwrites the count with its own address, the 194th is written wherever
+  that points. [2.51-offline]
+- What an earlier pass hung (an attachment's +0x50, bit 2) is taken off first
+  (`0x1417A9140`, 4011596609), so all of them are gathered each time. Both read
+  the entity's list and nothing else of it; each part is looked at by itself. So
+  a list can be handed over in stretches, and no part is left out. [2.51-offline]
+- **Called several times for one body.** The root is a handle passed by address:
+  it is read (`r13`: `[r13]`, `[r13+8]`, a count taken for each copy) and never
+  written nor let go; the function's end lets go of the gathered parts alone.
+  Each caller lets go of its own once, after it: `0x1417A9FB0` makes it at
+  `[rbp+0x60]` (`0x140314F30`) and calls `0x140288DE0` on it at `0x1417AA17F`, the
+  other (its call at `0x1417AB3E8`) on `[rbp-0x58]` at `0x1417ABCFE`. [2.51-offline]
+- Nothing is done once a call: after the loop there is that end alone. Each part
+  taken off (`0x1418154A0`) or hung (`0x1418152B0`) tells itself and the root, once
+  each, as in one go. The root's list keeps its order as one is taken out
+  (`0x1419019A0` moves the rest down) and a new one goes last, so after the last
+  stretch it has the order of one go: what was there before, then the parts in
+  the body's. In between, the parts of the later stretches still hang as before,
+  where one go has none of them hanging. [2.51-offline]
+- In the dump the 192 are 192 different parts, the count is the 193rd's address,
+  27 more components were to come. By the timing it was our V, 0.17 s after a
+  third glamdoc's style was put on it, its gorilla arms just drawn. [2.51-offline]
+- **What filled it: our own V's parts pile up over changes of style.**
+  `pair-arms-wear`, tint off, 18:31: 158 parts, 29 of them loose, at rest; then
+  183/37, 192/40, 626/190 and 2120/687 after each `test style off`, most of them
+  `fx_spawner` (147, then 221), which each knuckles file and the plain drawn
+  arms have. A partner's body stayed at 151 to 175. [2.51-tested]
+- The step that puts a thing's look on its holder and takes it off (`0x142565630`,
+  §13.521) asks the customization's state for the group's keys both times: a
+  style changed in between, it takes off keys that are not there and the first
+  ones stay. There the style went 0.27 s after the holster. That each change
+  multiplies what is there is not explained by it. [2.51-offline]
+- **Only when the two overlap, and with no session** (one game, 18:49 to 18:59,
+  the plugin loaded): 4 s between arms away and style off, eight rounds: 175
+  parts, 41 loose at most, no growth; 0 s: 183/37 after the fourth, 398/114 after
+  the seventh, 1478/474 and a crash after the eighth. Changed with the arms
+  out, three times, does it too: 815 parts, then 1486 and a crash as a test reset
+  took arms and style off together (2026-12-28 09:24). The 256 list
+  again: the overrun count taken for a size, hence the assertion. So the parts
+  guard cannot cure it; the style waits until the arms are away for 3 s
+  (`TandemArmStyleWait`, a wrap of `RestoreCyberwareCustomization`, solo too): the
+  game asks for one at each jacket put on or off, arms out or not
+  (`PlayerPuppet.OnItemAddedToSlot`). From which gap on is not
+  known, nor whether a load clears them. [2.51-tested]
+- A second list with no check: `0x141810360` gathers what hangs from one part,
+  256 places, the count right behind; the crash at `0x14181043A` (18:32:24, 2120
+  parts). A third end, at 1478: the engine's own assertion on an offset over 32
+  bits. [2.51-tested]
+- Barghest's holstered gorilla arms (`…_barghest__cyberware_01_tpp.app`) name
+  their parts as drawn ones (`a0_005_ma__strongarms_l`), the only brand of the
+  gorilla arms that does; its drawn hand has 25 and 24 materials, its holstered
+  one 17 and 16, the plain one 18 and 17. [2.51-offline]

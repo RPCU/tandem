@@ -12,12 +12,14 @@
 #include "degradations.hpp"
 #include "engine/access.hpp"
 #include "engine/animation.hpp"
+#include "engine/armtint.hpp"
 #include "engine/boundary.hpp"
 #include "engine/guards.hpp"
 #include "engine/hooks.hpp"
 #include "engine/look.hpp"
 #include "engine/lookkind.hpp"
 #include "engine/ownlook.hpp"
+#include "engine/partsguard.hpp"
 #include "engine/physics.hpp"
 #include "engine/pose.hpp"
 #include "engine/posescan.hpp"
@@ -1061,6 +1063,8 @@ struct TandemNative : Red::IScriptable {
   // before a mirror or a ripperdoc, a stand-in's) and the engine would add
   // this one to it: nothing scheduled, its body is to be built again.
   // -3 (puppets::kLookLoading): its pieces still load: asked again next tick.
+  // -4 (puppets::kLookArmsOut): its arms alone are others, and a drawn arm is
+  // on them: that one is put away (DrawArms), then asked again.
   static std::int32_t ApplyRemoteLook(Red::Handle<Red::ent::Entity> entity, std::uint32_t player) {
     std::uint32_t changes = 0;
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
@@ -1086,6 +1090,15 @@ struct TandemNative : Red::IScriptable {
   // arms neither (engine/ownlook.hpp).
   static bool HasOwnLook(Red::Handle<Red::ent::Entity> entity) {
     return entity && engine::HasOwnLook(entity->entityID.hash);
+  }
+
+  // (tests) engine/partsguard.hpp: a body's parts that hang from no other.
+  static std::int32_t LooseParts(Red::Handle<Red::ent::Entity> entity) {
+    return engine::LooseParts(entity.GetPtr());
+  }
+  static void TestPartsStretch(std::int32_t most) { engine::TestStretch(most); }
+  static Red::CString LoosePartNames(Red::Handle<Red::ent::Entity> entity) {
+    return Red::CString(engine::LoosePartNames(entity.GetPtr()).c_str());
   }
 
   // The arm cyberware drawn in this puppet's hand (`arms`:
@@ -1133,12 +1146,29 @@ struct TandemNative : Red::IScriptable {
       const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
       partners.push_back({player, appearance ? appearance->armColours : 0});
     }
+    // Each partner's plates in their own: the scene's pair is our own V's then.
+    std::vector<std::uint64_t> worn;
+    for (const auto &partner : partners)
+      if (partner.colours != 0)
+        worn.push_back(partner.colours);
+    engine::KeepArmTints(worn);
+    if (engine::ArmTintOn())
+      partners.clear();
     return static_cast<std::int32_t>(s_armColours.Next(ours, gameSet, partners));
   }
   static std::int32_t ArmColour(bool second) {
     return static_cast<std::int32_t>((s_armColours.On() >> (second ? 0 : 24)) & 0xFFFFFF);
   }
   static std::uint32_t ArmColoursWhose() { return s_armColours.Whose(); }
+  // engine/armtint.hpp: in this player's own colours; the look to change to,
+  // None: nothing to change.
+  static Red::CName ArmTint(Red::Handle<Red::ent::IComponent> component, std::uint32_t player) {
+    std::uint32_t changes = 0;
+    const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+    return engine::ArmTint(component.GetPtr(), appearance ? appearance->armColours : 0);
+  }
+  // (tests) A partner's plates left as they are, as if the tint were off.
+  static void TestArmTint(bool on) { engine::TestArmTint(on); }
   inline static puppets::SceneArmColours s_armColours;
 
   // What this puppet's morph target manager is still to be asked for its
@@ -3323,8 +3353,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ArmColoursStep);
   RTTI_METHOD(ArmColour);
   RTTI_METHOD(ArmColoursWhose);
+  RTTI_METHOD(ArmTint);
+  RTTI_METHOD(TestArmTint);
   RTTI_METHOD(TakeShape);
   RTTI_METHOD(HasOwnLook);
+  RTTI_METHOD(LooseParts);
+  RTTI_METHOD(LoosePartNames);
+  RTTI_METHOD(TestPartsStretch);
   RTTI_METHOD(WearFeet);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);

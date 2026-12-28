@@ -267,6 +267,11 @@ into the others as `{1}` or `{2}`.
 | `Degraded-Back` | Back to normal: {1} | De retour à la normale : {1} | Degraded.reds |
 | `Degraded-Fallback` | Co-op hiccup: {1} | Petit raté de la coop : {1} | Degraded.reds |
 | `Degraded-Other` | {1}'s game runs without: {2} | Le jeu de {1} fonctionne sans : {2} | Degraded.reds |
+| `Degraded-OtherChosen` | {1} plays with this off, by their settings: {2} | {1} joue avec ceci désactivé, selon ses réglages : {2} | Degraded.reds |
+| `Degraded-Theirs-host-world` | the host's world in place of theirs (they see their own story's areas and people) | le monde de l'hôte à la place du sien (son jeu montre les zones et les personnages de sa propre histoire) | Degraded.reds |
+| `Degraded-Theirs-host-entries` | the host's story people and crowds in their world (they see their own story's) | les personnages et les foules de l'histoire de l'hôte dans son monde (son jeu montre ceux de sa propre histoire) | Degraded.reds |
+| `Degraded-Theirs-own-crowd-kept` | a partner's street in place of their own passers-by and traffic (they see some twice) | la rue d'un partenaire à la place de ses propres passants et de sa circulation (son jeu en montre certains en double) | Degraded.reds |
+| `Degraded-Theirs-boss-grab-handed` | a boss's grab of another player shown on their screen | la saisie d'un autre joueur par un boss, montrée sur son écran | Degraded.reds |
 | `Degraded-OtherBack` | {1}'s game is back to normal: {2} | Le jeu de {1} est revenu à la normale : {2} | Degraded.reds |
 | `Degraded-StatusOff` | Runs without: {1} | Fonctionne sans : {1} | Degraded.reds |
 | `Degraded-StatusChosen` | Runs without (your setting): {1} | Fonctionne sans (votre réglage) : {1} | Degraded.reds |
@@ -304,6 +309,7 @@ into the others as `{1}` or `{2}`.
 | `Degraded-Id-look-twice` | a partner's own look alone (parts of your V's are under it) | l'apparence d'un partenaire seule (des parties de celle de votre V sont dessous) | Degraded.reds |
 | `Degraded-Id-own-look` | a partner's own look (one of your V's sex may show your V's hair and face with theirs) | l'apparence propre d'un partenaire (celle de votre V peut se mêler à la sienne s'il est du même sexe) | Degraded.reds |
 | `Degraded-Id-look-variants` | the same clothes on both screens for passers-by and enemies | les mêmes vêtements sur les deux écrans pour les passants et les ennemis | Degraded.reds |
+| `Degraded-Id-arm-tint` | a partner's styled arms in the partner's own colours | les bras stylés d'un partenaire dans ses propres couleurs | Degraded.reds |
 | `Degraded-Id-look-shape` | the shape of your face sent to the others | l'envoi de la forme de votre visage aux autres | Degraded.reds |
 | `Degraded-Id-face-shape` | a player's own face could not be shown: a default one | le visage d'un joueur n'a pas pu être montré : un visage par défaut | Degraded.reds |
 | `Degraded-Id-clothes-late` | a player's clothes came late: seen without some of them for a moment | les vêtements d'un joueur ont tardé : vu un moment sans certains d'entre eux | Degraded.reds |

@@ -27,4 +27,8 @@ expect_peer 'pick up npc [0-9]+' 30
 expect 'takedowns: [0-9]+ carried by player [0-9]+' 10
 expect 'takedowns: [0-9]+ thrown by player [0-9]+' 10
 shot takedowns-host
+# The takedown's effect kills in our V's name (combat.md §13.563): neither
+# the kill nor its crime is ours.
+reject 'npcs: [0-9]+ died \(killer: player 1\)'
+reject 'police: our V gets heat \(Kill'
 reject 'watchdog: game thread silent'

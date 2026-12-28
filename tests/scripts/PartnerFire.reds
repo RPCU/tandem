@@ -4,6 +4,10 @@
 // together, what it left burning ticks, and the shot is no crime.
 
 public abstract class VmStubsPartnerFire {
+  public static func TweakDBInterface_GetFloatDefault(path: TweakDBID) -> Float {
+    return 0.0;
+  }
+
   public static func RuntimeInfo_IsClient() -> Bool {
     return false;
   }
@@ -33,6 +37,26 @@ public abstract class VmStubsPartnerFire {
     return n"None";
   }
 
+  // (Core's own tests have the sums: here, which shot and which kind.)
+  public static func TandemFight_PartnerLeft(shot: Uint32, player: Uint32, kind: Int32, lands: Float, now: Float) -> Void {
+    if kind != 0 {
+      TandemVmSetInt(s"left:\(player):\(kind)", RoundF(lands));
+      TandemVmSetStr("left", TandemVmGetStr("left") + s"shot \(shot) of \(player) kind \(kind);");
+    }
+  }
+
+  public static func TandemFight_PartnerForget() -> Void {
+    TandemVmSetInt("burns forgotten", TandemVmGetInt("burns forgotten") + 1);
+  }
+
+  public static func TandemFight_PartnerTicks(player: Uint32, kind: Int32, damage: Float, cap: Float, now: Float) -> Float {
+    let key = s"left:\(player):\(kind)";
+    let taken = Cast<Float>(TandemVmGetInt(key));
+    let lands = MinF(damage, MaxF(cap - taken, 0.0));
+    TandemVmSetInt(key, RoundF(taken + lands));
+    return lands;
+  }
+
   // combat::PartnerShots as core has it (its counts: "taken:SHOT").
   public static func TandemFight_PartnerLands(shot: Uint32, damage: Float, cap: Float, whole: Bool) -> Float {
     if cap <= 0.0 || damage <= 0.0 {
@@ -47,6 +71,33 @@ public abstract class VmStubsPartnerFire {
     let lands = MinF(damage, MaxF(most - taken, 0.0));
     TandemVmSetInt(key, RoundF(taken + lands));
     return lands;
+  }
+}
+
+// An attack that sets on fire, and a tick of its fire.
+public class VmFireRecord extends VmAttackRecord {
+  public let vmLeaves: array<ref<VmLeaves>>;
+
+  public func StatusEffects(out outList: array<wref<StatusEffectAttackData_Record>>) -> Void {
+    for leaves in this.vmLeaves {
+      ArrayPush(outList, leaves);
+    }
+  }
+}
+
+public class VmLeaves extends StatusEffectAttackData_Record {
+  public let vmEffect: ref<StatusEffect_Record>;
+
+  public func StatusEffect() -> wref<StatusEffect_Record> {
+    return this.vmEffect;
+  }
+}
+
+public class VmFireComputed extends VmAttackComputed {
+  public let vmType: gamedataDamageType;
+
+  public func GetAttackValue(damageType: gamedataDamageType) -> Float {
+    return Equals(damageType, this.vmType) ? this.vmValues[0] : 0.0;
   }
 }
 
@@ -83,6 +134,8 @@ public class VmPartnerStats extends StatsSystem {
 }
 
 public class VmFixedShare extends Attack_GameEffect_Record {
+  public func StatusEffects(out outList: array<wref<StatusEffectAttackData_Record>>) -> Void {}
+
   public func HitFlags() -> array<String> {
     return ["PlayerGrenadeDamageOverride"];
   }
@@ -283,6 +336,68 @@ public class TandemVmTestPartnerFire {
     TandemVmAssert(TandemOutcomes.IsRemoteComputed(game, TandemVmTestPartnerFire.Hit(player, partner, gamedataAttackType.Effect, 12.0, 0u, record)), "the rule off");
   }
 
+  // A fire blast and its fire take one hit's share together (600 of 1000): on
+  // 2026-12-27 one took 84 % of a healthy partner.
+  public static func TestTheFireIsItsAttacks() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    TandemVmSetStr("left", "");
+    let fire = new VmLeaves();
+    fire.vmEffect = VmScene.Record(t"BaseStatusEffect.Burning", gamedataStatusEffectType.Burning, []);
+    let record = new VmFireRecord();
+    record.vmId = t"Attacks.Test";
+    record.vmPlayerMultiplier = 1.0;
+    record.vmLeaves = [fire];
+    TandemVmSetInt("taken:1", 0);
+    TandemVmEqualStr(TandemVmTestPartnerFire.Dealt(TandemVmTestPartnerFire.Hit(player, partner, gamedataAttackType.QuickMelee, 500.0, 1u, record)), "500 ", "the blast itself");
+    TandemVmEqualStr(TandemVmGetStr("left"), "shot 1 of 2 kind 1;", "its fire is that shot's");
+    let said = "";
+    let i = 0;
+    while i < 4 {
+      let tick = TandemVmTestPartnerFire.Hit(player, partner, gamedataAttackType.Effect, 40.0, 0u, TandemVmTestPartnerFire.Record());
+      let computed = new VmFireComputed();
+      computed.vmValues = [40.0];
+      computed.vmType = gamedataDamageType.Thermal;
+      tick.attackComputed = computed;
+      said += TandemVmTestPartnerFire.Dealt(tick);
+      i += 1;
+    }
+    TandemVmEqualStr(said, "40 40 20 0 ", "100 more for all its ticks");
+    TandemVmEqualInt(TandemPartnerFire.KindOfEffect(gamedataStatusEffectType.Poisoned), 2, "poison");
+    TandemVmEqualInt(TandemPartnerFire.KindOfEffect(gamedataStatusEffectType.EMP), 3, "an EMP grenade's shocks");
+    TandemVmEqualInt(TandemPartnerFire.KindOfEffect(gamedataStatusEffectType.Knockdown), 0, "no damage of its own");
+  }
+
+  // An incendiary grenade's own hit takes nothing, all of it is the fire it
+  // leaves: the game deals no such hit (pair-friendly-fire-rest, 2026-12-28:
+  // the enemy beside the partner burnt, nothing reached the partner). Theirs
+  // all the same; the fire counts as that shot's on their game.
+  public static func TestAFireThatHasNoBlow() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    let game = GetGameInstance();
+    let fire = new VmLeaves();
+    fire.vmEffect = VmScene.Record(t"BaseStatusEffect.Burning", gamedataStatusEffectType.Burning, []);
+    let record = new VmFireRecord();
+    record.vmId = t"Attacks.Test";
+    record.vmPlayerMultiplier = 1.0;
+    record.vmLeaves = [fire];
+    let thrown = TandemVmTestPartnerFire.Hit(partner, player, gamedataAttackType.Explosion, 0.0, 0u, record);
+    TandemVmAssert(TandemPartnerFire.OnlyLeaves(game, thrown), "sent for its fire");
+    TandemVmAssert(!TandemPartnerFire.OnlyLeaves(game, TandemVmTestPartnerFire.Hit(partner, player, gamedataAttackType.Explosion, 50.0, 0u, record)), "one with a blow: dealt, sent there");
+    TandemVmAssert(!TandemPartnerFire.OnlyLeaves(game, TandemVmTestPartnerFire.Hit(partner, player, gamedataAttackType.Explosion, 0.0, 0u, TandemVmTestPartnerFire.Record())), "one that leaves nothing: not sent");
+    TandemVmAssert(!TandemPartnerFire.OnlyLeaves(game, TandemVmTestPartnerFire.Hit(friend, player, gamedataAttackType.Explosion, 0.0, 0u, record)), "on anyone else: the game's");
+    TandemVmSetStr("left", "");
+    TandemPartnerFire.Landed(game, TandemVmTestPartnerFire.Hit(player, partner, gamedataAttackType.Explosion, 0.0, 3u, record));
+    TandemVmEqualStr(TandemVmGetStr("left"), "shot 3 of 2 kind 1;", "on their game: that shot's fire, under its cap");
+    TandemVmSetInt("hostsFire", 0);
+    TandemVmAssert(!TandemPartnerFire.OnlyLeaves(game, thrown), "the rule off");
+  }
+
   // Shooting a partner is no act of ours the police go by; anyone else is.
   public static func TestNoCrime() -> Void {
     let player: ref<PlayerPuppet>;
@@ -345,6 +460,89 @@ public class TandemVmTestPartnerFire {
     TandemVmAssert(picked[0] == friend, "the other one kept");
     new SpreadAreaEffector().VmTestActs(friend);
     TandemVmAssert(!friend.tandemPicking, "and the search over");
+  }
+
+  // Mantis Blades: our V leapt at an enemy and a partner stands nearest the
+  // crosshair there, as the game asks for the Relic's blow at them: the enemy
+  // takes it. At the partner when our V looks at them; at any other as asked.
+  public static func TestTheRelicsBlowStaysOnTheEnemy() -> Void {
+    let player: ref<PlayerPuppet>;
+    let partner: ref<GameObject>;
+    let friend: ref<GameObject>;
+    TandemVmTestPartnerFire.Scene(player, partner, friend);
+    let enemy = VmScene.Npc(9904ul, t"Character.Test", new Vector4(4.0, 1.0, 0.0, 1.0));
+    let look = new VmLook();
+    TandemVmSet("GetTargetingSystem", look);
+    TandemVmSet("GetDelaySystem", new VmRelicDelay());
+    let perks = GameInstance.GetBlackboardSystem(GetGameInstance()).Get(GetAllBlackboardDefs().PlayerPerkData);
+    perks.SetEntityID(GetAllBlackboardDefs().PlayerPerkData.LeapTarget, enemy.GetEntityID());
+    TandemVmTestPartnerFire.Blow(player, partner as NPCPuppet, enemy, "a partner beside it: the one leapt at");
+    TandemVmTestPartnerFire.Blow(player, friend as NPCPuppet, friend, "another in the way: as the game asks");
+    TandemVmTestPartnerFire.Blow(player, enemy, enemy, "the enemy itself");
+    look.vmSeen = partner;
+    TandemVmTestPartnerFire.Blow(player, partner as NPCPuppet, partner, "looked at: aimed at");
+    // Nobody leapt at: the partner is still not hit.
+    look.vmSeen = null;
+    perks.SetEntityID(GetAllBlackboardDefs().PlayerPerkData.LeapTarget, EntityID.FromHash(0ul));
+    TandemVmTestPartnerFire.Blow(player, partner as NPCPuppet, null, "no leap to go back to: nobody");
+  }
+
+  // The game's own method asked at `asked`: whom its blow is sent to.
+  private static func Blow(player: ref<PlayerPuppet>, asked: ref<NPCPuppet>, takes: ref<GameObject>, what: String) -> Void {
+    TandemVmSet("relicAt", null);
+    let interface = new StateGameScriptInterface();
+    interface.executionOwner = player;
+    let blades = new WeaponObject();
+    let record = new VmBladesRecord();
+    record.vmType = new VmBladesType();
+    blades.VmTestIs(record);
+    TandemVmSetNative(blades, "item", ToVariant(ItemID.FromTDBID(t"Items.MantisBlades")));
+    interface.owner = blades;
+    new MeleeStrongAttackEvents().ApplyRelicMeleewareDamageToTarget(interface, player, asked);
+    TandemVmAssert(TandemVmGet("relicAt") == takes, what);
+  }
+}
+
+public class VmLook extends TargetingSystem {
+  public let vmSeen: ref<GameObject>;
+
+  public func GetLookAtObject(instigator: wref<GameObject>, opt withLineOfSight: Bool, opt ignoreTransparentGeometry: Bool) -> ref<GameObject> {
+    return this.vmSeen;
+  }
+}
+
+// (The game's returns an assignment, which the VM does not run.)
+@replaceMethod(MeleeTransition)
+protected final static func GetWeaponType(const scriptInterface: ref<StateGameScriptInterface>) -> gamedataItemType {
+  return gamedataItemType.Cyb_MantisBlades;
+}
+
+@addMethod(WeaponObject)
+public func VmTestIs(record: ref<WeaponItem_Record>) -> Void {
+  this.m_weaponRecord = record;
+}
+
+// Mantis Blades, as the game reads what is in V's hands.
+public class VmBladesRecord extends WeaponItem_Record {
+  public let vmType: ref<VmBladesType>;
+
+  public func ItemType() -> wref<ItemType_Record> {
+    return this.vmType;
+  }
+}
+
+public class VmBladesType extends ItemType_Record {
+  public func Type() -> gamedataItemType {
+    return gamedataItemType.Cyb_MantisBlades;
+  }
+}
+
+// Whom an event is sent to later ("relicAt").
+public class VmRelicDelay extends DelaySystem {
+  public func DelayEvent(entity: wref<Entity>, eventToDelay: ref<Event>, timeToDelay: Float, opt isAffectedByTimeDilation: Bool) -> DelayID {
+    let none: DelayID;
+    TandemVmSet("relicAt", entity);
+    return none;
   }
 }
 

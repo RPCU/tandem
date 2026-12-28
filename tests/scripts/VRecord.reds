@@ -63,6 +63,12 @@ public abstract class VmStubsVRecord {
   // unless the test says the game refuses that stat ("refuse"). Saved ones
   // are only noted ("saved").
   public static func gameItemData_GetStatValueByType(type: gamedataStatType) -> Float {
+    // ("held": the game counts more on the Quality than it lets show, here 2
+    // under the least it reads: an iconic's tier over its upgrades.)
+    if TandemVmGetInt("held") == 1 && Equals(type, gamedataStatType.Quality) {
+      let more = TandemVmGetInt("probing") == 1 && TandemVmGetInt("probeStat") == EnumInt(type) ? Cast<Float>(TandemVmGetInt("probeValue")) : 0.0;
+      return MaxF(1.0 + more, 3.0);
+    }
     let value = Equals(type, gamedataStatType.WasItemUpgraded) ? 1.0 : 0.0;
     if Equals(type, gamedataStatType.Quality) {
       value = 3.0;
@@ -110,6 +116,32 @@ public abstract class VmStubsVRecord {
 
   public static func InnerItemData_GetItemID(itemData: InnerItemData) -> ItemID {
     return ItemID.CreateFromSeedWithOffset(t"Items.VmOldScope", 5u, 0);
+  }
+
+  public static func TandemWorldOverlay_HomeLoaded(now: Float, loaded: Bool) -> Void {
+    TandemVmSetStr("told", TandemVmGetStr("told") + (loaded ? "loaded; " : "again; "));
+  }
+
+  public static func TandemWorldOverlay_SaveStamps(owed: Uint64, took: Uint64) -> Void {
+    TandemVmSetStr("told", TandemVmGetStr("told") + s"stamps \(owed) \(took); ");
+  }
+
+  public static func TandemWorldOverlay_SaveTrades(words: array<Uint64>) -> Void {}
+
+  public static func TandemTrade_LeftOverLoaded(words: array<Uint64>) -> Void {}
+
+  public static func TandemStory_OwnStandingGigs(words: array<Uint64>) -> array<Uint32> {
+    let none: array<Uint32>;
+    return none;
+  }
+
+  public static func TandemNative_RecorderStreams() -> Uint32 {
+    return 0u;
+  }
+
+  public static func TandemWorldOverlay_RecordLoad() -> Bool {
+    TandemVmSetStr("told", TandemVmGetStr("told") + "read; ");
+    return false;
   }
 
   public static func StatsSystem_AddSavedModifier(objID: StatsObjectID, modifierData: ref<gameStatModifierData>) -> Bool {
@@ -331,6 +363,13 @@ private func SnapshotDevelopment(which: Int32, player: ref<PlayerPuppet>) -> Voi
 
 @wrapMethod(TandemUsedForGood)
 private func TakeLevels(player: ref<PlayerPuppet>, now: Float) -> Void {}
+
+// The save's persistent stamps, as the load brings them.
+@addMethod(TandemStorySystem)
+public func VmStamps(owed: Uint64, took: Uint64) -> Void {
+  this.m_vOwed = owed;
+  this.m_vTook = took;
+}
 
 @addMethod(TandemVRecord)
 public func VmTestRound(now: Float) -> Void {
@@ -584,6 +623,50 @@ public class TandemVmTestVRecord {
     TandemVmSetInt("left", 1);
     upgrades.VmTestRound(11.0);
     TandemVmAssert(!upgrades.VmTestGiven(), "a Gen_Misc item's refused upgrades stay left");
+  }
+
+  // An iconic that went out of the pack and came back in the session (a
+  // security locker): at home one step more moved its tier by nothing, the
+  // game's sum being past what it shows (hostworld-locker, 2026-12-27). The
+  // step that makes it read as it did is found, and that one saved.
+  public static func TestATierPastWhatItShowsIsReached() -> Void {
+    TandemVmTestVRecord.Scene();
+    TandemVmSetInt("held", 1);
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    record.VmTestRound(10.0);
+    TandemVmAssert(StrContains(TandemVmGetStr("saved"), s"\(EnumInt(gamedataStatType.Quality)) +3; "), TandemVmGetStr("saved"));
+    TandemVmEqualInt(TandemVmGetInt("probing"), 0, "no probe left on");
+  }
+
+  // Our save said to have taken a record (`vitem took`, hostworld-record-taken):
+  // told as a load tells it, the only word a record's file goes by.
+  public static func TestTookIsToldAsALoadDoes() -> Void {
+    TandemVmTestVRecord.Scene();
+    let story = new VmStory();
+    TandemVmSet("system:TandemStorySystem", story);
+    TandemVmSetStr("told", "");
+    TandemVRecordTest.Command(GetGameInstance(), "test query vitem took 4242");
+    TandemVmEqualStr(TandemVmGetStr("told"), "loaded; stamps 0 4242; read; ", "a load's order");
+    TandemVmSet("system:TandemStorySystem", null);
+  }
+
+  // A world loaded: its save's own stamps are told before any record is read,
+  // whatever the world before ended with (an older save, loaded after one with
+  // the gains: its record's file went by the later one's word otherwise).
+  public static func TestALoadTellsItsOwnStampsFirst() -> Void {
+    TandemVmTestVRecord.Scene();
+    let story = new VmStory();
+    story.VmStamps(1000ul, 0ul);
+    TandemVmSetInt("storyOff", 1);
+    TandemVmSetInt("thawed", 1);
+    TandemVmSetStr("told", "");
+    story.Begin();
+    TandemVmEqualStr(TandemVmGetStr("told"), "loaded; stamps 1000 0; read; ", "the load, its stamps, then the records");
+    // Begun again in this world: no load told.
+    TandemVmSetStr("told", "");
+    story.Begin();
+    TandemVmAssert(!StrContains(TandemVmGetStr("told"), "loaded; "), TandemVmGetStr("told"));
   }
 
   // Steps that never take (7 rounds): the rest is said, the save comes.

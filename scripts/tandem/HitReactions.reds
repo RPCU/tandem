@@ -573,6 +573,11 @@ protected func PlayHitReactionAction(context: ScriptExecutionContext) -> Bool {
 protected cb func OnRagdollEnabledEvent(evt: ref<RagdollNotifyEnabledEvent>) -> Bool {
   TandemNative.HookRan(n"HitReactions.NPCPuppet.OnRagdollEnabledEvent");
   let result = wrappedMethod(evt);
+  // A body long at rest, its ragdoll started anew (Corpses.reds): no news.
+  if this.tandemRagdollAgain {
+    this.tandemRagdollAgain = false;
+    return result;
+  }
   if TandemNative.IsStarted() && TandemOwn.Entity(this.GetGame(), this.GetEntityID()) {
     let component = this.GetHitReactionComponent();
     let way = Vector4(0.0, 0.0, 0.0, 0.0);
@@ -588,6 +593,12 @@ protected cb func OnRagdollEnabledEvent(evt: ref<RagdollNotifyEnabledEvent>) -> 
 protected cb func OnRagdollDisabledEvent(evt: ref<RagdollNotifyDisabledEvent>) -> Bool {
   TandemNative.HookRan(n"HitReactions.NPCPuppet.OnRagdollDisabledEvent");
   let result = wrappedMethod(evt);
+  // (The game gives a body whose ragdoll ends its standing collision back: not
+  // a dead one's, on its way to the next.)
+  if this.tandemRagdollAgain {
+    this.UpdateCollisionState();
+    return result;
+  }
   if TandemNative.IsStarted() && TandemOwn.Entity(this.GetGame(), this.GetEntityID()) {
     TandemReactionsSync.Started(this, null, 0, null, Vector4(0.0, 0.0, 0.0, 0.0));
   }
