@@ -463,7 +463,8 @@ again`): out and in. The driver of the car our V rides in too: its empty
   2026-12-27: vanilla's ragdoll damage, its `StartRagdollDamageEvent` 0.30 s after an impact,
   followed the loss, by 0.33 to 0.53 s in most, our log's `another V's own hit … (type 0)`): on our
   game alone, by a car it touches (deduced), and nothing gets it up with its brain
-  off. Not yet run in game (`puppet-no-ragdoll`).
+  off. So a partner's body has its ragdoll component off (`NoRagdoll`, looked at each
+  tick): its falls are its player's poses. Not yet run in game (`puppet-no-ragdoll`).
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck
