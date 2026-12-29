@@ -56,7 +56,13 @@ bool MovesKinematic(bool kinematic, bool hold, bool held, bool teleportOnly, boo
 
 float MoveStep(float step) { return std::clamp(step, kStepMin, kStepMax); }
 
-float MoveSeconds(float seconds, float distance, float realStep) {
+float MoveSeconds(float seconds, float distance, float realStep, float rate) {
+  if (seconds > 0.f && std::isfinite(rate) && std::isfinite(realStep) && rate > 0.f &&
+      realStep > 0.f) {
+    const float theirs = std::min(rate, 1.f) * realStep;
+    if (seconds < kRateSlack * theirs)
+      seconds = theirs;
+  }
   if (!std::isfinite(distance) || !(seconds > 0.f) || distance < kMoveSpeedCap * seconds)
     return seconds;
   if (!std::isfinite(realStep) || !(realStep > 0.f) || distance >= kMoveSpeedCap * realStep)

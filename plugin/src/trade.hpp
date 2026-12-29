@@ -27,10 +27,30 @@ public:
   void Send(proto::Message message);
   void Send(const std::vector<proto::Message> &messages);
 
+  // The commits a guest of ours has yet to answer (Endpoint::TradesLeftOver),
+  // between our save's field and the host's table (trade.md, "Another
+  // evening"). Game thread: the save's, at each load; and what a session made
+  // of them (`seq` grows with each change of the net thread's).
+  void SetLeftOver(std::vector<std::uint64_t> words);
+  std::uint32_t LeftOverSeq();
+  std::vector<std::uint64_t> LeftOver();
+  // Net thread, hosting: the save's (`load`: which), to keep in the table once
+  // a session and at each load; then the table's own, unless a load came in
+  // between.
+  struct Saved {
+    std::uint32_t load{};
+    std::vector<std::uint64_t> words;
+  };
+  Saved SavedLeftOver();
+  std::uint32_t LeftOverLoad();
+  void PublishLeftOver(std::uint32_t load, std::vector<std::uint64_t> words);
+
 private:
   std::mutex m_lock;
   std::deque<proto::Message> m_inbound;
   std::vector<proto::Message> m_outbound;
+  std::vector<std::uint64_t> m_leftOver;
+  std::uint32_t m_leftOverLoad{}, m_leftOverSeq{};
 };
 
 // Our V's record on its way to the disk (hostworld_natives.cpp), for what

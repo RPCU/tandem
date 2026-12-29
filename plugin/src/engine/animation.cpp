@@ -4,6 +4,8 @@
 #include "access.hpp"
 #include "animation.hpp"
 
+#include <utility>
+
 namespace tandem::plugin::engine {
 namespace {
 // Address-library hashes, present in 2.50's list and 2.51's (measured on
@@ -16,9 +18,9 @@ constexpr std::uint32_t kGetAnimLength = 3750304414;
 
 // The engine's functions, found once (0: not in this game, the feature off).
 struct Functions {
-  void (*attach)(AnimationDriver *, RED4ext::ent::Entity *);
-  void (*detach)(AnimationDriver *);
-  void (*send)(AnimationDriver *, AnimationData &);
+  void (*attach)(DriverBinding *, RED4ext::ent::Entity *);
+  void (*detach)(DriverBinding *);
+  void (*send)(DriverBinding *, AnimationData &);
 };
 const Functions &Driver() {
   const auto f = feature::kMovement;
@@ -49,34 +51,33 @@ bool CheckClipLengths() {
   return true;
 }
 
-AnimationDriver::~AnimationDriver() { Detach(); }
-
 // (A controller only exists once CheckMovement has found the three.)
 void AnimationDriver::Attach(RED4ext::ent::Entity *entity) {
   if (!Available())
     return;
-  Driver().attach(this, entity);
-  attached = true;
+  DriverBinding fresh;
+  Driver().attach(&fresh, entity);
+  (void)m_bound.Exchange(std::move(fresh)); // an older one goes here, after the lock
 }
 
 void AnimationDriver::Detach() {
-  if (!attached)
-    return;
-  Driver().detach(this);
-  attached = false;
+  auto old = m_bound.Exchange({});
+  if (old.locomotion)
+    Driver().detach(&old);
 }
 
 void AnimationDriver::Send(AnimationData &data) {
-  if (!attached)
-    return;
-  Driver().send(this, data);
+  auto bound = m_bound.Copy();
+  if (bound.locomotion)
+    Driver().send(&bound, data);
 }
 
 float AnimationDriver::ClipLength(RED4ext::CName clip) const {
   const auto length = Length();
   if (!length)
     return 0.f;
-  if (const auto controller = component.Lock())
+  const auto bound = m_bound.Copy();
+  if (const auto controller = bound.component.Lock())
     return length(controller.GetPtr(), clip);
   return 0.f;
 }

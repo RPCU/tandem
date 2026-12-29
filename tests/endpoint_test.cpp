@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <functional>
 #include <future>
+#include <limits>
 #include <map>
 #include <set>
 #include <string>
@@ -863,6 +864,134 @@ TEST_CASE("a guest's pause menu reaches the host and the other guest, stamped") 
   CHECK(host->Paused() == std::set<proto::PlayerId>{1});
 }
 
+TEST_CASE("a guest's numbers that are none reach neither the host's game nor another's") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  auto other = Endpoint::Join({"other"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(other, error);
+  REQUIRE(Pump({host.get(), other.get()},
+               [&](std::size_t, const auto &) { return other->Players().size() == 2; }));
+  // A raw connection, to send what the Endpoint API never would.
+  auto raw = net::Session::Connect("127.0.0.1", port, error);
+  REQUIRE_MESSAGE(raw, error);
+
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  bool sent = false;
+  std::vector<proto::PlayerState> atHost, atOther;
+  std::size_t hits = 0;
+  const auto look = [&](const std::vector<SessionEvent> &events,
+                        std::vector<proto::PlayerState> &states) {
+    for (const auto &event : events) {
+      if (const auto *state = std::get_if<events::RemoteState>(&event);
+          state && state->state.position.x != 0.f)
+        states.push_back(state->state);
+      hits += std::holds_alternative<events::NpcHitBy>(event) ||
+              std::holds_alternative<events::NoiseBy>(event);
+    }
+  };
+  const auto deadline = std::chrono::steady_clock::now() + test::Patience(3s);
+  while ((atHost.empty() || atOther.empty()) && std::chrono::steady_clock::now() < deadline) {
+    for (const auto &event : raw->Poll(1ms)) {
+      if (event.kind == net::Event::Kind::Connected)
+        raw->Send(event.peer, proto::Hello{.name = "raw"});
+      if (event.kind != net::Event::Kind::Received || sent ||
+          !std::holds_alternative<proto::Welcome>(*event.message))
+        continue;
+      sent = true;
+      const auto now = host->HostNowUs();
+      raw->Send(event.peer, proto::NpcHit{.npc = proto::NpcId{7}, .damage = nan});
+      raw->Send(event.peer, proto::Noise{.stim = 250, .radius = 5.f}); // a kind no game has
+      raw->Send(event.peer,
+                proto::PlayerState{.seq = 1, .timeUs = now, .position = {nan, 1.f, 1.f}});
+      raw->Send(event.peer,
+                proto::PlayerState{.seq = 2, .timeUs = now + 1, .position = {5.f, 6.f, 7.f}});
+    }
+    look(host->Update(1ms), atHost);
+    look(other->Update(1ms), atOther);
+  }
+  REQUIRE(sent);
+  REQUIRE(atHost.size() == 1);
+  CHECK(atHost[0].position == proto::Vec3{5.f, 6.f, 7.f});
+  REQUIRE(atOther.size() == 1);
+  CHECK(atOther[0].position == proto::Vec3{5.f, 6.f, 7.f});
+  CHECK(hits == 0);
+  CHECK(host->Counters().notFinite == 3);
+  CHECK(host->Players().size() == 3); // it stays: a game's own fault is no reason to end it
+}
+
+TEST_CASE("a guest that announces without end fills nothing past a resync's set") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  // A raw connection, to send what no game of ours would.
+  auto raw = net::Session::Connect("127.0.0.1", port, error);
+  REQUIRE_MESSAGE(raw, error);
+  proto::PlayerId you = proto::kNoPlayer;
+  net::PeerId peer{};
+  const auto run = [&](auto done) {
+    const auto deadline = std::chrono::steady_clock::now() + test::Patience(5s);
+    while (!done() && std::chrono::steady_clock::now() < deadline) {
+      for (const auto &event : raw->Poll(1ms)) {
+        if (event.kind == net::Event::Kind::Connected)
+          raw->Send(event.peer, proto::Hello{.name = "raw"});
+        if (event.kind != net::Event::Kind::Received)
+          continue;
+        if (const auto *welcome = std::get_if<proto::Welcome>(&*event.message)) {
+          you = welcome->you;
+          peer = event.peer;
+        }
+      }
+      host->Update(1ms);
+    }
+    return done();
+  };
+  REQUIRE(run([&] { return you != proto::kNoPlayer; }));
+  const auto npc = [&](std::uint32_t counter) { return regions::MakeNpcId(you, counter); };
+  // 30 of each past the most.
+  constexpr std::uint32_t kNpcs = proto::kMaxNpcSet + 30, kCars = proto::kMaxTrafficSet + 30;
+  for (std::uint32_t i = 1; i <= kNpcs; ++i)
+    raw->Send(peer, proto::NpcSpawn{.npc = npc(i), .record = 9});
+  for (std::uint32_t i = 1; i <= kCars; ++i)
+    raw->Send(peer, proto::TrafficSpawn{.id = proto::MakeTrafficId(you, i), .record = 8});
+  REQUIRE(run([&] { return host->SharedTraffic().size() >= proto::kMaxTrafficSet; }));
+  // One goes: there is room again.
+  raw->Send(peer, proto::NpcGone{.npc = npc(1)});
+  raw->Send(peer, proto::NpcSpawn{.npc = npc(kNpcs + 1), .record = 9});
+  CHECK(run([&] { return host->SharedNpcs().contains(npc(kNpcs + 1)); }));
+  CHECK(host->SharedNpcs().size() == proto::kMaxNpcSet);
+  CHECK(host->SharedTraffic().size() == proto::kMaxTrafficSet);
+  CHECK(host->Players().size() == 2); // it stays, its other words heard
+}
+
+TEST_CASE("one of our NPCs at no place does not move the others") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
+  REQUIRE((host && guest));
+  REQUIRE(Pump({host.get(), guest.get()},
+               [&](std::size_t, const auto &) { return guest->Players().size() == 2; }));
+  host->SendNpcSpawn({.npc = 1, .record = 9, .position = {10.f, 20.f, 30.f}});
+  host->SendNpcSpawn({.npc = 2, .record = 9, .position = {11.f, 20.f, 30.f}});
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  // The broken one first: the wire form's origin is taken from it.
+  host->SendNpcStates({.npcs = {{.npc = 1, .position = {nan, nan, nan}},
+                                {.npc = 2, .position = {12.f, 20.f, 30.f}}}});
+  std::vector<proto::NpcEntry> heard;
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *states = std::get_if<events::HostNpcStates>(&event); states && i == 1)
+        heard = states->states.npcs;
+    return !heard.empty();
+  }));
+  REQUIRE(heard.size() == 1);
+  CHECK(heard[0].npc == 2);
+  CHECK(heard[0].position.x == doctest::Approx(12.f).epsilon(0.01));
+}
+
 TEST_CASE("a guest cannot pause or resume in someone else's name") {
   // The guest forges another player's name on purpose.
   test::ExpectReferee({"authority.not-yours"});
@@ -1408,6 +1537,27 @@ TEST_CASE("a guest notices a host that vanished within the timeout") {
   CHECK(reason == "the host is gone");
   CHECK(took > 0.8);
   CHECK(took < 1.4);
+}
+
+TEST_CASE("a host that quits hosts again on its port at once, its guests still there") {
+  // Its socket goes with its session, whoever was in it (sim-fuzz --storm,
+  // seed 33012: a port another socket had taken meanwhile).
+  const auto port = NextPort();
+  for (int round = 0; round < 10; ++round) {
+    CAPTURE(round);
+    std::string error;
+    auto host = Endpoint::Host({"host"}, port, error, kFast);
+    REQUIRE_MESSAGE(host, error);
+    auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error, kFast);
+    REQUIRE_MESSAGE(guest, error);
+    REQUIRE(Pump({host.get(), guest.get()},
+                 [&](std::size_t, const auto &) { return guest->IsJoined(); }));
+    if (round % 2 == 0)
+      host->Leave("the host quits"); // (else gone without a word, as a crash)
+    host.reset();
+    host = Endpoint::Host({"host"}, port, error, kFast);
+    CHECK_MESSAGE(host, error);
+  }
 }
 
 TEST_CASE("a host that never answers is given up within the timeout") {
@@ -2119,9 +2269,9 @@ TEST_CASE("time abilities: stamped, made safe, kept for late joiners, ended when
   // A beat on its way is no mismatch between two games.
   CHECK(host->LocalDigest().players == digest);
 
-  // An ability that makes no bubble (a bit nobody knows yet): its scale is 1
-  // whatever is sent.
-  late->SetLocalTimeEffect({.abilities = 0x10, .scale = 0.1f});
+  // What makes no bubble (a quickhack that uploads; a bit nobody knows yet, the
+  // same way): its scale is 1 whatever is sent.
+  late->SetLocalTimeEffect({.abilities = proto::kTimeHacking, .scale = 0.1f});
   atHost.clear();
   REQUIRE(Pump({host.get(), a.get(), late.get()}, [&](std::size_t i, const auto &events) {
     if (i == 0)
@@ -2589,13 +2739,22 @@ TEST_CASE("friendly fire off: no V's hit reaches another V") {
     collect(i, events);
     return a->Players().size() == 3 && b->Players().size() == 3;
   }));
-  // No rules said yet: off. The host says off: still off, said once.
-  CHECK_FALSE(combat::FriendlyFire(a->Rules()));
-  CHECK_FALSE(a->SendCombat(proto::AreaHit{.player = b->You(), .physical = 30.f}));
+  // No rules said yet: on, the default. A hit made then reaches its V.
+  CHECK(combat::FriendlyFire(a->Rules()));
+  CHECK(a->SendCombat(proto::AreaHit{.player = b->You(), .physical = 30.f}));
+  PumpFor({host.get(), a.get(), b.get()}, 200ms, collect);
+  REQUIRE(heard[2].size() == 1);
+  CHECK(std::holds_alternative<proto::AreaHit>(heard[2][0]));
+  heard.clear();
+  // The host's rule off, one of a's on its way as it says so: the host
+  // passes it on to nobody. Off for all then, said once.
+  CHECK(host->SendCombat(proto::Rules{}));
+  CHECK(a->SendCombat(proto::AreaHit{.player = b->You(), .physical = 30.f}));
+  CHECK(a->SendCombat(proto::AreaHit{.player = host->You(), .physical = 30.f}));
   CHECK_FALSE(host->SendCombat(proto::AreaHit{.player = a->You(), .physical = 30.f}));
   CHECK(host->SendCombat(proto::Rules{}));
-  CHECK(host->SendCombat(proto::Rules{}));
   PumpFor({host.get(), a.get(), b.get()}, 200ms, collect);
+  CHECK(heard[0].empty());
   for (const std::size_t guest : {1u, 2u}) {
     REQUIRE(heard[guest].size() == 1);
     CHECK(std::holds_alternative<proto::Rules>(heard[guest][0]));
@@ -3827,6 +3986,17 @@ TEST_CASE("a guest silent past the timeout is away, then back under its id, its 
     return host->Players().size() == 3 && a->IsJoined() && b->IsJoined();
   }));
   const auto id = a->You();
+  // Its V is down as its line goes.
+  const auto lifeOf = [&](const Endpoint &game) -> std::optional<proto::Life> {
+    for (const auto &vitals : game.OthersHere())
+      if (vitals.player == id)
+        return vitals.life;
+    return std::nullopt; // not among those here
+  };
+  a->SetLocalVitals({.life = proto::Life::Down});
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
+    return lifeOf(*host) == proto::Life::Down && lifeOf(*b) == proto::Life::Down;
+  }));
 
   // No goodbye: away at the timeout, everywhere, not gone.
   a.reset();
@@ -3836,8 +4006,12 @@ TEST_CASE("a guest silent past the timeout is away, then back under its id, its 
   };
   REQUIRE(Pump({host.get(), b.get()}, [&](std::size_t i, const auto &events) {
     watch(i, events);
+    // Down, then not here: never up in between (said "back up" on every screen).
+    CHECK(lifeOf(i == 0 ? *host : *b) != proto::Life::Up);
     return !atHost.away.empty() && !atB.away.empty();
   }));
+  CHECK_FALSE(lifeOf(*host));
+  CHECK_FALSE(lifeOf(*b));
   CHECK(atHost.away.front() == std::pair{id, true});
   CHECK(atB.away.front() == std::pair{id, true});
   CHECK(host->IsAway(id));
@@ -3859,6 +4033,13 @@ TEST_CASE("a guest silent past the timeout is away, then back under its id, its 
   CHECK_FALSE(host->IsAway(id));
   CHECK_FALSE(b->IsAway(id));
   CHECK(host->Players().at(id).name == "a");
+  // Its game says its life again: down still.
+  back->SetLocalVitals({.life = proto::Life::Down});
+  CHECK(Pump({host.get(), b.get(), back.get()}, [&](std::size_t i, const auto &events) {
+    if (i < 2)
+      watch(i, events);
+    return lifeOf(*host) == proto::Life::Down && lifeOf(*b) == proto::Life::Down;
+  }));
 
   // Past the old grace time: nobody saw it leave.
   PumpFor({host.get(), b.get(), back.get()}, kGrace.grace, watch);
@@ -3982,4 +4163,51 @@ TEST_CASE("a host joined by address is probed: online while it hosts, offline on
   const auto start = std::chrono::steady_clock::now();
   CHECK_FALSE(net::Session::Probe("127.0.0.1", port, 500ms));
   CHECK(SecondsSince(start) < 1.5);
+}
+
+TEST_CASE("a body its owner cannot read: asked of who shows it, answered to the owner alone") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(a, error);
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(b, error);
+  const std::vector<proto::RagdollBody> bodies{
+      {.offset = {0, 0, 90}, .rotation = {0, 0, 0, 32767}}};
+  REQUIRE(Pump({host.get(), a.get(), b.get()},
+               [&](std::size_t, const auto &) { return a->IsJoined() && b->IsJoined(); }));
+  PumpFor({host.get(), a.get(), b.get()}, 200ms, [](std::size_t, const auto &) {});
+  host->SendNpcGone({.npc = 7, .reason = proto::kGoneDead});
+  // Its owner answers nobody, and only its owner asks.
+  CHECK_FALSE(host->SendCombat(proto::CorpseSeen{.npc = 7, .bodies = bodies}));
+  CHECK_FALSE(a->SendCombat(proto::CorpseSeen{.npc = 7}));
+  CHECK(host->SendCombat(proto::CorpseSeen{.npc = 7}));
+  int asked = 0;
+  std::vector<proto::CorpseSeen> answers;
+  bool astray = false;
+  PumpFor({host.get(), a.get(), b.get()}, 500ms, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *combat = std::get_if<events::Combat>(&event))
+        if (const auto *seen = std::get_if<proto::CorpseSeen>(&combat->message)) {
+          if (i == 0) {
+            answers.push_back(*seen);
+          } else if (seen->bodies.empty()) {
+            ++asked;
+            auto &game = i == 1 ? a : b;
+            CHECK(game->SendCombat(
+                proto::CorpseSeen{.npc = 7, .position = {float(i), 0, 0}, .bodies = bodies}));
+          } else {
+            astray = true;
+          }
+        }
+  });
+  CHECK(asked == 2);
+  CHECK_FALSE(astray);
+  REQUIRE(answers.size() == 2);
+  // Each in its own name, stamped by the host.
+  for (const auto &seen : answers)
+    CHECK(seen.player == (seen.position.x == 1.f ? a->You() : b->You()));
 }

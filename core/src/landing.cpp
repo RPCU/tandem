@@ -19,6 +19,12 @@ bool ToFeet(float metresAway, bool groundBehind, bool partnerStands) {
   return partnerStands && !groundBehind && metresAway <= kTraceMetres;
 }
 
+bool SetDown(std::uint16_t flags, bool seated, float below) {
+  const auto move = movement::Unpack(flags);
+  return !seated && move.known && movement::PlacementOf(move) == movement::Placement::Air &&
+         below >= kSetDownFrom;
+}
+
 void Guard::Start(const proto::Vec3 &spot, bool hold, const proto::Vec3 *partner, float nowSeconds,
                   const proto::Vec3 *from) {
   *this = Guard{};

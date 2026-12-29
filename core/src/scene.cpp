@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <utility>
 
 namespace tandem::scene {
@@ -879,7 +880,7 @@ CameraView UnpackCamera(const proto::SceneCamera &camera) {
   return {camera.position, UnpackOrientation(camera.orientation.data()), camera.fov};
 }
 
-bool CameraTrack::Push(const proto::SceneCamera &camera) {
+bool CameraTrack::Push(const proto::SceneCamera &camera, std::uint64_t arrivalUs) {
   if (camera.play != m_play) {
     // Another scene's camera: the old one's views are not its.
     if (m_play != 0 && static_cast<std::int32_t>(camera.play - m_play) < 0)
@@ -894,6 +895,17 @@ bool CameraTrack::Push(const proto::SceneCamera &camera) {
   if (!m_samples.empty() && camera.timeUs - m_samples.back().timeUs < 1'000'000)
     m_intervalUs +=
         (static_cast<double>(camera.timeUs - m_samples.back().timeUs) - m_intervalUs) / 8.0;
+  if (arrivalUs != 0) {
+    const double transit =
+        std::max(0.0, static_cast<double>(static_cast<std::int64_t>(arrivalUs - camera.timeUs)));
+    if (m_haveTransit) {
+      m_jitterUs += (std::abs(transit - m_transitUs) - m_jitterUs) / 16.0;
+      m_transitUs += (transit - m_transitUs) / 16.0;
+    } else {
+      m_transitUs = transit;
+      m_haveTransit = true;
+    }
+  }
   m_lastSeq = camera.seq;
   ++m_received;
   m_samples.push_back(
@@ -904,8 +916,10 @@ bool CameraTrack::Push(const proto::SceneCamera &camera) {
 }
 
 std::uint64_t CameraTrack::DelayUs() const {
-  return std::clamp<std::uint64_t>(static_cast<std::uint64_t>(m_intervalUs * 1.5) + 20'000, 60'000,
-                                   400'000);
+  const double onHand =
+      m_haveTransit ? m_transitUs + 2.0 * m_jitterUs + m_intervalUs + 5'000.0 : 0.0;
+  return std::clamp<std::uint64_t>(
+      static_cast<std::uint64_t>(std::max(m_intervalUs * 1.5 + 20'000.0, onHand)), 60'000, 400'000);
 }
 
 void CameraTrack::Clear() {
@@ -913,12 +927,17 @@ void CameraTrack::Clear() {
   m_play = 0;
   m_lastSeq = 0;
   m_intervalUs = 66'000;
+  m_transitUs = m_jitterUs = 0.0;
+  m_haveTransit = false;
 }
 
 bool CameraTrack::At(std::uint64_t nowUs, CameraView &out) const {
-  if (m_samples.empty() || nowUs > m_samples.back().timeUs + DelayUs() + kStaleUs)
+  return AtMoment(nowUs > DelayUs() ? nowUs - DelayUs() : 0, out);
+}
+
+bool CameraTrack::AtMoment(std::uint64_t renderUs, CameraView &out, std::uint64_t carryUs) const {
+  if (m_samples.empty() || renderUs > m_samples.back().timeUs + kStaleUs)
     return false;
-  const auto renderUs = nowUs > DelayUs() ? nowUs - DelayUs() : 0;
   if (renderUs <= m_samples.front().timeUs) {
     out = m_samples.front().view;
     return true;
@@ -941,7 +960,31 @@ bool CameraTrack::At(std::uint64_t nowUs, CameraView &out) const {
     out.fov = a.view.fov + (b.view.fov - a.view.fov) * t;
     return true;
   }
-  out = m_samples.back().view; // past the newest: held
+  const auto &newest = m_samples.back();
+  out = newest.view; // past the newest: held, but for the way it was going
+  if (carryUs == 0 || newest.cut || m_samples.size() < 3)
+    return true;
+  // The slower of its last two steps: a jump whose cut was lost with its view
+  // (or too short to be one) is one step, never a way it was going.
+  const auto step = [&](std::size_t back) -> std::optional<proto::Vec3> {
+    const auto &b = m_samples[m_samples.size() - back];
+    const auto &a = m_samples[m_samples.size() - back - 1];
+    if (b.timeUs - a.timeUs > 500'000)
+      return std::nullopt;
+    const float seconds = static_cast<float>(b.timeUs - a.timeUs) / 1e6f;
+    return proto::Vec3{(b.view.position.x - a.view.position.x) / seconds,
+                       (b.view.position.y - a.view.position.y) / seconds,
+                       (b.view.position.z - a.view.position.z) / seconds};
+  };
+  const auto last = step(1), before = step(2);
+  if (!last || !before)
+    return true;
+  const auto square = [](const proto::Vec3 &v) { return v.x * v.x + v.y * v.y + v.z * v.z; };
+  const auto &going = square(*last) <= square(*before) ? *last : *before;
+  const float seconds = static_cast<float>(std::min(renderUs - newest.timeUs, carryUs)) / 1e6f;
+  out.position.x += going.x * seconds;
+  out.position.y += going.y * seconds;
+  out.position.z += going.z * seconds;
   return true;
 }
 

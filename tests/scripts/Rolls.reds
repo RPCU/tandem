@@ -21,6 +21,11 @@ public abstract class VmStubsRolls {
     return vehicle;
   }
 
+  // How fast its driver's world runs: not known.
+  public static func TandemNative_RemoteVehicleWorldRate(player: Uint32) -> Float {
+    return 0.0;
+  }
+
   // The speed the player's newest state says (tenths of m/s; negative: none).
   public static func TandemNative_RemoteVehicleSpeed(player: Uint32) -> Float {
     let tenths = TandemVmGetInt("streamSpeedDm");
@@ -58,6 +63,29 @@ public func VmRollers() -> array<ref<TandemWheelsRoller>> {
 @addMethod(TandemWheelsSync)
 public func VmOnExit(event: TandemWheelsEvent, system: ref<TandemSystem>) -> Void {
   this.OnExit(event, system);
+}
+
+@addMethod(TandemWheelsSync)
+public func VmFollowRollers(system: ref<TandemSystem>) -> Void {
+  this.FollowRollers(system);
+}
+
+// What a car's frame asks of its mover: moved, and its next frame's early move
+// (engine/ride_frame.cpp hands a car not asked on a tick back to MoveBody,
+// and it stands a frame).
+public class VmRollMoves extends TandemVehicleMoves {
+  public let vmMoved: Int32;
+  public let vmAsked: Int32;
+
+  public func MoveBody(moved: ref<TandemMoved>, car: ref<GameObject>, position: Vector4, orientation: Quaternion) -> Void {
+    this.vmMoved += 1;
+  }
+
+  public func AskEarly(car: ref<GameObject>, owner: Uint32) -> Void {
+    if car.GetEntityID() == EntityID.FromHash(9300ul) && owner == 2u {
+      this.vmAsked += 1;
+    }
+  }
 }
 
 public class TandemVmTestRolls {
@@ -180,6 +208,42 @@ public class TandemVmTestRolls {
     TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), system), "in another car: not followed");
   }
 
+  // Our V rides on in a car its driver leaves at speed: the early move is
+  // asked on the tick of the exit and on each after it, so the car is never
+  // handed back to MoveBody, and does not stand a frame (vehicles.md, "The
+  // ride's frame"; until 2026-12-24 a car left by a plain exit was parked).
+  public static func TestTheEarlyMoveIsAskedAcrossTheExit() -> Void {
+    let wheels = TandemVmTestRolls.Scene(102.0);
+    let system = TandemVmTestRolls.System();
+    let moves = new VmRollMoves();
+    moves.system = system;
+    system.m_moves = moves;
+    TandemVmSetInt("placeSaid", 1);
+    system.m_puppets[0].car = EntityID.FromHash(9300ul);
+    TandemVmSetInt("seatVehicle", 1);
+    let event: TandemWheelsEvent;
+    event.kind = 3;
+    event.player = 2u;
+    event.vehicle = 2u;
+    event.a = 0;
+    event.b = 3;
+    wheels.VmOnExit(event, system);
+    wheels.VmFollowRollers(system);
+    TandemVmEqualInt(moves.vmAsked, 1, "asked on the tick of the exit");
+    system.m_puppets[0].car = EntityID.FromHash(0ul);
+    TandemVmSetInt("seatChanges", 5);
+    TandemVmSetInt("seatVehicle", 0);
+    let tick = 1;
+    while tick <= 5 {
+      wheels.VmSet(GetGameInstance(), 1u, 102.0 + Cast<Float>(tick) * 0.03);
+      wheels.VmFollowRollers(system);
+      tick += 1;
+    }
+    TandemVmEqualInt(moves.vmAsked, 6, "and on every tick after it");
+    TandemVmEqualInt(moves.vmMoved, 6, "moved on each");
+    TandemVmSetInt("placeSaid", 0);
+  }
+
   // Its body streamed out, its driver gone from the session, at rest, or
   // its time over: not followed.
   public static func TestTheRollerEnds() -> Void {
@@ -204,6 +268,31 @@ public class TandemVmTestRolls {
     let empty = TandemVmTestRolls.Scene(102.0);
     let left = empty.VmRoller(5u, EntityID.FromHash(9300ul), 100.0);
     TandemVmAssert(!empty.RollerGoesOn(left, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "its driver left the session");
+  }
+
+  // One stream moves one car: a second exit of that player, or one said again
+  // and again, is one car followed, the last it left. Each was followed for its
+  // 30 s, a move of the car each, every tick.
+  public static func TestOneCarAPlayerRolls() -> Void {
+    let wheels = TandemVmTestRolls.Scene(102.0);
+    VmScene.Car(9400ul, t"Vehicle.Car", new Vector4(20.0, 5.0, 0.0, 1.0));
+    let system = TandemVmTestRolls.System();
+    let event: TandemWheelsEvent;
+    event.kind = 3;
+    event.player = 2u;
+    event.vehicle = 2u;
+    event.b = 1;
+    system.m_puppets[0].car = EntityID.FromHash(9400ul);
+    wheels.VmOnExit(event, system);
+    system.m_puppets[0].car = EntityID.FromHash(9300ul);
+    let i = 0;
+    while i < 20 {
+      wheels.VmOnExit(event, system);
+      i += 1;
+    }
+    let rollers = wheels.VmRollers();
+    TandemVmEqualInt(ArraySize(rollers), 1, "one car followed");
+    TandemVmAssert(wheels.RollsByWord(EntityID.FromHash(9300ul)), "the last it left");
   }
 
   // A partner's plain exit from our car it drove (lent), rolling: the
@@ -250,7 +339,7 @@ public class VmShotsLately extends TandemShots {
     return this.vmHanded;
   }
 
-  public func HandedAway(id: EntityID) -> Bool {
+  public func HandedAway(hitEvent: ref<gameHitEvent>) -> Bool {
     return this.vmAway;
   }
 }
@@ -327,5 +416,67 @@ public class TandemVmTestCarShots {
     TandemVmEqualInt(TandemVmTestCarShots.On(2u, 2u, 2, true, false, shot), 0, "at our own car too");
     // One of our world with no session id yet is ours all the same.
     TandemVmEqualInt(TandemVmTestCarShots.On(1u, 2u, 4, false, false, shot), 2, "an NPC of ours not shared yet: told");
+  }
+}
+
+// ---- a partner's shots on its copy (OnFire, RestGuns) ----
+
+public class VmGunCar extends VmCar {
+  public let vmCombat: Bool;
+  public let vmBurst: Bool;
+  public let vmShots: Int32;
+
+  public func IsNPCShooting() -> Bool {
+    return this.vmBurst;
+  }
+
+  public func EnableNPCCombat(enable: Bool) -> Void {
+    this.vmCombat = enable;
+  }
+
+  public func NPCShoot(target: Vector4, shots: Uint32) -> Void {
+    this.vmShots += 1;
+  }
+}
+
+@addMethod(TandemWheelsSync)
+public func VmFires(body: ref<VehicleObject>, now: Float) -> Void {
+  this.m_now = now;
+  this.Fires(body, new Vector4(50.0, 0.0, 0.0, 1.0));
+}
+
+@addMethod(TandemWheelsSync)
+public func VmRest(now: Float, after: Float) -> Int32 {
+  this.m_now = now;
+  this.RestGuns(after);
+  return ArraySize(this.m_firedBodies);
+}
+
+public class TandemVmTestCopyGuns {
+  // NPC combat goes on for a shot told us, and off again 3 s after the last.
+  public static func TestACopysGunsRest() -> Void {
+    VmScene.Reset();
+    let wheels = new TandemWheelsSync();
+    let car = new VmGunCar();
+    wheels.VmFires(car, 10.0);
+    wheels.VmFires(car, 12.0);
+    TandemVmAssert(car.vmCombat && car.vmShots == 2, "it fires");
+    TandemVmEqualInt(wheels.VmRest(14.9, 3.0), 1, "between two bursts: kept");
+    TandemVmAssert(car.vmCombat, "still on");
+    car.vmBurst = true;
+    TandemVmEqualInt(wheels.VmRest(16.0, 3.0), 1, "in a burst: later");
+    car.vmBurst = false;
+    TandemVmEqualInt(wheels.VmRest(16.1, 3.0), 0, "at rest");
+    TandemVmAssert(!car.vmCombat, "off again");
+  }
+
+  // The session ends between two shots: off at once.
+  public static func TestTheSessionsEndRestsThem() -> Void {
+    VmScene.Reset();
+    let wheels = new TandemWheelsSync();
+    let car = new VmGunCar();
+    wheels.VmFires(car, 10.0);
+    TandemVmEqualInt(wheels.VmRest(10.1, -1.0), 0, "forgotten");
+    TandemVmAssert(!car.vmCombat, "off");
   }
 }

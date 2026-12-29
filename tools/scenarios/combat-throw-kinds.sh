@@ -6,9 +6,10 @@
 # proxies' share an NpcEffect; nothing of a copy lands here).
 # To look at: each grenade's own flight and effect (the flash's glare, the
 # smoke's cloud, the lasers) from the puppet's hand (combat-throw-kinds-*).
-ensure host
+# Friendly fire off: what a copy does here must be nothing at all.
+ensure host friendly_fire=off
 # Our V's health from here, and its lowest since: a copy's blast or status
-# never reaches it (friendly fire off, the default).
+# never reaches it (friendly fire off).
 query before health
 for item in Items.GrenadeFlashRegular Items.GrenadeSmokeRegular Items.GrenadeEMPRegular \
   Items.GrenadeIncendiaryRegular Items.GrenadeBiohazardRegular Items.GrenadeReconRegular \

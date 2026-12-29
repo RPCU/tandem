@@ -92,6 +92,13 @@ struct Session::OfflineWire {
   }
 };
 
+// ENet's datagrams at most: with IP, UDP and the relay's header (35 bytes)
+// under 1280, which every path carries. Of ENet's own 1392, a VPN's or a
+// mobile line's path may swallow each one, sent again every half second: a
+// large message, and all behind it on its channel, then never came while the
+// session went on. The streams fit (netcode::kNpcsPerMotion).
+constexpr enet_uint32 kDatagramBytes = 1232;
+
 struct Session::Impl {
   std::unique_ptr<OfflineWire> offline;
   bool enet{true}; // holds a use of ENet (not Offline)
@@ -212,6 +219,10 @@ struct Session::Impl {
   // join's snapshots come one after the other; past it ENet leaves the
   // packet unacknowledged and its sender sends it again).
   void Bound() const {
+    // Before any peer's connect: each keeps what its host had when it was made.
+    host->mtu = kDatagramBytes;
+    for (std::size_t i = 0; i < host->peerCount; ++i)
+      host->peers[i].mtu = kDatagramBytes;
     host->maximumPacketSize = proto::kMaxPacketBytes;
     host->maximumWaitingData = 4 * proto::kMaxPacketBytes;
   }

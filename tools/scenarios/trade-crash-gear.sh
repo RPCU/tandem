@@ -32,6 +32,9 @@ expect 'trade: applied with .*: gave 1 stacks and 0 eddies, took 1 stacks and 0 
 reject 'watchdog: game thread silent'
 # The crash; the host plays on.
 $game stop >/dev/null
+# (The host's log from here: its side goes while ours is still being read, and
+# ensure moves the mark past it.)
+back=$(wc -l <"$peer_log")
 mark
 ensure join host_world=on
 expect 'in the session as player' 180
@@ -42,8 +45,10 @@ query gone item Items.Preset_Lexington_Default
 expect_changed "$guns" "$gone" -1
 query got item Items.Jacket_01_rich_01
 expect_changed "$jackets" "$got" +1
+expect_peer 'trade: applied with player [0-9]+: gave 1 stacks and 0 eddies, took 1 stacks and 0 eddies' 15 "$peer_log" "$back"
 pause 4 # settle: a commit is said again each second until answered
 at_most 1 'trade: a trade left before its end'
+expect_value "$(tail -n +$((back + 1)) "$peer_log" | grep -c 'trade: applied with player' || true)" = 1
 query again item Items.Preset_Lexington_Default
 expect_changed "$gone" "$again" same
 happened "$(since | grep -c 'trade: a trade left before its end' || true)" 'trade a crash cut off'

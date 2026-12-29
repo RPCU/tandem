@@ -42,7 +42,7 @@ proto::AppearanceKey KeyOf(const LookPart &part);
 // The body keys a mock V of `body` wears: a real V's of that body when one
 // was heard, else the stock look's. With a directory of the caller's own
 // (`option`) that has none: none (a stand-in body, asked for on purpose).
-// Never the other body's.
+// Never the other body's. (`option` "creator": the stock look's, asked for.)
 std::vector<proto::AppearanceKey> LookKeysOf(const std::string &option, proto::Body body);
 
 // The body to wear when none is asked for: male when male.keys holds a real
@@ -69,9 +69,29 @@ RandomLook(proto::Body body, unsigned seed, std::vector<proto::AppearanceKey> ke
 std::optional<std::vector<proto::ShapePart>> ShapeOf(proto::Body body, std::string_view spec,
                                                      std::string &error);
 
+// A V's body keys in another skin of the creator's ("05_bl_espresso"): its
+// head, torso and plain arms. How many keys changed: 0, no such skin or none
+// of the creator's on it.
+std::size_t Reskin(std::vector<proto::AppearanceKey> &keys, std::string_view skin);
+// The number of an arm cyberware by the mock's names ("mantis", "gorilla",
+// "monowire", "launcher"; else 0: puppets::DrawnArms).
+std::uint8_t ArmsOf(std::string_view name);
+// `look`'s drawn arms (its drawnArms) as a glamdoc's brand has them, in its
+// own skin: what a real V's game reads of its customization (Arasaka's
+// blades and wire, the Mox's fists, Darra Polytechnic's launcher).
+std::vector<proto::AppearanceKey> BrandArms(const proto::Appearance &look);
+// `look` with the Mox's gorilla arms in the place of its plain ones, put away
+// (its body keys: what a glamdoc's style changes in a look).
+proto::Appearance StyledFists(proto::Appearance look);
+// The two colours of that style (proto::Appearance.armColours): no brand's own,
+// two nobody takes for another (green, then magenta).
+inline constexpr std::uint64_t kBrandColours = proto::kArmColoursOn | 0x00FF00'FF00FFULL;
+
 // That look with another jacket or coat, or (`whole`) with every piece of
 // RandomLook's another of its slot. A mod's pieces stay.
 proto::Appearance OtherClothes(proto::Appearance look, bool whole);
+// That look with its shoes off.
+proto::Appearance Barefoot(proto::Appearance look);
 // Its clothes' record names (an id where none is known), sorted, a space
 // between: what a scenario compares with a puppet's slots.
 std::string ClothesNames(const proto::Appearance &look);

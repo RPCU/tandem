@@ -30,6 +30,8 @@ public class TandemPuppet {
   // stand-in), and the clothes it was given.
   public let appearanceChanges: Int32;
   public let worn: array<TweakDBID>;
+  // When its head is counted, once a body (TandemDressing.CheckHead; 0: done).
+  public let headAt: Float;
   // The held items received for this player that the puppet holds.
   public let heldChanges: Int32;
   // What its hands were last asked to hold, and when they are looked at
@@ -52,12 +54,30 @@ public class TandemPuppet {
   public let armsDrawnAt: Float;
   public let armsSeen: Int32;
   public let armsMissing: Bool;
-  // The drawn arms we put on its body ourselves (TandemArms.Other; 0 none).
+  // The drawn arms we put on its body ourselves (TandemArms.Other; 0 none),
+  // and that they wait for another look's arms under them (MakeRoom).
   public let armsPut: Int32;
+  public let armsWait: Bool;
+  // Its feet as its look goes on: 0 not asked yet, 1 flat, 2 in shoes; and as
+  // they are on its body (TandemOutfit.Feet).
+  public let feet: Int32;
+  public let feetPut: Int32;
+  // The holstered parts its look has under a drawn one's name, by themselves:
+  // a drawn one's may have their very names (TandemArms.KindOn).
+  public let armsOwn: array<wref<IComponent>>;
   // TandemArms.Reach as its hands were first seen.
   public let armsReach: Float;
   // Its mantis blades' bones are held out (TandemArms.Blades).
   public let armsBlades: Bool;
+  // Its drawn arm's parts held back until they are in its own colours, and
+  // since when it is drawn (TandemArmColours.Paint).
+  public let armsUnpainted: array<wref<IComponent>>;
+  public let armsHeldAt: Float;
+  // Its look's arms are new on the same body until then (TandemArms.Fresh).
+  public let armsFreshUntil: Float;
+  public let armsPainted: Bool;
+  // Its gorilla arms' forearms are looked after under a sleeve.
+  public let armsSleeves: Bool;
   // Asks refused in a row (the body not there yet): asked again sooner.
   public let armRefused: Int32;
   // (a puppet) how many times a taken ask was looked at again since.
@@ -82,6 +102,15 @@ public class TandemPuppet {
   // again (0: not).
   public let footAt: Float;
   public let footAgain: Float;
+  // The watch (`footAt`) in which the idle controller gave way to ours (TakesIdle).
+  public let footIdle: Float;
+  // Out of its seat, its body seen free of the seat's controller since.
+  public let footFree: Bool;
+  // On its feet without our controller, no seat in it, since then
+  // (TandemPuppetDriving.WatchLost; 0: ours is on it); when it is looked at
+  // next.
+  public let lostAt: Float;
+  public let lostCheckAt: Float;
   public let seatFlight: Int32;
   public let seatFlightAt: Float;
   public let settleTries: Int32;
@@ -145,6 +174,8 @@ public class TandemPuppet {
   // Its attitude group (Attitudes.reds), as read back once set.
   public let grouped: Bool;
   public let group: CName;
+  // It was in a boss's grab here (Grabs.reds EndPairs): not to be teleported.
+  public let wasPaired: Bool;
   // Teleports the movement controller asked for (SnapPuppet).
   public let snaps: Int32;
   // When the body was last put where its player is (SnapPuppet; 0: never).
@@ -248,6 +279,10 @@ public class TandemSystem extends ScriptableSystem {
   // The players away, their places kept (session.md, "Away"): named when
   // they leave for good, their bodies gone meanwhile.
   public let m_away: array<ref<TandemJoin>>;
+  // Other games said back to normal, not yet told (Degraded.reds).
+  public let m_degradedBack: array<ref<TandemDegradedBack>>;
+  // What another game runs without, told once its player has a name.
+  public let m_degradedTheirs: array<ref<TandemDegradedTheirs>>;
   private let m_lastCommandCheck: Float;
   private let m_attachedAt: Float;
   // (tools/game.sh cmd record NAME) a record every puppet spawns from.
@@ -265,6 +300,8 @@ public class TandemSystem extends ScriptableSystem {
   private let m_johnnyPlayers: array<Uint32>;
   public let m_gates: ref<TandemGates>;
   public let m_vehicleProbe: ref<TandemVehicleProbe>;
+  // (test) TouchProbe.reds.
+  public let m_touchProbe: ref<TandemTouchProbe>;
   public let m_vehicleChurn: ref<TandemVehicleChurn>;
   // (test) a ride measured every frame (RideWatch.reds).
   public let m_rideWatch: ref<TandemRideWatch>;
@@ -360,10 +397,13 @@ public class TandemSystem extends ScriptableSystem {
   // (test) "npc hostile puppets late": a puppet that comes after the NPC
   // was set up is left to the reports, as in npcs-shoot-puppet 2026-12-21.
   public let m_hostileLate: Bool;
+  // (test) "npc hostile unaware": hostile to our V alone, given no threat.
+  public let m_hostileUnaware: Bool;
   // (test) "npc hostile … standing": they hold their position.
   public let m_hostileStands: Bool;
   // "test reset" (TestReset.reds): one known state before each scenario.
   private let m_testReset: ref<TandemTestReset>;
+  private let m_testScreens: ref<TandemTestScreens>;
   // (test) What a partner's puppet wears, watched (OutfitTest.reds).
   public let m_clothesWatch: ref<TandemClothesWatch>;
   public let m_dressWatch: ref<TandemDressWatch>;
@@ -412,6 +452,12 @@ public class TandemSystem extends ScriptableSystem {
   // Our look as last sent.
   private let m_sentItems: array<TweakDBID>;
   private let m_sentArms: String;
+  private let m_sentStyle: String;
+  // Our game's nudity setting as the partners were dressed by it (0: not read
+  // yet, 1 shown, 2 hidden).
+  private let m_nudity: Int32;
+  // When whose colours the styled arms are in is looked at next (ArmColours.reds).
+  public let armColoursAt: Float;
   private let m_sentAppearance: Bool;
   private let m_lastAppearanceCheck: Float;
   // What our V holds, as last sent.
@@ -456,6 +502,9 @@ public class TandemSystem extends ScriptableSystem {
   private let m_recordLife: Int32;
   // When we got into the current session (join notices come after it).
   private let m_sessionAt: Float;
+  // A lost line waited for (SayWaiting): said, and the seconds left then.
+  private let m_waited: Bool;
+  private let m_waitSaidAt: Float;
   // Our V was down or out when we left a session: it is dying the game's
   // way (death screen, reload); nothing stands it up meanwhile (Revive.reds).
   private let m_leftDown: Bool;
@@ -533,7 +582,11 @@ public class TandemSystem extends ScriptableSystem {
   // frames disposed of them (or of a body of its own under the same id).
   public func OnDetach() -> Void {
     TandemWheels.ForgetDisposals();
+    TandemArmColours.End(this.GetGameInstance());
     this.Leftovers().Forget();
+    if IsDefined(this.m_optics) {
+      this.m_optics.WorldGoes();
+    }
     // A join's save asked in this world: its word is that world's.
     if IsDefined(this.m_joinSave) {
       this.m_joinSave.Stop();
@@ -587,6 +640,8 @@ public class TandemSystem extends ScriptableSystem {
   public func Moves() -> ref<TandemVehicleMoves> {
     if !IsDefined(this.m_moves) {
       this.m_moves = new TandemVehicleMoves();
+      ArrayResize(this.m_moves.m_touchBodies, 8);
+      ArrayResize(this.m_moves.m_touches, 8);
       this.m_moves.system = this;
     }
     return this.m_moves;
@@ -842,6 +897,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_travel.WorldStill("");
     }
     this.RemoveAllPuppets();
+    TandemArmColours.End(this.GetGameInstance());
     TandemPillion.TakeBack(this, worldStays);
     this.ForgetCarOwners();
     this.EndStreet();
@@ -988,12 +1044,13 @@ public class TandemSystem extends ScriptableSystem {
   // The test pilot played in this game (Pilot.reds): nothing of a test
   // reaches the player's saves, until the game ends. Out of a session, until
   // our own world is back (Saves.reds). The rule: progress::SavingLocked.
+  // Nor, a host too, while a restriction of ours is on our V (HoldsOurV).
   public func IsSavingLocked() -> Bool {
     let cleaning = false;
     if IsDefined(this.m_saves) {
       cleaning = this.m_saves.Locked();
     }
-    return TandemSaveRules.SavingLocked(TandemPilotNative.SavesLocked(), this.m_leftDown, this.ReviveDown(), this.m_inGame, this.m_you, TandemNative.IsHost(), cleaning, this.FollowsHost());
+    return TandemNative.Waiting() || TandemSaveRules.SavingLocked(TandemPilotNative.SavesLocked(), this.m_leftDown, this.ReviveDown() || this.HoldsOurV(), this.m_inGame, this.m_you, TandemNative.IsHost(), cleaning, this.FollowsHost());
   }
 
   // Our V is down or out now, or kneels at a revive (Revive.reds: its
@@ -1004,6 +1061,15 @@ public class TandemSystem extends ScriptableSystem {
       down = this.m_revive.IsDown() || this.m_revive.Kneeling();
     }
     return down;
+  }
+
+  // A restriction of ours without an end of its own is on our V: held at a
+  // partner's optics (Optics.reds: NoMovement, NoCameraControl), kept from the
+  // car a downed partner sits in (Revive.reds). A save keeps a V's status
+  // effects, and nothing takes ours off at a load: V could not move, or not get
+  // in a car, ever again. (Vanilla's camera takeover locks saving as well.)
+  private func HoldsOurV() -> Bool {
+    return (IsDefined(this.m_optics) && this.m_optics.Holds()) || (IsDefined(this.m_revive) && this.m_revive.KeepsOffCar());
   }
 
   // The host's difficulty is still on (Outcomes.reds).
@@ -1041,7 +1107,23 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_world) {
       borrowed = this.m_world.Borrowed();
     }
-    return TandemSaveRules.LeftOverBits(story, this.FollowsHost(), ArraySize(this.m_puppets), ArraySize(this.m_leaving), npcs, levels, scaling, borrowed, quiet, this.m_leftDown, this.ReviveDown());
+    let before = 0;
+    for leaving in this.m_leaving {
+      if leaving.ended {
+        before += 1;
+      }
+    }
+    return TandemSaveRules.LeftOverBits(story, this.FollowsHost(), ArraySize(this.m_puppets), ArraySize(this.m_leaving), npcs, levels, scaling, borrowed, quiet, this.m_leftDown, this.ReviveDown(), this.Hosting(), before);
+  }
+
+  // A session of ours runs, begun since the one whose leave Saves.reds follows.
+  public func Hosting() -> Bool {
+    return this.m_inGame && TandemNative.IsHost();
+  }
+
+  // A session is being joined and has not let us in (or never will).
+  public func Joining() -> Bool {
+    return this.m_inGame && !TandemNative.IsHost() && this.You() == 0u;
   }
 
   // ---- the co-op menu, in game (Coop.reds) ----
@@ -1054,9 +1136,70 @@ public class TandemSystem extends ScriptableSystem {
     return this.m_inGame;
   }
 
+  // The session chosen while our world is still the host's (a guest of an
+  // applied world who hosts or joins another at once, from its session or as
+  // it leaves): chosen as our own save is asked to load, begun in that world,
+  // as one chosen in the main menu. Begun in this one, a save of the host's
+  // world, or the V's gains of the next session in no record.
+  // 0 none, 1 host, 2 join an address, 3 a code, 4 a host's ID.
+  private let m_afterHome: Int32;
+  private let m_afterTarget: String;
+  private let m_afterPort: Int32;
+
+  private func AfterHome(kind: Int32, target: String, port: Int32) -> Bool {
+    if !TandemWorldOverlay.TripHome() {
+      return false;
+    }
+    let parsed = TandemNative.ParseAddress(target);
+    if kind == 2 && StrLen(parsed.address) == 0 {
+      return false;
+    }
+    TandemNative.Log("save: home first: the session chosen begins in our own world, once our save has loaded");
+    let step = TandemProgress.LeaveStep();
+    this.CoopLeaveSaying("Session-HomeFirst");
+    this.m_afterHome = kind;
+    this.m_afterTarget = target;
+    this.m_afterPort = port;
+    if step != 1 {
+      // The load is on its way already, or no leave step was to ask for it.
+      if step != 5 {
+        GameInstance.GetSystemRequestsHandler().LoadLastCheckpoint(true);
+      }
+      this.HomeLoads();
+    }
+    return true;
+  }
+
+  // Our own save is asked to load (Saves.reds): the session chosen meanwhile,
+  // begun by the world it loads (OnPlayerAttach).
+  public func HomeLoads() -> Void {
+    let kind = this.m_afterHome;
+    this.m_afterHome = 0;
+    let chosen = true;
+    if kind == 1 {
+      TandemNative.StartHost(this.m_afterPort);
+    } else if kind == 2 {
+      let target = TandemNative.ParseAddress(this.m_afterTarget);
+      TandemNative.Join(target.address, target.port);
+    } else if kind == 3 {
+      chosen = TandemNative.JoinByCode(this.m_afterTarget);
+    } else if kind == 4 {
+      chosen = TandemNative.JoinByHost(this.m_afterTarget);
+    }
+    if !chosen {
+      TandemCoop.Notice(this.GetGameInstance(), "Popup-NeedsRelay");
+    } else if kind > 1 {
+      TandemNative.ChooseArrival();
+    }
+  }
+
   // Host this game now (port 0: tandem.ini's), out of any session it was in.
   public func CoopHost(port: Int32) -> Bool {
     this.PendingJoin().Drop();
+    this.JoinSave().Drop();
+    if this.AfterHome(1, "", port) {
+      return true;
+    }
     this.EndSession(true);
     TandemNative.StartHost(port);
     this.m_copyCode = true;
@@ -1070,6 +1213,9 @@ public class TandemSystem extends ScriptableSystem {
   // Once in, our V goes beside the host, no prompt (Travel.reds Arrive).
   public func CoopJoin(address: String) -> Bool {
     this.PendingJoin().Drop();
+    if this.AfterHome(TandemCoop.IsCode(address) ? 3 : 2, address, 0) {
+      return true;
+    }
     if this.SaveBeforeJoin(1, address) {
       return true;
     }
@@ -1097,6 +1243,9 @@ public class TandemSystem extends ScriptableSystem {
   // (Coop.reds: its Join list says it is joinable). False: no relay.
   public func CoopJoinHost(id: String) -> Bool {
     this.PendingJoin().Drop();
+    if this.AfterHome(4, id, 0) {
+      return true;
+    }
     if this.SaveBeforeJoin(2, id) {
       return true;
     }
@@ -1152,7 +1301,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_joinSaved = false;
       return false;
     }
-    return this.JoinSave().SaveThenJoin(kind, target, this.Now());
+    return this.JoinSave().SaveThenJoin(this, kind, target, this.Now());
   }
 
   // The save before a join is written (or not): the join now. Without it
@@ -1198,9 +1347,11 @@ public class TandemSystem extends ScriptableSystem {
   // checkpoint: Saves.reds).
   public func CoopLeaveSaying(notice: String) -> Void {
     this.PendingJoin().Drop();
+    this.JoinSave().Drop();
     if IsDefined(this.m_saves) {
       this.m_saves.Chosen();
     }
+    TandemSessionRules.NoteEnd("");
     this.EndSession(true);
     TandemNative.Leave();
     TandemCoop.Notice(this.GetGameInstance(), notice);
@@ -1258,17 +1409,21 @@ public class TandemSystem extends ScriptableSystem {
     return IsDefined(this.m_saves) && this.m_saves.ExitOwes();
   }
 
+  // The pause menu's Exit, or a guest's Save, asked while our tick stands still
+  // (Pause.reds).
+  public func TakeAsked() -> Void {
+    if IsDefined(this.m_saves) {
+      this.m_saves.TakeExit();
+      this.m_saves.TakeSave();
+    }
+  }
+
   // Why our V cannot be saved now, once out of the session: a key of
   // Text.reds ("Exit-Why-*"), "" when it can. Reads only (the pause menu's
   // wrap asks it). Our own locks (a session's, scripts': reason Script) are
   // not counted: the leave steps take them off.
   public func SaveBlocker() -> String {
-    let locks: array<gameSaveLock>;
-    GameInstance.IsSavingLocked(this.GetGameInstance(), locks);
-    let reasons: array<String>;
-    for lock in locks {
-      ArrayPush(reasons, EnumValueToString("gameSaveLockReason", Cast<Int64>(EnumInt(lock.reason))));
-    }
+    let reasons = this.SaveLockReasons();
     switch TandemSaveRules.SaveBlockerOf(TandemProgress.LeaveStep() == 6, this.m_leftDown, this.ReviveDown(), TandemPilotNative.SavesLocked(), reasons) {
       case 1:
         return "Exit-Why-Dirty";
@@ -1284,6 +1439,22 @@ public class TandemSystem extends ScriptableSystem {
         break;
     }
     return "";
+  }
+
+  // The game's save locks now, by their gameSaveLockReason's names.
+  public func SaveLockReasons() -> array<String> {
+    let locks: array<gameSaveLock>;
+    GameInstance.IsSavingLocked(this.GetGameInstance(), locks);
+    let reasons: array<String>;
+    for lock in locks {
+      ArrayPush(reasons, EnumValueToString("gameSaveLockReason", Cast<Int64>(EnumInt(lock.reason))));
+    }
+    return reasons;
+  }
+
+  // The world's time since our V came into it, or a session last began in it.
+  public func SinceAttach() -> Float {
+    return this.WorldNow() - this.m_attachedAt;
   }
 
   // The game's save locks, named (for the log: `cmd exit check`).
@@ -1488,11 +1659,22 @@ public class TandemSystem extends ScriptableSystem {
 
   public func NotePauseMenu(up: Bool) -> Void {
     this.m_pauseMenuUp = up;
+    if up && IsDefined(this.m_revive) {
+      this.m_revive.MenuOpens();
+    }
   }
 
   // (test) The running test reset, watched every frame too (TandemPause.Frame).
   public func TestReset() -> ref<TandemTestReset> {
     return this.m_testReset;
+  }
+
+  // (test) What the reset closes (TestScreens.reds).
+  public func TestScreens() -> ref<TandemTestScreens> {
+    if !IsDefined(this.m_testScreens) {
+      this.m_testScreens = new TandemTestScreens();
+    }
+    return this.m_testScreens;
   }
 
   public func Stealth() -> ref<TandemStealth> {
@@ -1850,6 +2032,10 @@ public class TandemSystem extends ScriptableSystem {
   private func TickOnce() -> Void {
     this.StepClocks();
     this.LockTestSaves();
+    // Our V out of a combat nobody holds it in, in a session and after it.
+    if this.m_playing {
+      TandemHunted.Tick(this.GetGameInstance(), this.Now(), this.m_you);
+    }
     // What the world streamed in and out since, session or not (queued by
     // wraps that may run on job threads: StreamingNatives.reds).
     this.DrainStreamed();
@@ -2032,11 +2218,14 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.PerfMark(10);
     TandemPuppetDriving.DrivePuppets(this);
+    TandemArmColours.Tick(this, this.m_puppets);
     // What the puppets are heard doing, their flinches, the party HUD
     // (Presence.reds), on real time as the NPCs are.
+    TandemNative.PerfMark(55);
     if IsDefined(this.m_presence) && this.m_playing {
       this.m_presence.Tick(this.Now(), this, this.m_you);
     }
+    TandemNative.PerfMark(10);
     this.FollowLentCars();
     // Summoned cars (Summons.reds): after the seats (a car its owner got
     // into is its Seat's), before the held bodies are let go.
@@ -2166,6 +2355,9 @@ public class TandemSystem extends ScriptableSystem {
     }
     if IsDefined(this.m_vehicleProbe) {
       this.m_vehicleProbe.Tick();
+    }
+    if IsDefined(this.m_touchProbe) && this.m_touchProbe.Tick() {
+      this.m_touchProbe = null;
     }
     if IsDefined(this.m_vehicleChurn) {
       this.m_vehicleChurn.Tick();
@@ -2358,7 +2550,8 @@ public class TandemSystem extends ScriptableSystem {
     // reward, solo too (the reward earned in co-op is not paid again after
     // the trip home: own-hustle-home). test reload: our save loaded again.
     // npc hostile …, record watch …: record-drain's run without a session.
-    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || StrBeginsWith(command, "npc hostile") || StrBeginsWith(command, "record watch ") || TandemSystem.RecordCommand(command);
+    // weather mod …: a game's own weather before it joins (pair-weather).
+    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || StrBeginsWith(command, "npc hostile") || StrBeginsWith(command, "record watch ") || StrBeginsWith(command, "weather mod ") || TandemSystem.RecordCommand(command);
   }
 
   // recorder_full, solo (RecordSolo.reds): the commands that make what it
@@ -2652,6 +2845,7 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_vehicleProbe) {
       this.RunCommand("vehicle probe stop");
     }
+    this.m_touchProbe = null;
     if IsDefined(this.m_vehicleChurn) {
       this.RunCommand("vehicle churn stop");
     }
@@ -2666,6 +2860,7 @@ public class TandemSystem extends ScriptableSystem {
     ArrayClear(this.m_testPairNpc);
     ArrayClear(this.m_testPairBody);
     this.m_hostileLate = false;
+    this.m_hostileUnaware = false;
     this.m_hostileStands = false;
     this.m_hostileReports = 0;
     for test in this.m_proxyTests {
@@ -2915,7 +3110,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     let name = this.NameOf(owner);
     let aboard = TandemRemoteView.Seated(owner) && TandemNative.RemoteSeatOwner(owner) == owner;
-    let present = IsDefined(this.PuppetOf(owner));
+    let present = this.HasPuppet(owner);
     let lend = TandemProgress.CarLendOf(owner);
     if !TandemProgress.MayDrive(lend, aboard, present) {
       this.m_wheelRefused = at;
@@ -2984,8 +3179,8 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.Log(s"\(line)\(wheel), \(ArraySize(this.m_parked)) parked copies");
   }
 
-  // For Radio.reds: whose copy a car is (0: ours or the world's), the remote
-  // players sitting in our car, and every car copy we made (driven or parked).
+  // For Radio.reds: whose copy a car is (0: ours or the world's), and every car
+  // copy we made (driven or parked).
   public func CarOwnerOf(id: EntityID) -> Uint32 {
     return this.CarOwner(id);
   }
@@ -2993,18 +3188,6 @@ public class TandemSystem extends ScriptableSystem {
   // Whose car a copy is, driven or parked (0: ours, the world's, no one's).
   public func CopyOwnerOf(id: EntityID) -> Uint32 {
     return this.CopyOwner(id);
-  }
-
-  public func Riders() -> Int32 {
-    let riders = 0;
-    if this.m_you != 0u {
-      for puppet in this.m_puppets {
-        if TDBID.IsValid(TandemNative.RemoteSeatVehicle(puppet.player)) && TandemNative.RemoteSeatOwner(puppet.player) == this.m_you {
-          riders += 1;
-        }
-      }
-    }
-    return riders;
   }
 
   // The copy of the vehicle a remote player is in (none: no copy here).
@@ -3109,6 +3292,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     this.m_lastAppearanceCheck = this.Now();
     let game = this.GetGameInstance();
+    this.FollowNudity(TandemOutfit.Nudity(game));
     let player = GetPlayer(game);
     if !IsDefined(player) {
       return;
@@ -3117,7 +3301,8 @@ public class TandemSystem extends ScriptableSystem {
     // The arms of the arm cyberware it wears (a ripperdoc's change): its
     // puppet built again with them on the others' games (RelookStep).
     let arms = TandemArms.Ours(player);
-    if this.m_sentAppearance && TandemOutfit.Same(shown, this.m_sentItems) && Equals(arms, this.m_sentArms) {
+    let style = TandemArms.Style(game);
+    if this.m_sentAppearance && TandemOutfit.Same(shown, this.m_sentItems) && Equals(arms, this.m_sentArms) && Equals(style, this.m_sentStyle) {
       return;
     }
     let male = Equals(player.GetResolvedGenderName(), n"Male");
@@ -3125,11 +3310,29 @@ public class TandemSystem extends ScriptableSystem {
     // which the game keeps in play (the mirror reads it, final.reds 378326).
     let state = GameInstance.GetCharacterCustomizationSystem(game).GetState();
     let voiceMale = IsDefined(state) ? state.IsBrainGenderMale() : male;
-    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, shown, TandemMods.ItemHints(shown));
+    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, TandemArms.Element(player), TandemArmColours.Ours(game, false), TandemArmColours.Ours(game, true), shown, TandemMods.ItemHints(shown));
     this.m_sentItems = shown;
     this.m_sentArms = arms;
+    this.m_sentStyle = style;
     this.m_sentAppearance = true;
     TandemNative.Log(s"our look sent: \(keys) keys, \(ArraySize(shown)) clothes, arms \(arms), voice \(voiceMale ? "male" : "female")");
+  }
+
+  // Our nudity setting changed in play: every partner dressed again by it
+  // (TandemOutfit.Modest), as at a change of their clothes.
+  private func FollowNudity(nudity: Int32) -> Void {
+    if this.m_nudity == nudity {
+      return;
+    }
+    if this.m_nudity != 0 {
+      TandemNative.Log(s"nudity setting now \(nudity == 1 ? "shown" : "hidden"): \(ArraySize(this.m_puppets)) partner(s) dressed by it");
+      for puppet in this.m_puppets {
+        if puppet.dressed && puppet.appearanceChanges > 0 {
+          this.Redress(puppet);
+        }
+      }
+    }
+    this.m_nudity = nudity;
   }
 
   private func SampleLocal() -> Void {
@@ -3220,7 +3423,29 @@ public class TandemSystem extends ScriptableSystem {
 
   // ---- the others ----
 
+  // A lost line waited for: said as it begins and every 10 s, with what is
+  // left; the wait over, the leave steps say the rest (Saves.reds).
+  private func SayWaiting() -> Void {
+    let left = TandemNative.WaitingLeft();
+    if left <= 0.0 {
+      if this.m_waited && this.m_you == 0u && TandemNative.You() == 0u {
+        this.m_waited = false;
+        TandemNative.Log("session: waited for the host in vain: home");
+      }
+      return;
+    }
+    if this.m_you != 0u {
+      return;
+    }
+    if !this.m_waited || this.m_waitSaidAt - left >= 10.0 {
+      this.m_waited = true;
+      this.m_waitSaidAt = left;
+      TandemCoop.Notice(this.GetGameInstance(), this.ReviveDown() ? "Session-WaitingDown" : "Session-Waiting", TandemNative.WaitingFor(), IntToString(CeilF(left)));
+    }
+  }
+
   private func HandleEvents() -> Void {
+    this.SayWaiting();
     for event in TandemNative.TakeEvents() {
       switch event.kind {
         case 1:
@@ -3257,6 +3482,10 @@ public class TandemSystem extends ScriptableSystem {
           break;
         case 4:
           this.m_you = event.player;
+          TandemSessionRules.NoteEnd("");
+          if IsDefined(this.m_travel) {
+            this.m_travel.ForgetChosen();
+          }
           if IsDefined(this.m_revive) {
             this.m_revive.InSession();
           }
@@ -3274,7 +3503,12 @@ public class TandemSystem extends ScriptableSystem {
           // (Travel.reds), and that arrival says we joined.
           let status = TandemNative.SessionStatus();
           let host = status.host;
-          if !TandemNative.IsHost() && TandemNative.TakeArrival() && IsDefined(this.m_travel) && host != 0u && host != event.player {
+          if this.m_waited {
+            // Back after a lost line, where our V stands.
+            this.m_waited = false;
+            TandemNative.Log("session: back by itself, in place");
+            TandemCoop.Notice(this.GetGameInstance(), "Session-BackWith", TandemNative.WaitingFor());
+          } else if !TandemNative.IsHost() && TandemNative.TakeArrival() && IsDefined(this.m_travel) && host != 0u && host != event.player {
             this.m_travel.ArriveBeside(host);
           } else {
             TandemCoop.NoticeInSession(this.GetGameInstance());
@@ -3283,14 +3517,26 @@ public class TandemSystem extends ScriptableSystem {
         case 3:
           TandemNative.Log(s"session ended: \(event.name)");
           if this.m_you != 0u {
+            TandemSessionRules.NoteEnd(event.name);
+          }
+          // A lost line is waited for in place (session.md, "Coming back by
+          // itself"): people and partners go as at any end, the host's
+          // devices and weather stay as they are.
+          let waiting = TandemNative.Waiting();
+          if waiting && this.m_you != 0u {
+            this.m_waitSaidAt = -1.0;
+          } else if this.m_you != 0u {
             TandemText.NoticeReason(this.GetGameInstance(), "Session-Ended", event.name);
           }
           this.m_you = 0u;
           ArrayClear(this.m_away);
+          // Nor a body of theirs still to be made: nobody's now.
+          ArrayClear(this.m_joins);
+          ArrayClear(this.m_rebuild);
           // Guest: the devices the session changed, back as our own save
           // had them (Devices.reds); the world stays.
           let ended = TandemDevices.Get(this.GetGameInstance());
-          if IsDefined(ended) {
+          if IsDefined(ended) && !waiting {
             ended.End(true);
           }
           if IsDefined(this.m_time) {
@@ -3298,7 +3544,7 @@ public class TandemSystem extends ScriptableSystem {
           }
           // Our weather is the game's again (the clock waits: the host may
           // be back in a moment).
-          if IsDefined(this.m_world) {
+          if IsDefined(this.m_world) && !waiting {
             this.m_world.End(false);
           }
           // Seated in a partner's scene ride: out, while the copy is still
@@ -3317,7 +3563,7 @@ public class TandemSystem extends ScriptableSystem {
             this.m_stealth.End();
           }
           if IsDefined(this.m_revive) {
-            this.m_revive.SessionEnded();
+            this.m_revive.SessionEnded(event.name);
           }
           if IsDefined(this.m_elsewhere) {
             this.m_elsewhere.End();
@@ -3461,6 +3707,7 @@ public class TandemSystem extends ScriptableSystem {
     for player in orphans {
       TandemNative.Log(s"consistency: puppet of player \(player) has no player in the session, removed");
       this.RemovePuppet(player);
+      this.LetGoCars(player);
     }
     let missing: array<Uint32>;
     let since: array<Float>;
@@ -3659,7 +3906,13 @@ public class TandemSystem extends ScriptableSystem {
     // The NPCs that came since the last tick (taken off their queue with or
     // without puppets), then the 2 s scan.
     this.m_attitudes.Spawned(this.Now(), bodies);
-    if ArraySize(this.m_puppets) > 0 {
+    // (Our V drawn into a partner's fight is let go of as it calms, that partner
+    // gone since; at once when the session is lost.)
+    let anger = this.m_attitudes.Anger();
+    if this.m_you == 0u {
+      anger.End();
+    }
+    if ArraySize(this.m_puppets) > 0 || anger.DrewIn() {
       this.m_attitudes.Tick(this.Now(), bodies);
     }
     // The proxies, as their owners' NPCs see each V.
@@ -3850,6 +4103,15 @@ public class TandemSystem extends ScriptableSystem {
     }
   }
 
+  // This player's puppet was in a boss's grab, over now (SnapPuppet).
+  public func NotePaired(player: Uint32) -> Void {
+    for puppet in this.m_puppets {
+      if puppet.player == player {
+        puppet.wasPaired = true;
+      }
+    }
+  }
+
   // This player's puppet built again on the next tick (Rebuild).
   public func AskRebuild(player: Uint32) -> Void {
     if !ArrayContains(this.m_rebuild, player) {
@@ -3892,6 +4154,11 @@ public class TandemSystem extends ScriptableSystem {
     }
     let lesser = Equals(why, "no look received") ? "look not received" : "stand-in look";
     let keys = TandemNative.ApplyStandInLook(entity, puppet.body);
+    if keys == -3 {
+      puppet.lookRetryAt = 0.0; // still loading: the next tick
+      TandemVisibility.Hide(game, puppet.player, n"nolook", 0.0);
+      return -1;
+    }
     let from = "the last look of that body seen";
     if keys < 0 {
       let localMale = Equals(GetPlayer(game).GetResolvedGenderName(), n"Male");
@@ -3983,7 +4250,7 @@ public class TandemSystem extends ScriptableSystem {
         let source = Cast<Uint32>(TweakDBInterface.GetAIThreatPersistenceSourceRecord(t"AIThreatPersistenceSource.CommandInjectCombatTarget").EnumValue());
         for puppet in this.m_puppets {
           let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
-          if IsDefined(body) {
+          if IsDefined(body) && !this.m_hostileUnaware {
             GameObject.ChangeAttitudeToHostile(npc, body);
             GameObject.ChangeAttitudeToHostile(body, npc);
             TargetTrackingExtension.InjectThreat(npc, body);
@@ -4056,6 +4323,9 @@ public class TandemSystem extends ScriptableSystem {
   // read from the code: the second call keeps it so if not), the puppet a
   // threat of the NPC's. True when first made.
   private func HostileToPuppet(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> Bool {
+    if this.m_hostileUnaware {
+      return false;
+    }
     let i = 0;
     while i < ArraySize(this.m_testPairNpc) {
       if this.m_testPairNpc[i] == npc.GetEntityID() && this.m_testPairBody[i] == body.GetEntityID() {
@@ -4270,6 +4540,7 @@ public class TandemSystem extends ScriptableSystem {
 
   // The player's own look: face and body (skipped by the plugin when
   // unchanged), then their clothes in place of the previous ones.
+  // script logic: a chain of the natives' answers (puppets::RelookStep, PieceStep), each with its engine call
   public func Redress(puppet: ref<TandemPuppet>) -> Void {
     let entity = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
     if !IsDefined(entity) {
@@ -4297,6 +4568,20 @@ public class TandemSystem extends ScriptableSystem {
     }
     let had = puppet.bodyOn;
     let keys = TandemNative.ApplyRemoteLook(entity, puppet.player);
+    if keys == -3 {
+      // Its pieces still load (their class is read first, puppets::PieceStep):
+      // the change is not taken, so it is asked for again on the next tick.
+      puppet.appearanceChanges = -1;
+      return;
+    }
+    if keys == -4 {
+      // Its arms alone are others (a glamdoc's style), exchanged on this body:
+      // the drawn ones go first, and come back in the new style.
+      TandemArms.MakeRoom(puppet, entity as ScriptedPuppet);
+      puppet.appearanceChanges = -1;
+      return;
+    }
+    puppet.armsWait = false;
     if keys == -2 {
       // Another look than the one this body wears (their hair after a
       // mirror, an arm after a ripperdoc, their own after a stand-in's): the
@@ -4311,8 +4596,10 @@ public class TandemSystem extends ScriptableSystem {
     if keys >= 0 {
       // Theirs (0: what it already wears).
       puppet.bodyOn = true;
+      puppet.armsFreshUntil = had && keys > 0 ? this.Now() + 1.5 : 0.0;
       TandemVisibility.Show(this.GetGameInstance(), puppet.player, n"nolook", 0.3);
-      TandemOutfit.Shape(entity, puppet.player);
+      TandemOutfit.Shape(entity, puppet.player, items);
+      puppet.feet = TandemOutfit.Shod(entity, items) ? 2 : 1;
     } else {
       // No keys, or they failed: never their clothes on no body.
       this.StandIn(puppet, entity, "their look has no body");
@@ -4436,6 +4723,7 @@ public class TandemSystem extends ScriptableSystem {
       throws.Left(player);
     }
     this.RemovePuppet(player);
+    this.LetGoCars(player);
     if IsDefined(this.m_elsewhere) {
       this.m_elsewhere.Forget(player);
     }
@@ -4450,6 +4738,7 @@ public class TandemSystem extends ScriptableSystem {
     ArrayRemove(this.m_seatRebuilt, player);
   }
 
+  // Its body only: built again (SpawnPuppet), it keeps its parked cars.
   private func RemovePuppet(player: Uint32) -> Void {
     TandemNative.ClearMirrors();
     let kept: array<ref<TandemPuppet>>;
@@ -4461,7 +4750,12 @@ public class TandemSystem extends ScriptableSystem {
       }
     }
     this.m_puppets = kept;
-    // Its parked cars are no one's now: nobody drives them off.
+  }
+
+  // Its parked cars are no one's now: it left, nobody drives them off. Not for
+  // a body built again: its player got into a second copy of the car it had
+  // parked, one in the other (garage-summon, 2026-12-26).
+  private func LetGoCars(player: Uint32) -> Void {
     let i = 0;
     while i < ArraySize(this.m_parkedOwner) {
       if this.m_parkedOwner[i] == player {
@@ -4480,6 +4774,8 @@ public class TandemSystem extends ScriptableSystem {
     // V's blades, our own, may get next (TandemArms.Blades).
     puppet.armsBlades = false;
     TandemNative.PoseBlades(puppet.player, null);
+    puppet.armsSleeves = false;
+    TandemNative.PoseSleeves(puppet.player, null, null, false);
     TandemNative.UnregisterPuppet(puppet.player);
     TandemNative.SeatMoving(puppet.player, false);
     TandemMarkers.Hide(game, puppet.player);
@@ -4719,8 +5015,9 @@ public class TandemSystem extends ScriptableSystem {
         let owner = leaving.ended ? 0u : leaving.player;
         this.EmptyCar(leaving.car, owner);
         ArrayPush(this.m_parked, leaving.car);
-        // Still theirs while they are in the session (a partner may drive it).
-        ArrayPush(this.m_parkedOwner, owner != 0u && IsDefined(this.PuppetOf(owner)) ? owner : 0u);
+        // Still theirs while they are in the session (a partner may drive it),
+        // their body built again and not there yet included.
+        ArrayPush(this.m_parkedOwner, owner != 0u && this.HasPuppet(owner) ? owner : 0u);
         ArrayPush(this.m_parkedOwners, owner);
         TandemNative.Log(s"player \(leaving.player): car left parked");
       } else {

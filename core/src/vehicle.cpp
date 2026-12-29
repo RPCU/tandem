@@ -249,7 +249,7 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
               .gapS = -Seconds(state.timeUs, m_samples.back().timeUs),
               .apartM = Length(Minus(state.position, m_samples.back().position))};
     m_samples.clear();
-    m_frozen = m_resumed = false;
+    m_frozen = m_resumed = m_onLine = false;
   }
   // The driver stopped sending: a state later than its newest one's guess
   // lasts (carried on, then eased down to a stand, ReferenceAt), and not
@@ -291,12 +291,17 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
                                                         speed * 1.f + kFrozenNearM
                       : gapS <= kHeardAgainS ? apart < kSnapM && Reached(last, state)
                                              : apart < kMaxBlendM;
-    const bool same = near && !m_seatChanged && !TurnedOver(state.orientation, guess.orientation);
+    const bool line = !m_frozen && !near && OnItsWay(last, state, guess.position);
+    const bool same =
+        (near || line) && !m_seatChanged && !TurnedOver(state.orientation, guess.orientation);
     if (anotherCar || (apart > kOwedMs * m_gapS && !same)) {
       pushed = {.restart = Restart::NewStream, .gapS = gapS, .apartM = apart};
       m_samples.clear();
       m_haveDrawn = false;
-      m_frozen = m_resumed = false; // no car to wait for any more
+      m_frozen = m_resumed = m_onLine = false; // no car to wait for any more
+    } else if (line && same) {
+      m_onLine = true;
+      m_onLineUs = state.timeUs;
     }
   }
   m_resumed = m_resumed || m_frozen;
@@ -321,6 +326,18 @@ bool VehicleTrack::Reached(const proto::VehicleState &from, const proto::Vehicle
   const float speed = std::max(Length(from.velocity), Length(to.velocity));
   return Length(Minus(to.position, from.position)) <=
          (speed + kReachAccel * gapS / 2.f) * gapS + kReachM;
+}
+
+bool VehicleTrack::OnItsWay(const proto::VehicleState &from, const proto::VehicleState &to,
+                            const proto::Vec3 &guess) {
+  const float was = Length(from.velocity), now = Length(to.velocity);
+  if (Seconds(from.timeUs, to.timeUs) > kLineS || was < kLineMs || now < kLineMs ||
+      DotV(from.velocity, to.velocity) < kLineTurn * was * now || !Reached(from, to))
+    return false;
+  const auto off = Minus(to.position, guess);
+  const auto way = Scaled(to.velocity, 1.f / now);
+  const float along = DotV(off, way);
+  return Length(off) < kLineM && Length(Minus(off, Scaled(way, along))) < kLineSideM;
 }
 
 void VehicleTrack::SeatChanged() {
@@ -477,6 +494,20 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
   return ref;
 }
 
+float VehicleTrack::WorldRateAt(std::uint64_t renderUs) const {
+  std::uint8_t rate = 0;
+  for (std::size_t i = 0; i < m_samples.size(); ++i) {
+    const bool next = i + 1 < m_samples.size();
+    if (next && m_samples[i + 1].timeUs < renderUs)
+      continue;
+    rate = m_samples[i].worldRate;
+    if (next && m_samples[i].timeUs < renderUs)
+      rate = std::max(rate, m_samples[i + 1].worldRate);
+    break;
+  }
+  return proto::UnpackRate(rate);
+}
+
 VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
   if (m_asBefore)
     return AtBefore(renderUs);
@@ -568,6 +599,18 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
         break;
       }
     }
+    // Pairs the moment passed with no frame of ours in them: their change of
+    // speed too was shown. A frame of ours as long as a pair stepped over the
+    // one a slow motion ended in (0.5 to 17 m/s within 34 ms): taken for a
+    // correction, the copy fell 6.75 m behind its car (2026-12-26).
+    float passed = 0.f;
+    if (!m_reference.extrapolated)
+      for (std::size_t i = 1; i < m_samples.size() && m_samples[i - 1].timeUs < renderUs; ++i) {
+        const auto &a = m_samples[i - 1], &b = m_samples[i];
+        if (b.timeUs > m_lastRenderUs && !Jumped(a, b))
+          passed =
+              std::max(passed, Length(Minus(b.velocity, a.velocity)) / Seconds(a.timeUs, b.timeUs));
+      }
     const bool impact = !sameKind && accel > kImpactAccel;
     // The frame's step as the engine timed it (the rider's world moves by
     // it on a normal frame): the motion drawn and the speed's change both
@@ -577,8 +620,8 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
     // (m_owed) at the pace they showed it, after their pair has passed (a
     // stop within one gap: 485 m/s2 for one frame, the rest dropped to
     // kCorrectAccel, 3.8 m into the wall and back over 2 s).
-    const float pace = std::max(sameKind ? std::max(ref.accel, m_reference.accel) : accel,
-                                sameKind ? m_owedAccel : 0.f);
+    const float pace = std::max({sameKind ? std::max(ref.accel, m_reference.accel) : accel,
+                                 sameKind ? m_owedAccel : 0.f, passed});
     const float shown = impact ? change : pace * moved;
     {
       // What the bound held back is owed, taken in the frames after at the
@@ -614,7 +657,17 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
       const float off = Length(Minus(position, ref.position));
       if (off < 0.3f && !ref.extrapolated)
         m_resumed = false; // back on its car
-      if (off > (m_frozen || m_resumed ? kFrozenSnapM : kSnapM)) {
+      if (off < kMaxBlendM && renderUs > m_onLineUs)
+        m_onLine = false;
+      // Its car turned off the line the copy follows it on: through what
+      // stands in the corner, or put there. Put.
+      const auto aside = Minus(position, ref.position);
+      const bool offLine =
+          m_onLine && speed > 1e-6f &&
+          Length(Minus(aside, Scaled(ref.velocity, DotV(aside, ref.velocity) / (speed * speed)))) >
+              kLineSideM;
+      if (offLine || off > (m_frozen || m_resumed ? kFrozenSnapM : m_onLine ? kLineM : kSnapM)) {
+        m_onLine = false;
         m_trace.put = Put::Snap;
         m_trace.putM = off;
         position = ref.position;
@@ -661,6 +714,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
   view.velocity = m_drawnVelocity;
   view.orientation = m_drawnOrientation;
   view.extrapolated = ref.extrapolated;
+  view.worldRate = WorldRateAt(renderUs);
   m_trace.offsetM = Length(Minus(m_drawnPosition, ref.position));
   return view;
 }

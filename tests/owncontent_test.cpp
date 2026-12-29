@@ -3,6 +3,7 @@
 
 #include "tandem/carryover.hpp"
 #include "tandem/owncontent.hpp"
+#include "tandem/regions.hpp"
 
 #include <algorithm>
 #include <doctest/doctest.h>
@@ -214,6 +215,27 @@ Meet(ApartGigs &gigs,
 }
 } // namespace
 
+TEST_CASE("an activity's people are its own: each known piece, nobody's twice, no gig") {
+  using People = std::vector<std::string_view>;
+  CHECK(own::PeopleOf("ma_bls_ina_se1_01") ==
+        People{"c #ma_bls_ina_se1_01_com", "c #ma_bls_ina_se1_01_victim_com"});
+  CHECK(own::PeopleOf("").empty());
+  CHECK(own::PeopleOf("sts_ep1_03").empty());
+  std::set<std::string_view> all;
+  std::size_t activities = 0;
+  for (const auto &content : own::Catalogue()) {
+    const auto people = own::PeopleOf(content.id);
+    activities += !people.empty();
+    for (const auto ref : people) {
+      CAPTURE(ref);
+      CHECK((ref.starts_with("c ") || ref.starts_with("s ")));
+      CHECK(ref.size() > 3);
+      CHECK(all.insert(ref).second);
+    }
+  }
+  CHECK(activities >= 150);
+}
+
 TEST_CASE("each gig's own phase is read from the game data, under a gig root") {
   CHECK(own::NodePath("7.2.7") == std::vector<std::uint16_t>{7, 2, 7});
   CHECK(own::NodePath("50") == std::vector<std::uint16_t>{50});
@@ -389,4 +411,64 @@ TEST_CASE("the phases running when the gigs are told confirm them at once") {
   const auto again = gigs.Learn(running);
   CHECK(again.roots.empty());
   CHECK(again.confirmed.empty());
+}
+
+TEST_CASE("a gig of ours under way holds the region until it is over, left or forgotten") {
+  own::GigHold hold;
+  const proto::Vec3 here{100.f, 200.f, 10.f}, yard{160.f, 260.f, 10.f}, far{400.f, 200.f, 10.f};
+  CHECK_FALSE(hold.Update(here, true, false, 0.0)); // none under way
+  hold.Moved(7, here, 10.0);
+  CHECK(hold.Quest() == 7);
+  CHECK(hold.Update(yard, true, false, 60.0)); // the host may come: it goes on
+  hold.Moved(7, yard, 300.0);                  // each objective done moves it with us
+  CHECK(hold.Update({230.f, 300.f, 10.f}, true, false, 301.0));
+  // Its quest over: its last nodes run, then the host's world leads again.
+  CHECK(hold.Update(yard, false, false, 310.0));
+  CHECK(hold.Update(yard, false, false, 329.0));
+  CHECK_FALSE(hold.Update(yard, false, false, 331.0));
+  CHECK(hold.Quest() == 0);
+  // Left behind half done.
+  hold.Moved(7, here, 400.0);
+  CHECK_FALSE(hold.Update(far, true, false, 401.0));
+  CHECK_FALSE(hold.Update(here, true, false, 402.0)); // back: not before it moves again
+  // Nothing of it moved for long: the pair is doing something else.
+  hold.Moved(7, here, 500.0);
+  CHECK(hold.Update(here, true, false, 500.0 + own::kGigQuiet - 1.0));
+  CHECK_FALSE(hold.Update(here, true, false, 501.0 + own::kGigQuiet));
+  // The host's story near us comes first.
+  hold.Moved(7, here, 2000.0);
+  CHECK_FALSE(hold.Update(here, true, true, 2001.0));
+  // Another gig's step takes its place.
+  hold.Moved(7, here, 3000.0);
+  hold.Moved(8, yard, 3010.0);
+  CHECK(hold.Quest() == 8);
+}
+
+TEST_CASE("an activity's people go while nobody can see them vanish") {
+  CHECK(own::PeopleGo(0, -1.f, false)); // none stands here
+  CHECK(own::PeopleGo(5, 74.f, false)); // our V has its back to them
+  CHECK_FALSE(own::PeopleGo(5, 74.f, true));
+  CHECK_FALSE(own::PeopleGo(1, 39.f, false)); // heard and felt, if not seen
+  CHECK(own::PeopleGo(1, own::kPeopleUnseen, false));
+  CHECK_FALSE(own::PeopleGo(1, -1.f, false)); // how far is not known
+}
+
+TEST_CASE("only a gig's objective done while apart is one under way") {
+  CHECK(own::GigMoved(3, 3, true));        // a street story's, succeeded
+  CHECK(own::GigMoved(4, 3, true));        // a cyberpsycho's
+  CHECK_FALSE(own::GigMoved(3, 2, true));  // only offered: active
+  CHECK_FALSE(own::GigMoved(3, 3, false)); // near the host: the host's
+  CHECK_FALSE(own::GigMoved(0, 3, true));  // the story's
+}
+
+TEST_CASE("both players are told of a gig under way before their games link, once an approach") {
+  using own::GigNear;
+  CHECK(own::GigNearOf(false, 480.f) == GigNear::Nothing);
+  CHECK(own::GigNearOf(false, own::kGigNearIn) == GigNear::Say);
+  CHECK(own::kGigNearIn > regions::kLinkOut); // told first, and not while still linked
+  CHECK(own::GigNearOf(true, 29.f) == GigNear::Nothing);
+  CHECK(own::GigNearOf(true, 280.f) == GigNear::Nothing);
+  CHECK(own::GigNearOf(true, 301.f) == GigNear::Forget);
+  CHECK(own::GigNearOf(false, -1.f) == GigNear::Nothing); // not known
+  CHECK(own::GigNearOf(true, -1.f) == GigNear::Nothing);
 }

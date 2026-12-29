@@ -31,6 +31,8 @@
 #include "tandem/play.hpp"
 #include "tandem/recorder.hpp"
 #include "tandem/report.hpp"
+#include "tandem/session_note.hpp"
+#include "tandem/session_rules.hpp"
 #include "tandem/silent.hpp"
 #include "tandem/trace.hpp"
 #include "tandem/traffic.hpp"
@@ -70,8 +72,7 @@ hosts::Joined JoinedOf(const Config &config) {
 
 // A partner's stream of views through its optics ended: its one line.
 void OpticsEnded(const Optics::Ended &ended, const char *why) {
-  log::Info("optics: player {}'s views end ({}): {} over {:.1f} s", ended.player, why, ended.views,
-            ended.seconds);
+  log::Info("optics: player {}'s views end ({}): {}", ended.player, why, ended.stats.Text());
 }
 } // namespace
 
@@ -120,6 +121,11 @@ struct NetThread::Impl {
   // Guest: the secret died (the host's game restarted: the relay has no
   // session for it), and the host's card gave its ID: joined again by it.
   std::optional<net::HostId> rejoinHostId;
+  // ...with that secret: an invite-only host takes its own guests back.
+  std::optional<net::RelaySecret> rejoinWas;
+  // Host: its session noted beside its key; the one a crash ended.
+  net::SessionNote sessionNote;
+  std::optional<net::RelaySecret> sessionLeft;
   // Consistency: what the player is told (never twice in a short while),
   // and whether our last session was lost (to say we are back).
   consistency::NoticeGate notices;
@@ -221,6 +227,7 @@ struct NetThread::Impl {
     if (config.role == Config::Role::Host) {
       options.hostKey = hostKey;
       options.hostOpen = config.campaign != Config::Campaign::Invite;
+      options.was = sessionLeft;
     } else if (rejoin.Known()) {
       auto host = config.hostId.empty() ? std::nullopt : net::ParseHostId(config.hostId);
       if (!host && cardNoted)
@@ -228,8 +235,10 @@ struct NetThread::Impl {
       return rejoin.Next(std::move(options), host);
     } else if (!config.hostId.empty()) {
       options.hostId = net::ParseHostId(config.hostId);
+      options.was = rejoinWas;
     } else if (rejoinHostId) {
       options.hostId = rejoinHostId;
+      options.was = rejoinWas;
     }
     return options;
   }
@@ -245,18 +254,12 @@ struct NetThread::Impl {
   std::optional<proto::Presence> lastPresence;
   std::optional<std::vector<std::uint64_t>> lastStatusVisuals;
 
-  // Every other player in the session with its life (up unless it said
-  // otherwise), for the game thread (Revive.reds). Cheap: the runtime keeps
-  // it only when it changed.
+  // The others here with their lives, for the game thread (Revive.reds). Cheap:
+  // the runtime keeps it only when it changed.
   static void PublishLives(const Endpoint &endpoint) {
-    std::vector<proto::Vitals> others;
-    for (const auto &[id, info] : endpoint.Players()) {
-      if (id == endpoint.You())
-        continue;
-      const auto it = endpoint.Lives().find(id);
-      others.push_back(it != endpoint.Lives().end() ? it->second : proto::Vitals{.player = id});
-      others.back().revision = 0; // only life and flags matter to the scripts
-    }
+    auto others = endpoint.OthersHere();
+    for (auto &vitals : others)
+      vitals.revision = 0; // only life and flags matter to the scripts
     Runtime::Get().SetOthersLives(std::move(others));
   }
 
@@ -290,6 +293,9 @@ struct NetThread::Impl {
   // restarted is joined again without touching the guest's game. A join
   // code that never led into a session (wrong, expired) is tried 3 times:
   // each try costs one of the relay's limited code lookups.
+  // One in the host's world waits in place for it (sessionrules::ComeBack),
+  // its tries a second apart; the wait over, its game goes home and the join
+  // ends with the host's world (progress_natives.cpp LeaveTick).
   void Run(std::stop_token stop) {
     // The stall report (stall.hpp) watches this thread while it runs.
     struct Gone {
@@ -304,6 +310,7 @@ struct NetThread::Impl {
         Publish(SessionStatus::State::Failed, ended);
         return;
       }
+      Runtime::Get().ComeBackTried(ended);
       // Another tandem release than the host's, or no Phantom Liberty on
       // one side: trying again changes nothing.
       if (compat::IsFinalRefusal(ended)) {
@@ -317,7 +324,9 @@ struct NetThread::Impl {
       // is back (asked every 5 s, as tandem.ini's ID; the code if the host
       // is not open to a join by its ID), else tandem.ini's ID or the code;
       // with none, nothing can.
+      const auto was = rejoin.Secret();
       if (rejoin.Ended(ended)) {
+        rejoinWas = was;
         rejoinHostId.reset();
         if (cardNoted)
           rejoinHostId = cardNoted->id;
@@ -325,6 +334,7 @@ struct NetThread::Impl {
         if (!rejoinHostId && config.hostId.empty() && config.joinCode.empty()) {
           log::Warn("not joining again: {}, and no host ID or join code finds its new session",
                     ended);
+          Runtime::Get().ComeBackOver();
           Publish(SessionStatus::State::Failed, std::string(net::kRelayNoSession));
           return;
         }
@@ -339,13 +349,18 @@ struct NetThread::Impl {
         codeTries = 0;
       }
       if (!config.joinCode.empty() && !rejoin.Known() && codeTries >= 3) {
-        log::Warn("not joining again: code {} led to no session",
-                  net::DisplayJoinCode(config.joinCode));
-        Publish(SessionStatus::State::Failed, "the join code led to no session");
+        log::Warn("not joining again: code {} led to no session: {}",
+                  net::DisplayJoinCode(config.joinCode), ended);
+        Runtime::Get().ComeBackOver();
+        Publish(SessionStatus::State::Failed, std::string(sessionrules::GivenUpByCode(ended)));
         return;
       }
       Publish(SessionStatus::State::Retrying, ended);
-      for (int i = 0; i < 50 && !stop.stop_requested(); ++i) {
+      const auto pause = std::chrono::steady_clock::now() +
+                         (Runtime::Get().WaitingForHost()
+                              ? std::chrono::microseconds{sessionrules::ComeBack::kTryEveryUs}
+                              : std::chrono::microseconds{5s});
+      while (std::chrono::steady_clock::now() < pause && !stop.stop_requested()) {
         stall::NetBeat(stall::kRetry);
         std::this_thread::sleep_for(100ms);
       }
@@ -434,6 +449,11 @@ struct NetThread::Impl {
     runtime.ForgetClock();
     runtime.ResetSession();
     Regions::Get().Reset();
+    // The partners' views too: another session counts its looks from one again
+    // (a view of an earlier look than the last heard is dropped) and has
+    // another clock.
+    for (const auto &ended : Optics::Get().Clear())
+      OpticsEnded(ended, "another session");
     // (A session that ended without the endpoint's word, ours left: its
     // vendors, hits and rules.)
     Combat::Get().EndSession();
@@ -459,8 +479,13 @@ struct NetThread::Impl {
     const auto startedAt = std::chrono::steady_clock::now();
     // Hosting on a relay: this game's host ID, bound there and told to the
     // guests (proto::HostCard).
-    if (config.role == Config::Role::Host && !config.relay.empty() && !hostKey)
-      hostKey = runtime.HostKey();
+    if (config.role == Config::Role::Host && !config.relay.empty() && !hostKey) {
+      if ((hostKey = runtime.HostKey())) {
+        sessionNote = net::SessionNote(config.hostKeyFile.parent_path() / "session.key");
+        if ((sessionLeft = sessionNote.Left()))
+          log::Info("this game's last session was cut short: its guests are let back in this one");
+      }
+    }
     auto relay = RelayOf();
     // A guest with a join code (or a recent host's ID) goes through the
     // relay, after the address when tandem.ini gives one; without, to the
@@ -537,9 +562,10 @@ struct NetThread::Impl {
                                               : SessionStatus::State::Connecting,
             {}, endpoint.get());
     std::string endReason, refusal;
-    bool wasIn = false;          // hosting, or welcomed by a host
-    bool clockUnsure = false;    // `host clock` registered (Endpoint::ClockUnsure)
-    netcode::FrozenWatch frozen; // our game frozen while our car moves
+    bool wasIn = false;                        // hosting, or welcomed by a host
+    std::optional<std::uint32_t> tradesOfLoad; // our save's trades at the table (TradeLink)
+    bool clockUnsure = false;                  // `host clock` registered (Endpoint::ClockUnsure)
+    netcode::FrozenWatch frozen;               // our game frozen while our car moves
     // Host: our new world is asked about the old record's devices (its log
     // line once it is over).
     bool devicesAnew = false;
@@ -636,6 +662,7 @@ struct NetThread::Impl {
     auto nextMinute = std::chrono::steady_clock::now() + 60s;
     auto lastTraffic = endpoint->Traffic();
     auto lastTrafficUs = net::NowUs();
+    std::uint64_t notFinite = 0; // messages dropped so (Endpoint::NetCounters), as last said
     auto nextStatus = std::chrono::steady_clock::now() + 500ms;
     bool ended = false;
     SilentWatch silentWatch;
@@ -814,11 +841,13 @@ struct NetThread::Impl {
               if constexpr (std::is_same_v<E, events::Joined>) {
                 log::Info("in the session as player {} (host {}{})", e.you, e.host,
                           endpoint->ThroughRelay() ? ", through the relay" : "");
-                if (const auto secret = endpoint->RelaySessionSecret()) {
+                if (const auto secret = endpoint->RelaySessionSecret();
+                    secret && !endpoint->IsHost()) {
                   const auto relay = endpoint->Relay();
                   rejoin.Joined(*secret, relay ? relay->at : std::string());
                 }
                 wasIn = true;
+                runtime.CameBack(); // if we waited
                 // Our ids from now on: past any the session's record held
                 // under our player id (an earlier run of our game that
                 // crashed, a player that left: heirs may still run those).
@@ -1035,6 +1064,9 @@ struct NetThread::Impl {
                 // A body's rest: drawn on our copy (Corpses.reds).
                 else if (const auto *corpse = std::get_if<proto::CorpsePose>(&e.message))
                   runtime.PushCorpsePose(*corpse);
+                // A body its owner cannot read: asked of us, or told to us.
+                else if (const auto *seen = std::get_if<proto::CorpseSeen>(&e.message))
+                  runtime.PushCorpseSeen(*seen);
                 // A ledger death's body at rest: Ledger.reds lays its body so.
                 else if (const auto *pose = std::get_if<proto::DeathPose>(&e.message))
                   runtime.PushDeathPose(*pose);
@@ -1193,6 +1225,8 @@ struct NetThread::Impl {
                                          .reason = static_cast<std::int32_t>(e.was),
                                          .player = e.owner});
               } else if constexpr (std::is_same_v<E, events::TrafficHitBy>) {
+                if ((e.hit.flags & proto::kTrafficHitCollision) != 0)
+                  runtime.PushStreetBump(e.hit);
                 runtime.PushStreetEvent({.kind = StreetEvent::Kind::Hit,
                                          .spawn = {.id = e.hit.id, .position = e.hit.position},
                                          .flags = e.hit.flags,
@@ -1354,7 +1388,7 @@ struct NetThread::Impl {
                 // The host's camera is a stream: straight to its track, not
                 // through the script's queue.
                 if (const auto *camera = std::get_if<proto::SceneCamera>(&e.message))
-                  Story::Get().PushCamera(*camera);
+                  Story::Get().PushCamera(*camera, runtime.HostNowUs());
                 else if (const auto *face = std::get_if<proto::RigPose>(&e.message))
                   runtime.PushRigPose(*face);
                 else if (const auto *tracks = std::get_if<proto::RigTracks>(&e.message))
@@ -1551,6 +1585,16 @@ struct NetThread::Impl {
                 Story::Get().PushInbound({.kind = StoryInbound::Kind::Ended});
                 Comms::Get().PushInbound({.kind = CommsInbound::Kind::Ended});
                 log::Info("session ended: {}", e.reason);
+                // Our line, or the host's game, gone without a word: waited
+                // for (before the scripts hear the end).
+                if (wasIn && !endpoint->IsHost()) {
+                  const auto host = endpoint->Players().find(endpoint->HostPlayer());
+                  if (runtime.WaitForHost(e.reason, host != endpoint->Players().end()
+                                                        ? host->second.name
+                                                        : std::string()))
+                    log::Info("session: waiting for the host, {:.0f} s at most, trying again",
+                              runtime.WaitingLeft());
+                }
                 runtime.SetYou(0);
                 runtime.SetRemotePaused({});
                 runtime.SetOthersLives({});
@@ -1651,6 +1695,10 @@ struct NetThread::Impl {
 
       if (auto status = endpoint->Relay()) {
         status->codeSecondsLeft = 0; // not a change worth a line
+        if (hostKey && status->hostBound != net::HostPresence::Unknown)
+          if (const auto secret = endpoint->RelaySessionSecret();
+              secret && !sessionNote.Keep(*secret, net::NowUs()))
+            Degradations::Get().Fallback("game key", "its session could not be noted beside it");
         if (status != relayShown) {
           if (!status->code.empty() && (!relayShown || relayShown->code != status->code))
             log::Info("join code {} (relay {}:{}, replica {})", net::DisplayJoinCode(status->code),
@@ -2267,6 +2315,20 @@ struct NetThread::Impl {
         }
       for (auto &message : TradeLink::Get().TakeOutbound())
         endpoint->SendTrade(message);
+      // Host: the trades a guest's game ended in, kept in our save for its
+      // return another evening; those of our save, once a session and load.
+      if (endpoint->IsHost() && endpoint->IsJoined()) {
+        auto &link = TradeLink::Get();
+        if (tradesOfLoad != link.LeftOverLoad()) {
+          const auto saved = link.SavedLeftOver();
+          tradesOfLoad = saved.load;
+          endpoint->KeepTrades(saved.words);
+          if (const auto kept = endpoint->Trades().Count(); !saved.words.empty())
+            log::Info("trade: our save holds trades a guest has yet to answer: {} at the table",
+                      kept);
+        }
+        link.PublishLeftOver(*tradesOfLoad, endpoint->TradesLeftOver());
+      }
       for (auto &message : Combat::Get().TakeOutbound()) {
         // A race's moments, from our own clock (StageRaceStandings, SendRace).
         if (auto *race = std::get_if<proto::Race>(&message)) {
@@ -2322,6 +2384,10 @@ struct NetThread::Impl {
             c.statesHeld, c.statesSkipped, c.npcMotions, c.npcWhole);
         const auto perf = std::format("perf: {}; queues at most: {}", Perf::Get().Report(),
                                       runtime.QueueReport());
+        if (c.notFinite != std::exchange(notFinite, c.notFinite))
+          log::Warn("net: {} message(s) of this session dropped: a place, a damage or a speed in "
+                    "them is no number, or a kind no game has",
+                    c.notFinite);
         if (asked) {
           log::Always("{}", line);
           log::Always("{}", perf);
@@ -2417,6 +2483,10 @@ struct NetThread::Impl {
     if (clockUnsure)
       Degradations::Get().End("host clock");
     endpoint->Leave(stop.stop_requested() ? "left the session" : "the game closed");
+    if (config.role == Config::Role::Host) {
+      sessionNote.Over();
+      sessionLeft.reset();
+    }
     if (golden) {
       log::Info("golden: {} entries, {} KB{}", golden->Entries(), golden->Bytes() >> 10,
                 golden->Full() || golden->Failed() ? " (" + golden->Error() + ")" : "");

@@ -255,7 +255,7 @@ char ReadNear(const std::uint8_t *at, const float nearAt[3], float out[3]) {
 } // namespace
 
 bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float i, float j, float k,
-                 float r, float seconds) {
+                 float r, float seconds, float worldRate) {
   const auto *base = BodyOf(entity);
   if (!base)
     return false;
@@ -287,7 +287,8 @@ bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float 
       float real = 0.f;
       if (!EngineStep(real, Runtime::Get().EngineFrame()))
         real = 0.f;
-      seconds = moves::MoveSeconds(seconds, std::sqrt(dx * dx + dy * dy + dz * dz), real);
+      seconds =
+          moves::MoveSeconds(seconds, std::sqrt(dx * dx + dy * dy + dz * dz), real, worldRate);
     }
   }
   LeaveTraffic(entity, base);
@@ -385,6 +386,20 @@ std::int32_t VehiclePhysicsState(RED4ext::ent::Entity *entity) {
   return base ? static_cast<std::int32_t>(
                     *reinterpret_cast<const std::uint32_t *>(base + kPhysicsState) & 0x7FFFFFFF)
               : -1;
+}
+
+bool TakeIntoPhysics(RED4ext::ent::Entity *entity) {
+  const auto set = SetPhysicsState();
+  const auto *base = BodyOf(entity);
+  if (g_mode != Mode::Kinematic || !set || !base)
+    return false;
+  const auto state = *reinterpret_cast<const std::uint32_t *>(base + kPhysicsState);
+  for (const std::uint32_t bit : {0x20u, 0x40u})
+    if ((state & bit) != 0)
+      set(entity, bit, true);
+  const auto now = *reinterpret_cast<const std::uint32_t *>(base + kPhysicsState);
+  log::Debug("vehicle move: taken into the engine's physics (state 0x{:X} -> 0x{:X})", state, now);
+  return (now & moves::kNotInPhysics) == 0;
 }
 
 bool HoldVehicle(RED4ext::ent::Entity *entity, bool on) {

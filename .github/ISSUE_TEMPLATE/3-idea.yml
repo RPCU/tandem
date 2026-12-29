@@ -1,0 +1,10 @@
+name: An idea
+description: Something you would like tandem to do. / Une idée.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do together, and what happens today?
+    validations:
+      required: true

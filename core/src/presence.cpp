@@ -310,6 +310,40 @@ Status StatusOf(proto::Life life, proto::Place place, std::uint8_t tier, std::ui
   return Status::Up;
 }
 
+bool Noticed(bool was, float meter) { return meter >= (was ? kNoticedUntil : kNoticedFrom); }
+
+namespace {
+// Corpo Plaza, the Glen, Japantown: 2.51's sectors (research §13.540).
+constexpr proto::Vec3 kRecordPlayers[] = {
+    {-1608.87f, 359.98f, 50.f}, {-1518.67f, -975.34f, 87.17f}, {-785.19f, 984.03f, 29.12f}};
+} // namespace
+
+bool PlaysRecord(std::int32_t fact, const proto::Vec3 &at) {
+  return fact > 0 && std::ranges::any_of(kRecordPlayers, [&](const proto::Vec3 &player) {
+           return std::hypot(player.x - at.x, player.y - at.y, player.z - at.z) <= kRecordHome;
+         });
+}
+
+Eyes EyesOf(Status status, bool hidden, std::uint8_t presenceFlags, std::uint8_t timeAbilities,
+            bool uploads) {
+  if (hidden || (status != Status::Up && status != Status::Menu))
+    return Eyes::Cut;
+  if (uploads || (timeAbilities & proto::kTimeHacking))
+    return Eyes::Hack;
+  if (timeAbilities & proto::kTimeScanning)
+    return Eyes::Scan;
+  return presenceFlags & proto::kPresenceCall ? Eyes::Call : Eyes::None;
+}
+
+bool RecordNear(bool was, bool plays, float metres) {
+  return plays && metres >= 0.f && metres <= (was ? kRecordGone : kRecordNear);
+}
+
+RecordMusic RecordStep(RecordMusic was, bool ours, bool beside) {
+  const bool hushed = beside && (was.hushed || ours);
+  return {.theirs = beside && !hushed, .hushed = hushed};
+}
+
 Bearing BearingOf(const proto::Vec3 &camera, const proto::Vec3 &forward, float halfFov,
                   const proto::Vec3 &target) {
   Bearing out;
@@ -603,10 +637,22 @@ bool Near(const std::array<float, 3> &p, const std::array<float, 3> &q) {
   const float dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
   return dx * dx + dy * dy + dz * dz < kBodyMatchM * kBodyMatchM;
 }
+
+// How many ordered pairs of the copy's bodies hold each other as the owner's
+// bodies `keep` names do.
+int HeldPairs(const Frames &owner, const Frames &copy, std::span<const std::size_t> keep) {
+  int held = 0;
+  for (std::size_t a = 0; a < keep.size(); ++a)
+    for (std::size_t b = 0; b < keep.size(); ++b)
+      if (a != b && Near(copy[a][b], owner[keep[a]][keep[b]]))
+        ++held;
+  return held;
+}
 } // namespace
 
 std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> owner,
-                                                    std::span<const BodyPose> copy) {
+                                                    std::span<const BodyPose> copy,
+                                                    std::span<const std::size_t> cut) {
   const auto n = owner.size(), m = copy.size();
   if (m == 0 || m > n || n - m > kMaxMissingBodies)
     return std::nullopt;
@@ -627,11 +673,7 @@ std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> ow
     for (std::size_t i = 0, a = 0; i < n; ++i)
       if (!dropped[i])
         keep[a++] = i;
-    int held = 0;
-    for (std::size_t a = 0; a < m; ++a)
-      for (std::size_t b = 0; b < m; ++b)
-        if (a != b && Near(theirs[a][b], ours[keep[a]][keep[b]]))
-          ++held;
+    const int held = HeldPairs(ours, theirs, keep);
     if (held > best) {
       second = best;
       best = held;
@@ -640,8 +682,82 @@ std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> ow
       second = held;
     }
   } while (std::next_permutation(dropped.begin(), dropped.end()));
-  if (best <= second || best + 2 < static_cast<int>(m))
+  if (best + 2 < static_cast<int>(m))
     return std::nullopt;
-  return bestKeep;
+  if (best > second)
+    return bestKeep;
+  // A tie: the known cut's drop, when it is one of the best.
+  if (cut.size() != n - m || std::ranges::any_of(cut, [&](std::size_t i) { return i >= n; }))
+    return std::nullopt;
+  keep.clear();
+  for (std::size_t i = 0; i < n; ++i)
+    if (!std::ranges::contains(cut, i))
+      keep.push_back(i);
+  if (keep.size() != m || HeldPairs(ours, theirs, keep) != best)
+    return std::nullopt;
+  return keep;
+}
+
+std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs, std::size_t missing) {
+  // By limb, up to the head: a clean cut's.
+  static const std::vector<std::size_t> kClean[] = {{16, 20}, {17, 21}, {7, 18}, {8, 19}, {}};
+  constexpr std::uint32_t kRightLeg = 1u << 3;
+  if (bodies != kHumanBodies || limbs >> std::size(kClean))
+    return {};
+  std::vector<std::size_t> out;
+  for (std::size_t limb = 0; limb < std::size(kClean); ++limb)
+    if (limbs >> limb & 1)
+      out.insert(out.end(), kClean[limb].begin(), kClean[limb].end());
+  // One fewer: the right leg cut at the foot.
+  if (out.size() == missing + 1 && (limbs & kRightLeg))
+    std::erase(out, 8u);
+  if (out.size() != missing)
+    return {};
+  std::ranges::sort(out);
+  return out;
+}
+
+float OffBy(float dx, float dy, float dz) {
+  return std::max(std::sqrt(dx * dx + dy * dy + dz * dz), 2.f * std::fabs(dz));
+}
+
+bool MayMoveBody(float metres, bool inView, float off) {
+  return !inView || !(metres < kSettleUnseen) || off > kSettleOff;
+}
+
+SettleStep SettleBody(float metres, bool inView, int tries, float since, float off) {
+  if (!(metres >= 0.f && metres <= kSettleReach) || (since >= 0.f && since < kSettleEvery))
+    return SettleStep::Wait;
+  if (metres >= kSettleUnseen)
+    return SettleStep::TryFar;
+  if (tries >= kSettleTries)
+    return SettleStep::Fail;
+  return MayMoveBody(metres, inView, off) ? SettleStep::Try : SettleStep::Wait;
+}
+
+void SeenRests::Asked(proto::NpcId npc) {
+  if (m_asked.size() >= kMax && !m_asked.contains(npc))
+    m_asked.erase(m_asked.begin());
+  m_asked[npc] = {};
+}
+
+void SeenRests::Heard(const proto::CorpseSeen &seen, std::uint64_t nowUs) {
+  const auto it = m_asked.find(seen.npc);
+  if (it == m_asked.end() || seen.bodies.empty())
+    return;
+  auto &asking = it->second;
+  if (!asking.seen)
+    asking.firstUs = nowUs;
+  if (!asking.seen || seen.player < asking.seen->player)
+    asking.seen = seen;
+}
+
+std::optional<proto::CorpsePose> SeenRests::Take(proto::NpcId npc, std::uint64_t nowUs) {
+  const auto it = m_asked.find(npc);
+  if (it == m_asked.end() || !it->second.seen || nowUs - it->second.firstUs < kSeenWaitUs)
+    return std::nullopt;
+  const auto rest = proto::RestOf(*it->second.seen);
+  m_asked.erase(it);
+  return rest;
 }
 } // namespace tandem::presence

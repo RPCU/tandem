@@ -7,6 +7,7 @@
 
 #include "tandem/protocol.hpp"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string_view>
@@ -146,6 +147,29 @@ ShotAim AimOf(bool named, bool combatTarget, bool point, float distance);
 // points (within 0.01 is the last of it).
 enum class OwnBlow : std::uint8_t { NotLast = 0, Kill = 1, KnockOut = 2 };
 OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechanic);
+
+// ---- Every game: our V in combat with nobody who hunts it (Hunted.reds) ----
+
+// The game's combat state is a switch: "started being tracked as hostile"
+// from the first tracker that holds V, "stopped" from the last to let go, by
+// the engine's own count (research stealth.md §13.527). While it counts, its
+// word is left alone: a hunter this game cannot see hunts all the same (a host's
+// NPC in a fist fight, its proxy no hunter here: let out of it after 10 s, with
+// a notice, pair-arms 2026-12-27). Only what looks wrong is said in the log.
+// Once the count is lost (a death it was not kept through: until a load), who is
+// found around our V decides, with the other games' word.
+struct Hunt {
+  bool held{};      // in combat, for a tracker of this game
+  bool others{};    // another game's NPC hunts our V (its owner's word)
+  bool found{};     // somebody of this game that hunts it was found
+  bool countLost{}; // the engine counts our V's trackers no more
+  float quietFor{}; // seconds since it was held with nobody's word nor sight
+};
+// Keep: as it is. In, Out: the switch. Odd: as it is, a line in the log.
+enum class HuntWord : std::uint8_t { Keep = 0, In = 1, Out = 2, Odd = 3 };
+inline constexpr float kHuntQuiet = 10.f;
+inline constexpr float kHuntQuietLost = 2.f;
+HuntWord HuntWordOf(const Hunt &hunt);
 
 // ---- Every game: whether our NPCs see a remote V's puppet (Stealth.reds KeepSeen) ----
 
@@ -372,7 +396,8 @@ PairEnd OwnersPairEnd(float age, bool npcInWorkspot, bool victimUp, bool victimW
 // game's to decide (PreProcess), told to the owner
 // (TandemOutcomes.ReportDefence). A kept one (KeepsProxyHit) runs them all,
 // as vanilla's hit on its V. Any other acts on nothing by itself; what the
-// owner sends (PlayerHit, NpcEffect) does instead:
+// owner sends (PlayerHit, NpcEffect) does instead (a tick on our V of what
+// that put there is no proxy's hit: TandemOutcomes.TicksOnUs):
 // - Damage (DealDamages): never.
 // - Effects (PostProcess: the attack's status effects, returned damage):
 //   never. A proxy's quick melee put BaseStatusEffect.QuickMeleeStun on
@@ -547,4 +572,106 @@ bool Special(const proto::NpcStrike &strike);
 inline bool FriendlyFire(const proto::Rules &rules) {
   return (rules.flags & proto::kRuleFriendlyFire) != 0;
 }
+
+// ---- a V's shot at another V: one pull of the trigger is one hit ----
+// (combat.md, "A partner's hit"; the user, 2026-12-27.) The game caps what
+// one hit may take from a V at a share of its health, by difficulty; it does
+// so per hit, and each pellet of a shotgun is one: a blast at arm's length
+// would down a healthy partner. So the pellets of one shot share one cap. An
+// enemy's shotgun stays the game's.
+class PartnerShots {
+public:
+  // The attacker's game, as it sends a hit on `victim`: whether it is of the
+  // same shot as the last one sent there (kHitSameShot): the same weapon
+  // (0: none known) at the same moment of the game's time, which the game
+  // itself tells a shot by (`at`, the attack's; 0 or less: unknown).
+  bool SameAsLast(proto::PlayerId victim, std::uint64_t weapon, float at);
+  // The victim's game, as a hit of `from` arrives (in the order they were
+  // sent): the number of its shot, never 0.
+  std::uint32_t Arrived(proto::PlayerId from, bool same);
+  // What of `damage` lands: the hits of shot `shot` take `cap` together at
+  // most (0 or less: no cap). `whole`: an attack whose damage the game sets
+  // itself (an explosion's fixed share of V's health) lands whole when it is
+  // the shot's first. Shot 0 (no shot): that hit alone.
+  float Lands(std::uint32_t shot, float damage, float cap, bool whole);
+  // A hit of `from`, of shot `shot`, landed `lands` and leaves an effect of
+  // `kind` (Leaves::Burn…) on our V: from here on `from`'s ticks of that kind
+  // are that shot's, until none has come for kQuiet. `now`: the game's
+  // simulated time, seconds (a tick's own clock: it stops in a pause).
+  enum class Leaves : std::uint8_t { None = 0, Burn = 1, Poison = 2, Shock = 3, Bleed = 4 };
+  // (The game's effects tick every 0.1 to 2.5 s, 2.51's TweakDB.)
+  static constexpr float kQuiet = 3.f;
+  void Left(std::uint32_t shot, proto::PlayerId from, Leaves kind, float lands, float now);
+  // What of a tick's `damage` lands: the attack that left it, its hits and its
+  // ticks take `cap` together at most (one fire blast took 84 % of a healthy
+  // partner, 2026-12-27). One nobody is known to have left: that tick alone.
+  // (A tick names no attack: one of the same kind and player that starts while
+  // a known one runs counts to that one.)
+  float Ticks(proto::PlayerId from, Leaves kind, float damage, float cap, float now);
+  // Our V went down, or got up: what was left on it is over.
+  void Forget();
+  void Clear();
+
+private:
+  struct Sent {
+    std::uint64_t weapon{};
+    float at{};
+  };
+  struct Taken {
+    std::uint32_t shot{};
+    float damage{};
+  };
+  std::map<proto::PlayerId, Sent> m_sent;
+  std::map<proto::PlayerId, std::uint32_t> m_last;
+  struct LeftBy {
+    Taken taken;
+    float at{}; // its last hit or tick
+  };
+  std::map<std::pair<proto::PlayerId, Leaves>, LeftBy> m_left;
+  std::array<Taken, 32> m_taken{}; // by shot number: the last ones
+  std::uint32_t m_shots{};
+};
+
+// ---- an enemy a player brought down: who else is paid for it ----
+// (progression.md, "XP rules": the user, 2026-12-26: every player who took
+// part, not the killer alone.) Each game asks it for its own V when an NPC is
+// dead, knocked out or defeated by another player's hand (or by its own V's
+// with nobody paid by the game), and pays the level XP and street cred the
+// game pays its killer: whole, once per NPC; a bounty's eddies stay the
+// killer's. Times are seconds ago, < 0: never.
+struct Fallen {
+  bool byPlayer{};    // a player brought it down (an NPC's or an accident's end: nothing, as alone)
+  bool paid{};        // our V was paid for it already (a defeat, then a kill)
+  bool elsewhere{};   // our V is in another world
+  float metres{-1.f}; // our V from it (< 0: unknown)
+  bool boss{};
+  bool fighter{}; // no civilian (kBeside alone asks)
+  float share{};  // of its health our V's own hits took, percent
+  float hurtAgo{-1.f};
+  float effectAgo{-1.f};  // a harmful effect of our V's on it (npcs::EffectIsHit)
+  bool sameCar{};         // our V sits in the car of who brought it down
+  float foughtAgo{-1.f};  // it had our V for an enemy, detected (NpcEntry::detected)
+  float deedAgo{-1.f};    // our V did its part in another enemy (kPartShare, an effect)...
+  float deedMetres{-1.f}; // ...that far from this one
+  float helpAgo{-1.f};    // our V was reviving somebody, or lay down itself
+};
+enum class TookPart : std::uint8_t { None = 0, Damage = 1, Effect = 2, Car = 3, Beside = 4 };
+inline constexpr float kPartReach = 100.f;   // metres, whatever the part
+inline constexpr float kPartShare = 10.f;    // percent of its health...
+inline constexpr float kPartBossShare = 5.f; // ...a boss's
+inline constexpr float kPartHurtFor = 120.f;
+inline constexpr float kPartEffectFor = 60.f;
+inline constexpr float kPartBesideReach = 50.f;
+// Beside: the same fight, not any near one. It fought our V as well, and our V
+// had its hands full there: a part (never a stray bullet) in another enemy
+// close to it, or a revive. One that lies down or revives is let go by the
+// enemies: longer.
+inline constexpr float kPartFoughtFor = 10.f;
+inline constexpr float kPartFoughtHelping = 120.f;
+inline constexpr float kPartDeedFor = 20.f;
+inline constexpr float kPartDeedReach = 30.f;
+inline constexpr float kPartHelpFor = 10.f;
+// The share of its health that is a part.
+float PartShare(bool boss);
+TookPart TookPartIn(const Fallen &fallen);
 } // namespace tandem::combat

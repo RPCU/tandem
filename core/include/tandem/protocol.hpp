@@ -167,16 +167,21 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // that is not the host (a guest apart from it whose area is its own:
 // devices.md, "A device's fire") and a Seen or Lost the host passes to that
 // speaker. A game of 55 cannot read them.
-// 57 (the one bump of 0.5.0): Rules.detection (how much faster the NPCs
-// notice the Vs per extra player, an amount where v45 had a flag alone) and
-// Rules.enemyDamage (what enemies' hits on a V are multiplied by, combat.md
-// "Enemy damage"); NpcHandoverState.drawnIn (the Vs a gang's anger drew in,
-// npcs.md "Whom a provoked gang fights"); TimeEffect.beat (a slow motion's
-// sign of life); Appearance.shape (the face's shape and the breast size of
-// the V's creation); Hello.seat (whose place a return takes); the host time a
+// 57 (the one bump of 0.5.0; OwnGig and CorpseSeen appended): Rules.detection (how much faster the
+// NPCs notice the Vs per extra player, an amount where v45 had a flag alone) and Rules.enemyDamage
+// (what enemies' hits on a V are multiplied by, combat.md "Enemy damage"); NpcHandoverState.drawnIn
+// (the Vs a gang's anger drew in, npcs.md "Whom a provoked gang fights"); TimeEffect.beat (a slow
+// motion's sign of life); Appearance.shape (the face's shape and the breast size of the V's
+// creation), .drawnArms and .drawn (its arm cyberware as it is drawn, in its own skin and style),
+// .armColours (that style's two colours); NpcSpawn.variant (which of its look's variants an NPC is
+// drawn in); Hello.seat (whose place a return takes); the host time a
 // one-shot with an age limit was made at (PlayerHit, PlayerHack, NpcHack,
-// NpcAction, VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs). A
-// game of 56 cannot read them.
+// NpcAction, VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs);
+// VehicleState's, VehicleMotion's and TrafficStates' worldRate (how fast the
+// world of the game that runs the car goes); TradeCommit.hold and
+// TradeReason::Short (a trade cut off, trade.md); World.weatherFrom, .weatherBlend
+// and .weatherProgress (where the host's change of weather is). A game of 56
+// cannot read them.
 inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -383,6 +388,14 @@ struct ShapePart {
 inline constexpr std::size_t kMaxAppearanceKeys = 64;
 inline constexpr std::size_t kMaxAppearanceItems = 32;
 inline constexpr std::size_t kMaxShapeParts = 16;
+inline constexpr std::size_t kMaxDrawnKeys = 12;
+// The game's four arm cyberware (0: none worn): puppets::DrawnArms.
+inline constexpr std::uint8_t kMaxDrawnArms = 4;
+// Appearance.armColours: 0 no style, else this bit, the first colour's
+// 0xRRGGBB from bit 24 and the second's from bit 0, linear, as the game hands
+// them to its renderer.
+inline constexpr std::uint64_t kArmColoursOn = 1ULL << 48;
+constexpr bool ArmColoursFit(std::uint64_t colours) { return colours == 0 || colours >> 48 == 1; }
 
 struct Appearance {
   PlayerId player{};
@@ -399,6 +412,13 @@ struct Appearance {
   // default's: eyes, nose, mouth, jaw, ears, long nails, breast size (the
   // game's morph targets, research appearance.md §13.501).
   std::vector<ShapePart> shape;
+  // The arm cyberware worn, and what its owner's game puts on a body as it is
+  // drawn: its skin, style and nails (research appearance.md §13.517). Empty:
+  // none worn, or not read (the plain style in the look's skin).
+  std::uint8_t drawnArms{};
+  std::vector<AppearanceKey> drawn;
+  // The two colours of its arms' style (kArmColoursOn), 0: no style, no arms.
+  std::uint64_t armColours{};
   friend bool operator==(const Appearance &, const Appearance &) = default;
 };
 
@@ -451,6 +471,17 @@ struct Seat {
   friend bool operator==(const Seat &, const Seat &) = default;
 };
 
+// How fast a game's world runs against real time: 255 as fast, less in its
+// slow motion (a scan's 0.03: 8); 0: not known. Who is hit by a car of that
+// game reads its speed by it (moves::MoveSeconds).
+constexpr std::uint8_t PackRate(float rate) {
+  if (!(rate > 0.f))
+    return 0;
+  const float scaled = (rate < 1.f ? rate : 1.f) * 255.f + 0.5f;
+  return scaled < 1.f ? std::uint8_t{1} : static_cast<std::uint8_t>(scaled);
+}
+constexpr float UnpackRate(std::uint8_t rate) { return static_cast<float>(rate) / 255.f; }
+
 // The car a player drives, sent by the driver's game (State channel, 30 Hz).
 // Other games teleport their copy of it to the interpolated transform. Also
 // sent for a vehicle the player's game moves while the player does not
@@ -462,6 +493,7 @@ struct VehicleState {
   Vec3 position;
   Quat orientation;
   Vec3 velocity;
+  std::uint8_t worldRate{}; // how fast its game's world runs (PackRate)
   friend bool operator==(const VehicleState &, const VehicleState &) = default;
 };
 
@@ -479,8 +511,17 @@ struct World {
   // game cannot read it.
   float rainMoisture{kNoWetness};
   float rainPuddles{kNoWetness};
+  // The change that leads to `weather`, as its sky stands now (world.md,
+  // "Weather"): the state it leaves (0: none under way, or not readable), how
+  // long it takes in real seconds, and how far it is, 0..1.
+  std::uint64_t weatherFrom{};
+  float weatherBlend{};
+  float weatherProgress{1.f};
   friend bool operator==(const World &, const World &) = default;
 };
+// A change a World may carry: 0 to kMaxWeatherBlend s, 0..1 of it done.
+inline constexpr float kMaxWeatherBlend = 7200.f;
+bool WeatherChangeFits(float blend, float progress);
 // A wetness a World may carry: kNoWetness, or 0..1 (Decode refuses others).
 bool WetnessFits(float wetness);
 
@@ -497,6 +538,9 @@ struct NpcSpawn { // Event channel; kept by the host for late joiners
   Vec3 position;
   float yaw{};
   RecordHint hint; // its NPC type and gender
+  // Which of that look's variants its owner's game built it in (CName hash;
+  // engine/variants.hpp): the look's own name when drawn as itself, 0: not known.
+  std::uint64_t variant{};
   friend bool operator==(const NpcSpawn &, const NpcSpawn &) = default;
 };
 
@@ -553,7 +597,10 @@ inline constexpr std::uint8_t kHitIgnoreDifficulty = 16, kHitCannotKill = 32;
 // PlayerHit only: the attacker is an enemy of that V, in the game that runs
 // it (scaling::IsEnemyHit); Rules' enemy damage multiplies such a hit.
 inline constexpr std::uint8_t kHitByEnemy = 64;
-inline constexpr std::uint8_t kPlayerHitFlags = 127, kAreaHitFlags = 63;
+// AreaHit only: from the same pull of the trigger as the hit before it from
+// that attacker to that V (a shotgun's pellets: combat::PartnerShots).
+inline constexpr std::uint8_t kHitSameShot = 128;
+inline constexpr std::uint8_t kPlayerHitFlags = 127, kAreaHitFlags = 63 | kHitSameShot;
 
 // An NPC's health as the host's game has it, sent when it changes. Death
 // is NpcGone with reason 1.
@@ -604,7 +651,9 @@ struct Pause {
 // The radio of the car a player drives, sent by the driver's game when it
 // changes and when a passenger gets in (Event channel; the host keeps the
 // latest of each player for late joiners). Everyone riding in that car hears
-// it: a passenger's game sets its copy of the car to this. On foot each V
+// it: a passenger's game sets its copy of the car to this. A passenger sends
+// one for what it picked on the radio wheel (no song): the driver's game sets
+// its car to it and says its own, which everyone aboard follows. On foot each V
 // hears only its own pocket radio, which is never sent.
 // `station` is the game's ERadioStationList index (0..13), -1 for none;
 // `track` the current song's CName hash (0: unknown). The game exposes no
@@ -927,6 +976,10 @@ inline constexpr std::uint8_t kTimeSandevistan = 1, kTimeKerenzikov = 2, kTimeSl
 // own slow motion, since protocol 7: before, scanning made none).
 inline constexpr std::uint8_t kTimeBubbleAbilities =
     kTimeSandevistan | kTimeKerenzikov | kTimeSlowMo | kTimeScanning;
+// No time ability, told beside them: a quickhack of its V's uploads, at an NPC,
+// a device or a car. No bubble, no speed; its eyes glow by it
+// (presence::EyesOf). Appended 2026-12-27 with 57, no bump.
+inline constexpr std::uint8_t kTimeHacking = 16;
 struct TimeEffect {
   PlayerId player{};
   std::uint8_t abilities{}; // kTime* bits (0: none)
@@ -1821,6 +1874,10 @@ inline constexpr std::uint16_t kTrafficSiren = 16;      // siren and light bar o
 inline constexpr std::uint16_t kTrafficLights = 32;     // headlights on
 inline constexpr std::uint16_t kTrafficPanic = 64;      // its driver flees
 inline constexpr std::uint16_t kTrafficAbandoned = 128; // its driver got out or was pulled out
+// The traffic's lanes drive it, said once as its first owner announces it, and
+// kept through every owner (the host's record): far from its owner's camera
+// such a car has no driver in it and says kTrafficParked, yet it drives.
+inline constexpr std::uint16_t kTrafficLane = 256;
 inline constexpr std::uint16_t kTrafficStatusMask =
     kTrafficParked | kTrafficDestroyed | kTrafficBurning | kTrafficSiren | kTrafficLights |
     kTrafficPanic | kTrafficAbandoned;
@@ -1875,6 +1932,7 @@ struct TrafficStates { // State channel, ~10 Hz: the vehicles that move
   std::uint32_t seq{};
   std::uint64_t timeUs{};
   std::vector<TrafficEntry> cars;
+  std::uint8_t worldRate{}; // how fast its owner's world runs (PackRate)
   friend bool operator==(const TrafficStates &, const TrafficStates &) = default;
 };
 
@@ -2011,6 +2069,19 @@ inline constexpr std::uint8_t kPresenceCombat = 4; // in combat
 // Appended 2026-12-24, no version bump: a game without it says nothing of a
 // loading screen and reads nothing of this bit.
 inline constexpr std::uint8_t kPresenceLoading = 8;
+// An enemy is noticing it, by its own stealth meter, and has not found it yet
+// (presence::Noticed). Added to 57 before its release.
+inline constexpr std::uint8_t kPresenceNoticed = 16;
+// In a restricted or hostile area, as its own game's zone says (the HUD's):
+// a join a player chooses does not land there (jump.hpp JoinHow). Appended
+// 2026-12-26 with 57, no bump.
+inline constexpr std::uint8_t kPresenceGuarded = 32;
+// The record player of the home it is in plays (presence::PlaysRecord): the
+// others there hear its music too. Appended 2026-12-27 with 57, no bump.
+inline constexpr std::uint8_t kPresenceRecord = 64;
+// On a holocall, a story's or a partner's: its eyes glow as the game has them
+// (presence::EyesOf). Appended 2026-12-27 with 57, no bump. The last free bit.
+inline constexpr std::uint8_t kPresenceCall = 128;
 struct Presence {
   PlayerId player{};
   std::uint32_t revision{};
@@ -2123,7 +2194,7 @@ inline constexpr std::size_t kMaxInstallText = 64;
 struct Install {           // Event channel
   std::string build;       // tandem's build, "0.2.0+2fa03ca"
   std::string game;        // the game executable's version, "3.0.88.65183"
-  std::uint64_t scripts{}; // r6/scripts/tandem: names and contents
+  std::uint64_t scripts{}; // compat::ScriptsFolder: names and contents
   std::uint64_t tweaks{};  // r6/tweaks/tandem
   std::uint64_t mods{};    // the names of the other mods installed
   std::uint16_t modCount{};
@@ -2180,8 +2251,8 @@ struct ThrowEnd {
 // The session's rules, the host's (tandem.ini): every game plays by them.
 // Host to everyone, on change, kept for late joiners, in the world digest.
 // kRuleFriendlyFire: a V's hits (shots, blades, explosions) hurt the other
-// Vs (AreaHit carries every one); off, they never do (the default: as
-// vanilla's companions, a partner is never hurt by V).
+// Vs (AreaHit carries every one): the default (the user, 2026-12-27). Off,
+// they never do: as vanilla's companions, a partner is never hurt by V.
 // kRuleEnemyScaling: hostile NPCs are tougher for each extra player near
 // them (tandem/scaling.hpp, NpcScale; docs/architecture/npcs.md, "Enemy
 // scaling"), their health by `enemyHealth` percent per extra player.
@@ -2217,6 +2288,10 @@ struct Rules {
   }
   friend bool operator==(const Rules &, const Rules &) = default;
 };
+// What a game plays by until the host's word came: friendly fire on, its
+// default (a host whose rule is off passes no such hit on, and lands none),
+// nothing scaled.
+inline constexpr Rules kRulesUnsaid{.flags = kRuleFriendlyFire};
 
 // A shared NPC's attack on our V, run on our game (a PlayerHit, a shot
 // fired from its proxy), was blocked or parried there by our rules: the NPC
@@ -2500,6 +2575,7 @@ enum class TradeReason : std::uint8_t {
   Idle,      // nobody touched it for too long
   Over,      // the host knows no such trade (any more)
   Off,       // a party's game does not trade (tandem.ini)
+  Short,     // a trade cut off: a party no longer has its side of it whole
 };
 struct Trade {
   TradeId id{};
@@ -2526,11 +2602,15 @@ struct TradeOffer {
 };
 
 // The host's word: both confirmed these two offers; each party gives what
-// its own says and takes what the other's says. Sent again until the party
-// answers Applied; a game applies a trade id once.
+// its own says and takes what the other's says. Said to one party, then, once
+// that one answered, to the other (tandem/trade.hpp). Sent again until the
+// party answers Applied; a game applies a trade id once.
+// `hold`: not yet. That trade was cut off and the party's side given back to
+// it: it takes it out again, if it still has it, and answers Confirm.
 struct TradeCommit {
   TradeId id{};
   TradeOffer first, second;
+  bool hold{};
   friend bool operator==(const TradeCommit &, const TradeCommit &) = default;
 };
 
@@ -3033,6 +3113,7 @@ struct VehicleMotion {
   Vec3 position;
   std::array<std::uint8_t, kPoseFrameRotationBytes> orientation{};
   std::array<std::int16_t, 3> velocity{}; // cm/s
+  std::uint8_t worldRate{};               // VehicleState's; the state before's too
   VehicleBefore before;                   // 2 bytes, 17 more when there is one
   friend bool operator==(const VehicleMotion &, const VehicleMotion &) = default;
 };
@@ -4550,6 +4631,38 @@ struct PlayerSilent {
 // A player id of the session's range and a known `silent`.
 bool Fits(const PlayerSilent &silent);
 
+// A guest's own gig under way where its V stands (own::GigHold; regions.md
+// "Gigs: grouped or apart, and holding a region"), for the host's player: it
+// waits as the host comes near, or goes on (`goesOn`: the host has done that
+// gig, the guest's game holds its region). Guest to host, Event channel, a
+// state said as it changes; kept by the host's game alone, never passed on.
+struct OwnGig {
+  PlayerId player{};
+  std::uint32_t quest{}; // journal hash of its gameJournalQuest (0: none)
+  std::uint8_t goesOn{};
+  friend bool operator==(const OwnGig &, const OwnGig &) = default;
+};
+bool Fits(const OwnGig &gig);
+
+// A body its owner's game cannot read (far off, the engine ends its ragdoll:
+// research presence.md §13.203; regions.md §5, "A body its owner cannot
+// read"), Event channel, IsCombat. With no bodies: the owner asks the games
+// that show it how it lies there. With bodies: one of them answers, once an
+// ask, to the owner alone, whose word (CorpsePose) it then becomes for
+// everyone. The host stamps the player.
+struct CorpseSeen {
+  PlayerId player{};
+  NpcId npc{};
+  Vec3 position;                   // as CorpsePose's
+  float yaw{};                     // as CorpsePose's
+  std::vector<RagdollBody> bodies; // as CorpsePose's; none: asked
+  friend bool operator==(const CorpseSeen &, const CorpseSeen &) = default;
+};
+bool Fits(const CorpseSeen &seen);
+inline CorpsePose RestOf(const CorpseSeen &seen) {
+  return {.npc = seen.npc, .position = seen.position, .yaw = seen.yaw, .bodies = seen.bodies};
+}
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4577,7 +4690,7 @@ using MessageVariant = std::variant<
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
     NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives,
     StoryProgress, PlayerAway, DeathPose, HackDone, OpticsView, SceneSection, SceneGrip, SceneLook,
-    PlayerSilent>;
+    PlayerSilent, OwnGig, CorpseSeen>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -4588,7 +4701,7 @@ bool operator==(const Message &a, const Message &b);
 // A story message (Journal … QuestReward, StoryEffect, SceneState … SceneLine,
 // VehicleUnlock, StoryRestrictions, QuestInteract, SceneProp, ScenePlace,
 // WorldPrefabs, StoryGates, OpenWorldDone, HostWorld, HostWorldNodes,
-// NoReturn, QuestObjectives, StoryProgress, SceneSection, SceneGrip, SceneLook):
+// NoReturn, QuestObjectives, StoryProgress, SceneSection, SceneGrip, SceneLook, OwnGig):
 // endpoint.hpp relays these through one path.
 bool IsStory(const Message &message);
 // A hit outcome message (NpcStrike … AreaHit, Throw … Defended, ThrowPath),
@@ -4597,7 +4710,7 @@ bool IsStory(const Message &message);
 // game runs without (Degraded), an NPC's
 // scale (NpcScale), a vendor (NpcVendor), a placed NPC (NpcPlaced), a
 // death of the ledger (NpcDeath), a street race (Race), what a proxy
-// cannot do (WeakSpotHit, HackTraced), a body's rest (CorpsePose), or a
+// cannot do (WeakSpotHit, HackTraced), a body's rest (CorpsePose, CorpseSeen), or a
 // boss's scripted state (BossState), an NPC's scripted kill of a V
 // (ScriptedKill), an NPC's attitudes (NpcAttitude) or rarity (NpcRarity), who
 // left it defeated (NpcDefeat), the host's save load (WorldRewound): one path

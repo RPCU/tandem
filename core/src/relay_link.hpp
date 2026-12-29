@@ -6,6 +6,7 @@
 
 #include "tandem/relay.hpp"
 
+#include <array>
 #include <enet/enet.h>
 
 #include <cstdint>
@@ -44,7 +45,8 @@ public:
 
   ENetAddress Target() const { return m_innerAddress; }
   RelayStatus Status() const;
-  // Guest: the session's secret (resolved from the code, or given).
+  // The session's secret (guest: resolved from the code, or given; host: its
+  // own, another once its address changed).
   std::optional<RelaySecret> Secret() const;
   // ENet's peer at `address` is reached through the relay (host: one of the
   // relayed guests' local sockets; guest: the proxy).
@@ -153,7 +155,8 @@ private:
   // Host: a kept code (asked for, and given).
   bool m_keepFailed{};
   bool m_codeKept{};
-  // Host on an open relay with no token: its challenge, the nonce being
+  // Host on an open relay with no token, or guest whose code a relay under
+  // a flood of wrong ones asks a proof for: its challenge, the nonce being
   // tried (a slice per Pump, so the net thread never stalls), and whether
   // it holds.
   struct Challenge {
@@ -166,6 +169,8 @@ private:
   std::uint64_t m_powNonce{};
   void OnChallenge(const std::uint8_t *body, std::size_t length, enet_uint32 now);
   void Solve(enet_uint32 now);
+  // Guest: the challenges answered for this code (kMaxCodeChallenges).
+  int m_codeChallenges{};
   ENetSocket m_outer{ENET_SOCKET_NULL};
   RelaySecret m_secret{};
   bool m_haveSecret{};
@@ -173,6 +178,9 @@ private:
   bool m_secretGiven{};
   // Guest: the channel the relay gave us, asked for again after a restart.
   std::uint16_t m_channel{};
+  // Guest: ours alone, told to the relay with each registration: only who
+  // has it may ask for our channel (relay/internal/relay/wire.go).
+  std::array<std::uint8_t, 16> m_guestKey{};
 
   // Guest: ENet talks to m_inner from m_enetSource; what it says before the
   // relay registered us waits (a few datagrams: its connect).
@@ -208,6 +216,10 @@ private:
   enet_uint32 m_hostBoundMs{};
   bool m_hostBinding{};
   int m_hostRedirects{};
+  // Host: the last session our ID was bound to before this one (its secret),
+  // and whether this one's was: the relay knows its guests by it.
+  std::optional<RelaySecret> m_was;
+  bool m_hostBoundOnce{};
   // Host: the lobby list. What we say (m_options.listing), whether the relay
   // has yet to hear it (resent every kResendMs until answered), whether it
   // may still list us (taken off: told until it answers), when last told.

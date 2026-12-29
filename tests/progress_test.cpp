@@ -242,6 +242,50 @@ TEST_CASE("leave = save: one save once the game allows it, no load") {
   CHECK(l.Next(400.0) == LeaveAction::None); // once
 }
 
+TEST_CASE("another join tried at once: no verdict on what it holds until it is in or given up") {
+  Leave leave;
+  leave.Tick({.now = 0, .session = true});
+  leave.Tick({.now = 1, .left = kLeftStory, .joining = true});
+  // The host cannot be reached for a minute: our quests are held for the join.
+  for (double now = 2; now < 60; now += 1) {
+    CHECK(leave.Tick({.now = now, .left = kLeftStory, .joining = true}) == LeaveAction::None);
+    CHECK(leave.Locked());
+  }
+  SUBCASE("given up: our own world comes back, saving unlocks") {
+    CHECK(leave.Tick({.now = 61, .left = kLeftStory}) == LeaveAction::None);
+    CHECK(leave.Tick({.now = 62}) == LeaveAction::Clean);
+    CHECK_FALSE(leave.Locked());
+  }
+  SUBCASE("given up, and something stays: locked for good, 20 s later") {
+    CHECK(leave.Tick({.now = 78, .left = kLeftStory}) == LeaveAction::None);
+    CHECK(leave.Tick({.now = 80, .left = kLeftStory}) == LeaveAction::Dirty);
+    CHECK(leave.Locked());
+  }
+  SUBCASE("in: a session again") {
+    leave.Tick({.now = 61, .session = true});
+    CHECK(leave.Step() == LeaveStep::Session);
+    CHECK(leave.Locked());
+  }
+}
+
+TEST_CASE("hosting at once after leave = reload: saved, nothing loaded under the new session") {
+  Leave leave(LeaveMode::Reload);
+  leave.Tick({.now = 0, .session = true});
+  leave.Tick({.now = 1, .chosen = true, .hosting = true});
+  CHECK(leave.Tick({.now = 4, .chosen = true, .hosting = true}) == LeaveAction::Clean);
+  CHECK(leave.Tick({.now = 5, .hosting = true}) == LeaveAction::Save);
+  CHECK(leave.Tick({.now = 6, .saved = 1, .hosting = true}) == LeaveAction::Saved);
+}
+
+TEST_CASE("hosting at once: what really stays of the session before still locks saving") {
+  Leave leave;
+  leave.Tick({.now = 0, .session = true});
+  leave.Tick({.now = 1, .left = kLeftBodies, .hosting = true});
+  CHECK(leave.Tick({.now = 20, .left = kLeftBodies, .hosting = true}) == LeaveAction::None);
+  CHECK(leave.Tick({.now = 21, .left = kLeftBodies, .hosting = true}) == LeaveAction::Dirty);
+  CHECK(leave.Locked());
+}
+
 TEST_CASE("leave = reload: the load only after word that the save was written") {
   Leaving l(LeaveMode::Reload);
   l.in.session = true;

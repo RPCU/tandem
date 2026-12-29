@@ -77,8 +77,8 @@ public class TandemThrowCopy {
 // (TandemObjectKind.Throw; TandemThrows.Drain acts on it): the hooks only
 // read and queue (research engine/re.md §13.229).
 public class TandemThrowNews {
-  // The projectile (held by the queue until the tick takes it, a frame at
-  // most), or the smart weapon that fired.
+  // The projectile, or the smart weapon that fired.
+  // held: by the queue, until the tick takes it (a frame at most)
   public let object: ref<ItemObject>;
   // -1: it left the hand; -2: a smart round fired; 0 exploded, 1 stuck,
   // 2 gone: its end.
@@ -588,6 +588,19 @@ public class TandemThrows {
     if i < 0 {
       return;
     }
+    // One that ended while its velocity was measured (point blank) is said
+    // first: its end alone found no copy, which then lay 15 s, its fuse held.
+    let m = ArrayFindFirst(this.m_measuringObject, object);
+    if m >= 0 {
+      let copy = this.m_measuring[m];
+      let dt = TandemClock.Between(copy.sinceExact, TandemClock.RealSeconds(this.m_game));
+      if dt >= 0.01 {
+        copy.velocity = (at - copy.origin) / dt;
+      }
+      this.SendOurs(copy);
+      ArrayErase(this.m_measuring, m);
+      ArrayErase(this.m_measuringObject, m);
+    }
     if how == 1 {
       // A knife stuck: said once, it stays ours until picked up.
       if this.m_ourStuck[i] {
@@ -601,6 +614,7 @@ public class TandemThrows {
     this.Once(n"ourEnd", s"throws: our throw \(this.m_ourIds[i]) ended (\(how)), sent");
     // Our recon grenade's reveal goes to the linked (Comms.reds).
     let grenade = object as BaseGrenade;
+    this.SayBlast(this.m_ourIds[i], grenade, how, at);
     if how == 0 && IsDefined(grenade) && TandemThrows.IsRecon(grenade) {
       let comms = TandemComms.Of(this.m_game);
       if IsDefined(comms) {
@@ -611,6 +625,21 @@ public class TandemThrows {
     ArrayErase(this.m_ourIds, i);
     ArrayErase(this.m_ourStuck, i);
     ArrayErase(this.m_ourTracks, i);
+  }
+
+  // Where our grenade went off, for who stands near it (friendly fire).
+  private func SayBlast(id: Uint32, grenade: ref<BaseGrenade>, how: Int32, at: Vector4) -> Void {
+    if how != 0 || !IsDefined(grenade) {
+      return;
+    }
+    let system = TandemSystem.Of(this.m_game);
+    let players = IsDefined(system) ? system.PuppetPlayers() : [];
+    for player in players {
+      let body = system.PuppetOf(player);
+      if IsDefined(body) {
+        TandemNative.LogDebug(s"throws: our grenade \(id) went off \(FloatToStringPrec(Vector4.Distance(body.GetWorldPosition(), at), 2)) m from player \(player), its radius \(FloatToStringPrec(grenade.GetAttackRadius(), 2)) m, its attack \(NameToString(TandemBladeTest.BlastOf(ItemID.GetTDBID(grenade.GetItemID()))))");
+      }
+    }
   }
 
   // A recon grenade (its record's ReconGrenade tag).

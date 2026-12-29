@@ -71,6 +71,7 @@ int wmain(int argc, wchar_t **argv) {
   for (const auto &name : result.included)
     std::printf("  %s\n", name.c_str());
   std::puts("\nPaths, user names and network addresses are masked; the relay token and the\n"
-            "join code are removed from tandem.ini. Attach the zip to your bug report.");
+            "join code are removed. Attach the zip to a new issue at\n"
+            "https://github.com/RPCU/tandem/issues");
   return Finish(0, wait);
 }

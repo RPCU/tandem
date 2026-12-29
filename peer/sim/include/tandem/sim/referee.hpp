@@ -68,6 +68,10 @@ public:
     // Sizes (encoded bytes).
     std::size_t playerStateBytes{64};
     std::size_t stateBytes{1372}; // beyond it ENet fragments, reliably
+    // Two members of one community entry at one post, told after this long
+    // (0: never, ids.one-person): the block's games alone (block.cpp), whose
+    // worlds stand a step apart; in a real world two posts may be as near.
+    std::uint64_t onePostUs{};
     // A state held and never released.
     std::uint64_t takedownHoldUs{30'000'000};
     std::uint64_t grappleHoldUs{300'000'000};
@@ -172,6 +176,7 @@ private:
     // heard of by its NpcGone (out of view before our game ever saw it)
     // has no record to compare.
     bool announced{};
+    proto::Vec3 position; // where it was announced (last said)
   };
   struct Held {
     proto::PlayerId player{};
@@ -224,6 +229,9 @@ private:
   proto::PlayerId OwnerOf(proto::NpcId npc) const;
   proto::PlayerId CarOwnerOf(proto::TrafficId car) const;
   void Moved(proto::PlayerId subject);
+  // Alive in the session now. A host alone tells nobody its NPCs' ends: its
+  // own endpoint, watched, knows them.
+  bool Shared(proto::NpcId npc) const;
 
   bool m_host{};
   Options m_options;
@@ -414,6 +422,9 @@ private:
   std::uint64_t m_othersFoughtUs{};
   // Throws: each thrower's objects that ended, how and when (an end after
   // an explosion or a pickup is a second end; kept a minute).
+  // Who answered an ask how a body lies (CorpseSeen), by its NPC.
+  void CheckSeen(proto::PlayerId from, const proto::CorpseSeen &seen);
+  std::map<proto::NpcId, std::set<proto::PlayerId>> m_restAsked;
   void CheckThrow(proto::PlayerId from, const proto::Message &message);
   std::map<std::pair<proto::PlayerId, std::uint32_t>, std::pair<proto::ThrowEndKind, std::uint64_t>>
       m_throwEnds;
@@ -451,6 +462,11 @@ private:
     std::uint64_t linkedUs{};
   };
   std::map<std::uint64_t, Twin> m_twins;
+  // Two living NPCs named as members of one community entry
+  // (regions::OfEntry) and announced at one post: one person twice, whoever
+  // runs each. Since when they could be seen together (0: their owners
+  // apart).
+  std::map<std::pair<proto::NpcId, proto::NpcId>, std::uint64_t> m_samePost;
   // The links, as the host's last Regions says them, and when each player
   // last came into the host's links.
   regions::Links m_regionLinks;

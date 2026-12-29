@@ -19,7 +19,7 @@
   revive (`HoldOf`: 10 s, let go past 2.5 m or 3 m seated, hit, paused
   while the car moves; `KeyOf`, `Closer`, `PressStarts`), a done's check
   (`DoneOf`: 4 m, a moving car waits; `WaitingOf`: 30 s), the alone and
-  lost waits (`AloneDies`: 3 s, 120 s), the respawn's when and where
+  lost waits (`AloneDies`: 3 s, 20 s), the respawn's when and where
   (`RespawnWhy`: 3 s calm or 30 s out, `NearestUp`, `SpotOf`, `NoSpotOf`:
   10 s, `FootFit`, `CarOut`, `HeadUnder`/`FloorDeep`, `FarRipperdoc`, `FarUp`),
   what is sent (`VitalsFlags`, `SendVitals`) and every timer and range.
@@ -94,7 +94,8 @@
   if any, is left: not seen in the scripts). **Down with nobody reviving
   it for 120 s** (since it went down or the last revive stopped: a partner
   who cannot reach it, a scene, away from the keyboard) our V is out and
-  gets up beside a partner by the respawn's rules, "You are out" (scenario
+  gets up beside a partner by the respawn's rules, "You are out" and in how
+  long at most (scenario
   `revive-giveup`). Until then the game's own warning bar counts
   them, "You are down. Up beside NAME in 112 s" ("a partner" when several
   are up), after "You are down. NAME can revive you" had its 5 s
@@ -105,8 +106,21 @@
   `revive-countdown`: the rule, and the line by day, at night and with a name
   of 16 W (two lines), seen in game 2026-12-24; its French not yet. A revive clears it, and the
   120 s start again when it stops; with nobody up there is nothing to count.
+  Nor do they, a hold or the 5-minute cooldown run while a pause menu, ours
+  or a partner's, holds the world (`Follow`); a hold of ours over 2 s of
+  pause is given up: its key was let go under the menu, unheard. Our own menu, the
+  pause or the hub, ends our hold as it opens, however short.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
-  (`HUDProgressBarController`), for two minutes here. **Getting up sooner**
+  (`HUDProgressBarController`), for two minutes here. **Out is explained** (2026-12-26, not
+  run in game): the revive says the 5 minutes, and down again within them
+  says so to its player (`Revive-OutAgain`); the partners are told that it needs
+  no help (`Revive-PlayerOutUp`: its body has no prompt), of the host's V only
+  that it is out (a quest's kill ends in its reload), and nothing when nobody
+  is up ("Everyone is down" says it: `OutKey`). **Marking what it sees** (`DownPing.reds`,
+  2026-12-26, not run in game; `revive-ping`): down or out with a partner up,
+  a tap of the phone's key pings what our V looks at, as the ping key does
+  standing (`comms.md`, decision 1), the hint bar says so; off with pings off
+  or a call or regroup offer on the key. **Getting up sooner**
   (`DownHold.reds`; scenario `revive-hold-up`: passed in
   game 2026-12-24, the longest name in English and French whole in the bar):
   from 20 s after the fall, a partner up and nobody reviving it, our V holds
@@ -125,9 +139,14 @@
   host quit or vanished, we were cut off) dies the game's normal way: death
   screen, the last save. With nobody else left in the session a downed V
   dies after 3 s (no V is up); after a lost session a guest gives the
-  host's reload 120 s. No save is made while our V is down or out
+  host 20 s (25 with the silence that ends the session; 120 s until
+  2026-12-27), none to a host that said goodbye (`SaidGoodbye`): a host that reloads
+  keeps its line, and a crash is not told from a line lost for a moment. In the
+  host's world the wait for its line is as short (`ComeBack::Lies`). No save is made while our V is down or out
   (`TandemSystem.IsSavingLocked`), so a game killed there reloads from
-  before the fight like any death. Several players may revive one V at
+  before the fight like any death; nor while our V kneels at a revive or is
+  kept from the car a downed partner sits in (`HoldsOurV`: a save keeps a V's
+  restrictions, and nothing takes ours off at a load). Several players may revive one V at
   once: its bar shows the first, then the next when that one stops. A
   reviver that vanishes takes its revive with it (the bar goes to the next,
   or away); a downed player that vanishes is removed with the
@@ -252,7 +271,8 @@ VehicleNoInteraction`); it lets go past 3 m. **While the car moves**
   once that loading screen has ended and the world has run 1.5 s (30 s at
   most). No ripperdoc on our map: our fast travel point nearest to where V
   lay (its marker, as the fast travel does), "Patched up, back on your
-  feet at POINT"; none found: it waits.
+  feet at POINT"; none found: near where V lies, as where leaving is refused
+  (a V drowned or in a sunken car first looks for a spot beside a partner).
   The partners' party HUD and markers follow the V's new position.
 - **Where a respawn puts you** (2026-11-21; was 1.5 m behind the partner's
   position of the moment, its yaw, wherever that was: in a car, in a wall,
@@ -324,7 +344,8 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   within **2 m**; moving away or being interrupted cancels; the revived V
   gets up with 40 % health. (3) **Cooldown, per player: 5 minutes.** A V
   that goes down again within 5 minutes of being revived cannot be
-  revived: it is out. (4) A V that is out while another is up **respawns
+  revived: it is out. (A pause menu holds these minutes; the time between
+  two sessions of one world counts.) (4) A V that is out while another is up **respawns
   beside the living partner** once out of combat (or after a short timer
   if the fight drags on), with no death screen, no reload and no death
   penalty; until then it watches from where it lies. (5) The session is

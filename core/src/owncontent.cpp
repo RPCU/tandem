@@ -192,9 +192,9 @@ const Content *Find(std::string_view id) {
   return nullptr;
 }
 
-std::vector<std::string_view> FactsOf(const Content &content) {
+namespace {
+std::vector<std::string_view> Pieces(std::string_view rest) {
   std::vector<std::string_view> out;
-  std::string_view rest = content.facts;
   while (!rest.empty()) {
     const auto bar = rest.find('|');
     const auto fact = rest.substr(0, bar);
@@ -205,6 +205,22 @@ std::vector<std::string_view> FactsOf(const Content &content) {
     rest.remove_prefix(bar + 1);
   }
   return out;
+}
+struct People {
+  std::string_view id, refs;
+};
+constexpr People kPeople[] = {
+#define TANDEM_OWN_PEOPLE(id, refs) {id, refs},
+#include "own_people.inc"
+#undef TANDEM_OWN_PEOPLE
+};
+} // namespace
+
+std::vector<std::string_view> FactsOf(const Content &content) { return Pieces(content.facts); }
+
+std::vector<std::string_view> PeopleOf(std::string_view id) {
+  const auto it = std::ranges::find(kPeople, id, &People::id);
+  return id.empty() || it == std::end(kPeople) ? std::vector<std::string_view>{} : Pieces(it->refs);
 }
 
 std::vector<std::uint32_t> Watch::Check(bool ours, std::span<const openworld::Seen> seen,
@@ -239,6 +255,41 @@ std::vector<std::uint32_t> Watch::Check(bool ours, std::span<const openworld::Se
 bool GigDone(std::int32_t kind, std::int32_t state, bool apart) {
   const bool gig = kind == 3 || kind == 4 || kind == 5 || kind == 8 || kind == 9;
   return apart && gig && state == 3;
+}
+
+bool PeopleGo(std::int32_t bodies, float nearest, bool seen) {
+  return bodies <= 0 || (!seen && nearest >= kPeopleUnseen);
+}
+
+bool GigMoved(std::int32_t kind, std::int32_t objectiveState, bool apart) {
+  return GigDone(kind, objectiveState, apart);
+}
+
+GigNear GigNearOf(bool said, float metres) {
+  if (!said && metres >= 0.f && metres <= kGigNearIn)
+    return GigNear::Say;
+  return said && metres > kGigNearOut ? GigNear::Forget : GigNear::Nothing;
+}
+
+void GigHold::Moved(std::uint32_t quest, const proto::Vec3 &at, double now) {
+  if (quest == 0)
+    return;
+  m_quest = quest;
+  m_at = at;
+  m_movedAt = now;
+  m_overAt = -1.0;
+}
+
+bool GigHold::Update(const proto::Vec3 &at, bool active, bool hostScene, double now) {
+  if (m_quest == 0)
+    return false;
+  if (!active && m_overAt < 0.0)
+    m_overAt = now;
+  const float dx = at.x - m_at.x, dy = at.y - m_at.y, dz = at.z - m_at.z;
+  const bool gone = !(dx * dx + dy * dy + dz * dz <= kGigReach * kGigReach);
+  if (gone || hostScene || now - m_movedAt > kGigQuiet || (!active && now - m_overAt > kGigTail))
+    Clear();
+  return m_quest != 0;
 }
 
 void Tally::Reward(std::uint64_t reward, float at) {

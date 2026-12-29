@@ -238,6 +238,30 @@ limit the game crashes (its offsets from 2.31). Re-derived on 2.50 with
 - Used by `plugin/src/engine/weather.cpp` (`world.md`, "Rain"): the host
   sends its two values, a guest writes them when more than 0.02 off.
 
+### 13.541 A change of weather: the state's name comes first, the sky minutes after; read and put as a save does (2026-12-27, capstone of the 2.51 exe, offline; not run)
+
+- **Names**: `worldRuntimeSystemWeather` +0x90 is the index of the state it
+  goes to, set at the first instant of a change; the getter Codeware's
+  `GetWeatherState` calls answers with it (or an area's, +0x88, while +0x84
+  is set). The state it leaves is the same block at +0xB8. A block: index,
+  +0x08 the source, +0x10 the priority (0..7: a higher asked is cut to 7),
+  +0x18 how long the state lasts, +0x1C the change's time, +0x20 its unit
+  (1: game hours, 0: seconds). [2.51-offline]
+- **How far** is the environment's (`+0x60`): a list a priority (+0x48,
+  0x10 apart) of entries of 0x40: +0x10 the state's area parameters, +0x18
+  the time, +0x1C the progress 0..1, +0x24 1 coming or 2 going, +0x28 the
+  unit. Entries in game hours move by the clock's step, **back too**: a
+  clock set 67 minutes back takes a change to its beginning, and makes the
+  cycle pick a state anew. [2.51-offline]
+- **Set** by index (2987664085) drops what was still going, lets the
+  current state go over the time given (below 0: the transition's own, 0.25
+  h when it has none) and brings the new one from 0. By name (2334794340)
+  it refuses the state it goes to already, with the same source: Codeware's
+  `SetWeather` cannot end a change to the state it names. [2.51-offline]
+- **A save** keeps both blocks and both progresses; the load (424222380)
+  sets the one, then the other, then puts each progress (3074629726; read
+  by 2465669115). `engine::LaySky` does the same. [2.51-offline]
+
 ### 13.342 No lightning in the open world's weather, no bird flocks: what 2.51's data holds (2026-12-11, the archives' file list, the live RTTI dump of 2.51 and its scripts read; not run)
 
 - **Weather**: the open world's weather states are the nine
@@ -336,6 +360,10 @@ left`, `Time.reds` `GiveBackMenuStop`). [2.51-tested] (the logs),
   `IsTimeDilationActive` of a known reason answers for it, as with a
   shop's screen's 0.05 (`time.md` in architecture). Engine-side, under a
   reason not yet named. [native]
+- **Two more without a name** (2026-12-26). Photo mode: 0.05 on the world,
+  a tick before `IsPhotoModeActive` says so. A three-hour skip of the clock
+  (`SetGameTimeByHMS`, two games): 0.02 or less within 0.03 to 1 s of it,
+  for 2 s on one game and 8 s on the other, the HUD shown. [2.51-tested]
 
 ### 13.452 A frame's undilated step: `FrameInfo.details` in PreBuckets (2026-12-23, game 2.50, ride records of car-041 f1fe1d525 on two games, `time test 0.2` on the passenger)
 

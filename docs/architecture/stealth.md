@@ -38,7 +38,10 @@
   off. A refused grab breaks free on the guest, vanilla's end for a failed
   grapple; a refused pick up is a forced drop. A disposed body is gone for
   everyone (`NpcGone` reason 2: proxies deleted). A guest's proxy killed by
-  the host during its own takedown dies once its animation is over.
+  the host during its own takedown dies once its animation is over (dead for its
+  owner until then, no orphan: `DeathWaits`); one only
+  grappled dies in its arms at once. Let go, a proxy has the prompts the game
+  gives that body as it attaches (`ToggleInteractionLayers`), none when down.
   - _The grapple as the game's own mount_ (2026-11-22, not yet run in
     game). Vanilla's grapple is two steps: the takedown effect (the NPC's
     workspot, which gives it `BaseStatusEffect.Grappled`), then the NPC
@@ -132,6 +135,30 @@ FootStepSprint: radius R m, reaction stim B, tags Stealth B, PlayerOnly
 B…` (once a kind: which gate the game's data needs), `stealth: ID reacts
 to player N's FootStepSprint` (debug). Scenario `stealth-footsteps`;
   `tandem-peer --footsteps`.
+
+## Out of combat
+
+Our V's combat state is the engine's count of the trackers of its own game
+that hold it as hostile, or'd with the other games' word (`Stealth.reds`).
+The engine drops that count for good when V dies, and a V that goes down in a
+session dies the engine's way (research `engine/stealth.md` §13.527): on
+either game, one that went down hunted stayed in combat until a load (join,
+trade and fast travel refused, the slow health regeneration, the music), one
+that went down out of a fight entered none of its own game's again.
+
+- **The cause**: in a session the plugin leaves that end out for our V
+  (`hunter count`, `engine/guards.cpp`; `TandemNative.KeepHunterCount` names
+  the V every half second, none out of a session), so the engine counts on
+  through the down and the revive.
+- **While the engine counts, its word stands** (`Hunted.reds`,
+  `combat::HuntWordOf`). In combat for 10 s with nobody known to hunt our V
+  (no other game's NPC by its owner's word, nobody of ours within 200 m: an
+  NPC with its brain on, a turret, a camera) is a line in the log, once a
+  fight. A let-out there took a guest out of its fist fight with a host's NPC,
+  whose proxy's tracker had started the count (pair-arms, 2026-12-27).
+- **A count lost all the same** (the feature off, a death before the
+  session), until a load: who is found around our V decides, both ways, out
+  after 2 s; another game's NPC that hunts it counts as found.
 
 ## Stealth scaling
 

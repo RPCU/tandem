@@ -26,6 +26,7 @@
 #include "tandem/trade_line.hpp"
 
 #include <cstdint>
+#include <deque>
 #include <set>
 #include <vector>
 
@@ -33,6 +34,29 @@ namespace tandem::trade {
 // One side of a table: its revision, eddies and items with all they carry
 // (not whose, nor the trade's number).
 std::uint64_t SideHash(const proto::TradeOffer &side);
+
+// Commits of trades for which we hold nothing (we left before they were
+// applied), oldest first, until each is judged (Keeper::Judge). The host says
+// one again each second until it is answered, so past kMost a new one is left
+// for later: a host of ours has one or two, one a changed game sent without
+// end each waited a minute.
+class Waiting {
+public:
+  static constexpr std::size_t kMost = 16;
+  struct One {
+    proto::TradeCommit commit;
+    std::uint64_t sinceUs{};
+  };
+  // Kept, unless it waits already or there are kMost.
+  bool Add(const proto::TradeCommit &commit, std::uint64_t nowUs);
+  bool Empty() const { return m_list.empty(); }
+  const One &First() const { return m_list.front(); }
+  void DropFirst() { m_list.pop_front(); }
+  void Clear() { m_list.clear(); }
+
+private:
+  std::deque<One> m_list;
+};
 
 class Keeper {
 public:
@@ -81,7 +105,17 @@ public:
   std::vector<proto::Message> Applied(const proto::TradeCommit &commit, proto::PlayerId you,
                                       bool durable, Lines &lines);
   static proto::Message Answer(proto::TradeId id);
-  static proto::Message Refuse(proto::TradeId id);
+  // `lacks`: it was ours, our side is not whole any more: over for both.
+  static proto::Message Refuse(proto::TradeId id, bool lacks = false);
+
+  // A trade cut off before the first party answered, which gave us our side
+  // back: the host asks whether it can go on (`commit.hold`). `covers`: our
+  // whole side is in our V now, unchanged: never a part of it. `hosts`: our
+  // own table asks (the host's V has no lines). Hold: Seat::Hold; Again:
+  // applied already (Answer); Lacks, NotOurs: Refuse.
+  enum class Hold : std::uint8_t { Wait, Hold, Again, Lacks, NotOurs };
+  Hold JudgeHold(const proto::TradeCommit &commit, proto::PlayerId you, bool ready, bool covers,
+                 bool hosts, const Lines &lines) const;
 
   // Our V goes with its world (a save loaded inside the session): the one the
   // record on the disk says comes, and with it that record's lines. What
@@ -90,8 +124,10 @@ public:
 
   // The host's word took our agreement off (Seat::Event::Returned while in
   // the session): its line goes. Our session's own end is no such word: the
-  // line stays, the host may have committed what we never heard.
-  void TakenBack(proto::TradeId id, Lines &lines);
+  // line stays, the host may have committed what we never heard. Nor is
+  // `reason` Gone: the other party may be back, with the trade in its record.
+  void TakenBack(proto::TradeId id, Lines &lines,
+                 proto::TradeReason reason = proto::TradeReason::None);
 
 private:
   std::vector<proto::Message> m_said; // our agreement, not sent yet

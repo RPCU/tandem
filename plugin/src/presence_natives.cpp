@@ -186,6 +186,22 @@ struct TandemPresence : Red::IScriptable {
                                             Clamped<std::uint8_t>(flags, 0, 255), net::NowUs());
   }
 
+  // An enemy is noticing our V (presence::Noticed), by its stealth meter.
+  static bool Noticed(bool was, float meter) { return presence::Noticed(was, meter); }
+
+  // Record players of V's homes (presence::PlaysRecord, RecordNear,
+  // RecordStep: 1 we started a partner's music, 2 hushed until it ends).
+  static bool PlaysRecord(std::int32_t fact, const Red::Vector4 &at) {
+    return presence::PlaysRecord(fact, Vec(at));
+  }
+  static bool RecordNear(bool was, bool plays, float metres) {
+    return presence::RecordNear(was, plays, metres);
+  }
+  static std::int32_t RecordStep(std::int32_t was, bool ours, bool beside) {
+    const auto now = presence::RecordStep({.theirs = was == 1, .hushed = was == 2}, ours, beside);
+    return now.theirs ? 1 : now.hushed ? 2 : 0;
+  }
+
   // Another player's health as last heard, 0..1 (-1: never heard).
   static float Health(std::uint32_t player) {
     const auto presence = PresenceState::Get().Remote(player);
@@ -457,18 +473,93 @@ struct TandemPresence : Red::IScriptable {
   // and sent with its place. "" when sent, else why not.
   static Red::CString SendCorpse(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity,
                                  Red::Vector4 position, float yaw) {
+    return SayCorpse(npc, entity, position, yaw, false).c_str();
+  }
+  // Every other game: how our copy lies, to its owner, who cannot read its own
+  // body and asked (proto::CorpseSeen). "" when sent, else why not.
+  static Red::CString AnswerCorpse(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity,
+                                   Red::Vector4 position, float yaw) {
+    return SayCorpse(npc, entity, position, yaw, true).c_str();
+  }
+  // Owner: a body of ours not read: the games that show it asked how it lies.
+  static void AskCorpse(std::uint32_t npc) {
+    Runtime::Get().AskCorpse(npc);
+    Combat::Get().Send(proto::CorpseSeen{.npc = npc});
+  }
+  // Owner: the answer taken, said to everyone as our own word and kept for our
+  // body to be laid so (LayCorpse). False: none yet.
+  static bool TakeCorpseSeen(std::uint32_t npc) {
+    const auto rest = Runtime::Get().TakeCorpseSeen(npc);
+    if (rest)
+      Combat::Get().Send(*rest);
+    return rest.has_value();
+  }
+  // The bodies their owners cannot read and asked us of since the last take.
+  static Red::DynArray<std::uint32_t> TakeCorpseAsks() {
+    Red::DynArray<std::uint32_t> out;
+    for (const auto npc : Runtime::Get().TakeCorpseAsks())
+      out.EmplaceBack(npc);
+    return out;
+  }
+  // What to do now with a body not laid or not read (presence::SettleBody): 0
+  // wait, 1 try, 2 it stays as it fell, 3 try, from too far to count.
+  static std::int32_t SettleBody(float metres, bool inView, std::int32_t tries, float since,
+                                 float off) {
+    return static_cast<std::int32_t>(presence::SettleBody(metres, inView, tries, since, off));
+  }
+  // Whether a body off its place may be moved now (presence::MayMoveBody).
+  static bool MayMoveBody(float metres, bool inView, float off) {
+    return presence::MayMoveBody(metres, inView, off);
+  }
+  // How far off the place told of it a body here lies (presence::OffBy): its
+  // worst body's, or its entity's when its ragdoll cannot be read; -1 when none
+  // was told.
+  static float CorpseOff(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity,
+                         Red::Vector4 position, std::int32_t limbs) {
+    const auto corpse = Runtime::Get().CorpseOf(npc);
+    if (!corpse || !entity)
+      return -1.f;
+    std::string why;
+    const float worst = Worst(*corpse, engine::ReadRagdoll(entity.GetPtr(), why),
+                              static_cast<std::uint32_t>(limbs), presence::OffBy);
+    return worst >= 0.f
+               ? worst
+               : presence::OffBy(position.X - corpse->position.x, position.Y - corpse->position.y,
+                                 position.Z - corpse->position.z);
+  }
+  static std::string SayCorpse(std::uint32_t npc, Red::Handle<Red::ent::Entity> &entity,
+                               const Red::Vector4 &position, float yaw, bool answer) {
     if (npc == 0 || !entity)
       return "no body";
     std::string why;
     const auto bodies = engine::ReadRagdoll(entity.GetPtr(), why);
     if (bodies.empty())
-      return why.c_str();
+      return why;
     if (bodies.size() > proto::kMaxRagdollBodies)
       return std::format("its ragdoll has {} bodies, more than {}", bodies.size(),
-                         proto::kMaxRagdollBodies)
-          .c_str();
+                         proto::kMaxRagdollBodies);
     proto::CorpsePose corpse{
         .npc = npc, .position = {position.X, position.Y, position.Z}, .yaw = yaw};
+    corpse.bodies = Wire(corpse.position, bodies);
+    if (!proto::Fits(corpse))
+      return "its place or heading is not a number";
+    if (answer) {
+      Combat::Get().Send(proto::CorpseSeen{.npc = npc,
+                                           .position = corpse.position,
+                                           .yaw = corpse.yaw,
+                                           .bodies = std::move(corpse.bodies)});
+      return "";
+    }
+    Combat::Get().Send(corpse);
+    // The bodies as sent (cm, quaternion × 32767): the mock player's
+    // resting body is one of these (peer RestingBodies).
+    log::Debug("corpse bodies: npc {}: {}", npc, Listed(corpse.bodies));
+    SentCorpses()[npc] = std::move(corpse);
+    return "";
+  }
+  // Bodies as the wire has them, from the body's place: cm, quaternion × 32767.
+  static std::vector<proto::RagdollBody> Wire(const proto::Vec3 &position,
+                                              const std::vector<engine::RagdollBody> &bodies) {
     const auto cm = [](float from, float to) {
       return static_cast<std::int16_t>(
           std::clamp(std::lround((to - from) * 100.f), -32767L, 32767L));
@@ -476,22 +567,18 @@ struct TandemPresence : Red::IScriptable {
     const auto unit = [](float c) {
       return static_cast<std::int16_t>(std::clamp(std::lround(c * 32767.f), -32767L, 32767L));
     };
+    std::vector<proto::RagdollBody> out;
     for (const auto &b : bodies)
-      corpse.bodies.push_back(
-          {.offset = {cm(position.X, b.x), cm(position.Y, b.y), cm(position.Z, b.z)},
-           .rotation = {unit(b.i), unit(b.j), unit(b.k), unit(b.r)}});
-    if (!proto::Fits(corpse))
-      return "its place or heading is not a number";
-    Combat::Get().Send(corpse);
-    // The bodies as sent (cm, quaternion × 32767): the mock player's
-    // resting body is one of these (peer RestingBodies).
+      out.push_back({.offset = {cm(position.x, b.x), cm(position.y, b.y), cm(position.z, b.z)},
+                     .rotation = {unit(b.i), unit(b.j), unit(b.k), unit(b.r)}});
+    return out;
+  }
+  static std::string Listed(const std::vector<proto::RagdollBody> &bodies) {
     std::string list;
-    for (const auto &b : corpse.bodies)
+    for (const auto &b : bodies)
       list += std::format("{{{},{},{},{},{},{},{}}} ", b.offset[0], b.offset[1], b.offset[2],
                           b.rotation[0], b.rotation[1], b.rotation[2], b.rotation[3]);
-    log::Debug("corpse bodies: npc {}: {}", npc, list);
-    SentCorpses()[npc] = std::move(corpse);
-    return "";
+    return list;
   }
   // Owner: how far the body's ragdoll lies now from what was last sent of
   // it, the worst of its bodies, in metres (it slid on after it was still:
@@ -511,14 +598,16 @@ struct TandemPresence : Red::IScriptable {
     return out;
   }
   // Every other game, game thread: our copy's ragdoll's bodies set where the
-  // owner's lie, at rest. "" when done, else why not.
-  static Red::CString LayCorpse(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity) {
+  // owner's lie, at rest; `limbs`: the ones cut off it (presence::CutBodies).
+  // "" when done, else why not.
+  static Red::CString LayCorpse(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity,
+                                std::int32_t limbs) {
     const auto corpse = Runtime::Get().CorpseOf(npc);
     if (!corpse)
       return "its owner's body was not told";
     if (!entity)
       return "no copy";
-    return Lay(corpse->position, corpse->bodies, entity).c_str();
+    return Lay(corpse->position, corpse->bodies, entity, static_cast<std::uint32_t>(limbs)).c_str();
   }
   // A ledger death's body (Ledger.reds) laid as its owner's lies, by the
   // placed NPC's entity (DeathPose). "" when done, else why not.
@@ -531,7 +620,7 @@ struct TandemPresence : Red::IScriptable {
     return Lay(pose->position, pose->bodies, entity).c_str();
   }
   static std::string Lay(const proto::Vec3 &position, const std::vector<proto::RagdollBody> &told,
-                         Red::Handle<Red::ent::Entity> &entity) {
+                         Red::Handle<Red::ent::Entity> &entity, std::uint32_t limbs = 0) {
     auto bodies = Told(position, told);
     // A copy with fewer bodies (a dismembered one's ragdoll lacks its cut
     // limb's): the told ones its bodies are, by their joints
@@ -539,10 +628,14 @@ struct TandemPresence : Red::IScriptable {
     std::string why;
     const auto ours = engine::ReadRagdoll(entity.GetPtr(), why);
     if (!ours.empty() && ours.size() != bodies.size()) {
-      const auto keep = Matched(bodies, ours);
-      if (!keep)
+      const auto keep = Matched(bodies, ours, limbs);
+      if (!keep) {
+        // Both, from one place: what the match refused, to be run again.
+        log::Debug("corpse: refused, limbs cut {:#x}: a copy's {} bodies: {}; its owner's {}: {}",
+                   limbs, ours.size(), Listed(Wire(position, ours)), told.size(), Listed(told));
         return std::format("{} bodies told, the copy's ragdoll has {}: not matched by their joints",
                            bodies.size(), ours.size());
+      }
       std::vector<engine::RagdollBody> kept;
       std::string dropped;
       for (const auto i : *keep)
@@ -586,7 +679,7 @@ struct TandemPresence : Red::IScriptable {
   // Which told body each of the copy's is (presence::MatchBodies).
   static std::optional<std::vector<std::size_t>>
   Matched(const std::vector<engine::RagdollBody> &told,
-          const std::vector<engine::RagdollBody> &copy) {
+          const std::vector<engine::RagdollBody> &copy, std::uint32_t limbs) {
     const auto pose = [](const std::vector<engine::RagdollBody> &from) {
       std::vector<presence::BodyPose> out;
       out.reserve(from.size());
@@ -596,16 +689,19 @@ struct TandemPresence : Red::IScriptable {
     };
     const auto owner = pose(told);
     const auto ours = pose(copy);
-    return presence::MatchBodies(owner, ours);
+    return presence::MatchBodies(
+        owner, ours, presence::CutBodies(owner.size(), limbs, owner.size() - ours.size()));
   }
   // Every other game: how far the copy's ragdoll's bodies lie from its
   // owner's told ones, the worst of them, in metres; -1 when not readable.
-  static float CorpseApart(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity) {
+  static float CorpseApart(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity,
+                           std::int32_t limbs) {
     const auto corpse = Runtime::Get().CorpseOf(npc);
     if (!corpse || !entity)
       return -1.f;
     std::string why;
-    return Worst(*corpse, engine::ReadRagdoll(entity.GetPtr(), why));
+    return Worst(*corpse, engine::ReadRagdoll(entity.GetPtr(), why),
+                 static_cast<std::uint32_t>(limbs));
   }
   // The copy went, our NPC's body is no more watched, or the session ended:
   // the body forgotten (told and sent).
@@ -640,8 +736,12 @@ struct TandemPresence : Red::IScriptable {
   // The worst distance between a told body and a ragdoll read, -1 when they
   // are not the same bodies.
   // A copy with fewer bodies is measured on those matched (as laid).
+  static float Straight(float dx, float dy, float dz) {
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+  }
   static float Worst(const proto::CorpsePose &corpse,
-                     const std::vector<engine::RagdollBody> &bodies) {
+                     const std::vector<engine::RagdollBody> &bodies, std::uint32_t limbs = 0,
+                     float (*apart)(float, float, float) = Straight) {
     if (bodies.empty() || bodies.size() > corpse.bodies.size())
       return -1.f;
     const auto told = Told(corpse.position, corpse.bodies);
@@ -649,7 +749,7 @@ struct TandemPresence : Red::IScriptable {
     for (std::size_t i = 0; i < keep.size(); ++i)
       keep[i] = i;
     if (bodies.size() != told.size()) {
-      const auto matched = Matched(told, bodies);
+      const auto matched = Matched(told, bodies, limbs);
       if (!matched)
         return -1.f;
       keep = *matched;
@@ -657,8 +757,7 @@ struct TandemPresence : Red::IScriptable {
     float worst = 0.f;
     for (std::size_t i = 0; i < bodies.size(); ++i) {
       const auto &t = told[keep[i]];
-      const float dx = bodies[i].x - t.x, dy = bodies[i].y - t.y, dz = bodies[i].z - t.z;
-      worst = std::max(worst, std::sqrt(dx * dx + dy * dy + dz * dz));
+      worst = std::max(worst, apart(bodies[i].x - t.x, bodies[i].y - t.y, bodies[i].z - t.z));
     }
     return worst;
   }
@@ -706,6 +805,14 @@ struct TandemPresence : Red::IScriptable {
         static_cast<proto::Place>(Clamped<std::uint8_t>(place, 0, 4)),
         Clamped<std::uint8_t>(tier, 0, 255), Clamped<std::uint8_t>(storyFlags, 0, 255), paused,
         Clamped<std::uint8_t>(flags, 0, 255), remote, silent));
+  }
+  // How a partner's eyes glow on its puppet (presence::EyesOf): -1 none, at
+  // once; 0 none; 1 a call, 2 its scanner, 3 its quickhack.
+  static std::int32_t Eyes(std::int32_t status, bool hidden, std::int32_t flags,
+                           std::int32_t abilities, bool uploads) {
+    return static_cast<std::int32_t>(presence::EyesOf(
+        static_cast<presence::Status>(Clamped<std::uint8_t>(status, 0, 8)), hidden,
+        Clamped<std::uint8_t>(flags, 0, 255), Clamped<std::uint8_t>(abilities, 0, 255), uploads));
   }
   // Where `target` is from the camera (`halfFov` in radians).
   static TandemBearing Bearing(Red::Vector4 camera, Red::Vector4 forward, float halfFov,
@@ -867,6 +974,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemScreenPoint, "TandemScreenPoint", {
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(Send);
+  RTTI_METHOD(Noticed);
+  RTTI_METHOD(PlaysRecord);
+  RTTI_METHOD(RecordNear);
+  RTTI_METHOD(RecordStep);
+  RTTI_METHOD(Eyes);
   RTTI_METHOD(Health);
   RTTI_METHOD(Flags);
   RTTI_METHOD(SendCue);
@@ -893,6 +1005,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(TakeNpcVoices);
   RTTI_METHOD(SendCorpse);
   RTTI_METHOD(TakeCorpses);
+  RTTI_METHOD(AnswerCorpse);
+  RTTI_METHOD(AskCorpse);
+  RTTI_METHOD(TakeCorpseSeen);
+  RTTI_METHOD(TakeCorpseAsks);
+  RTTI_METHOD(SettleBody);
+  RTTI_METHOD(MayMoveBody);
+  RTTI_METHOD(CorpseOff);
   RTTI_METHOD(LayCorpse);
   RTTI_METHOD(LayDeathBody);
   RTTI_METHOD(CorpseApart);

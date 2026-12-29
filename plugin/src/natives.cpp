@@ -12,9 +12,14 @@
 #include "degradations.hpp"
 #include "engine/access.hpp"
 #include "engine/animation.hpp"
+#include "engine/armtint.hpp"
 #include "engine/boundary.hpp"
+#include "engine/guards.hpp"
 #include "engine/hooks.hpp"
 #include "engine/look.hpp"
+#include "engine/lookkind.hpp"
+#include "engine/ownlook.hpp"
+#include "engine/partsguard.hpp"
 #include "engine/physics.hpp"
 #include "engine/pose.hpp"
 #include "engine/posescan.hpp"
@@ -23,6 +28,7 @@
 #include "engine/rarity.hpp"
 #include "engine/record_watch.hpp"
 #include "engine/trace.hpp"
+#include "engine/variants.hpp"
 #include "engine/weather.hpp"
 #include "file_work.hpp"
 #include "log.hpp"
@@ -31,6 +37,7 @@
 #include "perf.hpp"
 #include "recording.hpp"
 #include "runtime.hpp"
+#include "story.hpp"
 #include "threads.hpp"
 
 #include "tandem/campaigns.hpp"
@@ -471,6 +478,17 @@ struct TandemNative : Red::IScriptable {
   static bool Arriving() { return Runtime::Get().Arriving(); }
   static bool TakeArrival() { return Runtime::Get().TakeArrival(); }
 
+  // A guest in the host's world whose line is lost, waiting for it in place:
+  // seconds left (0: not waiting) and the host's name (session.md, "Coming
+  // back by itself"). Game thread.
+  static float WaitingLeft() {
+    return Story::Get().HostWorldUsed() ? Runtime::Get().WaitingLeft() : 0.f;
+  }
+  static bool Waiting() { return WaitingLeft() > 0.f; }
+  // ...with our V down or out: not for long (sessionrules::ComeBack::Lies).
+  static void WaitingDown() { Runtime::Get().ComeBackLying(); }
+  static Red::CString WaitingFor() { return Red::CString(Runtime::Get().WaitingFor().c_str()); }
+
   // tandem.ini's choice again (the main menu: a menu choice was for the game left).
   static void ResetChoice() {
     if (Runtime::Get().Choice().fromMenu)
@@ -675,6 +693,7 @@ struct TandemNative : Red::IScriptable {
     Runtime::Get().RegisterPuppet(player, id.hash);
     // A new body: no look of an earlier entity of that id is its own.
     engine::ForgetLook(id.hash);
+    engine::ForgetOwnLook(id.hash);
     if (player >= kNpcPuppetBase)
       log::Debug("puppet for player {} is entity {:x}", player, id.hash);
     else
@@ -951,11 +970,32 @@ struct TandemNative : Red::IScriptable {
     log::Info("pose stream: loopback {}", player ? std::format("to player {}", player) : "off");
   }
   static void PoseStreamReport() { engine::PoseStreamReport(); }
+  static void LookVariantsReport() { engine::LookVariantsReport(); }
   static void PoseSeatedHips(std::int32_t mode) { engine::PoseSeatedHips(mode); }
   static bool PoseBlades(std::uint32_t player, Red::Handle<Red::ent::Entity> entity) {
     return engine::HoldBladesOut(player, entity);
   }
+  static bool PoseSleeves(std::uint32_t player, Red::Handle<Red::ent::Entity> entity,
+                          Red::Handle<Red::ent::Entity> body, bool male) {
+    return engine::SlimForearms(player, entity, body, male);
+  }
   static void PoseLauncher(bool drawn) { engine::PoseLauncher(drawn); }
+  // Our V on a holocall, every frame of it (pose::HoldsCall): whether it goes
+  // out in the call's pose. `movement`: TandemMovement.Flags.
+  static bool PoseCall(bool call, std::int32_t movement, float speed, bool hands, bool combat,
+                       bool mounted, std::int32_t tier, bool up, bool was) {
+    const bool holds = pose::HoldsCall({.call = call,
+                                        .movement = static_cast<std::uint16_t>(movement),
+                                        .speed = speed,
+                                        .hands = hands,
+                                        .combat = combat,
+                                        .mounted = mounted,
+                                        .tier = tier,
+                                        .up = up,
+                                        .was = was});
+    engine::PoseCall(holds);
+    return holds;
+  }
   static void VehicleSmoothing(bool on) { Runtime::Get().SetVehicleSmoothing(on); }
 
   // Our V's look (customization keys + the clothes shown, its voice tone),
@@ -964,8 +1004,9 @@ struct TandemNative : Red::IScriptable {
   // not usable).
   static std::int32_t
   SubmitAppearance(Red::Handle<Red::game::ui::ICharacterCustomizationState> state, bool male,
-                   bool voiceMale, Red::CString arms, Red::DynArray<Red::TweakDBID> items,
-                   Red::DynArray<TandemRecordHint> hints) {
+                   bool voiceMale, Red::CString arms, Red::CString element,
+                   std::int32_t firstColour, std::int32_t secondColour,
+                   Red::DynArray<Red::TweakDBID> items, Red::DynArray<TandemRecordHint> hints) {
     proto::Appearance appearance;
     appearance.body = male ? proto::Body::Male : proto::Body::Female;
     appearance.voice = voiceMale ? proto::Body::Male : proto::Body::Female;
@@ -979,6 +1020,13 @@ struct TandemNative : Red::IScriptable {
       }
     if (appearance.look.size() > proto::kMaxAppearanceKeys)
       appearance.look.resize(proto::kMaxAppearanceKeys);
+    const auto drawn = puppets::DrawnArmsOf(arms.c_str());
+    appearance.drawnArms = static_cast<std::uint8_t>(drawn);
+    appearance.drawn = engine::CollectDrawn(
+        state, male,
+        {std::string(puppets::DrawnGroup(drawn)), puppets::ElementGroup(drawn, element.c_str())});
+    if (drawn != puppets::DrawnArms::None)
+      appearance.armColours = puppets::ArmColoursOf(firstColour, secondColour);
     // Our own look's pieces are on our disk: the check of a partner's.
     ModRecords::Get().CheckDepot(appearance.look);
     const auto keys = static_cast<std::int32_t>(appearance.look.size());
@@ -1014,24 +1062,49 @@ struct TandemNative : Red::IScriptable {
   // -2 (puppets::kLookWearsAnother): the puppet wears another look (theirs
   // before a mirror or a ripperdoc, a stand-in's) and the engine would add
   // this one to it: nothing scheduled, its body is to be built again.
+  // -3 (puppets::kLookLoading): its pieces still load: asked again next tick.
+  // -4 (puppets::kLookArmsOut): its arms alone are others, and a drawn arm is
+  // on them: that one is put away (DrawArms), then asked again.
   static std::int32_t ApplyRemoteLook(Red::Handle<Red::ent::Entity> entity, std::uint32_t player) {
     std::uint32_t changes = 0;
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
     if (!appearance || appearance->look.empty())
       return -1;
     std::vector<proto::AppearanceKey> keys;
-    for (const auto &key : appearance->look)
+    // (Her feet apart: WearFeet.)
+    for (const auto &key : puppets::SplitFeet(appearance->look, true).look)
       if (ModRecords::Get().Resolve(mods::Kind::LookPiece, key.resource, {}, player))
         keys.push_back(key);
     if (keys.empty())
       return -1;
-    return engine::ScheduleLook(entity, keys);
+    const auto scheduled = engine::ScheduleLook(entity, keys);
+    // One that is no appearance: told as a mod's piece we lack is (once for
+    // this player, with how many).
+    for (const auto &key : keys)
+      if (engine::LeftOff(key.resource))
+        ModRecords::Get().Note(mods::Kind::LookPiece, key.resource, 0, player);
+    return scheduled;
+  }
+
+  // Whether this body took nothing of our V's look as it started, its drawn
+  // arms neither (engine/ownlook.hpp).
+  static bool HasOwnLook(Red::Handle<Red::ent::Entity> entity) {
+    return entity && engine::HasOwnLook(entity->entityID.hash);
+  }
+
+  // (tests) engine/partsguard.hpp: a body's parts that hang from no other.
+  static std::int32_t LooseParts(Red::Handle<Red::ent::Entity> entity) {
+    return engine::LooseParts(entity.GetPtr());
+  }
+  static void TestPartsStretch(std::int32_t most) { engine::TestStretch(most); }
+  static Red::CString LoosePartNames(Red::Handle<Red::ent::Entity> entity) {
+    return Red::CString(engine::LoosePartNames(entity.GetPtr()).c_str());
   }
 
   // The arm cyberware drawn in this puppet's hand (`arms`:
-  // puppets::DrawnArms, 0 none), put on a body of the other sex than our V's,
-  // which the engine leaves bare of it: the keys put on, 0 nothing to change,
-  // -1 none for this look or failed, -2 (engine::kArmsBusy) ask again.
+  // puppets::DrawnArms, 0 none), put on its body in its player's own skin and
+  // style: the keys put on, 0 nothing to change, -1 none for this look or
+  // failed, -2 (engine::kPartsBusy) ask again.
   static std::int32_t DrawArms(Red::Handle<Red::ent::Entity> entity, std::uint32_t player,
                                std::int32_t arms, bool male) {
     std::vector<proto::AppearanceKey> keys;
@@ -1039,25 +1112,78 @@ struct TandemNative : Red::IScriptable {
       std::uint32_t changes = 0;
       const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
       if (appearance)
-        keys =
-            puppets::DrawnArmsKeys(appearance->look, male, static_cast<puppets::DrawnArms>(arms));
+        keys = puppets::DrawnArmsToWear(
+            *appearance, male, static_cast<puppets::DrawnArms>(arms),
+            [player](std::uint64_t resource) {
+              return ModRecords::Get().Resolve(mods::Kind::LookPiece, resource, {}, player) != 0;
+            });
       if (keys.empty())
         return -1;
     }
-    return engine::ScheduleArms(entity, keys);
+    return engine::ScheduleParts(entity, engine::Parts::Arms, keys);
   }
+
+  // A woman's feet on her puppet, raised in a shoe or flat (`shod`), never
+  // both: the keys put on, 0 nothing to change (a man's), -1 failed, -2 ask
+  // again.
+  static std::int32_t WearFeet(Red::Handle<Red::ent::Entity> entity, std::uint32_t player,
+                               bool shod) {
+    std::uint32_t changes = 0;
+    const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+    if (!appearance)
+      return 0;
+    return engine::ScheduleParts(entity, engine::Parts::Feet,
+                                 puppets::SplitFeet(appearance->look, shod).feet);
+  }
+
+  // Whose colours the scene's styled arms are in (puppets::SceneArmColours):
+  // 0 as they are, 1 a partner's to put on (ArmColour), 2 our own V's again.
+  // Game thread (TandemArmColours alone).
+  static std::int32_t ArmColoursStep(bool ours, bool gameSet, Red::DynArray<std::uint32_t> there) {
+    std::vector<puppets::SceneArmColours::Partner> partners;
+    for (const auto player : there) {
+      std::uint32_t changes = 0;
+      const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+      partners.push_back({player, appearance ? appearance->armColours : 0});
+    }
+    // Each partner's plates in their own: the scene's pair is our own V's then.
+    std::vector<std::uint64_t> worn;
+    for (const auto &partner : partners)
+      if (partner.colours != 0)
+        worn.push_back(partner.colours);
+    engine::KeepArmTints(worn);
+    if (engine::ArmTintOn())
+      partners.clear();
+    return static_cast<std::int32_t>(s_armColours.Next(ours, gameSet, partners));
+  }
+  static std::int32_t ArmColour(bool second) {
+    return static_cast<std::int32_t>((s_armColours.On() >> (second ? 0 : 24)) & 0xFFFFFF);
+  }
+  static std::uint32_t ArmColoursWhose() { return s_armColours.Whose(); }
+  // engine/armtint.hpp: in this player's own colours; the look to change to,
+  // None: nothing to change.
+  static Red::CName ArmTint(Red::Handle<Red::ent::IComponent> component, std::uint32_t player) {
+    std::uint32_t changes = 0;
+    const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+    return engine::ArmTint(component.GetPtr(), appearance ? appearance->armColours : 0);
+  }
+  // (tests) A partner's plates left as they are, as if the tint were off.
+  static void TestArmTint(bool on) { engine::TestArmTint(on); }
+  inline static puppets::SceneArmColours s_armColours;
 
   // What this puppet's morph target manager is still to be asked for its
   // player's shape (engine::TakeShapeSteps): a region then its target, each
-  // in turn; a target of None: back to the default.
+  // in turn; a target of None: back to the default. `chestCovered`: a garment
+  // over its chest (puppets::ShownShape).
   static Red::DynArray<Red::CName> TakeShape(Red::Handle<Red::ent::Entity> entity,
-                                             std::uint32_t player) {
+                                             std::uint32_t player, bool chestCovered) {
     Red::DynArray<Red::CName> out;
     std::uint32_t changes = 0;
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
     if (!entity || !appearance)
       return out;
-    for (const auto &step : engine::TakeShapeSteps(entity->entityID.hash, appearance->shape)) {
+    for (const auto &step : engine::TakeShapeSteps(
+             entity->entityID.hash, puppets::ShownShape(appearance->shape, chestCovered))) {
       out.EmplaceBack(Red::CName(step.region));
       out.EmplaceBack(Red::CName(step.target));
     }
@@ -1233,6 +1359,12 @@ struct TandemNative : Red::IScriptable {
     return {q.i, q.j, q.k, q.r};
   }
 
+  // How fast its driver's world ran at the moment drawn (moves::MoveSeconds);
+  // 0 when not known.
+  static float RemoteVehicleWorldRate(std::uint32_t player) {
+    return Runtime::Get().VehicleOf(player).worldRate;
+  }
+
   // The speed its newest state says (its car's, not the copy's: a copy may
   // stand or wait while its car rolls); -1 when there is none.
   static float RemoteVehicleSpeed(std::uint32_t player) {
@@ -1391,6 +1523,15 @@ struct TandemNative : Red::IScriptable {
       world.rainMoisture = moisture;
       world.rainPuddles = puddles;
     }
+    // The sky as it stands, its change's length and how far it is (none when
+    // the feature "weather change" is off: the state's name alone).
+    if (weather::Sky sky; engine::ReadSky(weatherSystem.GetPtr(), sky)) {
+      sky = weather::Said(sky);
+      world.weather = sky.to;
+      world.weatherFrom = sky.from;
+      world.weatherBlend = sky.blend;
+      world.weatherProgress = sky.progress;
+    }
     Runtime::Get().SubmitWorld(world);
   }
 
@@ -1433,10 +1574,66 @@ struct TandemNative : Red::IScriptable {
     const auto world = Runtime::Get().HostWorld(changes);
     return world ? Red::CName(world->weather) : Red::CName();
   }
-  // What a guest whose weather is not the host's does (core's
-  // weather::FollowHost): 0 wait, 1 blend into it, 2 set it back at once.
-  static std::int32_t FollowHostWeather(bool hostChanged, bool set, float sinceSet) {
-    return static_cast<std::int32_t>(weather::FollowHost(hostChanged, set, sinceSet));
+  // What a guest does about its sky (core's weather::FollowHost): 0 wait, 1
+  // lay the host's, 2 the same, another mod having changed ours. `same`: ours
+  // goes to the host's state, by its name (read here when we can).
+  static std::int32_t FollowHostWeather(Red::Handle<Red::IScriptable> weatherSystem, bool same,
+                                        bool fresh, bool first, bool hostChanged, float sinceSet) {
+    std::uint32_t changes = 0;
+    const auto world = Runtime::Get().HostWorld(changes);
+    if (!world || world->weather == 0)
+      return 0;
+    weather::Seen seen{.first = first,
+                       .hostChanged = hostChanged,
+                       .same = same,
+                       .fresh = fresh,
+                       .hosts = world->weatherProgress,
+                       .sinceSet = sinceSet};
+    if (weather::Sky ours; engine::ReadSky(weatherSystem.GetPtr(), ours)) {
+      seen.same = ours.to == world->weather;
+      seen.ours = ours.progress;
+    }
+    return static_cast<std::int32_t>(weather::FollowHost(seen));
+  }
+  // The host's sky put here as it stands (engine::LaySky). False: not ours
+  // to put (the feature is off, or our game has not that state).
+  static bool LayHostWeather(Red::Handle<Red::IScriptable> weatherSystem) {
+    std::uint32_t changes = 0;
+    const auto world = Runtime::Get().HostWorld(changes);
+    weather::Sky ours;
+    if (!world || !engine::ReadSky(weatherSystem.GetPtr(), ours))
+      return false;
+    if (!engine::LaySky(weatherSystem.GetPtr(), {.to = world->weather,
+                                                 .from = world->weatherFrom,
+                                                 .blend = world->weatherBlend,
+                                                 .progress = world->weatherProgress}))
+      return false;
+    const auto name = [](std::uint64_t hash) {
+      const auto *text = Red::CName(hash).ToString();
+      return std::string(text ? text : "?");
+    };
+    log::Info("world: the host's sky laid: {} {:.0f} % there{} (ours was {} {:.0f} % there)",
+              name(world->weather), world->weatherProgress * 100.f,
+              world->weatherFrom ? std::format(", from {} over {:.0f} s", name(world->weatherFrom),
+                                               world->weatherBlend)
+                                 : "",
+              name(ours.to), ours.progress * 100.f);
+    return true;
+  }
+
+  // (test) Our sky as the engine has it: "TO PERCENT FROM SECONDS" (none:
+  // not readable).
+  static Red::CString SkySays(Red::Handle<Red::IScriptable> weatherSystem) {
+    weather::Sky sky;
+    if (!engine::ReadSky(weatherSystem.GetPtr(), sky))
+      return "none";
+    const auto name = [](std::uint64_t hash) {
+      const auto *text = Red::CName(hash).ToString();
+      return std::string(hash && text ? text : "none");
+    };
+    return std::format("{} {:.0f} {} {:.0f}", name(sky.to), sky.progress * 100.f, name(sky.from),
+                       sky.blend)
+        .c_str();
   }
 
   // The pause menu pauses everyone: ours opened (true) or closed.
@@ -1713,14 +1910,21 @@ struct TandemNative : Red::IScriptable {
   // Host: its NPCs.
   static void SendNpcSpawn(std::uint32_t npc, Red::TweakDBID record, Red::CName appearance,
                            Red::Vector4 position, Red::Quaternion orientation,
-                           TandemRecordHint hint) {
+                           TandemRecordHint hint, Red::EntityID entity) {
     Runtime::Get().SubmitNpcSpawn({.npc = npc,
                                    .record = record.value,
                                    .appearance = appearance.hash,
                                    .position = {position.X, position.Y, position.Z},
                                    .yaw = YawOfQuaternion(orientation),
-                                   .hint = HintOf(hint)});
+                                   .hint = HintOf(hint),
+                                   .variant = engine::VariantOf(entity.hash)});
   }
+  // A copy just asked for under this id: built in the variant of its look its
+  // owner draws it in (engine/variants.hpp; 0: as the engine likes).
+  static void WantVariant(Red::EntityID entity, std::uint64_t variant) {
+    engine::WantVariant(entity.hash, variant);
+  }
+  static std::uint64_t LookVariant(Red::EntityID entity) { return engine::VariantOf(entity.hash); }
   static proto::NpcStates NpcStatesOf(const Red::DynArray<std::uint32_t> &npcs,
                                       const Red::DynArray<Red::Vector4> &positions,
                                       const Red::DynArray<Red::Quaternion> &orientations,
@@ -1859,6 +2063,9 @@ struct TandemNative : Red::IScriptable {
   // Guest: how many of the host's NPCs have detected our V (0: none, or the
   // host's states stopped coming).
   static std::int32_t NpcsDetectingUs() { return Runtime::Get().NpcsDetectingUs(); }
+  // The V whose count of who hunts it a death leaves alone from now on
+  // (engine::KeepHunterCount; none: the engine's own way): whether it is kept.
+  static bool KeepHunterCount(Red::EntityID v) { return engine::KeepHunterCount(v.hash); }
   // Guest: how far the host's NPC is in noticing our V, 0..1.
   static float NpcAwareness(std::uint32_t npc) { return Runtime::Get().NpcAwarenessOfUs(npc); }
   // Host: how far each of its NPCs is in noticing each guest (levels 0..1).
@@ -1960,7 +2167,9 @@ struct TandemNative : Red::IScriptable {
                                      event.direction.y,
                                      event.direction.z,
                                      event.attacker,
-                                     event.source});
+                                     !spawn               ? event.source
+                                     : record == s.record ? s.variant
+                                                          : 0});
     }
     return out;
   }
@@ -2502,6 +2711,19 @@ struct TandemNative : Red::IScriptable {
                                                         .hostLoads = hostLoads,
                                                         .locked = locked}));
   }
+  // A join our player chooses (travel::HowToJoin): 0 beside them, 1 they
+  // fight, 2 hunted, 3 again too soon, 4 to a point near them, 5 on foot.
+  static std::int32_t HowToJoin(bool fights, bool hunted, bool guarded, bool lockedIn, float since,
+                                float pointToThem, float usToThem) {
+    return static_cast<std::int32_t>(travel::HowToJoin({.fights = fights,
+                                                        .hunted = hunted,
+                                                        .guarded = guarded,
+                                                        .lockedIn = lockedIn,
+                                                        .since = since,
+                                                        .pointToThem = pointToThem,
+                                                        .usToThem = usToThem}));
+  }
+  static std::int32_t JoinAgainIn(float since) { return travel::JoinAgainIn(since); }
   // Our answer to player `to`'s offer (offer 0: we come on our own).
   static void SendRegroupAnswer(std::uint32_t to, std::uint32_t offer, bool accepted) {
     Runtime::Get().SubmitRegroupAnswer({.to = to, .offer = offer, .accepted = accepted});
@@ -2537,7 +2759,10 @@ struct TandemNative : Red::IScriptable {
   static std::uint64_t NodeRefHash(Red::NodeRef node) { return node.hash; }
   static Red::NodeRef NodeRefOf(std::uint64_t hash) { return Red::NodeRef(hash); }
 
-  static void Log(Red::CString text) { log::Info("[script] {}", text.c_str()); }
+  static void Log(Red::CString text) {
+    const std::string_view line(text.c_str());
+    log::InfoOf(KindOfText(line), line, "[script] {}", line);
+  }
   // A detail for `log = debug` only (log.hpp): per hit, shot, proxy.
   static void LogDebug(Red::CString text) { log::Debug("[script] {}", text.c_str()); }
 
@@ -2879,6 +3104,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(Arriving);
   RTTI_METHOD(TakeArrival);
   RTTI_METHOD(ResetChoice);
+  RTTI_METHOD(WaitingLeft);
+  RTTI_METHOD(Waiting);
+  RTTI_METHOD(WaitingDown);
+  RTTI_METHOD(WaitingFor);
   RTTI_METHOD(SessionStatus);
   RTTI_METHOD(SessionPlayers);
   RTTI_METHOD(RecentHosts);
@@ -2948,6 +3177,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PoseCopy);
   RTTI_METHOD(PoseReport);
   RTTI_METHOD(SendNpcSpawn);
+  RTTI_METHOD(WantVariant);
+  RTTI_METHOD(LookVariant);
   RTTI_METHOD(SendNpcStates);
   RTTI_METHOD(SendNearNpcStates);
   RTTI_METHOD(SendNpcGone);
@@ -2962,6 +3193,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(TakeShotHits);
   RTTI_METHOD(NpcDetected);
   RTTI_METHOD(NpcsDetectingUs);
+  RTTI_METHOD(KeepHunterCount);
   RTTI_METHOD(NpcAwareness);
   RTTI_METHOD(SendNpcAwareness);
   RTTI_METHOD(SendStealth);
@@ -3036,6 +3268,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(HostGameTime);
   RTTI_METHOD(HostWeather);
   RTTI_METHOD(FollowHostWeather);
+  RTTI_METHOD(LayHostWeather);
+  RTTI_METHOD(SkySays);
   RTTI_METHOD(SendPaused);
   RTTI_METHOD(PausedPlayers);
   RTTI_METHOD(SilentPlayers);
@@ -3094,6 +3328,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteSeatOwner);
   RTTI_METHOD(RemoteVehiclePosition);
   RTTI_METHOD(RemoteVehicleOrientation);
+  RTTI_METHOD(RemoteVehicleWorldRate);
   RTTI_METHOD(RemoteVehicleSpeed);
   RTTI_METHOD(SendTransit);
   RTTI_METHOD(RemoteTransitChanges);
@@ -3115,7 +3350,17 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteItems);
   RTTI_METHOD(ApplyRemoteLook);
   RTTI_METHOD(DrawArms);
+  RTTI_METHOD(ArmColoursStep);
+  RTTI_METHOD(ArmColour);
+  RTTI_METHOD(ArmColoursWhose);
+  RTTI_METHOD(ArmTint);
+  RTTI_METHOD(TestArmTint);
   RTTI_METHOD(TakeShape);
+  RTTI_METHOD(HasOwnLook);
+  RTTI_METHOD(LooseParts);
+  RTTI_METHOD(LoosePartNames);
+  RTTI_METHOD(TestPartsStretch);
+  RTTI_METHOD(WearFeet);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);
   RTTI_METHOD(RemoteVoice);
@@ -3123,15 +3368,20 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PoseBind);
   RTTI_METHOD(PoseLoop);
   RTTI_METHOD(PoseStreamReport);
+  RTTI_METHOD(LookVariantsReport);
   RTTI_METHOD(PoseSeatedHips);
   RTTI_METHOD(PoseBlades);
+  RTTI_METHOD(PoseSleeves);
   RTTI_METHOD(PoseLauncher);
+  RTTI_METHOD(PoseCall);
   RTTI_METHOD(VehicleSmoothing);
   RTTI_METHOD(SendRegroup);
   RTTI_METHOD(TakenFar);
   RTTI_METHOD(TakenFarStands);
   RTTI_METHOD(TakenFarClear);
   RTTI_METHOD(GoesAlong);
+  RTTI_METHOD(HowToJoin);
+  RTTI_METHOD(JoinAgainIn);
   RTTI_METHOD(SendRegroupAnswer);
   RTTI_METHOD(TakeRegroups);
   RTTI_METHOD(NodeRefHash);

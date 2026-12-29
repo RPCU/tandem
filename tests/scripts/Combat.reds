@@ -98,6 +98,10 @@ public abstract class VmStubsCombat {
     if path == TDBID.Create("Vm.coverVsNormalWeaponsMultiplier") {
       return 0.25;
     }
+    // The game's one-shot share for a Hard session: TandemVmSetInt("oneShot", percent).
+    if path == t"Constants.DamageSystem.maxPercentDamagePerHitHard" {
+      return Cast<Float>(TandemVmGetInt("oneShot"));
+    }
     return defaultValue;
   }
 
@@ -125,6 +129,11 @@ public class VmAttackComputed extends gameAttackComputed {
       this.vmValues[i] *= val;
       i += 1;
     }
+  }
+
+  // All of it physical.
+  public func GetAttackValue(damageType: gamedataDamageType) -> Float {
+    return Equals(damageType, gamedataDamageType.Physical) ? this.GetTotalAttackValue(gamedataStatPoolType.Health) : 0.0;
   }
 
   public func GetTotalAttackValue(statPoolType: gamedataStatPoolType) -> Float {
@@ -155,6 +164,9 @@ public class VmAttackRecord extends Attack_Record {
   public func PlayerIncomingDamageMultiplier() -> Float {
     return this.vmPlayerMultiplier;
   }
+
+  // It leaves nothing.
+  public func StatusEffects(out outList: array<wref<StatusEffectAttackData_Record>>) -> Void {}
 }
 
 public class VmAttack extends IAttack {
@@ -389,5 +401,85 @@ public class TandemVmTestWeakSpotStand {
     TandemWeakSpots.Test(GetGameInstance(), boss, 40.0, "front");
     at = player.GetWorldPosition();
     TandemVmAssert(AbsF(at.X) < 0.01 && AbsF(at.Y - 3.0) < 0.01, s"front: \(at.X) \(at.Y)");
+  }
+}
+
+// A boss's stats: invulnerable while TandemVmSetInt("immune", 1).
+public class VmImmuneStats extends StatsSystem {
+  public func GetStatValue(objID: StatsObjectID, type: gamedataStatType) -> Float {
+    return Equals(type, gamedataStatType.IsInvulnerable) ? Cast<Float>(TandemVmGetInt("immune")) : 100.0;
+  }
+}
+
+// Our V's hit on a boss's proxy between two of its phases (boss-220905,
+// 2026-12-23: 11.8 shown and paid on the partner's screen, "deals no damage
+// here" on the owner's).
+public class TandemVmTestImmuneBoss {
+  public static func TestNothingShown() -> Void {
+    let scene = VmAnger.Scene();
+    TandemVmSet("GetStatsSystem", new VmImmuneStats());
+    let system = TandemSystem.Of(GetGameInstance());
+    system.m_you = 1u;
+    system.m_npcs = new TandemNpcs();
+    let proxy = system.m_npcs.VmTestProxy(30u, scene.gang[0].GetEntityID());
+    let damage = new DamageSystem();
+    let hit = VmAnger.Hit(scene.bodies[0], scene.gang[0]);
+    // Its phase over there before our copy's (or a copy alone invulnerable):
+    // shown.
+    TandemVmSetInt("immune", 1);
+    TandemVmTestImmuneBoss.Deal(damage, hit, 1, "our copy's own word is not its owner's");
+    // Immortal only: it loses health, shown.
+    proxy.protect = true;
+    TandemVmSetInt("immune", 0);
+    TandemVmTestImmuneBoss.Deal(damage, hit, 1, "immortal: its health falls");
+    TandemVmSetInt("immune", 1);
+    TandemVmTestImmuneBoss.Deal(damage, hit, 0, "invulnerable: no damage number, no hit marker");
+  }
+
+  private static func Deal(damage: ref<DamageSystem>, hit: ref<gameHitEvent>, shown: Int32, what: String) -> Void {
+    let ours = hit.attackData.GetInstigator();
+    let before = ArraySize(TandemVmQueued(ours));
+    damage.VmTestDeal(hit);
+    TandemVmEqualInt(ArraySize(TandemVmQueued(ours)) - before, shown, what);
+  }
+}
+
+public class VmActingEffect extends StatusEffect_Record {
+  public let vmId: TweakDBID;
+  public let vmActs: ref<StatusEffectAIData_Record>;
+
+  public func GetID() -> TweakDBID {
+    return this.vmId;
+  }
+
+  public func AIData() -> wref<StatusEffectAIData_Record> {
+    return this.vmActs;
+  }
+}
+
+// What of our effects on a proxy its owner is told (TandemCombat
+// .ForwardsEffect).
+public class TandemVmTestEffectsAgain {
+  private static func Told(body: ref<NPCPuppet>, effect: TweakDBID, acts: Bool, fresh: Bool, now: Float) -> Bool {
+    TandemVmSetTime(now);
+    let record = new VmActingEffect();
+    record.vmId = effect;
+    record.vmActs = acts ? new StatusEffectAIData_Record() : null;
+    let evt = new ApplyStatusEffectEvent();
+    evt.staticData = record;
+    evt.isNewApplication = fresh;
+    return TandemCombat.ForwardsEffect(body, evt);
+  }
+
+  public static func TestSecondStun() -> Void {
+    VmScene.Reset();
+    let body = VmScene.Npc(9701ul, t"Character.Test", new Vector4(2.0, 0.0, 0.0, 1.0));
+    let stun = t"BaseStatusEffect.VmStun";
+    TandemVmAssert(TandemVmTestEffectsAgain.Told(body, stun, true, true, 10.0), "the first");
+    TandemVmAssert(!TandemVmTestEffectsAgain.Told(body, stun, true, false, 10.2), "a burst's next bullet");
+    TandemVmAssert(TandemVmTestEffectsAgain.Told(body, stun, true, false, 13.0), "a second grenade: its time starts again");
+    TandemVmAssert(!TandemVmTestEffectsAgain.Told(body, stun, true, false, 13.4), "and its burst");
+    TandemVmAssert(!TandemVmTestEffectsAgain.Told(body, t"BaseStatusEffect.VmMark", false, false, 20.0), "a mark that changes nothing it does");
+    TandemVmAssert(TandemVmTestEffectsAgain.Told(body, stun, true, true, 20.1), "a new one");
   }
 }

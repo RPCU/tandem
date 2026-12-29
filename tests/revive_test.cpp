@@ -226,11 +226,11 @@ TEST_CASE("revive: a downed V is told how long it lies there, while nobody reviv
 
 TEST_CASE("revive: alone and down, our V dies after 3 s, 120 s after a lost session") {
   CHECK(revive::AloneFor(false) == 3.0f);
-  CHECK(revive::AloneFor(true) == 120.0f);
+  CHECK(revive::AloneFor(true) == 20.0f);
   CHECK_FALSE(revive::AloneDies(false, 12.9f, 10.0f));
   CHECK(revive::AloneDies(false, 13.0f, 10.0f));
-  CHECK_FALSE(revive::AloneDies(true, 129.0f, 10.0f));
-  CHECK(revive::AloneDies(true, 130.0f, 10.0f));
+  CHECK_FALSE(revive::AloneDies(true, 29.0f, 10.0f));
+  CHECK(revive::AloneDies(true, 30.0f, 10.0f));
   // Back in the host's session after its reload: once its V is up and seen.
   CHECK(revive::BackAfterLoss(true, revive::kUp, 1.0f));
   CHECK_FALSE(revive::BackAfterLoss(false, revive::kUp, 1.0f));
@@ -286,6 +286,14 @@ TEST_CASE("revive: out, up beside the nearest partner up, 3 s calm or 30 s out")
   CHECK(revive::RespawnWhy(true, 113.0f, 110.0f, 100.0f) == 1);
   CHECK(revive::RespawnWhy(true, 112.9f, 110.0f, 100.0f) == 0);
   CHECK(revive::RespawnWhy(false, 129.9f, -1.0f, 100.0f) == 0);
+  // A lost line: 12 s gone when it goes, 12 s gone when it is back; with less
+  // than 10 s left, 10 s; never down in the time to come.
+  float downAt = 100.0f;
+  for (float now = 112.0f; now < 172.0f; now += 0.5f)
+    downAt = revive::DownAtWaiting(downAt, 0.5f, now);
+  CHECK(171.5f - downAt == doctest::Approx(11.5f));
+  CHECK(revive::DownAtWaiting(100.0f, 0.5f, 128.0f) == doctest::Approx(108.0f));
+  CHECK(revive::DownAtWaiting(100.0f, 9.0f, 100.0f) == doctest::Approx(100.0f));
   CHECK(revive::RespawnWhy(false, 130.0f, -1.0f, 100.0f) == 2);
   // Calm wins when both hold.
   CHECK(revive::RespawnWhy(true, 140.0f, 110.0f, 100.0f) == 1);

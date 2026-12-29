@@ -415,12 +415,25 @@ public:
   static constexpr std::size_t kMaxSamples = 24;
   static constexpr std::uint64_t kStaleUs = 1'000'000;
 
-  // False: older than the newest, or of an earlier play.
-  bool Push(const proto::SceneCamera &camera);
+  // False: older than the newest, or of an earlier play. `arrivalUs`: when it
+  // came, on the host clock (0: not known), for what the line takes.
+  bool Push(const proto::SceneCamera &camera, std::uint64_t arrivalUs = 0);
   // The view to show at host clock `nowUs`. False: none, or the stream
   // stopped.
   bool At(std::uint64_t nowUs, CameraView &out) const;
-  // How far in the past it is drawn: a frame and a half of the stream.
+  // The view of host clock `momentUs`, whatever the stream's own delay: eyes
+  // drawn at the moment the body they look from is drawn at (its transit and
+  // jitter are in that body's delay, not in DelayUs). False as At. Past the
+  // newest view (a view lost or late) the place goes on as it went, for
+  // `carryUs` at most, where it looks held: a body and a car are drawn on
+  // so too (sync::Track), and eyes that stood still fell behind their head.
+  // A jump is never carried on, its cut told or lost.
+  bool AtMoment(std::uint64_t momentUs, CameraView &out, std::uint64_t carryUs = 0) const;
+  // The newest view's moment (0: none).
+  std::uint64_t NewestUs() const { return m_samples.empty() ? 0 : m_samples.back().timeUs; }
+  // How far in the past it is drawn: a frame and a half of the stream, and no
+  // less than what keeps the next view on hand (its way here, twice that way's
+  // jitter, one interval): short of it the picture held each view, then stepped.
   std::uint64_t DelayUs() const;
   std::uint32_t Play() const { return m_play; }
   std::uint32_t Received() const { return m_received; }
@@ -437,6 +450,8 @@ private:
   std::uint32_t m_lastSeq{};
   std::uint32_t m_received{};
   double m_intervalUs{66'000};
+  double m_transitUs{}, m_jitterUs{}; // EWMA, alpha 1/16
+  bool m_haveTransit{};
 };
 
 // ---- where a guest's own V stands ----

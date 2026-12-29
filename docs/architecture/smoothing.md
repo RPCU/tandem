@@ -17,6 +17,24 @@
   velocities; past the newest state they go on for a usual gap, then ease
   down, and their copy takes any correction at under 1 g
   (`vehicles.md`, `VehicleTrack`). Numbers and tests: `netcode.md`.
+- **Over a home connection** a partner's car is drawn as its own drive
+  (`tests/vehicle_drive_test.cpp`, the whole of `Runtime::VehicleOf`'s way,
+  4 to 20 m/s weaving, 60 fps, three seeds of 2 minutes each, 2026-12-26):
+
+  <!-- prettier-ignore -->
+  | Link (one way; held at times, as Wi-Fi does) | copy's acceleration off the car's, rms / worst (m/s²) | off its place, most | behind, mean |
+  | --- | --- | --- | --- |
+  | cable: 12 ms and a 1.5 ms tail, 0.1 % lost | 0.63 to 0.67 / 8.3 | 11 cm | 72 ms |
+  | Wi-Fi: 20 ms and 4 ms, 0.5 %, held 40 to 90 ms every 2 to 6 s | 0.67 to 0.72 / 10.0 | 14 cm | 86 ms |
+  | busy Wi-Fi: 30 ms and 10 ms, 1 %, held 60 to 160 ms every 1 to 4 s | 0.80 to 0.85 / 8.7 | 15 cm | 122 ms |
+
+  400 ms behind, where nothing comes late, the same drive reads 0.39 (the
+  rounding of the wire and of floats): a longer delay would take 0.25 to
+  0.45 m/s² off for some 300 ms more of lag, so the delay stays. The car's
+  pace told of a lost state put back (as a V's is, `Track::Push`'s
+  `recovered`) changed nothing (0.64 to 0.86): its driver's body's delay, the
+  floor, has it already.
+
 - **Teleports are put, not flown.** Two states further apart than 20 m and
   faster than 150 m/s (a fast travel, a quest teleport, a regroup), or 20 m
   more than their velocities carry the body over the time between them (a

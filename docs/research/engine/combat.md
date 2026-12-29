@@ -1993,6 +1993,19 @@ marked, 0 a proxy's own, 0 of those stopped`), and is gone.
   then came by another path: 3 of them register the state `shot rounds`
   (`SayRounds`; within the window such hits count as a handed shot's).
   Untested in game. [2.5-untested]
+- **A boss's missile outlives a 3 s window.** Smasher's guided rounds are
+  `rain_missile` (`RainMissileProjectile`, `final.reds (2.51):527768`): it
+  climbs for `p1DurationMin`..`Max` (1.0 to 1.25 s; the 16 such records:
+  0 to 4.25 s, the Chimera's the longest), then curves in at
+  `p2StartVelocity` (20 m/s), and its blast (`royce_explosions`
+  `default_explosion`) is of attack type Ranged, its owner the instigator.
+  boss-late-join (2026-12-26 14:37): from 26 m the first blast came 3.04 s
+  after the first shot; the blasts of 36.19 to 36.56 s, past the window on
+  both games, were sent by the owner as its hits, and the V's game dropped 3
+  as a proxy's own, `shot rounds` said while Smasher was alive (his
+  periodic hits after his death are of type 2, Effect, and never counted).
+  A guided shot stands 10 s for a blast on both games (`TandemShots.InFlight`).
+  [2.5-verified] the log readings and the records; [2.5-untested] the 10 s
 
 ### 13.232 Which targets an NPC's senses trace: every one only near the local V, the local V alone farther (2026-12-06, Ghidra and disassembly of the 2.50 exe, `senses_tracing.csv` read from the archives; the pair-blade-deflect, pair-combat-target and pair-aggro logs of 2026-12-04 to 12-06 read, not run)
 
@@ -2560,6 +2573,12 @@ its owner's`, `corpse: npc N at rest`, the `corpse pose` fallback).
   its ragdoll, and cut again when it keeps more bodies than told
   (`npcs::WoundDue`, `RecutDue`). [2.5-verified] the counts,
   [2.5-untested] that a cut on the ragdoll takes them
+- **Which of a ganger's 22 ragdoll bodies a clean cut takes** (corpse-limbs,
+  instance a, 2026-12-27, each cut asked on the ragdoll): the left arm 16 and
+  20, the right 17 and 21, the left leg 7 and 18, the right 8 and 19, 3 flesh
+  bits each; the head none (22 told, 1 flesh and 1 cyber bit). A coarse cut of
+  the right leg took 19 alone (2 flesh bits, 2026-12-26). Read by matching each
+  to whole corpses of other gangers. [2.51-verified]
 
 ### 13.439 A target tracker's threat status: set once when the threat is made, an unknown one settled only while seen (2026-12-22, Ghidra of the 2.50 exe; boss-grab-owner's logs of 2026-12-22 and 12-21 read, not run)
 
@@ -2837,3 +2856,67 @@ then pair-blade-deflect 09:38 to 09:51; blade-run1 to 3 and gun-run1 to 8
   a jump far enough to snap, a fast travel, a car seat. Detection,
   combat targets, NPC melee (they taunt and never swing) and the
   shooting pause all read the senses. [2.5-untested]
+
+### 13.562 V's own attacks drop every living friend from what they struck before a hit is made: two filters (2026-12-27, pair-friendly-fire's logs of 29ebcd645, 2.51's effect files read with `tools/archive/cr2w.py`, the 2.50 and 2.51 exes read offline)
+
+Source: `weaponShoot` (`96f7411ac281ec5f`), `strongmelee` (`0b79fe7c94dcfda4`),
+`quickmelee` (`a8406969262fab96`), `melee` (`ecfcd0d6152cee6b`), `monowire`
+(`72051923e7dcc01f`), the explosions' (`f89edb1c7b9aab26`) and the
+projectile `bullet` (`57b463d5fad1e4c7`), all root `gameEffectSet`;
+`final-2.51.reds`.
+
+- **Seen.** Out of any fight, each V fired at the other's puppet, 5.2 m off
+  and 0.0 degrees off its chest, the gun up, the rounds gone from the
+  magazine and drawn ending in the chest: no hit reached the pipeline, on
+  either game. NPCs' shots at the same puppets do. [2.51-tested]
+- **The engine's filter.** `gameEffectObjectFilter_PlayerIgnoreFriendlyAndAlive`
+  (0x48 bytes, `ignoreCharacterRecord` +0x40: Silverhand) stands in every
+  gun's effect (`weaponShoot` `player_ray`, the attack record's for V and for
+  NPCs), in the projectile `bullet`, in `strongmelee`'s and `quickmelee`'s
+  swings and impacts, Mantis Blades and the body slam, and in a thrown body's
+  impact. When the instigator is the player, its slot 40 (3128048814) erases
+  from the targets (0xB0 bytes each, 128 at most, their count at +0x5800)
+  those its predicate (2574981144: 0x141E4E620 on 2.51, 0x1402D4DF4 on 2.50)
+  answers true for: a target whose record is not the one named, friendly to
+  the player, with health above 0. The predicate reads the filter at +0x40
+  alone. [2.51-offline]
+- **The scripts' filter.** `IgnoreFriendlyTargets` (attitude alone) stands in
+  `melee`'s `swing` and `impact`, the monowire's `lash` and `grapple`,
+  `bullet_explosion` and `toxic_blood_explosion`. [2.51-offline]
+- **None of the two**: grenades and other explosions, a thrown blade
+  (`melee` `throwImpact`), a ground slam's stomp, the launcher's rounds.
+  [2.51-offline]
+- Used: the predicate hooked: a target it drops is asked about again with a
+  stand-in of the filter that names each record of a player's body
+  (`Character.TandemPuppet…`); false then keeps it, friendly fire on.
+  `IgnoreFriendlyTargets` wrapped. [2.51-tested] the hook, a Lexington's four
+  rounds (`pair-friendly-fire`, 2026-12-27 16:20); [2.51-tested] a
+  shotgun's, a smart gun's, a katana's and a thrown knife's hits the same way
+  (`pair-friendly-fire-kinds`, 16:26). A blast's ten pellets carry one
+  `GetAttackTime`: held together at one hit's share
+
+### 13.563 A kill with no hit is paid to whoever did the body its last damage, not to the V `Kill` names (2026-12-27, combat-shared-xp's first run, 2.51's scripts read)
+
+- `GameObject.FindAndRewardKiller(type, instigator)` reads
+  `m_receivedDamageHistory` first, and `instigator` only when it is empty.
+  The history is that of the last frame the body took damage: emptied by the
+  next frame's damage alone, whatever its age. [2.51-offline]
+- So `Kill(V)` 0.34 s after a partner's strike named and paid the partner's
+  puppet (`RewardKiller`: no `PlayerPuppet`, no `CompleteBounty`): our V got
+  neither XP nor street cred. The same after our V's shot and a partner's
+  takedown: our V was paid. [2.51-tested] the first, [2.51-offline] the second
+- With no hit of their own: a kill effect (`OnStatusEffectApplied`, `Kill`
+  and `SoftKill`), the blunt hold finisher, a body put in a container, a
+  thrown body (`ThrowEvents`). Not: the hit reaction's kills
+  (`ProcessDefeated`, `ProcessMechDeath`, dismemberment), which come with
+  the hit, and most say so with `Record1DamageInHistory` before. [2.51-offline]
+- Used: `Kill` and `SoftKill` wrapped note the player they name (a V or its
+  puppet); `RewardKiller` within 2 s pays that one (`Assists.reds`).
+- The `takedowns` game effect's `kill`, run with a partner's puppet as its
+  activator, kills in the local V's name some 1 s later: our V got
+  `KillCivilian` heat for a guest's takedown, its own last hit 703 s before,
+  and the kill was said to be the host's (`takedowns-host`, 2026-12-27). So a
+  body a partner's takedown or finisher plays on is marked with its puppet
+  (`TandemAssists.Taken`), which `Kill` and `SoftKill` then name in our V's
+  place. [2.51-tested] the heat and the wrong killer, read from the logs; the
+  mend not yet run in game

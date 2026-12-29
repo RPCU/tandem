@@ -64,6 +64,21 @@ public func TandemSetHostTracked(tracked: Bool) -> Bool {
   return true;
 }
 
+// The same said for a tracker of this game that the engine says nothing of
+// (Hunted.reds).
+@addMethod(PlayerPuppet)
+public func TandemSetLocalTracked(tracked: Bool) -> Void {
+  this.tandemLocalTracked = tracked;
+  if !IsDefined(this.m_combatController) {
+    return;
+  }
+  if tracked {
+    this.m_combatController.OnStartedBeingTrackedAsHostile(null);
+  } else if !this.tandemHostTracked {
+    this.m_combatController.OnStoppedBeingTrackedAsHostile();
+  }
+}
+
 // ---- our V's noises, for the host's NPCs (guest) ----
 
 // Every single stimulus a component broadcasts passes here; our V's own
@@ -327,6 +342,7 @@ public class TandemStealth {
         let level = TandemNative.NpcAwareness(proxy.npc);
         if (TandemNative.NpcDetected(proxy.npc) & ours) != 0 {
           level = 1.0;
+          TandemAssists.Fights(body);
         }
         body.SetDetectionPercentage(level * 100.0);
         this.Indicator(proxy.npc, body, level > 0.0);

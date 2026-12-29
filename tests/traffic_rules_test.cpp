@@ -6,6 +6,8 @@
 
 #include <cmath>
 #include <doctest/doctest.h>
+
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -95,6 +97,25 @@ TEST_CASE(
   CHECK_FALSE(traffic::LaneBlocked(at, forward, right, 17.5f, none));
   const std::vector<proto::Vec3> two{{5.0f, 5.0f, 0.0f}, {-1.0f, 3.0f, 1.0f}};
   CHECK(traffic::LaneBlocked(at, forward, right, 17.5f, two));
+  // Handed over: 16777289 and 16777284 (pair-traffic-drivers, 2026-12-26), as
+  // they stood when the first joined the lane 6.9 m on, in the second.
+  const float yaw = 20.25f * 3.14159265f / 180.0f;
+  const proto::Vec3 way{-std::sin(yaw), std::cos(yaw), 0.0f},
+      side{std::cos(yaw), std::sin(yaw), 0.0f};
+  const std::vector<proto::Vec3> queued{{-1058.55f, 1841.26f, 34.14f}};
+  const proto::Vec3 stood{-1054.89f, 1834.39f, 32.72f};
+  CHECK_FALSE(traffic::JoinsNow(0.0f, stood, way, side, queued));
+  CHECK(traffic::JoinsNow(8.0f, stood, way, side, queued)); // on the move: at once
+  CHECK(traffic::JoinsNow(0.0f, stood, way, side, none));
+  const std::vector<proto::Vec3> far{{-1062.2f, 1854.6f, 34.0f}}; // 21 m ahead
+  CHECK(traffic::JoinsNow(0.0f, stood, way, side, far));
+  // 13 m ahead, behind the farthest one was ever put on by: it goes.
+  const std::vector<proto::Vec3> next{{stood.x + 13.f * way.x, stood.y + 13.f * way.y, stood.z}};
+  CHECK(traffic::JoinsNow(0.0f, stood, way, side, next));
+  CHECK_FALSE(traffic::JoinOff(32));
+  CHECK_FALSE(traffic::JoinOff(33));
+  CHECK(traffic::JoinOff(4));
+  CHECK(traffic::JoinOff(128 | 32));
   CHECK(traffic::YieldStep(true, false, 0.0f, 5.0f) == Yield::Blocked);
   CHECK(traffic::YieldStep(true, true, 4.0f, 5.0f) == Yield::Blocked);
   CHECK(traffic::YieldStep(false, false, 0.0f, 5.0f) == Yield::Keep);
@@ -236,6 +257,14 @@ TEST_CASE("traffic rules: hand-overs, retiring a proxy, what a vehicle says, our
   CHECK_FALSE(traffic::DrivesOn(1, false));
   CHECK_FALSE(traffic::DrivesOn(4, false));
   CHECK_FALSE(traffic::DrivesOn(0, true));
+  // A car of the lanes far from its owner's camera, no driver in it.
+  constexpr std::int32_t kLane = proto::kTrafficLane;
+  CHECK(traffic::DrivesOn(kLane | 1 | 32, false));
+  CHECK(traffic::DrivesOn(kLane, false));
+  CHECK_FALSE(traffic::DrivesOn(kLane | 1, true));
+  CHECK_FALSE(traffic::DrivesOn(kLane | 1 | proto::kTrafficDestroyed, false));
+  CHECK_FALSE(traffic::DrivesOn(kLane | 1 | proto::kTrafficAbandoned, false));
+  CHECK_FALSE(traffic::DrivesOn(kLane | 1 | proto::kTrafficPolice, false));
   // retire(own, defined, managed, seated, claimed, mounted)
   CHECK(traffic::RetireStep(true, true, true, false, false, false) == Retire::Leave);
   CHECK(traffic::RetireStep(false, false, true, false, false, false) == Retire::Leave);
@@ -295,10 +324,19 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::Afoot(true, false));
   CHECK_FALSE(traffic::Afoot(false, true));
   // The riders of ours near another V, never of a car another game runs.
-  CHECK(traffic::WantsRiders(true, 0.f));
-  CHECK(traffic::WantsRiders(true, traffic::kRiderReach));
-  CHECK_FALSE(traffic::WantsRiders(true, traffic::kRiderReach + 0.1f));
-  CHECK_FALSE(traffic::WantsRiders(false, 5.f));
+  CHECK(traffic::WantsRiders(true, 0.f, 0.f));
+  CHECK(traffic::WantsRiders(true, traffic::kRiderNear, -20.f)); // near: whatever it does
+  CHECK_FALSE(traffic::WantsRiders(true, traffic::kRiderNear + 0.1f, 0.f));   // it stands
+  CHECK_FALSE(traffic::WantsRiders(true, traffic::kRiderNear + 0.1f, -14.f)); // it goes
+  CHECK_FALSE(traffic::WantsRiders(true, traffic::kRiderReach + 0.1f, 50.f));
+  CHECK_FALSE(traffic::WantsRiders(false, 5.f, 14.f));
+  // The crowd puts a car 81 m away: at 14 m/s its riders at once, at 6 only once
+  // it is within 60 m; seen 3.3 s after they are asked for, before 30 m either way.
+  CHECK(traffic::WantsRiders(true, 81.f, 14.f));
+  CHECK_FALSE(traffic::WantsRiders(true, 81.f, 6.f));
+  CHECK(traffic::WantsRiders(true, 60.f, 6.f));
+  CHECK(81.f - 3.3f * 14.f > traffic::kRiderSeen);
+  CHECK(60.f - 3.3f * 6.f > traffic::kRiderSeen);
   CHECK(traffic::kRiderReach < traffic::kRiderKeep);
   // A rider the population system holds: within a place's radius, an
   // attached one kRiderHoldMargin farther; the driver at 85.2 m of a sphere
@@ -311,11 +349,11 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::RiderReach(false, 85.f) > 85.2f);
   CHECK(traffic::kRiderHoldMargin > 0.f);
   // Asked twice a second, and a car just come within reach on its round.
-  CHECK(traffic::AsksRiders(true, 10.f, true, true));
-  CHECK(traffic::AsksRiders(true, 10.f, false, false));
-  CHECK_FALSE(traffic::AsksRiders(true, 10.f, false, true));
-  CHECK_FALSE(traffic::AsksRiders(true, traffic::kRiderReach + 0.1f, true, false));
-  CHECK_FALSE(traffic::AsksRiders(false, 10.f, true, false));
+  CHECK(traffic::AsksRiders(true, 10.f, 0.f, true, true));
+  CHECK(traffic::AsksRiders(true, 10.f, 0.f, false, false));
+  CHECK_FALSE(traffic::AsksRiders(true, 10.f, 0.f, false, true));
+  CHECK_FALSE(traffic::AsksRiders(true, traffic::kRiderReach + 0.1f, 50.f, true, false));
+  CHECK_FALSE(traffic::AsksRiders(false, 10.f, 0.f, true, false));
   // One of ours where another game runs our area, nobody at its wheel.
   CHECK(traffic::LeavesOneSided(true, false, false, false, false, 1));
   CHECK(traffic::LeavesOneSided(true, false, false, false, false, 1 | 4 | 32));
@@ -334,6 +372,29 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::Paired(false, -1.f, false));                        // none there
   CHECK_FALSE(traffic::Paired(true, 0.f, false)); // our area: ours is the shared one
   CHECK_FALSE(traffic::Paired(false, 0.f, true)); // our V gets into its proxy: not yet
+  // Two cars at a light, both announced by the host, one handed to us since
+  // (pair-near-cars, 2026-12-27); each game's own of one spot.
+  CHECK(traffic::OneAnnouncer(16777297, 16777306));
+  CHECK_FALSE(traffic::OneAnnouncer(16777608, 67109536));
+  // Our world's own keeps a body off within 5 m; a player's, every game's,
+  // as another proxy does. A guest's bike and car parked 3.7 m from two of
+  // the host's cars kept both without a body for two minutes
+  // (pair-pillion-ride, 2026-12-26: these are their places).
+  const proto::Vec3 bike{-849.04f, 1828.87f, 36.32f}, behindIt{-852.75f, 1828.f, 36.39f};
+  const proto::Vec3 car{-875.53f, 1831.92f, 36.37f}, besideIt{-875.05f, 1828.27f, 36.33f};
+  using traffic::OwnInTheWay;
+  using traffic::Standing;
+  CHECK(OwnInTheWay(Standing::World, bike, -95.f, behindIt, -95.f));
+  CHECK(OwnInTheWay(Standing::World, car, 90.f, besideIt, -90.f));
+  CHECK_FALSE(OwnInTheWay(Standing::World, bike, 0.f, car, 0.f));
+  CHECK_FALSE(OwnInTheWay(Standing::Players, bike, -95.f, behindIt, -95.f));
+  CHECK(OwnInTheWay(Standing::Players, bike, 0.f, {-850.5f, 1828.f, 36.4f}, 0.f));
+  // One of ours the others do not have: only where the two would touch.
+  CHECK_FALSE(OwnInTheWay(Standing::OursAlone, car, 90.f, besideIt, -90.f)); // side by side
+  CHECK(OwnInTheWay(Standing::OursAlone, car, 0.f, besideIt, 0.f));        // nose to tail, touching
+  CHECK(OwnInTheWay(Standing::OursAlone, {}, 0.f, {3.f, 0.f, 0.f}, 90.f)); // across its side
+  CHECK_FALSE(OwnInTheWay(Standing::OursAlone, {}, 0.f, {3.8f, 0.f, 0.f}, 90.f));
+  CHECK(OwnInTheWay(Standing::OursAlone, {}, 0.f, {1.f, 1.f, 0.f}, 30.f));
   // Each runs its own area: the higher id gives way, in one game only, once
   // Paired had its time.
   CHECK(traffic::YieldsSpot(0x2000001, 0x1000009, traffic::kSpotYields));
@@ -573,4 +634,136 @@ TEST_CASE("police roadblocks: the car across the road, taken away once the V is 
   CHECK(traffic::RoadblockLeft(201.f, 0.f));
   CHECK_FALSE(traffic::RoadblockLeft(150.f, 0.f));
   CHECK(traffic::RoadblockLeft(150.f, 120.f));
+}
+
+namespace {
+// A car of ours as it is told, state by state (Traffic.reds Told).
+struct Told {
+  proto::Vec3 at, off, way;
+  bool known = false, hopped = false;
+  int hops = 0;
+  float farthest = 0.f;
+  // On to `y` in `dt`, its velocity read as `read`; where it is told.
+  float To(float y, float dt, float read) {
+    const auto g = traffic::GlideOff(off, at, {0, y, 0}, way, read, known && !hopped, dt);
+    off = g.off;
+    hops += g.hop;
+    hopped = g.hop;
+    if (!g.hop)
+      way = {0, (y - at.y) / dt, 0};
+    known = true;
+    at.y = y;
+    farthest = std::max(farthest, std::abs(off.y));
+    return y + off.y;
+  }
+};
+} // namespace
+
+TEST_CASE("traffic: a car the engine puts on along its lane is told gliding there") {
+  // Taken standing, 4.85 m on between two states (its velocity reads the jump:
+  // 37 m/s here, 155 in the logs): told where it was, then 3 m/s on.
+  for (const float read : {0.f, 155.f}) {
+    Told car;
+    car.known = true;
+    CHECK(car.To(4.85f, 0.13f, read) == doctest::Approx(0.f));
+    CHECK(car.hops == 1);
+    float told = 0.f, at = 4.85f, speed = 0.f, fastest = 0.f;
+    for (int i = 0; i < 60; ++i) { // it drives off meanwhile, 2 m/s²
+      speed += 2.f * 0.033f;
+      at += speed * 0.033f;
+      const float now = car.To(at, 0.033f, speed);
+      CHECK(now >= told);
+      fastest = std::max(fastest, (now - told) / 0.033f - speed);
+      told = now;
+    }
+    CHECK(car.hops == 1);
+    CHECK(fastest < 3.1f);
+    CHECK(told == doctest::Approx(at)); // there 1.6 s later
+  }
+  // At 12 m/s: its way in 0.13 s and the jump, its way kept; back along it too.
+  Told car;
+  car.To(1.56f, 0.13f, 12.f);
+  CHECK(car.To(1.56f + 1.56f + 4.85f, 0.13f, 12.f) == doctest::Approx(3.12f));
+  Told back;
+  back.To(1.56f, 0.13f, 12.f);
+  back.To(1.56f + 1.56f - 4.f, 0.13f, 12.f);
+  CHECK(back.hops == 1);
+}
+
+TEST_CASE("traffic: a car that simply drives is no jump, whatever its velocity reads") {
+  // 16777245, pushed and in the traffic's hands (traffic-rammed, 2026-12-27):
+  // its velocity read 0 while it went 1.8 to 1.95 m a state; each was
+  // taken for a jump, 18 in a row, and the partner told it ever farther behind.
+  const float ways[] = {1.949f, 1.928f, 1.906f, 1.842f, 1.838f, 1.798f, 1.820f, 1.809f, 1.788f,
+                        1.787f, 1.790f, 1.824f, 1.879f, 1.934f, 1.960f, 1.857f, 1.831f};
+  for (const bool stood : {false, true}) { // seen driving before, or from its stand
+    Told car;
+    car.known = stood;
+    float y = 0.f;
+    for (const float way : ways)
+      car.To(y += way, 0.14f, 0.f);
+    CHECK(car.hops == (stood ? 1 : 0));
+    CHECK(car.farthest < 2.f);
+    CHECK(car.off.y == 0.f);
+    // Put on by the engine at its end, 4.28 m in 0.23 s: a jump.
+    car.To(y + 1.9f + 4.f, 0.14f, 0.f);
+    CHECK(car.hops == (stood ? 2 : 1));
+  }
+  // Braking to a stop, a wall's stop, pulling away as it reads: none.
+  Told stops;
+  stops.To(2.f, 0.13f, 15.f);
+  stops.To(2.f, 0.13f, 0.f);
+  stops.To(2.f, 0.13f, 0.f);
+  CHECK(stops.hops == 0);
+  Told late; // two states a hitch apart, its velocity right
+  late.known = true;
+  late.To(2.6f, 0.13f, 20.f);
+  CHECK(late.hops == 0);
+  // A teleport, a second with no word: none, nothing kept of one before.
+  Told far;
+  far.known = true;
+  far.To(40.f, 0.1f, 0.f);
+  CHECK(far.hops == 0);
+  Told quiet;
+  quiet.known = true;
+  quiet.To(5.f, 0.1f, 0.f);
+  quiet.To(9.f, 1.f, 0.f);
+  CHECK(quiet.off.y == 0.f);
+  // Two jumps, one before the other is over: never told farther off than one.
+  Told twice;
+  twice.known = true;
+  twice.To(6.f, 0.03f, 0.f);
+  twice.To(6.f, 0.03f, 0.f);
+  twice.To(12.f, 0.03f, 0.f);
+  CHECK(twice.hops == 2);
+  CHECK(twice.farthest <= traffic::kHopMost);
+}
+
+TEST_CASE("traffic: who sees a waiting car; one a partner's car pushed") {
+  const proto::Vec3 eyes{0, 0, 0};
+  CHECK(traffic::LooksAt(eyes, 0.f, {5, 30, 0}));       // before it
+  CHECK_FALSE(traffic::LooksAt(eyes, 0.f, {30, 5, 0})); // beside its way
+  CHECK_FALSE(traffic::LooksAt(eyes, 0.f, {0, -20, 0}));
+  CHECK(traffic::LooksAt(eyes, 3.1415927f, {0, -20, 0})); // turned round
+  CHECK(traffic::LooksAt(eyes, 0.f, {0, -10, 0}));        // by it
+  CHECK_FALSE(traffic::LooksAt(eyes, 0.f, {0, 45, 0}));
+  CHECK_FALSE(traffic::LooksAt(eyes, std::nanf(""), {0, 20, 0}));
+  CHECK_FALSE(traffic::Shoved(1.9f));
+  CHECK(traffic::Shoved(2.f));
+  CHECK_FALSE(traffic::LaneAgain(2.f, 0.f));
+  CHECK(traffic::LaneAgain(2.6f, 0.5f));
+  CHECK_FALSE(traffic::LaneAgain(5.f, 4.f));
+  CHECK(traffic::LaneAgain(8.f, 4.f));
+}
+
+TEST_CASE("traffic: one of ours nobody else has goes from our V's sight too, faded out") {
+  using traffic::Fade;
+  CHECK(traffic::FadeStep(3.9f, false, 10.f, -1.f) == Fade::Wait);
+  CHECK(traffic::FadeStep(4.f, false, 10.f, -1.f) == Fade::Out);
+  CHECK(traffic::FadeStep(96.f, false, 10.f, -1.f) == Fade::Out);
+  CHECK(traffic::FadeStep(96.f, false, 3.f, -1.f) == Fade::Wait); // our V beside it
+  CHECK(traffic::FadeStep(5.f, true, 10.f, -1.f) == Fade::Wait);
+  CHECK(traffic::FadeStep(10.f, true, 10.f, -1.f) == Fade::Out);
+  CHECK(traffic::FadeStep(5.f, false, 10.f, 0.5f) == Fade::Wait);
+  CHECK(traffic::FadeStep(5.f, false, 1.f, 1.f) == Fade::Go);
 }

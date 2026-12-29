@@ -81,6 +81,13 @@ struct Room {
         if (!present.contains(out.to))
           continue;
         if (const auto *commit = std::get_if<proto::TradeCommit>(&out.message)) {
+          if (commit->hold) {
+            auto heard = S(out.to).Hold(*commit);
+            for (const auto &event : heard.events)
+              events[out.to].push_back(event);
+            ToHost(out.to, heard.send);
+            continue;
+          }
           // As the endpoint does: acknowledged every time, applied once.
           const bool fresh = ledger[out.to].insert(commit->id).second;
           if (fresh) {
@@ -500,13 +507,13 @@ TEST_CASE("a message lost at each step: both games end on the host's view") {
     });
     room.Confirm(1);
     room.Confirm(2);
-    CHECK(room.applied[1] == 1);
+    CHECK(room.applied[1] == 0); // its turn comes at 2's answer
     CHECK(room.applied[2] == 0);
-    CHECK(room.table.Busy(2));       // it still has a commit to apply
-    CHECK_FALSE(room.table.Busy(1)); // 1 is done
+    CHECK(room.table.Busy(2));
+    CHECK(room.table.Busy(1));
     room.Pass(trade::kResendUs);
     CHECK(room.applied[2] == 1);
-    CHECK(room.applied[1] == 1); // not sent to 1 again
+    CHECK(room.applied[1] == 1);
     CHECK(room.table.Count() == 0);
   }
   SUBCASE("the word that it was applied") {
@@ -548,7 +555,7 @@ TEST_CASE("a message lost at each step: both games end on the host's view") {
   }
 }
 
-TEST_CASE("a player gone at each step: closed for the other, or applied if it was decided") {
+TEST_CASE("a player gone at each step: closed for the other, decided or not, until it answered") {
   Room room{1, 2};
   SUBCASE("asked") {
     room.Ask(1, 2);
@@ -577,22 +584,25 @@ TEST_CASE("a player gone at each step: closed for the other, or applied if it wa
     room.Confirm(1);
     room.Confirm(2);
     room.Gone(2);
-    // 1 applied (the host said so); the trade is over, nobody is told to
-    // undo anything; 2's game, wherever it is, never applied it.
-    CHECK(room.applied[1] == 1);
+    // 2 goes first, and never answered: 1 has its side back, nothing taken
+    // from it; 2's game, wherever it is, never applied it.
+    CHECK(room.applied[1] == 0);
     CHECK(room.applied[2] == 0);
-    CHECK_FALSE(room.Saw(1, Kind::Closed));
+    CHECK(room.ClosedWith(1) == TradeReason::Gone);
+    CHECK(room.Saw(1, Kind::Returned));
+    CHECK_FALSE(room.S(1).Holding());
     CHECK(room.table.Count() == 0);
   }
-  SUBCASE("decided, the one left has not applied yet") {
+  SUBCASE("decided and answered, the one left has not applied yet") {
     room.Open();
     room.Offer(1, {Item(0xA)});
     room.Offer(2, {}, 100);
-    room.lose = [](auto, auto, const auto &m) {
-      return std::holds_alternative<proto::TradeCommit>(m);
+    room.lose = [](auto, auto to, const auto &m) {
+      return to == 1 && std::holds_alternative<proto::TradeCommit>(m);
     };
     room.Confirm(1);
     room.Confirm(2);
+    CHECK(room.applied[2] == 1);
     room.Gone(2);
     CHECK(room.table.Count() == 1);
     room.lose = nullptr;
@@ -629,6 +639,7 @@ TEST_CASE("a player gone at each step: closed for the other, or applied if it wa
       room.ToHost(1, {proto::Trade{.id = id, .verb = TradeVerb::Applied}});
       room.ToHost(2, {proto::Trade{.id = id, .verb = TradeVerb::Applied}});
       CHECK(room.table.Count() == 0);
+      CHECK(room.applied[1] == 1); // its side held again, given once
     }
     SUBCASE("gone, neither to be known again: forgotten") {
       room.Gone(1);
@@ -1063,35 +1074,35 @@ TEST_CASE("the host's table: a word at the wrong moment moves nothing") {
   SUBCASE("after the commit an offer, a withdrawal, an agreement change nothing of it") {
     Alone t;
     t.Say(1, TradeVerb::Confirm, 1, 1);
-    REQUIRE(Alone::Commits(t.Say(2, TradeVerb::Confirm, 1, 1)).size() == 2);
+    REQUIRE(Alone::Commits(t.Say(2, TradeVerb::Confirm, 1, 1)).size() == 1);
     for (const proto::PlayerId who : {1, 2}) {
       CAPTURE(int(who));
       CHECK(t.Lay(who, 9, 99).empty());
       CHECK(t.Say(who, TradeVerb::Withdraw).empty());
       CHECK(t.Say(who, TradeVerb::Confirm, 1, 1).empty());
     }
-    CHECK(t.ToldAgain(10, 20) == Told{1, 2});
+    CHECK(t.ToldAgain(10, 20) == Told{2});
     // A close of the table for another reason than a leave: decided all the same.
     t.table.Drop(1, TradeReason::Cancelled);
-    CHECK(t.ToldAgain(10, 20) == Told{1, 2});
+    CHECK(t.ToldAgain(10, 20) == Told{2});
   }
-  SUBCASE("each is told the commit again until it has answered, whichever answers first") {
-    for (const proto::PlayerId first : {1, 2}) {
-      CAPTURE(int(first));
-      const auto last = static_cast<proto::PlayerId>(3 - first);
-      Alone t;
-      // (Before there is a commit, an answer to it is nothing.)
-      t.Say(last, TradeVerb::Applied);
-      t.Say(1, TradeVerb::Confirm, 1, 1);
-      t.Say(2, TradeVerb::Confirm, 1, 1);
-      CHECK(t.ToldAgain(10, 20) == Told{1, 2});
-      t.Say(first, TradeVerb::Applied);
-      CHECK(t.ToldAgain(10, 20) == Told{last});
-      t.Say(last, TradeVerb::Applied);
-      CHECK(t.ToldAgain(10, 20).empty());
-      CHECK_FALSE(t.table.Busy(1));
-      CHECK_FALSE(t.table.Busy(2));
-    }
+  SUBCASE("each is told the commit again until it has answered, the host's V last") {
+    Alone t;
+    // (Before there is a commit, an answer to it is nothing.)
+    t.Say(2, TradeVerb::Applied);
+    t.Say(1, TradeVerb::Confirm, 1, 1);
+    t.Say(2, TradeVerb::Confirm, 1, 1);
+    CHECK(t.ToldAgain(10, 20) == Told{2});
+    // (Nor is the host's before the guest's.)
+    CHECK(t.Say(1, TradeVerb::Applied).empty());
+    CHECK(t.ToldAgain(10, 20) == Told{2});
+    CHECK(Alone::Commits(t.Say(2, TradeVerb::Applied)).contains(1));
+    CHECK(t.Say(2, TradeVerb::Applied).empty()); // once
+    CHECK(t.ToldAgain(10, 20) == Told{1});
+    t.Say(1, TradeVerb::Applied);
+    CHECK(t.ToldAgain(10, 20).empty());
+    CHECK_FALSE(t.table.Busy(1));
+    CHECK_FALSE(t.table.Busy(2));
   }
   SUBCASE("a side that changes takes the other's agreement off, whichever changes") {
     for (const proto::PlayerId changes : {1, 2}) {
@@ -1102,8 +1113,8 @@ TEST_CASE("the host's table: a word at the wrong moment moves nothing") {
       t.Lay(changes, 2, 30);
       CHECK(Alone::Commits(t.Say(changes, TradeVerb::Confirm, 2, 1)).empty());
       // It agrees to the table as it is now.
-      CHECK(Alone::Commits(t.Say(agreed, TradeVerb::Confirm, 1, 2)).size() == 2);
-      CHECK(t.ToldAgain(changes == 1 ? 30 : 10, changes == 2 ? 30 : 20) == Told{1, 2});
+      CHECK(Alone::Commits(t.Say(agreed, TradeVerb::Confirm, 1, 2)).size() == 1);
+      CHECK(t.ToldAgain(changes == 1 ? 30 : 10, changes == 2 ? 30 : 20) == Told{2});
     }
   }
   SUBCASE("an older offer, and one in the other's name") {
@@ -1116,8 +1127,8 @@ TEST_CASE("the host's table: a word at the wrong moment moves nothing") {
     CHECK(passed[0].to == 1);
     CHECK(std::get<proto::TradeOffer>(passed[0].message).player == 2);
     t.Say(1, TradeVerb::Confirm, 3, 2);
-    CHECK(Alone::Commits(t.Say(2, TradeVerb::Confirm, 2, 3)).size() == 2);
-    CHECK(t.ToldAgain(30, 60) == Told{1, 2});
+    CHECK(Alone::Commits(t.Say(2, TradeVerb::Confirm, 2, 3)).size() == 1);
+    CHECK(t.ToldAgain(30, 60) == Told{2});
   }
   SUBCASE("agreeing at a table not opened yet agrees to nothing") {
     Alone asked;
@@ -1222,7 +1233,7 @@ TEST_CASE("trades cut by a leave are kept for its return: the newest 32, the old
     const proto::Trade yes{.id = id, .verb = TradeVerb::Confirm, .mine = 1, .theirs = 1};
     table.On(from, yes, now, present);
     const auto out = table.On(to, yes, now, present);
-    REQUIRE(out.size() == 3);
+    REQUIRE(out.size() == 2); // the agreement, and the commit to one of them
     table.On(from, proto::Trade{.id = id, .verb = TradeVerb::Applied}, now, present);
     return id;
   };
@@ -1230,16 +1241,25 @@ TEST_CASE("trades cut by a leave are kept for its return: the newest 32, the old
   const auto waiting = decided(3, 4); // 4 is here, slow to answer
   for (std::size_t i = 0; i < trade::kUnsettledKept + 5; ++i) {
     cut.push_back(decided(1, 2));
-    CHECK(table.Drop(2, TradeReason::Gone, "B").empty());
+    CHECK(table.Drop(2, TradeReason::Gone, "B").size() == 1); // 1 has its side back
   }
   CHECK(table.Count() == trade::kUnsettledKept + 1);
   CHECK(table.Busy(4)); // one still being told is not among them
   CHECK_FALSE(table.Busy(1));
   // Someone of another name is told of none.
   CHECK(table.Back(5, "C", now).empty());
-  // Back, under another id: told of each one kept, newest or not, itself
-  // the giver of its side.
-  const auto told = table.Back(6, "B", now);
+  // Back, under another id: the host's V holds its side again, then it is told
+  // of each one kept, newest or not, itself the giver of its side.
+  const auto held = table.Back(6, "B", now);
+  std::vector<trade::Out> told;
+  for (const auto &out : held) {
+    CHECK(out.to == 1);
+    const auto &commit = std::get<proto::TradeCommit>(out.message);
+    CHECK(commit.hold);
+    for (const auto &next :
+         table.On(1, proto::Trade{.id = commit.id, .verb = TradeVerb::Confirm}, now, present))
+      told.push_back(next);
+  }
   REQUIRE(told.size() == trade::kUnsettledKept);
   std::set<proto::TradeId> ids;
   for (const auto &out : told) {
@@ -1253,10 +1273,225 @@ TEST_CASE("trades cut by a leave are kept for its return: the newest 32, the old
   CHECK(ids == std::set<proto::TradeId>(cut.begin() + 5, cut.end()));
   CHECK_FALSE(ids.contains(waiting));
   // Answered, each is over; told once more it is not.
-  for (const auto id : ids)
-    table.On(6, proto::Trade{.id = id, .verb = TradeVerb::Applied}, now, present);
+  for (const auto id : ids) {
+    const auto last = table.On(6, proto::Trade{.id = id, .verb = TradeVerb::Applied}, now, present);
+    REQUIRE(last.size() == 1);
+    CHECK(last[0].to == 1);
+    CHECK(table.On(6, proto::Trade{.id = id, .verb = TradeVerb::Applied}, now, present).empty());
+    table.On(1, proto::Trade{.id = id, .verb = TradeVerb::Applied}, now, present);
+  }
   CHECK(table.Count() == 1);
   CHECK(table.Back(7, "B", now).empty());
+}
+
+TEST_CASE("a trade a guest never answered goes through the host's save to another evening") {
+  const std::set<proto::PlayerId> present{1, 2, 3};
+  std::uint64_t now = 1'000'000;
+  const auto nameOf = [](proto::PlayerId player) {
+    return player == 2 ? std::string("B") : player == 3 ? std::string("C") : std::string();
+  };
+  // `from` and `to` agree and it is decided; none has applied it.
+  const auto decide = [&](trade::Table &table, proto::PlayerId from, proto::PlayerId to,
+                          std::uint32_t count) {
+    const auto id = proto::MakeTradeId(from, count);
+    now += 1'000;
+    table.On(from, proto::Trade{.id = id, .to = to, .verb = TradeVerb::Request}, now, present);
+    table.On(to, proto::Trade{.id = id, .verb = TradeVerb::Accept}, now, present);
+    table.On(from, proto::TradeOffer{.id = id, .revision = 1, .items = {Item(0xA, 1, 7)}}, now);
+    table.On(to, proto::TradeOffer{.id = id, .revision = 1, .money = 50}, now);
+    const proto::Trade yes{.id = id, .verb = TradeVerb::Confirm, .mine = 1, .theirs = 1};
+    table.On(from, yes, now, present);
+    REQUIRE(table.On(to, yes, now, present).size() >= 2);
+    return id;
+  };
+  const auto applied = [&](trade::Table &table, proto::PlayerId player, proto::TradeId id) {
+    table.On(player, proto::Trade{.id = id, .verb = TradeVerb::Applied}, now, present);
+  };
+  trade::Table first;
+  CHECK(first.LeftOver(1, nameOf).empty());
+
+  SUBCASE("with the host: said again to that name, once, then forgotten") {
+    const auto id = decide(first, 1, 2, 9);
+    // Our own side is held for it: no save is made now.
+    CHECK(first.LeftOver(1, nameOf).empty());
+    // It is gone before it answered: our side is ours again, the trade kept.
+    first.Drop(2, TradeReason::Gone, "B");
+    const auto here = first.LeftOver(1, nameOf);
+    REQUIRE(here.size() == 1);
+    const auto words = trade::PackedUnsettled(here, 1);
+    REQUIRE(trade::UnpackedUnsettled(words, 1) == here);
+
+    trade::Table next;
+    next.Keep(trade::UnpackedUnsettled(words, 1));
+    next.Keep(trade::UnpackedUnsettled(words, 1)); // (the save loaded again)
+    CHECK(next.Count() == 1);
+    CHECK_FALSE(next.Busy(1));
+    CHECK(next.Tick(now + 500'000'000).empty());
+    CHECK(next.LeftOver(1, nameOf) == here); // kept by the next save too
+    CHECK(next.Back(4, "C", now).empty());
+    const auto held = next.Back(3, "B", now);
+    REQUIRE(held.size() == 1);
+    CHECK(held[0].to == 1);
+    CHECK(std::get<proto::TradeCommit>(held[0].message).hold);
+    const auto told = next.On(1, proto::Trade{.id = id, .verb = TradeVerb::Confirm}, now, present);
+    REQUIRE(told.size() == 1);
+    CHECK(told[0].to == 3);
+    const auto &commit = std::get<proto::TradeCommit>(told[0].message);
+    CHECK_FALSE(commit.hold);
+    CHECK(commit.id == id);
+    CHECK(commit.first.player == 1);
+    CHECK(commit.first.items == std::vector{Item(0xA, 1, 7)});
+    CHECK(commit.second.player == 3);
+    CHECK(commit.second.money == 50);
+    applied(next, 3, id);
+    CHECK(next.Count() == 1); // ours is given now
+    applied(next, 1, id);
+    CHECK(next.Count() == 0);
+    CHECK(next.LeftOver(1, nameOf).empty());
+    // The save of before loaded inside the session: over is over.
+    next.Keep(trade::UnpackedUnsettled(words, 1));
+    CHECK(next.Count() == 0);
+  }
+  SUBCASE("between two guests, both gone: each told of its own side, whatever its id") {
+    const auto id = decide(first, 2, 3, 9);
+    first.Drop(2, TradeReason::Gone, "B");
+    first.Drop(3, TradeReason::Gone, "C");
+    trade::Table next;
+    next.Keep(trade::UnpackedUnsettled(trade::PackedUnsettled(first.LeftOver(1, nameOf), 1), 1));
+    REQUIRE(next.Count() == 1);
+    // One alone: the other's side was given back to it, nothing goes on.
+    CHECK(next.Back(3, "B", now).empty());
+    // The other comes under the id the first had.
+    const auto c = next.Back(2, "C", now);
+    REQUIRE(c.size() == 1);
+    CHECK(c[0].to == 2);
+    CHECK(std::get<proto::TradeCommit>(c[0].message).hold);
+    CHECK(std::get<proto::TradeCommit>(c[0].message).first.player == 3);
+    CHECK(std::get<proto::TradeCommit>(c[0].message).second.player == 2);
+    const auto b = next.On(2, proto::Trade{.id = id, .verb = TradeVerb::Confirm}, now, present);
+    REQUIRE(b.size() == 1);
+    CHECK(b[0].to == 3);
+    applied(next, 3, id);
+    applied(next, 2, id);
+    CHECK(next.Count() == 0);
+  }
+  SUBCASE("a game that would not know it again is not waited for") {
+    const auto id = decide(first, 2, 3, 9);
+    applied(first, 2, id);
+    CHECK(first.LeftOver(1, nameOf).size() == 1);
+    CHECK(first.LeftOver(1, [](proto::PlayerId) { return std::string(); }).empty());
+  }
+  SUBCASE("the newest are kept, the oldest first") {
+    for (std::uint32_t i = 1; i <= trade::kUnsettledSaved + 3; ++i) {
+      decide(first, 1, 2, i);
+      first.Drop(2, TradeReason::Gone, "B");
+    }
+    const auto left = first.LeftOver(1, nameOf);
+    REQUIRE(left.size() == trade::kUnsettledSaved);
+    CHECK(left.front().commit.id == proto::MakeTradeId(1, 4));
+    CHECK(left.back().commit.id == proto::MakeTradeId(1, trade::kUnsettledSaved + 3));
+    trade::Table next;
+    next.Keep(left);
+    CHECK(next.LeftOver(1, nameOf) == left);
+  }
+  SUBCASE("a save's words cut, of another version or spoilt give nothing wrong") {
+    decide(first, 1, 2, 9);
+    first.Drop(2, TradeReason::Gone, "B");
+    const auto words = trade::PackedUnsettled(first.LeftOver(1, nameOf), 1);
+    for (std::size_t n = 0; n < words.size(); ++n)
+      CHECK(trade::UnpackedUnsettled({words.begin(), words.begin() + static_cast<long>(n)}, 1)
+                .empty());
+    auto other = words;
+    other[0] ^= 1;
+    CHECK(trade::UnpackedUnsettled(other, 1).empty());
+    other = words;
+    other[2] = ~0ull; // a name's length
+    CHECK(trade::UnpackedUnsettled(other, 1).empty());
+  }
+}
+
+TEST_CASE("one side after the other: the guest first, the host's V at its answer") {
+  Room room{1, 2};
+  room.Open();
+  room.Offer(1, {Item(0xA)});
+  room.Offer(2, {}, 100);
+  bool deaf = true; // 2's answers are lost
+  room.lose = [&](auto from, auto to, const auto &m) {
+    return deaf && from == 2 && to == 0 && IsVerb(m, TradeVerb::Applied);
+  };
+  room.Confirm(1);
+  room.Confirm(2);
+  CHECK(room.applied[2] == 1);
+  CHECK(room.applied[1] == 0);
+  CHECK(room.S(1).Holding());
+  CHECK(room.table.Busy(1));
+  SUBCASE("asked again each second until it is heard; then once, however often it is said") {
+    room.Pass(trade::kResendUs);
+    CHECK(room.applied[1] == 0);
+    deaf = false;
+    room.Pass(trade::kResendUs);
+    CHECK(room.applied[1] == 1);
+    CHECK(room.applied[2] == 1);
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK(room.table.Count() == 0);
+  }
+  SUBCASE("gone unheard, back: the side is held again, then given") {
+    room.ToPlayers(room.table.Drop(2, TradeReason::Gone, "B"));
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK(room.Saw(1, Kind::Returned));
+    CHECK_FALSE(room.table.Busy(1));
+    deaf = false;
+    room.ToPlayers(room.table.Back(2, "B", room.now));
+    CHECK(room.Saw(1, Kind::Held));
+    CHECK(room.applied[1] == 1);
+    CHECK(room.table.Count() == 0);
+  }
+  SUBCASE("gone unheard, back, the side spent meanwhile: nothing moves, both are told") {
+    const auto id = room.S(1).Held().id;
+    room.ToPlayers(room.table.Drop(2, TradeReason::Gone, "B"));
+    const auto asked = room.table.Back(2, "B", room.now);
+    REQUIRE(asked.size() == 1);
+    CHECK(asked[0].to == 1);
+    room.ToHost(1,
+                {proto::Trade{.id = id, .verb = TradeVerb::Close, .reason = TradeReason::Short}});
+    CHECK(room.Saw(2, Kind::Short));
+    CHECK(room.applied[1] == 0);
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK(room.table.Count() == 0);
+    // Said again by a late answer: over is over.
+    deaf = false;
+    room.ToHost(2, {proto::Trade{.id = id, .verb = TradeVerb::Applied}});
+    CHECK(room.applied[1] == 0);
+  }
+  SUBCASE("gone again as the side was held again: it comes back again") {
+    room.ToPlayers(room.table.Drop(2, TradeReason::Gone, "B"));
+    room.ToPlayers(room.table.Back(2, "B", room.now)); // (deaf still)
+    CHECK(room.S(1).Holding());
+    room.ToPlayers(room.table.Drop(2, TradeReason::Gone, "B"));
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK(room.applied[1] == 0);
+    CHECK(room.table.Count() == 1);
+  }
+}
+
+TEST_CASE("two guests: the second gone after the first applied is told at its return") {
+  Room room{1, 2, 3};
+  room.Ask(2, 3);
+  room.Answer(3, true);
+  room.Offer(2, {Item(0xA)});
+  room.Offer(3, {}, 100);
+  room.lose = [](auto, auto to, const auto &m) {
+    return to == 3 && std::holds_alternative<proto::TradeCommit>(m);
+  };
+  room.Confirm(2);
+  room.Confirm(3);
+  CHECK(room.applied[2] == 1);
+  room.ToPlayers(room.table.Drop(3, TradeReason::Gone, "C"));
+  CHECK_FALSE(room.Saw(2, Kind::Closed)); // it applied: it stands
+  room.lose = nullptr;
+  room.ToPlayers(room.table.Back(3, "C", room.now));
+  CHECK(room.applied[3] == 1);
+  CHECK(room.table.Count() == 0);
 }
 
 TEST_CASE("settling a commit against what was held") {
@@ -1326,7 +1561,7 @@ TEST_CASE("trade messages: encoding, limits, one-shots") {
 
   // Out of range: refused at the door.
   CHECK_FALSE(Decode(Encode(Trade{.verb = static_cast<TradeVerb>(6)})).has_value());
-  CHECK_FALSE(Decode(Encode(Trade{.reason = static_cast<TradeReason>(13)})).has_value());
+  CHECK_FALSE(Decode(Encode(Trade{.reason = static_cast<TradeReason>(14)})).has_value());
   TradeOffer big;
   big.items.resize(kMaxTradeItems + 1);
   CHECK_FALSE(Decode(Encode(big)).has_value());
@@ -1574,6 +1809,47 @@ TEST_CASE("a party that vanishes: closed for the other before the commit, applie
     back.endpoint->SendTrade(proto::Trade{.id = back.seat.Give().id, .verb = TradeVerb::Applied});
     REQUIRE(Until({&t.host, &t.a, &back}, [&] { return t.host.endpoint->Trades().Count() == 0; }));
     CHECK(t.a.applied == 1);
+  }
+  SUBCASE("decided, a game that settles gone for the evening: said again in the next session") {
+    const auto port = NextPort();
+    std::string error;
+    const Identity settles{.name = "b", .settlesTrades = true};
+    Game host, b;
+    host.endpoint = Endpoint::Host({"host"}, port, error, kFast);
+    b.endpoint = Endpoint::Join(settles, "127.0.0.1", port, error, kFast);
+    REQUIRE((host.endpoint && b.endpoint));
+    REQUIRE(Until({&host, &b}, [&] { return b.endpoint->Players().size() == 2; }));
+    CHECK(host.endpoint->TradesLeftOver().empty());
+    host.Send(host.seat.Ask(b.endpoint->You(), net::NowUs()));
+    REQUIRE(Until({&host, &b}, [&] { return b.Saw(Kind::Asked); }));
+    b.Send(b.seat.Answer(true, net::NowUs()));
+    REQUIRE(Until({&host, &b}, [&] { return host.seat.Is() == Seat::State::Open; }));
+    host.Send(host.seat.Offer({Item(0xA)}, 0, 0));
+    REQUIRE(Until({&host, &b}, [&] { return b.seat.Theirs().revision == 1; }));
+    host.Send(host.seat.Confirm());
+    b.Send(b.seat.Confirm());
+    REQUIRE(Until({&host, &b}, [&] { return b.applied >= 1; }));
+    b.endpoint.reset();
+    REQUIRE(Until({&host}, [&] { return host.endpoint->Players().size() == 1; }));
+    CHECK(host.applied == 0); // it never answered: the host's side is its own again
+    CHECK(host.ClosedWith() == TradeReason::Gone);
+    const auto words = host.endpoint->TradesLeftOver();
+    REQUIRE_FALSE(words.empty());
+    host.endpoint.reset();
+
+    const auto again = NextPort();
+    Game evening, back;
+    evening.endpoint = Endpoint::Host({"host"}, again, error, kFast);
+    REQUIRE(evening.endpoint);
+    evening.endpoint->KeepTrades(words);
+    CHECK(evening.endpoint->TradesLeftOver() == words);
+    back.endpoint = Endpoint::Join(settles, "127.0.0.1", again, error, kFast);
+    REQUIRE(Until({&evening, &back}, [&] { return back.applied >= 1; }));
+    CHECK(back.seat.Take().items == std::vector{Item(0xA)});
+    back.endpoint->SendTrade(proto::Trade{.id = back.seat.Give().id, .verb = TradeVerb::Applied});
+    REQUIRE(Until({&evening, &back}, [&] { return evening.endpoint->Trades().Count() == 0; }));
+    CHECK(evening.endpoint->TradesLeftOver().empty());
+    CHECK(evening.applied == 1); // the host's side goes now, once
   }
   SUBCASE("the host vanishes mid-trade: the guests' session is over, nothing applied") {
     s.b.Send(s.b.seat.Answer(true, net::NowUs()));

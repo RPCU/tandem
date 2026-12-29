@@ -50,10 +50,12 @@ startup, `main.cpp` `CheckInstallation`):
   (`Install.mods` stays the fingerprint of the names; release.md).
 - **In words** (`Endpoint` raises `events::RemoteMods` with a
   `mods::Comparison`; `Mods.reds` words it from the counts, English and
-  French): a notice at the join and a line in the co-op status panel, for
+  French): a line in the co-op menu's Partners' mods and in the log, for
   example "Judy has mods you don't (3): 2 with new items (shown as similar
   vanilla ones), 1 changing gameplay (the host's rules apply to shared
-  enemies)". **The join is never refused for mods.** The log has
+  enemies)"; at the join a short notice says that the mods differ and where
+  that list is (`Mods-DifferWhere`), none when only mods of one's own looks
+  or sounds do. **The join is never refused for mods.** The log has
   `mods::Describe`'s words, `last-session.txt` and the bug report too.
 - Guests compare with the host only (like `Install`).
 
@@ -82,6 +84,14 @@ Each stand-in is checked to exist in this game before it is used.
 | effect              | a status effect on an NPC (`NpcEffect`, a handed-over NPC's)                                                                          | none                                             | none: not applied                                                                                                                                                                                                                  |
 | radio               | `VehicleRadio`'s station                                                                                                              | none                                             | the radio off: a station past the game's own (`RadioStationDataProvider.GetStationsCount`) is a mod's (radioExt numbers its own after them); the driver sends one as off too                                                       |
 
+- **A record of another kind is as one our game lacks** (`mods::ClassesOf`,
+  the TweakDB record's own class): a character named as a car is never handed
+  to the engine as one. A look's piece is a resource, whose kind is known only
+  once it is loaded: the plugin loads it and reads its class before the engine is
+  given it (`lookkind.cpp`, `puppets::PieceStep`; one that is no `.app` ends
+  the game, research `appearance.md` §13.528), else it is left off, told as
+  any piece of a mod we lack. Test: "a record of
+  another kind…" (`tests/mods_test.cpp`).
 - **Items are refused, never lost.** A dropped bag's stack our game lacks is
   left out of our copy (`Loot.reds`: taken here, so it stays in the host's
   bag for a player who has it, the dropper included); a shared quest item
@@ -107,8 +117,9 @@ shown as Items.Preset_Lexington_Default`); the player gets **one notice
   others show unless `notices = minimal`.
 - **The other side is told too**: our game sends `proto::Substitutes`
   (appended) to the owner of the records, through the host, once per new
-  kind; their player reads "Judy sees 3 of your things as vanilla ones:
-  mods they don't have". Nothing is blocked.
+  kind; their log reads "Judy sees 3 of your things as vanilla ones:
+  mods they don't have" (a notice until 2026-12-26: one more at every join, and
+  Judy's own game tells Judy). Nothing is blocked.
 - A replaced record is what our game knows the thing as: what our scripts
   send back about it (a hand-over of a modded NPC to us) names the stand-in.
 
@@ -180,13 +191,14 @@ shown as Items.Preset_Lexington_Default`); the player gets **one notice
   `weather::FollowHost`): a guest whose weather leaves the host's, 15 s
   after it set it, with no change of the host's weather name (the host's
   unchanged 10 s repeat is no change; another mod set ours) gets
-  the host's back at once, at a higher priority (`SetWeather(weather, 2.0,
-100u)`), and is told once a session ("Another mod changes your weather: in
+  the host's back at once, at the engine's highest priority
+  (`engine::LaySky`), and is told once a session ("Another mod changes your weather: in
   co-op the host's weather stays"). Redscript cannot block the mod's own
   call: `WeatherSystem.SetWeather` is native, and CET calls it directly.
 - **A mod's slow motion is a time bubble** (`Time.reds` `Unexplained`, core
   `TimeBubbles::UnexplainedSlow`; `time.md`): any global slow motion no
-  reason tandem follows explains, with no local one on, is shared as a
+  reason tandem follows explains, with no local one on (photo mode's, a
+  menu's: `time.md`), is shared once it has lasted 0.25 s as a
   bubble with its factor and said once ("A mod slowed time: shared as a time
   bubble around you"). The reason's name cannot be read (the time system's
   natives cannot be wrapped), so this needs no list of mods
@@ -317,6 +329,34 @@ with tandem; 20 overlaps with tandem's wraps, all chains:
 - ImmersiveVDialogueExpanded: CET overrides of the dialogue UI that call
   the original; tandem writes the host's choice hubs into that UI
   (`Dialogue.reds`): to check in game.
+
+### Widely used script mods, offline (2026-12-26)
+
+The published sources of the mods below, read by `tools/mods-check.py`;
+djkovrik's (all but HUD Painter and the two add-ons named last) and
+Equipment-EX also compiled beside tandem by scc 0.5.32, together with the
+sample install's own (`TANDEM_REDSCRIPT_BASE=` a copy of the base with their
+folders in `r6/scripts`): no error, no warning in ours. **Not run in the
+game.**
+
+- djkovrik's collection (CP77Mods: Limited HUD, Wannabe Edgerunner, Virtual
+  Atelier and its delivery, Revised Backpack, Enhanced Craft, HUDitor,
+  Virtual Car Dealer, Combat Awareness, Muted Markers, Metro Pocket Guide,
+  Vehicle Summon Tweaks…), Equipment-EX, Mod Settings, ArchiveXL, Let There
+  Be Flight, World Builder, AppearanceMenuMod, Native Settings UI, RadioExt.
+- **One conflict**: Immersive Timeskip replaces
+  `TimeskipGameController.OnUninitialize`. tandem's wrap goes round it and
+  still tells the others that the wheel closed; `Apply` and `Cancel`, which
+  ask them, are not touched. Its world goes on during the skip, a guest's
+  own choice.
+- **Two order-sensitive**, each calling the original: Native Settings UI on
+  `AddMenuItem` (the pause menu's entries), RadioExt on
+  `QuickSlotsManager.SendRadioEvent`. Everything else chains.
+- **What stops every script mod is one that lacks its own library**: HUD
+  Painter and Custom Map Markers' exporter without RedFileSystem and RedData,
+  Virtual Car Dealer's ClaimVehicles add-on without that mod. The game then
+  runs no script at all, tandem's neither, and names the mod in its window;
+  INSTALL.md says how to read it.
 
 ## Verify in game
 

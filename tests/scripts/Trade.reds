@@ -89,7 +89,8 @@ public abstract class VmStubsTrade {
   public static func TandemTrade_TradeStatAt(side: Int32, index: Int32, stat: Int32) -> TandemTradeStat {
     let line = TandemVmTestTradeBag.Line(side, index);
     let said: TandemTradeStat;
-    said.stat = EnumInt(gamedataStatType.Quality);
+    let odd = TandemVmGetInt("oddStat");
+    said.stat = odd > 0 ? odd : EnumInt(gamedataStatType.Quality);
     said.value = line.tier;
     return said;
   }
@@ -269,6 +270,22 @@ public class TandemVmTestTrade {
     TandemVmEqualStr(TandemTradeTable.WhyNot(player, null), "Trade-Not-Inventory", "no item data");
   }
 
+  // Their game put a quest item, a keycard or something that cannot leave a V
+  // on the table (it alone judged it): shown, and never agreed to.
+  public static func TestAQuestItemOfTheirsIsNotAgreedTo() -> Void {
+    VmScene.Reset();
+    let none: array<CName>;
+    let jacket = TandemVmTestTrade.Item(t"Items.Jacket_01_basic_01", gamedataItemType.Clo_OuterChest, none);
+    let quest = TandemVmTestTrade.Item(t"Items.Quest_01", gamedataItemType.Gen_Misc, [n"Quest"]);
+    let card = TandemVmTestTrade.Item(t"Items.Keycard_01", gamedataItemType.Gen_Keycard, none);
+    let table = new TandemTradeTable();
+    TandemVmAssert(!table.VmTestTheirs(jacket), "a jacket: agreed to");
+    TandemVmAssert(table.VmTestTheirs(quest), "a quest item: not");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Trade-NotForTrade: Not for trade: a quest item", "said");
+    table = new TandemTradeTable();
+    TandemVmAssert(table.VmTestTheirs(card), "a keycard: not");
+  }
+
   public static func TestWhyClosed() -> Void {
     TandemVmEqualStr(TandemTradeTable.WhyClosed(1), "Trade-Declined", "declined");
     TandemVmEqualStr(TandemTradeTable.WhyClosed(7), "Trade-Left", "gone");
@@ -277,8 +294,8 @@ public class TandemVmTestTrade {
   }
 
   // The storage screen at our own stash or a car's trunk while our V's
-  // record is in force (progress::Home::StorageLocked, its doctest in
-  // tests/vrecord_test.cpp): the move never reaches the transaction system
+  // record is in force and cannot answer for the item (no record here;
+  // what it can: tests/scripts/Stored.reds): the move never reaches the transaction system
   // (none in the VM: a call would fail the test), the gun stays on our V,
   // and the refusal is logged (the notice beside it: Text.reds' key).
   public static func TestStorageLocked() -> Void {
@@ -294,6 +311,49 @@ public class TandemVmTestTrade {
     TandemVmAssert(items.HasItem(player, gun), "the gun still on our V");
     TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "a storage move refused"), "the refusal logged");
     TandemVmSetInt("storageLocked", 0);
+  }
+
+  // The trade ended and its screen is still up, or comes up only then (a fight
+  // as they accept: closed before the game drew it): it is no storage on the
+  // partner's body. Nothing moves there, its body's own things are not listed,
+  // and the screen is closed.
+  public static func TestScreenAfterTheTrade() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let body = VmScene.Car(603ul, t"Vehicle.Test", new Vector4(2.0, 0.0, 0.0, 1.0));
+    let table = new TandemTradeTable();
+    table.VmTestOver(system, body.GetEntityID());
+    system.m_trade = table;
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    let gun = ItemID.FromTDBID(t"Items.VmGun");
+    items.GiveItem(player, gun, 1);
+    let screen = new VendorDataManager();
+    screen.m_VendorObject = body;
+    screen.TransferItem(player, body, items.GetItemData(player, gun), 1);
+    TandemVmAssert(items.HasItem(player, gun), "the gun still on our V");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "the trade is over: nothing moves"), "the refusal logged");
+    TandemVmEqualInt(ArraySize(screen.GetStorageItems()), 0, "nothing of the partner's body listed");
+    let late = new VmLateScreen();
+    table.Late(late);
+    table.CloseLate();
+    TandemVmEqualInt(late.vmClosed, 1, "the late screen closed");
+    table.CloseLate();
+    TandemVmEqualInt(late.vmClosed, 1, "once");
+  }
+}
+
+@addMethod(TandemTradeTable)
+public func VmTestOver(system: ref<TandemSystem>, on: EntityID) -> Void {
+  this.m_system = system;
+  this.m_tableOn = on;
+}
+
+public class VmLateScreen extends FullscreenVendorGameController {
+  public let vmClosed: Int32;
+
+  public func TandemTradeClose() -> Void {
+    this.vmClosed += 1;
   }
 }
 
@@ -352,6 +412,16 @@ public func VmTestApply() -> Void {
 @addMethod(TandemTradeTable)
 public func VmTestCovers(side: Int32) -> Bool {
   return this.Covers(side);
+}
+
+@addMethod(TandemTradeTable)
+public func VmTestUnchanged(side: Int32) -> Bool {
+  return this.Unchanged(side);
+}
+
+@addMethod(TandemTradeTable)
+public func VmTestHoldAgain() -> Void {
+  this.HoldAgain("Rook");
 }
 
 @addMethod(TandemTradeTable)
@@ -451,6 +521,25 @@ public class TandemVmTestTradeUnique {
     TandemVmAssert(!table.VmTestCovers(7), "and no more once given");
   }
 
+  // Cut off, our side given back to us, and its other party back: all of it is
+  // taken out again; a pistol upgraded or fitted since is not what we agreed to.
+  public static func TestASideHeldAgain() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let player = GetPlayer(GetGameInstance());
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 3.0, TDBID.None());
+    items.GiveItem(player, ItemID.FromTDBID(t"Items.VmJunk"), 5);
+    TandemVmTestTradeBag.Say(4, t"Items.VmPistol", 71u, 1, 3.0, TDBID.None());
+    TandemVmTestTradeBag.Say(4, t"Items.VmJunk", 0u, 2, 0.0, TDBID.None());
+    TandemVmTestTradeBag.Say(7, t"Items.VmPistol", 71u, 1, 2.0, TDBID.None());
+    TandemVmAssert(table.VmTestUnchanged(4), "as it was");
+    TandemVmAssert(!table.VmTestUnchanged(7), "upgraded since: not it");
+    table.VmTestHoldAgain();
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmPistol", 71u), 0, "the pistol held");
+    TandemVmEqualInt(items.GetItemQuantity(player, ItemID.FromTDBID(t"Items.VmJunk")), 3, "two of the five");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "that was cut off goes on: 2 stacks and 0 eddies of ours held for it again"), "said");
+  }
+
   // The pistol sold since: our V does not hold its side, and a commit takes
   // nothing for it (another pistol stays) and says so.
   public static func TestNoneLeftIsShort() -> Void {
@@ -502,6 +591,34 @@ public class TandemVmTestTradeUnique {
     TandemVmTestTradeBag.Say(6, t"Items.VmPistol", 71u, 1, 4.0, TDBID.None());
     table.VmTestApply();
     TandemVmAssert(items.HasItem(player, worn) && !items.HasItem(player, spare), "the one not worn");
+  }
+
+  // What theirs says of its item is set for good and saved with our V: only
+  // the stats a trade carries, no value past any the game gives.
+  public static func TestAStatNoTradeCarriesIsNeverSet() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let quality = EnumInt(gamedataStatType.Quality);
+    let blocked = EnumInt(gamedataStatType.ScalingBlocked);
+    TandemVmTestTradeBag.Say(3, t"Items.VmPistol", 71u, 1, 4.0, TDBID.None());
+    TandemVmSetStr("saved", "");
+    table.VmTestReceive(3);
+    TandemVmAssert(StrContains(TandemVmGetStr("saved"), s"\(quality) +4"), "its tier: " + TandemVmGetStr("saved"));
+    TandemVmAssert(StrContains(TandemVmGetStr("saved"), s"\(blocked) +1"), "not scaled to our V");
+    for odd in [60000, EnumInt(gamedataStatType.Health)] {
+      let other = TandemVmTestTradeUnique.Table();
+      TandemVmTestTradeBag.Say(3, t"Items.VmPistol", 71u, 1, 4.0, TDBID.None());
+      TandemVmSetInt("oddStat", odd);
+      TandemVmSetStr("saved", "");
+      other.VmTestReceive(3);
+      TandemVmAssert(!StrContains(TandemVmGetStr("saved"), s"\(odd) +"), s"stat \(odd) set: " + TandemVmGetStr("saved"));
+      TandemVmAssert(StrContains(TandemVmGetStr("saved"), s"\(blocked) +1"), "the item comes all the same");
+    }
+    let last = TandemVmTestTradeUnique.Table();
+    TandemVmTestTradeBag.Say(3, t"Items.VmPistol", 71u, 1, 5000000.0, TDBID.None());
+    TandemVmSetInt("oddStat", 0);
+    TandemVmSetStr("saved", "");
+    last.VmTestReceive(3);
+    TandemVmAssert(StrContains(TandemVmGetStr("saved"), s"\(quality) +10000"), "held to a bound: " + TandemVmGetStr("saved"));
   }
 
   // A pistol of a seed our V holds already (co-op gave both a copy) comes in
@@ -724,4 +841,12 @@ public class TandemVmTestTradeSave {
     TandemVmTestTradeSave.Run(table, 300.5, 330.0);
     TandemVmEqualInt(saves.vmPlain, 1, "after it");
   }
+}
+
+// One more item of theirs; whether their side cannot come here.
+@addMethod(TandemTradeTable)
+public func VmTestTheirs(data: ref<gameItemData>) -> Bool {
+  this.m_game = GetGameInstance();
+  this.TakeTheir(data);
+  return this.TheirsCannotCome();
 }

@@ -351,26 +351,16 @@ public class TandemLevels {
     return -1;
   }
 
-  public func HostHealthOf(npc: Uint32) -> Float {
-    let i = 0;
-    while i < ArraySize(this.m_npcs) {
-      if this.m_npcs[i] == npc {
-        return this.m_npcHealths[i];
-      }
-      i += 1;
+  // A proxy's row: the one it had last while it still is its own, else
+  // looked up (three walks of every row a proxy, each second: a third of the
+  // once-a-second frame at 110 proxies, info-c 2026-12-26).
+  private func RowOf(proxy: ref<TandemNpcProxy>) -> Int32 {
+    let row = proxy.levelRow;
+    if row < 0 || row >= ArraySize(this.m_npcs) || this.m_npcs[row] != proxy.npc {
+      row = this.IndexOf(proxy.npc);
+      proxy.levelRow = row;
     }
-    return 0.0;
-  }
-
-  public func HostLevelOf(npc: Uint32) -> Float {
-    let i = 0;
-    while i < ArraySize(this.m_npcs) {
-      if this.m_npcs[i] == npc {
-        return this.m_npcLevels[i];
-      }
-      i += 1;
-    }
-    return 0.0;
+    return row;
   }
 
   public func Forget(npc: Uint32) -> Void {
@@ -398,19 +388,19 @@ public class TandemLevels {
     if proxy.dead {
       return false;
     }
-    let rarity = this.ProxyRarity(proxy, body);
-    let wanted = this.HostLevelOf(proxy.npc);
+    let row = this.RowOf(proxy);
+    let rarity = this.ProxyRarity(proxy, body, row);
+    let wanted = row < 0 ? 0.0 : this.m_npcLevels[row];
     if wanted <= 0.0 {
       return rarity;
     }
     let moved = this.ProxyLevel(proxy, body, wanted);
-    let fitted = this.FitHealth(proxy, body, scaled);
+    let fitted = this.FitHealth(proxy, body, scaled, this.m_npcHealths[row]);
     return rarity || moved || fitted;
   }
 
   // Its owner's NPC's rarity on the proxy's body, then its two defences.
-  private func ProxyRarity(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>) -> Bool {
-    let i = this.IndexOf(proxy.npc);
+  private func ProxyRarity(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, i: Int32) -> Bool {
     if i < 0 || this.m_npcRarities[i] < 0 {
       return false;
     }
@@ -503,8 +493,7 @@ public class TandemLevels {
   // Its owner's NPC's maximum health on the proxy: one Health multiplier for
   // what its own body's rarity (or anything else of this game's) made
   // different at the same level.
-  private func FitHealth(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, scaled: Float) -> Bool {
-    let owner = this.HostHealthOf(proxy.npc);
+  private func FitHealth(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, scaled: Float, owner: Float) -> Bool {
     let stats = GameInstance.GetStatsSystem(this.m_game);
     let id = Cast<StatsObjectID>(body.GetEntityID());
     let fit = proxy.healthFit > 0.0 ? proxy.healthFit : 1.0;

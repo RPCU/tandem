@@ -149,8 +149,30 @@ struct LeaveInput {
   std::uint32_t left{}; // kLeft*
   bool blocked{};       // the game's own save locks are on
   std::int8_t saved{};  // since Save: 0 no word yet, 1 written, -1 failed
+  bool settling{};      // our V's pack changed a moment ago (kPackSettle)
+  // Another session is being joined and has not let us in yet: what it holds
+  // meanwhile (our quests, from the start) is not the last one's. No verdict
+  // that co-op state stayed before it is in, or given up.
+  bool joining{};
+  bool hosting{}; // we host a session of our own now: no load under it
 };
 
+// What the game uses as it comes into the pack, or as the player uses it,
+// leaves the pack some frames before its effect is on our V (a carry shard, a
+// capacity or skill shard, a permanent food, a money shard, junk a perk takes
+// apart): read in between, our V has neither. So its record is not read for
+// this long after the pack last changed: at the way home, waited for
+// kLeavePackBy at most; the 5 s write, put off kPackWriteBy at most.
+inline constexpr double kPackSettle = 0.5;
+inline constexpr double kLeavePackBy = 1.5;
+inline constexpr double kPackWriteBy = 2.0;
+// Something our V gained (an item, eddies, a level) is not in the last write:
+// written as soon as the pack rests, writes this far apart at least. A crash
+// then loses half a second of gains, two in a stream of them, not 5 to 7.
+inline constexpr double kGainWriteEvery = 2.0;
+// Whether the record is written now: `since` the last write, `sinceMoved` the
+// pack's last change, `sinceGain` the last gain.
+bool WritesNow(double since, double sinceMoved, double sinceGain);
 inline constexpr double kLeaveSettle = 2.0;   // out of a session this long before a verdict
 inline constexpr double kLeaveCleanBy = 20.0; // still not clean then: Dirty
 inline constexpr double kLeaveSaveBy = 120.0; // the game still locked then: GaveUp
@@ -183,6 +205,7 @@ private:
   LeaveMode m_mode;
   LeaveStep m_step{LeaveStep::Solo};
   double m_since{};
+  double m_packSince{-1.0}; // Home: waiting for the pack since then
   bool m_chosen{};
   bool m_save{};
   bool m_owed{};
@@ -280,10 +303,14 @@ bool SavingLocked(bool pilot, bool leftDown, bool down, bool inGame, std::uint32
 // What a session left in our game (kLeft*, added to the story's own bits):
 // the host's difficulty, bodies (puppets, puppets leaving, shared NPCs),
 // level and scaling modifiers on NPCs, the host's world or our crowd off, our
-// V down.
+// V down. Hosting a session of our own already (`hosting`): only what the one
+// before left. Its puppets, shared NPCs, borrowed world and V down went or
+// were given back as it ended, those there now are the new session's; of the
+// puppets leaving, the ones that began before it (`leavingBefore`).
 std::uint32_t LeftOver(std::uint32_t story, bool followsHost, std::int32_t puppets,
                        std::int32_t leaving, std::int32_t npcs, std::int32_t levels,
-                       std::int32_t scaling, bool borrowed, bool quiet, bool leftDown, bool down);
+                       std::int32_t scaling, bool borrowed, bool quiet, bool leftDown, bool down,
+                       bool hosting = false, std::int32_t leavingBefore = 0);
 // Why our V cannot be saved once out of the session (Text.reds'
 // "Exit-Why-*"; None: it can). Our world did not come back (`dirty`), our V
 // down, the pilot; then the game's save locks by their gameSaveLockReason's
@@ -299,6 +326,39 @@ enum class Blocker : std::uint8_t {
 };
 Blocker SaveBlocker(bool dirty, bool leftDown, bool down, bool pilot,
                     std::span<const std::string_view> locks);
+
+// ---- the join's save, and what it waits for (HostWorld.reds TandemJoinSave) ----
+// A join from in game saves our own world first; without that save the host's
+// world cannot apply for the whole session. So the join waits, a bounded time:
+// first for the gains of the last session on their way home (given, then
+// saved: a join before that gave them inside the new session, in no save),
+// then for the game's save locks, unless they are of a kind that lasts.
+enum class JoinHold : std::uint8_t {
+  Wait = 0,
+  Save = 1,    // the save can be asked now
+  Without = 2, // the join goes on with no save of our own world
+};
+struct JoinHoldInput {
+  float waited{};    // s since the join was asked
+  float sinceLoad{}; // s of the world's time since our V came into it
+  HomeStep home{};
+  bool pending{}; // a record waits for a V on disk
+  bool blocked{}; // the game's save locks are on
+  bool lasting{}; // one of them lasts (LockLasts)
+  bool session{}; // we are a guest: that session's own lock, on until it ends
+};
+// By its gameSaveLockReason's name: a moment's (a loading screen, V's own state
+// machine, a lift, a lock of ours or of a mod), or one that may last (combat, a
+// scene, no room for a save…).
+bool LockLasts(std::string_view reason);
+JoinHold JoinHoldOf(const JoinHoldInput &input);
+// 2 s of settling, 10 s at most until the loaded V is told another's, 7 rounds
+// of a second, the save: 24 s at most when nothing holds that save.
+inline constexpr float kJoinHomeBy = 30.f;
+inline constexpr float kJoinLockBy = 10.f;
+// What the game locks as a world has just loaded passes, whatever it is (a
+// save was taken 7 s after a load, instance c 2026-12-27; refused at 0.9 s).
+inline constexpr float kJustLoaded = 15.f;
 
 // ---- A guest's saves, tick by tick (Saves.reds asks them through
 // TandemSaveRules) ----

@@ -37,6 +37,11 @@ public abstract class TandemOutfit {
     return shown;
   }
 
+  // Our game's own nudity setting: 1 shown, 2 hidden.
+  public static func Nudity(game: GameInstance) -> Int32 {
+    return GameInstance.GetCharacterCustomizationSystem(game).IsNudityAllowed() ? 1 : 2;
+  }
+
   // What a puppet wears in our game: the clothes its player's game shows,
   // and, when our own game is censored (no nudity), the basic underwear
   // wherever they leave the body bare, as our game does for our own V
@@ -44,7 +49,7 @@ public abstract class TandemOutfit {
   // more than theirs shows; less only where ours would never show it (a
   // shower in theirs, uncensored, without underwear).
   public static func Modest(game: GameInstance, records: array<TweakDBID>) -> array<TweakDBID> {
-    if GameInstance.GetCharacterCustomizationSystem(game).IsNudityAllowed() {
+    if TandemOutfit.Nudity(game) == 1 {
       return records;
     }
     let top = false;
@@ -101,9 +106,9 @@ public abstract class TandemOutfit {
   // and long nails (morph targets, by Codeware's call on the body's own
   // manager, which keeps them for the parts and garments that come later).
   // Only what it does not wear yet; a region of theirs back to the default
-  // is asked for as None.
-  public static func Shape(puppet: ref<Entity>, player: Uint32) -> Void {
-    let parts = TandemNative.TakeShape(puppet, player);
+  // is asked for as None. `clothes`: what it is about to wear.
+  public static func Shape(puppet: ref<Entity>, player: Uint32, clothes: array<TweakDBID>) -> Void {
+    let parts = TandemNative.TakeShape(puppet, player, TandemOutfit.ChestCovered(clothes));
     if ArraySize(parts) == 0 {
       return;
     }
@@ -119,6 +124,49 @@ public abstract class TandemOutfit {
       TandemNative.Log(s"player \(player): their shape:\(said)");
     } else {
       TandemDegraded.Fallback("face shape", s"player \(player): its body has no morph target manager: the default face (\(said))");
+    }
+  }
+
+  // Is a garment over the chest, as the game's own controller of a V's
+  // breasts asks it (research appearance.md §13.519)?
+  public static func ChestCovered(clothes: array<TweakDBID>) -> Bool {
+    for record in clothes {
+      let slot = TandemOutfit.SlotOf(record);
+      if slot == t"AttachmentSlots.Torso" || slot == t"AttachmentSlots.Chest" || slot == t"AttachmentSlots.Outfit" {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Are shoes among them, as the game's own feet controller asks it: a thing
+  // in the feet's slot, or a whole outfit that hides the feet?
+  public static func Shod(body: ref<GameObject>, clothes: array<TweakDBID>) -> Bool {
+    for record in clothes {
+      let slot = TandemOutfit.SlotOf(record);
+      if slot == t"AttachmentSlots.Feet" {
+        return true;
+      }
+      if slot == t"AttachmentSlots.Outfit" && GameInstance.GetTransactionSystem(body.GetGame()).MatchVisualTagByItemID(ItemID.FromTDBID(record), body, n"hide_S1") {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // A woman's look has both pairs of her feet: the one her shoes ask for, on
+  // each change of them, asked again while the last change is not done.
+  public static func Feet(puppet: ref<TandemPuppet>, body: wref<Entity>) -> Void {
+    if puppet.feet == puppet.feetPut || !IsDefined(body) {
+      return;
+    }
+    let keys = TandemNative.WearFeet(body, puppet.player, puppet.feet == 2);
+    if keys == -2 {
+      return;
+    }
+    puppet.feetPut = puppet.feet;
+    if keys > 0 {
+      TandemNative.Log(s"player \(puppet.player): their feet \(puppet.feet == 2 ? "in shoes" : "bare") (\(keys) keys)");
     }
   }
 

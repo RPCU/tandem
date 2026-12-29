@@ -455,7 +455,7 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   the cursor back on its row; **not seen**: a held arrow's one step, any pad. **A guest in a session has none of the
   host's rows**: its settings page is its own rows, and its status lines say
   the host's in one line, "Host's rules: enemy health x1.6, enemy damage
-  x1.0, detection x1.2, level gap 8, friendly fire off" (`Status-HostRules`, `Rule-*`,
+  x1.0, detection x1.2, level gap 8, friendly fire on" (`Status-HostRules`, `Rule-*`,
   `TandemSettings.HostRulesLine`, from the `Rules` the host sent), on the
   Co-op page and the settings
   page alike. Not on a page, with their default for everyone: revive (10 s, `revive.md`), loot (each their
@@ -513,7 +513,7 @@ value)`: the plugin checks it with tandem.ini's own parser
   following); `name` is what a running session was set up with, so a
   change during one waits for its end (the description says so,
   `Settings-NextSession`).
-- **What they do**: `friendly_fire` (`friendly_fire = off` by default;
+- **What they do**: `friendly_fire` (on by default;
   `combat.md`): the Vs' hits hurt each other. `enemy_scaling` (on by
   default; `npcs.md`, "Enemy scaling"): hostile NPCs tougher for each
   extra player near them, by `enemy_scaling_health` (the Enemy health
@@ -586,7 +586,10 @@ scenario `coop-lobby`).
   "NAME: 2/4 players, REGION"; core judges it (`lobby::FitOf`: our
   protocol, our game patch, Phantom Liberty, a place free) and orders the
   rows (`lobby::Arrange`: our own session out, the joinable first, fuller
-  first, then by name; 40 at most; doctests `tests/lobby_test.cpp`). One
+  first, then by name; 40 at most; doctests `tests/lobby_test.cpp`). The page
+  shows six at a time (eleven rows go past the screen's foot, Back with
+  them): **More sessions (1-6 of 14)** (`TandemCoopAction.LobbyMore`) turns
+  to the next six, the last ones' back to the first. One
   that cannot be joined is greyed, its reason in its row ("full",
   "another tandem version, 0.3.0", "another game version, 2.31", "no
   Phantom Liberty"), and picking it says so in a popup. A joinable one is
@@ -606,9 +609,15 @@ scenario `coop-lobby`).
   (opening it asks; they arrive as a notice, shown the next time), and
   every record shown otherwise this session (whose, which, as what). The
   status panel has one line per player whose mods differ.
+- **The panel has ten lines and leaves nothing out** (`TandemStatusParts`):
+  the title, the session, who is in it, what differs, runs without and
+  hiccups, then what the page asks of the player. Past ten, the players
+  share a line, then the notes that have none left join the last note's;
+  before (until 2026-12-26) the eleventh and those after, the page's own
+  among them, were not drawn.
 - **What the game runs without** (`degradations.md`): the status panel
   keeps a line per state that holds ("Runs without: …", "(your setting)"
-  for a `tandem.ini` switch), per fallback taken ("Fell back N time(s):
+  for a `tandem.ini` switch), per fallback taken ("Hiccup, N time(s):
   …") and per state of another player's game ("NAME's game runs without:
   …"), solo too (`TandemDegradedSay.StatusLines`). With a core feature off
   the page opens with the popup of the startup problems, the feature and

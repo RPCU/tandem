@@ -271,6 +271,20 @@ public native class TandemStory extends IScriptable {
   // at home; the catalogue by a pin's journal id.
   public static native func OwnWatch(ours: Bool, markers: array<Uint32>, phases: array<Int32>) -> array<Uint32>;
   public static native func OwnGigDone(kind: Int32, state: Int32, apart: Bool) -> Bool;
+  // A gig of ours under way where our V stands: an objective of it done (its
+  // quest's kind, the objective's state); the quest noted there; which one it
+  // is (0: none); whether our game holds the region for it.
+  public static native func OwnGigMoved(kind: Int32, state: Int32, apart: Bool) -> Bool;
+  public static native func OwnGigAt(questHash: Uint32, x: Float, y: Float, z: Float, now: Float) -> Void;
+  public static native func OwnGigUnderWay() -> Uint32;
+  public static native func OwnGigHolds(x: Float, y: Float, z: Float, active: Bool, hostScene: Bool, now: Float) -> Bool;
+  // That gig said to the host (0: none; `goesOn`: beside the host too); a
+  // guest's, as it said; whether to tell it now (0 nothing, 1 say it, 2 the
+  // two are apart again).
+  public static native func SendOwnGig(questHash: Uint32, goesOn: Bool) -> Void;
+  public static native func PartnerGig(player: Uint32) -> Uint32;
+  public static native func PartnerGigGoesOn(player: Uint32) -> Bool;
+  public static native func OwnGigNear(said: Bool, metres: Float) -> Int32;
   public static native func OwnRewardSeen(reward: TweakDBID) -> Void;
   public static native func OwnJournalSeen(hash: Uint32) -> Void;
   public static native func OwnJournalTake() -> array<Uint32>;
@@ -286,6 +300,16 @@ public native class TandemStory extends IScriptable {
   public static native func OwnHomeHolds(sinceApplied: Float, distance: Float) -> Bool;
   public static native func OwnKnown(id: String) -> Bool;
   public static native func OwnFacts(id: String) -> array<String>;
+  // An activity's communities ("c REF") and spawners ("s REF").
+  public static native func OwnPeople(id: String) -> array<String>;
+  // Whether they are switched off now: none stands as a body, or none in
+  // our V's picture nor near it (own::PeopleGo).
+  public static native func OwnPeopleGo(bodies: Int32, nearest: Float, seen: Bool) -> Bool;
+  // A community (its one `entry`, n"None": all) or a spawner switched the
+  // quest nodes' way: asked of the engine, done by its own next pass.
+  // `phase` (on): the one that entry is to play, n"None" as it is. A spawner
+  // goes on in a test game alone.
+  public static native func SwitchPeople(node: Uint64, entry: CName, spawner: Bool, on: Bool, phase: CName) -> Bool;
   public static native func OwnPinPath(id: String) -> String;
   public static native func OwnQuestPath(id: String) -> String;
   // The gigs done apart that stand in this world (catalogue ids): their own
@@ -327,6 +351,9 @@ public native class TandemStory extends IScriptable {
   // refused here, a quest's (core conversations::TellRefusedShop: once per
   // visit).
   public static native func TellRefusedShop(entity: Uint64, vendor: TweakDBID) -> Bool;
+  // A shop's record: its conversation did not start for our V the last time it
+  // would have (the host's where our V stands, or a quest's).
+  public static native func ShopTalkWithheld(vendor: TweakDBID) -> Bool;
   public static native func ActivitiesSend(markers: array<Uint32>, phases: array<Int32>) -> Int32;
   public static native func ActivitiesSteps(grouped: Bool, markers: array<Uint32>, phases: array<Int32>, tracked: array<Bool>) -> array<TandemActivityStep>;
   public static native func ActivitiesLift() -> array<TandemActivityStep>;
@@ -507,6 +534,8 @@ public native class TandemStory extends IScriptable {
   public static native func LandingStands(placement: Int32) -> Bool;
   // Before a teleport beside a partner: to its feet, nothing traced under
   // the spot behind it `metres` from our V (landing::ToFeet).
+  // Our V falls while a lost line is waited for: set on the ground under it.
+  public static native func LandingSetDown(flags: Int32, seated: Bool, below: Float) -> Bool;
   public static native func LandingToFeet(metres: Float, groundBehind: Bool, partnerStands: Bool) -> Bool;
   public static native func KeepOut(x: Float, y: Float, z: Float, radius: Float, maxStep: Float) -> Vector4;
   public static native func ActorSource(npc: Uint32, entity: ref<Entity>) -> Void;
@@ -561,7 +590,7 @@ public native class TandemStory extends IScriptable {
   public static native func OpeningStep(wasHeld: Bool, freeSince: Float, longPast: Bool, held: Bool, now: Float, since: Float) -> TandemOpeningStep;
   // A leave without the trip home (gates::Stranded): 0 where our story has
   // our V, 1 past one of its gates, 2 in a host's prefab our world dropped.
-  public static native func Stranded(ours: Int32, lifted: Bool, grounded: Bool, joined: Bool, jWatson: Bool, jDogtown: Bool) -> Int32;
+  public static native func Stranded(ours: Int32, lifted: Bool, traced: Bool, flags: Int32, joined: Bool, jWatson: Bool, jDogtown: Bool) -> Int32;
   // Where it goes (gates::Back): the fast-travel points first, then -1 the
   // join spot, -2 nowhere, else a point's index.
   public static native func StrandPointsClear() -> Void;

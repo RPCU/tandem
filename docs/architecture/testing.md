@@ -175,7 +175,12 @@ time dilated, health), or `test reset: failed (…)`, which fails the
 scenario. The game's own tutorial popup is closed as the game closes one,
 its stop (`UI_TutorialPopup`) with it (`CloseTutorial`, either reset:
 gunner-turret's "Weaponized vehicles", left open, stopped the world of the
-143 scenarios after it, 2026-12-25). The world paused, its time stopped
+143 scenarios after it, 2026-12-25). It is asked again every half second
+until the reset ends, with the game's other popups (a shard's text, a
+SmartFrame's gallery, the radio, a car's colours: `TestScreens.reds`, by the
+game's own popup manager), and no reset is ready before an answer finds none
+open: `test reset: a game screen left open is closed (smart-frame)`; still
+open 8 s on, it fails by that name. The world paused, its time stopped
 (a dilation under 0.001) or a menu open over it fails either reset
 (`TandemTestReset.WorldStill`): a scenario's first command would run
 from the frame with the world standing still. The harness then asks
@@ -620,7 +625,8 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   `referee`, `threads` (a hook beside the script tick), `degraded` (the
   game ran on a lesser path the scenario did not declare: `degradations.md`),
   `reset` (not in
-  the test state), `launch` (`ensure` failed), `pilot`, `staging` (its test was never
+  the test state), `launch` (`ensure` failed), `recording` (one the
+  scenario replays is of another build: recordings.md), `pilot`, `staging` (its test was never
   reached: run once more at once, `NAME.staging.log` the first try, named
   in the result and at the end, passed or not, and no pass noted for a later skip;
   `SWEEP_STAGING_TRIES=1`: not), `location` (the
@@ -786,6 +792,7 @@ read):
 | `health low` | the lowest our V's health went since the last `health`, read every tick: a hit's dip that regeneration fills within a second (a 10-physical hit is ~1 point through armour) |
 | `item RECORD` | its count in our inventory, every stack (`TransactionSystem`) |
 | `money` | our eddies |
+| `xp`, `cred` | all the level XP, or street cred, our V ever earned |
 | `fact NAME` | the quest fact's value (`QuestsSystem`, 0: never set) |
 | `journal PATH [CLASS]` | the entry's state (`JournalManager`: `Inactive`, `Active`, `Succeeded`…) |
 | `position` | our V's X Y Z |
@@ -795,6 +802,8 @@ read):
 | `mounted [player N \| puppet]` | `RECORD SLOT ENTITYHASH` of the vehicle our V (player N's puppet, the first remote player's) is mounted in (`MountingFacility`) |
 | `held [player N \| puppet]` | `RIGHT LEFT HOW`: the records in the right and left hand slots of our V (player N's puppet, the first remote player's; `none`: empty; `TransactionSystem`) and `dual` when the game dual wields them (our V: its state machine's `IsDualWielding`; a puppet: two weapons in hand, both tagged `DualWield`), else `single` |
 | `npc ID health` | a shared NPC's health, percent: our own NPC or our proxy |
+| `npc ID hurt` | the share of its health our V's hits took, percent |
+| `npc ID bounty` | the street cred the game drew for it |
 | `npc ID position` | where it stands here, our own or our proxy: X Y Z (2 decimals) |
 | `wanted` | our V's wanted level, 0..5 (`PreventionSystem.GetHeatStageAsInt`) |
 | `attitude group NAME` | `V a/b puppet c/d`: the group's relation to V's group / V's to it, then to the first puppet's group / its to it (`AttitudeSystem.GetAttitudeRelation`, the group table; 0 friendly, 1 neutral, 2 hostile) |
@@ -1078,7 +1087,9 @@ RRGGBB[,RRGGBB][@HUE]` gives the car a custom paint (`CarPaint`: its
   `--host-key HEX` (32 hex digits; host, with `--relay`): binds that host
   ID on the relay and tells it to guests (`HostCard`), logging `host ID
 HEX (open to a join by it)`; `--host-invite`: bound, not open to a join
-  by it (relay.md, "Host IDs"; scenario `coop-host-id`).
+  by it (relay.md, "Host IDs"; scenario `coop-host-id`). `join --host-id HEX
+--relay …`: a past guest that knows the ID and has no code
+  (`pair-invite-back`: refused).
 - `--protocol N` (any mode): a game of another release: its Hello says
   protocol N (`Identity::protocol`), and as a host it takes only guests of
   N; `--hello-layout old` lays its Hello out as protocol 6's, which no later
@@ -1173,8 +1184,8 @@ on` its camera's views go out, scene or not, for a guest to spectate
   fire lets through: `host --friendly-fire on|off` sets the session's rule
   (`Rules`). `host --hit-you-melee on` makes `--hit-you`'s hits melee
   (the guest holds them for its proxy's swing); `--hit-you-kind
-explosion|pressure` makes them an area attack (30 physical,
-  `Attacks.FragGrenade`, `Attacks.PressureWave`). `--throw N [--throw-item
+explosion|pressure|fire` makes them an area attack (30 physical,
+  `Attacks.FragGrenade`, `Attacks.PressureWave`, `Attacks.IncendiaryGrenade`). `--throw N [--throw-item
 REC]` (either) throws a grenade 10 m ahead every N s and explodes it 2 s
   later (`Throw`, `ThrowEnd`: the others launch a copy; `--throw-bounce`:
   a second in it is 3 m off its arc and says so, `ThrowPath`);
@@ -1722,6 +1733,87 @@ the pure ones answer as core does.
   2^32 is dynamic: neither measured in game. Not in CI: it needs the
   game's bundle.
 
+### A recorded street
+
+`task street:replay` (`tools/street-replay.py`; three minutes, a line a case):
+the street a real run saw, played to our game outside the game. A case
+(`tests/data/streets/*.street`) is cut from the two logs of a run with `street
+list` in them (`cut RUNS.log SHOWS.log OUT "WHERE FROM"`): each car as it was
+announced, its places, its end, who sat in it, where our V was. A real
+endpoint says it to the whole of our scripts on the plugin's own natives (the
+bench, [script-bench.md](script-bench.md)); the two logs it leaves are read by
+the judge of a run (`tools/run-judge.py`).
+
+- **Caught**: on 5c14c8ea7 (2026-12-26, before #1405 and #1409), built whole,
+  both cases are wrong: 73 of 188 riders never seated and 43 % of the moving cars
+  within 25 m empty; two cars without a body for 36 s. On 201c8a0b0, after
+  them, both are right.
+- **Believed how far**: `compare RUNS.log SHOWS.log CASE` puts the replay beside its
+  run. All six runs of `pair-traffic-drivers` that day, five at one seat a second
+  (`--every 1`), one at four (played after the replay had said its numbers):
+
+<!-- prettier-ignore -->
+| | One a second, in game | replayed | Four a second, in game | replayed |
+| --- | --- | --- | --- | --- |
+| riders never seated | 28 to 42 % | 39 % | 4 of 186 | 11 of 188 |
+| to the seat: median, 90 % | 2.1 to 3.2 s, 6.7 to 10.8 s | 5.1 s, 12.3 s | 1.2 s, 1.8 s | 1.2 s, 2.0 s |
+| moving cars within 25 m empty | 14 to 34 % | 43 % | 6 % | 4 % |
+
+When the queue grows it is harsher than the game by some seconds; when it
+does not, the two agree. One drive, one place, one time of day.
+
+- **A car handed to us** (`handed-over-queue`, `M` in a case): the engine puts a
+  standing car on its lane some metres ahead as it joins, and the case's
+  `# joins:` says where it did in that run. Wrong on 94b1bcb0f (before #1446):
+  two cars 1.1 m apart, as in the game at 17:33; right after it, the second
+  waiting behind the first. It shows that the car waits, not where the engine
+  would put it.
+- **What the living world makes up**: a body comes 0.23 s after it is asked for, a
+  seat is taken at once and kept, every car is one record, the frames are 30 a
+  second, no ground, no crowd of our own.
+- **Not seen**: how anybody is drawn (the riders standing in their seats,
+  2026-12-26, were mounted), an engine that refuses a seat, a slow frame.
+- It needs the game's script bundle and CI's bench library; without them it says
+  so and exits 3. So it is not in CI.
+
+### A scenario rehearsed
+
+`task rehearse -- NAME…` (`tests/harness/rehearse.py`): a scenario's own steps, by
+the real `tools/scenario.sh` and `game.sh`, against programs that stand in for
+the games, before it takes a game. A run is some 5 s here, whatever its waits
+say (`vclock.c`: the waits are skipped, the clock goes on). In CI: the
+scenarios of a push, a dozen at most.
+
+- It learns what a healthy game says there: a real line of this machine's kept
+  logs where one fits (`corpus.py`), else the shortest the wait takes. Nothing
+  learnt is kept in the repository.
+- The scenario must pass on that, and must not on a game that says nothing, is
+  gone or frozen half-way, is gone as the last line has come, or whose pilot
+  does not get going: `WRONG` otherwise, exit 1. A line or an answer that never
+  comes, and it passes all the same: `blind to`, told only.
+- **Caught**: the harness before 9d694506e, where a game that died after the last
+  awaited line was a pass: `markers` is WRONG there and holds since. **Not
+  caught**: `combat-friendly-fire-off` and `session-load-npcs` before their
+  mends of 2026-12-24 (b6cb1a8ce, 27837e932): a scenario that never asks whether
+  its subject happened looks well here (`happened N WHAT` is for that).
+- About two in three can be learnt. The others compare measures with one another
+  (two places, a car's speed on both games, a sum of money, where texts lie):
+  numbers made up for them would prove nothing, and they read `not rehearsed`.
+  A mistake of bash in one is `WRONG` all the same, as far as it came.
+- A command that fails with nobody looking at its status ends a scenario when it
+  is none (a misspelt helper) or a judge of its own (python3, a tool); any other
+  is said, `(went on past a status of …)`, and passed over (`gave_up`,
+  `tools/scenario.sh`). Until 2026-12-26 all were passed over unsaid. The
+  rehearsal's controls plant a misspelt helper each time.
+- A story must not rest on the speed of the machine that learnt it: the answer a
+  wait wants is put at its second ask, and the two controls play on a game that
+  answers 0.4 s late as well (`laggy`). At a wait's last ask, as until
+  2026-12-27, `drive` was red in CI now and then.
+- It has no engine and runs none of our scripts. A pass says nothing about the
+  mod, nor that a real game ever says the line (`tools/scenarios-seen.py`).
+- It plays in a process namespace of its own, on instances named `fake-…`, and
+  refuses to run without one: it can neither see nor stop a real game.
+
 ### Replay-proven
 
 A scenario that passed in game with its golden traces recorded need not run
@@ -1939,6 +2031,32 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   long the engine took (a body asked to there, a seat, a deletion, a loading
   screen): the numbers a stand-in of the engine must be as slow as
   (`docs/research/engine/measurements.md`, "Delays").
+- **The judge of a run** (`task run:judge -- GAME.log [PARTNER.log]`,
+  `tools/run-judge.py`; its header lists the watches): what a player saw go
+  wrong, whatever the scenario was about. `tools/scenario.sh` runs it on every
+  run, passes too (`  JUDGE: …` lines, the logs kept then; the verdict stays
+  the scenario's), and a sweep ends with a count by watch. `-- --kept` judges
+  every log this machine keeps (a minute). On the 989 kept runs of 2026-12-26
+  (396 with both logs; most of them failures, as a pass kept no log): 53 with a
+  finding. Red on the real faults: the street's empty cars and late riders
+  (`pair-traffic-drivers`, five drives), the partner frozen on foot
+  (`soak-guest` 14:19, and five older boss runs), the loading screen that never
+  ended (16:06). Quiet on the 339 other partners' bodies, 71 other rider
+  counts and 49 other loading screens. With the riders' mend (#1409) the same drive is right
+  (17:23). Not shown: `standing` red on a real log (its line came with #1423).
+  Added that evening, each red on its real log: two unlike cars standing in one
+  another (17:33, mended by #1446), a scene's prop off its hand (`soak-guest`,
+  three runs; #1461), a copy killed in its seat that is a ragdoll there (18:32,
+  18:33; #1464). `coming back` (a guest whose line is lost) has only made-up
+  logs: its lines come with that change.
+  `riders` counts from their car's body there on (debug line `street: vehicle N's
+body is here`; an older log: from when it was asked for), and no longer than
+  they and their car are shared (`npcs: proxy N gone, not seen in a seat`): 8 of
+  14 and 8 of 18 late in two runs of 2026-12-27 were cars not there yet, 1 and 2
+  now; `pair-scan-bubble` 16:13 stays red.
+  Not every finding was looked at, and of the older boss runs the cause is
+  not proven. It reads what the mod says: a fault no line tells (a body drawn
+  wrong, a sound) it does not see, and "--" means nothing to judge by.
 - **`tools/run-queue.py FILE`** keeps two instances busy from a list of
   `WHERE WORKTREE SCENARIO [KEY=VALUE…]` lines (`a`, `c`, `any`, `pair`;
   `---` between blocks): the next run is made ready (files, builds that fit,

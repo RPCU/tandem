@@ -641,4 +641,16 @@ TEST_CASE("a look sent again unchanged (a mirror left as it was) redresses nobod
   s.a->SetLocalAppearance(changed);
   Pump(s.All(), count, 300ms);
   CHECK(heard == 3);
+  changed.drawnArms = 1;
+  changed.drawn = {{.resource = 7, .definition = 8}}; // another style of its blades alone
+  s.a->SetLocalAppearance(changed);
+  Pump(s.All(), count, 300ms);
+  CHECK(heard == 4);
+  s.a->SetLocalAppearance(changed);
+  Pump(s.All(), count, 300ms);
+  CHECK(heard == 4);
+  changed.armColours = proto::kArmColoursOn | 5; // that style in other colours alone
+  s.a->SetLocalAppearance(changed);
+  Pump(s.All(), count, 300ms);
+  CHECK(heard == 5);
 }

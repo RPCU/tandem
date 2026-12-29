@@ -37,7 +37,7 @@ person must still see or hear.
   <!-- prettier-ignore -->
   | Message | Channel | Size | Carries |
   | --- | --- | --- | --- |
-  | `Presence` | Event, kept for late joiners | < 16 | a V's health (a byte) and flags (in a menu, photo mode, in combat, behind a loading screen); at once on a loss or a flag, else 5 Hz at most |
+  | `Presence` | Event, kept for late joiners | < 16 | a V's health (a byte) and flags (in a menu, photo mode, in combat, behind a loading screen, noticed by an enemy, in a restricted or hostile area); at once on a loss or a flag, else 5 Hz at most |
   | `Cue` | State (a late one is worthless) | < 32 | where a shot's bullet ended (`Trace`), and where a ricochet of it hit (`Ricochet`); that a melee swing landed, and where; a tech weapon's charge (`Charge`: its step, how charged; on each change and every 0.25 s while it lasts, so a lost end ends by itself 1.2 s later); a V's area ability (`Slam`, `ChainLightning`, `CyberwareExplosion`: below, "Bullet visuals"). `Ricochet` and `Charge` came with protocol 13, the abilities with 55 |
   | `NpcReaction` | State for a twitch, else Event | < 40 | host only: the hit reaction one of its NPCs starts, as the animation feature the game filled |
   | `NpcVoice` | Event (protocol 23) | < 24 | an NPC's owner: a voice line its NPC's script started, said by every proxy's own voice (`npcs.md`, Voices) |
@@ -182,6 +182,7 @@ the HUD layer (`scripts/tandem/PartyHud.reds`).
 | down / out | a notice, the outline, the revive prompt | "Down", "Reviving 7 s" while we hold the revive (its countdown, larger and in the game's light colour), "Out"; the bar empties | — |
 | distance and direction off screen | the world marker | under the bar when the camera does not see them: an arrow turned their way and "124 m" / "1.2 km", in their colour | the arrow's sense |
 | in a scene, elsewhere, in a menu, in a remote view | notices only | one line in the HUD's red: "In a scene" (their tier 3 and up), "Cyberspace" / "Braindance"…, "In a menu" (the pause menu or any full-screen menu), "In a camera" / "At a turret" / "Driving remotely" / "Remote control" (its Activity's remote view: [`remote-views.md`](remote-views.md)); most important first; keyed texts (`Party-*`, English in the log) | — |
+| scans, fights | its nameplate or its body, when in sight | when none of the above shows: "Scanning" while its scanner slows time (its `TimeEffect`: whoever is slowed with it sees whose scan it is, each time), else "In combat" while its V is (`kPresenceCombat`: in a stealth approach, who was seen), else "Being noticed" while an enemy fills its stealth meter (`kPresenceNoticed`: on from 25 % of the hostile meter, off under 5 %, core `presence::Noticed`; `pair-noticed`) (`TandemPartyHud.DoingKey`) | not run in game |
 | behind a loading screen (a save, a fast travel, a join) | the puppet stands still, unexplained | "Loading", in the entry and over its head, once the screen has shown for 1 s (`kPresenceLoading`, said by its net thread: `presence::LoadingMark` on `Runtime::LoadingShown`, the watchdog's own sign; its scripts stand still there). A game of 0.4.0 or before says nothing and ignores it | `partner-loading`, `pair-partner-loading`, not run |
 | nothing comes from its game | the puppet stands frozen until the 5 s timeout, unexplained | "Waiting for signal...", in the entry and as the sign over its head, over all but down and out: no message and no acknowledgement came from it for 3 s (`Endpoint::SilentPlayers`, `Timing::silent`; ENet asks every 0.5 s). Never from missing states: a V still, in a menu, paused or loading sends few or none, its net thread answers all the same. Not said for 1.5 s after a stall of our own net thread (`sessionrules::OwnStall`). A guest hears the others through the host: the host silent, all are; another guest silent, the host says so (`PlayerSilent`: `session.md`, "Silent"); a game frozen with its net thread alive is not told from a loading screen, so nothing is said | `partner-silent`, not run |
 | nameplate | only the game's own, when aimed at | the marker's icon, the name and the distance on one line over the puppet's head wherever its pose puts it (`PlatePoint`: the `Head` slot, 0.3 m above; 2 m above the feet when not read), in their colour, for every partner, linked or not (health is the party entry's only: the user's call, 2026-11-19); hidden with the body. `nameplates = near` (default): full to 12 m, gone at 20 m; `always`: at any distance in view, full to 12 m then smaller and fainter to a floor at 150 m (55 % size, 50 % opacity, `NameplateLookOf`), only the near ones while our V talks (scene tier 2); `off`: none. None over a V seated in our car, or in a car nearer than 20 m (`SeatedPlateHidden`; with `markers = off` only in ours): the marker on its car's roof names it, as the game shows no plate over its companions in a car. Placed by the engine's own screen projection (below) | its place over the head, no lag when the camera turns; `always` in a crowded street |
@@ -258,7 +259,8 @@ HUD as it is played; scenario `hud-layout` screenshots every case for a
 person to check (a partner's call, a choice hub and a boss bar drawn by the
 game itself: `test query hud game` says which are up; passed 2026-12-24, the list
 clear of all three), and `presence hud at X Y` / `call-at X Y` move the two
-places without a rebuild.
+places without a rebuild. What a world before left on the HUD layer (a save
+loaded in a session) is taken off at the start (`TandemPartyHud.Sweep`).
 
 **Units.** Places and sizes are in the HUD's own units: 3840 x 2160 at
 16:9, wider at 21:9 (5160 x 2160 at 3440 x 1440), taller at 16:10. The HUD
@@ -321,7 +323,7 @@ holocall up`; `hud: party list hidden (party_hud off)`.
 <!-- prettier-ignore -->
 | Detail | Verdict |
 | --- | --- |
-| flashlight, weapon light | **Nothing to sync**: vanilla V has neither (only debug hooks for components its entity lacks; no weapon light exists in scripts). If a mod adds one, a `kPresence*` flag is free for it |
+| flashlight, weapon light | **Nothing to sync**: vanilla V has neither (only debug hooks for components its entity lacks; no weapon light exists in scripts). No `kPresence*` flag is free for a mod's |
 | look-at toward the aim | In the pose: head, neck and spine rotations are streamed as V's own body has them. Without a pose stream (the mock player) the body faces its heading. Nothing added |
 | crouch | Done before (stance → the NPC body's crouch wrappers); the sneak gait now sounds like one |
 | cover | V has no cover stance: leaning out is its pose. Nothing to add |
@@ -431,6 +433,35 @@ player P shows REC on its puppet (E effect(s), S sound(s), M
 material(s))`, `… no longer shows REC …`, `status: first play of NAME on
 a puppet`, `status: player P's effects cleared (puppet gone)`.
 
+### 9. Eyes
+
+A partner's eyes glow on its puppet as the game's own people's do
+(`Eyes.reds`, core `presence::EyesOf`; the effects and who wears them in the
+game: research `presence.md` §13.529), one glow at a time, the first of:
+
+| What its V does                                                 | Told by                                                                                                                                                                    | Effect on both eyes                           |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| a quickhack uploads, at an NPC, a device or a car               | its `TimeEffect`, `kTimeHacking` (`TandemHacks.OurUploads`: while the game's upload bar is on the target); at an NPC `NpcHack`, `NpcHackState` too (`TandemHacks.Uploads`) | `eye_glow_red`, a netrunner's                 |
+| scans                                                           | its `TimeEffect`, `kTimeScanning`                                                                                                                                          | `eye_glow_blue`, a doorman's who looks V over |
+| is on a holocall, a story's or a partner's (not while it rings) | `kPresenceCall`                                                                                                                                                            | `eye_glow_gold`, V's own in a story's call    |
+
+Looked at ten times a second, an effect asked for on a change alone. Its end
+fades as the game's (half a second); down, out, away, in a scene (tier 3 and
+up), looking through a camera, behind a loading screen or not drawn: stopped at
+once, on again after. A new body is lit again. Never our own V, never an NPC.
+No switch turns it off: there is none
+for what a partner shows. Its
+pose: while it stands or walks with empty hands and nothing else to do (no
+fight, scene, vehicle, workspot, crouch, climb or water: `pose::HoldsCall`), our
+V goes out with its right hand at its ear, the elbow low, the head a little down
+(`pose::HoldCall`, put on the pose as it is sent, in across 0.6 s and out across
+0.2 s; solved from its own arm's lengths, no animation of the game's). Our own
+body, in our mirror or photo mode, is not touched. Lines: `pose stream: our V is
+on a call…`, `… is no longer sent in the call's pose`; scenario
+`presence-call-pose` (`presence call S`), not run yet.
+Lines: `eyes: player P's glow, EFFECT`, `… glow no more[, at once]`,
+`presence: our V is on a call`. Scenario `presence-eyes` (not run yet).
+
 ## Tests
 
 - `tests/presence_test.cpp`: strides and gaits, a mock player with no
@@ -486,7 +517,8 @@ Scenarios (`tools/scenario.sh NAME`), each checking the game's log:
 | `presence-akimbo` | a dual wielding partner: both pistols in the puppet's hands (the game's own slots, `test query held puppet`), the left hand's shot, bullet and ricochet from the left weapon, both away when holstered and back when drawn |
 | `npcs-shoot-guest-smart` | as a guest: a host NPC's smart gun fires guided rounds from its proxy that home on our V; hits still ours, reported |
 | `presence-reactions-host` | as host: a guest's hits make our NPCs react, and each reaction goes out |
-| `presence-seat-death` | as a guest: a proxy killed in its seat plays the seat's death, not a ragdoll |
+| `presence-seat-death` | as a guest: a proxy killed in its seat plays the seat's death, not a ragdoll, in its seat's workspot (`SeatedDeath`, as `VehicleDeathTask`) |
+| `presence-seat-knockout` | as a guest: a proxy knocked out in its seat slumps there the same way (`KnockedOut`), its ragdoll off until it is out of it |
 | `presence-status` | a partner burns, goes camo and heals: each record's visuals on its puppet, Stealth's camo worn for real, an unknown record skipped with its notice; our own V's effect sent; a vanish clears its puppet |
 
 By hand: `tools/game.sh cmd presence report | steps auto|on|off | vo NAME |

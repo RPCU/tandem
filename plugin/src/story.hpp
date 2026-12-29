@@ -117,7 +117,7 @@ public:
   // and the one to show now (game thread).
   void SubmitCamera(const proto::SceneCamera &camera);
   std::optional<proto::SceneCamera> TakeCamera();
-  void PushCamera(const proto::SceneCamera &camera);
+  void PushCamera(const proto::SceneCamera &camera, std::uint64_t hostNowUs);
   bool CameraAt(std::uint64_t hostNowUs, std::uint32_t play, scene::CameraView &out);
   // Guest, spectating: the host's view now, whatever play it is of (a scene
   // or a moment outside one).
@@ -202,6 +202,12 @@ public:
   // What the loaded save says of the records (the script's persistent
   // fields, told at each load and as they change).
   vrecord::Stamps &VStamps() { return m_vstamps; }
+  // The loaded save's own (RecordLoad), and whether they were told since the
+  // load.
+  vrecord::Stamps &VSaveStamps() { return m_vsaveStamps; }
+  bool &VSaveTold() { return m_vsaveTold; }
+  // The save this world was loaded from (campaign_natives.cpp WorldLoaded).
+  vrecord::SaveSeen &VSave() { return m_vsave; }
   // The stamp the join's save was written with (0: none): the session's
   // record takes it (vrecord::Begin).
   std::uint64_t &VJoinStamp() { return m_vjoinStamp; }
@@ -229,13 +235,16 @@ public:
   vrecord::Fix &VFix() { return m_vfix; }
   vrecord::Giving &VGiving() { return m_vgiving; }
   // The host's world applied this session: the leave is the trip home.
-  bool &HostWorldUsed() { return m_hostWorldUsed; }
+  // (Written by the game thread; the net thread reads it as a line is lost.)
+  std::atomic<bool> &HostWorldUsed() { return m_hostWorldUsed; }
   // Story gates (docs/architecture/story.md, "Story gates"), game thread:
   // ours as last sent (-1: never), every other player's as heard, and the
   // guest's watch on the host's barriers.
   std::int32_t &GatesSent() { return m_gatesSent; }
   std::map<proto::PlayerId, std::uint8_t> &GatesOf() { return m_gates; }
   gates::Watcher &GateWatcher() { return m_gateWatcher; }
+  // Host, game thread: each guest's own gig under way (proto::OwnGig).
+  std::map<proto::PlayerId, proto::OwnGig> &OwnGigs() { return m_ownGigs; }
 
   // Quest interactions (docs/architecture/story.md, "Quest interactions"),
   // game thread. Guest: what the host answered of each object's choices
@@ -290,6 +299,9 @@ private:
   progress::Home m_home;
   vrecord::Hand m_vhand;
   vrecord::Stamps m_vstamps;
+  vrecord::Stamps m_vsaveStamps;
+  bool m_vsaveTold{};
+  vrecord::SaveSeen m_vsave;
   std::uint64_t m_vjoinStamp{};
   std::string m_vbagsRecord;
   trade::Lines m_vtradesCarried;
@@ -300,9 +312,10 @@ private:
   vrecord::Snapshot m_vactual;
   vrecord::Fix m_vfix;
   vrecord::Giving m_vgiving; // the giving under way: what it may still give
-  bool m_hostWorldUsed{};
+  std::atomic<bool> m_hostWorldUsed{};
   std::int32_t m_gatesSent{-1};
   std::map<proto::PlayerId, std::uint8_t> m_gates;
+  std::map<proto::PlayerId, proto::OwnGig> m_ownGigs;
   gates::Watcher m_gateWatcher;
   story::HostMoment m_moment;
   story::Posture m_posture;

@@ -58,8 +58,8 @@ must look at.
 ```
 red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
                           exceptions.txt, INSTALL.md, INSTALL.fr.md, NOTICE.txt,
-                          THIRD-PARTY-LICENSES.txt, LICENSE.txt
-r6/scripts/tandem/        *.reds
+                          THIRD-PARTY-LICENSES.txt, LICENSE.txt,
+                          scripts/tandem/*.reds
 r6/tweaks/tandem/         *.tweak
 bin/x64/winmm.dll, red4ext/RED4ext.dll, red4ext/plugins/Codeware/,
 red4ext/plugins/TweakXL/  the mods tandem needs, as their authors released them
@@ -74,7 +74,7 @@ Rules the packer enforces (it stops with a message):
 
 - **What goes in is a list, not a copy of folders.** A name that looks like
   symbols, a recording, a log, a command file, `recent.txt`,
-  `last-session.txt`, `campaigns.txt`, `host.key`, `recordings/`,
+  `last-session.txt`, `campaigns.txt`, `host.key`, `session.key`, `recordings/`,
   `reports/`, `observer/` or `tandem.ini` itself is refused whatever the
   lists become.
 - **The DLL is this commit's**: the build's name must be found in
@@ -85,6 +85,10 @@ Rules the packer enforces (it stops with a message):
   `docs/INSTALL.md` and `docs/INSTALL.fr.md`. The exact build (tandem,
   protocol, the vendored commits) is appended to each, as "This build" and
   "Cette version".
+- **`tandem.dll` and `tandem-report.exe` say what they are** (a version
+  resource, `plugin/version.rc.in`: name, release, licence, where from; until
+  2026-12-26 they had none). They are not signed: an antivirus may still
+  take one, which INSTALL.md answers ("Your antivirus took a file").
 - The zips are the same for the same commit and binaries (sorted, dated by
   the commit).
 
@@ -180,11 +184,11 @@ logs what it found, and keeps it in `Runtime::installation`.
 | Checked                           | How                                                                         | When it fails                                                                                                                                      |
 | --------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | the game is patch 2.51            | the executable's file version is `compat::kGame` (3.0.88.65183, patch 2.51) | older, or another major version: co-op off; newer (same major): the `game version` state, each engine feature behind its own startup check (below) |
-| RED4ext ≥ 1.31.1                  | file version of `red4ext/RED4ext.dll`                                       | co-op off                                                                                                                                          |
-| Codeware ≥ 1.22.0                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                                                                                                                          |
-| TweakXL ≥ 1.13.0                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                                                                                                                          |
+| RED4ext ≥ 1.32.2                  | file version of `red4ext/RED4ext.dll`                                       | co-op off                                                                                                                                          |
+| Codeware ≥ 1.22.3                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                                                                                                                          |
+| TweakXL ≥ 1.13.1                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                                                                                                                          |
 | redscript is installed            | `engine/tools/scc.exe` exists (it has no version to read)                   | a line in the log (no script runs to say more)                                                                                                     |
-| tandem's scripts and tweaks exist | `r6/scripts/tandem`, `r6/tweaks/tandem` hold files                          | co-op off                                                                                                                                          |
+| tandem's scripts and tweaks exist | `compat::ScriptsFolder`, `r6/tweaks/tandem` hold files                      | co-op off                                                                                                                                          |
 | a version that cannot be read     | a DLL without a version resource                                            | a line in the log                                                                                                                                  |
 
 ArchiveXL is read and reported, never required: tandem ships no archive.
@@ -254,6 +258,28 @@ still runs on a foreign version is RedLib's RTTI registration, which goes
 through the address library like Codeware's; every address tandem itself
 resolves is behind a function that a blocked plugin never calls.
 
+**The scripts are the plugin's own** (`red4ext/plugins/tandem/scripts`,
+2026-12-26; `r6/scripts/tandem` until then): the DLL names them to RED4ext
+(`sdk->scripts->Add`, `AddScripts` in `main.cpp`), as Codeware does its own.
+RED4ext checks every native the scripts declare and, one missing, shows
+"The following scripts contain invalid native definitions and will prevent
+your game from starting" and ends the game (its `Hooks/ValidateScripts.cpp`,
+1.32.3, read). With the scripts in `r6/scripts`, redscript compiled them
+whether or not the DLL was there: an antivirus that took `tandem.dll`, or a
+RED4ext that refused it, took the player's whole game. Now they are compiled
+only when the DLL is loaded.
+
+- **An older release's** in `r6/scripts/tandem` would define every class
+  twice: moved to `red4ext/plugins/tandem/old-scripts` before anything
+  compiles (`compat::SetOldScriptsAside`); not movable, ours are not added
+  and the log says so.
+- **Codeware or TweakXL missing or too old**: our scripts use both and would
+  not compile, and one error stops every mod's. They are not added
+  (`compat::ScriptsCanCompile`), and a window says which mod and what to do
+  (no menu of ours is there to): the game and the other mods run.
+- `scripts:check` compiles them the same way, through scc's paths file.
+  **Not run in the game** (`Not yet verified`, 5 and 7).
+
 **A redscript compile error** is redscript's own business: it shows its
 popup at launch and the game runs no script at all. tandem can only
 explain it (INSTALL.md, with the real message).
@@ -278,7 +304,7 @@ explain it (INSTALL.md, with the real message).
   `Endpoint` raises `events::RemoteInstall` with the differences already in
   words (`compat::Differences`); the net thread logs the other game's
   install, shows each difference once as a notice (`ScriptEvent::Notice`),
-  and keeps them for the status panel ("N difference(s)…",
+  and keeps them for the status panel (each in the player's words,
   `TandemNative.CompatWarnings`), `last-session.txt` and the report.
 - **Protocol mismatch.** Before: the guest's log said `refused: protocol
 version 5, the host runs 6`, nothing on the guest's screen (a session
@@ -439,13 +465,21 @@ both the contents and what is kept out).
   (`TandemNative.WriteReport`, both menus), `tools/game.sh cmd coop report`,
   and `tandem-report.exe` next to the DLL for a game that does not start
   (`plugin/report/main.cpp`: no engine code, the same `report::Write`).
+- Where players send it: the issue forms of `.github/ISSUE_TEMPLATE/` (a
+  problem in a session, one before it, an idea). GitHub reads them from
+  `main` only.
 - It writes `red4ext/plugins/tandem/reports/tandem-report-<UTC>.zip`
   (stored, no compression library) and sends nothing.
 - **Cleaning** (`report::Redact`): the game's folder → `<game>`; the folder
   after `Users` or `home` in a path → `<user>`; IPv4 addresses keep two
   parts (loopback and 0.0.0.0 stay); `relay_token` and `join` are removed
   from the ini, commented out or not; a join code as a log shows it
-  (`K7Q-2M9`) → `<code>`. IPv6 addresses and host names are not masked.
+  (`K7Q-2M9`) → `<code>`; a host name joined by address (tandem.ini's
+  `address` and `last_address`, `recent.txt`) → `<address>` everywhere
+  (`report::HideNames`; one with no dot only before a port). Players' names,
+  the relay's host name and IPv6 addresses (tandem joins none) stay.
+- **A freeze's `stall.log`** (`plugin/src/stall.hpp`) goes in, and the run
+  before's: a frozen game is killed, then started again to make the report.
 - **`last-session.txt`** (`report::SessionSummary`) is written by the net
   thread when a session ends: role, through the relay or not, start,
   length, most players at once, why it ended, the last ping and loss, the
@@ -504,14 +538,13 @@ Everything above was built and unit-tested; the game has not run it.
    `tools/game.sh cmd`.
 4. The notices at a join between two real games (two notices at most in a
    normal case: other mods; the same release otherwise).
-5. A blocked start: set `compat::kGame` wrong in a test build, or move
-   TweakXL away, and check the game runs untouched and the popup reads
-   well.
+5. A blocked start: set `compat::kGame` wrong in a test build, and check the
+   game runs untouched and the popup reads well; move TweakXL, then Codeware
+   away: the window at the start, then the game and the other mods' scripts.
 6. `tandem-report.exe` on Windows and under Proton (it is a console
    program linked like the DLL; it was only ever compiled).
-7. What a game without the DLL does with tandem's scripts installed (the
-   case the runtime-independent load avoids, but a player can still delete
-   the DLL alone).
+7. The DLL alone deleted: the game starts, with no Co-op entry. An older
+   release's `r6/scripts/tandem` beside this one: moved, and co-op there.
 8. Phantom Liberty: the log says `Phantom Liberty: enabled` on a game that
    has it, as soon as the main menu shows. On a game without it (or with
    the DLC unticked in the store's client): `not owned` or `owned, not

@@ -41,9 +41,9 @@ std::optional<proto::SceneCamera> Story::TakeCamera() {
   return camera;
 }
 
-void Story::PushCamera(const proto::SceneCamera &camera) {
+void Story::PushCamera(const proto::SceneCamera &camera, std::uint64_t hostNowUs) {
   std::lock_guard _(m_cameraLock);
-  m_cameraTrack.Push(camera);
+  m_cameraTrack.Push(camera, hostNowUs);
 }
 
 bool Story::CameraAt(std::uint64_t hostNowUs, std::uint32_t play, scene::CameraView &out) {
@@ -149,6 +149,7 @@ void Story::Note(const StoryInbound &inbound) {
     m_openWorldRunningSent.clear();
     m_gatesSent = -1;
     m_gates.clear();
+    m_ownGigs.clear();
     m_gateWatcher.Clear();
     // Nobody's moment outlives the session (a guest's watching stops in its
     // script's leave, SpectateLift).
@@ -171,6 +172,7 @@ void Story::Note(const StoryInbound &inbound) {
     m_others.erase(inbound.player);
     m_participation.Forget(inbound.player);
     m_gates.erase(inbound.player);
+    m_ownGigs.erase(inbound.player);
     // Its questions are void (the endpoint sends no answer to them).
     std::erase_if(m_interactAsks,
                   [&](const auto &entry) { return entry.first.first == inbound.player; });

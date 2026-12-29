@@ -27,8 +27,8 @@ tandem does, with the scenario that checks it in game.
 | A proxy's level | its owner's NPC's, exactly (the host's, or a guest's own: regions.md) | the NPC's owner says, the games that show it apply | a hit is computed against the target's stats, which follow `PowerLevel`; skill XP is worth the target's level (§13.38.1, §13.38.2) | `NpcLevel` per NPC, the same modifier on the proxy, and the owner's maximum health matched by one multiplier (a body's rarity is its own, §13.223; below, 5); scenario `levels-guest` |
 | Damage between a V and an NPC | each side by its own game's rules, on equal NPC stats | attacker's game, target's game | `ProcessLevelDifference` has no caller in 2.50: the levels act only through the stats (§13.38.1) | was (Combat.reds, Outcomes.reds); parity now holds for mixed levels |
 | Skill XP for damage | each player for the share of health their own hits took | that player's game | queued per hit by the target's level, paid when the body is neutralized (§13.38.2) | was for guests; **done: the host's assist is paid too** (it stayed queued in the host's save) |
-| Kill XP, street cred, bounty | the killer's; nobody else's | the killer's game | `RewardKiller` pays only a `PlayerPuppet` killer: on the host a guest's kill pays nobody; on the guest `Kill(V)` on the proxy pays it (§13.38.2) | was; **done: a guest's own knock-out pays the defeat's reward** (it paid skill XP only) |
-| Assists | skill XP only (above); no level XP or street cred | each player's game | solo has no assist; the queue is per body (§13.38.2) | as above |
+| Kill XP, street cred, bounty | the killer's; the XP and street cred everyone's who took part ("XP rules") | each player's game | `RewardKiller` pays only a `PlayerPuppet` killer: on the host a guest's kill pays nobody; on the guest `Kill(V)` on the proxy pays it (§13.38.2) | was; **done: a guest's own knock-out pays the defeat's reward** (it paid skill XP only) |
+| Assists | skill XP (above), and the kill's level XP and street cred for who took part | each player's game | solo has no assist; the queue is per body (§13.38.2) | `Assists.reds`, `combat::TookPartIn`; not run in game |
 | XP markers (quickhack, utility grenade) | each player's own "paid once" | that player's game | the marker is a status effect on the target (§13.38.2) | **done: never forwarded to the host's NPC** (it took the host's own XP for that NPC away) |
 | Other XP (finishers, takedowns, movement, crafting, breach, parry) | local | that player's game | all paid to the acting game's player (§13.38.2) | nothing needed |
 | Quest, gig and NCPD rewards | both players, once | each game pays its own V | `GiveReward` pays the local player by its own level (§13.38.2) | was (`QuestReward`); **now through the carry-over ledger** in the guest's save (`quest-carryover.md`: once per quest and reward, whoever hosts; nothing for a quest the guest finished alone; a helper's own copy of a gig pays nothing again) |
@@ -38,7 +38,7 @@ tandem does, with the scenario that checks it in game.
 | Ripperdocs, clothing stores | as vendors | each player's game | the same vendor, type ripperdoc; cyberware goes on the local V (§13.38.5); the hub shows the ripperdoc's tabs for a vendor of that type (§13.80) | as vendors; the new look reaches the others when the screen closes (the look resend, `activities.md`) |
 | Vending machines, drop points | each player's own device | each player's game | the game's own device, `GetPlayer` pays, the can is dropped in that game's world (§13.38.5, §13.80), and by every other game's copy of the machine (`loot.md`, "A vending machine's sale") | nothing needed (gig hand-ins stay the host's: its quests) |
 | Crafting, upgrading, disassembling | each player's own | that player's game | `CraftingSystem` holds one craft book, the local player's (§13.38.5) | nothing needed |
-| Stash | each player's own | that player's game | a device of the player's own world with its own inventory (§13.38.5) | a guest in the host's world looks, moves nothing ("Not carried") |
+| Stash | each player's own | that player's game | a device of the player's own world with its own inventory (§13.38.5) | a guest in the host's world stores and takes back its own, nothing else ("Not carried") |
 | Owned vehicles (details: [`garage.md`](garage.md)) | each player's own garage; a partner drives one by its owner's word (`lend`) | that player's game | the native `VehicleSystem`, per save (§13.38.5) | was (a summoned car is its driver's; the others get a copy); built: lending, vehicles earned together credited in the ledger |
 | Apartments | each player's own; the host's door is the host's | each player's game | a door's lock is persistent state of each game's own door (§13.38.5) | the host's door state reaches the guest (`devices.md`): a guest follows the host in; not run in game (see "Doors") |
 | Fast travel points | each player's own map | that player's game | `FastTravelSystem`'s list is persistent per save, registered locally (§13.38.5) | was (a regroup never adds a point: Travel.reds) |
@@ -161,10 +161,30 @@ curve / constant / none); what a scaled NPC drops.
 - **A kill, a knock-out or a defeat that leaves it alive** (`NpcGone`'s
   killer; `NpcDefeat`, npcs.md "Outcomes"): the killer's game pays the kill's level XP,
   street cred and bounty by its own rules, and its queued skill XP. Every
-  other player who hit that body is paid their queued skill XP (the assist)
-  and nothing else. The host is "every other player" too when a guest
-  lands the kill.
-- **Street cred** comes with kills and bounties (the killer's), and with
+  other player who hit that body is paid their queued skill XP (the assist).
+  The host is "every other player" too when a guest lands the kill.
+  A kill with no hit (a takedown, a thrown body, a body disposed of, a kill
+  effect) is its V's, whoever shot the body last: the game would pay the
+  last one who did (`TandemAssists.Kills`, research `combat.md` §13.563). A
+  guest's takedown, which the host's game gives its own V, is the guest's
+  (`TandemAssists.Taken`): its pay, and its crime.
+  The owner's game pays a share, and takes the body's scaling off, only once the
+  game has named and paid the killer, a task after the death (`PayFallen`; half
+  a second when it names nobody): before, our V's own kill was paid twice.
+- **Who took part** is paid the kill's level XP and street cred too (a
+  bounty's eddies stay the killer's), whole, worked out from that enemy's level, by its own game, once per NPC (the user, 2026-12-26; core
+  `combat::TookPartIn`, `Assists.reds`; paid before the body's scaling for the
+  players goes, as its killer is: the reward grows with its health): its V within 100 m, in the same
+  world, and one of: its own hits took 10 % of the enemy's health (5 % of a
+  boss's), the last within 120 s; a harmful effect or quickhack of its own on
+  it within 60 s (no ping); it sits in the car of who brought it down; it
+  fought beside, within 50 m: that enemy had detected it as an enemy too
+  within 10 s, and within 20 s it did such a part (the 10 %, or an effect) in
+  another enemy within 30 m of that one; or it is reviving or down, and that
+  enemy fought it within 120 s. Never for a civilian, nor for standing by. Only for one a player brought down: an NPC's or an accident's
+  end pays nobody, as alone, and what a partner, an NPC or a device did is
+  nobody else's part.
+- **Street cred** comes with kills and bounties (as above), and with
   quest and gig rewards (both players, by the reward rule).
 - All five skills go through the same damage queue (the game picks the
   skill from the weapon and the hit); the other sources are local actions.
@@ -382,7 +402,7 @@ exact.
 When you join someone, your game is saved. While you play in their world
 everything your V has (level and XP, street cred, skills, perks and
 attributes, eddies, items and what is on them, cyberware and its capacity,
-crafting specs, vehicles) is written down every 5 seconds. When the session
+crafting specs, vehicles) is written down every 5 seconds, sooner after a gain. When the session
 ends, however it ends (you leave, the host quits, either game crashes, you
 close the game), your own save loads and your V has all of it, once. Join
 again before going home and you play with it. Your own story, quests and
@@ -396,7 +416,7 @@ plays and saves as in solo.
 | --- | --- |
 | Carried | XP per proficiency (level, street cred, the five skills, Espionage), perks, attributes, unspent points, eddies, every item by record and seed with quantity, each unique item's 17 saved stats and its parts, the loadout, crafting specs, the reward ledger and the guest's own content (`quest-carryover.md`). Not: vehicles unlocked in the session, cyberware or carry capacity from shards, the stash |
 | Mechanism | `vrecord` (core): a snapshot of the V at the join (baseline) and now; at home the gains by `Diff`, then `Restore` round by round until the V is the record's |
-| Written | every 5 s in the session, whole at the guest's save keys and on the way out; to a temporary file, then renamed |
+| Written | every 5 s in the session, and once the pack has rested 0.5 s after a gain (an item, eddies, a level), 2 s apart at least; whole at the guest's save keys and on the way out; to a temporary file, then renamed |
 | Where | `vrecord-<stamp>.txt` beside `tandem.ini`, one file a session; the join's save in the game's own saves; nothing in the host's save |
 | Whose record | by content: the loaded V's XP, eddies, perks, attributes and items equal the baseline (`Matches`) |
 | Applied | marked applied on disk when the giving began, before the save |
@@ -418,7 +438,8 @@ not run.
 | A crash mid-session, then solo | given at the next load of the join's save (at most 5 s lost) | the same | `hostworld-crash` |
 | Leaving in a fight, down, in a car, in a scene | the record is a file: written at any moment, then the load | the same | `hostworld-leave` |
 | The host quits, crashes or loads an older save | the guests go home with what they earned in the running game; a replayed quest pays nothing twice (the ledger) | the same | `ledger_test.cpp` |
-| The loaded V reads unlike the baseline though it is the right save (a mod's item at the load, a patch, its first frames) | held for ever, said at each load | the join's save is owed its record (`Stamps::owed`): given whatever the V reads | "the save says whose it is" |
+| The loaded V reads unlike the baseline though it is the right save (a mod's item at the load, a patch, its first frames) | held for ever, said at each load | the join's save is owed its record (`Stamps::owed`): given whatever the V reads | "the save says whose it is"; the co-op menu's save, which no stamp names: `Record::save`, "a join of the co-op menu comes home…" |
+| The V read with no item (its world going) | written as the V now: every item taken at home | not written, the file keeps its last write (`v record unwritten`); no run ever showed it | "a read with no item is no V's…" |
 | The same V in two sessions, one after the other without going home | two records from one save: the newest given, the other lost | one record goes on | as the fourth row |
 | The same save joined from two machines or copies | each its own files; one save's V takes one record | the same | — |
 | Another save loaded (another V, or this one played on) | held, said at each load | held; said once a game run, the status panel keeps it; never given to another V, never expires | "a held record is said once…"; VM `TestAHeldRecordIsSaidOnce` |
@@ -452,15 +473,23 @@ until a save of the game holds it.**
   `vrecord::Stamps`). The join's save is written with `owed` = the
   session's stamp (the wall-clock number its record's file is named by);
   the save after the gains with `took` = that stamp. Owed: give. Took:
-  done with. Neither (a save the co-op menu's join loaded, a record of an
-  older build): the loaded V is the baseline (`Matches`, read each second
-  for 10 s as before). The token and the gains are in one file, written at
+  done with. Neither (a save the co-op menu's join loaded): the record names
+  the save it began on, its playthrough's time and id as the game told them
+  at the load (`Record::save`, `vrecord::SameSave`; the same time to the
+  tenth at each load of one save in the test games' logs): that save loaded
+  again, give, whatever its V reads. Else (an older record) the loaded V is
+  the baseline (`Matches`, read each second for 10 s as before). By the
+  baseline alone, one read right after the load (a host that answers at
+  once) or before a mod gave its item held the gains for good: a V's first
+  frames read otherwise in 1 of 5 runs, 2026-11-30. The token and the gains are in one file, written at
   once: that is what makes "exactly once" hold over any crash.
-- **Written**: the record every 5 s, at the save keys and on the way out,
+- **Written**: the record every 5 s, soon after a gain (`progress::WritesNow`; its text made off the game thread since 2026-12-27), at the save keys and on the way out,
   to `.new` then renamed over the file, the write before copied to `.bak`
   first, in the order of `vrecord::kWriteSteps`: killed at any moment, the
   disk holds the write before or the new one whole (`vrecord_test.cpp`, a
-  kill between or inside any two steps of two writes in a row). A failed
+  kill between or inside any two steps of two writes in a row). A file that
+  no longer reads (spoilt from outside) is not copied: the `.bak` before it
+  stays (`vrecord::RecordFiles`). A failed
   step is logged with its reason and is `v record unwritten` until a write
   is made; the first write of each file is said ("our V's record … written").
   The writes are made off the game thread (`vrecord::Writer`,
@@ -530,24 +559,33 @@ record write` time each side.
   on, its share would stay in the boost for good. No other item, worn or in
   the pack, keeps a boost back; what cannot be settled is said by name
   (`home: left: …`).
-- **What is lost, never given twice** (known: the journeys' model): of what
-  the game uses as it comes, only one V picked up in the frames around the
-  record's last write, a leave or a crash right there: a carry shard whose
-  effect had not come; a cyberware capacity or point shard still in the
-  pack, when the session gave other capacity or points too (its own is hidden
-  by that lack; the capacity shard's only where XP or perks came home as
-  well: the boosts wait for those); every boost of the session where the
-  capacity booster's own slot cannot be settled at home (`v record failed`,
-  the slot named: given anyway, the booster's share would stay for good); the components of junk V's perk takes apart, and the eddies
-  of a money shard, still in the pack. A skill shard's XP is not lost.
+- **What the game uses as it comes, or as V uses it** (a carry, capacity or
+  skill shard, a permanent food, a money shard, junk a perk takes apart) is
+  out of the pack some frames before its effect is on V. V's record is not
+  read in those frames (2026-12-27, not run in game; until then a leave or a
+  crash right there lost it): not for 0.5 s after the pack last changed
+  (`progress::kPackSettle`, `UsedForGood.reds`), at the way home waited for
+  1.5 s at most, the 5 s write put off 2 s at most. A crash takes what came
+  since the last write, as of anything.
+- **What is lost, never given twice** (known: the journeys' model): every
+  boost of the session where the capacity booster's own slot cannot be
+  settled at home (`v record failed`, the slot named: given anyway, the
+  booster's share would stay for good).
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
   `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last
-  session's gains), `HostWorld-Home`; when something is lesser,
+  session's gains), once our V is beside the host (`strings.md`, "A guest's notes"), `HostWorld-HomeFrom` with the way back to that host
+  (`SayHome`; `HostWorld-Home` for one with no name), or why it ended
+  (`HostWorld-HomeLost`, `HostWorld-HomeEnded`: `sessionrules::EndOf`, kept by
+  the plugin across the load), then the evening's sum (`Evening-Sum`,
+  `Evening.reds`: level, street cred, eddies, unique items, story quests done,
+  the V after the giving against the V its save loaded; nothing when nothing
+  grew, nothing with `host_world = off`, whose V loads no save; 2026-12-26, not
+  run in game); when something is lesser,
   `HostWorld-Held` (once a game run), `HostWorld-Waiting`,
   `HostWorld-SaveNow`, `HostWorld-HomePart` (steps not made) or
   `HostWorld-HomeBooster` (the capacity booster's slot among them: no boost
-  given) in place of `HostWorld-Home`, and the status panel's `v record held`, `v record
+  given) in place of it, and the status panel's `v record held`, `v record
 failed`. No menu, no question.
 - **The host's save holds nothing of a guest.** A guest's save holds two
   numbers of ours more (the stamps), beside the ledger.
@@ -561,17 +599,23 @@ failed`. No menu, no question.
   whose graph did not produce it corrupts it (Should a guest be offered…,
   below). Nothing fell out for free. What a guest did itself apart is set
   done at home (`quest-carryover.md`).
-- **The stash**, and a car's trunk (the same storage): the guest's own
-  world's, in memory in the host's world; moved, an item put in would be
-  gone at home, one taken out there twice. So the storage screen opens
-  (looked at) but moves nothing while the V's record is in force: from
-  the join's save, through the host's world, to the gains' rounds at home
-  (`progress::Home::StorageLocked`). Every move of the screen ends in
-  `VendorDataManager.TransferItem` (a click, the quantity picker, the
-  equipped-item confirmation), the call a trade's table already takes over
-  (proven in game by `trade-peer`): refused there, with
-  `HostWorld-StorageLocked` at the screen's opening and at each move; a
-  trade's table (its storage object the partner's puppet) moves as before.
+- **The stash**, and a car's trunk (the same storage), as our own save has
+  it: in memory in the host's world, never in the record. **What our V puts
+  in** there stays its own (`Stored.reds`, 2026-12-26, not run in game; until
+  then nothing moved): counted in the V now as what a security locker holds
+  (below), with its state read as it goes in, so it is in V's pack at home,
+  however the session ends. **Only what it put in comes out again**, counted
+  by the item's own id: what the storage held before is our save's and would
+  be there twice (`HostWorld-StorageBefore`). A move is read back from what
+  V holds before and after it, at once and for 3 s more, never assumed. From
+  the session's end until our own save loads nothing moves (`TripHome`): what
+  went in there would be in neither. Every
+  move of the screen ends in `VendorDataManager.TransferItem` (a click, the
+  quantity picker, the equipped-item confirmation), the call a trade's table
+  already takes over. Refused whole outside the host's world while the
+  record is in force (`progress::Home::StorageLocked`: the join's save, the
+  gains' rounds at home), `HostWorld-StorageLocked`; a trade's table (its
+  storage object the partner's puppet) moves as before.
 - **A security locker** (a club's or a venue's weapons check: Clouds,
   Black Sapphire…) takes every weapon and quick slot item into its own
   inventory (`DisarmComponent.DisarmOwner`) until V takes them back
@@ -617,9 +661,9 @@ ToSetAside`, `AsideName`; `RecordsSetAside`), never deleted: no V takes
    is not built: `Restore` sets the loaded V to the record's state, so it
    would take that V's own items (a way to move gains between characters
    needs a differences-only give).
-2. **The stash.** Refused in the host's world (taken 2026-12-14: its
-   screen moves nothing while the record is in force). Or: the stash in
-   the record, set back at home (needs the game).
+2. **The stash.** What our V stores in the host's world is in its pack at
+   home, not in the stash (taken 2026-12-26). Or: the stash in the record,
+   set back at home (needs the game).
 3. **Carry capacity.** Its shards are counted where the game adds them and
    carried (the user, 2026-12-24).
 4. **The join's save for a join of the co-op menu.** None is written (the
@@ -645,10 +689,16 @@ and `VRecord.reds`:
    `TandemSystem`'s tick, solo too; until 2026-12-21 it was the story
    side's (`TandemHostWorld.SaveThenJoin`), which runs only in a
    session: from a solo world no save, after a leave a join that waited
-   for ever, `hostworld-saved-home`; under a save
-   lock, as the game's quick save key, none is asked, and one unanswered
-   in 30 s counts as failed: the join goes on, our own world that
-   session, `host world`), unless its world
+   for ever, `hostworld-saved-home`). None is asked under a save lock,
+   as the game's quick save key: the join waits (`progress::JoinHoldOf`),
+   first for the last session's gains to be given and saved (30 s at
+   most), then for the lock: any lock until 15 s after a load, else 10 s
+   for one that passes, none for one that lasts (combat, a scene, no room).
+   Asked again meanwhile, the last join is made; a leave, or hosting,
+   drops it. Until 2026-12-27 one look decided: joined 0.9 s after the
+   load, the whole session had no host's world. Not saved in the end, or
+   unanswered in 30 s: the join goes on, our own world that
+   session (`host world`), unless its world
    was loaded for this join (the co-op menu's join, `HoldEarly`: the save
    it loaded is that world) **and the game has a checkpoint of its
    playthrough** (`HasLastCheckpoint`, the death menu's own test before
@@ -724,9 +774,19 @@ record failed`, with its count. The V now's unique items' own state is
    until 2026-12-14 a Relic perk gave a spare Primary point at each trip
    home). Known limits: `story.md`, "What is not overlaid, and why".
 5. **A crash** (either game, any moment): the disk has the join's save
-   and the last record (at most 5 s old). The next load of that V runs
+   and the last record (about 0.6 s behind a gain). The next load of that V runs
    step 4. A record that is not the loaded V's waits (`v record
 held` at each load, its notice once a game run) until that V is loaded.
+
+Gains given with no save since (`owing`: a session that had no host's
+world, a save that failed) have one copy on disk, their record. A session
+begun again in the same world, no load between, keeps that record in hand
+(`vrecord::Begins`), and a record's file goes only by the stamps the loaded
+save had (`vrecord::Taken`, `VSaveStamps`): until 2026-12-27 it went
+by the running game's stamps, and a crash before any save lost the gains.
+The join's save, once written, applies it (`TandemVRecord.JoinSaved`), and
+its stamp is the new session's record's (cleared in between until
+2026-12-27: the record was then known by its V alone).
 
 #### The records waiting
 
@@ -815,7 +875,7 @@ and the pause menu's Save and Quick save (`PauseMenuGameController`'s
 `HandlePressToSaveGame`, `HandlePressToQuickSaveGame`), each wrapped in
 `Coop.reds`. The wrap only asks `TandemProgress.AskSave` (an atomic, any
 thread; `progress::SaveIsOurs`: a guest in a session), which holds the save
-for `Saves.reds`' tick (`TakeSave`); anyone else's save is the game's own,
+for `Saves.reds`' tick (`TakeSave`; under a partner's pause, `AskedWhileHeld`); anyone else's save is the game's own,
 under the game's own locks. The pause menu closes on ours (it pauses our
 tick); its Save never opens the save list. What the tick does is
 `progress::GuestSaveOf` (`tests/saving_test.cpp`; glue
@@ -929,6 +989,21 @@ glue in `tests/scripts/SavesTick.reds`):
    load their last save, and only a load (or another session's clean end)
    lifts it. A save must never hold co-op state.
 
+   A session begun before that verdict (left and hosting at once, both in
+   one opening of the pause menu):
+   - we host: only what the session before left counts (its leaving
+     puppets, the story's and difficulty's bits, a V left down); the new
+     one's puppets, shared NPCs and crowd do not (`progress::LeftOver`,
+     `hosting`; they locked saving for good, 2026-12-27). No offer to save,
+     and `reload` saves without the load;
+   - we join another: its hold of our quests counts, so no verdict (and no
+     unlock) until it is in, or given up: the 20 s begin then;
+   - our world is still the host's (`TripHome`): nothing begins in it.
+     `TandemSystem.AfterHome` leaves, our own save loads, and the session
+     chosen begins in that world. Begun at once, the way home was forgotten
+     and saving unlocked in the host's world. A session begun again in it
+     all the same (a checkpoint's join) keeps its record and its way home.
+
 3. **Clean**: saving unlocks. `tandem.ini` `leave` decides what follows:
    - `stay` (the default): nothing more is done for the player. The guest
      goes on in place, in its own world; the game's next autosave, or the
@@ -966,7 +1041,9 @@ Two more ways out want that save whatever `leave` says, and never load it
   `TandemProgress.AskExit` (an atomic: the wrap is a UI callback in
   `scripts-threads.known`, not proven to run on the game thread) and closes
   the menu, since the pause menu pauses everyone and our tick with it. The
-  tick takes it (`TakeExit`, `Saves.reds`): leave as the co-op menu's Leave
+  tick takes it (`TakeExit`, `Saves.reds`), or the frame call while a
+  partner's pause menu holds our world and our tick (`Pause.reds`
+  `AskedWhileHeld`: else no exit before they come back): leave as the co-op menu's Leave
   does, with "saving your V before exiting" (`Exit-Saving`); clean, the
   quick save; written, the game's own exit through the system requests
   handler (`GotoMainMenu`, after `ResetChoice`, or `ExitGame`). Waiting for
@@ -980,7 +1057,8 @@ Two more ways out want that save whatever `leave` says, and never load it
   says why in words (`Exit-CannotSave`, `Exit-Why-*`) and asks: Yes exits
   without the save (the game's own Exit, re-run through the wrap), No
   stays. A host owes nothing, but its Exit is held too while it is in a
-  session: the main menu detaches no player in 2.50, so the game's own
+  session, and with guests in it a popup names them and asks
+  (`Exit-HostAsk`, 2026-12-26, not run in game): the main menu detaches no player in 2.50, so the game's own
   Exit left it hosting from the main menu, its guests on a world gone
   (`exit-host`, 2026-11-21). The tick ends the session (`EndForExit`: the
   goodbye), then exits.
@@ -1046,7 +1124,7 @@ NPCs through it like any hitch.
 <!-- prettier-ignore -->
 | Who crashes | What is left |
 | --- | --- |
-| A guest, mid-session | Its newest save is from before the session (the join's save with the host's world), or its last checkpoint: its story is intact. With the host's world on, its V's record (at most 5 s old) is given at its next load (The trip home), before the host's world when that load is a join; off, **what its V earned since is lost**, and the reward ledger entries with it (paid once or never). The host's world is untouched; the guest's revive, hold, pause, trade and seat end within 5 s. |
+| A guest, mid-session | Its newest save is from before the session (the join's save with the host's world), or its last checkpoint: its story is intact. With the host's world on, its V's record (about 0.6 s behind a gain, 2.5 s in a stream of them; 7 s for XP alone and while the pack never rests) is given at its next load (The trip home), before the host's world when that load is a join; off, **what its V earned since is lost**, and the reward ledger entries with it (paid once or never). The host's world is untouched; the guest's revive, hold, pause, trade and seat end within 5 s. |
 | A guest, after leaving with `stay` and before any save | The same loss: `leave = save` closes this window, and the pause menu's Exit saves first (`Leave::Owed`). |
 | The host | Its last autosave: the world goes back to it for everyone. The guests' session ends; their own worlds come back (the leave steps), their Vs keep what they earned since joining, **including rewards of quest steps the host's save no longer has**. When the host replays those steps, the guests' ledger pays nothing twice. Kill XP and loot from the lost stretch stay with whoever got them: a few minutes of gains, the price of no shared ledger. |
 | The host exits (the pause menu) | Not a crash: its guests hear its goodbye at once (`Bye` "left the session", sent as its world detaches, `EndSession` then `TandemNative.Stop`, or at the latest as the plugin unloads on quit); a guest that hears nothing ends 5 s later all the same. Their leave steps run as for a lost host: their Vs keep what they earned in the running game, and their own Exit saves it first. Checked in the code, unchanged; scenario `exit-host`. |
@@ -1106,8 +1184,8 @@ Decided by the user 2026-11-19 (the recommendations, and `stay`):
    host's save has it dead; a guest's own save keeps it alive).
 4. **The host's quests in a guest's story**: no; later an offer for quests
    the guest had not started.
-5. **Assists**: skill XP only (built); no level XP or street cred for
-   assists (a new rule the game does not have).
+5. **Assists**: skill XP only; changed 2026-12-26: level XP and street
+   cred too for who took part ("XP rules").
 6. **Guest checkpoints mid-session**: after the leave save is proven.
    Built 2026-11-21 as leave, save, join again (Leaving), off by default
    (`checkpoint = 0`) until checked in game with a spare save; not yet run

@@ -43,6 +43,14 @@ recommendation below as built, and no text chat (6).
    comes back later, its 12 s counted all together; shown to its end, or the key pressed, it is seen for good:
    `ping_tip = off` in `tandem.ini`, never the save. The test roles have it
    off (`tools/game.sh role`).
+   **While watching the host's picture** (`WatchPing.reds`, 2026-12-26, not
+   run in game; scenario `spectate-ping`): the key marks what the picture
+   shows, its middle, with a hint of its own ("Mark this for NAME") as long
+   as it does; the look goes through the host's body when the picture is its
+   eyes. The game's look-at is kept only on the picture's ray (as through a
+   partner's optics, seen on 2.51), else the first static wall or ground
+   there. No mark in a cutscene, nor before the picture is up: until then
+   the key marked what our parked V, unseen, stood in front of.
 2. **The link: automatic in a co-op pair, with a setting** (decided).
    `tandem.ini` `link = auto` (default): every partner is linked from the
    start, until either side breaks it; `ask`: a link starts on a request
@@ -70,7 +78,9 @@ recommendation below as built, and no text chat (6).
    quickhack's reveals (outlined for the hack's length). Default `auto`:
    two to four friends who join each other want shared
    scans without a ceremony; `ask` is for sessions with strangers (join
-   codes passed around) and costs nothing to keep.
+   codes passed around) and costs nothing to keep. A link that makes itself
+   (`auto`) is shown by the party list, with no notice nor sound (2026-12-26);
+   one called for and answered says so.
    **The key never ends a link** (the user, 2026-12-23; it did since
    2026-11-19: a partner crossing the crosshair of an enemy's ping cost both
    the shared scans and the party bar). On a linked partner's V or car the
@@ -115,7 +125,18 @@ recommendation below as built, and no text chat (6).
    (world label, world map tooltip "The map pin NAME placed" / "The place
    NAME tracks"). A partner can track it on the world map like any mappin
    and get the game's GPS route to it; a tracked marker of tandem's is
-   never sent back as our own. **With nothing tracked by hand, the tracked
+   never sent back as our own. **A passenger navigates** (`Follow.reds`,
+   2026-12-26, not run in game; `pair-follow-waypoint`): our V at the wheel, a
+   partner aboard with a waypoint placed by hand, the hint bar offers "Follow
+   NAME's waypoint" on the phone's key for 15 s, once per waypoint; a press
+   tracks the marker as the map does (`TandemStory.TrackPin`; not offered with
+   the feature `activity marks` off), and the route moves with it, however it
+   came to be tracked. Without the press nothing is tracked. **Its route has a
+   colour of its own** (`Route.reds`, not run in game): the line of what is
+   tracked by hand takes the purple of Delamain's route while that is a
+   partner's waypoint, ping or marker, on the minimap and the world map; the
+   game draws the player's own pin and the tracked quest in one yellow (research
+   `ui.md` §13.525). The tracked quest is never touched. **With nothing tracked by hand, the tracked
    objective is the waypoint** (`WaypointKind::Objective`, protocol 9):
    `JournalManager.GetTrackedEntry` as a `JournalQuestObjectiveBase`, its
    quest mappins' positions
@@ -359,7 +380,8 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
   - **Trade**, unless `trade = off`: the trade request, at any distance
     ([`trade.md`](trade.md); `TandemTradeTable.AskFromPhone`);
   - **Join NAME**: fast travel to them, as the world map's regroup action
-    (`TandemTravel.RegroupTo`);
+    (`TandemTravel.ChooseJoin`: not into a fight nor past guards, nor again
+    within 3 minutes, [`travel.md`](travel.md));
   - **Ask NAME to join you**: a regroup offer to them alone (reason 1,
     asked; `TandemTravel.OfferRegroup`);
   - **See through NAME's optics**: their eyes on a camera of ours, our
@@ -389,7 +411,9 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
   `UI_ComDevice` call information, and the HUD phone shows its own
   incoming-call widget (their name, hold-to-decline), its call view
   connecting, then on the call (`StartCall`), and ends it (`EndCall`, its
-  own disconnect), with its own timeout failsafe. Its call UI finds the
+  own disconnect), with its own timeout failsafe (stopped by us as a call
+  of ours ends: a ring that began in the frames an older one's ran out was
+  ended by it, `pair-phone-call` 2026-12-27). Its call UI finds the
   caller among journal contacts by name (`GetIncomingContact`): a partner
   is a `gameJournalContact` of our own, never in the journal
   (`TandemCommsNative.PartnerContact`: id, their name as the entry's text,
@@ -497,6 +521,52 @@ close`, `phone pick TEXT` (a row of the open list by its text, chosen as
   call hint's glyph, the unknown avatar), that a reset with sorting off
   keeps our order, `PhoneReject`'s binding while no call is up, the
   ringtone stopping with the request.
+
+## The quickhack panel on a partner
+
+"Allow all interaction from the call as quickhack when targeting partners,
+since we can't do the regular quickhack on them anyway" (the user,
+2026-12-27). Built that day, not run in game (`PartnerPanel.reds`; scenario
+`comms-partner-panel`, its picture in French with `PANEL_LANGUAGE=fr-fr`).
+
+- **Before**: a scan of a partner showed no panel. `ScriptedPuppet
+.IsQuickHackAble` wants an aggressive body, and a puppet has the reaction
+  preset `NoReaction` and no hostility; one the reaction system once counted
+  as aggressive would have listed the deck's programs (its record is a story
+  companion's).
+- **Now** `IsQuickHackAble` says yes of a partner's V our V may scan, and
+  `SendQuickhackCommands` sends the panel the phone's list
+  (`TandemPhoneContacts.Actions`, `Label`, `About`) in place of the game's:
+  Trade, Join NAME, Ask NAME to join you, See through NAME's optics, and the
+  call. No program in the deck is needed, and none is listed. A title has
+  some 26 capitals before the list cuts it: short ones without the name
+  (`Panel-*`), the name over the panel and in the description. Each entry shows
+  an icon of the game's own (its prompts', `ChoiceCaptionParts`; the map's for a
+  call: `ChoiceIcons.PhoneCallIcon` names a part its atlas has not), costs nothing and
+  has no action behind it: nothing is uploaded, nothing reaches their body.
+  "Mark target" stays last while linked.
+- **Hang up goes last**, as on the call: the panel opens with its first entry
+  chosen, and a press ended the link (decision 2). Not linked, Call is first.
+- **The scanner's data tab** tells who it is and nothing else, the enemy's skull said off (`Tell`, the wrap
+  of `NPCPuppet.CompileScannerChunks`; seen in game 2026-12-27 without it: a
+  citizen's name drawn at random, "Wanted in Night City: smuggling…", the
+  record's abilities and resistances). The name over the panel comes from the same
+  place. No bounty is ever paid for a partner's V (`BountyManager
+.CompleteBounty`). `test query scanned` says what the tab says.
+- **A pick** puts the scanner off first, by the game's own way
+  (`PlayerPuppet.DisableScanningFromInput`: the panel and the slowed time go
+  with it), then runs the phone's own act on a tick
+  (`QueueFromPanel`, `Do`): the rules and the words of a refusal are the phone's
+  (the limits of a join, trade, optics, consent).
+- **In a fight**, when the game closes the phone, the call alone: Call,
+  Answer, Cancel, or Hang up after "Mark target".
+- **None** on a partner who is down or out (revive comes first), in a scene
+  that bars quickhacks, nor on an NPC or a companion. On foot, in a seat and
+  through a partner's optics alike: it is the body scanned that builds the list.
+- **Without a cyberdeck** the game opens no quickhack panel at all
+  (`QuickhackModule.BaseOpenCheck`): the phone offers the same.
+- Test command: `tools/game.sh cmd phone panel [NAME]` (what it would list now,
+  in English); `test query scan` names a partner as its target.
 
 ## Protocol
 

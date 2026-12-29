@@ -26,8 +26,10 @@ bool CheckVehicleMove();
 // (vehicle_move: teleport, kinematic, velocity); before the first frame's
 // check. Teleport: the feature is "not asked for".
 void AskVehicleMove(std::string_view mode);
+// `worldRate`: how fast the world of the game that runs it goes
+// (moves::MoveSeconds; 0: not known).
 bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float i, float j, float k,
-                 float r, float seconds);
+                 float r, float seconds, float worldRate = 0.f);
 
 // The engine's own physics state for a vehicle driven kinematically (bit
 // 0x100 of vehicleBaseObject's physics state, which a quest's DriveToPoint
@@ -39,6 +41,10 @@ bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float 
 // one measured (CanHoldVehicles). Game thread.
 bool CanHoldVehicles();
 bool HoldVehicle(RED4ext::ent::Entity *entity, bool on);
+// Into the engine's physics, by its own setter as it does it itself: the bits
+// that keep a new vehicle out of them (moves::kNotInPhysics) cleared. False: not
+// a vehicle we can read, or the setter is not the one measured.
+bool TakeIntoPhysics(RED4ext::ent::Entity *entity);
 // The state bit is set now.
 bool VehicleHeld(RED4ext::ent::Entity *entity);
 // The whole physics state (vehicleBaseObject +0x260: 0x1 traffic, 0x10

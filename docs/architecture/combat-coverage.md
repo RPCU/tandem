@@ -32,13 +32,14 @@ of it.
 - **U** untested: built, holds by construction, not run in game yet.
 - **–** not a thing (no such attack in the game).
 
-Friendly fire between the Vs is the session's rule (`friendly_fire` in the
-host's `tandem.ini`, `proto::Rules`, every game plays by the host's): **off
-by default**, so every "other V" cell is "no damage" (W: vanilla drops a
-hit on a friend, `DamageSystem.CheckForQuickExit`, and tandem drops the
-rest before `DealDamages`). On, every V hit on the other V's puppet runs
-the attacker's side and goes as `AreaHit` to that V's game (U). Whether off
-and every hit: [Decisions](#decisions).
+Friendly fire between the Vs is the session's rule (`friendly_fire = on` in the
+host's `tandem.ini`, `proto::Rules`, every game plays by the host's): **on by
+default**, so every V hit on the other V's puppet runs the attacker's side
+and goes as `AreaHit` to that V's game (U; what it takes, the gun that stays
+up, burns: `combat.md`, "A partner's hit"). Off, every "other V" cell is "no
+damage" (W: vanilla drops a hit on a friend,
+`DamageSystem.CheckForQuickExit`, and tandem drops the rest before
+`DealDamages`). Why: [Decisions](#decisions).
 
 ## The Vs attacking
 
@@ -64,7 +65,7 @@ Counts at the end. Evidence names a scenario, a code path or a dated check.
 | Sandevistan, Kerenzikov, slowed time | W vanilla on its own game | – | – | U bubbles (time.md, scenario `time`) | – | – | U the bubble on the others (time.md), and the game's soft slow-motion cue on a V it slows (`time-scan`); U the ability's status effect seen on the puppet (presence.md, "Status effects") |
 | Berserk, ground slam, superhero landing | W vanilla | W off / U on | – | U the area attacks on the guest's game, strikes; U the slam's noise relayed (`Noise`) | W off / U on | – | U the slam's two waves (`Attacks.GroundSlamFar`, `GroundSlamNear`) started from the puppet where the V's started, at its reach (`Cue` Slam, `AbilityCues.reds`, `presence-abilities`; **was D**: no slam effect), their hits dropped; U Berserk's own status effect look on it (`StatusVisuals`) |
 | Optical camo | W vanilla | – | – | U the host's NPCs lose the puppet (`Stealth`, `stealth-guest`) | – | – | U the puppet wears the camo record itself, as transparent as the V (`Stealth`, `presence-status`) |
-| Chain lightning, cyberware explosion | W vanilla | W off (puppet hits dropped) / U on | – | U strikes on proxies; the chain picks proxies with no attitude check: it can pick the puppet (dropped, off) | W off / U on | – | U the chain's arcs (`Attacks.ChainLightning`) from the struck NPC to each it jumps on to, the explosion's blast (`Attacks.CyberwareExplosion`), shockwave and body effect, from the puppet (`Cue` ChainLightning, CyberwareExplosion; `presence-abilities`; **was D**: no effect), their hits dropped; D the struck NPCs' own electric flash is not played on the other game |
+| Chain lightning, cyberware explosion | W vanilla | W off (puppet hits dropped) / U on | – | U strikes on proxies; the chain picks proxies with no attitude check, a partner's puppet left out (`PartnerFire.reds`) | W off / U on | – | U the chain's arcs (`Attacks.ChainLightning`) from the struck NPC to each it jumps on to, the explosion's blast (`Attacks.CyberwareExplosion`), shockwave and body effect, from the puppet (`Cue` ChainLightning, CyberwareExplosion; `presence-abilities`; **was D**: no effect), their hits dropped; D the struck NPCs' own electric flash is not played on the other game |
 | Combat quickhacks: Short Circuit, Overheat, Synapse Burnout, Contagion, Detonate Grenade | W vanilla | – (no hack on a friend) | – | U the upload and effect run on the guest's game, effects to the host (`hacks-upload`, `hacks-guest`); U spread on the caster's game only; U refused whole (upload, effects, ticks) on an actor of the host's scene while it lasts (story.md, the host's backstop); U Detonate Grenade's grenade (`GrenadeLvl4HackEffector`) is the NPC's, on its owner's game as in solo: its blast's instigator the NPC (`BaseGrenade.m_user`), so the neighbours it kills are nobody's kill, as in solo; the NPC's own death is the caster's (the hack's `Debuff` effect applied on the owner sets its last hit: `npcs::EffectIsHit`, `KillerOf`; **was D**: nobody's kill) | – | – | U upload bar and status on the proxy (`NpcHackState`, `NpcStatus`) |
 | Covert quickhacks: Ping, Sonic Shock, Reboot Optics, Memory Wipe, Request Backup, Whistle | W vanilla | – | – | U as above; U Whistle walks the NPC to the guest, facing it, its legendary turn-away the guest's (Reactions.reds); U a take-over (`SetFriendlyEffector`) makes the NPC the guest's ally; U Ping's squad reveal and network pulse go to the linked players (comms.md) | – | – | U |
 | Control quickhacks: Cripple Movement, Weapon Glitch, Cyberware Malfunction | W vanilla | – | – | U; refused on a host scene's actors as every quickhack | – | – | U |
@@ -280,10 +281,13 @@ the guest's game, as shots were (time.md), was weighed and not done:
 
 ## Decisions
 
-- **Friendly fire: off by default, `friendly_fire = on` in the host's
-  `tandem.ini`.** Off, no V's hit reaches another V, explosions included
-  (before this change explosions did, shots and blades did not). Decided
-  by the user 2026-11-19: a host rule covering every hit, off by default.
+- **Friendly fire: on by default, `friendly_fire = off` in the host's
+  `tandem.ini` or on its settings page.** The user, 2026-12-27: "friendly
+  fire should always be enabled by default, i mean partner just need to
+  target correctly". It replaces the default of 2026-11-19 (off); a host
+  rule covering every hit, as decided then. Off, no V's hit reaches another
+  V, explosions included. The pellets of one shot take one hit's share of a
+  V's health together (decided for the polish of 0.5.0, the same day).
 - **Melee at a guest stays decided by the host, landed by the guest**
   (above).
 - **Copies, corrected, not streams.** A thrown object's flight is not

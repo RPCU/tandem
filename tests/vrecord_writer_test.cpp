@@ -2,6 +2,7 @@
 // each write's steps in their order, the newest text always on the disk, a
 // failure reported, the wait's limit, and the last write made at the stop.
 
+#include "tandem/vrecord.hpp"
 #include "tandem/vrecord_writer.hpp"
 
 #include "tandem/sim/virtual_clock.hpp"
@@ -99,6 +100,37 @@ TEST_CASE("vrecord writer: the steps in their order, the last good kept from the
   CHECK_FALSE(disk.files.contains("r.txt.new"));
 }
 
+// Spoilt from outside between two writes: the copy of the last good one stays,
+// or a crash inside this write would leave no record that reads.
+TEST_CASE("vrecord writer: a file that does not read is no last-good copy") {
+  const auto dir = std::filesystem::temp_directory_path() / "tandem-vrecord-spoilt-test";
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir);
+  const auto path = dir / "vrecord-1.txt";
+  const auto copy = std::filesystem::path(path).concat(".bak");
+  const auto ops = vrecord::RecordFiles();
+  const auto read = [](const std::filesystem::path &p) {
+    std::ifstream in(p, std::ios::binary);
+    std::stringstream text;
+    text << in.rdbuf();
+    return text.str();
+  };
+  vrecord::Record record;
+  record.session = 7;
+  const auto text = vrecord::Write(record);
+  REQUIRE(vrecord::Read(text));
+  CHECK(vrecord::WriteFile(path, text, ops).notKept.empty());
+  CHECK(vrecord::WriteFile(path, text, ops).notKept.empty());
+  CHECK(read(copy) == text);
+  std::ofstream(path, std::ios::binary | std::ios::trunc) << text.substr(0, text.size() / 2);
+  const auto result = vrecord::WriteFile(path, text, ops);
+  CHECK(result.failed.empty());
+  CHECK_FALSE(result.notKept.empty());
+  CHECK(read(copy) == text);
+  CHECK(read(path) == text);
+  std::filesystem::remove_all(dir);
+}
+
 TEST_CASE("vrecord writer: a failed rename is said, the file keeps its last write") {
   FakeDisk disk;
   const auto ops = disk.Ops();
@@ -133,6 +165,35 @@ TEST_CASE("vrecord writer: the newest text reaches the disk, the ones it replace
   CHECK(results.front().seq == a);
   CHECK(results.back().seq == c);
   CHECK(writer.TakeResults().empty());
+}
+
+TEST_CASE("vrecord writer: a record's text is made on its thread, one dropped is not made") {
+  FakeDisk disk;
+  const tandem::sim::RealTime real;
+  vrecord::Writer writer(disk.Ops());
+  disk.Hold(true);
+  writer.Post("r.txt", "a");
+  for (int i = 0; i < 2000 && disk.begun.load() == 0; ++i)
+    std::this_thread::sleep_for(1ms);
+  REQUIRE(disk.begun.load() == 1);
+  std::atomic<int> dropped{0};
+  std::atomic<bool> here{true};
+  const auto us = std::this_thread::get_id();
+  writer.Post("r.txt", [&]() -> std::string {
+    ++dropped;
+    return "b";
+  });
+  const auto last = writer.Post("r.txt", [&]() -> std::string {
+    here = std::this_thread::get_id() == us;
+    return "c";
+  });
+  disk.Hold(false);
+  const auto result = writer.Wait(last, 2000ms);
+  REQUIRE(result);
+  CHECK(result->bytes == 1);
+  CHECK(disk.files["r.txt"] == "c");
+  CHECK_FALSE(here.load());
+  CHECK(dropped.load() == 0);
 }
 
 TEST_CASE("vrecord writer: the stop writes what waits") {

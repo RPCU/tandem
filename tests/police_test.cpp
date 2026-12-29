@@ -201,6 +201,39 @@ TEST_CASE("a crime a guest's own witness saw is told to the offender alone, thro
   CHECK(s.stars[2].crimes.empty());
 }
 
+// A witness its game does not share is on its word alone: a player across the
+// city has nobody who could have seen us.
+TEST_CASE("a crime seen by a witness nobody knows of comes from near by, or not at all") {
+  auto s = Session(kQuick);
+  const auto a = s.a->You();
+  const auto stands = [&](float metres) {
+    s.a->SendLocalState({.position = {0.f, 0.f, 0.f}});
+    s.b->SendLocalState({.position = {metres, 0.f, 0.f}});
+  };
+  const auto apart = [&] { return s.host->PlayersApart(s.b->You(), a); };
+  const auto seen = [&](float x) {
+    return proto::Crime{.player = a,
+                        .kind = proto::CrimeKind::Witness,
+                        .position = {x, 0.f, 0.f},
+                        .timeUs = s.b->HostNowUs()};
+  };
+  REQUIRE(s.Until([&] {
+    stands(3000.f);
+    return apart() > 2000.f;
+  }));
+  CHECK(s.b->SendCrime(seen(1.f)));
+  REQUIRE(s.Until([&] {
+    stands(100.f);
+    const float now = apart();
+    return now >= 0.f && now < 200.f;
+  }));
+  CHECK(s.b->SendCrime(seen(2.f)));
+  REQUIRE(s.Until([&] { return !s.stars[1].crimes.empty(); }));
+  s.Until([] { return false; }, 150ms);
+  REQUIRE(s.stars[1].crimes.size() == 1);
+  CHECK(s.stars[1].crimes.front().position.x == 2.f);
+}
+
 TEST_CASE("a wanted player that vanishes is no longer wanted; one that comes back starts clean") {
   auto s = Session(kFast);
   const auto a = s.a->You();

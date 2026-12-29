@@ -54,6 +54,12 @@ void PoseOwnBehindArms(int mode);
 // the item): their bones are put out while their own graph has them folded
 // (tandem/blades.hpp). True: found on it. Null entity: let go.
 bool HoldBladesOut(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity);
+// Game thread. `player`'s gorilla arms (`entity`: the item, or its puppet)
+// under the sleeves of `body`: while one reaches the wrist, their forearms are
+// drawn small enough for it (tandem/sleeves.hpp). True: found on it. Null
+// entity: let go.
+bool SlimForearms(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity,
+                  const RED4ext::Handle<RED4ext::ent::Entity> &body, bool male);
 // Log counters and checks since the last report.
 void PoseStreamReport();
 // (test) a seated puppet's hips: 0 its player's, 1 their height only.
@@ -65,6 +71,9 @@ void PoseSeatCombat(int mode);
 // Our V has its arm launcher out, its right hand empty: that arm is sent
 // hanging (pose::RestRightArm). Any thread.
 void PoseLauncher(bool drawn);
+// Our V is on a holocall with nothing else to do (pose::HoldsCall): it is sent
+// with its hand at its ear (pose::HoldCall). Any thread.
+void PoseCall(bool holds);
 
 // Scene replay (docs/architecture/scene-replay.md), game thread. Host: the
 // NPC whose body is read as actor `npc` (null entity: no longer). Guest: the

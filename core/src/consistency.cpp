@@ -88,7 +88,7 @@ std::uint32_t NpcDigest(const std::map<proto::NpcId, proto::NpcSpawn> &npcs,
     if (only && !only(id, owner))
       continue;
     ++counted;
-    hash.Add(std::uint64_t{id}).Add(spawn.record).Add(spawn.appearance);
+    hash.Add(std::uint64_t{id}).Add(spawn.record).Add(spawn.appearance).Add(spawn.variant);
     // Health of the NPCs shared now only: what the host said of one that
     // died or went is no one's business.
     if (const auto it = health.find(id); it != health.end()) {
@@ -186,6 +186,10 @@ std::uint32_t PlayersDigest(const PlayersView &players, proto::PlayerId self) {
         hash.Add(item);
       for (const auto &part : a.shape)
         hash.Add(part.region).Add(part.target);
+      hash.Add(std::uint64_t{a.drawnArms});
+      for (const auto &key : a.drawn)
+        hash.Add(key.resource).Add(key.definition);
+      hash.Add(a.armColours);
     }
   hash.Add(std::uint64_t{0xA1});
   for (const auto &[id, h] : players.held)

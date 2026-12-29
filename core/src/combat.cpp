@@ -90,6 +90,74 @@ std::vector<float> CapForwarded(const std::vector<float> &values, const std::vec
   return out;
 }
 
+bool PartnerShots::SameAsLast(proto::PlayerId victim, std::uint64_t weapon, float at) {
+  auto &last = m_sent[victim];
+  const bool same = weapon != 0 && at > 0.f && last.weapon == weapon && last.at == at;
+  last = {.weapon = weapon, .at = at};
+  return same;
+}
+
+std::uint32_t PartnerShots::Arrived(proto::PlayerId from, bool same) {
+  auto &last = m_last[from];
+  if (!same || last == 0) {
+    if (++m_shots == 0)
+      ++m_shots;
+    last = m_shots;
+  }
+  return last;
+}
+
+float PartnerShots::Lands(std::uint32_t shot, float damage, float cap, bool whole) {
+  if (!(cap > 0.f) || !(damage > 0.f))
+    return damage;
+  const float most = whole ? std::max(cap, damage) : cap;
+  if (shot == 0)
+    return std::min(damage, most);
+  auto &taken = m_taken[shot % m_taken.size()];
+  if (taken.shot != shot)
+    taken = {.shot = shot};
+  const float lands = std::min(damage, std::max(most - taken.damage, 0.f));
+  taken.damage += lands;
+  return lands;
+}
+
+void PartnerShots::Left(std::uint32_t shot, proto::PlayerId from, Leaves kind, float lands,
+                        float now) {
+  if (shot == 0 || kind == Leaves::None)
+    return;
+  auto &left = m_left[{from, kind}];
+  left.at = now;
+  if (left.taken.shot != shot) {
+    // (Its earlier pellets too, one that left nothing among them.)
+    const auto &taken = m_taken[shot % m_taken.size()];
+    left.taken = {.shot = shot, .damage = taken.shot == shot ? taken.damage : lands};
+  } else {
+    left.taken.damage += lands;
+  }
+}
+
+float PartnerShots::Ticks(proto::PlayerId from, Leaves kind, float damage, float cap, float now) {
+  if (!(cap > 0.f) || !(damage > 0.f))
+    return damage;
+  const auto left = m_left.find({from, kind});
+  if (left != m_left.end()) {
+    // (Below 0: another world's time.)
+    if (const float quiet = now - left->second.at; quiet >= 0.f && quiet <= kQuiet) {
+      auto &taken = left->second.taken;
+      const float lands = std::min(damage, std::max(cap - taken.damage, 0.f));
+      taken.damage += lands;
+      left->second.at = now;
+      return lands;
+    }
+    m_left.erase(left);
+  }
+  return std::min(damage, cap);
+}
+
+void PartnerShots::Forget() { m_left.clear(); }
+
+void PartnerShots::Clear() { *this = {}; }
+
 std::vector<float> StartForwarded(const std::vector<float> &values,
                                   const std::vector<float> &sent) {
   float ours = 0.f, theirs = 0.f;
@@ -129,6 +197,16 @@ OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechan
   if (!(damage > 0.f) || damage < health - 0.01f)
     return OwnBlow::NotLast;
   return nonlethal && defeatMechanic ? OwnBlow::KnockOut : OwnBlow::Kill;
+}
+
+HuntWord HuntWordOf(const Hunt &hunt) {
+  if (hunt.found)
+    return hunt.countLost && !hunt.held ? HuntWord::In : HuntWord::Keep;
+  // (A bad time: no word.)
+  if (!hunt.held || hunt.others ||
+      !(hunt.quietFor >= (hunt.countLost ? kHuntQuietLost : kHuntQuiet)))
+    return HuntWord::Keep;
+  return hunt.countLost ? HuntWord::Out : HuntWord::Odd;
 }
 
 bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
@@ -443,5 +521,27 @@ std::vector<proto::NpcStrike> NpcStrikeMerger::Due(std::uint64_t nowUs) {
 std::size_t NpcStrikeMerger::Held() const {
   return static_cast<std::size_t>(
       std::ranges::count_if(m_pairs, [](const auto &entry) { return entry.second.held; }));
+}
+
+float PartShare(bool boss) { return boss ? kPartBossShare : kPartShare; }
+
+TookPart TookPartIn(const Fallen &fallen) {
+  const auto within = [](float ago, float most) { return ago >= 0.f && ago <= most; };
+  if (!fallen.byPlayer || fallen.paid || fallen.elsewhere || !within(fallen.metres, kPartReach))
+    return TookPart::None;
+  if (fallen.share >= PartShare(fallen.boss) && within(fallen.hurtAgo, kPartHurtFor))
+    return TookPart::Damage;
+  if (within(fallen.effectAgo, kPartEffectFor))
+    return TookPart::Effect;
+  if (fallen.sameCar)
+    return TookPart::Car;
+  if (!fallen.fighter || fallen.metres > kPartBesideReach)
+    return TookPart::None;
+  if (within(fallen.helpAgo, kPartHelpFor) && within(fallen.foughtAgo, kPartFoughtHelping))
+    return TookPart::Beside;
+  if (within(fallen.foughtAgo, kPartFoughtFor) && within(fallen.deedAgo, kPartDeedFor) &&
+      within(fallen.deedMetres, kPartDeedReach))
+    return TookPart::Beside;
+  return TookPart::None;
 }
 } // namespace tandem::combat

@@ -18,6 +18,7 @@ public native class TandemBench extends IScriptable {
   public static native func ReliableLag(ms: Float) -> Void
   public static native func NetBetweenNatives(every: Int32) -> Void
   public static native func NetAfterLists(on: Bool) -> Void
+  public static native func Env(key: String) -> String
   public static native func Seconds() -> Double
   public static native func Partner(name: String, hosts: Bool) -> Uint32
   public static native func PartnerLeaves(number: Uint32, goodbye: Bool) -> Void
@@ -28,6 +29,10 @@ public native class TandemBench extends IScriptable {
   public static native func PartnerCarLamps(number: Uint32, id: Uint32, lamps: Int32) -> Void
   public static native func PartnerCarGone(number: Uint32, id: Uint32, reason: Int32) -> Void
   public static native func PartnerNpc(number: Uint32, record: TweakDBID, position: Vector4, yaw: Float) -> Uint32
+  // (tests/scripts/Street.reds.)
+  public static native func PartnerStreet(number: Uint32, path: String) -> Float
+  public static native func StreetPlace(number: Uint32) -> Vector4
+  public static native func StreetRefused(number: Uint32) -> Int32
   public static native func PartnerNpcGone(number: Uint32, id: Uint32, reason: Int32) -> Void
   public static native func PartnerCars(number: Uint32, own: Bool) -> array<Uint32>
   public static native func PartnerNpcs(number: Uint32) -> array<Uint32>
@@ -37,6 +42,10 @@ public native class TandemBench extends IScriptable {
   public static native func PartnerSeesCarsOf(number: Uint32, of: Uint32) -> Int32
   // Announced to it so far: its NPCs, or cars.
   public static native func PartnerHeard(number: Uint32, cars: Bool) -> Int32
+  // A host: the gig player `of` said it does (0: none), and whether it leaves
+  // `of` its region.
+  public static native func PartnerGigOf(number: Uint32, of: Uint32) -> Uint32
+  public static native func PartnerHolds(number: Uint32, of: Uint32) -> Bool
   public static native func PartnerSeesOwner(number: Uint32, car: Uint32) -> Uint32
   public static native func Findings() -> array<String>
   // The engine's functions the plugin asked for and the bench has not.
@@ -199,9 +208,9 @@ public abstract class VmBench {
     VmBench.CheckStreet();
   }
 
-  // What the bench has no engine, no tweaks and no save for.
+  // What the bench has no engine, no tweaks, no save and no folder for.
   private static func Expected(line: String) -> Bool {
-    let known = ["drawn prompts", "host world", "vehicle move", "look not received", "stealth scaling", "body incomplete"];
+    let known = ["drawn prompts", "host world", "vehicle move", "look not received", "stealth scaling", "body incomplete", "v record unwritten"];
     for word in known {
       if StrFindFirst(line, "degraded: " + word) >= 0 || StrFindFirst(line, "degraded: fallback " + word) >= 0 {
         return true;

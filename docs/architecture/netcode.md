@@ -144,7 +144,7 @@ events, taps and recordings above it see `PlayerState`, `PoseState`,
 - **`PlayerMotion`**, **`VehicleMotion`**: a V's orientation is its yaw
   (16 bits), velocities in cm/s, a car's orientation in 5 bytes, the
   player in a byte (protocol 17; `PlayerId` is 4 everywhere else): 37 bytes
-  for a V instead of 60, 37 for a car instead of 57; each with the state
+  for a V instead of 60, 38 for a car instead of 58; each with the state
   sent before it (`before`, protocol 22: Loss), 53 and 56.
 - **`Cue`** (a shot's end, a bounce, a charge: up to a dozen a second
   from a V that fires): the player in a byte; a charge's level (255
@@ -320,7 +320,7 @@ share`, `npc follow`, `npc proxies`, `npc ledger`, `npc check`: a 101 ms
 levels`, `npc attitudes`, `npc look` and `npc anims` (the 4 Hz sample);
   inside `puppets` (the ride watch), `puppets check`,
   `puppets street`, `puppets lights`, `puppets police`, `puppets trespass`
-  and `puppets wheels` (the second probe: 28 of 32 slow ticks in
+  and `puppets wheels`, `drive presence` inside `drive` (the second probe: 28 of 32 slow ticks in
   `npc share` with no admission, pair-crowd-crossings 2026-12-23). A
   section's time is summed per tick, its max a tick's. A test game
   (`test = on`) logs each tick of 10 ms or more (`kSlowTickUs`, 50 ms
@@ -340,7 +340,7 @@ logged before` (the counts `TandemNative.PerfNote` gave that tick, -1
   itself, the game thread too; timing our file alone read 0.3 us, as no
   instance sets `TANDEM_LOG`); the deepest each queue was when taken
   (`Runtime::QueueReport`). Once a minute and on `cmd perf`: `perf: script
-tick M ms mean, X ms max, N/s; sections (ms a tick): …; native:
+tick M ms mean, X ms max, N/s; sections (ms a tick), those of 5 us and more, the rest as one: …; native:
 controller U us x N/s (max …), pose read …, pose write …, net pass …;
 queues at most: …`, with `slowest: SECTION X ms` (the section of the
   slowest tick: a freeze a few times a minute hides in the means); `log
@@ -357,6 +357,28 @@ write` follows `net pass` when a line was written.
   puppet's view (`Track::At`) every frame, now once; NPC states took the
   track lock once per NPC, now once per message; a broadcast encoded its
   message once per guest, now once.
+- **Counted, then to be timed** (`script-bench.md`; the times before: two
+  instances at crowded crossings, `log = info`, 2026-12-26, a script tick of
+  5 to 7 ms): a guest with 110 proxies paid some 15 ms in one tick of every
+  second, `npc proxies` 9 to 13 and `npc check` 5 to 7, list look-ups nearly
+  all. Each proxy keeps its row in the levels and its scaling entry
+  (`TandemLevels.RowOf`, `TandemNpcProxy.scaled`), one walk does both, the
+  check takes the next frame, and `Follow` asks nothing for a proxy on foot
+  that no seat concerns (`TestCostProxies`: worst frame 1,399,929 to
+  178,881, mean 94,200 to 46,450). With no time bubble, no NPC's place nor
+  factor is asked (`TestCostTime`: 37,125 to 876 a frame, on every game).
+  The street: another game's twin sought among its cars alone
+  (`TestCostStreet`: 334,392 to 262,708 a round, worst 542,951 to 269,680).
+  The scan of the attitudes every 2 s, 9 to 13 ms in some slow ticks, finds
+  each pair where the last one left off (`TestCostAttitudes`, 120 people:
+  201,668 to 46,032). An NPC's visibility stat is read only while it sees a puppet; the devices
+  get 960 looks a second, not 32 a frame, whatever the frame rate.
+- **A flood of lines** (`tandem/log_budget.hpp`, `plugin/src/log.cpp`): most
+  lines say what another game did, one each. Of one kind (its format; a
+  script's by its first 32 characters, digits aside) 1000 are written in
+  10 s, the rest counted and said (`log: N line(s) like "…" left out`), so a
+  game that says a thing without end fills no disk. Not at `log = debug`, nor
+  errors. Tests: `tests/log_budget_test.cpp`.
 - **Log levels** (`tandem.ini` `log = warn | info | debug`, default info):
   per-puppet, per-proxy, per-hit and per-shot lines (thousands a minute in
   a fight with streaming crowds: six lines per proxy spawned, a health line
@@ -372,6 +394,11 @@ write` follows `net pass` when a line was written.
   journal snapshot of 1000 entries (6 KiB) and of the most there may be
   (32768, 192 KiB) cross 150 ms / 5 % in bursts whole
   (`reliability_test.cpp`; 1000 entries in 0.19 s, 32768 in 1.7 s, 193 fragments).
+- **Datagrams of 1232 bytes at most** (`kDatagramBytes`, `session.cpp`; ENet's
+  default is 1392): under 1280 with the headers, the relay's too, so no path
+  swallows one. A simulated pair over a path of 1280 (2026-12-26): one datagram of
+  1334 bytes sent 58 times in 30 s, 1 `Presence` heard for 21, no `Pong`, and
+  neither game knew. A new join uses the smaller size of the two games'.
 - **Keepalives and timeouts** (`session.md`): ENet pings an idle peer
   every tenth of the timeout; a quiet session over a lossy link stays up on
   pings alone; an outage shorter than the timeout is ridden out (states flow

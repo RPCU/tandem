@@ -55,6 +55,16 @@ TEST_CASE("v record: it is given only to the V it was taken from") {
   CHECK(Matches(other, base));
 }
 
+TEST_CASE("v record: a read with no item is no V's, never written as one") {
+  CHECK(ReadsAsV(Base()));
+  CHECK_FALSE(ReadsAsV({}));
+  auto stripped = Base();
+  stripped.items.clear();
+  CHECK_FALSE(ReadsAsV(stripped));
+  // What it would have cost at home.
+  CHECK(Restore(stripped, Base()).items.size() == Base().items.size());
+}
+
 TEST_CASE("v record: a held record says what differs") {
   const auto base = Base();
   CHECK(Mismatch(base, base).empty());
@@ -716,6 +726,75 @@ TEST_CASE("v record: a part taken off, an item sold, a slot not yet fillable") {
   CHECK(Restore(sold, home).parts.empty());
 }
 
+TEST_CASE("home: our V is not read in the frames after its pack changed") {
+  using namespace progress;
+  Leave leave(LeaveMode::Home);
+  CHECK(leave.Tick({.now = 0.0, .session = true}) == LeaveAction::None);
+  // A shard picked up as the host quit: gone from the pack, its effect not on
+  // our V yet. Read then, it was in neither, and lost.
+  CHECK(leave.Tick({.now = 1.0, .settling = true}) == LeaveAction::None);
+  CHECK(leave.Tick({.now = 1.25, .settling = true}) == LeaveAction::None);
+  CHECK(leave.Tick({.now = 1.5}) == LeaveAction::Load);
+  // A pack that never rests is waited for no longer than that.
+  Leave busy(LeaveMode::Home);
+  busy.Tick({.now = 0.0, .session = true});
+  CHECK(busy.Tick({.now = 1.0, .settling = true}) == LeaveAction::None);
+  CHECK(busy.Tick({.now = 1.0 + kLeavePackBy, .settling = true}) == LeaveAction::Load);
+  // Back in the session meanwhile (the link came back): nothing under way.
+  Leave back(LeaveMode::Home);
+  back.Tick({.now = 0.0, .session = true});
+  back.Tick({.now = 1.0, .settling = true});
+  CHECK(back.Tick({.now = 1.2, .session = true}) == LeaveAction::None);
+  CHECK(back.Tick({.now = 9.0, .settling = true}) == LeaveAction::None);
+  // The 5 s write waits for it too, 2 s at most.
+  CHECK_FALSE(WritesNow(4.9, 100.0, 100.0));
+  CHECK(WritesNow(5.0, 0.6, 100.0));
+  CHECK_FALSE(WritesNow(5.0, 0.1, 100.0));
+  CHECK(WritesNow(7.0, 0.1, 100.0));
+}
+
+TEST_CASE("v record: a gain is written as soon as the pack rests, not at the next 5 s") {
+  // The longest a gain waits, whenever it comes after a write: the pack's
+  // rest, or the writes' distance. (A story tick is 0.1 s.)
+  const auto waits = [](double at) {
+    for (double now = at; now < at + 10; now += 0.1)
+      if (WritesNow(now, now - at, now - at))
+        return now - at;
+    return 10.0;
+  };
+  CHECK(waits(4.0) <= kPackSettle + 0.11);
+  CHECK(waits(2.0) <= kPackSettle + 0.11);
+  CHECK(waits(0.1) <= kGainWriteEvery + 0.11);
+  // One already in the last write asks for none.
+  CHECK_FALSE(WritesNow(3.0, 3.1, 3.1));
+  // Our V using or losing things, no gain: the steady write.
+  CHECK_FALSE(WritesNow(3.0, 0.6, 50.0));
+  // A stream of gains, one every 0.7 s for a minute: 2 s apart at least, none
+  // waits longer than that and the pack's rest.
+  double last = 0, gain = 0, unwritten = -1, worst = 0;
+  int writes = 0;
+  for (double now = 0.1; now < 60; now += 0.1) {
+    if (now - gain >= 0.7) {
+      gain = now;
+      if (unwritten < 0)
+        unwritten = now;
+    }
+    if (WritesNow(now - last, now - gain, now - gain)) {
+      if (unwritten >= 0)
+        worst = std::max(worst, now - unwritten);
+      unwritten = -1;
+      CHECK(now - last >= kGainWriteEvery - 1e-9);
+      last = now;
+      ++writes;
+    }
+  }
+  CHECK(worst <= kGainWriteEvery + 0.8);
+  CHECK(writes <= 30);
+  // A pack that never rests: 7 s, as before.
+  CHECK_FALSE(WritesNow(6.9, 0.1, 0.1));
+  CHECK(WritesNow(7.0, 0.1, 0.1));
+}
+
 TEST_CASE("leave, home: no save of the host's world, our own save loaded at once") {
   Leave leave(LeaveMode::Home);
   LeaveInput in{.now = 0, .session = true};
@@ -993,6 +1072,46 @@ TEST_CASE("v record: the save says whose it is, and that it took it") {
   CHECK(Pick(shelf, base, {}) == 1u);
   CHECK(Pick(shelf, base, {.owed = 1000}) == 0u);
   CHECK(Pick(shelf, drifted, {.owed = 1000}) == 0u);
+}
+
+TEST_CASE("v record: a join of the co-op menu comes home to its save whatever its V reads") {
+  // The save the menu loaded has no stamp (it was on disk before the
+  // session was chosen). Its V read for the session half a second after the
+  // load, without what the game or a mod gives it in its first seconds: no
+  // later read was ever that baseline, and the gains waited for good.
+  const auto base = Base();
+  Record record{.session = 1000, .baseline = base, .now = base};
+  record.now.money += 500;
+  record.save = {.seconds = 88520.906, .playthrough = "6af7457fbbc2a37b"};
+  auto settled = base;
+  settled.items[{0x30Dull, 0}] = 1;
+  const SaveSeen same{.seconds = 88520.906, .playthrough = "6af7457fbbc2a37b"};
+  CHECK(Judge(record, settled, {}) == Verdict::Held);
+  CHECK(Judge(record, settled, {}, same) == Verdict::Give);
+  // (The trip home's load does not always know the playthrough.)
+  CHECK(Judge(record, settled, {}, {.seconds = 88520.906}) == Verdict::Give);
+  // Another save of that playthrough, another playthrough, a world whose
+  // save nobody told: as before.
+  CHECK(Judge(record, settled, {}, {.seconds = 88530., .playthrough = same.playthrough}) ==
+        Verdict::Held);
+  CHECK(Judge(record, settled, {}, {.seconds = 88520.906, .playthrough = "0123"}) == Verdict::Held);
+  CHECK(Judge(record, settled, {}, {}) == Verdict::Held);
+  CHECK_FALSE(SameSave({}, {}));
+  // Taken by the save already, or another patch's: never given by it.
+  CHECK(Judge(record, settled, {.took = 1000}, same) == Verdict::Done);
+  auto old = record;
+  old.game = "2.99";
+  CHECK(Judge(old, settled, {}, same) == Verdict::Held);
+  CHECK(Pick({{"vrecord-1000.txt", record}}, settled, {}, same) == 0u);
+
+  // In its file, after the end: 0.4.0 passes over it.
+  const auto text = Write(record);
+  CHECK(text.find("\nend\nmore\nsave 88520.906 6af7457fbbc2a37b\nmore-end\n") != std::string::npos);
+  CHECK(Read(text) == record);
+  record.save.playthrough.clear();
+  CHECK(Read(Write(record)) == record);
+  CHECK_FALSE(Read("tandem-vrecord 4\nsession 1\napplied 0\nledger more\nend\nmore\n"
+                   "save soon\nmore-end\n"));
 }
 
 TEST_CASE("v record: a session begun on gains no save holds goes on with their record") {
@@ -1721,16 +1840,29 @@ struct Model {
     if (join)
       Join(false);
   }
+  // The story side begins again in the world it is in (a session left, another
+  // begun, no load between): the records read again from disk.
+  std::uint64_t joinStamp{};
+  void Again() {
+    Begins(hand, joinStamp, false);
+    for (const auto &file : Taken(shelf, stamps, hand))
+      std::erase_if(shelf, [&](const Shelved &shelved) { return shelved.file == file; });
+  }
   void Join(bool save) {
     if (save) {
       // From in game: the join's save first, stamped (one in six fails:
       // no host's world, no record this session).
       const auto stamp = ++clock;
-      if (Chance(6))
+      if (Chance(6)) {
+        Again();
         return;
-      stamps.owed = stamp;
+      }
+      stamps.owed = joinStamp = stamp;
       Save();
-      BeginRecord(stamp);
+      Again();
+      CHECK(joinStamp == stamp); // one stamp: the save's and its record's
+      BeginRecord(joinStamp);
+      joinStamp = 0;
     } else {
       BeginRecord(++clock);
     }
@@ -1807,6 +1939,169 @@ TEST_CASE("v journeys: joins, crashes and failed saves lose nothing and give not
   // The rounds the script makes are enough with some to spare.
   CHECK(mostRounds >= 3);
   CHECK(mostRounds <= 6);
+}
+
+// A join 0.9 s after the load (instance c, 2026-12-27): its save refused, the
+// last session's gains given inside it, in no save.
+namespace {
+struct GivenInASession {
+  std::vector<Shelved> disk; // the records' files
+  Stamps save;               // the newest save on disk's
+  Snapshot saved = Base();   // and its V
+  Hand hand;
+  Stamps running;
+  Stamps loaded; // the loaded save's (VSaveStamps)
+  std::uint64_t joinStamp{};
+
+  GivenInASession() {
+    Record record{.session = 1000, .baseline = Base(), .now = Base()};
+    record.now.money += 777;
+    disk = {{"vrecord-1000.txt", record}};
+    save = loaded = {.owed = 1000, .took = 0};
+    // Given: the running game's V has them, its stamps say so (RecordGiven).
+    hand = {.record = record, .file = "vrecord-1000.txt", .owing = true};
+    running = {.owed = 0, .took = 1000};
+  }
+  // As hostworld_natives.cpp: HomeLoaded, then RecordLoad with those stamps.
+  void StoryBegins(bool load) {
+    if (load)
+      running = loaded = save;
+    Begins(hand, joinStamp, load);
+    for (const auto &file : Taken(disk, loaded, hand))
+      std::erase_if(disk, [&](const Shelved &shelved) { return shelved.file == file; });
+  }
+  // What a start after a crash gives: the money the V has then.
+  std::int64_t MoneyAtTheNextLoad() {
+    StoryBegins(true);
+    const auto pick = Pick(disk, saved, save);
+    return pick ? disk[*pick].record.now.money : saved.money;
+  }
+};
+} // namespace
+
+TEST_CASE("home: gains given in a session outlive it, no save holding them") {
+  const auto with = Base().money + 777;
+  // That session crashed: the record is there, given again.
+  GivenInASession crash;
+  CHECK(crash.MoneyAtTheNextLoad() == with);
+  // Ended, and another join begun with no load between, its save refused too;
+  // then the crash. (The record went by the running game's stamps: no save
+  // held the gains, and nothing on disk did any more.)
+  GivenInASession again;
+  again.StoryBegins(false);
+  REQUIRE(again.disk.size() == 1);
+  CHECK(again.hand.owing);
+  again.StoryBegins(false); // and a third
+  CHECK(again.MoneyAtTheNextLoad() == with);
+  // Given then, saved, and loaded once more: not twice.
+  again.save = {.owed = 0, .took = 1000};
+  again.saved.money = with;
+  CHECK(again.MoneyAtTheNextLoad() == with);
+  CHECK(again.disk.empty());
+}
+
+// A join chosen inside a session: "home first", our own save loads and the join
+// begins with it, the gains given in the new session, no save between
+// (instance c, 2026-12-27 12:02).
+TEST_CASE("home: gains carried into a session joined from another outlive every way on") {
+  const auto with = Base().money + 777;
+  const auto carried = [] {
+    GivenInASession s;
+    // The host's world applies: the record goes on as this session's, in force
+    // again (Begin), its writes with what the V earns there.
+    CHECK(Begin(s.hand, 3000, s.saved, {"vrecord-1000.txt"}));
+    s.hand.record.now.money += 23;
+    Put(s.disk, s.hand.file, s.hand.record);
+    return s;
+  };
+  // A crash there: both sessions' gains, by the one record.
+  auto crash = carried();
+  CHECK(crash.MoneyAtTheNextLoad() == with + 23);
+  // That session ends and another begins with no load and no save between
+  // (whatever led there: a load that never came): the running game's stamps say
+  // the record is taken, no save does; it stays.
+  auto again = carried();
+  again.StoryBegins(false);
+  REQUIRE(again.disk.size() == 1);
+  CHECK(again.MoneyAtTheNextLoad() == with + 23);
+  // Its gains saved at home, at last: once.
+  again.save = {.owed = 0, .took = 1000};
+  again.saved.money = with + 23;
+  CHECK(again.MoneyAtTheNextLoad() == with + 23);
+  CHECK(again.disk.empty());
+}
+
+TEST_CASE("home: gains given in a session, held by the next join's save, are not given twice") {
+  GivenInASession second;
+  const auto with = Base().money + 777;
+  // The second join's save is written: the V with the gains, the record taken,
+  // the new session owed.
+  second.joinStamp = 2000;
+  second.running.owed = 2000;
+  second.save = second.running;
+  second.saved.money = with;
+  second.StoryBegins(false);
+  // The save's own stamp is the new session's record's.
+  CHECK(second.joinStamp == 2000);
+  // Its word came (RecordApplied): the hand is empty, the session's record new.
+  second.hand = {};
+  Snapshot baseline = Base();
+  baseline.money = with;
+  CHECK_FALSE(Begin(second.hand, second.joinStamp, baseline, {"vrecord-1000.txt"}));
+  CHECK(second.hand.record.session == second.save.owed);
+  // The game ended before the first record's file was marked: the save took it.
+  CHECK(second.MoneyAtTheNextLoad() == with);
+  CHECK(second.disk.empty());
+}
+
+// The save is written, the record's file could not be marked (a full disk), and
+// more sessions follow before the next load.
+TEST_CASE("home: a record a save holds goes at the next read, its mark unwritten") {
+  GivenInASession s;
+  CHECK(Applied(s.hand, s.loaded, s.running));
+  CHECK(s.hand.record.applied);
+  CHECK_FALSE(Applied(s.hand, s.loaded, s.running)); // once
+  s.save = s.running;
+  s.saved.money += 777;
+  // The next session, no load between: done with, not waiting for ever once a
+  // later record's stamp takes its place in the save.
+  s.StoryBegins(false);
+  CHECK(s.disk.empty());
+  s.save.took = 2000;
+  CHECK(s.MoneyAtTheNextLoad() == Base().money + 777);
+}
+
+// Saved with the gains, then the player loads the save before them: that save's
+// own word, told first (Story.reds Begin), is the one its records go by.
+TEST_CASE("home: an older save loaded after the gains were saved speaks for itself") {
+  // The record's file could not be marked: still the older save's, given to it.
+  GivenInASession back;
+  const auto older = back.save;
+  CHECK(Applied(back.hand, back.loaded, back.running));
+  back.save = older; // (its V the one before the gains, `saved`)
+  CHECK(back.MoneyAtTheNextLoad() == Base().money + 777);
+  REQUIRE(back.disk.size() == 1);
+  // And the save with them, loaded again: not twice.
+  back.save = {.owed = 0, .took = 1000};
+  back.saved.money += 777;
+  CHECK(back.MoneyAtTheNextLoad() == Base().money + 777);
+  CHECK(back.disk.empty());
+}
+
+TEST_CASE("home: a join's stamp and a record in hand end with their world") {
+  GivenInASession other;
+  other.joinStamp = 2000;
+  other.StoryBegins(true); // another save loaded
+  CHECK(other.joinStamp == 0);
+  CHECK(other.hand.file.empty());
+  // Its next session's record takes a stamp of its own.
+  Begin(other.hand, 3000, Base(), {"vrecord-1000.txt"});
+  CHECK(other.hand.record.session == 3000);
+  // Nothing given: a session begun again keeps no record in hand either.
+  GivenInASession plain;
+  plain.hand.owing = false;
+  plain.StoryBegins(false);
+  CHECK(plain.hand.file.empty());
 }
 
 TEST_CASE("home: a read of the records mid-giving keeps the record in hand") {

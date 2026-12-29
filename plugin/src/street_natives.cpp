@@ -269,6 +269,7 @@ struct TandemStreet : Red::IScriptable {
     const auto q = Runtime::Get().TrafficOf(id).orientation;
     return {q.i, q.j, q.k, q.r};
   }
+  static float WorldRate(std::uint32_t id) { return Runtime::Get().TrafficWorldRate(id); }
   static Red::Vector4 Velocity(std::uint32_t id) {
     const auto view = Runtime::Get().TrafficOf(id);
     return {view.velocity.x, view.velocity.y, view.velocity.z, 0.f};
@@ -463,8 +464,8 @@ struct TandemTrafficRules : Red::IScriptable {
   // A round's share (OursStep: 0 dropped, 1 shared, 2 shared and near;
   // PlaceStep: 0 out of reach, 1 announced, 2 waiting for a place).
   static bool Afoot(bool mounted, bool hidden) { return traffic::Afoot(mounted, hidden); }
-  static bool AsksRiders(bool mine, float nearestOther, bool due, bool asked) {
-    return traffic::AsksRiders(mine, nearestOther, due, asked);
+  static bool AsksRiders(bool mine, float nearestOther, float closing, bool due, bool asked) {
+    return traffic::AsksRiders(mine, nearestOther, closing, due, asked);
   }
   static float RiderInterval() { return traffic::kRiderInterval; }
   static bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken,
@@ -474,6 +475,7 @@ struct TandemTrafficRules : Red::IScriptable {
   static bool Paired(bool owns, float apart, bool claimed) {
     return traffic::Paired(owns, apart, claimed);
   }
+  static bool OneAnnouncer(std::uint32_t a, std::uint32_t b) { return traffic::OneAnnouncer(a, b); }
   // traffic::YieldsSpot.
   static bool YieldsSpot(std::uint32_t ours, std::uint32_t theirs, float seconds) {
     return traffic::YieldsSpot(ours, theirs, seconds);
@@ -499,6 +501,11 @@ struct TandemTrafficRules : Red::IScriptable {
     return traffic::AdoptsOwn(apart, claimed, parked);
   }
   static float PairMetres() { return traffic::kPairMetres; }
+  static bool OwnInTheWay(std::int32_t whose, const Red::Vector4 &ours, float oursYaw,
+                          const Red::Vector4 &theirs, float theirsYaw) {
+    return traffic::OwnInTheWay(static_cast<traffic::Standing>(whose), {ours.X, ours.Y, ours.Z},
+                                oursYaw, {theirs.X, theirs.Y, theirs.Z}, theirsYaw);
+  }
   static std::int32_t OursStep(bool body, bool away, bool taken, float nearest, float reach) {
     return static_cast<std::int32_t>(traffic::OursStep(body, away, taken, nearest, reach));
   }
@@ -615,6 +622,30 @@ struct TandemTrafficRules : Red::IScriptable {
     return traffic::StaysInOurTraffic(crowd, managed, takerDrivesIt);
   }
   static bool DrivesOn(std::int32_t flags, bool remote) { return traffic::DrivesOn(flags, remote); }
+  static std::int32_t FadeStep(float stood, bool parked, float nearest, float fading) {
+    return static_cast<std::int32_t>(traffic::FadeStep(stood, parked, nearest, fading));
+  }
+  static bool LooksAt(Red::Vector4 from, float yaw, Red::Vector4 at) {
+    return traffic::LooksAt(Flat(from), yaw, Flat(at));
+  }
+  static bool Shoved(float push) { return traffic::Shoved(push); }
+  static bool LaneAgain(float since, float speed) { return traffic::LaneAgain(since, speed); }
+  // How far from its body a car of ours is told (W 1: it jumped now).
+  static Red::Vector4 GlideOff(Red::Vector4 off, Red::Vector4 from, Red::Vector4 to,
+                               Red::Vector4 way, float read, bool known, float seconds) {
+    const auto g =
+        traffic::GlideOff(Flat(off), Flat(from), Flat(to), Flat(way), read, known, seconds);
+    return {g.off.x, g.off.y, g.off.z, g.hop ? 1.f : 0.f};
+  }
+  static bool JoinsNow(float speed, Red::Vector4 at, Red::Vector4 forward, Red::Vector4 right,
+                       Red::DynArray<Red::Vector4> others) {
+    std::vector<proto::Vec3> spots;
+    spots.reserve(others.size());
+    for (const auto &spot : others)
+      spots.push_back(Flat(spot));
+    return traffic::JoinsNow(speed, Flat(at), Flat(forward), Flat(right), spots);
+  }
+  static bool JoinOff(std::int32_t flags) { return traffic::JoinOff(flags); }
   static std::int32_t RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed,
                                  bool mounted) {
     return static_cast<std::int32_t>(
@@ -763,6 +794,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStreet, "TandemStreet", {
   RTTI_METHOD(TakeEvents);
   RTTI_METHOD(Position);
   RTTI_METHOD(Orientation);
+  RTTI_METHOD(WorldRate);
   RTTI_METHOD(Velocity);
   RTTI_METHOD(LampsOf);
   RTTI_METHOD(ReadLamps);
@@ -792,6 +824,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(RiderInterval);
   RTTI_METHOD(LeavesOneSided);
   RTTI_METHOD(Paired);
+  RTTI_METHOD(OneAnnouncer);
   RTTI_METHOD(YieldsSpot);
   RTTI_METHOD(TakesOver);
   RTTI_METHOD(SpotId);
@@ -800,6 +833,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(AdoptsOwn);
   RTTI_METHOD(StreamedHeir);
   RTTI_METHOD(PairMetres);
+  RTTI_METHOD(OwnInTheWay);
   RTTI_METHOD(OursStep);
   RTTI_METHOD(HoldAsked);
   RTTI_METHOD(RacerOurs);
@@ -839,6 +873,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(CarGiveRefused);
   RTTI_METHOD(StaysInOurTraffic);
   RTTI_METHOD(DrivesOn);
+  RTTI_METHOD(FadeStep);
+  RTTI_METHOD(LooksAt);
+  RTTI_METHOD(Shoved);
+  RTTI_METHOD(LaneAgain);
+  RTTI_METHOD(GlideOff);
+  RTTI_METHOD(JoinsNow);
+  RTTI_METHOD(JoinOff);
   RTTI_METHOD(RetireStep);
   RTTI_METHOD(LeftoverStep);
   RTTI_METHOD(LeftoverWhy);

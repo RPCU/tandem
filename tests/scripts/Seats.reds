@@ -842,6 +842,40 @@ public class TandemVmTestSeats {
     TandemVmSetInt("seatOwner", 0);
   }
 
+  // Its summoned car parked, its body built again on foot, then it gets in:
+  // that copy, never a second one in it (garage-summon, 2026-12-26). Once
+  // its player left, a parked car is no one's.
+  public static func TestParkedCarKeptWhileItsBodyIsBuiltAgain() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    system.Visibility();
+    VmMounting.Register();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(9.0, 5.0, 0.0, 1.0));
+    VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(10.0, 5.0, 0.0, 1.0));
+    TandemVmSetInt("seatOwner", 0);
+    TandemVmSetInt("seatVehicle", 0);
+    TandemVmSetTime(100.0);
+    let old = TandemVmTestSeats.Driver(true);
+    old.car = EntityID.FromHash(0ul);
+    system.VmHold(old);
+    system.ParkCopy(EntityID.FromHash(9300ul), 2u);
+    system.VmSpawn(2u);
+    TandemVmAssert(system.CopyOwner(EntityID.FromHash(9300ul)) == 2u, "still its car");
+    let puppet = system.VmFirst();
+    TandemVmSetInt("seatOwner", 2);
+    TandemVmSetInt("seatVehicle", 1);
+    TandemVmSetInt("creates", 1);
+    TandemSeats.Reseat(system, puppet);
+    TandemVmAssert(puppet.car == EntityID.FromHash(9300ul), "it gets into its parked copy");
+    TandemVmEqualInt(ArraySize(system.CarCopies()), 1, "one copy");
+    system.ParkCopy(EntityID.FromHash(9301ul), 2u);
+    system.VmForget(2u);
+    TandemVmAssert(system.CopyOwner(EntityID.FromHash(9301ul)) == 0u, "its player left: no one's");
+    TandemVmSetInt("seatVehicle", 0);
+    TandemVmSetInt("seatOwner", 0);
+  }
+
   // Still in the same car: its copy is kept (another beside it made two cars
   // in one place).
   public static func TestTheSameCarWhileItsBodyIsBuiltAgain() -> Void {
@@ -936,6 +970,10 @@ public abstract class VmStubsSeatGap {
   public static func TandemNative_PoseBind(player: Uint32, entity: ref<Entity>) -> Void {}
 
   // Whose mantis blades were let go.
+  public static func TandemNative_PoseSleeves(player: Uint32, entity: ref<Entity>, body: ref<Entity>, male: Bool) -> Bool {
+    return true;
+  }
+
   public static func TandemNative_PoseBlades(player: Uint32, entity: ref<Entity>) -> Bool {
     if !IsDefined(entity) {
       TandemVmSetStr("blades let go", TandemVmGetStr("blades let go") + s"\(player) ");
@@ -955,10 +993,11 @@ public abstract class VmStubsSeatGap {
     return Equals(slot, n"tandemRemote");
   }
 
-  // Where a partner's vehicle is: not said yet, the asking counted.
+  // Where a partner's vehicle is: not said yet (unless "placeSaid"), the
+  // asking counted.
   public static func TandemNative_RemoteVehiclePosition(player: Uint32) -> Vector4 {
     TandemVmSetInt("placeAsked", TandemVmGetInt("placeAsked") + 1);
-    return Vector4(0.0, 0.0, 0.0, 0.0);
+    return Vector4(0.0, 0.0, 0.0, Cast<Float>(TandemVmGetInt("placeSaid")));
   }
 
   public static func TandemNative_RemoteVehicleOrientation(player: Uint32) -> Quaternion {
@@ -998,4 +1037,9 @@ public abstract class VmStubsSettle {
     }
     return (seen != 0 ? 6 : 8) + 32 * Min(lost, 6);
   }
+}
+
+@addMethod(TandemSystem)
+public func VmForget(player: Uint32) -> Void {
+  this.ForgetPlayer(player);
 }

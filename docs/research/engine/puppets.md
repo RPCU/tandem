@@ -549,3 +549,29 @@ Source: `.cache/scenarios/pair-blade-deflect-020820-on-a` (`game.log`,
   `DriveObstacle` (core `puppets::ObstacleOn`), the test command
   `npc walkpast` (`PathTest.reds`), scenario `npc-path-puppet`;
   scripted-moments.md, gaps 1, 2 and 4.
+
+### 13.641 The move component's lock: around a controller's Attach and Detach, not around its send (2026-12-27, the 2.51 exe read; not run)
+
+- `move::Component` +0x128 is a reader/writer lock of one byte
+  (`0x14379b980` takes it alone, `0x14379b840` with others).
+  `AttachController` (`0x142239AE0`) and the removal of a controller
+  (`0x14251EA90`) hold it alone while they call the old one's Detach and the
+  new one's Attach: two threads never run those at once on one body, and
+  only the first finds our controller in the slot. [2.51-static]
+- The update (`0x142239CB0`, `0x142239E90`) takes it with others for slots 2
+  to 6, then calls slot 8 (`SendAnimationParameters`, `0x14223A881`) with no
+  lock. It runs in the puppets' update (`PuppetUpdaterSystem/UpdateFirstPhase`)
+  and the vehicles' (`VehicleSystem_BeginUpdate`'s job): never beside our
+  script tick (re.md §13.229), so never beside our own attach; beside an
+  attach of the game's in the same stage (a behaviour's, a workspot's):
+  nothing found that forbids it. The game's own controllers would meet it
+  the same way. [2.51-static]
+- The driver's Send (`0x142559EC0`) reads the locomotion handle many times
+  and copies it with a plain increment; its Detach (`0x142559E30`) takes the
+  handle out and zeroes it in between: met, a null read or one count too
+  many. Ours gives each call a binding of its own, taken under a lock held
+  for the copy or the swap only (`tandem/guarded.hpp`, `engine/animation.cpp`).
+  [2.51-static] that it could; never seen
+- Our controllers are never deleted (`AttachController` in `hooks.cpp` hands
+  each to the engine, which only detaches it): the hook's read of the slot
+  before the lock finds ours alive. [2.51-static]

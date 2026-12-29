@@ -111,8 +111,9 @@ target, effectName, effectTag, opt statusEffect)` (252966) runs
   `IsBeingGrappled`, so tandem falls back to `Grappled` plus placing the
   NPC 0.6 m in front of the puppet each frame (scenario `takedowns-host`,
   2026-11-18). [2.5-verified] The `kill` effect with a puppet does kill
-  the NPC, but the game names no killer (`GetKiller` is not the puppet):
-  the host credits the player itself. [2.5-verified] A non-lethal
+  the NPC, but the game does not name the puppet its killer (the local V
+  instead: `combat.md` §13.563): the host credits the player itself.
+  [2.5-verified] A non-lethal
   takedown run the same way (`setUnconscious` effect plus the
   `takedown_defeat` signal, on an NPC in the fallback grapple) was followed
   within seconds by a stopped game thread (watchdog, no backtrace taken);
@@ -394,3 +395,54 @@ opt shapeName)` exists (native) but no script calls it; `UsePreset` sets
 - **CerberusDetectionOpticalCamo** (final.reds 2.51:291230): true when the
   local player V has a `Cloak`-tagged effect and Cerberus's detection of it
   is 1 or more. Every camo above has the tag. [2.5-untested]
+
+### 13.527 V's combat state is a count its own target tracker keeps, and V's death ends it for good (2026-12-27, Ghidra of the 2.50 exe, the same code read and run on an emulator in 2.51's; soak-guest's log read)
+
+Source: `tools/re/decompile` of `0x140ccd74c`, `0x140ccde74`,
+`0x14039eac0`, `0x14021a164`, `0x1408956b0`, `0x140e98c90`, `0x140308f88`
+and `0x140d25234` (`AITargetTrackerComponent`'s registration); on 2.51
+`0x141FCD150`, `0x141FCD300` and `0x141FCD050` (address-library hashes
+1218780883, 3839172819, 4134343353), run by `tools/re/emu.py` on a crafted
+component.
+
+- **Who tells V.** A tracker that takes an entity as hostile sends it
+  `AIAddedAsHostileThreat`, and `AIRemovedAsHostileThreat` when it lets it
+  go: its update for a threat dropped, timed out or no longer hostile, and
+  `ClearThreats` itself, at once (so a body quieted by
+  `TandemProxies.Pacify` does tell V). Each event carries the sender's
+  `TriggersCombat` (RTTI, `+0x1FD`). [2.5-static]
+- **The count.** The receiver's own tracker counts them at `+0x200`, only
+  while its byte `+0x1FC` is set and for a sender that triggers combat: 0 to
+  1 sends its entity `StartedBeingTrackedAsHostile`, 1 to 0
+  `StoppedBeingTrackedAsHostile`. V's combat controller has no other source.
+  [2.51-offline]
+- **A death ends it.** `gameeventsDeathEvent` and `gameeventsDefeatedEvent`
+  on the entity run `0x14039eac0`: threats cleared, its place in the tracker
+  manager given back, count 0, `+0x1FC` 0, and no "stopped" sent. Only the
+  component's initialization (`0x140308f88`) sets that byte; `Toggle` calls
+  an empty function (vtable `+0x1E0`), and no event of a resurrection is
+  registered. Emulated: added, death, removed, added, removed: V is told
+  "started" once and nothing after it. [2.51-offline]
+- **So a V that got up again** (a revive, a respawn, Second Heart) is told
+  nothing of the trackers of its own game any more: in combat for good when
+  it died hunted, in none ever again when it did not. Its own tracker lists
+  no threats either (Emergency Cloaking's way out reads them).
+  [2.51-offline]
+- **soak-guest 2026-12-27 00:14** (main 88f8627b1, instance a, a guest):
+  combat state 1 at 00:14:16, our V out at 00:15:17 and up at 00:15:27; "no
+  host NPC detects us" at 00:15:25, 00:24 and 00:29 changed nothing, and the
+  state was 1 at the log's end, 27 minutes, the session's end and 15
+  scenarios later. Its four earlier downs were outside a fight, each
+  followed by a load before the next one. [2.51-verified] the state,
+  [I] the cause, from the code above
+- Tandem leaves out that end for our V in a session (`hunter count`,
+  `engine/guards.cpp`): the count goes on through the down.
+  With it, `combat-after-down`, soak-guest (9 downs of our V), stealth-guest,
+  story-join and trade-peer passed on one game with no load between
+  (2026-12-27). [2.51-verified]
+- **A proxy's tracker counts too.** Our V's blow on a host's NPC's proxy
+  started the count before the host's word came (state 1 at 06:43:03.48, "1
+  host NPC(s) detect us" at .65, pair-arms 2026-12-27, partner's log):
+  `Toggle(false)` stops no tracker (above). In the logs kept, the count ended
+  with the host's word (within 0.3 s) or up to 6 s after it, by the engine
+  itself. [2.51-verified]

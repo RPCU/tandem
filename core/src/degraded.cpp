@@ -23,6 +23,12 @@ constexpr Info kCatalogue[] = {
     {"look keys", Degraded, State, "our own look is not read or sent"},
     {"look shape", Degraded, State,
      "the shape of our own face and body is not read or sent: the default one is seen"},
+    {"own look", Degraded, State,
+     "a partner of our own V's sex wears our V's hair, face and body under its own"},
+    {"look variants", Degraded, State,
+     "passers-by and enemies another game runs may wear other clothes here than there"},
+    {"arm tint", Degraded, State,
+     "a partner's styled arms are drawn in our own V's colours while ours are styled too"},
     {"third-person mark", Degraded, State, "a puppet's clothes may stay first-person ones"},
     {"quest prefabs", Degraded, State, "a guest does not see the host's quest interiors"},
     {"workspots", Degraded, State, "an NPC's workspot is not read: it is not shown working"},
@@ -86,6 +92,8 @@ constexpr Info kCatalogue[] = {
     {"prompt drawn", Degraded, Fallback, "one body's prompt is drawn, not the game's own"},
     {"vehicle teleported", Degraded, Fallback,
      "one vehicle another game runs is teleported, not moved"},
+    {"ram too fast", Degraded, Fallback,
+     "a partner's car ours ran into went faster than any car on our screen: held again, a wall"},
     {"street body respawned", Degraded, Fallback,
      "a street vehicle's body was gone and was spawned again"},
     {"proxy respawned", Degraded, Fallback,
@@ -107,6 +115,8 @@ constexpr Info kCatalogue[] = {
      "a player's face and body shape could not be put on: the default one"},
     {"clothes late", Degraded, Fallback,
      "a player's clothes were not on its new body in time: shown without some of them"},
+    {"look twice", Degraded, Fallback,
+     "a partner's body wears two looks, one over the other: our own V's under theirs"},
     {"arms look", Degraded, Fallback,
      "our V's arm cyberware has no third-person arms here: the plain arms sent"},
     {"johnny look", Degraded, Fallback,
@@ -193,6 +203,9 @@ constexpr Info kCatalogue[] = {
      "a gig or activity the guest finished apart from the host is done at home without all of "
      "its state (not in the catalogue, its pin would not take done, or its gig's quest phase "
      "still runs: its scene may play again)"},
+    {"helper pay", Degraded, Fallback,
+     "a guest who had done the quest at home got nothing for the help: the copy of the reward "
+     "without its items did not take"},
     {"prop not held", Degraded, Fallback,
      "another game's moving prop has no such body here: ours stays where it is"},
     {"prop put back", Degraded, Fallback,
@@ -239,6 +252,11 @@ constexpr Info kCatalogue[] = {
     {"world nodes", Degraded, State,
      "a guest in the host's world keeps its own story's world nodes and prefab variants (a "
      "quest's barricades and set dressing)"},
+    // The engine's community system (engine/communities.cpp).
+    {"community switch", Degraded, State,
+     "people whom the story has moved on are not switched on or off: an activity our own game "
+     "finished in a session stands there again at home, and a guest's own story people stay in "
+     "the host's world"},
     {"host world node", Degraded, Fallback,
      "one of the host's story world nodes or prefab variants is not set in a guest's world: it "
      "stands as the guest's own story has it, for now or for good"},
@@ -251,10 +269,18 @@ constexpr Info kCatalogue[] = {
      "a force on a body held kinematic (another game's car, a prop another game moves) is not "
      "stopped: the physics step can crash"},
     // The installed scripts' natives differ from this DLL's (scripts_check.cpp):
-    // a stale r6/scripts/tandem beside a new DLL.
+    // stale scripts beside a new DLL.
     {"scripts natives", Degraded, State,
      "the installed scripts declare natives this DLL does not register as they say: another "
      "release's scripts; install the same release's files again"},
+    // V's count of who hunts it, kept through a down (engine/guards.cpp).
+    {"hunter count", Degraded, State,
+     "after our V went down, the engine no longer says who hunts it: tandem looks for its hunters "
+     "around it instead"},
+    // V's own fire on another V's body (engine/guards.cpp).
+    {"partner hits", Degraded, State,
+     "with friendly fire on, our V's guns and most of its blows pass a partner by, as they do any "
+     "friend: only grenades, explosions, thrown blades and some melee weapons hurt them"},
     // An engine guard (engine/guards.cpp), off when its code is not 2.50's.
     {"targeting guard", Degraded, State,
      "the engine's crash on V taking control before the targeting system is attached to the "
@@ -275,6 +301,10 @@ constexpr Info kCatalogue[] = {
     {"rain wetness", Degraded, State,
      "a guest's streets are as wet and its puddles as big as its own rain made them since it "
      "joined, not the host's"},
+    // Where a change of weather is (engine/weather.cpp).
+    {"weather change", Degraded, State,
+     "a guest whose own weather was changing as it joined may see another sky than the host's for "
+     "a minute, and blends into the host's changes at its own pace"},
     // A vehicle's lamps (engine/lamps.cpp).
     {"vehicle lamps", Degraded, State,
      "the brake and reverse lamps and the indicators of a vehicle another game runs stay dark "
@@ -424,8 +454,8 @@ constexpr Info kCatalogue[] = {
     {"tick twice", Degraded, Fallback,
      "co-op's tick ran twice in every frame: everything it does ran twice"},
     {"seat stuck", Degraded, Fallback,
-     "the engine would not put a player's puppet in its seat, or not take it out: its body was "
-     "built again"},
+     "the engine would not put a player's puppet in its seat, or not take it out, or kept its body "
+     "from our controller: its body was built again"},
     // A guest's clock (net_thread.cpp, Endpoint::ClockUnsure).
     {"host clock", Degraded, State,
      "the host's time is a late welcome's, no ping answered yet: what each game shows of the "
@@ -433,6 +463,10 @@ constexpr Info kCatalogue[] = {
     // Our V in a vehicle that goes (engine/guards.cpp, Aboard.reds).
     {"vehicle camera guard", Degraded, State,
      "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},
+    // A body with many parts (engine/partsguard.cpp).
+    {"parts guard", Degraded, State,
+     "the engine's crash on a body with more than 192 parts that hang from no other is not "
+     "guarded"},
     {"seat lost", Degraded, Fallback,
      "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
     {"bike seat kept", Degraded, Fallback,
@@ -448,10 +482,15 @@ constexpr Info kCatalogue[] = {
     {"held back stays away", Degraded, Fallback,
      "one of our own NPCs held back, ours again: a part of it stays switched off (it may not be "
      "hit, or stands still)"},
+    // Npcs.reds ShowSitting (npcs::DrawsRider): the seat's pose did not take.
+    {"rider upright", Degraded, Fallback,
+     "a rider of the other game's traffic stood in its seat instead of sitting: not drawn, its car "
+     "looks driverless"},
 };
 
-constexpr std::string_view kPassingLooks[] = {"arms look", "clothes late", "face shape", "game key",
-                                              "seat stuck"};
+constexpr std::string_view kPassingLooks[] = {"arms look",    "clothes late", "corpse pose",
+                                              "face shape",   "game key",     "seat stuck",
+                                              "rider upright"};
 
 std::size_t OrderOf(std::string_view id) {
   for (std::size_t i = 0; i < std::size(kCatalogue); ++i)

@@ -164,7 +164,9 @@ jobs:
         # Eight shards on two runners: on the machine's clock the games
         # mostly wait, and the account runs 20 jobs at once. Shards 0 to 2
         # are pairs, 3 and 4 parties of three, 5 to 7 of four.
-        shards: ["0 1 3 5", "2 4 6 7"]
+        # The mix and the storm (sim.md) on two more: a release candidate's push, each night
+        # and by hand.
+        shards: ${{ fromJSON(github.event_name == 'pull_request' && '["0 1 3 5", "2 4 6 7"]' || '["0 1 3 5", "2 4 6 7", "mix0 mix1 mix2 mix3", "storm0 storm1 storm2 storm3"]') }}
     steps:
       - uses: actions/download-artifact@v7
         timeout-minutes: 2
@@ -212,6 +214,33 @@ jobs:
           SHARDS: ${{ matrix.shards }}
         run: echo "RUNNER_SHARDS=${SHARDS// /-}" >>"$GITHUB_ENV"
 
+      # The block (sim.md): the same people and parked cars in every game's
+      # world, every screen compared body by body. The seeds side by side in
+      # one process; a failed one's plan and the command that plays it again
+      # are in the log.
+      - name: The block
+        if: ${{ !cancelled() }}
+        env:
+          PLAYERS: ${{ matrix.players }}
+          SHARD: ${{ matrix.shard }}
+          FIRST: ${{ inputs.first || '1' }}
+          NIGHTLY: ${{ github.event_name == 'schedule' }}
+        run: |
+          seconds=40; seeds=8
+          if [ "$NIGHTLY" = true ]; then
+            FIRST=$(( $(date +%-j) * 1000000 + 1 )); seconds=120
+          fi
+          first=$(( FIRST + SHARD * 1000 ))
+          echo "block seeds $first..$(( first + seeds - 1 )), $seconds s, $PLAYERS games"
+          set -o pipefail
+          build/asan/peer/tandem-peer sim-fuzz --block --players "$PLAYERS" --seeds "$seeds" \
+            --first "$first" --seconds "$seconds" 2>&1 | tee block.log || status=$?
+          grep -E 'FAILED|sim-fuzz:   |sim-fuzz: block:' block.log >>"$GITHUB_STEP_SUMMARY" || true
+          # Three or four at one corner: a person twice for some seconds now and
+          # then is the known limit (regions.md): read in the summary.
+          [ "$PLAYERS" = 2 ] || exit 0
+          exit "${status:-0}"
+
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -258,7 +287,7 @@ jobs:
         run: |
           shopt -s nullglob
           files=(fuzz-coverage/*.txt)
-          echo "$CLOCK clock: coverage: ${#files[@]} of 8 shards reported" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$CLOCK clock: coverage: ${#files[@]} shards reported" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "${#files[@]}" = 0 ]; then
             echo "::error::no shard reported its coverage"
             exit 1

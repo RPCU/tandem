@@ -89,6 +89,8 @@ public class TandemOutcomes {
   // not known yet), and when we last looked.
   private let m_enemyDamage: Float;
   private let m_lastDamageCheck: Float;
+  // Friendly fire, as our V's gun last went by it (PartnerFire.reds).
+  private let m_partnerFire: Bool;
   private let m_throws: ref<TandemThrows>;
 
   // In a session only (null outside: single player is left alone).
@@ -131,6 +133,7 @@ public class TandemOutcomes {
       }
     }
     this.FollowEnemyDamage(now);
+    this.m_partnerFire = TandemPartnerFire.Follow(this.m_game, this.m_partnerFire);
     this.Throws().Tick();
     for event in TandemFight.TakeEvents() {
       switch event.kind {
@@ -429,10 +432,16 @@ public class TandemOutcomes {
     }
   }
 
+  // script logic: a chain of guards, each another rule's answer (a child, the
+  // scene's and the duel's refusals), around one engine call
   private func TakeStrike(event: TandemFightEvent, npcs: ref<TandemNpcs>) -> Void {
     let body = GameInstance.FindEntityByID(this.m_game, npcs.EntityOfNpc(event.npc)) as ScriptedPuppet;
     if !IsDefined(body) || body.IsDead() {
       TandemNative.Log(s"outcomes: player \(event.player)'s strike on \(event.npc): no live NPC");
+      return;
+    }
+    if TandemOutcomes.IsChild(body) {
+      TandemNative.LogDebug(s"outcomes: player \(event.player)'s strike on \(event.npc) dropped: a child");
       return;
     }
     if (event.flags & 7168) != 0 {
@@ -570,6 +579,17 @@ public class TandemOutcomes {
     if !body.IsCharacterCivilian() && Equals(GameObject.GetAttitudeBetween(body, attacker), EAIAttitude.AIA_Hostile) {
       TargetTrackingExtension.InjectThreat(body, attacker);
     }
+  }
+
+  // A child of the crowd: the game never hurts one. V's gun lowers at one,
+  // a driving V's game takes them off the street
+  // (DespawnChildCommunityWhenPlayerInVehicle), and their bodies have no hit,
+  // death or ragdoll animation (research npcs.md §13.526). A partner's car, or
+  // its NPC's bullet, met our copy of one all the same: its strike killed it,
+  // and it stayed there dead on its feet. Nothing from another game hurts one.
+  public static func IsChild(body: ref<ScriptedPuppet>) -> Bool {
+    let record = IsDefined(body) ? TweakDBInterface.GetCharacterRecord(body.GetRecordID()) : null;
+    return IsDefined(record) && record.IsChild() || IsDefined(body) && body.IsCharacterChildren();
   }
 
   // Vanilla never kills this NPC by a hit before it lies defeated
@@ -1242,8 +1262,10 @@ public class TandemOutcomes {
   // Our hit on another V's puppet goes to their game: friendly fire on. Not
   // our car running into it: that V's game runs the collision of its copy
   // of our car with its V (PlayerPuppet.OnCarHitPlayer), once, either rule.
+  // Nor into the car it rides in, nor a crash of ours with it aboard. Nor what
+  // the game aims by itself (TandemPartnerFire.AimedByGame).
   public static func HurtsPartner(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
-    return TandemOutcomes.IsOurHit(game, hitEvent) && TandemFight.FriendlyFire() && !TandemCombat.IsVehicleCollision(hitEvent);
+    return TandemOutcomes.IsOurHit(game, hitEvent) && TandemFight.FriendlyFire() && !TandemCombat.IsVehicleCollision(hitEvent) && !TandemCombat.IsPassengersCrash(hitEvent) && !TandemPartnerFire.AimedByGame(game, hitEvent);
   }
 
   public static func SendAreaHit(game: GameInstance, victim: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
@@ -1262,8 +1284,8 @@ public class TandemOutcomes {
     let thermal = values.GetAttackValue(gamedataDamageType.Thermal);
     let electric = values.GetAttackValue(gamedataDamageType.Electric);
     let chemical = values.GetAttackValue(gamedataDamageType.Chemical);
-    TandemFight.SendAreaHit(victim, physical, thermal, electric, chemical, EnumInt(hitEvent.attackData.GetAttackType()), TandemCombat.Flags(hitEvent), hitEvent.hitPosition, hitEvent.hitDirection, attackId, weaponId);
-    TandemNative.Log(s"outcomes: our hit (type \(EnumInt(hitEvent.attackData.GetAttackType()))) on player \(victim)'s puppet: \(physical) physical, \(thermal) thermal, sent to their game (friendly fire on)");
+    TandemFight.SendAreaHit(victim, physical, thermal, electric, chemical, EnumInt(hitEvent.attackData.GetAttackType()), TandemCombat.Flags(hitEvent), hitEvent.hitPosition, hitEvent.hitDirection, attackId, weaponId, TandemPartnerFire.ShotTime(game, hitEvent));
+    TandemNative.Log(s"outcomes: our hit (type \(EnumInt(hitEvent.attackData.GetAttackType()))) on player \(victim)'s puppet: \(physical) physical, \(thermal) thermal, sent to their game (friendly fire on): \(TandemNames.Of(attackId))");
   }
 
   // Another V's hit on our V (friendly fire on): run here as a hit from
@@ -1310,6 +1332,7 @@ public class TandemOutcomes {
     hit.attackComputed.SetAttackValue(event.electric, gamedataDamageType.Electric);
     hit.attackComputed.SetAttackValue(event.chemical, gamedataDamageType.Chemical);
     npcs.Forward(hit, 0.0);
+    hit.tandemForwarded.shot = TandemFight.PartnerShot(event.player, event.flags);
     GameInstance.GetDamageSystem(this.m_game).QueueHitEvent(hit, player);
     TandemNative.Log(s"outcomes: player \(event.player)'s area effect on our V: \(event.physical) physical, \(event.thermal) thermal, type \(event.attackType)");
   }
@@ -1379,7 +1402,8 @@ public class TandemOutcomes {
 
   // A hit from a remote V's puppet (or, on the host, the copy of a car a
   // guest drives) that is not one of its strikes (host) nor another V's hit
-  // forwarded to our V (AreaHit): an effect, an explosion, a collision, a
+  // forwarded to our V (AreaHit), nor a tick of what that hit put on our V
+  // (PartnerFire.reds): an effect, an explosion, a collision, a
   // thrown object's copy (Throws.reds) that the V's own game computed
   // already and sends as strikes or AreaHit. Dropped, on every game.
   public static func IsRemoteComputed(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
@@ -1392,7 +1416,7 @@ public class TandemOutcomes {
     if system.PlayerOfPuppet(id) == 0u && (!TandemNative.IsHost() || system.PlayerOfCar(id) == 0u) {
       return false;
     }
-    if system.IsForwardedHit(hitEvent) {
+    if system.IsForwardedHit(hitEvent) || TandemPartnerFire.TickOnUs(game, hitEvent) {
       return false;
     }
     // A blast of our own copy of a device, set off by that V (its puppet the
@@ -1410,6 +1434,15 @@ public class TandemOutcomes {
     let runs = TandemOwn.Entity(game, target) || (TandemNative.IsHost() && !TandemOwn.IsProxy(game, target));
     let outcomes = system.Outcomes();
     return !runs || !IsDefined(outcomes) || !outcomes.IsStrike(hitEvent);
+  }
+
+  // Damage over time on our V. What put it there ran here as well: the
+  // owner's hit on our V (PlayerHit, its attack's own effects), a shot
+  // handed to our game, or the proxy's copy of a cloud or a fire on the
+  // ground, whose ticks the owner's game keeps off our puppet.
+  public static func TicksOnUs(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+    let player = GetPlayer(game);
+    return IsDefined(player) && hitEvent.target == player && AttackData.IsDoT(hitEvent.attackData);
   }
 
   // Guest: a proxy's hit that the host did not send (a death explosion, an
@@ -1434,6 +1467,11 @@ public class TandemOutcomes {
     }
     let shots = TandemShots.Of(game);
     if hitEvent.target.GetEntityID() == player.GetEntityID() && IsDefined(shots) && shots.IsSimulatedHit(hitEvent) {
+      return false;
+    }
+    // A tick of what its NPC's hit left on our V (fire, poison), played by
+    // our game alone: the owner sends none (ForwardsToPlayer).
+    if TandemOutcomes.TicksOnUs(game, hitEvent) {
       return false;
     }
     let npcs = system.Npcs();
@@ -1515,6 +1553,9 @@ private final func PostProcess(hitEvent: ref<gameHitEvent>) {
 private final func CheckForQuickExit(hitEvent: ref<gameHitEvent>, cache: ref<CacheData>) -> Bool {
   let game = GetGameInstance();
   if IsDefined(hitEvent.attackData) && TandemCombat.PuppetPlayer(game, hitEvent.target) != 0u && TandemOutcomes.HurtsPartner(game, hitEvent) {
+    hitEvent.attackData.AddFlag(hitFlag.FriendlyFire, n"tandem_friendly_fire");
+  } else if IsDefined(hitEvent.attackData) && (TandemPartnerFire.TickOnUs(game, hitEvent) || TandemCombat.ProxyTick(game, hitEvent) != 0u) {
+    // (An NPC's: as its hit, whatever our copy's attitude, PlayerHitEvent.)
     hitEvent.attackData.AddFlag(hitFlag.FriendlyFire, n"tandem_friendly_fire");
   }
   return wrappedMethod(hitEvent, cache);

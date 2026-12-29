@@ -33,6 +33,7 @@ struct VehicleView {
   proto::Quat orientation;
   proto::Vec3 velocity;
   bool extrapolated{};
+  float worldRate{}; // how fast its driver's world ran then (0: not known)
 };
 
 // May a partner take the wheel of `owner`'s car? Its owner's word
@@ -146,6 +147,18 @@ public:
   static constexpr float kReachAccel = 10.f; // m/s2
   static constexpr float kReachM = 0.5f;
   static constexpr float kSnapM = 20.f;
+  // Unheard longer or farther off than those, but heard on its own way: both
+  // states driving (kLineMs) and heading alike (kLineTurn, the cosine), the
+  // car within kLineSideM of the line of its heading through where the guess
+  // holds it, kLineM ahead or behind at most, silent for kLineS at most. The
+  // copy goes over the road its car drove, so it is eased (30 m in some 4 s
+  // at kCorrectSpeed), not put; put after all once its car turns off, the
+  // copy that far to its side.
+  static constexpr float kLineS = 5.f;
+  static constexpr float kLineM = 45.f;
+  static constexpr float kLineSideM = 3.f;
+  static constexpr float kLineMs = 3.f;
+  static constexpr float kLineTurn = 0.95f;
   // Turned over (the up axes this far apart) or this far round, put; a
   // corner taken while unheard is eased.
   static constexpr float kTurnSnapRad = 1.f;
@@ -210,6 +223,9 @@ public:
   std::optional<proto::Vec3> SaidVelocity() const {
     return m_samples.empty() ? std::nullopt : std::optional(m_samples.back().velocity);
   }
+  // How fast its game's world ran at a moment (proto::UnpackRate): between two
+  // states the faster of theirs; 0 when neither knows.
+  float WorldRateAt(std::uint64_t renderUs) const;
   // (tests) Drawn as before 0.4.1: the orientation slerped between the two
   // states, on at full speed 500 ms past the newest, a correction faded
   // exponentially (Fade): a drive measured both ways
@@ -239,6 +255,9 @@ public:
   float GuessLastsS() const;
   // Could the car have gone from the one to the other in that time?
   static bool Reached(const proto::VehicleState &from, const proto::VehicleState &to);
+  // Heard again on its own way (kLineS): `guess` where it was held to be.
+  static bool OnItsWay(const proto::VehicleState &from, const proto::VehicleState &to,
+                       const proto::Vec3 &guess);
   // From `a` to `b` faster than both their speeds by more than the cubic
   // allows (Between), over kMaxFrameS at least (a stamp and its world
   // differ by up to one engine step): a jump of the car, put there, never
@@ -297,6 +316,8 @@ private:
   bool m_frozen{};
   std::uint64_t m_heldUs{};      // of the time past the newest state, what every game stood
   bool m_resumed{};              // back from a freeze, the copy not on its car yet
+  bool m_onLine{};               // heard again on its way, far off: the same (OnItsWay)
+  std::uint64_t m_onLineUs{};    // ... from this state on
   std::uint64_t m_knownFromUs{}; // the moment drawn when either was learnt
   float m_gapS{kFirstGapS};      // the usual gap between states
   std::uint64_t m_lastRenderUs{};

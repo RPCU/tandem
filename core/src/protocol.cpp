@@ -1,4 +1,5 @@
 #include "tandem/protocol.hpp"
+#include "tandem/finite.hpp"
 
 #include <zpp_bits.h>
 
@@ -6,6 +7,8 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <ranges>
+#include <string>
 #include <type_traits>
 #include <utility>
 
@@ -31,6 +34,9 @@ static bool ActiveValid(const std::vector<OpenWorldActive> &active) {
   return true;
 }
 
+bool WeatherChangeFits(float blend, float progress) {
+  return blend >= 0.f && blend <= kMaxWeatherBlend && progress >= 0.f && progress <= 1.f;
+}
 bool WetnessFits(float wetness) {
   return wetness == kNoWetness || (std::isfinite(wetness) && wetness >= 0.f && wetness <= 1.f);
 }
@@ -85,6 +91,15 @@ bool Fits(const CorpsePose &corpse) {
          corpse.bodies.size() <= kMaxRagdollBodies;
 }
 
+bool Fits(const CorpseSeen &seen) {
+  if (seen.player > kMaxPlayerId)
+    return false;
+  return seen.bodies.empty()
+             ? seen.npc != 0 && std::isfinite(seen.position.x) && std::isfinite(seen.position.y) &&
+                   std::isfinite(seen.position.z) && std::isfinite(seen.yaw)
+             : Fits(RestOf(seen));
+}
+
 bool Fits(const BossState &boss) {
   if (boss.npc == 0 || !std::isfinite(boss.health) || boss.health < 0.f || boss.health > 1.f ||
       boss.effects.size() > kMaxBossEffects || boss.spots.size() > kMaxBossSpots)
@@ -133,6 +148,10 @@ bool Fits(const PlayerAway &away) {
 
 bool Fits(const PlayerSilent &silent) {
   return silent.player != kNoPlayer && silent.player <= kMaxPlayerId && silent.silent <= 1;
+}
+
+bool Fits(const OwnGig &gig) {
+  return gig.player <= kMaxPlayerId && gig.goesOn <= 1 && (gig.quest != 0 || gig.goesOn == 0);
 }
 
 bool Fits(const DeathPose &pose) {
@@ -363,7 +382,7 @@ template <class Archive> zpp::bits::errc serialize(Archive &in, PlayerMotion &mo
 template <class Archive> zpp::bits::errc serialize(Archive &out, const VehicleMotion &motion) {
   if (auto result =
           out(static_cast<std::uint8_t>(motion.player), motion.seq, motion.timeUs, motion.position,
-              motion.orientation, motion.velocity, motion.before.timeBack);
+              motion.orientation, motion.velocity, motion.worldRate, motion.before.timeBack);
       zpp::bits::failure(result) || motion.before.timeBack == 0)
     return result;
   return out(motion.before.offset, motion.before.orientation, motion.before.velocity);
@@ -372,7 +391,7 @@ template <class Archive> zpp::bits::errc serialize(Archive &out, const VehicleMo
 template <class Archive> zpp::bits::errc serialize(Archive &in, VehicleMotion &motion) {
   std::uint8_t player = 0;
   const auto result = in(player, motion.seq, motion.timeUs, motion.position, motion.orientation,
-                         motion.velocity, motion.before.timeBack);
+                         motion.velocity, motion.worldRate, motion.before.timeBack);
   motion.player = player;
   if (zpp::bits::failure(result) || motion.before.timeBack == 0)
     return result;
@@ -593,10 +612,12 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   // (A hint is one of the items': never more of them.)
   if (const auto *appearance = std::get_if<Appearance>(&message);
-      appearance && (appearance->look.size() > kMaxAppearanceKeys ||
-                     appearance->items.size() > kMaxAppearanceItems ||
-                     appearance->shape.size() > kMaxShapeParts ||
-                     appearance->hints.size() > appearance->items.size()))
+      appearance &&
+      (appearance->look.size() > kMaxAppearanceKeys ||
+       appearance->items.size() > kMaxAppearanceItems ||
+       appearance->shape.size() > kMaxShapeParts || appearance->drawnArms > kMaxDrawnArms ||
+       appearance->drawn.size() > kMaxDrawnKeys || !ArmColoursFit(appearance->armColours) ||
+       appearance->hints.size() > appearance->items.size()))
     return std::nullopt;
   if (const auto *npcs = std::get_if<NpcStates>(&message);
       npcs && npcs->npcs.size() > kMaxNpcsPerState)
@@ -647,7 +668,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
       item && item->stacks.size() > kMaxWorldItemStacks)
     return std::nullopt;
   if (const auto *world = std::get_if<World>(&message);
-      world && (!WetnessFits(world->rainMoisture) || !WetnessFits(world->rainPuddles)))
+      world && (!WetnessFits(world->rainMoisture) || !WetnessFits(world->rainPuddles) ||
+                !WeatherChangeFits(world->weatherBlend, world->weatherProgress)))
     return std::nullopt;
   if (const auto *vitals = std::get_if<Vitals>(&message); vitals && vitals->life > Life::Out)
     return std::nullopt;
@@ -791,7 +813,7 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
                  level->health <= kMaxNpcHealth))
     return std::nullopt;
   if (const auto *trade = std::get_if<Trade>(&message);
-      trade && (trade->verb > TradeVerb::Applied || trade->reason > TradeReason::Off))
+      trade && (trade->verb > TradeVerb::Applied || trade->reason > TradeReason::Short))
     return std::nullopt;
   if (const auto *offer = std::get_if<TradeOffer>(&message); offer && !Fits(*offer))
     return std::nullopt;
@@ -808,6 +830,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   if (const auto *voice = std::get_if<NpcVoice>(&message); voice && !Fits(*voice))
     return std::nullopt;
   if (const auto *corpse = std::get_if<CorpsePose>(&message); corpse && !Fits(*corpse))
+    return std::nullopt;
+  if (const auto *seen = std::get_if<CorpseSeen>(&message); seen && !Fits(*seen))
     return std::nullopt;
   if (const auto *props = std::get_if<PropStates>(&message); props && !Fits(*props))
     return std::nullopt;
@@ -846,6 +870,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   if (const auto *away = std::get_if<PlayerAway>(&message); away && !Fits(*away))
     return std::nullopt;
   if (const auto *silent = std::get_if<PlayerSilent>(&message); silent && !Fits(*silent))
+    return std::nullopt;
+  if (const auto *gig = std::get_if<OwnGig>(&message); gig && !Fits(*gig))
     return std::nullopt;
   if (const auto *optics = std::get_if<OpticsView>(&message); optics && !Fits(*optics))
     return std::nullopt;
@@ -992,6 +1018,106 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   return read;
 }
 
+namespace {
+// Every float of a value, its lists' and its parts' too (the members as
+// zpp_bits reads them), is a number.
+template <class T> bool AllFinite(const T &value) {
+  if constexpr (std::is_floating_point_v<T>)
+    return std::isfinite(value);
+  else if constexpr (std::is_arithmetic_v<T> || std::is_enum_v<T> || std::is_same_v<T, std::string>)
+    return true;
+  else if constexpr (std::ranges::range<T>)
+    return std::ranges::all_of(value, [](const auto &one) { return AllFinite(one); });
+  else
+    return zpp::bits::access::visit_members(
+        value, [](const auto &...members) { return (AllFinite(members) && ...); });
+}
+
+// Their handlers mend them (Sanitized), and need the rest of what they say.
+template <class T>
+constexpr bool kMendsItself =
+    std::is_same_v<T, Elsewhere> || std::is_same_v<T, Activity> || std::is_same_v<T, TimeEffect> ||
+    std::is_same_v<T, VehicleDamage> || std::is_same_v<T, TrafficHandoverState>;
+} // namespace
+
+bool Finite(const NpcEntry &entry) { return AllFinite(entry); }
+
+bool KeepFinite(Message &message) {
+  const auto keep = [](auto &list) {
+    std::erase_if(list, [](const auto &entry) { return !AllFinite(entry); });
+    return true;
+  };
+  if (auto *npcs = std::get_if<NpcStates>(&message))
+    return keep(npcs->npcs);
+  if (auto *cars = std::get_if<TrafficStates>(&message))
+    return keep(cars->cars);
+  if (auto *props = std::get_if<PropStates>(&message))
+    return keep(props->props);
+  // (How a V left its vehicle still holds without its speed.)
+  if (auto *exit = std::get_if<VehicleExit>(&message); exit && !AllFinite(exit->velocity))
+    exit->velocity = {};
+  return std::visit(
+      []<class T>(const T &alternative) {
+        if constexpr (kMendsItself<T>)
+          return true;
+        else
+          return AllFinite(alternative);
+      },
+      message);
+}
+
+namespace {
+bool HitKnown(std::uint8_t zone, std::int8_t shape) {
+  return (zone <= kLastZone || zone == kNoZone) && shape >= -1 && shape <= kLastShape;
+}
+} // namespace
+
+bool KeepKnown(Message &message) {
+  const auto keep = [](auto &list, auto known) {
+    std::erase_if(list, [&](const auto &entry) { return !known(entry); });
+    return true;
+  };
+  if (auto *anims = std::get_if<NpcAnims>(&message))
+    return keep(anims->npcs, [](const NpcAnim &anim) {
+      return anim.highLevel <= kLastHighLevel && anim.upperBody <= kLastUpperBody &&
+             anim.stance <= kLastStance;
+    });
+  if (auto *journal = std::get_if<Journal>(&message))
+    return keep(journal->entries,
+                [](const JournalChange &entry) { return entry.state <= kLastJournalState; });
+  if (auto *objectives = std::get_if<QuestObjectives>(&message))
+    return keep(objectives->pins, [](const QuestPin &pin) { return pin.variant <= kLastMappin; });
+  if (auto *given = std::get_if<NpcHandoverState>(&message)) {
+    if (given->highLevel > kLastHighLevel)
+      given->highLevel = NpcAnim{}.highLevel;
+    return true;
+  }
+  if (const auto *shot = std::get_if<Shot>(&message))
+    return shot->effect <= kLastFxAction || shot->effect >= kFirstOwnEffect;
+  if (const auto *shot = std::get_if<NpcShot>(&message))
+    return shot->effect <= kLastFxAction || shot->effect >= kFirstOwnEffect;
+  if (const auto *hit = std::get_if<PlayerHit>(&message))
+    return hit->attackType <= kLastAttackType;
+  if (const auto *hit = std::get_if<AreaHit>(&message))
+    return hit->attackType <= kLastAttackType;
+  if (const auto *crime = std::get_if<Crime>(&message))
+    return crime->attackType <= kLastAttackType;
+  if (const auto *strike = std::get_if<NpcStrike>(&message))
+    return strike->attackType <= kLastAttackType && HitKnown(strike->zone, strike->shape) &&
+           strike->part >= -1 && strike->part <= kLastPart;
+  if (const auto *hit = std::get_if<HitTaken>(&message))
+    return hit->attackType <= kLastAttackType && HitKnown(hit->zone, hit->shape);
+  if (const auto *noise = std::get_if<Noise>(&message))
+    return noise->stim <= kLastStim;
+  if (const auto *subtitle = std::get_if<Subtitle>(&message))
+    return subtitle->type <= kLastLineType;
+  if (const auto *line = std::get_if<ListenLine>(&message))
+    return line->type <= kLastLineType;
+  if (const auto *call = std::get_if<PhoneCall>(&message))
+    return call->phase <= kLastCallPhase && call->visuals <= kLastCallVisuals;
+  return true;
+}
+
 std::optional<std::uint16_t> PeekHelloVersion(std::span<const std::byte> bytes) {
   // The variant's index (Hello is the first alternative), then Hello's
   // magic and version, little-endian.
@@ -1075,6 +1201,7 @@ bool IsStory(const Message &message) {
          std::holds_alternative<NoReturn>(message) ||
          std::holds_alternative<QuestObjectives>(message) ||
          std::holds_alternative<StoryProgress>(message) ||
+         std::holds_alternative<OwnGig>(message) ||
          (message.index() >= kId<SceneSection> && message.index() <= kId<SceneLook>) ||
          (message.index() >= kId<SceneState> && message.index() <= kId<SceneLine>) ||
          std::holds_alternative<VehicleUnlock>(message);
@@ -1093,6 +1220,7 @@ bool IsCombat(const Message &message) {
          std::holds_alternative<HackTraced>(message) || std::holds_alternative<HackDone>(message) ||
          std::holds_alternative<TrafficLights>(message) ||
          std::holds_alternative<CorpsePose>(message) ||
+         std::holds_alternative<CorpseSeen>(message) ||
          std::holds_alternative<BossState>(message) ||
          std::holds_alternative<NpcAttitude>(message) ||
          std::holds_alternative<NpcRarity>(message) || std::holds_alternative<NpcDefeat>(message) ||
@@ -1320,7 +1448,9 @@ const char *NameOfKind(std::size_t kind) {
                                    "SceneSection",
                                    "SceneGrip",
                                    "SceneLook",
-                                   "PlayerSilent"};
+                                   "PlayerSilent",
+                                   "OwnGig",
+                                   "CorpseSeen"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

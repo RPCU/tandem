@@ -251,11 +251,12 @@ void Combat::EndSession() {
     m_lends.clear();
     m_paints.clear();
     m_ownCars.clear();
+    m_partnerShots.Clear();
     m_overflows = 0;
     m_inboundDropped = 0;
     m_inboundLost = false;
   }
-  SetRules({});
+  SetRules(proto::kRulesUnsaid);
 }
 
 void Combat::Send(proto::Message message) {
@@ -270,6 +271,40 @@ void Combat::Send(proto::Message message) {
     return;
   }
   Queue(std::move(message));
+}
+
+void Combat::SendPartnerHit(proto::AreaHit hit, float at) {
+  std::lock_guard _(m_lock);
+  if (m_partnerShots.SameAsLast(hit.player, hit.weapon, at))
+    hit.flags |= proto::kHitSameShot;
+  Queue(hit);
+}
+
+std::uint32_t Combat::PartnerShot(proto::PlayerId from, bool same) {
+  std::lock_guard _(m_lock);
+  return m_partnerShots.Arrived(from, same);
+}
+
+float Combat::PartnerLands(std::uint32_t shot, float damage, float cap, bool whole) {
+  std::lock_guard _(m_lock);
+  return m_partnerShots.Lands(shot, damage, cap, whole);
+}
+
+void Combat::PartnerLeft(std::uint32_t shot, proto::PlayerId from,
+                         combat::PartnerShots::Leaves kind, float lands, float now) {
+  std::lock_guard _(m_lock);
+  m_partnerShots.Left(shot, from, kind, lands, now);
+}
+
+float Combat::PartnerTicks(proto::PlayerId from, combat::PartnerShots::Leaves kind, float damage,
+                           float cap, float now) {
+  std::lock_guard _(m_lock);
+  return m_partnerShots.Ticks(from, kind, damage, cap, now);
+}
+
+void Combat::PartnerForget() {
+  std::lock_guard _(m_lock);
+  m_partnerShots.Forget();
 }
 
 void Combat::Queue(proto::Message message) {

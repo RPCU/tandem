@@ -43,7 +43,7 @@
 // it so: tandem-peer --device-answer then knows it) |
 // device open|close|lock|unlock|on|off|break|mend|explode|distract|friendly|
 // hostile [KIND] | device floor N|other | device station N |
-// device hack distract|glitch|overload|activate|blast|noise [KIND|ENTITY] |
+// device hack distract|glitch|overload|activate|blast|noise [KIND|ENTITY [S]] |
 // device crowd N KIND|ENTITY [M [RECORD [TURN]]]
 // KIND: door autodoor (opens itself) lift camera turret sentry (not the
 // police's) barrel (whole) mine (a placed trap, whole) ap radio vending
@@ -152,6 +152,9 @@ public class TandemDevices extends ScriptableSystem {
   private let m_spawnedSensors: array<EntityID>;
   private let m_collisions: Int32;
   private let m_cursor: Int32;
+  // The looks due since the last frame (LookAround), and when that was.
+  private let m_looksDue: Float;
+  private let m_lookedAt: Float;
   // In a session, as whom (0: none), and as its host.
   private let m_you: Uint32;
   private let m_host: Bool;
@@ -839,6 +842,20 @@ public class TandemDevices extends ScriptableSystem {
     }
   }
 
+  // How many devices this frame looks at: 960 a second, 32 a frame at most,
+  // as many at 30 frames a second as at 60 or 120, where a frame has less
+  // room for them.
+  private func LooksDue(now: Float) -> Int32 {
+    // steps: looks are counted, a coarse clock's come out even over a second
+    let passed = now - this.m_lookedAt;
+    this.m_lookedAt = now;
+    // steps: as above
+    this.m_looksDue = passed < 0.0 ? 32.0 : MinF(this.m_looksDue + passed * 960.0, 32.0);
+    let looks = FloorF(this.m_looksDue);
+    this.m_looksDue -= Cast<Float>(looks);
+    return looks;
+  }
+
   // What an action just touched, then a share of the ones around us.
   private func LookAround(now: Float) -> Void {
     if this.m_dirty {
@@ -858,7 +875,7 @@ public class TandemDevices extends ScriptableSystem {
       }
     }
     let count = ArraySize(this.m_devices);
-    let budget = Min(count, 32);
+    let budget = Min(count, this.LooksDue(now));
     if this.m_cursor >= count {
       this.m_cursor = 0;
     }
@@ -2936,11 +2953,12 @@ public class TandemDevices extends ScriptableSystem {
     return doors;
   }
 
-  // (test) "device hack HACK [KIND]": our V's quickhack on the nearest
+  // (test) "device hack HACK [KIND [S]]": our V's quickhack on the nearest
   // device of a kind within 40 m, as its own quickhack plays it on its state
   // (no RAM, no XP: the menu's upload is not run). HACK: distract (any),
   // glitch (tv: the blinding message), overload (generator), activate
-  // (activated), blast and noise (radio). Its Notify tells the session.
+  // (activated), blast and noise (radio). S: its length, else its own. Its
+  // Notify tells the session.
   // (test) device pause | resume: the nearest lift held on its way, or let
   // go, as a quest does (QuestStopElevator, QuestResumeElevator: q001's
   // megabuilding lift).
@@ -2957,7 +2975,7 @@ public class TandemDevices extends ScriptableSystem {
     TandemNative.Log(s"devices: lift \(TandemDevices.Name(device)) \(how) as a quest does (\(did))");
   }
 
-  private func HackCommand(hack: String, kind: String) -> Void {
+  private func HackCommand(hack: String, kind: String, length: Float) -> Void {
     let code = -1;
     let record = TDBID.None();
     let program = TDBID.None();
@@ -3004,11 +3022,34 @@ public class TandemDevices extends ScriptableSystem {
     if code == 2 && !IsDefined(ps as FuseBoxControllerPS) {
       seconds = 0.0;
     }
+    if length > 0.0 {
+      seconds = length;
+    }
     action.SetDurationValue(seconds);
     action.SetExecutor(player);
     TandemNative.Log(s"devices: hack \(hack) \(TandemDevices.Name(device)) at \(distance) m: \(seconds) s, by our V");
     // As the wheel would have it: its investigators listed first (RunHack).
     this.RunHack(device, ps, action, code, this.m_now, this.m_now + seconds, "");
+  }
+
+  // (test) "device upload [KIND]": our V's distraction on the nearest device of
+  // a kind within 40 m as the wheel runs it, its upload with it (no RAM asked).
+  private func UploadCommand(kind: String) -> Void {
+    let distance = 40.0;
+    let device = this.Nearest(StrLen(kind) > 0 ? kind : "any", distance);
+    let ps = IsDefined(device) ? this.StateOf(device) : null;
+    let player = GetPlayer(this.GetGameInstance());
+    if !IsDefined(ps) || !IsDefined(player) {
+      TandemNative.Log("devices: no device within 40 m to upload to");
+      return;
+    }
+    let action = TandemDevices.HackAction(ps, 0, t"DeviceAction.MalfunctionClassHack", TDBID.None(), 0.0);
+    action.RegisterAsRequester(device.entity);
+    action.SetExecutor(player);
+    action.SetAsQuickHack();
+    action.SetCanSkipPayCost(true);
+    action.ProcessRPGAction(this.GetGameInstance());
+    TandemNative.Log(s"devices: upload to \(TandemDevices.Name(device)) at \(distance) m: \(action.GetActivationTime()) s, by our V");
   }
 
   // (test) Our V `beside` m (1.5 when 0 or less) from `object`, on our side
@@ -3106,7 +3147,11 @@ public class TandemDevices extends ScriptableSystem {
       return;
     }
     if Equals(verb, "hack") {
-      this.HackCommand(arg, ArraySize(words) > 3 ? words[3] : "");
+      this.HackCommand(arg, ArraySize(words) > 3 ? words[3] : "", ArraySize(words) > 4 ? StringToFloat(words[4]) : 0.0);
+      return;
+    }
+    if Equals(verb, "upload") {
+      this.UploadCommand(arg);
       return;
     }
     if Equals(verb, "find") {

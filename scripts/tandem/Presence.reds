@@ -104,6 +104,11 @@ public class TandemPresenceListener {
 }
 
 public class TandemPresenceSync {
+  // Our V's zone as last logged (gamePSMZones).
+  private let m_zone: Int32;
+  // (test) What Pretend has the others hear.
+  private let m_pretends: Bool;
+  private let m_pretend: Int32;
   private let m_game: GameInstance;
   private let m_heard: array<ref<TandemHeardPuppet>>;
   private let m_last: Float;
@@ -118,6 +123,7 @@ public class TandemPresenceSync {
   // change (SendOurs).
   private let m_menuWhy: String;
   private let m_photo: Bool;
+  private let m_noticed: Bool;
   private let m_health: Float;
   private let m_listener: ref<TandemPresenceListener>;
   private let m_menuListener: ref<CallbackHandle>;
@@ -167,7 +173,16 @@ public class TandemPresenceSync {
   private let m_voices: ref<TandemNpcVoices>;
   private let m_corpses: ref<TandemCorpses>;
   private let m_status: ref<TandemStatusVisuals>;
+  private let m_eyes: ref<TandemEyes>;
+  // Our V's call as last read (Eyes.reds), and when it is read next.
+  private let m_call: Int32;
+  private let m_callAt: Float;
+  // It is sent with its hand at its ear (TandemEyes.HoldCall).
+  private let m_callHeld: Bool;
+  // (test) `presence call S`: on a call until then.
+  private let m_callTest: Float;
   private let m_hitsTaken: ref<TandemHitsTaken>;
+  private let m_records: ref<TandemRecordMusic>;
 
   public static func Of(game: GameInstance) -> ref<TandemPresenceSync> {
     let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
@@ -187,8 +202,11 @@ public class TandemPresenceSync {
     this.m_corpses.Start(game);
     this.m_status = new TandemStatusVisuals();
     this.m_status.Start(game);
+    this.m_eyes = new TandemEyes();
     this.m_hitsTaken = new TandemHitsTaken();
     this.m_hitsTaken.Start(game);
+    this.m_records = new TandemRecordMusic();
+    this.m_records.Start(game);
     this.m_listener = new TandemPresenceListener();
     this.m_listener.sync = this;
     let boards = GameInstance.GetBlackboardSystem(game);
@@ -226,7 +244,9 @@ public class TandemPresenceSync {
     this.m_voices = null;
     this.m_corpses = null;
     this.m_status = null;
+    this.m_eyes = null;
     this.m_hitsTaken = null;
+    this.m_records = null;
   }
 
   // The session ended: nothing of it is heard or shown any more.
@@ -241,14 +261,24 @@ public class TandemPresenceSync {
     this.m_chargeSentAt = 0.0;
     this.m_leftChargeSent = 0;
     this.m_leftChargeSentAt = 0.0;
+    this.m_callTest = 0.0;
+    if this.m_callHeld {
+      this.m_callHeld = TandemNative.PoseCall(false, 0, 0.0, false, false, false, 0, false, false);
+    }
     if IsDefined(this.m_hud) {
       this.m_hud.Clear();
     }
     if IsDefined(this.m_status) {
       this.m_status.End();
     }
+    if IsDefined(this.m_eyes) {
+      this.m_eyes.End(this.m_game);
+    }
     if IsDefined(this.m_hitsTaken) {
       this.m_hitsTaken.End();
+    }
+    if IsDefined(this.m_records) {
+      this.m_records.End();
     }
     if IsDefined(this.m_reactions) {
       this.m_reactions.End();
@@ -341,6 +371,9 @@ public class TandemPresenceSync {
     if IsDefined(this.m_status) {
       this.m_status.ForgetPlayer(player);
     }
+    if IsDefined(this.m_eyes) {
+      this.m_eyes.Forget(player);
+    }
   }
 
   // ---- our V, for the others ----
@@ -358,12 +391,77 @@ public class TandemPresenceSync {
     }
   }
 
+  // (test) What the others hear of our V's fight and zone; -1: the truth.
+  public func Pretend(flags: Int32) -> Void {
+    let on = flags >= 0;
+    if NotEquals(on, this.m_pretends) || (on && flags != this.m_pretend) {
+      this.m_pretends = on;
+      this.m_pretend = Max(flags, 0);
+      TandemNative.Log(flags < 0 ? "presence: (test) our V's own fight and zone again" : s"presence: (test) our V said with flags \(flags)");
+      this.SendOurs();
+    }
+  }
+
   public func InPhotoMode() -> Bool {
     return this.m_photo;
   }
 
+  // 4: our V in combat; 32: in a restricted or hostile area.
+  private func FightAndZone(player: ref<GameObject>) -> Int32 {
+    // (test) `presence pretend N`: these two as asked, the other flags as
+    // they are.
+    if this.m_pretends {
+      return this.m_pretend;
+    }
+    let psm = GameInstance.GetBlackboardSystem(this.m_game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    if !IsDefined(psm) {
+      return 0;
+    }
+    let zone = psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Zones);
+    if zone != this.m_zone {
+      this.m_zone = zone;
+      TandemNative.LogDebug(s"presence: our V's zone \(zone) (3 restricted, 4 hostile: past guards for the others)");
+    }
+    let guarded = zone == EnumInt(gamePSMZones.Restricted) || zone == EnumInt(gamePSMZones.Dangerous);
+    let fights = psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.InCombat);
+    return (fights ? 4 : 0) + (guarded ? 32 : 0);
+  }
+
+  // How far the enemy that notices our V most has come, 0..100: the HUD's own
+  // meter (the engine's for the NPCs we run, Stealth.reds' for the others').
+  private func HostileMeter() -> Float {
+    let ui = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_Stealth);
+    return IsDefined(ui) ? ui.GetFloat(GetAllBlackboardDefs().UI_Stealth.highestHostileDetectionOnPlayer) : 0.0;
+  }
+
+  // Read ten times a second.
+  private func CallNow() -> Int32 {
+    if this.m_last >= this.m_callAt || this.m_last < this.m_callAt - 0.1 {
+      this.m_callAt = this.m_last + 0.1;
+      let call = this.m_last < this.m_callTest ? 128 : TandemEyes.OurCall(this.m_game);
+      if call != this.m_call {
+        this.m_call = call;
+        TandemNative.Log(s"presence: our V \(call != 0 ? "is on a call" : "is on no call any more")");
+      }
+    }
+    return this.m_call;
+  }
+
+  private func NoticedNow() -> Bool {
+    let meter = this.HostileMeter();
+    let noticed = TandemPresence.Noticed(this.m_noticed, meter);
+    if NotEquals(noticed, this.m_noticed) {
+      this.m_noticed = noticed;
+      TandemNative.LogDebug(s"presence: \(noticed ? "an enemy is noticing our V" : "no enemy notices our V") (meter \(meter))");
+    }
+    return noticed;
+  }
+
   // proto::kPresence*: 1 in a menu (or reading a tutorial popup that stops
-  // the game: TandemSystem.PopupPauses), 2 in photo mode, 4 in combat.
+  // the game: TandemSystem.PopupPauses), 2 in photo mode, 4 in combat, 16 an
+  // enemy is noticing our V, 32 in a restricted or hostile area (the zone our
+  // HUD shows), 64 its home's record player plays (RecordMusic.reds), 128 on a
+  // holocall (Eyes.reds).
   private func SendOurs() -> Void {
     if !TandemNative.IsStarted() {
       return;
@@ -384,10 +482,17 @@ public class TandemPresenceSync {
     if IsDefined(player) {
       let id = Cast<StatsObjectID>(player.GetEntityID());
       this.m_health = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(id, gamedataStatPoolType.Health, true) / 100.0;
-      let psm = GameInstance.GetBlackboardSystem(this.m_game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
-      if IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.InCombat) {
-        flags += 4;
-      }
+      flags += this.FightAndZone(player);
+    }
+    if this.NoticedNow() {
+      flags += 16;
+    }
+    if IsDefined(this.m_records) {
+      flags = flags | this.m_records.Flag();
+    }
+    flags += this.CallNow();
+    if IsDefined(player) {
+      this.m_callHeld = TandemEyes.HoldCall(this.m_game, player, this.m_call != 0, this.m_callHeld);
     }
     if TandemPresence.Send(this.m_health, flags) {
       this.Once(n"sent", s"presence: our V's health \(Cast<Int32>(this.m_health * 100.0)) % and flags \(flags) sent (then on change)");
@@ -644,9 +749,15 @@ public class TandemPresenceSync {
     if IsDefined(this.m_corpses) {
       this.m_corpses.Tick(system);
     }
+    if IsDefined(this.m_records) && you != 0u {
+      this.m_records.Tick(now, system);
+    }
     if IsDefined(this.m_status) && you != 0u {
       this.m_status.SendOurs(now);
       this.m_status.Tick(system);
+    }
+    if IsDefined(this.m_eyes) && you != 0u {
+      this.m_eyes.Tick(now, system);
     }
     if IsDefined(this.m_hud) {
       this.m_hud.Tick(now, system, you);
@@ -1244,7 +1355,19 @@ public class TandemPresenceSync {
   // ---- developer commands (tools/game.sh cmd presence ...) ----
 
   public func Command(command: String, system: ref<TandemSystem>) -> Void {
-    if Equals(command, "report") {
+    if StrBeginsWith(command, "call ") {
+      // (test) presence call S: our V on a holocall for S seconds, for the
+      // others alone (its eyes, its pose; no phone is touched).
+      this.m_callTest = this.m_last + StringToFloat(StrAfterFirst(command, " "));
+      this.m_callAt = 0.0;
+      TandemNative.Log(s"presence: (test) our V on a call for \(StrAfterFirst(command, " ")) s");
+      return;
+    }
+    if StrBeginsWith(command, "pretend ") {
+      // (test) presence pretend 4 (in a fight) | 32 (past guards) | 64 (its
+      // record player plays) | off.
+      this.Pretend(Equals(command, "pretend off") ? -1 : StringToInt(StrAfterFirst(command, " ")));
+    } else if Equals(command, "report") {
       this.Report(system);
     } else if Equals(command, "steps auto") {
       this.m_stepsMode = 0;
@@ -1288,6 +1411,16 @@ public class TandemPresenceSync {
         let body = system.PuppetOf(player);
         if IsDefined(body) {
           this.Hurt(this.Known(player), body, 2, this.m_last);
+        }
+      }
+    } else if Equals(command, "ragdoll") {
+      // (test, puppet-no-ragdoll) What a car's touch does to a body: the engine's
+      // own ragdoll asked for, on each partner's.
+      for player in system.PuppetPlayers() {
+        let body = system.PuppetOf(player);
+        if IsDefined(body) {
+          body.QueueEvent(CreateForceRagdollEvent(n"tandem_test"));
+          TandemNative.Log(s"presence: player \(player)'s puppet asked to ragdoll");
         }
       }
     } else if Equals(command, "tracer both") {

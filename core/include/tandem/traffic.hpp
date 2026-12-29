@@ -147,8 +147,17 @@ bool Afoot(bool mounted, bool hidden);
 // round it comes, not up to kRiderInterval later (a car the crowd spawned
 // 29 m from the partner had its riders asked 0.54 s after its copy came
 // there: pair-partner-riders, 2026-12-06).
-inline constexpr float kRiderReach = 45.f;
-inline constexpr float kRiderKeep = 50.f;
+// 85 m: the crowd puts a street's cars some 80 m from us, and their riders are
+// seen on the partner's game 2.9 s after they exist here. Asked for at 45 m, 4 s
+// after their car was told, they came as it drove past (pair-near-cars, 2026-12-27:
+// 6.9 s in the median of 100, 3 of 12 cars gone by with nobody at the wheel).
+inline constexpr float kRiderReach = 85.f;
+// Past kRiderNear only for a car that comes: at the speed it closes in at, within
+// kRiderSeen of that V in kRiderLead s or less (their 3.3 s, and some). For every
+// car within 85 m the owner's tick cost 0.5 ms more: each rider is an NPC of its
+// (pair-near-cars, 2026-12-27).
+inline constexpr float kRiderNear = 45.f, kRiderSeen = 30.f, kRiderLead = 5.f;
+inline constexpr float kRiderKeep = 90.f;
 inline constexpr float kRiderInterval = 0.5f;
 // While we keep a place, a rider already attached is held kRiderHoldMargin
 // past each place's radius and past its own range (its kind's sphere, about
@@ -161,8 +170,9 @@ inline constexpr float kRiderInterval = 0.5f;
 // this says; tests/riders_thunk_test.cpp checks it against this).
 inline constexpr float kRiderHoldMargin = 10.f;
 float RiderReach(bool attached, float radius);
-bool WantsRiders(bool mine, float nearestOther);
-bool AsksRiders(bool mine, float nearestOther, bool due, bool asked);
+// `closing`: metres a second nearer that V (< 0: farther).
+bool WantsRiders(bool mine, float nearestOther, float closing);
+bool AsksRiders(bool mine, float nearestOther, float closing, bool due, bool asked);
 // One of ours standing where another game runs our area goes from both
 // worlds (if OneSided and Remove agree): its body here, our V in the city,
 // nobody of ours seated in it or taking it, nobody at its wheel (flags & 1).
@@ -182,6 +192,26 @@ bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, st
 // join (proof-dents, 2026-12-21: 16777608 and 67109536 at -916 1847).
 inline constexpr float kPairMetres = 2.5f;
 bool Paired(bool owns, float apart, bool claimed);
+// Whether one game announced both: two cars of its world, never such a pair,
+// whoever runs them now.
+bool OneAnnouncer(proto::TrafficId a, proto::TrafficId b);
+// A vehicle standing in our world keeps another game's car, bodiless here,
+// without its body (Traffic.reds `OwnNear`): two bodies in one place collide
+// and burn. One of our world's own, on its way out of it: within
+// kOwnMetres. A player's (its own, or a partner's copy) stays: within that
+// reach for good, a car stopped beside or behind it had no body here for as
+// long as it stood, its riders waiting for a seat ("workspot not entered",
+// pair-pillion-ride 2026-12-26: a guest back in the session, its car and its
+// bike parked 3.7 m from two cars of the host's traffic). One every game has
+// is solid to the car's owner too, which keeps the two apart as it does two of
+// its own (kPairMetres); one of ours the others do not have, only where the
+// two would touch (their boxes, a car's size each).
+enum class Standing : std::uint8_t { World = 0, Players = 1, OursAlone = 2 };
+inline constexpr float kOwnMetres = 5.0f;
+inline constexpr float kHalfLength = 2.5f;
+inline constexpr float kHalfWidth = 1.05f;
+bool OwnInTheWay(Standing whose, const proto::Vec3 &ours, float oursYaw, const proto::Vec3 &theirs,
+                 float theirsYaw);
 // Two games that each run their own area, in sight of each other's street,
 // share each its own copy of the car of one spot (SameSpot, one record): no
 // Paired there (each `owns`), and once either was moved both were seen on
@@ -325,6 +355,18 @@ Respawned RespawnSaid(bool first, bool rebuilt, std::int32_t tries);
 inline constexpr float kDensityQuiet = 5.0f;
 inline constexpr float kRemoveGap = 0.5f;
 bool RemoveAsked(bool removeMode, bool playerMounted);
+// One of those that stands in our V's sight, `stood` seconds in one place: it
+// would stay for as long as our V looks, on our screen alone (96 s in the
+// middle of a road, pair-near-cars 2026-12-27). Drawn out by the game's dissolve
+// after kFadeStood (kFadeParked for a parked one), not with our V beside it
+// (kFadeNear); gone kFadeFor after that began (`fading`: seconds since, below
+// 0: not yet).
+enum class Fade : std::uint8_t { Wait = 0, Out = 1, Go = 2 };
+inline constexpr float kFadeStood = 4.0f;
+inline constexpr float kFadeParked = 10.0f;
+inline constexpr float kFadeNear = 4.0f;
+inline constexpr float kFadeFor = 1.0f;
+Fade FadeStep(float stood, bool parked, float nearest, float fading);
 bool RemoveTimed(float density, float removedAt, float now);
 bool SeatsPlayer(bool isPlayer, std::uint32_t puppetOf);
 // Whoever sits there keeps the vehicle in our world: a player, a player's
@@ -400,8 +442,64 @@ bool ShownLongEnough(std::uint64_t shownSinceUs, std::uint64_t nowUs);
 // it back (inherited from an owner gone or rebuilt, or this was already
 // its way back: both kHandoverInherited) or the giver left.
 bool GoesBackToGiver(bool inherited, bool giverHere);
-// Taken: one on the move with a driver keeps the giver's speed.
+// Taken: one with a driver goes into our lanes, at the giver's speed. So does
+// a car of the lanes (kTrafficLane) that says "no driver": the engine keeps it
+// out of the car far from its owner's camera. Three inherited as parked, one of
+// them at 13 m/s, stood for good, two lanes of traffic behind them
+// (pair-near-cars 2026-12-27). Not a wreck, one whose driver got out, or the
+// police's.
 bool DrivesOn(std::int32_t flags, bool remote);
+// It joins our lanes (AIVehicleJoinTrafficCommand) now: out of our camera's
+// sight the engine puts a car on the lane some way ahead in one frame (82 of
+// 165 handed over: 4.85 m in most, 7 at most), whoever stands there: two
+// cars stood in one another for 14 s (pair-traffic-drivers 2026-12-26). So a
+// standing one waits while a car or a V is within kJoinReach ahead of it (7 m
+// and a car's length); one on the move joins at once, and one we see too
+// (Traffic.reds DrivesOntoItsLane): it drives there.
+inline constexpr float kJoinReach = 12.0f;
+inline constexpr float kJoinStands = 0.5f; // m/s
+bool JoinsNow(float speed, const proto::Vec3 &at, const proto::Vec3 &forward,
+              const proto::Vec3 &right, std::span<const proto::Vec3> others);
+// (a waiting one, each round) Not any more: a wreck, its driver out of it.
+bool JoinOff(std::int32_t flags);
+// A partner's V stands at `from`, turned by `yaw` (radians): its own camera
+// sees a car at `at`, by all we know of where it looks: within kLookReach and
+// kLookHalf either side, or kLookBeside from it. A waiting car goes to that
+// game: seen there, it drives onto its lane.
+inline constexpr float kLookReach = 40.0f;
+inline constexpr float kLookBeside = 12.0f;
+inline constexpr float kLookCos = 0.8f; // 37 degrees either side
+bool LooksAt(const proto::Vec3 &from, float yaw, const proto::Vec3 &at);
+// A car of ours a partner's car ran into on its screen, `push` m/s: out of its
+// lane and pushed from kShoved on (less is its driver's business: a honk);
+// into the traffic again kShovedFor after, once it stands, or in time anyway.
+inline constexpr float kShoved = 2.0f;
+inline constexpr float kShovedFor = 2.5f;
+inline constexpr float kShovedMost = 8.0f;
+bool Shoved(float push);
+bool LaneAgain(float since, float speed);
+// A car of ours the engine put farther along its lane in one frame: one that
+// joins the traffic out of our camera's sight (82 of 165 handed over, moving ones too,
+// 2026-12-26 and 27: 4.85 m ahead in most, 7 at most; none within 45
+// degrees of where our V faced, none nearer than 20 m). Our V never sees it, a
+// partner may: it is told gliding there. `off`: how far from its body it is
+// told, before; `from` to `to` in `seconds`: this step. A jump is a step that
+// stands out, by kHopLeast to kHopMost, against the one before (`way`, its
+// speed) and against the speed it reads (`read`, m/s: 0 for one in the
+// traffic's hands, 150 for the jump itself, so never alone the measure). Not after a
+// jump, nor with no step before it (`known` false): that way goes on. It is
+// added to `off` whole, never past kHopMost in all, and goes away at kGlide.
+inline constexpr float kHopLeast = 1.5f;
+inline constexpr float kHopMost = 8.0f;  // (moves::kSnap: beyond, a teleport)
+inline constexpr float kGlide = 3.0f;    // m/s
+inline constexpr float kHopRead = 60.0f; // m/s: faster is the jump's own
+inline constexpr float kGlideGap = 0.6f; // s: no word for longer, no jump read
+struct Glide {
+  proto::Vec3 off;
+  bool hop{};
+};
+Glide GlideOff(const proto::Vec3 &off, const proto::Vec3 &from, const proto::Vec3 &to,
+               const proto::Vec3 &way, float read, bool known, float seconds);
 // A proxy no longer shown: a body of our world, or not ours to delete, is
 // left; one that has had an occupant is kept for the next of its record
 // (§13.6; not one being taken); else deleted.

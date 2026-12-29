@@ -166,3 +166,29 @@ the 13 (hits / homes found / other scenes / homes missed) [2.51-static]:
   it since 2026-11-28).
 - So the 13 are the exception file's `scene … home` lines
   (`dist/exceptions.txt`), read by `TandemActivity.ApartmentScene`.
+
+### 13.540 A record player's music is an audio scene: a signpost, one event, an emitter of the world beside it (2026-12-27, 2.51's archives read with `tools/archive`; not run)
+
+- Corpo Plaza's, the Glen's and Japantown's interaction scenes share the
+  nodes: the choice starts the needle's sound (`q204_sc_01_gramophone_on`
+  on a prop; two of the three name Corpo Plaza's) and the arm's animation;
+  1.7 s later a `questAudioMixNodeType` posts the signpost
+  `q204_02_waking_up_vinyl_START` (`…_STOP` as it is stopped, or V leaves).
+  The fact `dlc6_apart_ch_vinyl_start_active` is 1 as it starts, 0 as it
+  stops [2.51-static].
+- The signpost is a key of the cooked audio metadata
+  (`base\sound\metadata\cooked_metadata.audio_metadata`, in
+  `audio_1_general.archive`): `audioAudioSceneDictionary` maps it to the
+  audio scene `scn_q204_js_apartment`, whose `start_state` posts the event
+  `mus_q204_js_apartment_vinyl_01_START` and `stop_state`
+  `mus_q204_js_apartment_vinyl_02_STOP` [2.51-static].
+- That event alone sounds nowhere: a `worldStaticSoundEmitterNode` of the
+  streaming sector (`{em_vinyl_player}`, radius 15 m, its
+  `EventsOnActive` `radio_dlc6_apart_…_vinyl_player`) lets the music out at
+  the record player, in every game that has the home streamed
+  [2.51-static]. That `AudioSystem.Play` posts it as the signpost does is
+  not run [2.51-untested].
+- The record players stand at (-1608.87, 359.98, 50.00) Corpo Plaza,
+  (-1518.67, -975.34, 87.17) the Glen, (-785.19, 984.03, 29.12) Japantown.
+  Northside's and Kerry's scenes carry the same nodes, their prop Corpo
+  Plaza's: no record player of their own.

@@ -246,24 +246,48 @@ struct TandemFight : Red::IScriptable {
     if (level >= 0 && level <= 3)
       Combat::Get().Send(proto::Difficulty{.level = static_cast<std::uint8_t>(level)});
   }
-  // Our V's area effect hit `player`'s puppet: the attacker's side, for
-  // their game to apply on their V.
+  // Our V's hit on `player`'s puppet: the attacker's side, for their game
+  // to apply on their V. `at`: its attack's time (the game's own mark of a
+  // shot, combat::PartnerShots).
   static void SendAreaHit(std::uint32_t player, float physical, float thermal, float electric,
                           float chemical, std::int32_t attackType, std::int32_t flags,
                           Red::Vector4 position, Red::Vector4 direction, Red::TweakDBID attack,
-                          Red::TweakDBID weapon) {
-    Combat::Get().Send(proto::AreaHit{.player = player,
-                                      .physical = physical,
-                                      .thermal = thermal,
-                                      .electric = electric,
-                                      .chemical = chemical,
-                                      .attackType = static_cast<std::uint8_t>(attackType),
-                                      .flags = static_cast<std::uint8_t>(flags),
-                                      .position = Vec(position),
-                                      .direction = Vec(direction),
-                                      .attack = attack.value,
-                                      .weapon = weapon.value});
+                          Red::TweakDBID weapon, float at) {
+    Combat::Get().SendPartnerHit(proto::AreaHit{.player = player,
+                                                .physical = physical,
+                                                .thermal = thermal,
+                                                .electric = electric,
+                                                .chemical = chemical,
+                                                .attackType = static_cast<std::uint8_t>(attackType),
+                                                .flags = static_cast<std::uint8_t>(flags),
+                                                .position = Vec(position),
+                                                .direction = Vec(direction),
+                                                .attack = attack.value,
+                                                .weapon = weapon.value},
+                                 at);
   }
+  // Our V hit by `player` (AreaHit, `flags`): the number of its shot; and
+  // what of such a hit's damage lands. Any thread.
+  static std::uint32_t PartnerShot(std::uint32_t player, std::int32_t flags) {
+    return Combat::Get().PartnerShot(player, (flags & proto::kHitSameShot) != 0);
+  }
+  static float PartnerLands(std::uint32_t shot, float damage, float cap, bool whole) {
+    return Combat::Get().PartnerLands(shot, damage, cap, whole);
+  }
+  // An effect's kind as the script has it (combat::PartnerShots::Leaves).
+  static combat::PartnerShots::Leaves LeavesOf(std::int32_t kind) {
+    using enum combat::PartnerShots::Leaves;
+    return kind >= 1 && kind <= 4 ? static_cast<combat::PartnerShots::Leaves>(kind) : None;
+  }
+  static void PartnerLeft(std::uint32_t shot, std::uint32_t player, std::int32_t kind, float lands,
+                          float now) {
+    Combat::Get().PartnerLeft(shot, player, LeavesOf(kind), lands, now);
+  }
+  static float PartnerTicks(std::uint32_t player, std::int32_t kind, float damage, float cap,
+                            float now) {
+    return Combat::Get().PartnerTicks(player, LeavesOf(kind), damage, cap, now);
+  }
+  static void PartnerForget() { Combat::Get().PartnerForget(); }
   // Our V threw, launched or fired (smart) an object the others must see
   // (proto::Throw; kind: 0 grenade, 1 knife, 2 launcher round, 3 smart round).
   static void SendThrow(std::uint32_t id, std::int32_t kind, std::int32_t flags,
@@ -610,6 +634,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
   RTTI_METHOD(SendPoise);
   RTTI_METHOD(SendDifficulty);
   RTTI_METHOD(SendAreaHit);
+  RTTI_METHOD(PartnerShot);
+  RTTI_METHOD(PartnerLands);
+  RTTI_METHOD(PartnerLeft);
+  RTTI_METHOD(PartnerTicks);
+  RTTI_METHOD(PartnerForget);
   RTTI_METHOD(SendThrow);
   RTTI_METHOD(SendThrowEnd);
   RTTI_METHOD(SendThrowPath);

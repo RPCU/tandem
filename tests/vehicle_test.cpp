@@ -42,6 +42,20 @@ TEST_CASE("a car's newest state says its speed while the copy waits (a rolling c
   CHECK(track.SaidVelocity()->x == doctest::Approx(8.f));
 }
 
+TEST_CASE("a car's draw says how fast its driver's world ran then") {
+  sync::VehicleTrack track;
+  for (std::uint32_t n = 0; n < 6; ++n) {
+    auto state = At(n + 1, 1'000'000 + n * 33'333ull, 0.3f * static_cast<float>(n), 9.f);
+    state.worldRate = n < 3 ? 255 : 8;
+    track.Push(state);
+  }
+  CHECK(track.At(1'040'000).worldRate == 1.f);
+  CHECK(track.At(1'080'000).worldRate == 1.f); // between the two: the faster
+  CHECK(track.At(1'120'000).worldRate == doctest::Approx(8.f / 255.f));
+  CHECK(track.At(1'200'000).worldRate == doctest::Approx(8.f / 255.f)); // a guess: the newest's
+  CHECK(sync::VehicleTrack{}.WorldRateAt(1) == 0.f);
+}
+
 TEST_CASE("a car's draw says what it drew from (the ride record)") {
   using Branch = sync::VehicleTrack::Branch;
   sync::VehicleTrack track;
@@ -409,8 +423,9 @@ TEST_CASE("a car unheard for a while or its driver frozen: eased while it can be
     CHECK(lost.offAfter < sync::VehicleTrack::kSnapM);
   }
   // The driver's game frozen at 14 m/s: within the guess (587 ms) eased; a
-  // freeze longer than the guess lasts (3 s) is a new stream: the copy has
-  // eased down to a stand, then is put on it (never driving on alone).
+  // freeze of 3 s nothing told: the copy has eased down to a stand (never
+  // driving on alone), 24 m ahead on its car's own way, and waits there for
+  // it (OnItsWay; put back those 24 m until 2026-12-26).
   const auto shortFreeze = Interrupt(14.f, 0.587f, true);
   const auto longFreeze = Interrupt(14.f, 3.f, true);
   MESSAGE("14 m/s, a 587 ms freeze: "
@@ -422,9 +437,10 @@ TEST_CASE("a car unheard for a while or its driver frozen: eased while it can be
   CHECK(shortFreeze.worst < 0.5);
   CHECK(shortFreeze.slowest > 0.0);
   CHECK(longFreeze.movingAtResume < 0.01);
-  CHECK(longFreeze.jumps <= 2);
+  CHECK(longFreeze.jumps == 0);
   CHECK(longFreeze.worst < 0.5);
-  CHECK(longFreeze.offAfter < 0.05);
+  CHECK(longFreeze.slowest > -0.5); // it waits, never drives back
+  CHECK(longFreeze.offAfter < sync::VehicleTrack::kLineM);
 }
 
 TEST_CASE("a jump of the car is drawn as a jump; a freeze of its driver is eased") {
@@ -1110,8 +1126,8 @@ struct Scanned {
 // car at `speed`, its frames at 30 a second (+-30 %) all along. The states
 // say the car's speed in real time (`real`), or as the slowed physics reads
 // it, undilated.
-Scanned ThroughAScan(double speed, bool real) {
-  Lcg rng{41};
+Scanned ThroughAScan(double speed, bool real, std::uint64_t seed = 41, double fps = 30.0) {
+  Lcg rng{seed};
   const auto world = [](double t) {
     return t < 8.0 || t >= 13.0 ? 1.0 : std::max(0.03, 1.0 - (t - 8.0) / 0.2 * 0.97);
   };
@@ -1140,7 +1156,7 @@ Scanned ThroughAScan(double speed, bool real) {
   double lastX = 0.0, crawled = 0.0, crawledS = 0.0;
   int frames = 0;
   Scanned result;
-  for (double begun = 3.0, step = 1.0 / 30; begun < 18.0;) {
+  for (double begun = 3.0, step = 1.0 / fps; begun < 18.0;) {
     const auto local = static_cast<std::uint64_t>(begun * 1e6);
     while (heard < sent.size() && sent[heard].first <= local)
       track.Push(sent[heard++].second);
@@ -1161,7 +1177,7 @@ Scanned ThroughAScan(double speed, bool real) {
     }
     lastX = view.position.x;
     ++frames;
-    step = rng.In(0.7, 1.3) / 30.0;
+    step = rng.In(0.7, 1.3) / fps;
     begun += step;
   }
   result.crawl = crawled / crawledS;
@@ -1187,6 +1203,27 @@ TEST_CASE("a car whose driver's world a scan slows crawls on the others' games, 
     CHECK(real.crawl == doctest::Approx(0.03 * speed).epsilon(0.1));
     // As it was said until 2026-12-24: put back by its car's length and more.
     CHECK(raw.off > 4.0);
+  }
+}
+
+TEST_CASE("a car's speed that changes between two frames of ours is taken all the same") {
+  // The scan's end on a passenger at 28 fps (pair-scan-bubble-driver,
+  // 2026-12-26): the states went from 0.5 to 17 m/s within 34 ms, and no
+  // frame fell between those two: seen by none, the change was taken for a
+  // correction, at 8 m/s2; the copy fell 6.75 m behind its car and was back
+  // on it 2.5 s later.
+  for (const double fps : {20.0, 28.0, 60.0}) {
+    double worst = 0.0;
+    int put = 0;
+    for (std::uint64_t seed = 1; seed <= 40; ++seed) {
+      const auto copy = ThroughAScan(17.0, true, seed, fps);
+      worst = std::max(worst, copy.off);
+      put += copy.put;
+    }
+    MESSAGE(fps << " fps, 40 scans: the copy off its car by " << worst << " m at most, put " << put
+                << " times");
+    CHECK(worst < 0.8);
+    CHECK(put == 0);
   }
 }
 
@@ -1767,6 +1804,96 @@ TEST_CASE("a car whose states are lost drives on: near where it is when heard ag
       CHECK(rode.worst < 0.5);
       CHECK(rode.off < (gapS <= 1.f ? 0.3 : 3.0)); // 25 m/s, 1 s: 6.5 m before
     }
+}
+
+TEST_CASE("a car heard again on its own way after seconds of silence is eased there, not put") {
+  // A line lost for 2 to 4.5 s on a straight road: the copy drove on 1 s,
+  // then eased to a stand, up to some 40 m behind its car: put there at once
+  // until 2026-12-26 ("a partner's car can jump up to about 30 m").
+  for (const auto &[speed, gapS] :
+       {std::pair{8.f, 3.f}, std::pair{12.f, 2.5f}, std::pair{15.f, 3.f}, std::pair{12.f, 4.f},
+        std::pair{25.f, 2.5f}, std::pair{8.f, 4.5f}}) {
+    CAPTURE(speed);
+    CAPTURE(gapS);
+    const auto rode = Ride(speed, gapS, false, false);
+    MESSAGE(speed << " m/s, " << gapS << " s lost: " << rode.off << " m behind at most, put "
+                  << rode.puts << " times, " << rode.worst << " m/s a frame at worst");
+    CHECK(rode.puts == 0);
+    CHECK(rode.worst < 0.5);
+    CHECK(rode.off < sync::VehicleTrack::kLineM);
+  }
+}
+
+TEST_CASE("a car heard again after seconds that turned off is put, never drawn through a corner") {
+  using Track = sync::VehicleTrack;
+  const auto state = [](std::uint32_t seq, std::uint64_t us, float x, float y, float vx, float vy) {
+    auto one = At(seq, us, x, vx);
+    one.position.y = y;
+    one.velocity.y = vy;
+    return one;
+  };
+  // Heard again round the corner, or to the side of its line: a new stream.
+  const auto again = [&](const proto::VehicleState &heard) {
+    Track track;
+    track.Push(At(1, 1'000'000, 0.f, 15.f));
+    track.Push(At(2, 1'033'000, 0.5f, 15.f));
+    return track.Push(heard).restart;
+  };
+  CHECK(again(state(3, 4'033'000, 45.f, 0.f, 15.f, 0.f)) == Track::Restart::None);
+  CHECK(again(state(3, 4'033'000, 45.f, 0.f, 0.f, 15.f)) == Track::Restart::NewStream);
+  CHECK(again(state(3, 4'033'000, 45.f, 6.f, 15.f, 0.f)) == Track::Restart::NewStream);
+  CHECK(again(state(3, 4'033'000, 45.f, 0.f, 0.f, 0.f)) == Track::Restart::NewStream);  // it stands
+  CHECK(again(state(3, 7'033'000, 45.f, 0.f, 15.f, 0.f)) == Track::Restart::NewStream); // 6 s
+  // Eased, then its car turns left (a corner of 15 m radius from 8.2 s on)
+  // before the copy is back on it: put on it there once, the copy never
+  // farther beside its car's way than kLineSideM and a frame's more.
+  Track track;
+  std::uint32_t seq = 0;
+  std::size_t heard = 0;
+  std::vector<std::pair<std::uint64_t, proto::VehicleState>> sent;
+  const auto place = [&](float s) {
+    constexpr float kFrom = 8.2f, kRadius = 15.f, kQuarter = std::numbers::pi_v<float> / 2.f;
+    const float turned = std::clamp((s - kFrom) * 15.f / kRadius, 0.f, kQuarter);
+    const float after = std::max(0.f, s - kFrom - kQuarter * kRadius / 15.f);
+    auto one = state(0, 0, 15.f * std::min(s, kFrom) + kRadius * std::sin(turned),
+                     kRadius * (1.f - std::cos(turned)) + 15.f * after, 15.f * std::cos(turned),
+                     15.f * std::sin(turned));
+    one.orientation = sync::FromYaw(turned);
+    return one;
+  };
+  for (std::uint64_t t = 1'000'000; t < 14'000'000; t += 33'333) {
+    const float s = static_cast<float>(t - 1'000'000) / 1e6f;
+    if (s >= 4.f && s < 7.f)
+      continue;
+    auto one = place(s);
+    one.seq = ++seq;
+    one.timeUs = t;
+    sent.emplace_back(t + 30'000, one);
+  }
+  int puts = 0;
+  float putM = 0.f, side = 0.f;
+  for (std::uint64_t now = 2'000'000; now < 13'500'000; now += 16'667) {
+    for (; heard < sent.size() && sent[heard].first <= now; ++heard)
+      CHECK(track.Push(sent[heard].second).restart == Track::Restart::None);
+    const auto view = track.Draw(now, now - 100'000, 1.f / 60.f);
+    if (now > 2'100'000 && track.LastTrace().put != Track::Put::None) {
+      ++puts;
+      putM = track.LastTrace().putM;
+    }
+    if (now > 9'300'000) { // beside its car's way from the corner on: the nearest of it
+      float nearest = 1e9f;
+      for (float s = 4.f; s < 13.f; s += 0.01f) {
+        const auto at = place(s).position;
+        nearest = std::min(nearest, std::hypot(view.position.x - at.x, view.position.y - at.y));
+      }
+      side = std::max(side, nearest);
+    }
+  }
+  MESSAGE("turned off while eased: put " << puts << " time(s), from " << putM << " m, " << side
+                                         << " m beside its way at most");
+  CHECK(puts == 1);
+  CHECK(putM < Track::kLineM);
+  CHECK(side < 4.f);
 }
 
 TEST_CASE("a car its driver leaves at speed is no frozen one: it rolls to a stand") {

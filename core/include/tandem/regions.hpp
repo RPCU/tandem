@@ -80,6 +80,27 @@ inline constexpr proto::PlayerId Announcer(proto::NpcId npc) {
   return (npc >> kNpcCounterBits) + 1;
 }
 
+// Host: how many ids of the announcer's range `first`..`last` a record keyed
+// by id holds, and whether that is `most` or more: a new one of that player's
+// is not taken then. A resync's set (NpcSet, TrafficSet) carries no more, and
+// a game shares a tenth of it (npcs::kMaxShared, traffic::kMaxAnnounced): only
+// a changed game comes there, whose announcements filled the host's memory.
+template <class Record>
+bool Full(const Record &record, std::uint32_t first, std::uint32_t last, std::size_t most) {
+  std::size_t count = 0;
+  for (auto at = record.lower_bound(first); at != record.end() && at->first <= last; ++at)
+    if (++count >= most)
+      return true;
+  return false;
+}
+template <class Record> bool NpcsFull(const Record &record, proto::PlayerId announcer) {
+  return Full(record, MakeNpcId(announcer, 0), MakeNpcId(announcer, 0xFFFFFFu), proto::kMaxNpcSet);
+}
+template <class Record> bool TrafficFull(const Record &record, proto::PlayerId announcer) {
+  return Full(record, proto::MakeTrafficId(announcer, 0),
+              proto::MakeTrafficId(announcer, 0xFFFFFFu), proto::kMaxTrafficSet);
+}
+
 // A placed entity (proto::NpcPlaced) a new NPC of ours would be named with
 // is taken while another NPC still shared carries it that our game runs or
 // that our game announced, whoever runs it now: one community entry spawns
@@ -181,6 +202,9 @@ using Views = std::map<proto::PlayerId, proto::Vec3>;
 // A view farther than this from its V counts for nothing: no remote view
 // reaches that far (a car's remote range, a building's chain of cameras).
 inline constexpr float kViewReach = 200.f;
+// How far from its V a game's own people see another: past the reach the game
+// streams them in, and more (police.md, "Crimes").
+inline constexpr float kWitnessReach = 400.f;
 // How far apart two players are: the nearest of their V's and their view's
 // places (`views` may name neither).
 float Apart(proto::PlayerId a, const Place &atA, proto::PlayerId b, const Place &atB,

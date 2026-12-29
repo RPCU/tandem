@@ -11,7 +11,7 @@
 //	magic "TNR1" (4) | type (1) | body
 //
 //	RegisterHost  (1)  secret (16) | host token (32) | zero padding to 64 bytes
-//	RegisterGuest (2)  secret (16) | zero padding to 64 bytes
+//	RegisterGuest (2)  secret (16) | guest key (16) | zero padding to 64 bytes
 //	Registered    (3)  channel (2)                 relay -> client
 //	Data          (4)  channel (2) | payload
 //	Keepalive     (5)  -                           client -> relay
@@ -21,7 +21,7 @@
 //	ResolveCode   (9)  code (6) | zero padding to 64 bytes
 //	Secret        (10) secret (16)                 relay -> guest
 //	Redirect      (11) family (1) | address (4 or 16) | port (2)  relay -> client
-//	RejoinGuest   (12) secret (16) | channel (2) | zero padding to 64 bytes
+//	RejoinGuest   (12) secret (16) | channel (2) | guest key (16) | zero padding to 64 bytes
 //	ReclaimCode   (13) secret (16) | code (6) | seconds left (2) | zero padding to 64 bytes
 //	Addresses     (14) flags (1) | count (1) | count x (IPv4 (4) | port (2)) | zero padding to 64 bytes
 //	Introduce     (15) channel (2) | nonce (4) | flags (1) | public IPv4 (4) | port (2) | LAN IPv4 (4) | port (2)  relay -> client
@@ -31,11 +31,11 @@
 //	RegisterHostKeep (19) secret (16) | host token (32) | salt (4) | zero padding to 64 bytes
 //	Challenge     (20) stamp (4) | bits (1) | mac (16)  relay -> host
 //	RegisterHostOpen (21) secret (16) | stamp (4) | bits (1) | mac (16) | nonce (8) | zero padding to 64 bytes
-//	HostID        (22) secret (16) | host key (16) | flags (1) | at: family (1) | address (16) | port (2) | zero padding to 64 bytes
+//	HostID        (22) secret (16) | host key (16) | flags (1) | at: family (1) | address (16) | port (2) | zero padding to 64 bytes [| was: secret (16)]
 //	HostBound     (23) state (1)                   relay -> host
 //	QueryHost     (24) host ID (16) | zero padding to 64 bytes
 //	HostState     (25) state (1)                   relay -> guest
-//	JoinHost      (26) host ID (16) | zero padding to 64 bytes
+//	JoinHost      (26) host ID (16) | secret (16) | zero padding to 64 bytes
 //	HostSession   (27) secret (16) | family (1) | address (0, 4 or 16) | port (0 or 2)  relay -> guest
 //	RegisterHostOpenKeep (28) RegisterHostOpen's fields | keep secret (14)
 //	Announce      (29) secret (16) | flags (1) | players (1) | max (1) | protocol (2) | game (2) | release (3) | name length (1) | name | zero padding to 64 bytes
@@ -43,6 +43,13 @@
 //	ListSessions  (31) region (1) | shard (1) | after code (6) | zero padding to 64..1200 bytes
 //	SessionList   (32) region (1) | shard (1) | next region (1) | next shard (1) | label length (1) | label | count (1) |
 //	                   count x (code (6) | flags (1) | players (1) | max (1) | protocol (2) | game (2) | release (3) | name length (1) | name)  relay -> anyone
+//	ResolveCodeProved (33) code (6) | stamp (4) | bits (1) | mac (16) | nonce (8) | zero padding to 64 bytes
+//
+// The guest key is the guest's own, made anew by each game that joins and told
+// to nobody else: every guest has the session's secret, and with it alone could
+// ask for the channel of another who fell silent (registerGuest). Zeros: a
+// guest from before it, whose place anyone may ask for as before. A relay from
+// before it takes it for padding.
 //
 // The lobby list (lobby.go): a registered host whose player chose "public"
 // lists its session (Announce, every refresh; flags 0 takes it off), shown
@@ -60,6 +67,9 @@
 // joinable) and joins by it (JoinHost -> HostSession: the session's secret
 // and where it is, or HostState when it may not). The binding lives on the
 // ID's owner replica (hostOwner), HostIDTTL after its host's last HostID.
+// A guest of a session adds its secret to JoinHost (zeros: none; a relay from
+// before takes it for padding): it is let in, open or not, to that session and
+// to the one its host says goes on from it (HostID's was: its address changed).
 // Guessing an ID is a 2^128 search, an unknown ID reads as offline, and the
 // lookups are limited per source apart from the code lookups.
 //
@@ -119,7 +129,9 @@
 // (RequestCode, from the host's own address, with its secret; renew 1 asks
 // for a new one). A guest trades the code for the session's secret
 // (ResolveCode -> Secret), then registers with the secret as usual, and
-// joins again with it later, after the code expired. A code is 6 characters
+// joins again with it later, after the code expired. While too many codes
+// are wrong, a ResolveCode is answered with a Challenge, as a host with no
+// token gets, and the guest asks again with its proof (ResolveCodeProved). A code is 6 characters
 // of Crockford's base32 (ASCII, upper case; see NormalizeCode), lives
 // CodeTTL, and dies with its session.
 //
@@ -148,6 +160,8 @@ const (
 	SecretSize   = 16
 	TokenSize    = 32
 	registerSize = 64
+	// HostID with the session before at its end.
+	hostIDWasSize = registerSize + SecretSize
 
 	// Larger than any ENet datagram (ENet's default MTU is 1392).
 	MaxPayload = 1400
@@ -186,7 +200,12 @@ const (
 	// An open host's registration asking for its kept code (KeepSecretSize
 	// bytes derived from its host key and salt in place of a token).
 	typeRegisterHostOpenKeep msgType = 28
+	// A guest's code lookup with its proof of work (29 to 32: lobby.go).
+	typeResolveCodeProved msgType = 33
 )
+
+// GuestKeySize: a guest's own key (RegisterGuest, RejoinGuest).
+const GuestKeySize = 16
 
 // KeepSecretSize: an open host's kept-code secret (RegisterHostOpenKeep),
 // what fits after RegisterHostOpen's fields in 64 bytes.
@@ -300,6 +319,8 @@ type datagram struct {
 	code    [CodeSize]byte
 	// ReclaimCode: the code's seconds left.
 	left uint16
+	// RegisterGuest, RejoinGuest: the guest's own key.
+	guestKey [GuestKeySize]byte
 	// Addresses.
 	flags byte
 	lan   [MaxLAN]netip.AddrPort
@@ -315,6 +336,7 @@ type datagram struct {
 	// HostID: the host key, its flags and where its session is (invalid:
 	// on the relay asked); QueryHost, JoinHost: the host ID.
 	hostKey [HostIDSize]byte
+	was     [SecretSize]byte // HostID: the session this one goes on from
 	hostID  [HostIDSize]byte
 	at      netip.AddrPort
 	// Announce: the listing; ListSessions: where the page starts.
@@ -355,6 +377,7 @@ func parse(b []byte) (datagram, error) {
 			return d, errMalformed
 		}
 		copy(d.secret[:], body[:SecretSize])
+		copy(d.guestKey[:], body[SecretSize:])
 	case typeData:
 		if len(body) < 2 || len(body)-2 > MaxPayload {
 			return d, errMalformed
@@ -373,12 +396,23 @@ func parse(b []byte) (datagram, error) {
 			return d, errMalformed
 		}
 		copy(d.code[:], body[:CodeSize])
+	case typeResolveCodeProved:
+		if len(b) != registerSize {
+			return d, errMalformed
+		}
+		copy(d.code[:], body[:CodeSize])
+		copy(d.secret[:], body[:CodeSize]) // what the proof is for (CodeProofKey)
+		at := body[CodeSize:]
+		d.stamp, d.bits = binary.BigEndian.Uint32(at), at[4]
+		copy(d.mac[:], at[5:5+ChallengeMACSize])
+		d.powNonce = binary.BigEndian.Uint64(at[5+ChallengeMACSize:])
 	case typeRejoinGuest:
 		if len(b) != registerSize {
 			return d, errMalformed
 		}
 		copy(d.secret[:], body[:SecretSize])
 		d.channel = binary.BigEndian.Uint16(body[SecretSize:])
+		copy(d.guestKey[:], body[SecretSize+2:])
 	case typeReclaimCode:
 		if len(b) != registerSize {
 			return d, errMalformed
@@ -406,8 +440,12 @@ func parse(b []byte) (datagram, error) {
 		}
 		d.nonce = binary.BigEndian.Uint32(body)
 	case typeHostID:
-		if len(b) != registerSize {
+		// (The longer one ends with the secret of the session before.)
+		if len(b) != registerSize && len(b) != hostIDWasSize {
 			return d, errMalformed
+		}
+		if len(b) == hostIDWasSize {
+			copy(d.was[:], b[registerSize:])
 		}
 		copy(d.secret[:], body[:SecretSize])
 		at := body[SecretSize:]
@@ -428,6 +466,9 @@ func parse(b []byte) (datagram, error) {
 			return d, errMalformed
 		}
 		copy(d.hostID[:], body[:HostIDSize])
+		if d.kind == typeJoinHost {
+			copy(d.secret[:], body[HostIDSize:])
+		}
 	case typeAnnounce, typeListSessions:
 		return parseLobby(d, b)
 	default:
@@ -473,6 +514,24 @@ func RegisterHostOpenKeep(secret [SecretSize]byte, c Reply, nonce uint64,
 	return b
 }
 
+// CodeProofKey stands for the session's secret in a code lookup's proof of
+// work: the code as it is sent, then zeros. A proof is good for one code.
+func CodeProofKey(code string) (key [SecretSize]byte) {
+	copy(key[:], ResolveCode(code)[headerSize:headerSize+CodeSize])
+	return key
+}
+
+// ResolveCodeProved builds a guest's ResolveCode with the challenge it was
+// given and the nonce that solves it (SolveChallenge, for CodeProofKey).
+func ResolveCodeProved(code string, c Reply, nonce uint64) []byte {
+	b := ResolveCode(code)[:headerSize+CodeSize]
+	b[4] = byte(typeResolveCodeProved)
+	b = append(binary.BigEndian.AppendUint32(b, c.Stamp), c.Bits)
+	b = append(b, c.MAC[:]...)
+	b = binary.BigEndian.AppendUint64(b, nonce)
+	return append(b, make([]byte, registerSize-len(b))...)
+}
+
 // KeepSecret is an open host's kept-code secret for its host key and salt:
 // only the key's holder has it; another salt, another secret.
 func KeepSecret(key [HostIDSize]byte, salt uint32) (keep [KeepSecretSize]byte) {
@@ -506,6 +565,13 @@ func RegisterGuest(secret [SecretSize]byte) []byte {
 	b := header(typeRegisterGuest, registerSize)
 	b = append(b, secret[:]...)
 	return append(b, make([]byte, registerSize-len(b))...)
+}
+
+// RegisterGuestAs is RegisterGuest from a guest with a key of its own.
+func RegisterGuestAs(secret [SecretSize]byte, key [GuestKeySize]byte) []byte {
+	b := RegisterGuest(secret)
+	copy(b[headerSize+SecretSize:], key[:])
+	return b
 }
 
 // Data wraps a payload for a channel.
@@ -549,6 +615,13 @@ func RejoinGuest(secret [SecretSize]byte, channel uint16) []byte {
 	b = append(b, secret[:]...)
 	b = binary.BigEndian.AppendUint16(b, channel)
 	return append(b, make([]byte, registerSize-len(b))...)
+}
+
+// RejoinGuestAs is RejoinGuest from a guest with a key of its own.
+func RejoinGuestAs(secret [SecretSize]byte, channel uint16, key [GuestKeySize]byte) []byte {
+	b := RejoinGuest(secret, channel)
+	copy(b[headerSize+SecretSize+2:], key[:])
+	return b
 }
 
 // ReclaimCode builds a registered host's request for the code it had, with
@@ -628,6 +701,12 @@ func BindHostID(secret [SecretSize]byte, key [HostIDSize]byte, flags byte, at ne
 	return append(b, make([]byte, registerSize-len(b))...)
 }
 
+// BindHostIDAfter is BindHostID for a session that goes on from another of the
+// host's (its address changed, its game crashed): that one's secret.
+func BindHostIDAfter(secret [SecretSize]byte, key [HostIDSize]byte, flags byte, at netip.AddrPort, was [SecretSize]byte) []byte {
+	return append(BindHostID(secret, key, flags, at), was[:]...)
+}
+
 // QueryHost builds a guest's question: is the host of this ID there?
 func QueryHost(id [HostIDSize]byte) []byte {
 	b := append(header(typeQueryHost, registerSize), id[:]...)
@@ -637,6 +716,13 @@ func QueryHost(id [HostIDSize]byte) []byte {
 // JoinHost builds a guest's request for the session of this host ID.
 func JoinHost(id [HostIDSize]byte) []byte {
 	b := append(header(typeJoinHost, registerSize), id[:]...)
+	return append(b, make([]byte, registerSize-len(b))...)
+}
+
+// JoinHostAgain is JoinHost from a guest that was in the host's session: its
+// secret says so (hostid.go, sessionOfGuest).
+func JoinHostAgain(id [HostIDSize]byte, secret [SecretSize]byte) []byte {
+	b := append(append(header(typeJoinHost, registerSize), id[:]...), secret[:]...)
 	return append(b, make([]byte, registerSize-len(b))...)
 }
 

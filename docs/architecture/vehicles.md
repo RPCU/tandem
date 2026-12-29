@@ -149,7 +149,11 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     time went 3.5 m through the wall; paced by the frame's pair alone, it
     went 3.8 m in once that pair had passed; a car scraping on or rolling
     back is never braked past what its states show; a frozen driver's chord, which no state shows, is
-    owed back as it ends: none taken; a frame the engine moved 2 ms or
+    owed back as it ends: none taken; a pair no frame of ours fell into,
+    stepped over whole, counts as shown too: a scan's end, 0.5 to 17 m/s
+    within 34 ms, was taken for a correction on a passenger at 28 fps, its
+    copy 6.75 m behind and 2.5 s in coming back (`pair-scan-bubble-driver`,
+    2026-12-26; 16.9 m at most over simulated scans at 20 and 28 fps); a frame the engine moved 2 ms or
     more less than its real time owes nothing, its rest goes to the
     correction); the rest (leaving a
     guess, a hitch of the driver's game that froze its car while the clock
@@ -188,6 +192,14 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     `Seat` on the wire), or later but less than 5 m off its guess
     (`kMaxBlendM`: a game frozen for seconds),
     goes on settling, never put.
+    **Heard again on its own way** (`OnItsWay`, 2026-12-26: "a partner's car
+    can jump up to about 30 m"): silent for up to 5 s (`kLineS`), driving
+    before and after with the same heading, within 3 m of its line and 45 m
+    of its guess (`kLineSideM`, `kLineM`), it is eased too, at 10 m/s more or
+    less than its car: over the road that car drove, so through nothing. Its
+    car turning off meanwhile, the copy 3 m to its side, it is put, from
+    nearer. Else (a corner taken unheard, a stop, over 5 s) it is put as before:
+    the way between is not known.
     It eases straight back: through a wall or a parked car between, as
     before 0.4.1 (a limit). Scenario `ride-lossy`.
     A state with a velocity of 1000 m/s or more is dropped (`Sane`). Each start over (a
@@ -303,7 +315,9 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
   - **A pause** (no world time passed): nothing is moved; over 8 m off
     afterwards, a teleport. **Slow motion** of our own: the step is the
     world's time, as the physics' own; a partner's car moves by real time,
-    so the engine reads it 1/dilation times as fast, and a move it would
+    so the engine read it 1/dilation times as fast until the states said how
+    fast its world runs (`worldRate`, `vehicle-combat.md`; still so when that is
+    not known), and a move it would
     read at 100 m/s or more puts the body at rest there (research
     §13.155): past 20 m/s at 0.2, every frame. The step is lengthened to
     keep the move at 95 m/s (`moves::MoveSeconds`, in `MoveVehicle`, from
@@ -357,6 +371,42 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
     against that move's target). Scenarios
     `ride-traffic`, `ride-kinematic`.
 
+- **A copy beside us** (`tandem::beside`, `TandemVehicleMoves.Beside`): the
+  engine pushes what a kinematic body touches by the way it is moved over the
+  step. A bike's copy put 23.77 m on from our standing car's bonnet hit it at
+  433 m/s (`wheels-shove-bike` with the ramming off, 2026-12-27; the cause is
+  inferred: that way over the 55 ms frame is that speed). So a copy that
+  jumps (over the 8 m snap) **leaves what it touches first**
+  (`TandemVehicleMoves.Leaves`, `beside::Leave`): the engine takes the body from
+  where it stood some 55 ms after the jump is asked for, and hits what touches it
+  there by the whole way (every jump begun against our car threw it, 40 to 50
+  m/s; one through it from 6 m off did nothing; letting its hold go alone did
+  not help, 2026-12-28). So it is moved straight off, `beside::kOver` faster
+  than our car and its owner go, until it is `beside::kApart` and `kLag` of our
+  car's way clear; then it jumps. A copy the ramming puts back goes the same way.
+  Were our car thrown all the same, what is over two vehicles' meeting, or
+  faster than either came, is taken back the next frame, to what a fair hit
+  leaves (`beside::Over`,
+  `TakeBack`: 6.5 m/s given, 4.4 taken, once in game, 2026-12-29). The jump has its hold let go for that tick (not a crowd car
+  of our own: its lane would take it back); one put down (a first placement, a
+  jump) lands `beside::kClear` beside what is ours there, never inside, and
+  stays out of it until its place is clear: our V's vehicle, our V on foot, the
+  last vehicle our V left within 15 m, and, for a partner's car, the street cars
+  our game runs there. Within `beside::kNear` of these vehicles it goes at its
+  owner's speed and `beside::kOver` at most, up to
+  contact by the bodies' length (`beside::BoxOf`, measured: a car's 2.9 m each way, a
+  truck's own is not read), over the time it had (`moves::MoveSeconds`: in our slow
+  motion its own world's). A jump of the word is no speed (`beside::Told`).
+  Within 6 m of one it turns at `beside::kTurn` at most. Our V on foot is run
+  over as before. The cost: each partner's car goes through the street's list
+  five times a second (`NearStreet`), and each frame asks for the 6 nearest at
+  most; a street proxy asks for our V's vehicles alone, within 25 m of our V.
+  **The engine's bump figure is no speed of ours** (`impactVelocityChange`:
+  what a free body of its mass would have taken): 32.5 m/s was said for a
+  touch that changed our car by 6.6. What we tell the other game
+  (`VehicleBump`) is capped by `beside::Push`; our car itself is watched
+  (`WatchOurs`: `our car was pushed`, `our car was thrown`).
+  Scenario `wheels-copy-jumps`.
 - **A puppet in its seat** (`TandemSeats.CheckSeat`, `Remount`). Measured on two games (`vehicle ride watch`,
   `scripts/tandem/RideWatch.reds`: a seated puppet's origin and hips in its
   car's frame): on the driver's game the rider's puppet, in the real car,
@@ -428,6 +478,34 @@ again`): out and in. The driver of the car our V rides in too: its empty
   from 1.5 s on out of our V's view, by 2.5 s in it. "stands on foot, our
   controller on its body" is the line to wait for. Its stance, left a
   vehicle's by its mind, is set right meanwhile. Not yet run in game.
+  **Out at once** (`Dismount`: a car still rolling, a change of seat, a hard way
+  out): out of the seat's workspot first (`TandemVehicles.LeaveSeatSpot`), then
+  its mount let go. By the mount alone the game's controller stayed on the body,
+  with a priority ours has not: three partners of three out of a rolling car stood
+  frozen until built again (`seat stuck`, 2026-12-26; none of eight the engine's
+  way out). That it is the workspot's controller is deduced; not yet run in game.
+  **Lost with no seat in it** (`WatchLost`, core `puppets::LostController`): a
+  hit's reaction can take the slot from ours too, by its priority; the script
+  went on taking the body for ours and refused the engine's offer: a partner
+  back from death stood frozen 115 s, then 39 s, of its time on foot (soak-guest
+  2026-12-26). Looked at twice a second. While the reaction's controller is on
+  the body the engine refuses ours: waited for, 8 s at most (a summoned car's
+  touch: under 4.9 s, garage-summon 2026-12-26), just out of a seat too, once
+  the seat's was off (police-host-roadblock, wheels-guest). Then the idle one is left there,
+  of no priority: ours is handed over at once, the engine's offer or not. Lost
+  for good (3 s with none or the idle one, or those 8), the watch above starts; the
+  idle one alone on it as a new body is due, ours is handed over instead (`TakesIdle`).
+  **What took it was the engine's ragdoll** in both runs read for it (soak-host, traffic-hack
+  2026-12-27: vanilla's ragdoll damage, its `StartRagdollDamageEvent` 0.30 s after an impact,
+  followed the loss, by 0.33 to 0.53 s in most, our log's `another V's own hit … (type 0)`): on our
+  game alone, by a car it touches (`pair-car-partner`), and nothing gets it up with its brain
+  off. So a partner's body has its ragdoll component off (`NoRagdoll`, looked at each
+  tick): its falls are its player's poses (`puppet-no-ragdoll`). One our boss's finisher
+  downs is dead to our game too (deduced), and vanilla's death turns the component on and arms
+  a ragdoll at the next collision (`HandleRagdollOnDeath`): it began 5.7, 12.5 or
+  30.1 s after the pair, as its player got up or its body moved, and was built again (boss-cerberus,
+  2026-12-29). None is armed on a partner's body, dead or not; `its body starts to
+  ragdoll` dates one that begins all the same. Not yet run in game.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck
@@ -530,15 +608,16 @@ again`): out and in. The driver of the car our V rides in too: its empty
   early: getting out, the driver leaving, a refusal) stands one frame and
   is logged (`ride early: engine frame N: WHY: the car handed back to
 MoveBody`, the first 10 at info) and counted (`taken over`, `handed
-back`). Known limit (0.4.1): that frame shows only when someone leaves a
-  car still moving fast (a142, frame 18159, the driver getting out,
-  2026-12-23: `not asked the tick before`, after `car left parked`: its
-  stream ended, the car settled where it was last sent, `SettleBody`). Left
-  so: moving the car on that frame only moves the standing frame to the
-  next (V sees MoveBody's move a frame late, so a frame of travel is lost
-  somewhere), and shedding it over `kCatchUpS` needs MoveBody's targets,
-  which stop with the stream; with our V getting out, the camera is not in
-  the car. `vehicle ride early on` while on keeps the ask: clearing it
+back`). A driver getting
+  out at speed (over 2 m/s) no longer hands the car back: it rolls on by its
+  driver's word (`vehicle-combat.md`, "The car rolls on, still ours"), and
+  `FollowRollers` asks the early move on the exit's tick and each after it
+  (`tests/scripts/Rolls.reds`, `TestTheEarlyMoveIsAskedAcrossTheExit`;
+  in game: the `pair-driver-jumps-out` scenarios refuse a hand-back, not run
+  yet). Until 2026-12-24 its stream ended there and the car stood (a142, frame
+  18159, 2026-12-23: `not asked the tick before`, after `car left parked`).
+  Left: under 2 m/s (a few cm), and our own V getting out, the camera no
+  longer in the car. `vehicle ride early on` while on keeps the ask: clearing it
   declined the next frame, drawn as both steps in one (36.7 m/s, ride 71 at
   18 m/s, 2026-12-23). The
   cars' weak handles are let go at the world's detach and at
@@ -609,7 +688,9 @@ seat|stream` (a seated puppet's hips: their height only, or its
   player's; an owner getting back into a car it left takes that parked
   copy (within 30 m) rather than spawning a second one.
 - **Radio** (`scripts/tandem/Radio.reds`, engine-knowledge §13.43): the
-  driver owns the car's radio. While our V drives its own car, our game
+  driver owns the car's radio: who sits at the wheel, a partner's lent car
+  too (until 2026-12-26 that copy's radio was switched off under its driver
+  four times a second, read in the code). While our V drives, our game
   reads the car's receiver four times a second (on, station as an
   `ERadioStationList` index, song name) and sends `VehicleRadio`
   (reliable, kept by the host for late joiners) when it changes and when
@@ -631,8 +712,11 @@ song's point still unread after 10 s: …`), else the moment a song
   popup does), checks a second later and falls back to the receiver
   natives (twice at most; a station the passenger picked on its own radio
   wheel since, `QuickSlotsManager.SendRadioEvent` wrapped and queued,
-  `TandemStreamKind.RadioPick`, is kept until the driver changes theirs,
-  scenario `radio-wheel`; any other change is set back as before), and asks its own copy of the station for the
+  `TandemStreamKind.RadioPick`, is told to the driver's game 0.5 s later, as a
+  `VehicleRadio` of the passenger's, and becomes the car's for all aboard
+  (`TakePicks`; what a rider said before it got in is no pick; `pair-radio-pick`,
+  not run); until the driver's next word it is kept here, scenario
+  `radio-wheel`; any other change is set back as before), and asks its own copy of the station for the
   driver's song when another plays
   (`AudioSystem.RequestSongOnRadioStation`). The track a car's radio names
   is its song's key (`primaryLocKey`, what `GetRadioReceiverTrackName`

@@ -38,6 +38,15 @@ public abstract class TandemArea {
   }
 }
 
+// A car of ours nobody else has that stands in our V's sight (FadesOut): where,
+// since when, and when it began to be drawn out (0.0: not yet).
+public class TandemFade {
+  public let body: EntityID;
+  public let at: Vector4;
+  public let since: Float;
+  public let outAt: Float;
+}
+
 public class TandemCar {
   public let id: Uint32;
   // Ours: the real vehicle. Others': the proxy (a copy we spawned, our own
@@ -66,6 +75,14 @@ public class TandemCar {
   // A crowd car of ours we gave away: held out of its lane while it is a
   // proxy (TandemHold), back into traffic when it is ours again.
   public let held: Bool;
+  // Ours, handed over standing with its driver: it waits for the way ahead to
+  // be clear before it joins our lanes (JoinLane), asked last at.
+  public let joins: Bool;
+  public let joinAt: Float;
+  // Ours, pushed out of its lane by a partner's car: since when (0.0: not).
+  public let shovedAt: Float;
+  // Ours, handed over: when.
+  public let takenAt: Float;
   // Proxies: its body exists and shows how the owner says it stands, since
   // when (our clock).
   public let ready: Bool;
@@ -73,6 +90,9 @@ public class TandemCar {
   // Proxies: its body newly ready, not yet seen coming into our sight
   // (looked for each tick for a second: ComingInSight).
   public let sightPending: Bool;
+  // Proxies: a body of our own world, taken for it, may have another look
+  // than its owner's: when Repaint looks at it next (0: no need).
+  public let repaintAt: Float;
   public let wrecked: Bool;
   public let siren: Bool;
   // Proxies: our V drives it remotely (Drive leaves it to our game).
@@ -105,9 +125,26 @@ public class TandemCar {
   public let path: Bool;
   public let inView: Bool;
   public let viewAt: Float;
+  // (ours) As it was told last (Told): where its body was (W 0.0: not told
+  // yet), when, how fast it went; and how far from its body it is told while
+  // it glides over a jump (traffic::GlideOff).
+  public let toldFrom: Vector4;
+  public let toldExact: Double;
+  public let toldVelocity: Vector4;
+  // The speed of its last step, by its places (its velocity may read 0 in the
+  // traffic's hands; W 0.0: none yet, or that step was a jump).
+  public let toldWay: Vector4;
+  public let toldOff: Vector4;
+  // (ours) Its headlights, and when they are read next (Lit).
+  public let lit: Bool;
+  public let litAt: Float;
   public let x: Float;
   public let y: Float;
   public let z: Float;
+  // Another game's, its body put off: when it was last tried (AskPutOff).
+  public let triedAt: Float;
+  // Another game's, bodiless: since when it has not moved (CheckBody).
+  public let stoodAt: Float;
   // Proxies, the consistency checks: since when its body is missing (0: not so).
   public let goneSince: Float;
   // (a proxy) how many times its body was spawned again in a row.
@@ -174,11 +211,21 @@ public class TandemTraffic {
   private let m_liveReadAt: Float;
   // The vehicles we run and the proxies we show, in one list (`mine`).
   private let m_cars: array<ref<TandemCar>>;
+  // Those of them other games run, for the walk over ours (ShareOurs): each
+  // of ours looks for its spot's twin among them (LowestAtSpot).
+  private let m_theirs: array<ref<TandemCar>>;
   private let m_last: Float;
   // The moving vehicles of ours near a V (Share): where they are goes 30
   // times a second between two rounds (ShareNear; traffic.md, Near either V).
   private let m_lastNear: Float;
   private let m_nearBodies: array<wref<VehicleObject>>;
+  private let m_nearCars: array<ref<TandemCar>>;
+  // Ours shared this round, and their bodies (Riders); our world's clock and its
+  // rate at this round's start: read once, not for each car (NoteClock).
+  private let m_roundCars: array<ref<TandemCar>>;
+  private let m_roundBodies: array<wref<VehicleObject>>;
+  private let m_exact: Double;
+  private let m_rate: Float;
   private let m_nearIds: array<Uint32>;
   private let m_nearSignals: array<Int32>;
   private let m_nearViewers: array<Vector4>;
@@ -193,6 +240,8 @@ public class TandemTraffic {
   private let m_waitingNear: Float;
   private let m_lastCheck: Float;
   private let m_now: Float;
+  // When a body last took its owner's look (Repaint).
+  private let m_repaintedAt: Float;
   // Riders: when the riders near the other Vs were last asked, and how many
   // cars were asked then (said when it changes).
   private let m_ridersAt: Float;
@@ -220,6 +269,8 @@ public class TandemTraffic {
   private let m_spawnAt: Float;
   private let m_spawnNow: Int32;
   private let m_spawnTickAt: Float;
+  // When a body put off was last asked for (AskPutOff).
+  private let m_lateAt: Float;
   private let m_spawnTick: Int32;
   // (test: vehicle lamps sync off) no headlight read or set.
   private let m_lampsOff: Bool;
@@ -251,6 +302,8 @@ public class TandemTraffic {
   // (overlap_despawn).
   private let m_heldBack: Int32;
   private let m_heldBodies: array<EntityID>;
+  // Those of them standing in our V's sight (FadesOut).
+  private let m_fades: array<ref<TandemFade>>;
   private let m_despawnAsked: array<EntityID>;
   // Those of ours we took out of our world, until they are gone (Leaves).
   private let m_leaving: array<EntityID>;
@@ -417,10 +470,12 @@ public class TandemTraffic {
     }
     // Theirs: the proxies follow.
     this.Drive();
+    this.Shoves();
     if now - this.m_lastCheck >= 1.0 {
       this.m_lastCheck = now;
       this.Check();
     }
+    this.AskPutOff();
     // Bodies nobody asked for after a while are parked cars like any other.
     let kept: array<ref<TandemAdopted>>;
     for adopted in this.m_adopted {
@@ -502,25 +557,46 @@ public class TandemTraffic {
       TandemWheels.SetPartnerPlaces(others);
       ArrayClear(this.m_askedBodies);
     }
-    for car in this.m_cars {
-      let body = car.mine && ArraySize(others) > 0 ? TandemTraffic.Body(this.m_game, car.body) : null;
-      if IsDefined(body) {
-        let here = body.GetWorldPosition();
-        let nearest = 1000000.0;
-        for other in others {
-          nearest = MinF(nearest, Vector4.Distance(here, other));
-        }
-        let id = body.GetEntityID();
-        if TandemTrafficRules.AsksRiders(car.mine, nearest, due, ArrayContains(this.m_askedBodies, id)) && TandemWheels.SpawnRiders(body) {
-          ArrayPush(this.m_askedBodies, id);
-        }
-      }
-    }
+    this.AskRiders(others, due);
     let asked = ArraySize(this.m_askedBodies);
     if asked != this.m_ridersAsked {
       this.m_ridersAsked = asked;
       TandemNative.LogDebug(s"street: \(asked) car(s) of ours near another V asked for their riders");
     }
+  }
+
+  // Each car of ours of this round (ShareOurs), asked for its riders if it is time.
+  private func AskRiders(others: array<Vector4>, due: Bool) -> Void {
+    let i = 0;
+    while i < ArraySize(this.m_roundCars) {
+      let car = this.m_roundCars[i];
+      let asked = ArrayContains(this.m_askedBodies, car.body);
+      if this.AsksFor(car, others, due, asked) && TandemWheels.SpawnRiders(this.m_roundBodies[i]) {
+        ArrayPush(this.m_askedBodies, car.body);
+      }
+      i += 1;
+    }
+  }
+
+  // Whether a car of ours is asked for its riders now: how far the nearest other V
+  // is and how fast it comes nearer, to core's rule (traffic::AsksRiders).
+  // (Where it is and how it goes: this round's, Said.)
+  private func AsksFor(car: ref<TandemCar>, others: array<Vector4>, due: Bool, asked: Bool) -> Bool {
+    if asked && !due {
+      return false;
+    }
+    let here = Vector4(car.x, car.y, car.z, 1.0);
+    let nearest = 1000000.0;
+    let to = here;
+    for other in others {
+      let far = Vector4.Distance(here, other);
+      if far < nearest {
+        nearest = far;
+        to = other - here;
+      }
+    }
+    let closing = nearest > 1.0 && nearest < 1000.0 ? Vector4.Dot(car.velocity, to) / nearest : 0.0;
+    return TandemTrafficRules.AsksRiders(car.mine, nearest, closing, due, asked);
   }
 
   // The session is over: the others' vehicles go, ours are our own again.
@@ -652,6 +728,17 @@ public class TandemTraffic {
       }
     }
     return 0u;
+  }
+
+  // The shared vehicles our game runs within `reach` of `at`, 6 at most.
+  public func OursNear(at: Vector4, reach: Float) -> array<EntityID> {
+    let near: array<EntityID>;
+    for car in this.m_cars {
+      if car.mine && ArraySize(near) < 6 && Vector4.Distance(Vector4(car.x, car.y, car.z, 1.0), at) < reach {
+        ArrayPush(near, car.body);
+      }
+    }
+    return near;
   }
 
   // A car our V took (it got in): a player's car from then on, never shared.
@@ -958,7 +1045,7 @@ public class TandemTraffic {
       // wreck in both worlds): ours goes first, out of sight, and the
       // check below spawns the proxy then (two bodies in one place collide
       // and burn).
-      if !EntityID.IsDefined(car.body) && this.SpawnsAt(at, car.record) {
+      if !EntityID.IsDefined(car.body) && this.SpawnsAt(at, turn, car.record) {
         car.body = TandemTraffic.SpawnProxy(car.record, car.appearance, at, turn);
       }
       TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of player \(TandemStreet.RunBy(car.id)) (flags \(car.flags)) spawning at (\(event.x), \(event.y), \(event.z))");
@@ -1032,8 +1119,8 @@ public class TandemTraffic {
 
   // A proxy body of `record` may be asked for at `at` now: a spawn left
   // this moment, nothing of ours there (OwnNear, asked only then).
-  private func SpawnsAt(at: Vector4, record: TweakDBID) -> Bool {
-    return !this.SpawnsSpent() && !this.OwnNear(at, record) && this.MaySpawn();
+  private func SpawnsAt(at: Vector4, turn: Quaternion, record: TweakDBID) -> Bool {
+    return !this.SpawnsSpent() && !this.OwnNear(at, turn, record) && this.MaySpawn();
   }
 
   // Each vehicle of our world's record and place, read once this tick (the
@@ -1057,9 +1144,6 @@ public class TandemTraffic {
     }
   }
 
-  // A vehicle of our own world we do not share stands within 5 m, or the
-  // body of another proxy within 2.5 m (copies spawned onto each other
-  // flickered and burnt on one game, 2026-11-23).
   // A shared car beyond our streaming (250 m): its body would stream out
   // again; asked for when our V comes near (after our fast travel, cars 770 m
   // behind were spawned again every few seconds, regroup 2026-11-27).
@@ -1068,6 +1152,22 @@ public class TandemTraffic {
     return IsDefined(player) && Vector4.Distance(player.GetWorldPosition(), Vector4(car.x, car.y, car.z, 1.0)) > 250.0;
   }
 
+  // Whose a vehicle of our world we do not share is (traffic::Standing): a
+  // player's stays where it stands, any other goes in time.
+  private func StandingOf(vehicle: ref<VehicleObject>) -> Int32 {
+    let system = TandemSystem.Of(this.m_game);
+    let id = vehicle.GetEntityID();
+    let summoned = TandemSummons.OurCar(this.m_game);
+    if IsDefined(summoned) && summoned.GetEntityID() == id || IsDefined(system) && (id == system.m_ownCar || system.LastCarOwnerOf(id) != 0u) {
+      return 1;
+    }
+    return vehicle.IsPlayerVehicle() ? 2 : 0;
+  }
+
+  // A vehicle of our own world we do not share stands in the way of a body at
+  // `at`, turned `turn` (traffic::OwnInTheWay: 5 m, less for a player's), or
+  // the body of another proxy within 2.5 m (copies spawned onto each other
+  // flickered and burnt on one game, 2026-11-23).
   // Or one of ours of `record` we share within PairMetres (2.5 m): each
   // world's own car at one parking place, which neither may remove (a
   // quest's: Judy's van at the test field, both shared after a join and
@@ -1075,13 +1175,16 @@ public class TandemTraffic {
   // the game that does not run the area leaves the share (Paired).
   // (The place first: our cars' bodies looked for only among the vehicles
   // within 5 m, our own of another record never looked at; LiveRead.)
-  private func OwnNear(at: Vector4, record: TweakDBID) -> Bool {
+  private func OwnNear(at: Vector4, turn: Quaternion, record: TweakDBID) -> Bool {
     this.LiveRead();
     let i = 0;
     while i < ArraySize(this.m_live) {
       let vehicle = this.m_live[i];
       if Vector4.Distance(this.m_livePlaces[i], at) < 5.0 && IsDefined(vehicle) && !IsDefined(this.FindBody(vehicle.GetEntityID())) {
-        return true;
+        let angles = Quaternion.ToEulerAngles(turn);
+        if TandemTrafficRules.OwnInTheWay(this.StandingOf(vehicle), this.m_livePlaces[i], vehicle.GetWorldYaw(), at, angles.Yaw) {
+          return true;
+        }
       }
       i += 1;
     }
@@ -1115,7 +1218,10 @@ public class TandemTraffic {
     let nearest: ref<TandemCar>;
     let best = -1.0;
     for other in this.m_cars {
-      if !other.mine && other.record == car.record {
+      // (Two cars one game announced are two cars, one of them handed to us since:
+      // taken as a pair at a light, its driver found its seat taken by the other's
+      // for good. pair-near-cars, 2026-12-27.)
+      if !other.mine && other.record == car.record && !TandemTrafficRules.OneAnnouncer(car.id, other.id) {
         let d = this.PairApart(car, other, here);
         if best < 0.0 || d < best {
           best = d;
@@ -1154,7 +1260,7 @@ public class TandemTraffic {
   // one our V gets into: its body is our V's way in).
   private func LowestAtSpot(car: ref<TandemCar>) -> ref<TandemCar> {
     let twin: ref<TandemCar>;
-    for other in this.m_cars {
+    for other in this.m_theirs {
       let same = !other.mine && !other.claimed && other.record == car.record && TandemTrafficRules.SameSpot(car.spot, other.spot);
       if same && (!IsDefined(twin) || other.id < twin.id) {
         twin = other;
@@ -1198,7 +1304,7 @@ public class TandemTraffic {
     // the pair's proxy body once out of sight; the pair's check spawned it
     // again 3 s later (riderec2, 2026-12-23).
     car.body = EntityID.FromHash(0ul);
-    TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of ours is vehicle \(pair.id) of player \(TandemStreet.RunBy(pair.id)) at its spot: left to that game's, our body its proxy now");
+    TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of ours is vehicle \(pair.id) of player \(TandemStreet.RunBy(pair.id)) at its spot: left to that game's, our body its proxy now (\(Vector4.Distance(here, this.Spot(pair))) m from it)");
     return true;
   }
 
@@ -1212,7 +1318,7 @@ public class TandemTraffic {
     let i = 0;
     while i < ArraySize(this.m_live) {
       let vehicle = this.m_live[i];
-      if this.m_liveRecords[i] == car.record && IsDefined(vehicle) && TandemTrafficRules.AdoptsOwn(this.ApartOf(car, vehicle.GetEntityID(), this.m_livePlaces[i], at), car.claimed, (car.flags & 1) != 0) {
+      if this.m_liveRecords[i] == car.record && IsDefined(vehicle) && TandemTrafficRules.AdoptsOwn(this.ApartOf(car, vehicle.GetEntityID(), this.m_livePlaces[i], at), car.claimed, this.StandsThere(car)) {
         let id = vehicle.GetEntityID();
         let free = !IsDefined(this.FindBody(id)) && !ArrayContains(this.m_taken, id) && !entities.IsManaged(id) && this.StandsParked(vehicle, id);
         let body = TandemTraffic.Body(this.m_game, id);
@@ -1225,6 +1331,22 @@ public class TandemTraffic {
       i += 1;
     }
     return false;
+  }
+
+  // Another game's car, where its owner says it is now: since when it has not
+  // moved.
+  private func NoteStanding(car: ref<TandemCar>, said: Vector4) -> Void {
+    if car.stoodAt <= 0.0 || Vector4.Distance(said, Vector4(car.x, car.y, car.z, 1.0)) > 0.5 {
+      car.stoodAt = this.m_now;
+    }
+  }
+
+  // Another game's car that stands: parked, or somebody at its wheel and not
+  // moved for 3 s (Check). One placed with its driver is not parked by its
+  // flags: our own copy of it on the very spot kept its body put off for good,
+  // its driver waiting for a seat ("workspot not entered", 2026-12-26).
+  private func StandsThere(car: ref<TandemCar>) -> Bool {
+    return (car.flags & 1) != 0 || car.stoodAt > 0.0 && this.m_now - car.stoodAt >= 3.0;
   }
 
   // How far our own copy `id` at `there` is from the car standing at `at`:
@@ -1306,8 +1428,9 @@ public class TandemTraffic {
     for car in this.m_cars {
       // (Another player's: its body may be asked for and not here yet, or put
       // off, OwnNear.)
-      let old = car.record == record ? TandemTraffic.Body(this.m_game, car.body) : null;
-      if car.record == record && this.GivesWay(car, old) {
+      let may = car.record == record && this.OnSpawned(car);
+      let old = may ? TandemTraffic.Body(this.m_game, car.body) : null;
+      if may && (IsDefined(old) || !car.mine) {
         let at = car.mine ? old.GetWorldPosition() : this.Spot(car);
         if TandemTrafficRules.TakesOver(car.mine, car.claimed || ArrayContains(this.m_taken, car.body), car.seated || IsDefined(old) && this.Occupied(old), car.flags, car.health, this.ApartOf(car, id, there, at)) {
           this.TakeOver(car, vehicle, old);
@@ -1351,6 +1474,16 @@ public class TandemTraffic {
     return vehicle.IsCrowdVehicle() && !vehicle.IsVehicleParked();
   }
 
+  // One the traffic spawned for its lanes, its slot there yet, lost or not: no
+  // parking spot is its own. It comes flagged parked (its driver not in it
+  // yet), and the traffic puts the next of its record at the same place: by
+  // that "spot" the two were one car, and one handed over was put into the
+  // other from 53 m off (one thrown up on its tail; 46 of a night's 80 such
+  // pairs were over 5 m apart, 2026-12-27).
+  private static func OfTheLanes(vehicle: ref<VehicleObject>) -> Bool {
+    return TandemTraffic.InLane(vehicle) || !vehicle.IsVehicleParked() && TandemWheels.CrowdSpawned(vehicle);
+  }
+
   // A vehicle of our world that stands parked, to stay (Leaves): nobody at its wheel, still,
   // not in a lane of the traffic's (one passing a parked car of its record
   // is no copy of it).
@@ -1359,10 +1492,14 @@ public class TandemTraffic {
   }
 
   // Its body is none of our world's: one we spawned, here or on its way (one
-  // we run must be here), or none yet.
-  private func GivesWay(car: ref<TandemCar>, body: ref<VehicleObject>) -> Bool {
-    let spawned = !EntityID.IsDefined(car.body) || GameInstance.GetDynamicEntitySystem().IsManaged(car.body);
-    return spawned && (IsDefined(body) || !car.mine);
+  // we run must be here), or none yet. (Nor what traffic::TakesOver refuses
+  // anyway, before its body is looked up: a street full of one record asked for
+  // every one of them, for each vehicle not shared, ten times a second.)
+  private func OnSpawned(car: ref<TandemCar>) -> Bool {
+    if (car.flags & 1) == 0 || car.claimed || car.seated {
+      return false;
+    }
+    return !EntityID.IsDefined(car.body) || GameInstance.GetDynamicEntitySystem().IsManaged(car.body);
   }
 
   private func TakeOver(car: ref<TandemCar>, vehicle: ref<VehicleObject>, old: ref<VehicleObject>) -> Void {
@@ -1397,6 +1534,7 @@ public class TandemTraffic {
     car.reclaimed = true;
     this.NoteSpot(id, car.spot);
     this.BecomeProxy(car, body);
+    car.repaintAt = this.m_now;
   }
 
   // A retired proxy of the same record, put where the new one is.
@@ -1498,6 +1636,7 @@ public class TandemTraffic {
       let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), body.GetEntityID(), slotId);
       let npc = EntityID.IsDefined(info.childId) ? GameInstance.FindEntityByID(this.m_game, info.childId) as ScriptedPuppet : null;
       if IsDefined(npc) && system.NpcOfProxy(npc.GetEntityID()) != 0u {
+        TandemVehicles.LeaveSeatSpot(this.m_game, npc, body.GetEntityID());
         TandemVehicles.Unseat(this.m_game, npc, body.GetEntityID(), slotId.id);
         TandemNative.Log(s"street: npc \(system.NpcOfProxy(npc.GetEntityID())) was still seated in a retired body taken again: out of its seat");
       }
@@ -1933,6 +2072,29 @@ public class TandemTraffic {
     }
   }
 
+  // A body of our own world taken for another game's vehicle (TakeAsBody) gets
+  // its owner's look: it was shown as ready at once, so Show never put it on,
+  // and one in six of them kept a paint of its own (37 of 672 cars listed on
+  // both games, 2026-12-27). One body at a time, half a second apart: an
+  // arrival takes dozens in one tick. Not while somebody sits in it: the
+  // engine sets a car's riders up with its look (§13.217).
+  private func Repaint(car: ref<TandemCar>, body: ref<VehicleObject>) -> Void {
+    if this.m_now - this.m_repaintedAt < 0.5 && this.m_now >= this.m_repaintedAt {
+      return;
+    }
+    let mine = TandemCarLooks.Drawn(body);
+    if !TandemTrafficRules.TakesLook(true, car.own, IsNameValid(car.appearance), NotEquals(car.appearance, mine)) {
+      car.repaintAt = 0.0;
+    } else if this.Occupied(body) {
+      car.repaintAt = this.m_now + 2.0;
+    } else {
+      car.repaintAt = 0.0;
+      this.m_repaintedAt = this.m_now;
+      body.ScheduleAppearanceChange(car.appearance);
+      TandemNative.LogDebug(s"street: vehicle \(car.id) takes its owner's look \(NameToString(car.appearance)) (ours \(NameToString(mine)))");
+    }
+  }
+
   // Proxies: the body as the owner says it stands. `joining`: it stood so
   // before we saw it (a wreck is put there, not blown up again).
   private func Show(car: ref<TandemCar>, body: ref<VehicleObject>, joining: Bool) -> Void {
@@ -1942,7 +2104,7 @@ public class TandemTraffic {
     // Its owner's look (paint, a wreck's own): a body we reused, our own
     // instance of a placed car or a wreck we put there has ours otherwise
     // (an overturned wreck yellow here and red on its owner's, 2026-11-23).
-    let mine = body.GetCurrentAppearanceName();
+    let mine = TandemCarLooks.Drawn(body);
     // Its end is its owner's word: here it shows damage (smoke, fire) and
     // never dies by itself, as the game keeps a quest's car (its record's
     // Immortal tag, VehicleComponent.SetImmortalityMode). A crash into our
@@ -2043,6 +2205,7 @@ public class TandemTraffic {
   // drive it against the new owner's states).
   private func BecomeProxy(car: ref<TandemCar>, body: ref<VehicleObject>) -> Void {
     this.Unyield(car);
+    car.joins = false;
     car.mine = false;
     car.ready = true;
     car.givenAt = this.m_now;
@@ -2128,9 +2291,17 @@ public class TandemTraffic {
 
   // The car of `record` on another body that was parked where `body` was.
   private func OtherAtSpot(record: TweakDBID, body: EntityID, at: Vector4) -> ref<TandemCar> {
+    let spot = EntityID.FromHash(0ul);
+    let read = false;
     for car in this.m_cars {
-      if car.record == record && car.body != body && TandemTrafficRules.SameSpot(car.spot, this.SpotOf(body, true, at)) {
-        return car;
+      if car.record == record && car.body != body {
+        if !read {
+          spot = this.SpotOf(body, true, at);
+          read = true;
+        }
+        if TandemTrafficRules.SameSpot(car.spot, spot) {
+          return car;
+        }
       }
     }
     return null;
@@ -2172,6 +2343,7 @@ public class TandemTraffic {
       return;
     }
     car.mine = true;
+    car.joins = false;
     car.seen = true;
     car.claimed = false;
     car.givenAt = 0.0;
@@ -2204,12 +2376,115 @@ public class TandemTraffic {
     } else if TandemTrafficRules.DrivesOn(event.flags, remote) {
       // A car on the move with a driver: it keeps the giver's speed and
       // joins our traffic (as a cab does when it goes free, final.reds:217147).
-      body.TandemDriveOn(Vector4(event.dx, event.dy, event.dz, 0.0));
+      this.JoinLane(car, body, Vector4(event.x, event.y, event.z, 1.0), Vector4(event.dx, event.dy, event.dz, 0.0));
     }
     car.own = false;
+    car.takenAt = this.m_now;
+    car.shovedAt = 0.0;
+    // Told from where its giver left it.
+    car.toldFrom = Vector4(event.x, event.y, event.z, 1.0);
+    car.toldExact = TandemClock.WorldSeconds(this.m_game);
+    car.toldVelocity = Vector4(event.dx, event.dy, event.dz, 0.0);
+    car.toldWay = Vector4(event.dx, event.dy, event.dz, 1.0);
+    car.toldOff = Vector4(0.0, 0.0, 0.0, 0.0);
     TandemStreet.Answer(event.id, true);
     this.m_taken2 += 1;
     TandemNative.Log(s"street: handover in: vehicle \(car.id) from player \(event.player)\(inherited ? " (inherited)" : "")\(remote ? " (our V drives it remotely)" : ""), health \(event.amount), \(Vector4.Length(Vector4(event.dx, event.dy, event.dz, 0.0))) m/s");
+  }
+
+  // A car handed to us goes into our lanes (TandemDriveOn): at once, or, when
+  // it stands out of our sight and a car or a V is close ahead of it, once the
+  // way is clear (traffic::JoinsNow): the engine puts it on its lane some
+  // metres ahead, whoever stands there. One we see drives off by itself, a
+  // wreck ahead or not, as any car of the game's.
+  private func JoinLane(car: ref<TandemCar>, body: ref<VehicleObject>, at: Vector4, velocity: Vector4) -> Void {
+    let waited = car.joins;
+    car.joins = !this.DrivesOntoItsLane(body) && !TandemTrafficRules.JoinsNow(Vector4.Length(velocity), at, body.GetWorldForward(), body.GetWorldRight(), this.Around(car));
+    car.joinAt = this.m_now;
+    if !car.joins {
+      body.TandemDriveOn(velocity);
+    }
+    if NotEquals(waited, car.joins) {
+      TandemNative.LogDebug(s"street: vehicle \(car.id) \(car.joins ? "waits: the way ahead of it is taken" : "joins its lane, the way ahead clear")");
+    }
+  }
+
+  // In our V's sight within 40 m, or by it, the engine has never put a joining
+  // car farther on: it drives (research traffic-police.md §13.561).
+  private func DrivesOntoItsLane(body: ref<VehicleObject>) -> Bool {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return false;
+    }
+    let off = Vector4.Distance(player.GetWorldPosition(), body.GetWorldPosition());
+    return off < 15.0 || off < 40.0 && TandemSummons.InView(this.m_game, body);
+  }
+
+  // (ours) One that waits asks again twice a second; a wreck, or one whose
+  // driver got out, a player's or driven remotely, no more.
+  private func JoinWaiting(car: ref<TandemCar>, body: ref<VehicleObject>, flags: Int32, taken: Bool) -> Void {
+    if !car.joins {
+      return;
+    }
+    if taken || car.claimed || body.IsVehicleRemoteControlled() || TandemTrafficRules.JoinOff(flags) {
+      car.joins = false;
+    } else if this.m_now - car.joinAt >= 0.5 {
+      this.JoinLane(car, body, body.GetWorldPosition(), Vector4(0.0, 0.0, 0.0, 0.0));
+      if car.joins {
+        this.GiveToWhoSees(car, body, flags);
+      }
+    }
+  }
+
+  // One that still waits, unseen by our V, before a partner that looks at it:
+  // that partner's game takes it. Its camera sees it, so there it drives onto its
+  // lane (DrivesOntoItsLane), whatever stands ahead; here the engine would
+  // put it into that. Not one that came to us in the last 10 s.
+  private func GiveToWhoSees(car: ref<TandemCar>, body: ref<VehicleObject>, flags: Int32) -> Void {
+    let system = TandemSystem.Of(this.m_game);
+    if !IsDefined(system) || this.m_now - car.takenAt < 10.0 && this.m_now >= car.takenAt {
+      return;
+    }
+    let at = body.GetWorldPosition();
+    let others = system.PuppetPlayers();
+    for other in others {
+      let puppet = system.PuppetOf(other);
+      if IsDefined(puppet) && TandemTrafficRules.LooksAt(puppet.GetWorldPosition(), TandemNative.RemoteYaw(other), at) {
+        let health = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(car.body), gamedataStatPoolType.Health, true) / 100.0;
+        // (Its driver may be out of it by the engine's word, far from our
+        // camera: given as one that drives, LostFlags.)
+        TandemStreet.Give(car.id, other, at, body.GetWorldOrientation(), Vector4(0.0, 0.0, 0.0, 0.0), health, TandemTraffic.LostFlags(true, flags));
+        this.BecomeProxy(car, body);
+        this.m_given += 1;
+        TandemNative.Log(s"street: vehicle \(car.id) waits with the way ahead taken: handed to player \(other), who sees it");
+        return;
+      }
+    }
+  }
+
+  // Where every other car we know stands, and every V.
+  private func Around(car: ref<TandemCar>) -> array<Vector4> {
+    let others: array<Vector4>;
+    for other in this.m_cars {
+      if other.id != car.id && (other.x != 0.0 || other.y != 0.0) {
+        ArrayPush(others, Vector4(other.x, other.y, other.z, 1.0));
+      }
+    }
+    let player = GetPlayer(this.m_game);
+    if IsDefined(player) {
+      ArrayPush(others, player.GetWorldPosition());
+    }
+    let system = TandemSystem.Of(this.m_game);
+    if IsDefined(system) {
+      let players = system.PuppetPlayers();
+      for one in players {
+        let puppet = system.PuppetOf(one);
+        if IsDefined(puppet) {
+          ArrayPush(others, puppet.GetWorldPosition());
+        }
+      }
+    }
+    return others;
   }
 
   // Whoever runs a vehicle changed. Ours without our giving it (our world
@@ -2252,6 +2527,9 @@ public class TandemTraffic {
     if !IsDefined(system) {
       return;
     }
+    // (A car's own world matters only while ours is slowed.)
+    let times = GameInstance.GetTimeSystem(this.m_game);
+    let slowed = IsDefined(times) && times.IsTimeDilationActive();
     for car in this.m_cars {
       if !car.mine && !car.claimed {
         let body = TandemTraffic.Body(this.m_game, car.body);
@@ -2283,9 +2561,14 @@ public class TandemTraffic {
             car.sightPending = !car.own && !car.reclaimed;
             this.Show(car, body, true);
             car.signals = 0;
+            // (read by tools/run-judge.py)
+            TandemNative.LogDebug(s"street: vehicle \(car.id)'s body is here");
           }
           if car.sightPending {
             this.ComingInSight(car, body);
+          }
+          if car.repaintAt > 0.0 && this.m_now >= car.repaintAt {
+            this.Repaint(car, body);
           }
           this.FollowSignals(car, body);
           // The game sets a copy's lights up after it came (and its own
@@ -2307,7 +2590,9 @@ public class TandemTraffic {
             at.W = 1.0;
             if !IsDefined(car.move) {
               car.move = new TandemMoved();
+              car.move.players = true;
             }
+            car.move.worldRate = slowed ? TandemStreet.WorldRate(car.id) : 0.0;
             system.Moves().MoveBody(car.move, body, at, TandemStreet.Orientation(car.id));
           } else {
             system.Moves().SettleBody(car.move, body);
@@ -2462,6 +2747,7 @@ public class TandemTraffic {
     // stand there kept its body put off for good (OwnNear: its driver waited
     // 20 s for a seat, pair-crowd-crossings 2026-12-24).
     let said = this.Spot(car);
+    this.NoteStanding(car, said);
     car.x = said.X;
     car.y = said.Y;
     car.z = said.Z;
@@ -2494,11 +2780,76 @@ public class TandemTraffic {
     }
   }
 
+  // The bodies put off as our V came into another game's street, eight a
+  // second, the nearest first. Left to the check alone, in one tick a second,
+  // they came two a second in no order: 48 cars in 25 s, one 16 m from our V
+  // the 28th (pair-listen-npc, 2026-12-27). One that must still wait (ours
+  // stands there) is tried again a second later.
+  private func AskPutOff() -> Void {
+    if this.m_now >= this.m_lateAt && this.m_now - this.m_lateAt < TandemTraffic.LateEvery() || this.SpawnsSpent() {
+      return;
+    }
+    this.m_lateAt = this.m_now;
+    let car = this.NearestPutOff();
+    if !IsDefined(car) {
+      return;
+    }
+    car.triedAt = this.m_now;
+    // (Noted long enough ago: core traffic::RespawnDue, a first body.)
+    car.goneSince = MaxF(this.m_now - 1.0, 0.001);
+    this.CheckBody(car, false);
+  }
+
+  public static func LateEvery() -> Float {
+    return 0.125;
+  }
+
+  private func NearestPutOff() -> ref<TandemCar> {
+    let player = GetPlayer(this.m_game);
+    let nearest: ref<TandemCar>;
+    if !IsDefined(player) {
+      return nearest;
+    }
+    let here = player.GetWorldPosition();
+    let best = 250.0;
+    for car in this.m_cars {
+      if !EntityID.IsDefined(car.body) && !car.own && !car.mine && !car.claimed && (car.triedAt <= 0.0 || AbsF(this.m_now - car.triedAt) >= 1.0) {
+        let far = Vector4.Distance(here, Vector4(car.x, car.y, car.z, 1.0));
+        if far < best {
+          best = far;
+          nearest = car;
+        }
+      }
+    }
+    return nearest;
+  }
+
+  // (test: `npc riders near`) The driven cars of the others in our V's view within
+  // 30 m: how many have somebody in them as it sees them, how many were told a
+  // rider nobody sees, how many none (pair-near-cars).
+  public func RidersNear(npcs: ref<TandemNpcs>) -> Void {
+    let here = GetPlayer(this.m_game).GetWorldPosition();
+    let counts: array<Int32> = [0, 0, 0];
+    let which = "";
+    for car in this.m_cars {
+      let body = car.mine || (car.flags & 1) != 0 || car.wrecked ? null : TandemTraffic.Body(this.m_game, car.body);
+      if IsDefined(body) && Vector4.Distance(here, body.GetWorldPosition()) < 30.0 && TandemSight.Seen(this.m_game, body, 1.5, 1.0) {
+        let why = "";
+        let seen = npcs.SeenIn(car.id, body, why);
+        counts[seen] += 1;
+        if seen < 2 {
+          which += s"; \(car.id) \(seen == 0 ? "nobody told" : why) at \(Cast<Int32>(Vector4.Distance(here, body.GetWorldPosition()))) m";
+        }
+      }
+    }
+    TandemNative.Log(s"npc riders near: \(counts[0] + counts[1] + counts[2]) cars: \(counts[2]) with somebody, \(counts[1]) told and not seen, \(counts[0]) with nobody told\(which)");
+  }
+
   // A gone body's spawn waits (CheckBody): ours stands there, its first was
   // put off and this moment's spawns are spent, or it is beyond our
   // streaming.
   private func PutOff(car: ref<TandemCar>) -> Bool {
-    return !EntityID.IsDefined(car.body) && this.SpawnsSpent() || this.OwnNear(Vector4(car.x, car.y, car.z, 1.0), car.record) || !EntityID.IsDefined(car.body) && !this.MaySpawn() || this.FarFromUs(car);
+    return !EntityID.IsDefined(car.body) && this.SpawnsSpent() || this.OwnNear(Vector4(car.x, car.y, car.z, 1.0), TandemStreet.Orientation(car.id), car.record) || !EntityID.IsDefined(car.body) && !this.MaySpawn() || this.FarFromUs(car);
   }
 
   // A proxy's body asked for again (CheckBody), the one before deleted.
@@ -2545,13 +2896,15 @@ public class TandemTraffic {
     let signals: array<Int32>;
     let n = ArraySize(this.m_nearIds);
     let i = 0;
+    this.NoteClock();
     while i < n {
       let body = this.m_nearBodies[i];
       if IsDefined(body) {
         ArrayPush(ids, this.m_nearIds[i]);
-        ArrayPush(positions, body.GetWorldPosition());
+        let car = this.m_nearCars[i];
+        ArrayPush(positions, this.Told(car, body.GetWorldPosition(), body.GetLinearVelocity()));
         ArrayPush(orientations, body.GetWorldOrientation());
-        ArrayPush(velocities, TandemClock.RealVelocity(this.m_game, body.GetLinearVelocity()));
+        ArrayPush(velocities, this.InRealTime(car.toldVelocity));
         ArrayPush(signals, this.m_nearSignals[i]);
       }
       i += 1;
@@ -2561,8 +2914,23 @@ public class TandemTraffic {
     }
   }
 
+  // Our world's clock and its rate, for every car told this tick (TandemClock).
+  private func NoteClock() -> Void {
+    this.m_exact = TandemClock.WorldSeconds(this.m_game);
+    let unit = TandemClock.RealVelocity(this.m_game, Vector4(1.0, 0.0, 0.0, 0.0));
+    this.m_rate = unit.X;
+  }
+
+  private func InRealTime(velocity: Vector4) -> Vector4 {
+    return this.m_rate == 1.0 ? velocity : velocity * this.m_rate;
+  }
+
   private func Share(system: ref<TandemSystem>) -> Void {
+    this.NoteClock();
+    ArrayClear(this.m_roundCars);
+    ArrayClear(this.m_roundBodies);
     ArrayClear(this.m_nearBodies);
+    ArrayClear(this.m_nearCars);
     ArrayClear(this.m_nearIds);
     ArrayClear(this.m_nearSignals);
     ArrayClear(this.m_sendIds);
@@ -2679,14 +3047,34 @@ public class TandemTraffic {
     car.signals = word;
   }
 
+  // The cars other games run, for this walk over ours.
+  private func NoteTheirs() -> Void {
+    ArrayClear(this.m_theirs);
+    for car in this.m_cars {
+      if !car.mine {
+        ArrayPush(this.m_theirs, car);
+      }
+    }
+  }
+
+  // The body of one of ours (null: another game's, or none here).
+  private func OursBody(car: ref<TandemCar>) -> ref<VehicleObject> {
+    if !car.mine {
+      return null;
+    }
+    return TandemTraffic.Body(this.m_game, car.body);
+  }
+
   // The ones we run (Share), wherever their body is (a proxy we woke up
   // included): kept while near enough a V.
   private func ShareOurs(owns: Bool, away: Bool, entities: ref<DynamicEntitySystem>, pools: ref<StatPoolsSystem>, viewers: array<Vector4>, afoot: array<Vector4>) -> Void {
+    let racing = TandemRaces.AnyRacers(this.m_game);
+    this.NoteTheirs();
     for car in this.m_cars {
-      if car.mine && !this.HandsLost(car) {
+      let body = this.OursBody(car);
+      if car.mine && !this.HandsLost(car, body) {
         car.seen = false;
-        let body = TandemTraffic.Body(this.m_game, car.body);
-        let range = TandemTrafficRules.KeepReach(TandemRaces.Racer(this.m_game, body));
+        let range = TandemTrafficRules.KeepReach(TandemRaces.RacerOf(racing, this.m_game, body));
         // The crowd reuses a vehicle entity for another car (its record
         // changes under the same id): the one we shared is gone, the new one
         // is announced as any other (a Quartz shared, a Hella on the screen
@@ -2699,7 +3087,7 @@ public class TandemTraffic {
         let taken = ArrayContains(this.m_taken, car.body);
         let flags = 0;
         if IsDefined(body) {
-          flags = this.FlagsOf(body);
+          flags = this.FlagsLit(body, this.Lit(car, body));
         }
         // One of ours standing where another game runs our area (shared
         // before that game's region came over it): that game's own car
@@ -2713,19 +3101,27 @@ public class TandemTraffic {
           body = null;
         }
         let nearest = 1000000.0;
+        let at = Vector4(0.0, 0.0, 0.0, 1.0);
         if IsDefined(body) {
-          nearest = TandemTraffic.Nearest(body.GetWorldPosition(), viewers);
+          at = body.GetWorldPosition();
+          nearest = TandemTraffic.Nearest(at, viewers);
         }
         let step = TandemTrafficRules.OursStep(IsDefined(body), away, taken, nearest, range);
         if step > 0 {
           car.seen = true;
           this.Say(car, flags, pools);
           this.Yield(car, body, afoot);
+          this.ShovedAgain(car, body, flags, taken);
+          this.JoinWaiting(car, body, flags, taken);
           let signals = this.SignalsOf(car, body);
-          this.Said(car, body);
-          this.Send(car.id, body.GetWorldPosition(), car.turn, TandemClock.RealVelocity(this.m_game, car.velocity), signals);
+          this.Said(car, body, at);
+          ArrayPush(this.m_roundCars, car);
+          ArrayPush(this.m_roundBodies, body);
+          let told = this.Told(car, at, car.velocity);
+          this.Send(car.id, told, car.turn, this.InRealTime(car.toldVelocity), signals);
           if step == 2 {
             ArrayPush(this.m_nearBodies, body);
+            ArrayPush(this.m_nearCars, car);
             ArrayPush(this.m_nearIds, car.id);
             ArrayPush(this.m_nearSignals, signals);
           }
@@ -2734,9 +3130,34 @@ public class TandemTraffic {
     }
   }
 
+  // (ours) Where the others are told it is: where its body is, but for a while
+  // after the engine put it farther along its lane in one frame, out of our
+  // sight (traffic::GlideOff): it glides there on a partner's screen.
+  // (`at`, `velocity`: its body's now; the clock: NoteClock.)
+  private func Told(car: ref<TandemCar>, at: Vector4, velocity: Vector4) -> Vector4 {
+    let step = TandemClock.Between(car.toldExact, this.m_exact);
+    if car.toldFrom.W <= 0.0 {
+      car.toldVelocity = velocity;
+    } else if step > 0.0 {
+      let off = TandemTrafficRules.GlideOff(car.toldOff, car.toldFrom, at, car.toldWay, Vector4.Length(velocity), car.toldWay.W > 0.0, step);
+      car.toldOff = Vector4(off.X, off.Y, off.Z, 0.0);
+      if off.W > 0.0 {
+        // (The step after a jump is no jump; it is told at the speed it had.)
+        car.toldWay.W = 0.0;
+        TandemNative.LogDebug(s"street: vehicle \(car.id) was put \(Vector4.Distance(car.toldFrom, at)) m on by our traffic: told gliding there");
+      } else {
+        let way = (at - car.toldFrom) * (1.0 / step);
+        car.toldWay = Vector4(way.X, way.Y, way.Z, 1.0);
+        car.toldVelocity = velocity;
+      }
+    }
+    car.toldFrom = Vector4(at.X, at.Y, at.Z, 1.0);
+    car.toldExact = this.m_exact;
+    return Vector4(at.X + car.toldOff.X, at.Y + car.toldOff.Y, at.Z + car.toldOff.Z, 1.0);
+  }
+
   // (ours) Its state as we say it: kept for HandsLost.
-  private func Said(car: ref<TandemCar>, body: ref<VehicleObject>) -> Void {
-    let at = body.GetWorldPosition();
+  private func Said(car: ref<TandemCar>, body: ref<VehicleObject>, at: Vector4) -> Void {
     car.x = at.X;
     car.y = at.Y;
     car.z = at.Z;
@@ -2777,10 +3198,12 @@ public class TandemTraffic {
   // nor an AV (`path`): the heir's body would stand still in the sky; it
   // goes from every world instead, as it would leave their reach anyway.
   // True when given.
-  private func HandsLost(car: ref<TandemCar>) -> Bool {
-    let body = TandemTraffic.Body(this.m_game, car.body);
+  private func HandsLost(car: ref<TandemCar>, body: ref<VehicleObject>) -> Bool {
+    if IsDefined(body) && body.GetRecordID() == car.record {
+      return false;
+    }
     let system = TandemSystem.Of(this.m_game);
-    if IsDefined(body) && body.GetRecordID() == car.record || !IsDefined(system) || ArrayContains(this.m_taken, car.body) || car.path {
+    if !IsDefined(system) || ArrayContains(this.m_taken, car.body) || car.path {
       return false;
     }
     let at = Vector4(car.x, car.y, car.z, 1.0);
@@ -2796,7 +3219,7 @@ public class TandemTraffic {
       return false;
     }
     let to = others[heir];
-    TandemStreet.Give(car.id, to, at, car.turn, car.velocity, car.health, car.flags);
+    TandemStreet.Give(car.id, to, at, car.turn, car.velocity, car.health, TandemTraffic.LostFlags(car.lane && !car.crowdParked, car.flags));
     this.Unyield(car);
     car.mine = false;
     car.own = false;
@@ -2805,9 +3228,20 @@ public class TandemTraffic {
     car.body = EntityID.FromHash(0ul);
     car.goneSince = 0.0;
     car.goneTries = 0;
+    ArrayPush(this.m_theirs, car);
     this.m_given += 1;
     TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of ours left our world by itself (\(this.LastSeen(car))): handed to player \(to), its V \(distances[heir]) m off");
     return true;
+  }
+
+  // How a car that left our world by itself is given: one of the traffic's
+  // lanes drives, though the engine keeps its driver out of it far from our
+  // camera (CarFlags' "no driver": not parked). Given as parked, the taker's
+  // game never sent it into its lanes: it stood there with a queue behind it
+  // (four of the lane cars given in two minutes, 25 to 51 s until the drive's
+  // end, pair-traffic-drivers 2026-12-26). Not a wreck nor an abandoned one.
+  public static func LostFlags(lane: Bool, flags: Int32) -> Int32 {
+    return lane && (flags & 132) == 0 ? flags - (flags & 1) : flags;
   }
 
   // The bodies of the cars we know (ours and the proxies), listed once for a
@@ -2830,8 +3264,45 @@ public class TandemTraffic {
     if this.Remove(vehicle, body, doubled) {
       return true;
     }
+    if !doubled && TandemSight.Seen(this.m_game, vehicle, 1.5, 2.5) && this.FadesOut(vehicle, body) {
+      return true;
+    }
     this.AskDespawn(vehicle, body);
     return false;
+  }
+
+  // One of ours that stands before our V's eyes, where another game runs the
+  // street: nobody else has it, and it would stay while our V looks. Drawn out
+  // by the game's dissolve, then removed (traffic::FadeStep). True: gone.
+  private func FadesOut(vehicle: ref<VehicleObject>, body: EntityID) -> Bool {
+    let at = vehicle.GetWorldPosition();
+    let fade: ref<TandemFade>;
+    for one in this.m_fades {
+      if one.body == body {
+        fade = one;
+      }
+    }
+    if !IsDefined(fade) {
+      if ArraySize(this.m_fades) >= 32 {
+        ArrayErase(this.m_fades, 0);
+      }
+      fade = new TandemFade();
+      fade.body = body;
+      fade.at = at;
+      fade.since = this.m_now;
+      ArrayPush(this.m_fades, fade);
+    }
+    if Vector4.Distance(fade.at, at) > 0.5 {
+      fade.at = at;
+      fade.since = this.m_now;
+    }
+    let step = TandemTrafficRules.FadeStep(this.m_now - fade.since, vehicle.IsVehicleParked(), Vector4.Distance(GetPlayer(this.m_game).GetWorldPosition(), at), fade.outAt > 0.0 ? this.m_now - fade.outAt : -1.0);
+    if step == 1 {
+      fade.outAt = MaxF(this.m_now, 0.001);
+      TandemTraffic.Dissolve(vehicle, false);
+      TandemNative.LogDebug(s"street: our \(TandemNames.Of(vehicle.GetRecordID())) \(EntityID.ToDebugString(body)) stands in our sight and nobody else has it: drawn out");
+    }
+    return step == 2 && this.Remove(vehicle, body, true);
   }
 
   // New ones (Share), only where our game runs the area around our V (deep
@@ -2842,6 +3313,7 @@ public class TandemTraffic {
     let heldBack = 0;
     ArrayClear(this.m_heldBodies);
     let bodies = this.KnownBodies();
+    let racing = TandemRaces.AnyRacers(this.m_game);
     for vehicle in this.m_live {
       if IsDefined(vehicle) {
         let body = vehicle.GetEntityID();
@@ -2871,7 +3343,7 @@ public class TandemTraffic {
         this.NoteHeld(body, held, removed);
         // A racer of our street race is ours to share wherever it drives; so
         // is a car our V drives remotely (remote-views.md).
-        let racer = TandemTrafficRules.RacerOurs(held, away, TandemRaces.Racer(this.m_game, vehicle), remote);
+        let racer = TandemTrafficRules.RacerOurs(held, away, TandemRaces.RacerOf(racing, this.m_game, vehicle), remote);
         if TandemTrafficRules.MayAnnounce(this.Announces(owns, vehicle, racer), racer, held, away, known) && this.Eligible(vehicle, body, entities, true) {
           this.Place(vehicle, body, at, racer, viewers, bodies);
         }
@@ -2953,12 +3425,13 @@ public class TandemTraffic {
     }
     let far: ref<TandemCar>;
     let farNear = 0.0;
+    let racing = TandemRaces.AnyRacers(this.m_game);
     for car in this.m_cars {
       if TandemTrafficRules.Swappable(car.mine, car.seen) {
         let farBody = TandemTraffic.Body(this.m_game, car.body);
         if IsDefined(farBody) {
           let d = TandemTraffic.Nearest(farBody.GetWorldPosition(), viewers);
-          if TandemTrafficRules.Farther(TandemRaces.Racer(this.m_game, farBody), d, farNear) {
+          if TandemTrafficRules.Farther(TandemRaces.RacerOf(racing, this.m_game, farBody), d, farNear) {
             far = car;
             farNear = d;
           }
@@ -2999,7 +3472,10 @@ public class TandemTraffic {
     known.id = TandemStreet.NewId(this.m_you);
     known.body = body;
     known.record = vehicle.GetRecordID();
-    known.appearance = vehicle.GetCurrentAppearanceName();
+    known.appearance = TandemCarLooks.Drawn(vehicle);
+    if NotEquals(known.appearance, vehicle.GetCurrentAppearanceName()) {
+      TandemNative.LogDebug(s"street: vehicle \(known.id) says \(NameToString(vehicle.GetCurrentAppearanceName())), drawn \(NameToString(known.appearance)): told as drawn");
+    }
     known.flags = this.FlagsOf(vehicle);
     known.health = 1.0;
     known.mine = true;
@@ -3009,10 +3485,12 @@ public class TandemTraffic {
     known.z = at.Z;
     known.turn = vehicle.GetWorldOrientation();
     ArrayPush(this.m_cars, known);
-    let entity = this.SpotOf(body, (known.flags & 1) != 0, at);
+    let lanes = TandemTraffic.OfTheLanes(vehicle);
+    let entity = this.SpotOf(body, (known.flags & 1) != 0 && !lanes, at);
     known.spot = entity;
     this.NoteSpot(body, entity);
-    TandemStreet.SendSpawn(known.id, known.record, known.appearance, entity, at, vehicle.GetWorldOrientation(), known.flags, racer);
+    // (256: a car of the lanes, for whoever runs it next, proto::kTrafficLane.)
+    TandemStreet.SendSpawn(known.id, known.record, known.appearance, entity, at, vehicle.GetWorldOrientation(), known.flags + (lanes ? 256 : 0), racer);
     return known;
   }
 
@@ -3135,7 +3613,7 @@ public class TandemTraffic {
         // NPCs a game can show (npcs.md, "The budget").
         let detached = this.Seated(body, false);
         let waiting = car.mine ? this.BudgetRiders(body) : 0;
-        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) detached \(detached) waiting \(waiting) seats \(seated) \(TandemTraffic.DentsOf(car.id))");
+        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) \(NameToString(TandemCarLooks.Drawn(body))) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) detached \(detached) waiting \(waiting) seats \(seated) \(TandemTraffic.DentsOf(car.id))");
       } else {
         let spot = this.Spot(car);
         TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) no body at \(spot.X) \(spot.Y) \(spot.Z)");
@@ -3421,6 +3899,20 @@ public class TandemTraffic {
   }
 
   private func FlagsOf(vehicle: ref<VehicleObject>) -> Int32 {
+    return this.FlagsLit(vehicle, !this.m_lampsOff && TandemTraffic.HeadlightsOn(vehicle));
+  }
+
+  // (ours) Its headlights, read twice a second: its controller is looked up by
+  // name in the persistency system, for each car of a street ten times a second.
+  private func Lit(car: ref<TandemCar>, body: ref<VehicleObject>) -> Bool {
+    if this.m_now >= car.litAt || car.litAt - this.m_now > 0.5 {
+      car.litAt = this.m_now + 0.45;
+      car.lit = !this.m_lampsOff && TandemTraffic.HeadlightsOn(body);
+    }
+    return car.lit;
+  }
+
+  private func FlagsLit(vehicle: ref<VehicleObject>, lit: Bool) -> Int32 {
     // Driven remotely (the take control quickhack): driven, no driver in it
     // (traffic::CarFlags).
     let state = vehicle.GetVehiclePS();
@@ -3428,7 +3920,7 @@ public class TandemTraffic {
     if IsDefined(state) {
       siren = state.GetSirenState();
     }
-    return TandemTrafficRules.CarFlags(VehicleComponent.HasActiveDriverMounted(this.m_game, vehicle.GetEntityID()), vehicle.IsVehicleRemoteControlled(), vehicle.IsPrevention(), vehicle.IsDestroyed(), siren, !this.m_lampsOff && TandemTraffic.HeadlightsOn(vehicle), vehicle.IsPerformingPanicDriving(), vehicle.IsAbandoned());
+    return TandemTrafficRules.CarFlags(VehicleComponent.HasActiveDriverMounted(this.m_game, vehicle.GetEntityID()), vehicle.IsVehicleRemoteControlled(), vehicle.IsPrevention(), vehicle.IsDestroyed(), siren, lit, vehicle.IsPerformingPanicDriving(), vehicle.IsAbandoned());
   }
 
   // (street list) Its dents and parts off as the session has them: its
@@ -3451,7 +3943,11 @@ public class TandemTraffic {
   // (TandemWheels.DissolveEvent; parity.md row 2). Never held back: the car
   // is there at once, drawn in. False when the feature "dissolve" is off.
   public static func DissolveIn(body: ref<VehicleObject>) -> Bool {
-    let evt = TandemWheels.DissolveEvent(true) as Event;
+    return TandemTraffic.Dissolve(body, true);
+  }
+
+  public static func Dissolve(body: ref<VehicleObject>, shown: Bool) -> Bool {
+    let evt = TandemWheels.DissolveEvent(shown) as Event;
     if !IsDefined(evt) {
       return false;
     }
@@ -3655,6 +4151,84 @@ public class TandemTraffic {
     TandemStreet.SendHit(id, damage, flags, hit.hitPosition, hit.hitDirection);
   }
 
+  // No street car but `id` within `reach` of `at` (a copy to be put there).
+  public func NoneAt(id: EntityID, at: Vector4, reach: Float) -> Bool {
+    for car in this.m_cars {
+      if car.body != id && (car.x != 0.0 || car.y != 0.0) && Vector4.Distance(Vector4(car.x, car.y, car.z, 1.0), at) < reach {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // A partner's car (its copy here) pushed a street car we run: felt here, not
+  // to be given again (BumpLedger). One in the traffic's hands is not moved by it.
+  public func FeltRam(vehicle: ref<VehicleObject>, other: ref<VehicleObject>, impact: Float) -> Void {
+    let system = TandemSystem.Of(this.m_game);
+    if this.m_you == 0u || impact <= 0.5 || !IsDefined(other) || !IsDefined(system) || vehicle.IsInTrafficPhysicsState() {
+      return;
+    }
+    if system.LastCarOwnerOf(other.GetEntityID()) == 0u {
+      return;
+    }
+    let car = this.FindBody(vehicle.GetEntityID());
+    if IsDefined(car) && car.mine {
+      TandemWheels.NoteStreetContact(car.id, impact);
+    }
+  }
+
+  // The street cars we run that a partner's car pushed on its screen: pushed
+  // here too by what ours did not feel, out of their lane, which they join
+  // again a moment later (ShovedAgain).
+  private func Shoves() -> Void {
+    for push in TandemWheels.TakeStreetPushes() {
+      let car = this.Find(push.player);
+      let body = IsDefined(car) && car.mine ? TandemTraffic.Body(this.m_game, car.body) : null;
+      let way = Vector4(push.dx, push.dy, push.dz, 0.0);
+      if IsDefined(body) && !car.claimed && !ArrayContains(this.m_taken, car.body) && !body.IsDestroyed() && TandemTrafficRules.Shoved(Vector4.Length(way)) {
+        this.Shove(car, body, way);
+      }
+    }
+  }
+
+  private func Shove(car: ref<TandemCar>, body: ref<VehicleObject>, way: Vector4) -> Void {
+    let driven = TandemTraffic.InLane(body) || body.IsInTrafficPhysicsState();
+    let speed = body.GetLinearVelocity();
+    if driven {
+      // Out of the traffic's hands (Hold takes it out), on with its speed.
+      TandemWheels.Hold(body, true);
+      TandemWheels.Hold(body, false);
+      way = way + speed;
+      car.shovedAt = MaxF(this.m_now, 0.001);
+    }
+    body.PhysicsWakeUp();
+    let impulse = new PhysicalImpulseEvent();
+    impulse.radius = 1.0;
+    let at = body.GetWorldPosition();
+    impulse.worldPosition.X = at.X;
+    impulse.worldPosition.Y = at.Y;
+    impulse.worldPosition.Z = at.Z + 0.5;
+    let mass = body.GetTotalMass();
+    impulse.worldImpulse.X = way.X * mass;
+    impulse.worldImpulse.Y = way.Y * mass;
+    impulse.worldImpulse.Z = 0.0;
+    body.QueueEvent(impulse);
+    TandemNative.Log(s"street: vehicle \(car.id) of ours pushed by a partner's car\(driven ? ", out of its lane" : "")");
+  }
+
+  // (ours) One pushed out of its lane goes back into the traffic, once it
+  // stands: not a wreck, nor one whose driver the hit knocked out or drove off.
+  private func ShovedAgain(car: ref<TandemCar>, body: ref<VehicleObject>, flags: Int32, taken: Bool) -> Void {
+    if car.shovedAt <= 0.0 || !TandemTrafficRules.LaneAgain(this.m_now - car.shovedAt, Vector4.Length(body.GetLinearVelocity())) {
+      return;
+    }
+    car.shovedAt = 0.0;
+    if !taken && !car.claimed && !TandemTrafficRules.JoinOff(flags) && !body.TandemDriverOut() {
+      this.JoinLane(car, body, body.GetWorldPosition(), Vector4(0.0, 0.0, 0.0, 0.0));
+      TandemNative.LogDebug(s"street: vehicle \(car.id) back into the traffic after the push");
+    }
+  }
+
   // The car our V drives and a proxy bumped into each other: our game ran
   // our car's side; the push goes to the vehicle's owner.
   // The slot whose time is the smallest (-1: no slot).
@@ -3686,6 +4260,12 @@ public class TandemTraffic {
     let id = this.ProxyOfBody(proxy.GetEntityID());
     if id == 0u {
       return; // ours: our own game runs both sides
+    }
+    // One that has its weight here is free from now on (Ramming).
+    let hit = this.Find(id);
+    let system = TandemSystem.Of(this.m_game);
+    if IsDefined(hit) && IsDefined(hit.move) && hit.move.ram > 0 && IsDefined(system) {
+      system.Moves().Touched(proxy.GetEntityID(), impact);
     }
     // One per contact.
     let body = proxy.GetEntityID();
@@ -3772,6 +4352,7 @@ protected cb func OnVehicleBumpEvent(evt: ref<VehicleBumpEvent>) -> Bool {
   let traffic = TandemTraffic.Of(this.GetGame());
   if IsDefined(traffic) {
     traffic.Bumped(this, evt.hitVehicle, evt.impactVelocityChange, evt.hitNormal);
+    traffic.FeltRam(this, evt.hitVehicle, evt.impactVelocityChange);
   }
   return result;
 }
@@ -3797,6 +4378,12 @@ public final func TandemShotAt(from: Vector4) -> Void {
 // states, which teleport it), and back into its lane when it is ours again
 // ("stop" and "normal" are the game's own patterns: OnStuckEvent,
 // OnCrowdSettingsEvent).
+// (Its driver knocked out by a hit: the game's own mark, it stays put.)
+@addMethod(VehicleObject)
+public final func TandemDriverOut() -> Bool {
+  return this.m_driverUnconscious;
+}
+
 @addMethod(VehicleObject)
 public final func TandemTrafficPattern() -> CName {
   return this.m_drivingTrafficPattern;

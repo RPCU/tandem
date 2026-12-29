@@ -587,6 +587,46 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   by hits there ragdolled at their death (told) and were read.
   [2.5-verified] (logs)
 
+### 13.564 Why a far body never ragdolls again, and why a laid one never slept (2026-12-27, capstone of the 2.51 exe 3.0.88.65183, pair-corpse-far's and pair-corpse-pose's logs of 2bbf702a0)
+
+- **`entRagdollComponent`'s event handlers** (registered by its type,
+  `0x14179FEA0`): the activation request (`0x1417A28A0`) and the animated one
+  (`0x1417A2930`) return at once while +0x1D9 (active) is set and +0x1DF is
+  not; the disable event (`0x1417A2910`) ends the ragdoll when active;
+  `RagdollRequestCollectAnimPoseEvent` sets +0x1DB; the impulse; two that write
+  one byte. [2.51-offline]
+- **A far body**: its component said it ragdolls (script `IsRagdolling`, set by
+  the enabled event), the id at +0x1F4 named no live object (ids carry a
+  generation: `0x1406A3BD0`), and ten asks at 40 m did nothing (npc 124,
+  17:32:54 to 17:33:04). So the physics was freed under a component still
+  active, and every ask dropped. Who frees it, and from what distance on: not
+  read. [2.51-tested] the state, [2.51-offline] the drop
+- **Off and on**: the component's toggle handler (vtable slot 60,
+  `0x1417A0C60`) ends an active ragdoll (`0x1417A36B0`, hash 2251559066):
+  +0x1D8, +0x1D9 cleared, the pose buffers emptied, the physics proxy of
+  +0x1F4 released if its id is still live, the disabled event queued. It touches
+  no other component: cloth, hit shapes, cuts and loot are not in it. The
+  scripts' `OnRagdollDisabledEvent` clears the ragdoll's instigator and gives
+  the body its standing collision back, for a dead one too (undone in our
+  wrap). [2.51-offline]
+- **`RagdollPutToSleepEvent` does nothing**: its class (`0x144FC8898`) is
+  referenced by its own registration alone; no component, and no script,
+  handles it. [2.51-offline]
+- **The engine's own sleep** (`0x1417A39B0`, hash 1160449814, called by the
+  ragdoll manager's job, never by an event): a write batch on the proxy, code
+  0x0D with one byte 1 for each actor, committed; then +0x1DC. The applier's
+  code 0x0D (`0x1406F17E5`): `isSleeping`, else `putToSleep` (1), or `wakeUp`
+  (0). It is what `entPhysicalBodyInterface.SetIsSleeping` writes. [2.51-offline]
+- **Slot 53 wakes what it lays**: its pose write (code 3) is a `setGlobalPose`
+  with autowake (its last byte 0), its velocity writes (4, 5) autowake too. So a
+  laid copy was awake, whatever `isSleeping` said, and slid on in contact with
+  the next body (109: 0.37 m a second after each lay, 0.70 m at the end).
+  [2.51-offline] the wake, [2.51-tested] the slide
+- Used: `WriteRagdoll` writes code 0x0D for each actor after slot 53;
+  `TandemCorpses.Restart`. [2.51-tested] both (`pair-corpse-pose`, `pair-corpse-far`,
+  2026-12-27): a laid copy stays, and wakes to a shove (0.06 m, as an unlaid
+  body) and a blast (0.49 m); a body started anew was read 1 s later, 80 m off.
+
 ### 13.315 An NPC's blood pool (2026-12-11, read in final.reds of 2.51, not run)
 
 - The pool under a dead NPC is no decal call: `AIDeathReactionsTask`'s
@@ -619,3 +659,32 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   have 50 m: `quickhack_ping` (3.5 to 3.7 s), `quickhack_reboot_optics` (1.2
   s), `quickhack_memory_wipe` (1.3 s); `dev_surveillance_camera_detect` 30 m
   (0.8 s). [2.51-static]
+
+### 13.529 The glow in people's eyes: four effects everyone has, and who wears which (2026-12-27, the 2.51 archives and TweakDB read; not run)
+
+- **On every body**: the component `fx_npc_base` (`entEffectSpawnerComponent`) of
+  both of V's cutscene templates has `eye_glow_blue`, `eye_glow_gold`,
+  `eye_glow_red` and `eye_glow_purple`
+  (`base\fx\characters\common\eyes\eye_glow_*.effect`), placed at the slots
+  `EyeLeft` and `EyeRight` (the man's bones: `l_J_eye_pupil_JNT`,
+  `r_J_eye_pupil_JNT`). V's own `eye_glow` (`eye_glow_v.effect`) names a file no
+  archive read has. [2.51-offline]
+- **Each** is 1.5 s with a loop from 0.5 to 1.0 s: it stays until its loop is
+  ended, then plays its last half second. Meshes on the iris and the pupil
+  (emitters `eye_scan_circuits`, `eye_scan_digital_noise`, `eye_pupil_glow`), the
+  same in each colour. [2.51-offline]
+- **On a holocall, V**: `q307_03a_friends_holocall.scene` starts `eye_glow_gold`
+  on V's third-person body, the man's and the woman's (`tpp_male_v`,
+  `tpp_female_v`). [2.51-offline] Placide's in `q110_04_netrunners_den.scene`,
+  on the call's screen and in the room, are blue. [2.51-offline]
+- **Hacking**: a netrunner's quickhack actions (TweakDB: `animFeature`
+  `QuickHacking` or `CoverQuickHacking`, cooldowns `HackCyberware`,
+  `HackLocomotion`) have `eye_glow_red` among their loop's sub-actions, for as
+  long as they last. [2.51-offline] Some melee attacks start it too.
+- **Blue** is the most used: 170 of the 5,822 scenes read outside those on calls
+  and netrunners, 55 for gold, 10 red, 8 purple (the dolls of Clouds). A doorman's
+  for 2 s (`sts_cct_dtn_02_bouncer_main_door.scene`), receptionists', guards',
+  vendors'. That it means a look or a transfer: read from who wears it, no script
+  says so. [unverified]
+- Scenes end it with `Break` (it fades) or `Kill` (at once). [2.51-offline]
+- No workspot or animation about phones or netrunners names one. [2.51-offline]

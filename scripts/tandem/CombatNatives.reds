@@ -103,7 +103,20 @@ public native class TandemFight extends IScriptable {
   public static native func SendWound(npc: Uint32, player: Uint32, part: Int32, wound: Int32, position: Vector4)
   public static native func SendPoise(npc: Uint32, poise: Float)
   public static native func SendDifficulty(level: Int32)
-  public static native func SendAreaHit(player: Uint32, physical: Float, thermal: Float, electric: Float, chemical: Float, attackType: Int32, flags: Int32, position: Vector4, direction: Vector4, attack: TweakDBID, weapon: TweakDBID)
+  // Our V's hit on another V; `at`: its attack's time (a shot's own mark).
+  public static native func SendAreaHit(player: Uint32, physical: Float, thermal: Float, electric: Float, chemical: Float, attackType: Int32, flags: Int32, position: Vector4, direction: Vector4, attack: TweakDBID, weapon: TweakDBID, at: Float)
+  // Such a hit on ours: the number of its shot (one pull of the trigger,
+  // however many pellets), and what of its damage lands, the hits of one
+  // shot sharing `cap` (combat::PartnerShots). Any thread.
+  public static native func PartnerShot(player: Uint32, flags: Int32) -> Uint32
+  public static native func PartnerLands(shot: Uint32, damage: Float, cap: Float, whole: Bool) -> Float
+  // That shot leaves an effect on our V (kind 1 burn, 2 poison, 3 shock, 4
+  // bleed), and what of a tick of one lands: `cap` for the attack, its hits and
+  // its ticks together. `now`: simulated time, seconds. PartnerForget: our V
+  // went down or got up, what was left on it is over.
+  public static native func PartnerLeft(shot: Uint32, player: Uint32, kind: Int32, lands: Float, now: Float) -> Void
+  public static native func PartnerTicks(player: Uint32, kind: Int32, damage: Float, cap: Float, now: Float) -> Float
+  public static native func PartnerForget() -> Void
   public static native func SendThrow(id: Uint32, kind: Int32, flags: Int32, item: TweakDBID, origin: Vector4, velocity: Vector4, npc: Uint32, at: Uint32)
   public static native func SendThrowEnd(id: Uint32, how: Int32, position: Vector4)
   // Where a throw of ours is now (a few times a second in flight); and what a copy at `copy` does about the real one's word: 0
@@ -192,6 +205,11 @@ public native class TandemCombatRules extends IScriptable {
   // Guest: our hit on a proxy: 0 not the last of its health, 1 a kill, 2 a
   // knock-out (non-lethal, its defeat mechanic on: its owner's word follows).
   public static native func LastBlow(damage: Float, health: Float, nonlethal: Bool, defeatMechanic: Bool) -> Int32
+  // Every game: our V's combat by who hunts it (Hunted.reds), held in it for a
+  // tracker of this game, or hunted by the others' word, or by somebody found
+  // here: 0 as it is, 1 in and 2 out (only once the engine's count is lost), 3
+  // as it is, but nobody known hunts it for `quietFor` seconds.
+  public static native func HuntWord(held: Bool, others: Bool, found: Bool, countLost: Bool, quietFor: Float) -> Int32
   // Every game: whether our NPCs see a remote V's puppet (its grafted
   // visible object on): unless its V's camo is on (stealth flags bit 1) or
   // it watches the host's moment.
@@ -292,4 +310,12 @@ public native class TandemCombatRules extends IScriptable {
   // mark with no gameplay (no stats, stat pools, items, non-visual
   // effectors or AI data): what NPCs read on their target (a boss's grab).
   public static native func WornForReal(known: Bool, stats: Int32, statPools: Int32, items: Int32, otherEffectors: Int32, aiData: Bool) -> Bool
+  // Our V's part in an enemy a player brought down (Assists.reds): 0 none, 1
+  // damage, 2 an effect of ours, 3 in the same car, 4 it fought beside.
+  // share: percent; foughtAgo: it had our V for an enemy; deedAgo, deedMetres:
+  // our V's part in another enemy, that far from it; helpAgo: our V reviving
+  // or down. Seconds, < 0 never.
+  public static native func TookPart(byPlayer: Bool, paid: Bool, elsewhere: Bool, metres: Float, boss: Bool, fighter: Bool, share: Float, hurtAgo: Float, effectAgo: Float, sameCar: Bool, foughtAgo: Float, deedAgo: Float, deedMetres: Float, helpAgo: Float) -> Int32
+  // The share of its health (percent) that is a part.
+  public static native func PartShare(boss: Bool) -> Float
 }

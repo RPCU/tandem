@@ -41,7 +41,9 @@ public class TandemHeldNpc {
 // Our V's takedown action (TandemTakedowns.OurAction), or a refused grab
 // to forget, queued by a wrap for the tick (TandemObjectKind.Takedown).
 public class TandemTakedownNews {
+  // held: by the queue, until the tick takes it (a frame at most)
   public let actor: ref<GameObject>;
+  // held: as the actor
   public let target: ref<GameObject>;
   public let kind: Int32;
   public let name: CName;
@@ -301,13 +303,14 @@ public class TandemTakedowns extends ScriptableSystem {
 
   // Guest: the host's NPC died while our own takedown of its proxy still
   // plays: the proxy dies the game's way once the animation is over
-  // (TandemNpcs.Die asks).
+  // (TandemNpcs.Die asks). One only in our arms (a partner's shot, 1) dies at
+  // once: it stood alive there until 6 s after our grab.
   public func DefersDeath(npc: Uint32, killer: Uint32, pool: Bool) -> Bool {
     if this.m_flushing || this.Owns(npc) {
       return false;
     }
     let held = this.Find(npc);
-    if !IsDefined(held) || held.player != this.m_you || this.m_now - held.since > 6.0 {
+    if !IsDefined(held) || held.player != this.m_you || held.how == 1 || this.m_now - held.since > 6.0 {
       return false;
     }
     ArrayPush(this.m_deferredNpc, npc);
@@ -315,6 +318,11 @@ public class TandemTakedowns extends ScriptableSystem {
     ArrayPush(this.m_deferredPool, pool);
     ArrayPush(this.m_deferredAt, held.since + 6.0);
     return true;
+  }
+
+  // Its owner said it died, and our takedown of it still plays (DefersDeath).
+  public func DeathWaits(npc: Uint32) -> Bool {
+    return ArrayContains(this.m_deferredNpc, npc);
   }
 
   // ---- every frame ----
@@ -506,7 +514,12 @@ public class TandemTakedowns extends ScriptableSystem {
   private func EndSession() -> Void {
     for held in this.m_held {
       // Out of a puppet's arms before the puppet goes.
-      this.Ungrapple(this.BodyOf(held.npc), held);
+      let body = this.BodyOf(held.npc);
+      this.Ungrapple(body, held);
+      // A body of our own world handed over stays: its prompts again.
+      if held.player != this.m_you && IsDefined(body) {
+        TandemTakedowns.Interactions(body, true);
+      }
       TandemNative.HoldPuppet(TandemNative.NpcPuppetId(held.npc), false);
     }
     for npc in this.m_unholdNpc {
@@ -769,11 +782,23 @@ public class TandemTakedowns extends ScriptableSystem {
     } else {
       this.Forget(npc);
       this.Announce(npc, 0u, 0, n"None");
+      this.LiesAnew(npc, kind);
       if kind == 10 {
         this.DisposedLater(npc, this.m_you);
       }
     }
     TandemNative.Log(s"takedowns: our \(TandemTakedowns.KindName(kind)) on \(npc) shown to the guests");
+  }
+
+  // A body of ours dropped (8) or thrown (9): where it then lies is told
+  // anew. It was read for 20 s after its death alone, and one carried later lay
+  // on every game where that game's own let it fall (pair-corpse-pose,
+  // 2026-12-27: 1.9 m apart).
+  private func LiesAnew(npc: Uint32, kind: Int32) -> Void {
+    let body = kind == 8 || kind == 9 ? this.BodyOf(npc) : null;
+    if IsDefined(body) && (body.IsDead() || ScriptedPuppet.IsDefeated(body) || ScriptedPuppet.IsUnconscious(body)) {
+      TandemCorpses.Watch(this.GetGameInstance(), npc, body.GetEntityID());
+    }
   }
 
   private func DisposedLater(npc: Uint32, player: Uint32) -> Void {
@@ -826,7 +851,8 @@ public class TandemTakedowns extends ScriptableSystem {
     let unconscious = IsDefined(body) && ScriptedPuppet.IsUnconscious(body);
     // A proxy is no body of ours to act on: handed to another game between
     // the request's arrival and this tick, its owner answers no more here.
-    let ours = IsDefined(body) && !TandemOwn.IsProxy(this.GetGameInstance(), body.GetEntityID());
+    // Nor is a child (Outcomes.reds IsChild): nobody grabs one.
+    let ours = IsDefined(body) && !TandemOwn.IsProxy(this.GetGameInstance(), body.GetEntityID()) && !TandemOutcomes.IsChild(body);
     return TandemTakedownRules.Early(ours, IsDefined(puppet), IsDefined(held) && held.player != event.player, event.action, dead, defeated, unconscious);
   }
 
@@ -897,6 +923,7 @@ public class TandemTakedowns extends ScriptableSystem {
       ScriptedPuppet.SetBloodPuddleSettings(body, false);
       let held = this.Hold(event.npc, event.player, 3, event.name);
       held.outcome = kind == 5 ? 0 : kind;
+      TandemAssists.Taken(body, puppet);
       held.endAt = this.m_now + 4.0;
       this.NoteActor(event.npc, event.player);
       if kind == 4 {
@@ -918,6 +945,7 @@ public class TandemTakedowns extends ScriptableSystem {
     } else if kind == 6 {
       let held = this.Hold(event.npc, event.player, 4, event.name);
       held.outcome = 6;
+      TandemAssists.Taken(body, puppet);
       held.endAt = this.m_now + 5.0;
       this.NoteActor(event.npc, event.player);
       if Equals(event.name, n"tandem_blunt_hold") {
@@ -960,6 +988,7 @@ public class TandemTakedowns extends ScriptableSystem {
         TandemTakedowns.Throw(game, body, puppet, Vector4(event.dx, event.dy, event.dz, 0.0));
       }
       this.Announce(event.npc, 0u, 0, n"None");
+      this.LiesAnew(event.npc, kind);
       TandemNative.Log(s"takedowns: \(event.npc) \(kind == 9 ? "thrown" : "dropped") by player \(event.player)");
     } else if kind == 10 {
       let held = this.Find(event.npc);
@@ -994,6 +1023,7 @@ public class TandemTakedowns extends ScriptableSystem {
   // carrier's shoulder. `alive`: it fights back (vanilla's break free).
   private func Free(body: ref<NPCPuppet>, held: ref<TandemHeldNpc>, alive: Bool) -> Void {
     let game = this.GetGameInstance();
+    TandemAssists.Taken(body, null);
     this.Ungrapple(body, held);
     if held.mounted {
       TandemTakedowns.Unmount(game, body);
@@ -1124,6 +1154,9 @@ public class TandemTakedowns extends ScriptableSystem {
       drop.id = n"forceDropBody";
       drop.value = true;
       GetPlayer(this.GetGameInstance()).QueueEvent(drop);
+      // It lies here where our V let it fall, and on every other game where it
+      // lay: back there (pair-corpse-pose 2026-12-27: 8.8 m off for good).
+      TandemCorpses.PutBack(this.GetGameInstance(), event.npc);
     } else if (kind == 3 || kind == 4 || kind == 5 || kind == 6) && IsDefined(proxy) && !proxy.IsDead() {
       GameInstance.GetWorkspotSystem(this.GetGameInstance()).SendFastExitSignal(proxy);
     }
@@ -1206,13 +1239,24 @@ public class TandemTakedowns extends ScriptableSystem {
   }
 
   // Nobody else grabs, takes down or finishes what another player holds.
+  // Let go, it has the prompts the game gives it as it attaches
+  // (ToggleInteractionLayers: a boss's and a massive target's for those
+  // alone, none for a vendor); one down or dead has none, as the game took
+  // them (OnIncapacitated).
   public static func Interactions(proxy: ref<ScriptedPuppet>, on: Bool) -> Void {
+    if on && (proxy.IsIncapacitated() || proxy.IsDead()) {
+      return;
+    }
     proxy.EnableInteraction(n"Grapple", on);
     proxy.EnableInteraction(n"TakedownLayer", on);
     proxy.EnableInteraction(n"AerialTakedown", on);
-    proxy.EnableInteraction(n"NewPerkFinisherLayer", on);
-    proxy.EnableInteraction(n"BossTakedownLayer", on);
-    proxy.EnableInteraction(n"MassiveTargetTakedownLayer", on);
+    if on {
+      proxy.TandemOwnLayers();
+      return;
+    }
+    proxy.EnableInteraction(n"NewPerkFinisherLayer", false);
+    proxy.EnableInteraction(n"BossTakedownLayer", false);
+    proxy.EnableInteraction(n"MassiveTargetTakedownLayer", false);
   }
 
   // (test) tools/game.sh cmd takedown grab|kill|knockout|release|finisher|
@@ -1300,6 +1344,12 @@ public class TandemTakedowns extends ScriptableSystem {
     let health = GameInstance.GetStatPoolsSystem(this.GetGameInstance()).GetStatPoolValue(Cast<StatsObjectID>(target.GetEntityID()), gamedataStatPoolType.Health, true) / 100.0;
     this.Act(player, target, kind, name, none, noEntity, health, Vector4(forward.X * 100.0, forward.Y * 100.0, 20.0, 0.0));
   }
+}
+
+// The takedown prompts the game gives this body as it attaches.
+@addMethod(ScriptedPuppet)
+public final func TandemOwnLayers() -> Void {
+  this.ToggleInteractionLayers();
 }
 
 // ---- the vanilla paths that move, animate or kill an NPC (our V's side) ----

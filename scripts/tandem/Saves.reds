@@ -85,6 +85,13 @@ public class TandemSaves {
     }
   }
 
+  // A guest in a session, or waiting in the host's world for a lost line to
+  // come back: the session goes on for its saves, none of the game's is made
+  // and none is loaded.
+  private func Guest() -> Bool {
+    return (this.m_system.You() != 0u && !TandemNative.IsHost()) || TandemNative.Waiting();
+  }
+
   public func Locked() -> Bool {
     return this.m_locked;
   }
@@ -102,7 +109,7 @@ public class TandemSaves {
       return false;
     }
     let step = TandemProgress.LeaveStep();
-    let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
+    let guest = this.Guest();
     return TandemSaveRules.ExitOwes(guest, step, TandemProgress.LeaveOwed());
   }
 
@@ -132,7 +139,7 @@ public class TandemSaves {
     this.m_dry = dry;
     this.m_checkpoint = false;
     TandemNative.Log(s"exit: \(name) held: our V is saved first\(dry ? " (dry)" : "")");
-    if this.m_system.You() != 0u && !TandemNative.IsHost() {
+    if this.Guest() {
       this.m_system.CoopLeaveSaying("Exit-Saving");
     } else {
       TandemCoop.Notice(this.m_game, "Exit-Saving");
@@ -163,6 +170,23 @@ public class TandemSaves {
     return true;
   }
 
+  // The pause menu's Exit, held for the tick (Coop.reds), or for the frame
+  // while a partner's pause menu holds our world and our tick (Pause.reds).
+  public func TakeExit() -> Void {
+    let asked = TandemProgress.TakeExit();
+    if asked != 0 && IsDefined(this.m_system) {
+      this.BeginExit(asked, false);
+    }
+  }
+
+  // A save the player asked for as a guest (the save keys, Coop.reds), held
+  // and taken as the Exit is.
+  public func TakeSave() -> Void {
+    if TandemProgress.TakeSave() {
+      this.GuestSave(false);
+    }
+  }
+
   // Four times a second, in a session or not (TandemSystem.OnTick).
   public func Tick() -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetEngineTime(this.m_game));
@@ -170,17 +194,10 @@ public class TandemSaves {
       return;
     }
     this.m_lastTick = now;
-    // The pause menu's Exit, held for the tick (Coop.reds).
-    let asked = TandemProgress.TakeExit();
-    if asked != 0 {
-      this.BeginExit(asked, false);
-    }
-    // A save the player asked for as a guest (the save keys, Coop.reds).
-    if TandemProgress.TakeSave() {
-      this.GuestSave(false);
-    }
+    this.TakeExit();
+    this.TakeSave();
     this.CheckpointTick(now);
-    let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
+    let guest = this.Guest();
     if TandemSaveRules.OfferEnds(this.m_offering, guest, now, this.m_offerUntil) {
       this.EndOffer();
     }
@@ -221,12 +238,12 @@ public class TandemSaves {
     }
     this.m_left = left;
     let wanted = this.m_exit != 0 || this.m_checkpoint;
-    let action = TandemProgress.LeaveTick(now, guest, this.m_chosen, left, blocked, this.m_asked ? this.m_saved : 0, wanted);
+    let action = TandemProgress.LeaveTick(now, guest, this.m_chosen, left, blocked, this.m_asked ? this.m_saved : 0, wanted, !guest && this.PackSettling(), this.m_system.Joining(), this.m_system.Hosting());
     this.m_locked = TandemProgress.LeaveLocked();
     switch action {
       case 1:
         TandemNative.Log(s"save: back from co-op: our own world is back, saving unlocked (leave = \(TandemSaves.ModeName())\(wanted ? ", a save wanted" : ""))");
-        if TandemSaveRules.OffersSave(wanted, TandemProgress.LeaveMode()) {
+        if TandemSaveRules.OffersSave(wanted, TandemProgress.LeaveMode()) && !this.m_system.InSession() {
           this.Offer(now);
         }
         break;
@@ -244,6 +261,7 @@ public class TandemSaves {
         this.RecordOnLeave();
         TandemNative.Log(TandemWorldOverlay.TripHome() ? "save: home: loading our own save (the host's world is never saved)" : "save: back from co-op: saved; loading that save");
         GameInstance.GetSystemRequestsHandler().LoadLastCheckpoint(true);
+        this.m_system.HomeLoads();
         break;
       case 5:
         this.m_asked = false;
@@ -293,7 +311,7 @@ public class TandemSaves {
     if !IsDefined(this.m_system) {
       return;
     }
-    let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
+    let guest = this.Guest();
     let overlay = TandemWorldOverlay.Overlay();
     let why = guest && !overlay ? this.GuestBlocker() : "";
     let underway = this.m_exit != 0 || this.m_checkpoint;
@@ -336,6 +354,15 @@ public class TandemSaves {
     let money = IsDefined(player) ? GameInstance.GetTransactionSystem(this.m_game).GetItemQuantity(player, MarketSystem.Money()) : -1;
     TandemNative.Log(s"save: guest: our V is saved (its record written whole, money \(money)); the host's world is not, the join's save stays our world's");
     TandemText.NoticeAs(this.m_game, SimpleMessageType.Neutral, 8.0, "Saves-GuestCharacter");
+  }
+
+  // Our V's pack changed a moment ago: what it used may be in neither the
+  // pack nor its effect (UsedForGood.reds, Settling).
+  private func PackSettling() -> Bool {
+    let story = TandemStorySystem.Get(this.m_game);
+    let world = IsDefined(story) ? story.HostWorld() : null;
+    let record = IsDefined(world) ? world.Record() : null;
+    return IsDefined(record) && record.PackSettling();
   }
 
   // Home (the host's world applied): our V's record as it leaves, written

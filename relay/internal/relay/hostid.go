@@ -23,6 +23,7 @@ import (
 	"crypto/subtle"
 	"encoding/binary"
 	"net/netip"
+	"slices"
 	"time"
 )
 
@@ -33,6 +34,52 @@ type hostBinding struct {
 	open   bool
 	seen   time.Time
 	source netip.Prefix
+	// The sessions this one goes on from (HostID's was), the newest last.
+	was []sessionWas
+}
+
+type sessionWas struct {
+	secret [SecretSize]byte
+	until  time.Time
+}
+
+// A guest away as its host moved asks for two minutes (the game's
+// sessionrules::ComeBack); a router that gives several addresses in a row
+// makes as many sessions.
+const (
+	hostWasFor  = 5 * time.Minute
+	maxHostsWas = 4
+)
+
+// sessionOfGuest: the secret says it was in this host's session: the one now,
+// or one it goes on from. Every one is compared, in constant time.
+func (b *hostBinding) sessionOfGuest(secret [SecretSize]byte, now time.Time) bool {
+	if secret == [SecretSize]byte{} {
+		return false // (JoinHost from who was in none)
+	}
+	in := subtle.ConstantTimeCompare(b.secret[:], secret[:])
+	for _, was := range b.was {
+		same := subtle.ConstantTimeCompare(was.secret[:], secret[:])
+		if now.Before(was.until) {
+			in |= same
+		}
+	}
+	return in == 1
+}
+
+// goesOnFrom notes the session this one (secret) goes on from, by the word of
+// the key's holder (the ID is the key's hash), who names that session's secret;
+// zeros: none. Its time runs from the first word of it: a refresh says it again.
+func (b *hostBinding) goesOnFrom(was, secret [SecretSize]byte, now time.Time) {
+	noted := slices.ContainsFunc(b.was, func(w sessionWas) bool { return w.secret == was })
+	if b.secret != secret && !noted && b.secret != was {
+		b.was = nil // another session: the guests of those before are not its own
+	}
+	if was == [SecretSize]byte{} || was == secret || noted {
+		return
+	}
+	b.was = append(b.was, sessionWas{was, now.Add(hostWasFor)})
+	b.was = b.was[max(len(b.was)-maxHostsWas, 0):]
 }
 
 // HostIDOf is a host key's ID: what the host's guests are told.
@@ -67,22 +114,38 @@ func (s *Server) hostStateOf(b *hostBinding, now time.Time) byte {
 	if b == nil || now.Sub(b.seen) > s.cfg.HostIDTTL {
 		return HostOffline
 	}
-	if !b.at.IsValid() {
-		sess := s.sessions[b.secret]
-		if sess == nil {
-			return HostOffline
-		}
-		sess.mu.RLock()
-		full := len(sess.guests) >= s.cfg.MaxGuests
-		sess.mu.RUnlock()
-		if full {
-			return HostOnline
-		}
+	there, room := s.hostThere(b)
+	if !there {
+		return HostOffline
 	}
-	if !b.open {
+	if !b.open || !room(now) {
 		return HostOnline
 	}
 	return HostJoinable
+}
+
+// hostThere: its session is here, or elsewhere by its word; whether it has
+// room (a guest that is gone makes some: registerGuest).
+func (s *Server) hostThere(b *hostBinding) (there bool, room func(time.Time) bool) {
+	if b.at.IsValid() {
+		return true, func(time.Time) bool { return true }
+	}
+	sess := s.sessions[b.secret]
+	return sess != nil, func(now time.Time) bool {
+		return len(sess.guests) < s.cfg.MaxGuests || s.silentFor(s.longestSilent(sess), now) >= goneAfter
+	}
+}
+
+// joins: whether this JoinHost gets the session: joinable by its ID, or asked
+// by one of its guests (sessionOfGuest) with room for it. The answer to any
+// other is hostStateOf's, whatever secret it named: nothing tells that the
+// host moved.
+func (s *Server) joins(b *hostBinding, d datagram, state byte, now time.Time) bool {
+	if state != HostOnline {
+		return state == HostJoinable
+	}
+	_, room := s.hostThere(b)
+	return b.sessionOfGuest(d.secret, now) && room(now)
 }
 
 // bindHost answers a host's HostID: bound (HostBound with its state), sent
@@ -115,6 +178,7 @@ func (s *Server) bindHost(out []byte, from, who netip.AddrPort, d datagram, now 
 		s.hostsBySource[source]++
 		s.log.Info("host ID bound", "host", from, "bound", len(s.hosts))
 	}
+	b.goesOnFrom(d.was, d.secret, now)
 	b.secret, b.at, b.open, b.seen = d.secret, d.at, d.flags&FlagHostOpen != 0, now
 	return appendHostState(out, typeHostBound, s.hostStateOf(b, now)), true
 }
@@ -167,7 +231,7 @@ func (s *Server) lookupHost(out []byte, from, who netip.AddrPort, d datagram, no
 	}
 	b := s.hosts[d.hostID]
 	state := s.hostStateOf(b, now)
-	if d.kind == typeJoinHost && state == HostJoinable {
+	if d.kind == typeJoinHost && s.joins(b, d, state, now) {
 		return appendHostSession(out, b.secret, b.at), true
 	}
 	return appendHostState(out, typeHostState, state), true

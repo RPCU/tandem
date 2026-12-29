@@ -24,9 +24,13 @@ pcmd teleport "$(awk -v x="$x" 'BEGIN { print x + 400.0 }')" "$y" "$z"
 await_pvalue pgone = none 22 device "$device" where
 mark
 pmark
-cmd device hack distract "$device"
+# 30 s, not its own 13: the partner's way back is a loading screen of 7 to
+# 11 s, and its copy streamed in 4 s after it (2026-12-25: 0.8 s before the
+# 13 s were over). On 2026-12-26 they were over 3.5 s after a slower load:
+# nothing glitching was left to show.
+cmd device hack distract "$device" 30
 expect "devices: $device [A-Za-z]+ hacked by our V \\(distraction, [0-9.]+ s\\): told" 10
-# Back while it glitches (it lasts its length from our hack's start).
+# Back while it glitches.
 pat "$(awk -v x="$x" 'BEGIN { print x + 4.0 }') $y $z"
 # Its copy streams in first (the partner's world was still paused behind
 # the teleport's loading screen when its state was asked, 2026-11-29).

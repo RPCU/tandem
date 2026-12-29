@@ -1,6 +1,9 @@
 #include "tandem/trade.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <span>
 #include <utility>
 
 namespace tandem::trade {
@@ -90,11 +93,45 @@ void Table::Finish(proto::TradeId id) {
     m_over.pop_front();
 }
 
+int Table::Deal::Awaited() const {
+  if (state != State::Committed)
+    return -1;
+  const int other = 1 - lead;
+  if (off) // the other holds its side again first
+    return !applied[other] && Here(other) && (applied[lead] || Here(lead)) ? other : -1;
+  if (!applied[lead])
+    return Here(lead) ? lead : -1;
+  return !applied[other] && Here(other) ? other : -1;
+}
+
+void Table::Tell(const Deal &deal, std::vector<Out> &out) {
+  if (const int side = deal.Awaited(); side >= 0)
+    out.push_back({deal.party[side], proto::TradeCommit{.id = deal.id,
+                                                        .first = deal.offers[0],
+                                                        .second = deal.offers[1],
+                                                        .hold = deal.off}});
+}
+
+void Table::CallOff(Deal &deal, std::vector<Out> &out) {
+  const int other = 1 - deal.lead;
+  if (deal.off || deal.applied[deal.lead])
+    return;
+  deal.off = true;
+  if (deal.party[other] != proto::kNoPlayer)
+    out.push_back(Say(deal, other, proto::TradeVerb::Close, proto::TradeReason::Gone));
+}
+
 bool Table::Busy(proto::PlayerId player) const {
-  for (const auto &[id, deal] : m_deals)
-    if (const int side = Side(deal, player);
-        side >= 0 && (deal.state != State::Committed || deal.Waits(side)))
+  for (const auto &[id, deal] : m_deals) {
+    const int side = Side(deal, player);
+    if (side < 0)
+      continue;
+    if (deal.state != State::Committed || deal.Awaited() == side)
       return true;
+    // Its side is held until the first one's answer.
+    if (side != deal.lead && !deal.off && !deal.applied[side] && deal.Here(side))
+      return true;
+  }
   return false;
 }
 
@@ -104,7 +141,7 @@ void Table::CapUnsettled() {
     std::size_t kept = 0;
     const Deal *oldest = nullptr;
     for (const auto &[id, deal] : m_deals) {
-      if (deal.state != State::Committed || deal.Waits(0) || deal.Waits(1))
+      if (deal.state != State::Committed || deal.Awaited() >= 0)
         continue;
       ++kept;
       if (!oldest || deal.sinceUs < oldest->sinceUs)
@@ -178,10 +215,19 @@ std::vector<Out> Table::On(proto::PlayerId from, const proto::Trade &trade, std:
     // After the commit there is no way back: the commit reaches it again.
     // Over: the one that came back is not who made it (no line of it in its
     // V's record): kept for a later return under that name.
+    // Short: it was, but its side is not whole any more: nothing more moves,
+    // for either, and both are told.
     if (deal.state == State::Committed) {
-      if (trade.reason == TradeReason::Over && deal.Waits(side) && !deal.name[side].empty()) {
+      if (trade.reason == TradeReason::Short && deal.Awaited() == side) {
+        if (deal.party[other] != proto::kNoPlayer)
+          out.push_back(Say(deal, other, TradeVerb::Close, TradeReason::Short));
+        Finish(trade.id);
+      } else if (trade.reason == TradeReason::Over && deal.Awaited() == side &&
+                 !deal.name[side].empty()) {
         deal.away[side] = true;
         deal.party[side] = proto::kNoPlayer;
+        if (side == deal.lead)
+          CallOff(deal, out);
         CapUnsettled();
       }
       break;
@@ -198,6 +244,15 @@ std::vector<Out> Table::On(proto::PlayerId from, const proto::Trade &trade, std:
     break;
   }
   case TradeVerb::Confirm: {
+    if (deal.off && side != deal.lead && deal.state == State::Committed) {
+      // Its side is held again: the first one's turn, or its own.
+      deal.off = false;
+      deal.sinceUs = deal.resentUs = nowUs;
+      if (!deal.applied[deal.lead] && !deal.Here(deal.lead))
+        CallOff(deal, out);
+      Tell(deal, out);
+      break;
+    }
     if (deal.state != State::Open || deal.confirmed[side])
       break;
     if (trade.mine != deal.offers[side].revision || trade.theirs != deal.offers[other].revision) {
@@ -246,10 +301,8 @@ std::vector<Out> Table::On(proto::PlayerId from, const proto::Trade &trade, std:
     deal.state = State::Committed;
     deal.sinceUs = deal.resentUs = nowUs;
     ++m_committed;
-    const proto::TradeCommit commit{
-        .id = deal.id, .first = deal.offers[0], .second = deal.offers[1]};
-    out.push_back({deal.party[0], commit});
-    out.push_back({deal.party[1], commit});
+    deal.lead = LeadOf(deal.offers[0]);
+    Tell(deal, out);
     break;
   }
   case TradeVerb::Withdraw:
@@ -270,10 +323,15 @@ std::vector<Out> Table::On(proto::PlayerId from, const proto::Trade &trade, std:
                                       .theirs = deal.offers[other].revision}});
     break;
   case TradeVerb::Applied:
-    if (deal.state == State::Committed) {
+    // (The second one's, before the first has answered, is about nothing.)
+    if (deal.state == State::Committed && !deal.applied[side] &&
+        (side == deal.lead || deal.applied[deal.lead])) {
       deal.applied[side] = true;
+      deal.sinceUs = deal.resentUs = nowUs;
       if (deal.applied[other])
         Finish(trade.id);
+      else
+        Tell(deal, out);
     }
     break;
   }
@@ -317,20 +375,27 @@ std::vector<Out> Table::Drop(proto::PlayerId player, proto::TradeReason reason,
     if (side < 0)
       continue;
     if (deal.state == State::Committed) {
-      // Decided: it stands. A player that is gone answers once it is back,
-      // if it comes back (Back); with no name to know it by, never.
+      // Decided. The first to apply it gone unanswered, it is off for the
+      // other. A player that is gone answers once it is back, if it comes back
+      // (Back); with no name to know it by, never.
       if (reason != proto::TradeReason::Gone)
         continue;
-      if (!deal.applied[side] && !name.empty()) {
+      const bool named = !name.empty();
+      if (!deal.applied[side] && named) {
         deal.away[side] = true;
         deal.name[side] = name;
-        // (Its id may be another player's soon.)
-        deal.party[side] = proto::kNoPlayer;
-      } else {
-        deal.applied[side] = true;
-        if (deal.applied[1 - side])
-          finished.push_back(id);
       }
+      if (side == deal.lead && !deal.applied[side]) {
+        CallOff(deal, out);
+        if (!named)
+          finished.push_back(id);
+      } else if (!deal.applied[side] && !named) {
+        deal.applied[side] = true; // nobody to tell it to
+      }
+      if (deal.applied[0] && deal.applied[1])
+        finished.push_back(id);
+      // (Its id may be another player's soon: the other side's, back.)
+      deal.party[side] = proto::kNoPlayer;
       continue;
     }
     out.push_back(Say(deal, 1 - side, proto::TradeVerb::Close, reason));
@@ -358,13 +423,162 @@ std::vector<Out> Table::Back(proto::PlayerId player, const std::string &name, st
       deal.away[side] = false;
       deal.party[side] = player;
       deal.offers[side].player = player;
+      // (Nor another's who had that id: each side finds itself by it.)
+      if (deal.offers[1 - side].player == player)
+        deal.offers[1 - side].player = proto::kNoPlayer;
       deal.sinceUs = deal.resentUs = nowUs;
-      out.push_back({player, proto::TradeCommit{
-                                 .id = id, .first = deal.offers[0], .second = deal.offers[1]}});
-      break; // (one side of a trade is one player's)
+      Tell(deal, out); // it, or the other one, whose side is held first
+      break;           // (one side of a trade is one player's)
     }
   }
   return out;
+}
+
+std::vector<Unsettled>
+Table::LeftOver(proto::PlayerId host,
+                const std::function<std::string(proto::PlayerId)> &nameOf) const {
+  std::vector<std::pair<std::uint64_t, Unsettled>> found;
+  for (const auto &[id, deal] : m_deals) {
+    if (deal.state != State::Committed || (deal.applied[0] && deal.applied[1]))
+      continue;
+    Unsettled left{.commit = {.id = id, .first = deal.offers[0], .second = deal.offers[1]}};
+    bool known = true;
+    for (const int side : {0, 1}) {
+      auto &offer = side == 0 ? left.commit.first : left.commit.second;
+      const bool hosts = offer.player == host;
+      if (!hosts)
+        offer.player = proto::kNoPlayer;
+      left.applied[side] = deal.applied[side];
+      if (deal.applied[side])
+        continue;
+      if (hosts) {
+        known = known && deal.off;
+        continue;
+      }
+      left.name[side] =
+          deal.party[side] == proto::kNoPlayer ? deal.name[side] : nameOf(deal.party[side]);
+      known = known && !left.name[side].empty();
+    }
+    if (known)
+      found.emplace_back(deal.sinceUs, std::move(left));
+  }
+  std::ranges::stable_sort(found, {}, &std::pair<std::uint64_t, Unsettled>::first);
+  std::vector<Unsettled> list;
+  const auto from = found.size() > kUnsettledSaved ? found.size() - kUnsettledSaved : 0;
+  for (auto i = from; i < found.size(); ++i)
+    list.push_back(std::move(found[i].second));
+  return list;
+}
+
+void Table::Keep(const std::vector<Unsettled> &list) {
+  // (Older than any of this session: their place in the list is their time.)
+  std::uint64_t order = 0;
+  for (const auto &left : list) {
+    const auto id = left.commit.id;
+    ++order;
+    if (m_deals.contains(id) || IsOver(id) || (left.applied[0] && left.applied[1]))
+      continue;
+    Deal deal{.id = id, .state = State::Committed, .sinceUs = order, .resentUs = order};
+    deal.offers[0] = left.commit.first;
+    deal.offers[1] = left.commit.second;
+    for (const int side : {0, 1}) {
+      deal.confirmed[side] = true;
+      deal.applied[side] = left.applied[side];
+      deal.name[side] = left.name[side];
+      // (The host's V is here; its side, not applied, is in its inventory.)
+      if (deal.offers[side].player == m_host)
+        deal.party[side] = m_host;
+      else
+        deal.away[side] = !left.applied[side];
+    }
+    deal.lead = LeadOf(deal.offers[0]);
+    const int other = 1 - deal.lead;
+    deal.off = !deal.applied[other] && (deal.party[other] == m_host || !deal.applied[deal.lead]);
+    m_deals.emplace(id, std::move(deal));
+  }
+  CapUnsettled();
+}
+
+namespace {
+// The first word: what these are, and of which protocol.
+constexpr std::uint64_t kUnsettledMark = 0x54524C46ull << 32 | proto::kProtocolVersion;
+
+void PutBytes(std::vector<std::uint64_t> &words, std::span<const std::byte> bytes) {
+  words.push_back(bytes.size());
+  for (std::size_t i = 0; i < bytes.size(); i += 8) {
+    std::uint64_t word = 0;
+    for (std::size_t j = 0; j < 8 && i + j < bytes.size(); ++j)
+      word |= std::to_integer<std::uint64_t>(bytes[i + j]) << (8 * j);
+    words.push_back(word);
+  }
+}
+
+std::optional<std::vector<std::byte>> TakeBytes(std::span<const std::uint64_t> &words) {
+  if (words.empty() || words[0] > (words.size() - 1) * 8)
+    return std::nullopt;
+  std::vector<std::byte> bytes(static_cast<std::size_t>(words[0]));
+  for (std::size_t i = 0; i < bytes.size(); ++i)
+    bytes[i] = static_cast<std::byte>(words[1 + i / 8] >> (8 * (i % 8)) & 0xFF);
+  words = words.subspan(1 + (bytes.size() + 7) / 8);
+  return bytes;
+}
+} // namespace
+
+std::vector<std::uint64_t> PackedUnsettled(const std::vector<Unsettled> &list,
+                                           proto::PlayerId host) {
+  std::vector<std::uint64_t> words;
+  if (list.empty())
+    return words;
+  words.push_back(kUnsettledMark);
+  for (const auto &left : list) {
+    words.push_back(std::uint64_t{left.applied[0]} | std::uint64_t{left.applied[1]} << 1 |
+                    std::uint64_t{left.commit.first.player == host} << 2 |
+                    std::uint64_t{left.commit.second.player == host} << 3);
+    for (const auto &name : left.name)
+      PutBytes(words, std::as_bytes(std::span(name)));
+    PutBytes(words, proto::Encode(proto::Message(left.commit)));
+  }
+  return words;
+}
+
+std::vector<Unsettled> UnpackedUnsettled(const std::vector<std::uint64_t> &words,
+                                         proto::PlayerId host) {
+  std::vector<Unsettled> list;
+  if (words.empty() || words[0] != kUnsettledMark)
+    return list;
+  std::span<const std::uint64_t> rest(words);
+  rest = rest.subspan(1);
+  while (!rest.empty() && list.size() < kUnsettledSaved) {
+    const auto flags = rest[0];
+    rest = rest.subspan(1);
+    Unsettled left;
+    for (auto &name : left.name) {
+      const auto bytes = TakeBytes(rest);
+      if (!bytes)
+        return list;
+      for (const auto b : *bytes)
+        name.push_back(static_cast<char>(b));
+    }
+    const auto bytes = TakeBytes(rest);
+    if (!bytes)
+      return list;
+    const auto message = proto::Decode(*bytes);
+    const auto *commit = message ? std::get_if<proto::TradeCommit>(&*message) : nullptr;
+    if (!commit)
+      return list;
+    left.commit = *commit;
+    left.commit.first.player = flags >> 2 & 1 ? host : proto::kNoPlayer;
+    left.commit.second.player = flags >> 3 & 1 ? host : proto::kNoPlayer;
+    bool whole = Valid(left.commit.first) && Valid(left.commit.second);
+    for (const int side : {0, 1}) {
+      left.applied[side] = (flags >> side & 1) != 0;
+      whole = whole &&
+              (left.applied[side] || (flags >> (2 + side) & 1) != 0 || !left.name[side].empty());
+    }
+    if (whole)
+      list.push_back(std::move(left));
+  }
+  return list;
 }
 
 std::vector<Out> Table::Tick(std::uint64_t nowUs) {
@@ -373,20 +587,18 @@ std::vector<Out> Table::Tick(std::uint64_t nowUs) {
   for (auto &[id, deal] : m_deals) {
     const auto age = nowUs - deal.sinceUs;
     if (deal.state == State::Committed) {
-      if (!deal.Waits(0) && !deal.Waits(1))
+      const int side = deal.Awaited();
+      if (side < 0)
         continue; // kept for a return
       if (age >= kCommitGiveUpUs) {
         // Told for a minute: its game is not listening. Its Applied still
         // counts, and it is told again if it leaves and comes back.
-        for (const int side : {0, 1})
-          deal.away[side] = deal.away[side] || deal.Waits(side);
+        deal.away[side] = true;
+        if (side == deal.lead)
+          CallOff(deal, out);
       } else if (nowUs - deal.resentUs >= kResendUs) {
         deal.resentUs = nowUs;
-        const proto::TradeCommit commit{
-            .id = deal.id, .first = deal.offers[0], .second = deal.offers[1]};
-        for (const int side : {0, 1})
-          if (deal.Waits(side))
-            out.push_back({deal.party[side], commit});
+        Tell(deal, out);
       }
       continue;
     }
@@ -651,6 +863,11 @@ Seat::Heard Seat::On(const proto::Message &message, std::uint64_t nowUs) {
     heard.events.push_back({Kind::Asked, m_with, proto::TradeReason::None});
     return heard;
   }
+  if (trade->verb == proto::TradeVerb::Close && trade->reason == proto::TradeReason::Short &&
+      (trade->id != m_id || m_state == State::None)) {
+    heard.events.push_back({Kind::Short, trade->from, trade->reason});
+    return heard;
+  }
   if (trade->id != m_id || m_state == State::None) {
     // About a trade we are not in (any more): if the other side still is
     // (our close was lost), it is told, through the host.
@@ -710,6 +927,27 @@ Seat::Heard Seat::On(const proto::Message &message, std::uint64_t nowUs) {
   case proto::TradeVerb::Applied:
     break;
   }
+  return heard;
+}
+
+Seat::Heard Seat::Hold(const proto::TradeCommit &commit) {
+  Heard heard;
+  const bool first = commit.first.player == m_you;
+  if (m_you == proto::kNoPlayer || (!first && commit.second.player != m_you) ||
+      (Holding() && m_held.id != commit.id))
+    return heard;
+  const auto &mine = first ? commit.first : commit.second;
+  const auto &theirs = first ? commit.second : commit.first;
+  if (!Holding()) {
+    m_held = mine;
+    heard.events.push_back({Event::Kind::Held, theirs.player, proto::TradeReason::None});
+  }
+  heard.send.push_back(proto::Trade{.id = commit.id,
+                                    .from = m_you,
+                                    .to = theirs.player,
+                                    .verb = proto::TradeVerb::Confirm,
+                                    .mine = mine.revision,
+                                    .theirs = theirs.revision});
   return heard;
 }
 

@@ -2,15 +2,35 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <iterator>
+#include <map>
+#include <string>
 
 namespace tandem::puppets {
+namespace {
+// The game's hash of a name, and of a resource path in its lower case.
+constexpr std::uint64_t Fnv(std::string_view text, std::uint64_t hash = 0xCBF29CE484222325) {
+  for (const unsigned char c : text)
+    hash = (hash ^ c) * 0x100000001B3;
+  return hash;
+}
+} // namespace
+
 Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now) {
   if (!dressed)
     return Look::Dress;
   if (lookChanged)
     return Look::Redress;
   return !bodyOn && now >= lookRetryAt ? Look::Retry : Look::Keep;
+}
+
+Piece PieceStep(bool loaded, bool failed, bool isAppearance, float waited) {
+  if (loaded)
+    return isAppearance ? Piece::Wear : Piece::LeaveOff;
+  if (failed)
+    return Piece::Wear;
+  return waited >= kPieceLoads ? Piece::LeaveOff : Piece::Wait;
 }
 
 std::vector<proto::ShapePart> ShapeSteps(const std::vector<proto::ShapePart> &worn,
@@ -30,6 +50,12 @@ Dressed DressStep(bool clothesOn, float waited, bool again, bool needed) {
   if (clothesOn || needed)
     return Dressed::Show;
   return waited >= (again ? kRedressMost : kDressMost) ? Dressed::Late : Dressed::Wait;
+}
+
+std::vector<proto::ShapePart> ShownShape(std::vector<proto::ShapePart> shape, bool chestCovered) {
+  if (chestCovered)
+    std::erase_if(shape, [](const auto &part) { return part.region == Fnv("breast"); });
+  return shape;
 }
 
 Relook RelookStep(bool wears, std::uint64_t worn, std::uint64_t wanted) {
@@ -69,13 +95,15 @@ Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now) {
   return !hidden || now >= armsCheckAt ? Arms::Hide : Arms::Keep;
 }
 
-namespace {
-// The game's hash of a name, and of a resource path in its lower case.
-constexpr std::uint64_t Fnv(std::string_view text, std::uint64_t hash = 0xCBF29CE484222325) {
-  for (const unsigned char c : text)
-    hash = (hash ^ c) * 0x100000001B3;
-  return hash;
+Plates PlatesStep(bool settled, bool seen, float since) {
+  if (since >= kPlatesHeldS)
+    return Plates::Done;
+  if (!settled)
+    return Plates::Hold;
+  return seen ? Plates::Done : Plates::Go;
 }
+
+namespace {
 constexpr std::string_view kBodies = "base\\characters\\common\\player_base_bodies\\appearances\\";
 constexpr std::uint64_t Body(std::string_view app) { return Fnv(app, Fnv(kBodies)); }
 // The skins of the creator; an app names an appearance for each, by body.
@@ -98,7 +126,72 @@ std::string_view SkinOf(const std::vector<proto::AppearanceKey> &look, bool male
             return skin;
   return {};
 }
+
+// The game's name of an eye, lash or brow app that ArchiveXL renames
+// (its PlayerCustomization{Eyes,Lashes,Brows}Fix.xl; research appearance.md
+// §13.500), any other as it is.
+std::uint64_t GamesApp(std::uint64_t resource) {
+  static const auto kRenamed = [] {
+    std::map<std::uint64_t, std::uint64_t> renamed;
+    const std::string heads = "characters\\head\\player_base_heads\\appearances\\head\\";
+    const auto add = [&](const std::string &part, const std::string &rest) {
+      for (const char *body : {"_pwa", "_pma"})
+        renamed[Fnv("archive_xl\\" + heads + part + body + rest)] =
+            Fnv("base\\" + heads + part + rest);
+    };
+    add("he_000", "__basehead.app");
+    add("hel_000", "__basehead.app");
+    for (int brow = 1; brow <= 13; ++brow)
+      add("eyebrows\\heb_000", std::format("__basehead_{:02}.app", brow));
+    return renamed;
+  }();
+  const auto found = kRenamed.find(resource);
+  return found == kRenamed.end() ? resource : found->second;
+}
+
+bool Has(const std::vector<proto::AppearanceKey> &look, const proto::AppearanceKey &key) {
+  return std::ranges::any_of(look, [&](const proto::AppearanceKey &other) {
+    return other.definition == key.definition && GamesApp(other.resource) == GamesApp(key.resource);
+  });
+}
 } // namespace
+
+bool SameLook(const std::vector<proto::AppearanceKey> &worn,
+              const std::vector<proto::AppearanceKey> &wanted) {
+  const auto within = [](const auto &look, const auto &other) {
+    return std::ranges::all_of(look, [&](const auto &key) { return Has(other, key); });
+  };
+  return !worn.empty() && worn.size() == wanted.size() && within(worn, wanted) &&
+         within(wanted, worn);
+}
+
+std::optional<ArmsSwap> ArmsAlone(const std::vector<proto::AppearanceKey> &worn,
+                                  const std::vector<proto::AppearanceKey> &wanted) {
+  // What one has and the other lacks, wherever each stands in it: a look read
+  // again may name the same head in another order. All of it after the torso.
+  const auto lacks = [](const std::vector<proto::AppearanceKey> &look,
+                        const std::vector<proto::AppearanceKey> &other)
+      -> std::optional<std::vector<proto::AppearanceKey>> {
+    const auto torso =
+        std::ranges::find(look, Body("t0_000_base__full.app"), &proto::AppearanceKey::resource);
+    std::vector<proto::AppearanceKey> out;
+    for (auto key = look.begin(); key != look.end(); ++key) {
+      if (Has(other, *key) || Has(out, *key))
+        continue;
+      if (torso == look.end() || key <= torso)
+        return std::nullopt;
+      out.push_back(*key);
+    }
+    return out;
+  };
+  auto off = lacks(worn, wanted), on = lacks(wanted, worn);
+  if (!off || !on)
+    return std::nullopt;
+  ArmsSwap swap{std::move(*off), std::move(*on)};
+  if (swap.off.empty() || swap.on.empty())
+    return std::nullopt;
+  return swap;
+}
 
 std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::AppearanceKey> &look,
                                                 bool male, DrawnArms arms) {
@@ -107,18 +200,23 @@ std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::Appeara
   // appearance names.
   struct Drawn {
     std::string_view base, cyberware, nails;
+    std::string_view strikes; // its blades, cable, knuckles or round
   };
   static constexpr Drawn kDrawn[] = {
       {},
       {"arms\\mantisblade\\a0_000_unholstered_mantisblade__base.app",
        "arms\\mantisblade\\a0_000_unholstered_mantisblade__cyberware_01.app",
-       "arms\\mantisblade\\a0_000_unholstered_mantisblade__nails.app"},
+       "arms\\mantisblade\\a0_000_unholstered_mantisblade__nails.app",
+       "a0_003__mantisblade\\appearances\\a0_003_wa__mantisblades_edge.app"},
       {"arms\\strong_arms\\a0_000_unholstered_strong_arms__base.app",
-       "arms\\strong_arms\\a0_000_unholstered_strong_arms__cyberware_01.app", ""},
-      {"arms\\monowire_whip\\a0_000_unholstered_monowire_whip.app", "", ""},
+       "arms\\strong_arms\\a0_000_unholstered_strong_arms__cyberware_01.app", "",
+       "a0_005__strongarms\\appearances\\a0_005_wa_strongarms_knuckles.app"},
+      {"arms\\monowire_whip\\a0_000_unholstered_monowire_whip.app", "", "",
+       "a0_002__monowire_whip\\appearances\\a0_002_wa__monowire_whip_cable.app"},
       {"arms\\launcher\\a0_000_unholstered_launcher__base.app",
        "arms\\launcher\\a0_000_unholstered_launcher__cyberware_01.app",
-       "arms\\launcher\\a0_000_unholstered_launcher__nails.app"},
+       "arms\\launcher\\a0_000_unholstered_launcher__nails.app",
+       "a0_006__launcher\\entities\\appearances\\a0_006_ma__launcher_fragment.app"},
   };
   const auto index = static_cast<std::size_t>(arms);
   const auto skin = SkinOf(look, male);
@@ -133,7 +231,83 @@ std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::Appeara
   for (const auto &key : look)
     if (!drawn.nails.empty() && key.resource == Body("a0_000_base__nails.app"))
       keys.push_back({Body(drawn.nails), key.definition});
+  keys.push_back({Fnv(drawn.strikes, Fnv("base\\characters\\cyberware\\player\\")),
+                  Fnv(male ? "male_base" : "female_base")});
   return keys;
+}
+
+DrawnArms DrawnArmsOf(std::string_view armsGroup) {
+  return armsGroup == "holstered_mantis"     ? DrawnArms::Mantis
+         : armsGroup == "holstered_strong"   ? DrawnArms::Strong
+         : armsGroup == "holstered_nanowire" ? DrawnArms::Nanowire
+         : armsGroup == "holstered_launcher" ? DrawnArms::Launcher
+                                             : DrawnArms::None;
+}
+
+std::string_view DrawnGroup(DrawnArms arms) {
+  switch (arms) {
+  case DrawnArms::Mantis:
+    return "unholstered_mantis";
+  case DrawnArms::Strong:
+    return "unholstered_strong";
+  case DrawnArms::Nanowire:
+    return "unholstered_nanowire";
+  case DrawnArms::Launcher:
+    return "unholstered_launcher";
+  case DrawnArms::None:
+    break;
+  }
+  return {};
+}
+
+std::string ElementGroup(DrawnArms arms, std::string_view element) {
+  const auto drawn = DrawnGroup(arms);
+  if (drawn.empty())
+    return {};
+  const bool known = element == "chemical" || element == "electric" || element == "thermal";
+  return "elemental_" + std::string(drawn.substr(drawn.find('_') + 1)) + "_" +
+         std::string(known ? element : "base");
+}
+
+std::vector<proto::AppearanceKey>
+DrawnArmsToWear(const proto::Appearance &appearance, bool male, DrawnArms arms,
+                const std::function<bool(std::uint64_t resource)> &has) {
+  std::vector<proto::AppearanceKey> keys;
+  if (arms == DrawnArms::None)
+    return keys;
+  const bool said =
+      appearance.drawnArms == static_cast<std::uint8_t>(arms) && !appearance.drawn.empty();
+  bool lacks = !said;
+  if (said)
+    for (const auto &key : appearance.drawn) {
+      // (The nails of a hand: the monowire's group names the plain ones, or
+      // the first-person ones, which a look in third person has already.)
+      if (key.resource == Body("a0_000_fpp__nails.app") ||
+          std::ranges::contains(appearance.look, key) || std::ranges::contains(keys, key))
+        continue;
+      if (has(key.resource))
+        keys.push_back(key);
+      else
+        lacks = true;
+    }
+  if (!lacks)
+    return keys;
+  auto plain = DrawnArmsKeys(appearance.look, male, arms);
+  return plain.empty() ? keys : plain;
+}
+
+FeetSplit SplitFeet(const std::vector<proto::AppearanceKey> &look, bool shod) {
+  constexpr auto kRaised = Body("l0_000_base__full.app"), kFlat = Body("l0_000_base__cs_flat.app");
+  if (!std::ranges::contains(look, kRaised, &proto::AppearanceKey::resource) ||
+      !std::ranges::contains(look, kFlat, &proto::AppearanceKey::resource))
+    return {look, {}};
+  FeetSplit split;
+  for (const auto &key : look)
+    if (key.resource != kRaised && key.resource != kFlat)
+      split.look.push_back(key);
+    else if (key.resource == (shod ? kRaised : kFlat))
+      split.feet.push_back(key);
+  return split;
 }
 
 bool Reseats(bool dressed, bool seatChanged) { return dressed && seatChanged; }
@@ -216,6 +390,10 @@ FootAct FootStep(bool ours, float since, float again, bool inView) {
   return FootAct::Rebuild;
 }
 
+bool LostController(bool controlled, bool ours, bool held) { return controlled && !ours && !held; }
+
+bool LostForGood(float lostFor) { return lostFor >= kLostFor; }
+
 bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
   return seatPosed != 0 && posed <= seatPosed + kSeatPoseUs && since < kSeatPoseWait;
 }
@@ -284,6 +462,30 @@ SeatEnd SeatMoveEnd(bool mounted, bool inSeatSlot, bool inSeatWorkspot, float la
 
 float ReattachDelay(float sinceHardExit) {
   return sinceHardExit >= 0.f && sinceHardExit < kHardExitSeconds ? 0.1f : 0.5f;
+}
+
+std::uint64_t ArmColoursOf(int first, int second) {
+  if (first < 0 || second < 0)
+    return 0;
+  return proto::kArmColoursOn | (static_cast<std::uint64_t>(first) & 0xFFFFFF) << 24 |
+         (static_cast<std::uint64_t>(second) & 0xFFFFFF);
+}
+
+SceneArmColours::Step SceneArmColours::Next(bool ours, bool gameSet,
+                                            std::span<const Partner> there) {
+  if (gameSet)
+    m_on = 0;
+  const auto styled = [](const Partner &partner) { return partner.colours != 0; };
+  auto worn = std::ranges::find_if(
+      there, [&](const Partner &partner) { return styled(partner) && partner.player == m_whose; });
+  if (worn == there.end())
+    worn = std::ranges::find_if(there, styled);
+  const auto wanted = ours || worn == there.end() ? 0 : worn->colours;
+  m_whose = wanted ? worn->player : proto::kNoPlayer;
+  if (wanted == m_on)
+    return Step::Keep;
+  m_on = wanted;
+  return wanted ? Step::Theirs : Step::Ours;
 }
 
 bool ObstacleOn(bool mounted, bool away) { return !mounted && !away; }

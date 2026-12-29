@@ -5,9 +5,9 @@
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20
-# The harness's friendly fire (off), whatever an earlier scenario left.
-cmd coop set friendly_fire off
-expect 'setting: friendly_fire = off' 10
+# The default friendly fire (on), whatever an earlier scenario left.
+cmd coop set friendly_fire on
+expect 'setting: friendly_fire = on' 10
 $game key 1 >/dev/null
 expect 'pause: our pause menu opened, pausing everyone' 12
 happened "$(since | grep -c 'pause: our pause menu opened, pausing everyone' || true)" 'pause menu opened by its key in a session'
@@ -19,7 +19,7 @@ expect 'coop: pause menu page settings: \[Enemy health: x1\.6\]' 10
 expect 'coop: pause menu page settings: .*\[Enemy damage: x1\.0\]' 5
 expect 'coop: pause menu page settings: .*\[Detection: x1\.2\]' 5
 expect 'coop: pause menu page settings: .*\[Level gap: 8\]' 5
-expect 'coop: pause menu page settings: .*\[Friendly fire: off\]' 5
+expect 'coop: pause menu page settings: .*\[Friendly fire: on\]' 5
 expect 'coop: pause menu page settings: .*\[Friends may join: ' 5
 expect 'coop: pause menu page settings: .*\] \[Name and screen\] \[Back\][[:space:]]*$' 5
 reject 'coop: pause menu page settings: .*\[(Recorder|Relay|Sharing|Pings|Join code|Direct link|Story|Private scenes|Sandevistan|Race car)'
@@ -83,8 +83,8 @@ expect 'coop: setting enemy_scaling_health changed' 10
 mark
 cmd coop pick friendly fire
 expect 'coop: setting friendly_fire changed' 10
-expect 'coop: pause menu page settings: .*\[Friendly fire: on\]' 10
-expect_peer "the session's rules: friendly fire on, .*level gap [0-9]+" 15
+expect 'coop: pause menu page settings: .*\[Friendly fire: off\]' 10
+expect_peer "the session's rules: friendly fire off, .*level gap [0-9]+" 15
 pause 1 # settle: the page drawn before its one read (the reject reads that read's lines)
 cmd coop menu shown
 expect 'coop: pause menu shows page settings as built: 8 rows' 10
@@ -92,8 +92,8 @@ reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
 shot settings-changed
 mark
 cmd coop pick friendly fire
-expect 'coop: pause menu page settings: .*\[Friendly fire: off\]' 10
-expect_peer "the session's rules: friendly fire off" 15
+expect 'coop: pause menu page settings: .*\[Friendly fire: on\]' 10
+expect_peer "the session's rules: friendly fire on" 15
 # The technical knobs are tandem.ini's alone.
 cmd coop pick recorder
 expect 'coop: pause menu: no item recorder' 10

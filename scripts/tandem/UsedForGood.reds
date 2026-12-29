@@ -25,14 +25,92 @@ public let m_tandemUsedStamina: Int32;
 @addField(PlayerPuppet)
 public let m_tandemUsedMemory: Int32;
 
+// Something came into our V's pack or left it since the tick last looked
+// (OnItemAddedToInventory, Loot.reds; OnItemBeingRemovedFromInventory).
+@addField(PlayerPuppet)
+public let m_tandemPackMoved: Bool;
+
+// Something our V gained since: an item, more of a stack, eddies. Not ammo,
+// which comes and goes in every fight and has no effect on V to wait for.
+@addField(PlayerPuppet)
+public let m_tandemPackGained: Bool;
+
+// (By the hooks: the V's own fields alone.)
+@addMethod(PlayerPuppet)
+public func TandemPackCame(data: wref<gameItemData>) -> Void {
+  if !IsDefined(data) || !data.HasTag(n"Ammo") {
+    this.m_tandemPackMoved = true;
+    this.m_tandemPackGained = true;
+  }
+}
+
+// job thread safe: writes a field of the V it runs on; the tick reads it.
+@wrapMethod(PlayerPuppet)
+protected cb func OnItemBeingRemovedFromInventory(evt: ref<ItemBeingRemovedEvent>) -> Bool {
+  if !IsDefined(evt.itemData) || !evt.itemData.HasTag(n"Ammo") {
+    this.m_tandemPackMoved = true;
+  }
+  return wrappedMethod(evt);
+}
+
+// A stack grown or shrunk: the eddies most of all.
+// job thread safe: writes fields of the V it runs on; the tick reads them.
+@wrapMethod(PlayerPuppet)
+protected cb func OnItemChangedEvent(evt: ref<ItemChangedEvent>) -> Bool {
+  if evt.difference > 0 {
+    this.TandemPackCame(evt.itemData);
+  }
+  return wrappedMethod(evt);
+}
+
 public class TandemUsedForGood {
   // By kind; always four.
   private let m_counts: array<Int32>;
+  // When the pack last changed, as the tick saw it (world time; before the
+  // first: long ago).
+  private let m_movedAt: Float;
+  // When our V last gained something (as above), and the levels it had then.
+  private let m_gainedAt: Float;
+  private let m_levels: Int32;
+  private let m_levelsAt: Float;
 
   public static func New() -> ref<TandemUsedForGood> {
     let used = new TandemUsedForGood();
     used.m_counts = [0, 0, 0, 0];
+    used.m_movedAt = -100.0;
+    used.m_gainedAt = -100.0;
+    used.m_levels = -1;
     return used;
+  }
+
+  public func SinceMoved(game: GameInstance) -> Float {
+    return EngineTime.ToFloat(GameInstance.GetSimTime(game)) - this.m_movedAt;
+  }
+
+  public func SinceGain(game: GameInstance) -> Float {
+    return EngineTime.ToFloat(GameInstance.GetSimTime(game)) - this.m_gainedAt;
+  }
+
+  // A level more, of V or of one of its skills: a gain. Its XP alone is not
+  // (it comes with every shot): the steady write has it. Asked twice a second.
+  private func TakeLevels(player: ref<PlayerPuppet>, now: Float) -> Void {
+    if now - this.m_levelsAt < 0.5 && now >= this.m_levelsAt {
+      return;
+    }
+    this.m_levelsAt = now;
+    let data = PlayerDevelopmentSystem.GetData(player);
+    if !IsDefined(data) {
+      return;
+    }
+    let levels = 0;
+    let kinds = TandemVRecord.XpKinds();
+    for kind in kinds {
+      levels += Max(data.GetProficiencyLevel(kind), 0);
+    }
+    if this.m_levels >= 0 && levels > this.m_levels {
+      this.m_gainedAt = now;
+    }
+    this.m_levels = levels;
   }
 
   public static func NameOf(kind: Int32) -> String {
@@ -55,6 +133,16 @@ public class TandemUsedForGood {
     if !IsDefined(player) {
       return;
     }
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(player.GetGame()));
+    if player.m_tandemPackMoved {
+      player.m_tandemPackMoved = false;
+      this.m_movedAt = now;
+    }
+    if player.m_tandemPackGained {
+      player.m_tandemPackGained = false;
+      this.m_gainedAt = now;
+    }
+    this.TakeLevels(player, now);
     let noted = [player.m_tandemUsedCarry, player.m_tandemUsedHealth, player.m_tandemUsedStamina, player.m_tandemUsedMemory];
     player.m_tandemUsedCarry = 0;
     player.m_tandemUsedHealth = 0;

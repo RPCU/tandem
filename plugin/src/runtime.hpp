@@ -22,6 +22,7 @@
 #include "tandem/revive.hpp"
 #include "tandem/rigpose.hpp"
 #include "tandem/session.hpp"
+#include "tandem/session_rules.hpp"
 #include "tandem/timebubble.hpp"
 #include "tandem/traffic.hpp"
 #include "tandem/vehicle.hpp"
@@ -313,6 +314,16 @@ public:
   // Back to tandem.ini's choice (the main menu shows: a menu choice was for
   // the game the player left).
   void ResetChoice();
+  // A guest whose line is lost waits for its session (sessionrules::ComeBack):
+  // the net thread's tries and the host's welcome move it, a stop ends it.
+  bool WaitForHost(std::string_view why, std::string host);
+  void ComeBackTried(std::string_view why);
+  void CameBack();
+  void ComeBackOver();
+  void ComeBackLying(); // game thread: our V is down through the wait
+  bool WaitingForHost() const;
+  float WaitingLeft() const;
+  std::string WaitingFor() const;
   SessionChoice Choice() const;
   Config::Role ChosenRole() const;
   // Game thread (co-op menu): the chosen join arrives beside the host
@@ -460,6 +471,13 @@ public:
   std::vector<proto::CorpsePose> TakeCorpseArrivals();
   std::optional<proto::CorpsePose> CorpseOf(proto::NpcId npc);
   void ForgetCorpse(proto::NpcId npc);
+  // A body its owner cannot read (proto::CorpseSeen). An owner's ask of us:
+  // taken once by Corpses.reds. The answers to ours: the one that counts
+  // (presence::SeenRests), kept as CorpseOf too.
+  void PushCorpseSeen(const proto::CorpseSeen &seen);
+  std::vector<proto::NpcId> TakeCorpseAsks();
+  void AskCorpse(proto::NpcId npc);
+  std::optional<proto::CorpsePose> TakeCorpseSeen(proto::NpcId npc);
   // A ledger death's body at rest (proto::DeathPose), by its entity: the
   // newest of each, for the death's body Ledger.reds lays.
   void PushDeathPose(const proto::DeathPose &pose);
@@ -681,6 +699,9 @@ public:
   void PushTrafficStates(const proto::TrafficStates &states);
   void ForgetTraffic(proto::TrafficId id);
   // Where to draw a shared vehicle now (game thread).
+  // How fast the world of the game that runs it goes, by its newest state (0:
+  // not known).
+  float TrafficWorldRate(proto::TrafficId id);
   sync::VehicleView TrafficOf(proto::TrafficId id);
   // Its lamps, horn and doors (proto::kTrafficLamps) as its owner showed them
   // at the moment it is drawn at (game thread; 0 when nothing says).
@@ -748,7 +769,13 @@ public:
   proto::VehicleCombat SeatCombatOf(proto::PlayerId player);
   // Pushes between players' cars (vehiclecombat::BumpLedger): our car
   // touched `player`'s copy; another's report of a push; the pushes due.
-  void NoteContact(proto::PlayerId player);
+  void NoteContact(proto::PlayerId player, float strength);
+  void NoteJolt(proto::PlayerId player, float change);
+  // The same for the street's cars we run, by vehicle: a partner's car ran
+  // into one, on our screen (NoteStreetContact), on its own (PushStreetBump).
+  void NoteStreetContact(proto::TrafficId id, float strength);
+  void PushStreetBump(const proto::TrafficHit &hit);
+  std::vector<vehiclecombat::BumpLedger::Push> TakeDueStreetPushes();
   void PushBump(const proto::VehicleBump &bump);
   std::vector<vehiclecombat::BumpLedger::Push> TakeDuePushes();
   std::vector<proto::Message> TakeNpcOutbox();
@@ -969,6 +996,10 @@ public:
   void PushRemote(const proto::PlayerState &state, bool recovered = false);
   void ForgetRemote(proto::PlayerId player);
   sync::View ViewOf(proto::PlayerId player);
+  // The host-clock moment this frame draws that player at: its car's while it
+  // sits in one drawn here (behind by its own states' pace), else its body's.
+  // 0: neither. What else is drawn of it (its eyes: optics.hpp) goes with it.
+  std::uint64_t DrawnMomentUs(proto::PlayerId player);
   std::optional<sync::TrackStats> StatsOf(proto::PlayerId player);
 
   // The session clock (tandem/host_clock.hpp), set by the net thread: the
@@ -1108,6 +1139,8 @@ private:
   std::vector<std::pair<std::string, std::string>> m_pendingSettings;
   bool m_nameAsked{false};
   std::unique_ptr<NetThread> m_net;
+  mutable std::mutex m_waitLock; // of its own: the net thread's tries take it too
+  sessionrules::ComeBack m_comeBack;
   SessionChoice m_choice; // m_lock
   SessionStatus m_status; // m_lock
   mutable std::mutex m_recentLock;
@@ -1164,14 +1197,15 @@ private:
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::VehicleRadio>> m_radios; // m_lock
   std::optional<proto::World> m_localWorld;                                          // m_lock
   std::optional<proto::World> m_hostWorld;                                           // m_lock
-  std::uint32_t m_hostWorldChanges{};                                                // m_lock
-  std::vector<proto::Message> m_npcOutbox;                                           // m_lock
-  std::vector<NpcStatesOut> m_npcStates;                                             // m_lock
-  std::vector<proto::Message> m_streetOutbox;                                        // m_lock
-  std::set<proto::TrafficId> m_racerSpawns;                                          // m_lock
-  std::vector<proto::TrafficStates> m_trafficStates;                                 // m_lock
-  std::vector<StreetEvent> m_streetEvents;                                           // m_lock
-  std::vector<proto::TrafficLights> m_lightsIn;                                      // m_lock
+  std::uint64_t m_hostWorldAtUs{};                   // m_lock: when it came
+  std::uint32_t m_hostWorldChanges{};                // m_lock
+  std::vector<proto::Message> m_npcOutbox;           // m_lock
+  std::vector<NpcStatesOut> m_npcStates;             // m_lock
+  std::vector<proto::Message> m_streetOutbox;        // m_lock
+  std::set<proto::TrafficId> m_racerSpawns;          // m_lock
+  std::vector<proto::TrafficStates> m_trafficStates; // m_lock
+  std::vector<StreetEvent> m_streetEvents;           // m_lock
+  std::vector<proto::TrafficLights> m_lightsIn;      // m_lock
   mutable std::mutex m_lightsLock;               // a light's hook: never held across an engine call
   std::vector<proto::TrafficLight> m_lightsSaid; // m_lightsLock
   std::vector<std::uint64_t> m_lightsFollowed; // sorted                             // m_lightsLock
@@ -1197,14 +1231,15 @@ private:
   proto::VehicleRef m_ownCarRef{};                               // m_lock: OwnBodies' vehicle
   std::map<proto::VehicleRef, bool> m_ownSaidDestroyed;          // m_lock: this session's last word
   vehiclecombat::Explosions m_explosions;                        // m_lock: across sessions
-  std::map<proto::VehicleRef, proto::VehicleDamage> m_vehicleDamage;           // m_lock
-  std::map<proto::VehicleRef, proto::Gunner> m_gunners;                        // m_lock
-  std::map<proto::VehicleRef, proto::GunnerAim> m_aims;                        // m_lock
-  std::map<proto::PlayerId, proto::VehicleCombat> m_seatCombat;                // m_lock
-  vehiclecombat::BumpLedger m_bumps;                                           // m_lock
-  std::vector<consistency::Timed<proto::PlayerHit>> m_playerHits;              // m_lock
-  std::vector<proto::Message> m_hackOutbox;                                    // m_lock
-  std::vector<HackEvent> m_hackEvents;                                         // m_lock
+  std::map<proto::VehicleRef, proto::VehicleDamage> m_vehicleDamage; // m_lock
+  std::map<proto::VehicleRef, proto::Gunner> m_gunners;              // m_lock
+  std::map<proto::VehicleRef, proto::GunnerAim> m_aims;              // m_lock
+  std::map<proto::PlayerId, proto::VehicleCombat> m_seatCombat;      // m_lock
+  vehiclecombat::BumpLedger m_bumps;                                 // m_lock
+  vehiclecombat::BumpLedger m_streetBumps;                        // m_lock; by vehicle, not player
+  std::vector<consistency::Timed<proto::PlayerHit>> m_playerHits; // m_lock
+  std::vector<proto::Message> m_hackOutbox;                       // m_lock
+  std::vector<HackEvent> m_hackEvents;                            // m_lock
   std::vector<std::pair<proto::PlayerId, proto::NpcActionReply>> m_npcReplies; // m_lock
   std::vector<ActionEvent> m_actionEvents;                                     // m_lock
   mutable std::mutex m_heldLock;
@@ -1233,6 +1268,8 @@ private:
   std::map<proto::NpcId, proto::PoseState> m_actorOut;    // m_posesLock
   std::map<proto::NpcId, proto::CorpsePose> m_corpses;    // m_posesLock
   std::vector<proto::CorpsePose> m_corpseArrivals;        // m_posesLock
+  std::vector<proto::NpcId> m_corpseAsks;                 // m_posesLock
+  presence::SeenRests m_corpseSeen;                       // m_posesLock
   std::map<std::uint64_t, proto::DeathPose> m_deathPoses; // m_posesLock
   std::uint32_t m_actorPosesIn{};                         // m_posesLock
   std::map<std::uint64_t, RigSample> m_rigOut;            // m_posesLock, by npc and part

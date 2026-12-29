@@ -49,6 +49,9 @@ public abstract class VmStubsReviveDown {
     if Equals(feature, "pose stream") {
       return TandemVmGetInt("streamOff") == 0;
     }
+    if Equals(feature, "activity marks") {
+      return TandemVmGetInt("marksOff") == 0;
+    }
     if Equals(feature, "slide guard") {
       return false;
     }
@@ -68,6 +71,48 @@ public abstract class VmStubsReviveDown {
   // kHold 10 s.
   public static func TandemReviveRules_Progress(now: Float, since: Float) -> Float {
     return (now - since) / 10.0;
+  }
+
+  public static func TandemReviveRules_Held(life: Int32, release: Bool) -> Bool {
+    return life != 0 && !release;
+  }
+
+  public static func TandemNative_SendRevive(player: Uint32, step: Int32) -> Void {
+    TandemVmSetStr("revive sent", s"\(player) \(step)");
+  }
+
+  public static func TandemReviveRules_Moving(car: Bool, sunken: Bool, testNoSpot: Bool, partnerSpeed: Float) -> Bool {
+    return car && !sunken && !testNoSpot && partnerSpeed > 2.0;
+  }
+
+  // "noSpot": 0 wait, 1 near, 2 far.
+  public static func TandemReviveRules_NoSpotOf(moving: Bool, refused: Bool, now: Float, since: Float) -> Int32 {
+    return TandemVmGetInt("noSpot");
+  }
+
+  public static func TandemReviveRules_NoSpotWhy(testNoSpot: Bool, sunken: Bool, moving: Bool, car: Bool) -> Int32 {
+    return 4;
+  }
+
+  public static func TandemReviveRules_DownAtWaiting(downAt: Float, dt: Float, now: Float) -> Float {
+    return MinF(MaxF(downAt + dt, now - 20.0), now);
+  }
+
+  public static func TandemReviveRules_Started(since: Float, now: Float) -> Float {
+    return since < 0.0 ? now : since;
+  }
+
+  public static func TandemReviveRules_Able(life: Int32, you: Uint32, mounted: Bool, elsewhere: Bool) -> Bool {
+    return life == 0 && you != 0u && !mounted && !elsewhere;
+  }
+
+  public static func TandemReviveRules_FarRipperdoc(phases: array<Int32>, distances: array<Float>, test: Bool) -> Int32 {
+    return ArraySize(phases) > 0 ? 0 : -1;
+  }
+
+  // Dry everywhere.
+  public static func AIScriptUtils_GetWaterLevel(gameInstance: GameInstance, position: Vector3, out waterLevel: Float) -> Bool {
+    return false;
   }
 
   // kReviverStale 40 s.
@@ -129,7 +174,155 @@ public func VmTestDownedPoses(now: Float) -> String {
   return s"\(ArraySize(this.m_downBodies) > 0 ? "kept" : "none") \(ArraySize(this.m_downBodies) > 0 && this.m_downBodies[0].lies ? "ours" : "theirs")";
 }
 
+@addMethod(TandemRevive)
+public func VmTestNoSpot() -> Bool {
+  return this.NoSpot(GetPlayer(this.m_game), 2u, "Judy", "out of combat", null, false);
+}
+
+// (The game's own death: its state machine and stat pools.)
+@addMethod(TandemRevive)
+public func VmTestEnded(why: String) -> String {
+  this.m_life = 2;
+  this.m_lost = true;
+  this.m_dying = false;
+  this.SessionEnded(why);
+  return this.m_dying ? "dies" : (this.m_lost ? "waits" : "neither");
+}
+
+// The clock the revive's times are read on, after a tick at `now` (one that
+// does nothing else: our V is dying).
+@addMethod(TandemRevive)
+public func VmTestClock(now: Float) -> Float {
+  let dying = this.m_dying;
+  this.m_dying = true;
+  this.Tick(now, 1u);
+  this.m_dying = dying;
+  return this.m_now;
+}
+
+@addMethod(TandemRevive)
+public func VmTestAble() -> Bool {
+  this.m_you = 1u;
+  return this.AbleToRevive(GetPlayer(this.m_game));
+}
+
+@addMethod(TandemRevive)
+public func VmTestHolding(player: Uint32) -> Uint32 {
+  this.m_holding = player;
+  this.m_holdAt = this.m_now;
+  return player;
+}
+
+@addMethod(TandemRevive)
+public func VmTestLies() -> Bool {
+  return this.LiesWaiting(GetPlayer(this.m_game));
+}
+
+@addMethod(TandemSystem)
+public func VmTestSayWaiting() -> Void {
+  this.m_waited = false;
+  this.m_you = 0u;
+  this.SayWaiting();
+}
+
+// A map with no ripperdoc and no fast travel point (a new V's).
+public class VmBareMap extends MappinSystem {
+  public func GetMappins(target: gamemappinsMappinTargetType, out mappins: array<ref<IMappin>>) -> Void {}
+}
+
 public class TandemVmTestReviveDown {
+  // Out, no spot beside the partner, and nowhere far to get up at: it lay there
+  // until the partner came to ground our world knows.
+  public static func TestNowhereToGetUp() -> Void {
+    let revive = VmRevive.Scene(0);
+    TandemVmSet("GetMappinSystem", new VmBareMap());
+    revive.VmTestState(true, 2, -1000.0, 1u, 100.0);
+    TandemVmSetInt("noSpot", 2);
+    let up = revive.VmTestNoSpot();
+    TandemVmAssert(up, "up all the same");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "revive: respawn near (out of combat): where we lie"), "near where it lies: " + TandemVmGetStr("log"));
+  }
+
+  // Everyone down, our V waits two minutes for the host's reload. A host that
+  // said goodbye reloads nothing: no reason to lie there.
+  public static func TestTheHostQuitsWithEveryoneDown() -> Void {
+    let revive = VmRevive.Scene(2);
+    TandemVmEqualStr(revive.VmTestEnded("the host is gone"), "waits", "a line lost, a crash: it may be back");
+    TandemVmEqualStr(revive.VmTestEnded("left the session"), "dies", "the host left");
+    TandemVmEqualStr(revive.VmTestEnded("the game closed"), "dies", "the host quit its game");
+  }
+
+  // A lost line waited for with our V down: the plugin hears that it lies there
+  // (20 s, not two minutes), and the player reads what comes. Up: neither.
+  public static func TestDownAsTheLineIsLost() -> Void {
+    let revive = VmRevive.Scene(0);
+    let system = TandemVmGet("system:TandemSystem") as TandemSystem;
+    system.m_revive = revive;
+    TandemVmSetInt("waitingDown", 0);
+    TandemVmSetInt("waiting", 20);
+    TandemVmAssert(!revive.VmTestLies(), "up: it waits on its feet");
+    TandemVmEqualInt(TandemVmGetInt("waitingDown"), 0, "the whole wait");
+    system.VmTestSayWaiting();
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Session-Waiting: "), TandemVmGetStr("notice"));
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    TandemVmAssert(revive.VmTestLies(), "down: it lies there");
+    TandemVmEqualInt(TandemVmGetInt("waitingDown"), 1, "said to the plugin");
+    system.VmTestSayWaiting();
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Session-WaitingDown: "), TandemVmGetStr("notice"));
+    TandemVmSetInt("waiting", 0);
+  }
+
+  // Somebody's pause menu holds the world, and our tick: the 120 s, a hold and
+  // the cooldown stand still with it. A partner's pause of two minutes got a
+  // downed V up as it closed.
+  public static func TestAPauseCountsForNothing() -> Void {
+    let revive = VmRevive.Scene(0);
+    let began = revive.VmTestClock(100.0);
+    TandemVmEqualInt(RoundF((revive.VmTestClock(100.25) - began) * 1000.0), 250, "it runs with our tick");
+    TandemVmEqualInt(RoundF((revive.VmTestClock(230.0) - began) * 1000.0), 250, "130 s of pause");
+    TandemVmEqualInt(RoundF((revive.VmTestClock(230.25) - began) * 1000.0), 500, "and it runs again");
+  }
+
+  // The key we held was let go under the menu, unheard: the revive was done
+  // without it.
+  public static func TestAPauseEndsOurHold() -> Void {
+    let revive = VmRevive.Scene(1);
+    revive.VmTestClock(100.0);
+    revive.VmTestHolding(2u);
+    revive.VmTestClock(100.5);
+    TandemVmEqualInt(Cast<Int32>(revive.m_holding), 2, "a hitch leaves it");
+    revive.VmTestClock(112.0);
+    TandemVmEqualInt(Cast<Int32>(revive.m_holding), 0, "a pause ends it");
+    TandemVmEqualStr(TandemVmGetStr("revive sent"), "2 1", "told to the one we held");
+  }
+
+  // A menu seen for a second: too short for the clock to tell, its key let go
+  // unheard all the same.
+  public static func TestOurMenuEndsOurHold() -> Void {
+    let revive = VmRevive.Scene(1);
+    let system = TandemVmGet("system:TandemSystem") as TandemSystem;
+    system.m_revive = revive;
+    revive.VmTestClock(100.0);
+    revive.VmTestHolding(2u);
+    system.NotePauseMenu(true);
+    TandemVmEqualInt(Cast<Int32>(revive.m_holding), 0, "it ends as the menu opens");
+    TandemVmEqualStr(TandemVmGetStr("revive sent"), "2 1", "told to the one we held");
+    revive.VmTestClock(101.0);
+    revive.VmTestHolding(2u);
+    system.NotePauseMenu(false);
+    TandemVmEqualInt(Cast<Int32>(revive.m_holding), 2, "its close ends nothing");
+  }
+
+  // The hub leaves the world running, and our tick: no revive under it.
+  public static func TestNoReviveUnderTheHub() -> Void {
+    let revive = VmRevive.Scene(1);
+    let ui = GameInstance.GetBlackboardSystem(GetGameInstance()).Get(GetAllBlackboardDefs().UI_System);
+    TandemVmAssert(revive.VmTestAble(), "able");
+    ui.SetBool(GetAllBlackboardDefs().UI_System.IsInMenu, true);
+    TandemVmAssert(!revive.VmTestAble(), "not under the hub");
+    ui.SetBool(GetAllBlackboardDefs().UI_System.IsInMenu, false);
+  }
+
   // Her puppet is to lie and never gets into the workspot: said once, 8 s
   // later, as a fallback; without a body of hers here, nothing is.
   public static func TestADownedPuppetThatWouldNotLie() -> Void {

@@ -407,6 +407,14 @@ bool KeepsSeat(bool seated, bool street, bool mine);
 // What came with it, put on its body: an effect our game has, not worn yet;
 // its time left, when it has some.
 bool RestoreEffect(bool valid, bool worn);
+// Whom it is put on it from. A damage over time's ticks are its putter's:
+// that game's own effect goes on ticking on its proxy, sent as strikes. From
+// nobody, ours ticked beside them, twice the damage, and ended the NPC by
+// nobody's hand; from its giver's body here (a V's puppet: its hits here are
+// dropped, one game computes each) it burns and hurts nothing; with no such
+// body (its giver gone) it is not put on. Anything else: from nobody.
+enum class RestoreFrom : std::uint8_t { NotPut = 0, Nobody = 1, Giver = 2 };
+RestoreFrom RestoreFromWhom(bool damageOverTime, bool giverHere);
 bool RestoreTime(bool valid, float remaining);
 // Hostile to that player (bit player - 1 of the mask).
 bool HostileTo(std::int32_t mask, std::uint32_t player);
@@ -593,9 +601,15 @@ bool FollowsSeat(bool ready, bool dead, bool down, bool seen);
 inline constexpr float kBodySettle = 1.0f;
 inline constexpr float kBodyRetry = 0.25f;
 float BodySettle(float bodyAt, float now); // when to look again, -1: settled
-// One seat a second, game-wide (kSeatEvery), and none into a street car's
+// One seat at a time, game-wide (kSeatEvery), and none into a street car's
 // body that came less than kFreshCar ago: when to look again, -1: seat it.
-inline constexpr float kSeatEvery = 1.0f;
+// One a second let a queue grow without end where our V rides through
+// traffic: 188 riders came in 134 s, 67 never sat, 90 % of the others within
+// 10.8 s, and 29 % of the moving cars within 25 m had nobody inside; four a
+// second keep up (that log's arrivals reckoned: 1 never, 90 % within 1.6 s,
+// 2026-12-26). The rate was one a second for a crash that took three seated in one
+// tick, since answered by the slide guard (engine/npcs.md §13.154).
+inline constexpr float kSeatEvery = 0.25f;
 inline constexpr float kFreshCar = 2.0f;
 inline constexpr float kSeatRetry = 0.5f;
 float SeatGate(bool streetCar, float shownFor, float gateAt, float now);
@@ -733,6 +747,25 @@ inline constexpr float kSeatCheck = 0.5f;
 inline constexpr float kSeatLost = 1.0f;
 inline constexpr std::int32_t kSeatTries = 5;
 Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float now);
+// A rider in its seat is drawn by its bones, not by what it was told: its
+// hips' height over its body's root. Two games through Watson, 2026-12-26:
+// 0.65 to 0.68 m sitting, 0.86 to 1.01 upright through the car's roof (28 of
+// 31 in view), told the seat's stance and animations alike. A body the camera
+// has not seen reads as upright, or as nonsense: it is animated while it is
+// looked at. In its seat's own workspot, as the engine seats its riders, 0.04
+// to 0.16. Not judged (`judged` false: a bike's, whose hips were not
+// measured; a player's own passenger; a quest's), and one that must be seen
+// (`must`: it fights, or acts in a scene): drawn kSitSettle after it sat.
+enum class Hips : std::uint8_t { Unread = 0, Sits = 1, Upright = 2 };
+inline constexpr float kHipsLow = -0.3f, kHipsUpright = 0.8f, kHipsHigh = 1.2f; // m
+Hips ReadHips(bool found, float overRoot);
+enum class Draws : std::uint8_t { Wait = 0, Draw = 1, Never = 2 };
+inline constexpr float kSitSettle = 0.3f, kUprightWait = 5.f; // s
+// `sat`: seconds since it was told to sit. Never: kept out of sight, said;
+// looked at still, and drawn should its hips come down.
+Draws DrawsRider(Hips hips, bool judged, bool must, float sat);
+// One drawn already, upright at two looks: out of sight again.
+bool HidesRider(Hips before, Hips now, bool judged, bool must);
 // A character's body of ours to delete, waiting on the game's frame for its
 // scene (npcs.md, "Bodies taken away"). `quiet`: the dispose gate lets it
 // (attached, no scene request pending, the scene not detaching) and no

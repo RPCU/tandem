@@ -10,6 +10,10 @@
 #include "tandem/protocol.hpp"
 
 #include <cstdint>
+#include <functional>
+#include <optional>
+#include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -18,6 +22,10 @@ namespace tandem::puppets {
 // else, hidden for want of a body, a stand-in looked for again when due.
 enum class Look : std::uint8_t { Keep = 0, Dress = 1, Redress = 2, Retry = 3 };
 Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now);
+// What a body shows of its player's shape: a chosen breast size on a bare
+// chest alone, as the game's own V (a garment is cut for the default one: a
+// big one came through a shirt and a jacket, seen 2026-12-24).
+std::vector<proto::ShapePart> ShownShape(std::vector<proto::ShapePart> shape, bool chestCovered);
 // The shape of a body (its face's regions, breast size, long nails) as asked
 // of the engine's morph target manager, a region each: the target it is to
 // have. Region by region, what differs from what it wears: a new target
@@ -45,9 +53,38 @@ Dressed DressStep(bool clothesOn, float waited, bool again, bool needed);
 // again and the new one dressed.
 enum class Relook : std::uint8_t { Schedule = 0, Keep = 1, Rebuild = 2 };
 Relook RelookStep(bool wears, std::uint64_t worn, std::uint64_t wanted);
+// Another look whose arms alone differ (a glamdoc's style, another arm
+// cyberware): those can be taken off and the new ones put on in one change, as
+// a drawn arm's are, and the body stays: a new one is not there for a second
+// and a half (2026-12-27). The arms come after the torso in a look (engine/
+// look.cpp CollectKeys). None: something else differs, the torso is in none
+// of them, or there is nothing to put in the place of what goes.
+struct ArmsSwap {
+  std::vector<proto::AppearanceKey> off, on;
+};
+std::optional<ArmsSwap> ArmsAlone(const std::vector<proto::AppearanceKey> &worn,
+                                  const std::vector<proto::AppearanceKey> &wanted);
+// The two are one look, in any order, an eye, lash or brow named by the game or
+// by ArchiveXL (its copies of them; a V's look is read under either).
+bool SameLook(const std::vector<proto::AppearanceKey> &worn,
+              const std::vector<proto::AppearanceKey> &wanted);
+// What the natives answer when it could be so, but a drawn arm is on the
+// body: that one is put away first, and the look asked again.
+inline constexpr std::int32_t kLookArmsOut = -4;
 // What the natives answer the script for Relook::Rebuild (a count of keys
 // otherwise, -1 a failure).
 inline constexpr std::int32_t kLookWearsAnother = -2;
+// A look's piece names a resource by its path. The engine looks an appearance
+// up in it whatever it is, and dies in one that is none (research
+// appearance.md §13.528), so each is loaded and its class read first: left off
+// when it is another class, or still loads after kPieceLoads s. One that does
+// not load is no danger and no news here: the engine skips it itself, and a
+// piece of a mod we lack is the resolver's (mods.hpp). The native's answer meanwhile, for the
+// script to ask again on the next tick: kLookLoading.
+inline constexpr std::int32_t kLookLoading = -3;
+inline constexpr float kPieceLoads = 20.f;
+enum class Piece : std::uint8_t { Wait = 0, Wear = 1, LeaveOff = 2 };
+Piece PieceStep(bool loaded, bool failed, bool isAppearance, float waited);
 // A stand-in fits one of our own puppet bodies (Character.TandemPuppet*),
 // not the test's (Character.TandemPuppetTest).
 bool StandsIn(std::string_view record);
@@ -74,13 +111,19 @@ std::string_view ArmsGroup(std::string_view holstered);
 bool ArmsPart(std::string_view component);
 enum class Arms : std::uint8_t { Keep = 0, Hide = 1, Show = 2 };
 Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now);
+// A drawn arm of a style: its plates are held back, off, until they are in
+// their player's own colours, and none is ever left off. `settled`: none waits
+// for its picture and none was changed at this look; `seen`: every hand of it
+// is on the body; `since`: seconds since it was drawn. Go: those held are shown,
+// and looked at again (more may come); Done: shown for good.
+inline constexpr float kPlatesHeldS = 3.0f;
+enum class Plates : std::uint8_t { Hold = 0, Go = 1, Done = 2 };
+Plates PlatesStep(bool settled, bool seen, float since);
 // The item in its hand has no mesh of its own: the engine's arms controller
-// puts the drawn arms on the body from our own V's customization, and has
-// none for a body of the other sex (research appearance.md §13.517): a
-// woman partner on a man's game, and the reverse, drew nothing. For those
-// alone we ask the engine for them ourselves: the keys of the drawn arms
-// (the game's plain style) in the skin and nails of the look its player
-// sent. Empty: the look names no skin the game has them in.
+// puts the drawn arms on the body from our own V's customization, in our
+// skin and style, and has none for a body of the other sex (research
+// appearance.md §13.517). It is silenced on a puppet (engine::QuietArms) and
+// we ask the engine for its player's ourselves (DrawnArmsToWear).
 enum class DrawnArms : std::uint8_t {
   None = 0,
   Mantis = 1,
@@ -88,10 +131,67 @@ enum class DrawnArms : std::uint8_t {
   Nanowire = 3,
   Launcher = 4
 };
+// Which one a look's arms group is (ArmsGroup), and the group of the V's
+// customization its drawn arms are ("unholstered_mantis"; none: "").
+DrawnArms DrawnArmsOf(std::string_view armsGroup);
+std::string_view DrawnGroup(DrawnArms arms);
+// The group of what strikes, by the cyberware's damage: its blades, its cable,
+// its knuckles, its round ("elemental_mantis_thermal"). `element` "base",
+// "chemical", "electric" or "thermal"; any other is the base.
+std::string ElementGroup(DrawnArms arms, std::string_view element);
+// What the drawn arms are made of: what its player's game said of them
+// (Appearance::drawn), when it said it of these arms and our game `has` every
+// file of it; else the plain style (DrawnArmsKeys), else what we have. Never
+// one the look wears already (its nails: taken off with the arms, they would
+// be gone from the body).
+std::vector<proto::AppearanceKey>
+DrawnArmsToWear(const proto::Appearance &appearance, bool male, DrawnArms arms,
+                const std::function<bool(std::uint64_t resource)> &has);
+// The plain style, in the skin and nails of the look its player sent. Empty:
+// the look names no skin the game has them in.
 std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::AppearanceKey> &look,
                                                 bool male, DrawnArms arms);
+// The two colours of a glamdoc's style (0xRRGGBB, linear; -1: no style) as
+// Appearance.armColours has them.
+std::uint64_t ArmColoursOf(int first, int second);
+// Whose colours the scene's one pair is (research appearance.md §13.462): the
+// renderer has no other, and only the plates of a style read it. Our own V's
+// while it has a style; else the first partner there who has one, for as long
+// as they are there with it; else our own V's again. Nothing is asked of the
+// engine while no partner's are on and none are wanted: alone, or with no
+// styled arms about, the game's own are never touched.
+class SceneArmColours {
+public:
+  struct Partner {
+    proto::PlayerId player{};
+    std::uint64_t colours{}; // Appearance.armColours
+  };
+  enum class Step : std::uint8_t { Keep = 0, Theirs = 1, Ours = 2 };
+  // `ours`: our V has a style; `gameSet`: the game handed its own over since
+  // the last step (ours are on again); `there`: the partners with a body here,
+  // in the order they came.
+  Step Next(bool ours, bool gameSet, std::span<const Partner> there);
+  // What is on of a partner's (0: our own V's are), and whose.
+  std::uint64_t On() const { return m_on; }
+  proto::PlayerId Whose() const { return m_whose; }
+
+private:
+  std::uint64_t m_on{};
+  proto::PlayerId m_whose{};
+};
 // Its seat: changed (once dressed), then tried until it sits, checked while
 // seated when due.
+// A woman's look has both pairs of her feet, those of a foot in a shoe
+// (raised) and a bare one's (flat): the game shows one, by whether shoes are
+// on (its feet controller, research appearance.md §13.519). The look without
+// either, and the pair to wear. A look with one pair or none (a man's, a mod's
+// body) is left as it is.
+struct FeetSplit {
+  std::vector<proto::AppearanceKey> look;
+  std::vector<proto::AppearanceKey> feet;
+};
+FeetSplit SplitFeet(const std::vector<proto::AppearanceKey> &look, bool shod);
+
 bool Reseats(bool dressed, bool seatChanged);
 // Its seat given up to someone of the world it sits in (claimed: an NPC
 // reserved it or is mounted there too, the host's scene seating its
@@ -176,6 +276,18 @@ inline constexpr float kFootSeen = 1.f, kFootSoon = 1.5f, kFootMost = 2.5f; // s
 // What the second hand-over is given, however late it came.
 inline constexpr float kFootAgain = 0.5f; // s
 FootAct FootStep(bool ours, float since, float again, bool inView);
+// The same for a body that lost our controller with no seat in it: a hit's
+// reaction with a priority takes the slot (engine puppets.md §13.211), and
+// what leaves it never says so. The script took it for ours still, so the
+// engine's own offer was not taken: a partner back from death stood frozen
+// for 115 s and 39 s of its time on foot (soak-guest 2026-12-26). `controlled`:
+// what the script believes; `ours`: whose the body's slot holds; `held`:
+// mounted, in a workspot or an activity, which place it. Looked at every
+// kLostCheck; lost for kLostFor (a reaction's end awaited), it is watched as
+// one out of a seat is (FootStep).
+inline constexpr float kLostCheck = 0.5f, kLostFor = 3.f; // s
+bool LostController(bool controlled, bool ours, bool held);
+bool LostForGood(float lostFor);
 // A puppet seated from afar (its player respawned into a partner's car, took
 // a scene ride's seat) waits hidden for a pose of the seat: that player's
 // game stands in a loading screen and says none, and the last one it said, a

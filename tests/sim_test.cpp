@@ -1,6 +1,7 @@
 // The simulated second game (docs/architecture/sim.md): its models alone,
 // then simulated games against each other over loopback, refereed.
 
+#include "tandem/puppet_rules.hpp"
 #include "tandem/sim/game.hpp"
 #include "tandem/sim/host_pace.hpp"
 #include "tandem/sim/looks.hpp"
@@ -1102,6 +1103,45 @@ TEST_CASE("sim look: the saved body keys, male by default") {
   CHECK(look.hints.size() == look.items.size());
   CHECK(look == sim::RandomLook(proto::Body::Male, 7, keys));
   CHECK_FALSE(picked.empty());
+  // A brand's drawn arms, in the skin of its V: four, none without a skin.
+  const auto arms = [](proto::Body body, std::string_view name) {
+    proto::Appearance v{.body = body};
+    for (const auto &part : sim::StockLook(body))
+      v.look.push_back(sim::KeyOf(part));
+    v.drawnArms = sim::ArmsOf(name);
+    return sim::BrandArms(v);
+  };
+  for (const auto body : {proto::Body::Male, proto::Body::Female})
+    for (const std::string_view name : {"mantis", "gorilla", "monowire", "launcher"}) {
+      CAPTURE(name);
+      const auto keys = arms(body, name);
+      CHECK(keys.size() == (name == "monowire" ? 2 : name == "gorilla" ? 3 : 4));
+    }
+  CHECK(arms(proto::Body::Male, "mantis")[0] != arms(proto::Body::Female, "mantis")[0]);
+  CHECK(arms(proto::Body::Male, "").empty());
+  CHECK(sim::LookKeysOf("creator", proto::Body::Male).size() ==
+        sim::StockLook(proto::Body::Male).size());
+  // Another skin: head, torso and arms, and the drawn arms with them.
+  proto::Appearance dark{.body = proto::Body::Male, .drawnArms = 1};
+  for (const auto &part : sim::StockLook(proto::Body::Male))
+    dark.look.push_back(sim::KeyOf(part));
+  CHECK(sim::Reskin(dark.look, "no_such_skin") == 0);
+  CHECK(sim::Reskin(dark.look, "05_bl_espresso") == 3);
+  CHECK(sim::BrandArms(dark)[0] != arms(proto::Body::Male, "mantis")[0]);
+  // A glamdoc's style changes a V's arms alone, on the body it is on.
+  proto::Appearance fists{.body = proto::Body::Female};
+  for (const auto &part : sim::StockLook(proto::Body::Female))
+    fists.look.push_back(sim::KeyOf(part));
+  const auto swap = puppets::ArmsAlone(fists.look, sim::StyledFists(fists).look);
+  REQUIRE(swap);
+  CHECK(swap->off.size() == 1);
+  CHECK(swap->on.size() == 1);
+  // The shoes off: one piece less, with its hint.
+  const auto bare = sim::Barefoot(look);
+  CHECK(bare.items.size() == look.items.size() - 1);
+  CHECK(bare.hints.size() == bare.items.size());
+  CHECK(sim::ClothesNames(bare).find("Shoes") == std::string::npos);
+  CHECK(sim::ClothesNames(bare).find("Boots") == std::string::npos);
   // Another jacket: one piece differs. Another outfit: every one does.
   const auto differ = [&](const proto::Appearance &other) {
     REQUIRE(other.items.size() == look.items.size());

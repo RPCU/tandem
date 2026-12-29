@@ -108,9 +108,144 @@ TEST_CASE("an NPC's melee hit on a guest waits until its proxy is drawn landing 
   CHECK(combat::MeleeHoldUs(2'000'000, 10'000) == combat::kMaxMeleeHoldUs);
 }
 
-TEST_CASE("friendly fire is the session's rule, off unless the host says so") {
+TEST_CASE("friendly fire is the session's rule, on until the host says otherwise") {
+  CHECK(combat::FriendlyFire(proto::kRulesUnsaid));
   CHECK_FALSE(combat::FriendlyFire({}));
   CHECK(combat::FriendlyFire({.flags = proto::kRuleFriendlyFire}));
+  // Nothing else is played by before the host's word.
+  CHECK(proto::kRulesUnsaid == proto::Rules{.flags = proto::kRuleFriendlyFire});
+}
+
+TEST_CASE("a partner's shot: its pellets are one shot, told by the weapon and the moment") {
+  combat::PartnerShots shots;
+  // Five pellets of one pull, two of them on another V.
+  CHECK_FALSE(shots.SameAsLast(2, 77, 10.5f));
+  CHECK(shots.SameAsLast(2, 77, 10.5f));
+  CHECK_FALSE(shots.SameAsLast(3, 77, 10.5f));
+  CHECK(shots.SameAsLast(2, 77, 10.5f));
+  CHECK(shots.SameAsLast(3, 77, 10.5f));
+  // A fast gun's next bullet, 50 ms later: a hit of its own.
+  CHECK_FALSE(shots.SameAsLast(2, 77, 10.55f));
+  // Another weapon at that moment, one unknown, a moment unknown: each its own.
+  CHECK_FALSE(shots.SameAsLast(2, 78, 10.55f));
+  CHECK_FALSE(shots.SameAsLast(2, 0, 11.f));
+  CHECK_FALSE(shots.SameAsLast(2, 0, 11.f));
+  CHECK_FALSE(shots.SameAsLast(2, 78, 0.f));
+  CHECK_FALSE(shots.SameAsLast(2, 78, 0.f));
+}
+
+TEST_CASE("a partner's shot takes one hit's share of V's health, whatever its pellets") {
+  combat::PartnerShots shots;
+  // Two attackers' shots, their hits arriving mixed.
+  const auto a = shots.Arrived(1, false);
+  const auto b = shots.Arrived(4, false);
+  CHECK(a != 0);
+  CHECK(a != b);
+  CHECK(shots.Arrived(1, true) == a);
+  CHECK(shots.Arrived(4, true) == b);
+  // "The same shot" of one never heard: a new one.
+  CHECK(shots.Arrived(9, true) != 0);
+  // 1000 of health at 60 %: 250 a pellet, 600 for them all.
+  CHECK(shots.Lands(a, 250.f, 600.f, false) == 250.f);
+  CHECK(shots.Lands(b, 250.f, 600.f, false) == 250.f);
+  CHECK(shots.Lands(a, 250.f, 600.f, false) == 250.f);
+  CHECK(shots.Lands(a, 250.f, 600.f, false) == doctest::Approx(100.f));
+  CHECK(shots.Lands(a, 250.f, 600.f, false) == 0.f);
+  CHECK(shots.Lands(shots.Arrived(1, false), 5000.f, 600.f, false) == 600.f);
+  // An explosion the game sets the damage of: whole, and once a shot.
+  const auto blast = shots.Arrived(1, false);
+  CHECK(shots.Lands(blast, 700.f, 600.f, true) == 700.f);
+  CHECK(shots.Lands(blast, 700.f, 600.f, true) == 0.f);
+  // A burn's tick is no shot; no share known (0): the damage as it is.
+  CHECK(shots.Lands(0, 900.f, 600.f, false) == 600.f);
+  CHECK(shots.Lands(0, 900.f, 600.f, false) == 600.f);
+  CHECK(shots.Lands(a, 900.f, 0.f, false) == 900.f);
+}
+
+TEST_CASE("a partner's attack and all it leaves burning take one hit's share together") {
+  using Leaves = combat::PartnerShots::Leaves;
+  combat::PartnerShots shots;
+  // The fire blast of 2026-12-27: 10 % of a V's 250, then 18 ticks of 10.5.
+  float now = 100.f;
+  const auto blast = shots.Arrived(1, false);
+  float taken = shots.Lands(blast, 25.f, 150.f, false);
+  shots.Left(blast, 1, Leaves::Burn, taken, now);
+  for (int i = 0; i < 18; ++i)
+    taken += shots.Ticks(1, Leaves::Burn, 10.5f, 150.f, now += 0.5f);
+  CHECK(taken == doctest::Approx(150.f));
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.5f, 150.f, now) == 0.f);
+  // Another partner's fire on the same V has a share of its own.
+  const auto other = shots.Arrived(4, false);
+  shots.Left(other, 4, Leaves::Burn, shots.Lands(other, 100.f, 150.f, false), now);
+  CHECK(shots.Ticks(4, Leaves::Burn, 40.f, 150.f, now) == 40.f);
+  CHECK(shots.Ticks(4, Leaves::Burn, 40.f, 150.f, now) == doctest::Approx(10.f));
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now) == 0.f);
+  // Shots that leave nothing do not give the fire a new share, however many
+  // (the shots' own counts are the last 32's); poison is another attack's.
+  for (int i = 0; i < 40; ++i)
+    shots.Lands(shots.Arrived(1, false), 5.f, 150.f, false);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now) == 0.f);
+  const auto knife = shots.Arrived(1, false);
+  shots.Left(knife, 1, Leaves::Poison, shots.Lands(knife, 20.f, 150.f, false), now);
+  CHECK(shots.Ticks(1, Leaves::Poison, 10.f, 150.f, now) == 10.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now) == 0.f);
+  // A second fire blast: a new share.
+  const auto again = shots.Arrived(1, false);
+  shots.Left(again, 1, Leaves::Burn, shots.Lands(again, 25.f, 150.f, false), now);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now) == 10.f);
+}
+
+TEST_CASE("a burn's share ends with it: a later one that names no attack hurts") {
+  using Leaves = combat::PartnerShots::Leaves;
+  combat::PartnerShots shots;
+  const auto burnt = [&](float now) {
+    const auto blast = shots.Arrived(1, false);
+    shots.Left(blast, 1, Leaves::Burn, shots.Lands(blast, 150.f, 150.f, false), now);
+    CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now + 0.5f) == 0.f);
+  };
+  // Its share used up, 10 s of quiet: each tick alone, held to one hit's.
+  burnt(100.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, 110.5f) == 10.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 200.f, 150.f, 111.f) == 150.f);
+  // The slowest effect's gap is no quiet, and a tick that takes nothing keeps
+  // its fire's share as one that hurts does.
+  burnt(200.f);
+  for (float now = 203.f; now < 230.f; now += 2.5f)
+    CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, now) == 0.f);
+  // One that starts while a known one runs counts to that one: a tick does not
+  // say whose it is.
+  burnt(300.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, 300.6f) == 0.f);
+  // Down, or up again: over. So is one of another world's time.
+  burnt(400.f);
+  shots.Forget();
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, 401.f) == 10.f);
+  burnt(500.f);
+  CHECK(shots.Ticks(1, Leaves::Burn, 10.f, 150.f, 3.f) == 10.f);
+}
+
+TEST_CASE("a burn left by a shotgun's pellets counts them all; one left by nobody, each tick") {
+  using Leaves = combat::PartnerShots::Leaves;
+  combat::PartnerShots shots;
+  // Two pellets that left nothing, then two that burn.
+  const auto shell = shots.Arrived(2, false);
+  shots.Lands(shell, 40.f, 150.f, false);
+  shots.Lands(shots.Arrived(2, true), 40.f, 150.f, false);
+  shots.Left(shell, 2, Leaves::Burn, shots.Lands(shell, 40.f, 150.f, false), 1.f);
+  shots.Left(shell, 2, Leaves::Burn, shots.Lands(shell, 40.f, 150.f, false), 1.f);
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f, 1.5f) == 0.f);
+  // An explosion the game sets the damage of landed whole, over the share: its
+  // fire takes no more.
+  const auto grenade = shots.Arrived(2, false);
+  shots.Left(grenade, 2, Leaves::Burn, shots.Lands(grenade, 200.f, 150.f, true), 2.f);
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f, 2.5f) == 0.f);
+  // No attack known to have left it, or no share known.
+  CHECK(shots.Ticks(3, Leaves::Burn, 200.f, 150.f, 2.5f) == 150.f);
+  CHECK(shots.Ticks(3, Leaves::Burn, 200.f, 150.f, 3.f) == 150.f);
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 0.f, 3.f) == 10.f);
+  // The next session starts anew.
+  shots.Clear();
+  CHECK(shots.Ticks(2, Leaves::Burn, 10.f, 150.f, 3.f) == 10.f);
 }
 
 TEST_CASE("a copy of a thrown object is put on the real one's path only when it strayed") {
@@ -774,4 +909,139 @@ TEST_CASE("who struck a proxy, by what the hit says; the bits that name it") {
   CHECK(combat::StrikerBy(ProxyHitReport::OurVehicle, false) == proto::kStrikeByVehicle);
   CHECK(combat::StrikerBy(ProxyHitReport::OurVehicle, true) ==
         (proto::kStrikeByVehicle | proto::kStrikeByNpc));
+}
+
+TEST_CASE("an enemy a partner brought down pays who took part, once") {
+  using combat::Fallen;
+  using combat::TookPart;
+  using combat::TookPartIn;
+  const Fallen near{.byPlayer = true, .metres = 20.f, .fighter = true};
+  CHECK(TookPartIn(near) == TookPart::None); // standing by
+
+  // A tenth of its health; a stray bullet in a big one is none, a boss's
+  // twentieth is.
+  auto hurt = near;
+  hurt.share = 10.f;
+  hurt.hurtAgo = 5.f;
+  CHECK(TookPartIn(hurt) == TookPart::Damage);
+  hurt.share = 9.9f;
+  CHECK(TookPartIn(hurt) == TookPart::None);
+  hurt.boss = true;
+  CHECK(TookPartIn(hurt) == TookPart::Damage);
+  hurt.share = 4.9f;
+  CHECK(TookPartIn(hurt) == TookPart::None);
+  hurt.share = 40.f;
+  hurt.hurtAgo = 121.f; // another fight of it
+  CHECK(TookPartIn(hurt) == TookPart::None);
+  hurt.hurtAgo = -1.f;
+  CHECK(TookPartIn(hurt) == TookPart::None);
+
+  // The netrunner, the driver.
+  auto hack = near;
+  hack.effectAgo = 60.f;
+  CHECK(TookPartIn(hack) == TookPart::Effect);
+  hack.effectAgo = 61.f;
+  CHECK(TookPartIn(hack) == TookPart::None);
+  auto car = near;
+  car.sameCar = true;
+  CHECK(TookPartIn(car) == TookPart::Car);
+
+  // The same fight: it fought our V too, which did its part in another enemy
+  // close by.
+  auto beside = near;
+  beside.foughtAgo = 0.f;
+  CHECK(TookPartIn(beside) == TookPart::None); // seen, idle
+  beside.deedAgo = 20.f;
+  beside.deedMetres = 30.f;
+  CHECK(TookPartIn(beside) == TookPart::Beside);
+  for (const auto change :
+       {+[](Fallen &f) { f.metres = 51.f; }, +[](Fallen &f) { f.fighter = false; },
+        +[](Fallen &f) { f.foughtAgo = 11.f; }, +[](Fallen &f) { f.foughtAgo = -1.f; },
+        +[](Fallen &f) { f.deedAgo = 21.f; }, +[](Fallen &f) { f.deedMetres = 31.f; },
+        +[](Fallen &f) { f.deedMetres = -1.f; }}) {
+    auto no = beside;
+    change(no);
+    CHECK(TookPartIn(no) == TookPart::None);
+  }
+  // The one who revives, or lies there: the enemies let it go.
+  auto help = near;
+  help.foughtAgo = 120.f;
+  help.helpAgo = 0.f;
+  CHECK(TookPartIn(help) == TookPart::Beside);
+  help.helpAgo = 11.f;
+  CHECK(TookPartIn(help) == TookPart::None);
+  help.helpAgo = 0.f;
+  help.foughtAgo = -1.f; // no fight of ours
+  CHECK(TookPartIn(help) == TookPart::None);
+
+  // Two players at a camp of ten, one clears it, the other hurts something
+  // now and then: nothing for an enemy that never fought it, whatever it does.
+  auto camp = near;
+  camp.metres = 45.f;
+  for (float ago = 0.f; ago < 30.f; ago += 5.f) {
+    camp.deedAgo = ago;
+    camp.deedMetres = 45.f;
+    camp.foughtAgo = -1.f;
+    CHECK(TookPartIn(camp) == TookPart::None);
+    camp.foughtAgo = 0.f; // seen, but its deed is elsewhere
+    CHECK(TookPartIn(camp) == TookPart::None);
+  }
+
+  // Whatever the part: once, by a player's hand, in reach, in our world.
+  hurt.hurtAgo = 0.f;
+  for (const auto &part : {hurt, car}) {
+    CHECK(TookPartIn(part) != TookPart::None);
+    auto no = part;
+    no.paid = true;
+    CHECK(TookPartIn(no) == TookPart::None);
+    no = part;
+    no.byPlayer = false;
+    CHECK(TookPartIn(no) == TookPart::None);
+    no = part;
+    no.elsewhere = true;
+    CHECK(TookPartIn(no) == TookPart::None);
+    for (const float metres : {100.5f, -1.f, std::nanf("")}) {
+      no = part;
+      no.metres = metres;
+      CHECK(TookPartIn(no) == TookPart::None);
+    }
+  }
+}
+
+TEST_CASE("our V's combat: the engine's count, and what decides once it is lost") {
+  using namespace combat;
+  using enum combat::HuntWord;
+  // The engine counts: never in, never out, whoever is seen and however long.
+  for (const bool held : {false, true})
+    for (const bool others : {false, true})
+      for (const bool found : {false, true})
+        for (const float quiet : {0.f, 2.f, 10.f, 60.f}) {
+          const auto word =
+              HuntWordOf({.held = held, .others = others, .found = found, .quietFor = quiet});
+          CHECK(word != In);
+          CHECK(word != Out);
+          // Odd: in combat, and nobody known for ten seconds.
+          CHECK((word == Odd) == (held && !others && !found && quiet >= kHuntQuiet));
+        }
+  // Lost: in and out by who is found, and by the others' word.
+  Hunt lost{.countLost = true};
+  lost.found = true;
+  CHECK(HuntWordOf(lost) == In);
+  lost.held = true;
+  CHECK(HuntWordOf(lost) == Keep);
+  lost.found = false;
+  lost.quietFor = kHuntQuietLost - 0.5f;
+  CHECK(HuntWordOf(lost) == Keep);
+  lost.quietFor = kHuntQuietLost;
+  CHECK(HuntWordOf(lost) == Out);
+  // pair-arms, 2026-12-27: the host's NPC holds our V, nobody of ours does.
+  lost.others = true;
+  lost.quietFor = 60.f;
+  CHECK(HuntWordOf(lost) == Keep);
+  // No time read: nothing.
+  lost.others = false;
+  lost.quietFor = std::nanf("");
+  CHECK(HuntWordOf(lost) == Keep);
+  lost.countLost = false;
+  CHECK(HuntWordOf(lost) == Keep);
 }

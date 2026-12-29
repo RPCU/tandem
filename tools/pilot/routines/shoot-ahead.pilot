@@ -1,0 +1,16 @@
+# Our gun fired where V looks, one pull at a time, as a player does out of
+# any fight (pair-friendly-fire: at a partner the scenario turned V to). The
+# view is left alone: a gun the game keeps lowered fires nothing.
+limit 40
+needs veh == 0
+act equip weapon
+until weapon == 1 timeout 6
+# (A scenario with a point to shoot at puts its `act look` here, and what
+# each pull needs just before it at "# PULL".)
+# LOOK
+wait 1
+repeat 3
+  # PULL
+  trigger rt 1 0.25
+  wait 1.2
+end

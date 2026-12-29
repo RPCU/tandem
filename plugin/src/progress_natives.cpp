@@ -366,6 +366,9 @@ struct TandemProgress : Red::IScriptable {
     return shop >= 0 && shop <= static_cast<std::int32_t>(vendors::Shop::Locked) &&
            vendors::Prompts(static_cast<vendors::Shop>(shop), talking);
   }
+  static bool VendorTalks(bool hub, std::int32_t tier, bool hadHub, bool withheld, float quiet) {
+    return vendors::Talks(hub, tier, hadHub, withheld, quiet);
+  }
   static Red::CString VendorShopName(std::int32_t shop) {
     if (shop < 0 || shop > static_cast<std::int32_t>(vendors::Shop::Locked))
       return Red::CString("?");
@@ -383,7 +386,8 @@ struct TandemProgress : Red::IScriptable {
   // save: a save is wanted whatever `leave` says, and no load (the pause
   // menu's Exit, a checkpoint).
   static std::int32_t LeaveTick(float now, bool session, bool chosen, std::int32_t left,
-                                bool blocked, std::int32_t saved, bool save) {
+                                bool blocked, std::int32_t saved, bool save, bool settling,
+                                bool joining, bool hosting) {
     auto &leave = TheLeave();
     // The host's world applied this session: home by our own save, never a
     // save of this world (progression.md, "The trip home").
@@ -396,7 +400,10 @@ struct TandemProgress : Red::IScriptable {
                                     .save = save,
                                     .left = static_cast<std::uint32_t>(left),
                                     .blocked = blocked,
-                                    .saved = static_cast<std::int8_t>(std::clamp(saved, -1, 1))});
+                                    .saved = static_cast<std::int8_t>(std::clamp(saved, -1, 1)),
+                                    .settling = settling,
+                                    .joining = joining,
+                                    .hosting = hosting});
     // Home: the V's record on disk before our save loads or the game exits.
     if (home && (action == progress::LeaveAction::Load || action == progress::LeaveAction::Saved)) {
       if (WriteVRecordFileNow(std::chrono::milliseconds{3000}))
@@ -423,6 +430,14 @@ struct TandemProgress : Red::IScriptable {
                 left != 0 ? ", left: " : "", progress::LeftNames(static_cast<std::uint32_t>(left)));
     return static_cast<std::int32_t>(action);
   }
+  // The V's record: whether it is written now, and whether the pack
+  // changed too lately to be read (progress::kPackSettle).
+  static bool RecordWritesNow(float since, float sinceMoved, float sinceGain) {
+    return progress::WritesNow(since, sinceMoved, sinceGain);
+  }
+  static bool PackSettling(float sinceMoved) {
+    return static_cast<double>(sinceMoved) < progress::kPackSettle;
+  }
   // Our save lock, and the step (progress::LeaveStep: 0 solo, 1 session,
   // 2 cleaning, 3 waiting, 4 saving, 5 loading, 6 dirty).
   static bool LeaveLocked() { return TheLeave().Locked(); }
@@ -430,6 +445,7 @@ struct TandemProgress : Red::IScriptable {
   // A world loaded: what the old one left is gone with it.
   static void LeaveReset() {
     TheLeave().Reset();
+    Story::Get().HostWorldUsed() = false;
     TheRejoin().reset();
     g_exit.store(0);
     g_save.store(false);
@@ -446,7 +462,8 @@ struct TandemProgress : Red::IScriptable {
   // the game's own save, under its own locks.
   static bool AskSave() {
     auto &runtime = Runtime::Get();
-    if (!progress::SaveIsOurs(runtime.You(), runtime.ChosenRole() == Config::Role::Host))
+    if (!runtime.WaitingForHost() &&
+        !progress::SaveIsOurs(runtime.You(), runtime.ChosenRole() == Config::Role::Host))
       return false;
     g_save.store(true);
     return true;
@@ -502,10 +519,10 @@ struct TandemSaveRules : Red::IScriptable {
   static std::int32_t LeftOverBits(std::int32_t story, bool followsHost, std::int32_t puppets,
                                    std::int32_t leaving, std::int32_t npcs, std::int32_t levels,
                                    std::int32_t scaling, bool borrowed, bool quiet, bool leftDown,
-                                   bool down) {
-    return static_cast<std::int32_t>(progress::LeftOver(static_cast<std::uint32_t>(story),
-                                                        followsHost, puppets, leaving, npcs, levels,
-                                                        scaling, borrowed, quiet, leftDown, down));
+                                   bool down, bool hosting, std::int32_t leavingBefore) {
+    return static_cast<std::int32_t>(progress::LeftOver(
+        static_cast<std::uint32_t>(story), followsHost, puppets, leaving, npcs, levels, scaling,
+        borrowed, quiet, leftDown, down, hosting, leavingBefore));
   }
   // Why our V cannot be saved (progress::Blocker: 0 it can, 1 dirty, 2
   // down, 3 other, 4 combat, 5 a scene); `locks`: the game's save locks'
@@ -517,6 +534,22 @@ struct TandemSaveRules : Red::IScriptable {
     for (const auto &lock : locks)
       names.emplace_back(lock.c_str());
     return static_cast<std::int32_t>(progress::SaveBlocker(dirty, leftDown, down, pilot, names));
+  }
+
+  // A join waiting for the save of our own world (progress::JoinHoldOf: 0
+  // wait, 1 save now, 2 without it); `home` a progress::HomeStep, `locks` the
+  // game's save locks' names, `session` a session's own lock is on.
+  static std::int32_t JoinHoldOf(float waited, float sinceLoad, std::int32_t home, bool pending,
+                                 bool session, Red::DynArray<Red::CString> locks) {
+    return static_cast<std::int32_t>(progress::JoinHoldOf(
+        {.waited = waited,
+         .sinceLoad = sinceLoad,
+         .home = static_cast<progress::HomeStep>(home),
+         .pending = pending,
+         .blocked = locks.size() > 0,
+         .lasting = std::ranges::any_of(
+             locks, [](const auto &lock) { return progress::LockLasts(lock.c_str()); }),
+         .session = session}));
   }
 
   // A guest's saves, tick by tick (Saves.reds): `step` progress::LeaveStep,
@@ -635,10 +668,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemProgress, "TandemProgress", {
   RTTI_METHOD(VendorsReset);
   RTTI_METHOD(VendorShop);
   RTTI_METHOD(VendorPrompts);
+  RTTI_METHOD(VendorTalks);
   RTTI_METHOD(VendorShopName);
   RTTI_METHOD(VendorReach);
   RTTI_METHOD(LeaveMode);
   RTTI_METHOD(LeaveTick);
+  RTTI_METHOD(RecordWritesNow);
+  RTTI_METHOD(PackSettling);
   RTTI_METHOD(LeaveLocked);
   RTTI_METHOD(LeaveStep);
   RTTI_METHOD(LeaveReset);
@@ -658,6 +694,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemSaveRules, "TandemSaveRules", {
   RTTI_METHOD(SavingLocked);
   RTTI_METHOD(LeftOverBits);
   RTTI_METHOD(SaveBlockerOf);
+  RTTI_METHOD(JoinHoldOf);
   RTTI_METHOD(ExitOwes);
   RTTI_METHOD(OfferEnds);
   RTTI_METHOD(SessionAgain);

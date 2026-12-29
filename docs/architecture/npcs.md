@@ -179,7 +179,16 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   (`NpcGone`). Its game changing one's look (Adam Smasher's stage, a look
   its behaviour sets) announces it again with the new look (`SayLook`):
   the endpoints keep it for later joiners and links, and a proxy shown
-  already changes to it (`Relook`); the same record in another look is
+  already changes to it (`Relook`). **The same clothes**: many looks are a
+  family's first, and each game rolls one of the family as it builds the
+  body, still answering the first's name (research `appearance.md` §13.530):
+  the spawn says which was drawn (`NpcSpawn.variant`, read by
+  `engine/variants.*` as the body is built), and the copy's body, a new one
+  of it too, is built in that one (`TandemNative.WantVariant`, before it
+  exists: no change in view). A number given again to
+  another thing asks for nothing (`variants::Book::Wanted`). A name that look lacks here, or none, is the
+  engine's own roll. After a change of look (`SayLook`) none is said, and a
+  corpse kept for a late joiner says none. The same record in another look is
   the same NPC (the referee's `ids.reused`). A guest spawns a proxy of each with the dynamic entity
   system, switches its brain off at once (`TandemProxies.Pacify`), and two
   seconds later, once its rig has loaded, hands it to tandem's movement
@@ -329,7 +338,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   defeated yet, and a fist fight's opponent, are laid down alive by their
   health's own limit, and their quest decides (2026-12-13, by reading, not
   run: a guest's last bullet killed a cyberpsycho the host's would have
-  left defeated). With no puppet of the striker here the strike goes to
+  left defeated). A child of the crowd is hurt by nothing another game says
+  (`TandemOutcomes.IsChild`: a strike, a harmful effect, a grab; research
+  §13.526): the game has no death for one. With no puppet of the striker here the strike goes to
   the pools alone, and not at all on an invulnerable NPC
   (`TandemOutcomes.Invulnerable`); one that kills there plays the death a
   killing hit plays (from the front), on the owner's body and told to every
@@ -814,7 +825,8 @@ any attitude (`NpcAttitude`): no message of its own.
   2 s, so one who comes near later joins a fight that still goes on.
 - **Hostile, not seen**: no threat is given. The NPC has to find that V
   itself, so a partner sneaking nearby stays hidden.
-- **Each V gets away alone**, and the fight's end lets go of all we drew in;
+- **Each V gets away alone**, and the fight's end lets go of all we drew in
+  (the partner who did it gone since, too; a lost session lets go at once);
   the one who did it stays as the game leaves it. One drawn in who hits the
   gang has a deed of its own from then on.
 - **Quests are left out.** What a quest set, and all that a quest's NPC does

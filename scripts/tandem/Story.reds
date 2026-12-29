@@ -18,6 +18,16 @@ public class TandemStoryTick extends DelayCallback {
   }
 }
 
+public class TandemOwnAtHomeTick extends DelayCallback {
+  public let system: wref<TandemStorySystem>;
+
+  public func Call() -> Void {
+    if IsDefined(this.system) {
+      this.system.OwnAtHomeTick();
+    }
+  }
+}
+
 public class TandemStorySystem extends ScriptableSystem {
   private let m_inGame: Bool;
   // The current tick chain (TandemStoryTick.gen), bumped by Begin and End:
@@ -26,6 +36,8 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_tickGen: Int32;
   private let m_attachedAt: Float;
   private let m_playing: Bool;
+  // A guest whose line is lost, waiting in the host's world (GuestWait).
+  private let m_waiting: Bool;
   private let m_you: Uint32;
   private let m_host: Uint32;
   private let m_isHost: Bool;
@@ -180,6 +192,12 @@ public class TandemStorySystem extends ScriptableSystem {
   // done with once this save holds its gains (trade.md, "Settled at the
   // return").
   private persistent let m_vTrades: array<Uint64>;
+  // The trades our session as a host decided that a guest's game has yet to
+  // answer (it ended in that moment): said again when it comes back, another
+  // evening too (core trade::PackedUnsettled; trade.md, "Another evening").
+  // In the save that holds our own side of them.
+  private persistent let m_tradesLeft: array<Uint64>;
+  private let m_tradesLeftSeq: Uint32;
   // Items a security locker of this save still holds that our V took back
   // in a co-op session and no longer has (sold, dropped, traded: vrecord::
   // LockerKept): taken out of that locker once it is in our world
@@ -215,10 +233,22 @@ public class TandemStorySystem extends ScriptableSystem {
   // belongs to it: the host's rule, core/story.hpp).
   private let m_lastQuest: Uint32;
   private let m_lastQuestAt: Float;
+  private let m_guestNotes: ref<TandemGuestNotes>;
+  private let m_gigNotes: ref<TandemGigNotes>;
 
   // The dialogue's choice hubs (a call's choices: Holocall.reds).
   public func Dialogue() -> ref<TandemDialogue> {
     return this.m_dialogue;
+  }
+
+  // What a guest is told once a session (GuestNotes.reds).
+  public func GuestNotes() -> ref<TandemGuestNotes> {
+    return this.m_guestNotes;
+  }
+
+  // A guest's gig under way, told as the two come near (GigNotes.reds).
+  public func GigNotes() -> ref<TandemGigNotes> {
+    return this.m_gigNotes;
   }
 
   // Our listen-in conversation and theirs (Dialogue.reds asks whose a line is).
@@ -252,6 +282,13 @@ public class TandemStorySystem extends ScriptableSystem {
     this.Begin();
   }
 
+  // No session has begun in this world yet: a load, not one after another
+  // (this system is new at each world, research §13.349).
+  private let m_begunHere: Bool;
+  public func FirstInWorld() -> Bool {
+    return !this.m_begunHere;
+  }
+
   // At the load, or when the co-op menu starts a session in a loaded game
   // (TandemSystem.BeginSession): either way after the session was chosen.
   // Also with no session when a co-op record of our V waits on disk: the
@@ -280,9 +317,33 @@ public class TandemStorySystem extends ScriptableSystem {
     }
   }
 
+  // This world's first Begin came: at its load, whether the story starts then
+  // or not (solo, no record: it starts with a join from in game, later).
+  private let m_loadSeen: Bool;
+  private let m_loadedAt: Float;
+  private let m_justLoaded: Bool;
+  // Begun by the load itself (both systems' attach, one moment of the world).
+  public func JustLoaded() -> Bool {
+    return this.m_justLoaded;
+  }
+
+  private func LoadTold() -> Void {
+    if !this.m_loadSeen {
+      this.m_loadSeen = true;
+      this.m_loadedAt = this.Now();
+      this.m_justLoaded = true;
+      TandemWorldOverlay.HomeLoaded(this.Now(), true);
+    } else if this.Now() > this.m_loadedAt {
+      this.m_justLoaded = false;
+    }
+  }
+
   public func Begin() -> Void {
+    this.LoadTold();
     TandemWorldOverlay.SaveStamps(this.m_vOwed, this.m_vTook);
     TandemWorldOverlay.SaveTrades(this.m_vTrades);
+    TandemTrade.LeftOverLoaded(this.m_tradesLeft);
+    this.m_tradesLeftSeq = TandemTrade.LeftOverSeq();
     this.WorldAnew();
     // A world loaded: its gigs done apart (its ledger's, made to stand here)
     // to the quest node hook, in or out of co-op, the world before's
@@ -295,6 +356,7 @@ public class TandemStorySystem extends ScriptableSystem {
     // where no stream ran yet; without it "story: recording solo play"
     // never came, recorder-full 2026-12-20).
     if !TandemStory.StoryOn() && !TandemWorldOverlay.RecordLoad() && !TandemRecord.Story() {
+      this.BeginOwnAtHome();
       return;
     }
     if this.m_inGame {
@@ -316,6 +378,8 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_phone.Start(this.GetGameInstance(), this);
     this.m_dialogue = new TandemDialogue();
     this.m_dialogue.Start(this.GetGameInstance(), this);
+    this.m_guestNotes = TandemGuestNotes.New(this);
+    this.m_gigNotes = TandemGigNotes.New(this);
     this.m_objectives = new TandemObjectives();
     this.m_objectives.Start(this.GetGameInstance(), this.m_journal);
     this.m_notes = new TandemJoinNotes();
@@ -344,6 +408,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_own.Start(this.GetGameInstance(), this);
     this.m_hostWorld = new TandemHostWorld();
     this.m_hostWorld.Start(this.GetGameInstance(), this);
+    this.m_begunHere = true;
     this.m_curtain = new TandemCurtain();
     this.m_curtain.Start(this.GetGameInstance());
     // Journal changes: the host sends them; every game keeps the last quest
@@ -641,13 +706,13 @@ public class TandemStorySystem extends ScriptableSystem {
       this.HandleEvents();
       this.m_openingDrop = false;
     }
-    let solo = TandemStory.Solo(this.m_you, this.m_playing);
+    this.WaitTick();
+    let solo = this.Solo();
     this.RecordStory();
+    this.KeepTradesLeft();
     // The host's world and our V's record (HostWorld.reds, VRecord.reds):
     // in a session or not (the record is given after a load).
-    if IsDefined(this.m_hostWorld) {
-      this.m_hostWorld.Tick(this.Now(), this.m_isHost, this.m_you != 0u, this.m_playing);
-    }
+    this.HostWorldTick();
     // Our activity pins just put back: still as our world has them.
     if solo && IsDefined(this.m_openWorld) {
       this.m_openWorld.AfterLeave(this.Now());
@@ -740,6 +805,20 @@ public class TandemStorySystem extends ScriptableSystem {
   public func KeepTrades() -> Void {
     this.m_vTrades = TandemWorldOverlay.RecordTrades();
     TandemWorldOverlay.SaveTrades(this.m_vTrades);
+  }
+
+  // Hosting: the trades a guest has yet to answer, into our save's field.
+  private func KeepTradesLeft() -> Void {
+    let seq = TandemTrade.LeftOverSeq();
+    if seq != this.m_tradesLeftSeq {
+      this.m_tradesLeftSeq = seq;
+      this.m_tradesLeft = TandemTrade.LeftOver();
+      TandemNative.Log(ArraySize(this.m_tradesLeft) > 0 ? "trade: a guest has yet to answer a trade: kept with our save for its return" : "trade: every trade answered: none kept with our save");
+      let trade = TandemTradeTable.Of(this.GetGameInstance());
+      if ArraySize(this.m_tradesLeft) > 0 && IsDefined(trade) {
+        trade.KeptForReturn();
+      }
+    }
   }
 
   public func RecordOwed() -> Uint64 {
@@ -987,14 +1066,25 @@ public class TandemStorySystem extends ScriptableSystem {
     return this.m_journal;
   }
 
+  // The host plays a scene our V would share (Restrictions.reds: 40 m).
+  public func HostSceneNear() -> Bool {
+    let distance = this.DistanceToHost();
+    return distance >= 0.0 && distance <= 40.0 && (this.StoryFlagsOf(this.m_host) & 16) != 0;
+  }
+
   // How far our V is from the host's (a guest; -1: the host is not drawn).
   public func DistanceToHost() -> Float {
-    let at = TandemNative.RemotePosition(this.m_host);
-    let player = GetPlayer(this.GetGameInstance());
-    if at.W < 0.5 || !IsDefined(player) {
+    return this.DistanceTo(this.m_host);
+  }
+
+  // How far our V is from another player's (-1: not known).
+  public func DistanceTo(player: Uint32) -> Float {
+    let at = TandemNative.RemotePosition(player);
+    let ours = GetPlayer(this.GetGameInstance());
+    if at.W < 0.5 || !IsDefined(ours) {
       return -1.0;
     }
-    return Vector4.Distance(at, player.GetWorldPosition());
+    return Vector4.Distance(at, ours.GetWorldPosition());
   }
 
   // A remote player's puppet (null if none), through the main system.
@@ -1034,8 +1124,12 @@ public class TandemStorySystem extends ScriptableSystem {
           if IsDefined(this.m_interact) {
             this.m_interact.End();
           }
-          if !this.m_isHost && this.m_you != 0u {
+          if !this.m_isHost && this.m_you != 0u && TandemNative.Waiting() {
+            this.GuestWait();
+          } else if !this.m_isHost && this.m_you != 0u {
             this.GuestLeave();
+          } else if this.m_waiting {
+            // (A try that found nobody.)
           } else if this.m_you == 0u {
             // A session ended before the welcome while our join goes on (the
             // one the menu left, ending as the join connects; or a failed
@@ -1265,6 +1359,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_restrictions.HostTick(this.Now(), this.m_ourTier);
     this.m_objectives.HostTick(this.Now());
     this.m_notes.HostTick(this.Now());
+    this.m_gigNotes.HostTick(this.Now(), this.m_others);
     // Our scripted moment, for the guests beside us to watch (Spectate.reds).
     // A conversation listened in is no moment to watch: the players near
     // hear it, one who walks off leaves it (scene-replay.md §14), never
@@ -1398,7 +1493,7 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   // The gameJournalQuest above an entry (itself when it is one).
-  private func QuestOf(entry: wref<JournalEntry>) -> wref<JournalEntry> {
+  public func QuestOf(entry: wref<JournalEntry>) -> wref<JournalEntry> {
     let current = entry;
     let depth = 0;
     while IsDefined(current) && depth < 16 {
@@ -1475,7 +1570,21 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // ---- guest ----
 
+  // What we say to the host only as it changes, and it forgot with our line.
+  private func SayAgain() -> Void {
+    if IsDefined(this.m_gigNotes) {
+      this.m_gigNotes.SayAgain();
+    }
+    if IsDefined(this.m_own) {
+      this.m_own.SayAgain();
+    }
+  }
+
   private func GuestJoin() -> Void {
+    if this.m_waiting {
+      this.m_waiting = false;
+      this.SayAgain();
+    }
     let game = this.GetGameInstance();
     TandemNative.Log("story: joining the host's story");
     // Told once a session, not once a world: a host met before that passed
@@ -1516,12 +1625,15 @@ public class TandemStorySystem extends ScriptableSystem {
         TandemNative.Log("story: own quests not frozen (tandem.ini quest_freeze = on, or a layout mismatch): the host's journal and texts are not mirrored; calls, lines, hubs and rewards are");
       }
     }
+    // (Our flags by the next check: a host joined again has none of ours.)
     TandemStory.SendState(PlayerPuppet.GetSceneTier(player), 0);
+    this.m_ourFlags = 0;
   }
 
   private func GuestTick() -> Void {
     this.m_objectives.GuestTick(this.Now());
     this.m_notes.GuestTick(this.NameOf(this.m_host));
+    this.m_guestNotes.Tick(this.Now(), TandemGuestNotes.OnTheWay(this.GetGameInstance()));
     // An autosave may have been queued since (a quest checkpoint of an
     // open-world phase): dropped every few seconds while locked.
     if this.m_saveLocked && TandemStory.AutosaveDue(this.Now(), this.m_lastAutosaveDrop) {
@@ -1971,6 +2083,103 @@ public class TandemStorySystem extends ScriptableSystem {
     return mismatches;
   }
 
+  // Our line lost, waited for in place (session.md, "Coming back by
+  // itself"): what the host's moment held of our V is let go, its scenes,
+  // calls and choices closed. Its world, its journal, our own story's freeze
+  // and the save's lock stay: the welcome finds them (GuestJoin), or the
+  // wait's end leaves (Tick, GuestLeave).
+  private func GuestWait() -> Void {
+    TandemNative.Log("story: our line is lost: waiting in the host's world");
+    this.m_waiting = true;
+    this.m_phone.Close();
+    this.m_dialogue.Close();
+    if IsDefined(this.m_guestNotes) {
+      this.m_guestNotes.Forget();
+    }
+    this.m_scenes.Leave();
+    this.m_spectate.Leave();
+    this.ReleaseHolds();
+    this.TakeOffEffects();
+    this.m_hostFlags = 0;
+    this.m_hostTier = 0;
+  }
+
+  // At home: no session, our own world playing. Waiting for a lost line is no
+  // solo play; nor is the moment between a session's end and the load of our
+  // own save, the world still the host's (what was made to stand "at home" in
+  // it was gone with it, and counted: own-hustle-saved, 2026-12-27).
+  private func Solo() -> Bool {
+    return !this.m_waiting && TandemStory.Solo(this.m_you, this.m_playing) && !TandemWorldOverlay.TripHome();
+  }
+
+  // A load with no session: our own content done in co-op still made to stand
+  // or put right (one a save counts and the world has open), and its people
+  // sent away, with nothing else of the story side begun. It ends once all is
+  // at rest, or a session begins the story.
+  private let m_ownAtHome: Bool;
+
+  private func BeginOwnAtHome() -> Void {
+    if this.m_inGame || this.m_ownAtHome {
+      return;
+    }
+    TandemStory.CarryLoad(this.m_ledger);
+    let keys = TandemStory.OwnKeys();
+    if ArraySize(keys) == 0 {
+      return;
+    }
+    this.m_ownAtHome = true;
+    this.m_playing = false;
+    this.m_attachedAt = this.Now();
+    this.m_journal = GameInstance.GetJournalManager(this.GetGameInstance());
+    this.m_own = new TandemOwnContent();
+    this.m_own.Start(this.GetGameInstance(), this);
+    this.OwnAtHomeNext();
+  }
+
+  private func OwnAtHomeNext() -> Void {
+    let tick = new TandemOwnAtHomeTick();
+    tick.system = this;
+    GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(tick, 0.5, false);
+  }
+
+  public func OwnAtHomeTick() -> Void {
+    if !this.m_ownAtHome || this.m_inGame {
+      this.m_ownAtHome = false;
+      return;
+    }
+    this.m_playing = TandemStory.Playing(this.m_playing, this.Now(), this.m_attachedAt);
+    this.m_own.StoryTick(this.Now(), this.Solo(), false, false);
+    if this.m_own.AtRest() {
+      this.m_ownAtHome = false;
+      TandemNative.Log("own: our own content done in co-op stands in this world");
+      return;
+    }
+    this.OwnAtHomeNext();
+  }
+
+  // (Waiting for a lost line: the record goes on as in the session, the
+  // host's values rest as they are.)
+  private func HostWorldTick() -> Void {
+    if IsDefined(this.m_hostWorld) {
+      this.m_hostWorld.Tick(this.Now(), this.m_isHost, this.m_you != 0u || this.m_waiting, this.m_playing && !this.m_waiting);
+    }
+  }
+
+  // Waiting for a lost line: over with no session again, out of the host's story.
+  // Meanwhile our V is safe and does nothing the host would never hear of: no
+  // fight, no loot, no door, no talk; it walks, and drives the car it is in.
+  private func WaitTick() -> Void {
+    if this.m_waiting && this.m_you == 0u && TandemNative.Waiting() {
+      this.m_restrictions.GuestTick(this.Now(), [t"GameplayRestriction.NoCombat", t"GameplayRestriction.NoWorldInteractions", t"BaseStatusEffect.Invulnerable"]);
+      TandemLanding.SetDown(this.GetGameInstance());
+      return;
+    }
+    if this.m_waiting && !TandemNative.Waiting() && this.m_you == 0u && TandemNative.You() == 0u {
+      this.m_waiting = false;
+      this.GuestLeave();
+    }
+  }
+
   // Leaving (we quit, or the host is gone): close what the mirrors opened,
   // put the journal back, resume our own quests, unlock saving.
   private func GuestLeave() -> Void {
@@ -1983,6 +2192,10 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     this.m_phone.Close();
     this.m_dialogue.Close();
+    if IsDefined(this.m_guestNotes) {
+      this.m_guestNotes.Forget();
+      this.m_gigNotes.Forget();
+    }
     this.m_objectives.ClearPins();
     this.m_scenes.Leave();
     this.m_listen.Leave();
@@ -2043,7 +2256,7 @@ public class TandemStorySystem extends ScriptableSystem {
     if this.m_saveLocked {
       this.m_saveLocked = false;
       SaveLocksManager.RequestSaveLockRemove(this.GetGameInstance(), n"tandem");
-      TandemNative.Log("save: unlocked");
+      TandemNative.Log(home ? "save: the story's lock is off; locked on, as our way home is our own save (Saves.reds)" : "save: unlocked");
     }
     // Our story is ours again. What follows (go on in place, one save, a
     // reload: tandem.ini `leave`) is Saves.reds', once nothing else of the
@@ -2484,9 +2697,13 @@ public class TandemStorySystem extends ScriptableSystem {
   // ---- session items, and whose gig it is (quest-carryover.md) ----
 
   // Loot.reds: a quest prop came into our V's inventory.
-  public func NoteSessionItem(record: TweakDBID, quantity: Int32) -> Void {
+  // `gift`: co-op gave it (the host's quest's, or another guest's for it),
+  // which is the session's wherever our V is.
+  // script logic: whose an item is, said by its caller; the rest is the
+  // list's own loop.
+  public func NoteSessionItem(record: TweakDBID, quantity: Int32, gift: Bool) -> Void {
     // Ours to keep when we host, play alone, or run our own gig apart.
-    if !this.IsGuest() || this.m_apart || quantity <= 0 {
+    if !this.IsGuest() || this.m_apart && !gift || quantity <= 0 {
       return;
     }
     let i = 0;
@@ -2652,6 +2869,23 @@ public class TandemStorySystem extends ScriptableSystem {
     ArrayClear(this.m_givenStates);
   }
 
+  // The host has done this quest, as its journal says (its snapshot and every
+  // change since): its game starts nothing of it again.
+  public func HostDid(questHash: Uint32) -> Bool {
+    let i = ArrayFindFirst(this.m_snapshotHashes, questHash);
+    return i >= 0 && this.m_snapshotStates[i] == 3;
+  }
+
+  // A quest's title in our own journal ("A quest": not in it).
+  public func QuestTitle(questHash: Uint32) -> String {
+    let entry: wref<JournalQuest> = null;
+    if IsDefined(this.m_journal) {
+      entry = this.m_journal.GetEntry(questHash) as JournalQuest;
+    }
+    let title = IsDefined(entry) ? GetLocalizedText(entry.GetTitle(this.m_journal)) : "";
+    return StrLen(title) > 0 ? title : TandemText.Get("Done-Unknown");
+  }
+
   public func Apart() -> Bool {
     return this.m_apart;
   }
@@ -2731,7 +2965,7 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // Guest: a reward of the host's quest for our own V, once (the ledger:
   // a resend, a rejoin or another host pays nothing again; a quest we
-  // finished alone before pays nothing either).
+  // finished alone before pays our help: its XP and eddies, once).
   private func OnReward(reward: TweakDBID, questHash: Uint32) -> Void {
     if this.m_isHost {
       return;
@@ -2743,7 +2977,19 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     if pay == 2 {
-      TandemNative.Log(s"reward: \(TandemNames.Of(reward)) (quest \(questHash)): we finished that quest alone, not paid again");
+      this.Persist();
+      let help = TandemHelperPay.Of(reward);
+      if !TDBID.IsValid(help) {
+        TandemDegraded.Fallback("helper pay", s"\(TandemNames.Of(reward)): its items could not be left out");
+        return;
+      }
+      TandemStory.OwnHostGave(reward, this.Now());
+      RPGManager.GiveReward(this.GetGameInstance(), help);
+      let pays = TandemHelperPay.Pays(GetPlayer(this.GetGameInstance()), help);
+      TandemNative.Log(s"reward: helped with \(TandemNames.Of(reward)) (quest \(questHash)), a quest we finished alone: \(pays ? "its XP and eddies, no items" : "worth nothing by itself")");
+      if pays {
+        this.Notice("Reward-Helped");
+      }
       return;
     }
     this.Persist();
@@ -2796,7 +3042,11 @@ public class TandemStorySystem extends ScriptableSystem {
     if !TandemStory.OwnRewardKnown(TandemStory.StoryOn(), this.InSession(), this.m_lastQuest, this.Now(), this.m_lastQuestAt) {
       return false;
     }
-    return !TandemStory.CarryOwnPays(this.m_lastQuest, reward);
+    if TandemStory.CarryOwnPays(this.m_lastQuest, reward) {
+      return false;
+    }
+    this.Notice("Reward-PaidInCoop");
+    return true;
   }
 
   // ---- the ledger (core/carryover.hpp) ----
@@ -2898,6 +3148,10 @@ public class TandemStorySystem extends ScriptableSystem {
   // ---- commands (tools/game.sh cmd story … / quest …) ----
 
   public func Command(command: String) -> Void {
+    if !this.m_inGame && IsDefined(this.m_own) && StrBeginsWith(command, "story own") {
+      this.m_own.Command(StrAfterFirst(command, "story own"));
+      return;
+    }
     if !this.m_inGame {
       TandemNative.Log("story: off (tandem.ini story = off, or not in a game)");
       return;
@@ -2962,7 +3216,7 @@ public class TandemStorySystem extends ScriptableSystem {
       let record = TDBID.Create(StrAfterFirst(command, "item "));
       let player = GetPlayer(this.GetGameInstance());
       if IsDefined(player) && GameInstance.GetTransactionSystem(this.GetGameInstance()).GiveItem(player, ItemID.FromTDBID(record), 1) {
-        this.NoteSessionItem(record, 1);
+        this.NoteSessionItem(record, 1, false);
       }
     } else if Equals(command, "quest report") {
       TandemNative.Log(TandemStory.FreezeReport());
@@ -2980,6 +3234,8 @@ public class TandemStorySystem extends ScriptableSystem {
       evt.rewardName = TDBID.Create(StrAfterFirst(command, "reward "));
       GetPlayer(game).QueueEvent(evt);
       TandemNative.Log(s"story: reward \(StrAfterFirst(command, "reward ")) queued on our V");
+    } else if Equals(command, "story helper") || StrBeginsWith(command, "story helper ") {
+      TandemHelperPay.Command(game, Equals(command, "story helper") ? "" : StrAfterFirst(command, "story helper "));
     } else if Equals(command, "story dump") {
       let hashes: array<Uint32>;
       let states: array<Int32>;

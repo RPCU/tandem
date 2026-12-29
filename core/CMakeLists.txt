@@ -36,6 +36,9 @@ add_library(tandem_core STATIC
   src/lipsync.cpp
   src/rigpose.cpp
   src/blades.cpp
+  src/sleeves.cpp
+  src/blocks.cpp
+  src/armpaint.cpp
   src/combat.cpp
   src/interpolation.cpp
   src/movement.cpp
@@ -48,8 +51,12 @@ add_library(tandem_core STATIC
   src/radio.cpp
   src/vehicle.cpp
   src/moves.cpp
+  src/beside.cpp
+  src/ramming.cpp
   src/pillion.cpp
   src/puppet_rules.cpp
+  src/loose_parts.cpp
+  src/look_variants.cpp
   src/hosts.cpp
   src/campaigns.cpp
   src/bosses.cpp
@@ -58,6 +65,7 @@ add_library(tandem_core STATIC
   src/takedowns.cpp
   src/coop_menu.cpp
   src/lobby.cpp
+  src/log_budget.cpp
   src/session_rules.cpp
   src/silent.cpp
   src/wording.cpp

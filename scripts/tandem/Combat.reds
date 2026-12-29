@@ -115,8 +115,8 @@ public abstract class TandemCombat {
     // A vehicle running into the puppet: the player's game runs its copy of
     // the car into its own V (vanilla's OnCarHitPlayer, Wheels.reds
     // CausedElsewhere), the victim's game's to decide; forwarded too, it was
-    // hit twice.
-    if TandemCombat.IsVehicleCollision(hitEvent) {
+    // hit twice. Nor what it does to who rides in a car it runs into.
+    if TandemCombat.IsVehicleCollision(hitEvent) || TandemCombat.IsPassengersCrash(hitEvent) {
       return false;
     }
     let from = hitEvent.attackData.GetInstigator();
@@ -133,6 +133,25 @@ public abstract class TandemCombat {
     }
     let record = definition.GetRecord();
     return IsDefined(record) && record.GetID() == t"Attacks.VehicleCollision";
+  }
+
+  // What a crash does to whoever rides in the car that was hit
+  // (VehicleComponent.DamagePassengerInCollision; the hit goes through that
+  // car too). A partner's V in our copy of its car is an NPC to our game, which
+  // gives it an NPC's share: 6410 health points at 7.4 m/s, to the V and to its
+  // bike, which blew up (wheels-shove-bike 2026-12-27). Its own game crashes
+  // its own car, with its V in it.
+  public static func IsPassengersCrash(hitEvent: ref<gameHitEvent>) -> Bool {
+    let definition = hitEvent.attackData.GetAttackDefinition();
+    let record: wref<Attack_Record> = null;
+    if IsDefined(definition) {
+      record = definition.GetRecord();
+    }
+    if !IsDefined(record) {
+      return false;
+    }
+    let id = record.GetID();
+    return id == t"Attacks.NPCCarInCollision" || id == t"Attacks.PlayerCarInCollision";
   }
 
   // The attacker's side of the hit, as our game computed it, to the player.
@@ -359,6 +378,12 @@ public abstract class TandemCombat {
     let car = hitEvent.target as VehicleObject;
     let wheels = IsDefined(car) ? TandemWheelsSync.Of(game) : null;
     return IsDefined(wheels) && wheels.NpcShotOn(car, hitEvent, TandemCombat.System(game), TandemShots.Of(game)) == 1;
+  }
+
+  // A tick on our V of what another game's NPC left on it: that NPC (0: no
+  // such tick).
+  public static func ProxyTick(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Uint32 {
+    return TandemOutcomes.TicksOnUs(game, hitEvent) ? TandemCombat.ProxyNpc(game, hitEvent.attackData.GetInstigator()) : 0u;
   }
 
   // Guest: a proxy's own hit, dropped (DealDamages). What it hit and how: a
@@ -682,9 +707,21 @@ public abstract class TandemCombat {
     TandemNative.LogDebug(s"combat: our \(report == 3 ? "device" : report == 4 ? "vehicle" : "npc") \(report == 2 ? attacker : Cast<Uint32>(source))'s hit on proxy \(npc) for \(damage), for its owner");
   }
 
+  // Its owner's game deals this proxy's NPC no damage now (a boss between two
+  // phases: its Invulnerable effect is worn here too, Bosses.reds): the
+  // owner says it cannot die, and our copy is invulnerable. Not one only
+  // immortal: that one loses health.
+  public static func ImmuneNow(game: GameInstance, npc: Uint32, target: wref<GameObject>) -> Bool {
+    let body = target as ScriptedPuppet;
+    let system = TandemCombat.System(game);
+    return IsDefined(body) && IsDefined(system) && IsDefined(system.Npcs()) && system.Npcs().SaidProtected(npc) && TandemOutcomes.Invulnerable(body);
+  }
+
   // A hit on a proxy: what it would take, measured, not applied; sent to
   // the NPC's owner when it is our V's or our NPC's; the game's feedback
-  // for it.
+  // for it. One immune now (ImmuneNow): sent all the same, its owner judges
+  // it, but no damage number, hit marker nor XP here, as vanilla gives none
+  // (InvulnerabilityCheck: DealNoDamage, no damage event).
   public static func DealOnProxy(game: GameInstance, npc: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
     let lost: array<SDamageDealt>;
     StatPoolsManager.ApplyDamage(hitEvent, false, lost);
@@ -697,6 +734,7 @@ public abstract class TandemCombat {
     let instigator = hitEvent.attackData.GetInstigator();
     let outcomes = TandemOutcomes.Of(game);
     let ours = TandemCombat.StrikerOf(game, hitEvent) == 1 && IsDefined(outcomes);
+    let immune = TandemCombat.ImmuneNow(game, npc, hitEvent.target);
     // What goes to the owner; the rest (XP, last blow, feedback) is what
     // this proxy took here.
     let damage = ours ? TandemCombat.ForOwnerToJudge(npc, hitEvent, measured) : measured;
@@ -707,7 +745,12 @@ public abstract class TandemCombat {
     if report == 1 {
       // Sent when its pipeline ends, with the poise it took (Outcomes.reds).
       outcomes.Measured(hitEvent, npc, damage, TandemOutcomes.StrikeFlags(hitEvent, damage, TandemCombat.Health(game, hitEvent.target)), 0u, 0ul);
+      if immune {
+        TandemNative.LogDebug(s"combat: hit on proxy \(npc) for \(damage), for the host (invulnerable now: nothing shown, no XP)");
+        return;
+      }
       let xp = TandemCombat.AwardDamageExperience(game, hitEvent, measured);
+      TandemAssists.Hurt(hitEvent.target as NPCPuppet, xp);
       TandemNative.LogDebug(s"combat: hit on proxy \(npc) for \(damage), for the host (skill XP for \(xp)% of its health queued)");
       // It takes the last of the health this proxy has here: a kill, or a
       // knock-out for a non-lethal one on an NPC that can be defeated
@@ -720,6 +763,9 @@ public abstract class TandemCombat {
       if blow != 0 {
         TandemCombat.System(game).LastOfHealth(npc, measured, health, blow == 2);
       }
+    }
+    if immune {
+      return;
     }
     // The feedback the game gives for a hit (damage numbers, hit marker),
     // as SendDamageEvents would.
@@ -758,11 +804,33 @@ public abstract class TandemCombat {
     }
   }
 
-  // A status effect newly applied (not on spawn) that may go to the NPC's
-  // owner: not a guest's own XP marker, not a breach's daemon (the NPC's
-  // owner runs those from the breach itself, Breach.reds).
-  public static func ForwardsEffect(evt: ref<ApplyStatusEffectEvent>) -> Bool {
-    return evt.isNewApplication && !evt.isAppliedOnSpawn && IsDefined(evt.staticData) && !TandemCombat.IsOwnMarker(evt.staticData.GetID()) && !TandemBreach.IsDaemonEffect(evt.staticData.GetID());
+  // A status effect applied (not on spawn) that may go to the NPC's owner:
+  // not a guest's own XP marker, not a breach's daemon (the NPC's owner runs
+  // those from the breach itself, Breach.reds); one put on again only as
+  // AgainDue says.
+  public static func ForwardsEffect(npcBody: ref<NPCPuppet>, evt: ref<ApplyStatusEffectEvent>) -> Bool {
+    if evt.isAppliedOnSpawn || !IsDefined(evt.staticData) || TandemCombat.IsOwnMarker(evt.staticData.GetID()) || TandemBreach.IsDaemonEffect(evt.staticData.GetID()) {
+      return false;
+    }
+    return TandemCombat.AgainDue(npcBody, evt);
+  }
+
+  // One put on a proxy that wears it already (a second EMP or flash grenade,
+  // a stun on one a partner stunned) starts its time again, on its owner's
+  // NPC too: unsaid, that one was over it at the first one's end. Only what
+  // changes how the NPC behaves (its AIData), twice a second at most (a
+  // burst's every bullet).
+  // job thread safe: it writes the event's own body's two fields
+  private static func AgainDue(npcBody: ref<NPCPuppet>, evt: ref<ApplyStatusEffectEvent>) -> Bool {
+    let effect = evt.staticData.GetID();
+    let now = EngineTime.ToFloat(GameInstance.GetEngineTime(npcBody.GetGame()));
+    let lately = effect == npcBody.tandemEffectSaid && now - npcBody.tandemEffectSaidAt < 0.5;
+    if !evt.isNewApplication && (lately || !IsDefined(evt.staticData.AIData())) {
+      return false;
+    }
+    npcBody.tandemEffectSaid = effect;
+    npcBody.tandemEffectSaidAt = now;
+    return true;
   }
 
   // Our V's status effect on a proxy: to its owner. The Relic's arm attacks
@@ -886,7 +954,8 @@ public abstract class TandemCombat {
   }
 
   // An NPC's hit with no weapon on our V: our game skips its one-shot cap
-  // for it (ProcessOneShotProtection), applied by CapForwarded (0: none).
+  // for it (ProcessOneShotProtection), applied by CapForwarded (0: none;
+  // a partner's, by the shot: PartnerFire.reds).
   private static func OneShotOf(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Float {
     let instigator = hitEvent.attackData.GetInstigator();
     let oneShot = !IsDefined(hitEvent.attackData.GetWeapon()) && hitEvent.target.IsPlayer() && TandemCombat.PuppetPlayer(game, instigator) == 0u;
@@ -927,18 +996,30 @@ public abstract class TandemCombat {
   // pool mirrors the host's NPC (Npcs.reds ApplyHealth). The queue is paid
   // when the proxy dies (Npcs.reds Die).
   public static func AwardDamageExperience(game: GameInstance, hitEvent: ref<gameHitEvent>, damage: Float) -> Float {
+    let drained = TandemCombat.ShareTaken(game, hitEvent.target, damage);
+    if drained > 0.0 {
+      RPGManager.AwardExperienceFromDamage(hitEvent, drained);
+    }
+    return drained;
+  }
+
+  // The share of its health a hit of ours of `damage` takes, in percent, and
+  // counts off it.
+  // job thread safe: it writes two scalars of the hit's own target
+  public static func ShareTaken(game: GameInstance, victim: ref<GameObject>, damage: Float) -> Float {
     let pools = GameInstance.GetStatPoolsSystem(game);
-    let id = Cast<StatsObjectID>(hitEvent.target.GetEntityID());
+    let id = Cast<StatsObjectID>(victim.GetEntityID());
     let percent = pools.GetStatPoolValue(id, gamedataStatPoolType.Health, true);
     let points = pools.ToPoints(id, gamedataStatPoolType.Health, percent);
     if points <= 0.0 {
       points = 1.0;
     }
-    // The proxy's pool is lowered only by its owner's word: every hit
-    // before it was measured against the same health, and together they
-    // queued more than 100 % (a shotgun's pellets, a burst). What our hits
-    // took since that word is kept on the hit's target and counted off.
-    let target = hitEvent.target as NPCPuppet;
+    // The proxy's pool is lowered only by its owner's word (one of ours a
+    // little after the hit): every hit before it was measured against the
+    // same health, and together they queued more than 100 % (a shotgun's
+    // pellets, a burst). What our hits took since that word is kept on the
+    // hit's target and counted off.
+    let target = victim as NPCPuppet;
     let left = percent;
     if IsDefined(target) {
       if target.tandemXpBase != percent {
@@ -948,11 +1029,8 @@ public abstract class TandemCombat {
       left = MaxF(percent - target.tandemXpTaken, 0.0);
     }
     let drained = MinF(damage * percent / points, left);
-    if drained > 0.0 {
-      if IsDefined(target) {
-        target.tandemXpTaken += drained;
-      }
-      RPGManager.AwardExperienceFromDamage(hitEvent, drained);
+    if drained > 0.0 && IsDefined(target) {
+      target.tandemXpTaken += drained;
     }
     return drained;
   }
@@ -965,6 +1043,14 @@ public let tandemXpBase: Float;
 
 @addField(NPCPuppet)
 public let tandemXpTaken: Float;
+
+// The last status effect put on this body here that its owner may be told of
+// (TandemCombat.AgainDue), and when (engine time).
+@addField(NPCPuppet)
+public let tandemEffectSaid: TweakDBID;
+
+@addField(NPCPuppet)
+public let tandemEffectSaidAt: Float;
 
 // A boss's weak spots (WeakspotObject: a plate, a heat sink, a mech's
 // vents), each an entity of its own on its NPC. Our fire on a proxy's
@@ -1332,11 +1418,23 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
     let before = TandemCombat.Health(game, hitEvent.target);
     // Never more than the sender computed (a stand-in record's multipliers).
     TandemCombat.CapForwarded(game, hitEvent);
+    TandemPartnerFire.Cap(game, hitEvent);
     // A boss's pair's blow: what of it lands (combat::PairBlow).
     let pair = TandemCombat.CapPairBlow(game, hitEvent, before);
     wrappedMethod(hitEvent);
     let after = TandemCombat.Health(game, hitEvent.target);
     TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(before) -> \(after)\(pair)");
+    return;
+  }
+  // What a partner's hit left burning on our V ticks: held as a hit is.
+  if TandemPartnerFire.TickOnUs(game, hitEvent) {
+    TandemPartnerFire.Cap(game, hitEvent);
+  }
+  let burner = TandemCombat.ProxyTick(game, hitEvent);
+  if burner != 0u {
+    let had = TandemCombat.Health(game, hitEvent.target);
+    wrappedMethod(hitEvent);
+    TandemNative.LogDebug(s"combat: npc \(burner)'s effect on our V ticks: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(had) -> \(TandemCombat.Health(game, hitEvent.target))");
     return;
   }
   // Our V's fire on a weak spot of a proxy (a boss's plate): it breaks on
@@ -1356,8 +1454,10 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
   }
   let npc = TandemCombat.ProxyNpc(game, hitEvent.target);
   if npc == 0u {
-    // Our own V's hit on a shared NPC we run (whose kill it is: KillerOf).
+    // Our own V's hit on a shared NPC we run (whose kill it is: KillerOf;
+    // our V's part in it: Assists.reds).
     TandemCombat.NoteOwnHit(game, hitEvent);
+    TandemAssists.OwnHit(game, hitEvent);
     wrappedMethod(hitEvent);
     // Guest: a proxy's shot (Shots.reds) hit our V, by our game's decision.
     let shots = TandemShots.Of(game);
@@ -1464,9 +1564,10 @@ protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Boo
     StatusEffectHelper.RemoveStatusEffect(this, evt.staticData.GetID());
     return result;
   }
+  TandemAssists.Put(this, evt);
   // A breach's daemons are run by the NPC's owner from the breach itself
   // (Breach.reds): never forwarded from a proxy as well.
-  if TandemCombat.ForwardsEffect(evt) {
+  if TandemCombat.ForwardsEffect(this, evt) {
     TandemCombat.ForwardEffect(this, evt);
   }
   return result;
@@ -1516,6 +1617,7 @@ private final func ProcessPipeline(hitEvent: ref<gameHitEvent>, cache: ref<Cache
   let proxy = TandemCombat.ProxyNpc(game, hitEvent.target) != 0u;
   let poise = proxy && IsDefined(outcomes) ? outcomes.Began(hitEvent) : 0.0;
   wrappedMethod(hitEvent, cache);
+  TandemPartnerFire.Ended(game, hitEvent);
   if proxy && IsDefined(outcomes) {
     outcomes.Ended(hitEvent, poise);
   }

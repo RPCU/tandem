@@ -439,6 +439,17 @@ it was an NPC.
   probe agrees: hundreds of calls of each per-entity hook over two sessions,
   every one between ticks, none beside one (anya's instance logs,
   2026-12-06). [2.5-static]
+- **But streaming's jobs run beside it**: Codeware's `Entity/Extract` and
+  `Entity/Assemble` come from the jobs that build an entity, outside the
+  frame's queue. In the kept logs `TandemBodies.OnExtract`'s lines stand
+  inside a script tick's, of another thread, hundreds of times (the probe
+  only counts the hooks of `scripts-threads.known`, so it said none). Such a
+  hook reads only what is written once, before it. It also meets the engine
+  building another entity: 239 of 268 puppets copied the donor's live
+  components (`Clone` reads every handle they hold) while the donor was
+  still being built, some 65 ms after its Extract; copies made in the
+  donor's own Extract are kept now (`Body.reds`, `Capture`). [2.51-verified]
+  that they overlap; that it cost a reference [unverified]
 
 ### 13.236 An engine crash in the targeting system's look-at tick, no tandem frame (2026-12-06, instance c on main 1b0f5184, its minidump read offline; the 2.50 exe read)
 
@@ -1000,6 +1011,18 @@ ToHash` with bit 0 of its parameter flags set (frame +0x60, a bitmask:
   pipelines' (564, 7 deep) `DamageSystem.m_previewTarget` alone, a wref
   written under the game's own `RWLock`. Not followed: natives, and what
   the events they queue run. [2.51-offline]
+- **And in the handlers of entities, components, persistent states and AI
+  tasks** (4314 entries of the 2.51 scripts, 9 calls deep, by name;
+  2026-12-27): what attach, detach and delete run writes a handle only into
+  objects the entity made itself, so bodies removed in numbers and a loaded
+  save meet none of this. No handler that several devices receive with one
+  action writes a handle into it. Three writes into the police system are
+  left, all the game's: `m_lastKnownVehicle` (`SetLastKnownPosition.Activate`,
+  each officer's, when our V has changed vehicle), `m_heatChangeReason` (a
+  String) and `m_preventionDataTable` (two civilian vehicles exploding at
+  once as the heat rises). A session runs them no more often per officer or
+  car. Not followed: natives, blackboards, one object's field read while its
+  owner writes it. [2.51-offline]
 - Read and found right, for that crash: every ref and wref write of the
   scripts compiled from 6afe17098 (three `c ? w : null` left, into empty
   slots), the handle kinds of our natives against their C++, and of 3285
@@ -1074,7 +1097,7 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   count lowered twice in such a block reads `0x00000000FFFFFFFE`. So: some
   handle released twice more after its last reference had gone; the audio
   update only took the block next. When, and by whom, is not in the dump.
-  [unverified]
+  [unverified] Once is enough, and likelier (§13.640).
 - Not §13.463's records: TweakDB held all four watched to the end, so their
   counters were never freed. The crash of 2026-12-23 (§13.406) is a handle
   released too often too, of another object. Of 19 older dumps of instances
@@ -1109,3 +1132,71 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   fill a handle in RedLib's order, their answers dropped. In the whole bundle
   (the game's, eleven mods', ours) the losing form is left once, in
   `gameuiChatBoxGameController.ShowChatBox`, a fresh local. [2.51-offline]
+
+### 13.640 One release too many, and how the allocator then fails; every handle tandem's C++ holds, read (2026-12-27, a minidump of 2.51 read offline, the engine's allocator run on a CPU emulator)
+
+- **The crash**: session-load-guest on 587a563d9, a guest 3 s in the world it
+  loaded inside the session: a read through `0x0001000000030000` at `0x140291c43`.
+  No tandem frame: `0x140291c20` (a thread's heap takes back the small blocks other
+  threads freed, linked by their first 8 bytes: head +0x298, tail +0x2D8),
+  `0x140291a00`, `0x14028b1c0`, `0x14169d410`, `0x1402feb60` (a class makes an
+  instance), Codeware's hook on that, `0x143827900`, `0x1438262d0`, `0x14381ac10`,
+  `0x143819660`, `0x140393370` (a streamed package's objects made), the job
+  system. [2.51-offline]
+- **The damage**: an 8-byte block (`0x1aa1a3488`), a handle's counter's size; the
+  same thread had just been given `0x1aa1a3506` and `0x1aa1a350e`: two bytes off.
+  [2.51-offline]
+- **How**: a free block's first word links to the next free one or, with bit 0
+  set, to the slab's untouched rest. A strong count lowered ONCE there makes a
+  link to block A into A - 1, which reads as "untouched from A - 2 on": every
+  counter made from then lies two bytes low, over blocks in use. Run in the
+  emulator: counters at A - 2, A + 6…, and a block in use among them reads
+  `0x0001000000030000` (strong 1, weak 3), the crash's own value. A link of 0 (the
+  list's end) becomes `0xFFFFFFFF` and the next block handed out is
+  `0xFFFFFFFE`: §13.472's crash. Both are one release too many. One that meets a
+  link to the untouched rest loses the rest of a slab and no more: such releases
+  may be commoner than the crashes. [2.51-offline]
+- Two writers of one handle field make exactly one (§13.463).
+- **tandem's C++, every place that takes, copies, moves, builds or lets go a
+  handle** (7e5c2cbcb, about 235 lines), with what it calls: none releases one
+  too many. The engine's functions given a handle by address let go only their
+  own copies (the appearance schedule `0x14176e470`, the journal's setter
+  `0x1427db190`, the animation driver's three, ApplyFeature `0x1418aef80`, the
+  friend filter `0x141e4e620`, which a hook calls up to six times, the slide's
+  `0x142a718d0`); those that answer one hand over a count (the thing's body, a
+  weather state, the loader's token, whose own destructor `0x1402c7470` does what
+  the SDK's does). The SDK's `DynArray` at a34f0ad builds in new memory instead of
+  assigning; older ones are harmless too on a grown array, the engine zeroes it
+  (`0x14029a500`). [2.51-offline]
+- **Codeware**, read at 1.21.5-rc.1 (the games run 1.22.3): nothing that lets go
+  one too many. `DeleteStub` (`0x141c0a7e0`) takes the stub out of its caller's
+  pointer. Each entity created keeps one count too many of its state (a const
+  capture copied where it should move): a small leak. [2.51-offline]
+- Not covered: fields two threads write (the game's scripts and natives),
+  TweakXL.
+
+### 13.642 An NPC our lists held past its world, and the release too many it makes (2026-12-28, the handle watch's one line in 15 loads inside a session, on 10932593a; the 2.51 exe read)
+
+- **Caught**, 2.2 s after the load was asked, 1 ms after "puppet 1: controller
+  detached", the moment of the crash of 03:02:37: a handle released with no
+  reference left, its counter in the allocator's queue of freed blocks (it reads
+  as a link, `0x93c03b58`). The game did not fall that time. [2.51-verified]
+- **Whose**: `gameComponent.persistentState` (+0x98, released at `0x14240032D`)
+  of an `AIHumanComponent` (0x5B8 bytes, `0x1422D0AC0`) of a puppet (0x618,
+  `0x142173610`: `gamePuppet` and its scripted classes). [2.51-verified]
+- **Who let the puppet go**: the last reference was an element of an array
+  field of a plain script object (0x40), itself a field of a scriptable system
+  of the world that ended, destroyed as the container makes the next one's
+  systems (`0x1421228A0`). In the scripts, the game's and ours, one pair of
+  classes has that shape: `TandemSystem.m_npcs` or `m_recordNpcs`, a
+  `TandemNpcs`, whose `m_roundAround`, `m_roundBodies`, `m_seatedRiders` and
+  `m_unlisted` were `array<ref<NPCPuppet>>`. A load inside a session keeps
+  them as they stand. Which of the four: not in the line. The
+  other mods' scripts of the cached base hold no such array. [2.51-offline]
+- **Mended**: the four are weak, and `tools/scripts-held.py` refuses a strong
+  one. An NPC then goes with its own world. [2.5-untested]
+- **Not known**: who gave the state's count back first. The state outlived by
+  its component is what vanilla never has, so the world's end is the
+  suspect. That the crashes of 2026-12-27 21:43 and 2026-12-28 03:02 are
+  this one: same moment of a load, same damage (§13.640), not shown. Not the one
+  of 2026-12-24 05:34: it had no session. [unverified]

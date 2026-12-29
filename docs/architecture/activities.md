@@ -25,7 +25,7 @@ of it is shared. "Busy" is the `Activity` a player's game sends
 | Vendors, drop points, vending machines | the player's game: a vendor another game runs opens our own game's vendor of the same placed NPC (`progression.md`, "Vendors") | busy (a shop), held | none: stock, inventory and money are per player; leaving a shop sends the look again (a clothing store's purchase) | built (a partner's vendor: not run in game, scenario `vendor-guest`) |
 | Ripperdoc | the player's game | seated in the chair (a workspot), then busy (a shop) | its cyberware is its own; leaving sends its look again, so a new arm or face shows on the puppet | built; at a partner's ripperdoc the screen opens where our V stands (no chair: its scene is our hidden copy's) |
 | The mirror, the wardrobe, transmog | the player's game | busy (a shop); the new look on the puppet when it closes | the look (face, hair, body, the clothes shown) sent again; an unchanged look reaches nobody, so the puppet is not redressed for nothing | built |
-| The stash | the player's game (its save) | busy (a shop) | none: each V's stash is its own; in the host's world a guest's screen moves nothing (`progression.md`, "Not carried") | built (`MenuScenario_Storage`), not run (`hostworld-stash`) |
+| The stash | the player's game (its save) | busy (a shop) | none: each V's stash is its own; in the host's world a guest stores and takes back its own (`progression.md`, "Not carried") | built (`MenuScenario_Storage`), not run (`hostworld-stash`) |
 | V's homes: shower, bed, coffee, sink, the cat, the guitar… | each player's own apartment quest (`mq000`) | the table below | buffs stay on their own V | "V's homes" |
 | Hub menus: inventory, map, perks, crafting, journal; the wheels, the phone, shops, tutorial popups, the breach screen | the player's game | busy (a menu, "In a menu" in the party HUD); its puppet idles on its own graph; it slows nothing while another player is in the session, host or guest: each runs part of the shared world (`time.md`, Menus) | nothing pauses or slows for the others; the player in a menu stays in the world and can be hurt | built (the host's: not run in game, scenario `time-menus`) |
 | A remote view (a camera's takeover, a turret's, a car driven remotely) | the viewer's game | its body stands (not held: its `PlayerState` goes on), its party entry says it; its view's place travels (`Activity` kind 9, [`remote-views.md`](remote-views.md)) | time bubbles and links where it looks from; a shared car it drives is its game's | built |
@@ -82,8 +82,8 @@ run; "generic" means the workspot and busy paths, no case of its own):
 | Couches, chairs, beanbag, pouf, the low table's sake (Japantown) | workspots (`generic__sit_low_table_sake__drink__01`) or scene sections | none | none | none | generic: held where it sits, the same workspot | built (`busy-puppet`) |
 | Computer, the smart window | `Computer` device, its screen up close (`IsUIZoomDevice`) | none | none | none | busy (a screen, the device's id); the device's state the host's | built, to verify (`apartment-tour`) |
 | TV, radio, speakers, lights, the fridge, the door and lift | world devices (`TV`, `Radio`, `Speaker`, `Fridge`…) | none | none | none | their state the host's word (`devices.md`): on, off, the channel | built (`devices.md`) |
-| Record players, the `mq000` speaker, the guitar, the pool table, incense (Japantown) | scene sections with quest props (`dlc6_apart_*_record_player.ent`…) | none | none | none | generic; their music is the scene's, heard only in the game that plays it | built (generic); the music: open |
-| The cat, Nibbles | a quest NPC of the interactions phase (`nibbles.ent`); feeding and petting are scene sections | none | none | none | the host's cat is a proxy for a guest near it, as any NPC; a guest's own phase spawns its own cat too | open: two cats in H10 for a guest who has one |
+| Record players, the `mq000` speaker, the guitar, the pool table, incense (Japantown) | scene sections with quest props (`dlc6_apart_*_record_player.ent`…) | none | none | none | generic; a record player's music is said (`kPresenceRecord`) and started in the games that stand there (`RecordMusic.reds`); the guitar's sounds stay in the game that plays them | built (generic); the music: built, to verify (`pair-record`) |
+| The cat, Nibbles | a quest NPC of the interactions phase (`nibbles.ent`); feeding and petting are scene sections | none | none | none | the host's cat is a proxy for a guest near it, as any NPC; a guest's own gives way to it as the twin it is (one community entry in both games); in the host's region a guest's own is held back when the host's save has none (`npcs::TheirWorld`) | built, to verify (`pair-cat`) |
 | Johnny in V's apartment | the story's (`q101` triggers, his idle workspots) | — | — | — | the host's story NPC (`story.md`) | was |
 | A partner's visit | `mq055` phases, romance scenes | — | — | — | private scenes (`story.md`): busy, the others' puppets faded near | was, to verify |
 | The time skip wheel | `MenuScenario_TimeSkip` | the hours asked | none (it removes timed buffs, as vanilla) | none | asked of everyone | built (`skip-wheel`) |
@@ -545,17 +545,21 @@ is built now.
   phases (for `exceptions.txt`) and Northside's scene. Decided 2026-12-20
   (inventory 66), each to verify in game (`apartment-tour`,
   `apartment-bed`, `apartment-shower` on two games):
-  - _The music of quest props_ (record players, the guitar) is the
-    apartment scene's own sound, heard in the game that plays the scene: a
-    partner's game plays no scene and has no word of which section's
-    sound events run (the scene resource is not read for them). The
-    partner sees the player busy at the prop; the music stays that game's.
-  - _Two cats in H10_: the guest's own cat is its own `mq000` NPC; it gives
-    way to the host's proxy as any twin (regions.md §3) when it has an id
-    both games share (static, or its spawner and community entry:
-    `TandemPlaced`) or stands within 2.5 m of the proxy with the same
-    record. Which holds for Nibbles is not known offline: the tour's log
-    says (`regions: our npc … is the twin of …`); with neither, two cats.
+  - _The music of quest props_: a record player's is one event of the game's
+    audio, let out by an emitter of the world beside it (research
+    `apartments.md` §13.540). The player's fact
+    `dlc6_apart_ch_vinyl_start_active`, on in one of the three homes
+    (`presence::PlaysRecord`), is a flag of its presence; a game whose V is
+    within 30 m of that player's (silent again past 40 m) posts the same
+    event. Our V's own record begun over a partner's takes its place, and
+    stopped it leaves silence until the partner's ends
+    (`presence::RecordStep`): a partner's is stopped by that partner. The
+    guitar's sounds are its player's scene's, each on V's body: not sent.
+  - _Two cats in H10_: the cat is a community entry (spawner
+    `#q003_nibbles`, entry `Nibbles`, read in `mq000_quest_bugfixes`), so
+    `TandemPlaced` names it alike in both games and the guest's own gives
+    way to the host's proxy as any twin (regions.md §3): the log says
+    `regions: our npc … is the twin of …`.
   - _Beds and showers_: nothing claims them. Each is a section of each
     game's own apartment scene, whose choice our game cannot refuse for
     another player's sake without stopping that game's own quest; two

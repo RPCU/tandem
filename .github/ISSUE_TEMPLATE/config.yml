@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Install, play, troubleshoot (English)
+    url: https://github.com/RPCU/tandem/blob/main/docs/INSTALL.md#troubleshooting
+    about: Most problems at the first start or at a join are answered here.
+  - name: Installer, jouer, dépanner (français)
+    url: https://github.com/RPCU/tandem/blob/main/docs/INSTALL.fr.md#en-cas-de-problème
+    about: La plupart des problèmes au premier lancement ou pour rejoindre ont leur réponse ici.

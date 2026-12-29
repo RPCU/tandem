@@ -72,6 +72,21 @@ proto::Vec3 Fade(const proto::Vec3 &offset, float seconds, float timeConstant, f
   return {offset.x * keep, offset.y * keep, offset.z * keep};
 }
 
+namespace {
+// Finite, inside any world (Night City is some kilometres across).
+bool Sane(const proto::PlayerState &state) {
+  constexpr float kWorld = 1.0e6f;
+  const auto &at = state.position;
+  const auto &turn = state.orientation;
+  const auto &v = state.velocity;
+  // (NaN is below nothing.)
+  return std::abs(at.x) < kWorld && std::abs(at.y) < kWorld && std::abs(at.z) < kWorld &&
+         std::abs(v.x) < kWorld && std::abs(v.y) < kWorld && std::abs(v.z) < kWorld &&
+         std::isfinite(turn.i) && std::isfinite(turn.j) && std::isfinite(turn.k) &&
+         std::isfinite(turn.r);
+}
+} // namespace
+
 Track::Track(std::uint32_t sendRateHz, double delayGrow)
     // 15 ms + 1.5 send intervals: 65 ms at 30 Hz.
     : m_baseUs(15'000 + 1'500'000 / std::max<std::uint32_t>(sendRateHz, 1)),
@@ -99,6 +114,11 @@ void Track::Keep(proto::PlayerState state) {
 }
 
 void Track::Push(const proto::PlayerState &stateIn, std::uint64_t arrivalHostUs, bool recovered) {
+  // A place no body can be in never gets to the engine (as VehicleTrack's).
+  if (!Sane(stateIn)) {
+    ++m_stats.dropped;
+    return;
+  }
   // Drop what is older than what we have: newest wins on the state channel.
   if (m_haveSeq && static_cast<std::int32_t>(stateIn.seq - m_lastSeq) <= 0) {
     ++m_stats.dropped;

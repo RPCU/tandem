@@ -85,7 +85,7 @@ public:
   // Not joined: nothing.
   void LoadSave();
   // Our link passes nothing, either way, until it is back (a game with a
-  // shaped link only: GameOptions::link).
+  // shaped link only: GameOptions::link); a new try to join neither.
   void CutLink(bool cut);
   // A link of the party's, this game's or another's, was cut or is back: for
   // the referee (Referee::NoteCut).
@@ -147,6 +147,7 @@ private:
   std::unique_ptr<Endpoint> m_endpoint;
   std::unique_ptr<trace::Recorder> m_trace; // (before the endpoint goes)
   std::unique_ptr<Referee> m_referee;
+  bool m_linkCut{};                          // CutLink, for the next connection too
   std::optional<std::uint64_t> m_cutSinceUs; // NoteCut, for a session that starts in it
   Scene m_scene;
   std::vector<proto::PlayerHit> m_ownHits; // our world's NPCs on our V
@@ -306,6 +307,11 @@ struct PartyOptions {
   // again before the timeout.
   double cutAt{0.}, cutSeconds{4.};
   std::size_t cutGuest{1};
+  // The host's line is gone for `stormSeconds` from this share of the run
+  // (0: never): no guest's link passes anything, whether in the session,
+  // joining or starting then. Past the timeout: each loses the session and
+  // must be back in it, and keeps its id with a grace time (timing.grace).
+  double stormAt{0.}, stormSeconds{7.};
   // Golden traces of every game (tandem/trace.hpp), "": none: host.ttrace,
   // guest-K.ttrace (guest-K-2.ttrace its next session), host-again.ttrace
   // the host that hosts again.
@@ -319,7 +325,14 @@ struct PartyResult {
   std::uint32_t backAfterHost{}; // ...and in the host's second session
   std::uint32_t violations{}, hints{}, checkFailures{};
   std::optional<std::string> refusal; // what the stranger was told
-  double upKbps{}, downKbps{};        // the busiest 5 s of a guest's link, each way
+  // The host's load fell in a guest's cut or within kMetS of it; a guest was
+  // joining as the host loaded (from kMetS before its Start to as long after
+  // its Welcome).
+  static constexpr double kMetS = 2.;
+  bool loadMetCut{}, loadMetJoin{};
+  // The storm: guests that lost the session in it, guests in the session after it.
+  std::uint32_t stormLost{}, stormBack{};
+  double upKbps{}, downKbps{}; // the busiest 5 s of a guest's link, each way
   std::map<std::string, std::uint32_t> rules;
   std::map<std::string, std::uint32_t> soak; // Game::Soak, "host: " or "guest: " before each
   std::vector<std::string> findings;

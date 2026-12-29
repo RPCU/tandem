@@ -8,6 +8,7 @@
 #include "ports.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/movement.hpp"
 #include "tandem/prefabs.hpp"
 #include "tandem/story.hpp"
 
@@ -289,6 +290,18 @@ TEST_CASE("world prefabs and story gates through the endpoints") {
   // The host's own gates go to the guest.
   host->SendStory(proto::StoryGates{.flags = proto::kGateWatsonOpen | proto::kGateDogtownOpen});
 
+  // The guest's own gig under way: stamped, for the host's player.
+  a->SendStory(proto::OwnGig{.player = 7, .quest = 42, .goesOn = 1});
+  std::optional<proto::OwnGig> gig;
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *story = std::get_if<events::Story>(&event); story && i == 0)
+        if (const auto *said = std::get_if<proto::OwnGig>(&story->message))
+          gig = *said;
+    return gig.has_value();
+  }));
+  CHECK(*gig == proto::OwnGig{.player = a->You(), .quest = 42, .goesOn = 1});
+
   // A late joiner gets the host's prefabs, the host's gates and a's.
   auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kFast);
   REQUIRE(b);
@@ -349,6 +362,22 @@ TEST_CASE("gates: a guest left on the closed side of its own story goes back to 
   const std::uint8_t open = proto::kGateWatsonOpen | proto::kGateDogtownOpen;
   CHECK(Stranded(open, true, false) == Strand::Prefab);
   CHECK(Stranded(open, true, true) == Strand::None);
+  // Ground is traced, or our V's own movement says it: the trace missed the
+  // test field V stood on (prefabs-guest 2026-12-27). In the air, in a car
+  // or not read: the trace's to say.
+  namespace movement = tandem::movement;
+  using movement::Detailed;
+  const auto stands = movement::Pack({.known = true, .detailed = Detailed::Stand});
+  const auto falls = movement::Pack({.known = true, .detailed = Detailed::Fall});
+  CHECK(Grounded(false, stands));
+  CHECK(Grounded(false, movement::Pack({.known = true, .swim = movement::Swim::Surface})));
+  CHECK_FALSE(Grounded(false, falls));
+  CHECK_FALSE(Grounded(false, movement::Pack({.known = true, .workspot = true})));
+  CHECK_FALSE(Grounded(false, movement::Pack({.known = true})));
+  CHECK_FALSE(Grounded(false, 0));
+  CHECK(Grounded(true, falls));
+  CHECK(Stranded(open, true, Grounded(false, stands)) == Strand::None);
+  CHECK(Stranded(open, true, Grounded(false, falls)) == Strand::Prefab);
   CHECK(Stranded(open, false, false) == Strand::None); // falling, but nothing of ours lifted
   // Back where it joined from, when that is on its open side.
   const Spot joined{.x = 100, .y = 0, .z = 10, .inWatson = false, .inDogtown = false};

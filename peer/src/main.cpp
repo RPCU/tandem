@@ -155,6 +155,7 @@
 #include "tandem/pose.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/props.hpp"
+#include "tandem/puppet_rules.hpp"
 #include "tandem/records.hpp"
 #include "tandem/rigpose.hpp"
 #include "tandem/scene.hpp"
@@ -231,14 +232,19 @@ struct Options {
   bool echoLook{};
   std::string lookKeys; // --look-keys DIR ("": the default)
   std::optional<unsigned> lookSeed;
+  int armsChangeSeconds{-1};    // --arms-change: a glamdoc's fists this long after we joined
+  int armsAgainSeconds{0};      // --arms-again: plain and styled in turn, this often after
   int lookChangeSeconds{-1};    // --look-change: another look this long after we joined
   std::string shape, shapeThen; // --shape, --shape-then ("": the default's)
   int shapeAtSeconds{-1};       // --shape-at: --shape-then's, this long after we joined
   int dressSeconds{-1};         // --dress: our clothes changed and back, from then on
   int driveSeconds{0};          // drive: get out after this long (0: never)
-  float parkWalk{-1.f};     // drive: out of the car this long, walks 5 m off and back (-1: never)
-  int sceneSeconds{0};      // drive --scene: a plain ride after this long (0: a scene to the end)
-  float driveRadius{12.f};  // drive: the circle's radius round your V
+  float parkWalk{-1.f};    // drive: out of the car this long, walks 5 m off and back (-1: never)
+  int sceneSeconds{0};     // drive --scene: a plain ride after this long (0: a scene to the end)
+  float driveRadius{12.f}; // drive: the circle's radius round your V
+  // --drive-road: where a car stands on the road there, at one x, and the
+  // road's climb a metre along +X.
+  std::optional<std::array<float, 3>> driveRoad;
   float driveSpeed{8.f};    // drive: the car's speed on it, m/s (0: stands there, seated)
   float seatFrom{0.f};      // drive: on foot this far from our car, then seated at once (0: no)
   int seatLoadSeconds{8};   // --seat-from: a loading screen this long from then on
@@ -297,15 +303,24 @@ struct Options {
   // every strike and --strike-you hit names (0: none); --strike-you: our V
   // strikes every other V this often (AreaHit, melee: friendly fire).
   std::string arms;
+  // --barefoot: seconds after we joined our V takes its shoes off (-1: never).
+  int barefootSeconds{-1};
+  // --skin: our V's body keys in this skin of the creator's.
+  std::string skin;
+  // --arms-style: what our look says those arms are made of.
+  bool brandArms{};
+  // --arms-colours: that style's two colours.
+  std::uint64_t armColours{tandem::sim::kBrandColours};
   std::string strikeAttack;
   int strikeYouSeconds{0};
   // --hit-record: --hit-npcs strikes, --hack-npcs hacks only NPCs of this
   // record.
   std::string hitRecord;
-  // --hit-you-kind: what --hit-you's hits are (shot, explosion, pressure).
+  // --hit-you-kind: what --hit-you's hits are (shot, explosion, pressure, fire).
   std::string hitYouKind{"shot"};
   // drive: back and forth through your V instead of round it.
   bool driveThrough{};
+  float driveBeside{}; // --drive-beside: that far off your V's middle, along +Y
   // --protocol, --hello-layout old: a game of another release.
   std::uint16_t protocol{tandem::proto::kProtocolVersion};
   bool oldHelloLayout{};
@@ -373,6 +388,7 @@ struct Options {
   std::uint32_t replyEntry{};    // join: reply to the text with this choice entry hash
   int suggestIndex{-1};          // join: suggest this option of every hub (-1: never)
   int hoverIndex{-1};            // join: move our cursor to this option of every hub (-1: never)
+  int callAtSeconds{-1};         // on a holocall this long into the session, 10 s (-1: never)
   int sandevistanAtSeconds{-1};  // switch a Sandevistan on this long into the session (-1: never)
   int sandevistanForSeconds{5};  // ...for this long
   float sandevistanScale{0.25f}; // ...asking for this world speed
@@ -499,6 +515,10 @@ struct Options {
   // once the other side does.
   bool tradeOffer{false};
   bool tradeAccept{false};
+  // As a game that keeps a record answers a commit itself (Identity::
+  // settlesTrades): never, or once its items have moved.
+  bool tradeSilent{false};
+  bool tradeSettles{false};
   // --race-join S: join every street race another game starts while it is
   // on its grid, pass a checkpoint every S seconds once it runs.
   double raceEvery{0.0};
@@ -624,6 +644,14 @@ struct Options {
     bool done{};
   };
   std::vector<InteractOrder> interacts;
+  // A guest's own gig under way (--own-gig), said at its time.
+  struct GigOrder {
+    std::uint32_t quest{};
+    bool goesOn{};
+    int atSeconds{5};
+    bool done{};
+  };
+  std::vector<GigOrder> gigs;
   int interactAnswer{tandem::proto::kInteractLocal};
   // Faults on what we send (docs/architecture/consistency.md, Consistency).
   float drop{}, dup{};
@@ -641,6 +669,9 @@ struct Options {
   int wreckAtSeconds{-1};
   int dentTrafficSeconds{-1};
   int ramTrafficSeconds{0};
+  float parkedEast{0.f};
+  bool streetThrough{false};
+  bool ramDriven{false};
   // Guest: quickhack the nearest shared vehicle this long in, once (-1: never).
   int hackTrafficAtSeconds{-1};
   int stealAtSeconds{-1};
@@ -766,6 +797,7 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "       tandem-peer join ADDRESS[:PORT] [options]\n"
          "       tandem-peer join --code CODE --relay HOST[:PORT] [options]\n"
          "       tandem-peer play-info FILE   what a gameplay recording holds, where it starts\n"
+         "       tandem-peer recording-check FILE...  whether this build can play them\n"
          "       tandem-peer sim --role host|join ...  a simulated second game (sim --help)\n"
          "       tandem-peer sim-fuzz ...     simulated games against each other, seed by seed\n"
          "       tandem-peer shape LISTEN HOST:PORT [link flags]  a bad link between two "
@@ -784,6 +816,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --public           host: listed in the relay's lobby list (the co-op menu's\n"
          "                     Public sessions), by our --name and players\n"
          "  --code CODE        join: the host's join code (needs --relay)\n"
+         "  --host-id HEX      join: by the host's ID, as a past guest with no code\n"
+         "                     (needs --relay; an invite-only host's relay refuses it)\n"
          "  --mode M           mirror | ghost | front | drive | course | path | metro |\n"
          "                     watch | region | show | idle (default mirror)\n"
          "  --region-far M     region: start this far from the other V (default 1000)\n"
@@ -827,7 +861,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --look L           random | echo: random clothes of its own (default), on a\n"
          "                     real V body of its --body (the keys in --look-keys),\n"
          "                     or a copy of the other player's look (mirror, front)\n"
-         "  --look-keys DIR    where female.keys / male.keys are kept (default\n"
+         "  --look-keys DIR    creator: a V as the game's creator starts one, not a real\n"
+         "                     one's; else where female.keys / male.keys are kept (default\n"
          "                     ~/.cache/tandem/looks): the body keys of a real V,\n"
          "                     saved from every look heard with keys. None of its body\n"
          "                     there: a V as the game's creator starts one (a DIR said\n"
@@ -835,6 +870,14 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --seed N           --look random: the same outfit every time for N\n"
          "  --look-change S    --look random: S seconds after we joined another look, its\n"
          "                     last body key left out (as after a mirror), once\n"
+         "  --arms-change S    --look random: S seconds after we joined our V has the Mox's\n"
+         "                     gorilla arms from a glamdoc, once\n"
+         "  --arms-again S     --arms-change: every S seconds after it, plain again and\n"
+         "                     back in turn, for the rest of the session\n"
+         "  --barefoot S       --look random: S seconds after we joined our V takes its\n"
+         "                     shoes off\n"
+         "  --skin NAME        --look random: our V in that skin of the creator's\n"
+         "                     (05_bl_espresso): head, torso and arms\n"
          "  --shape SPEC       --look random: our V's shape by the creator's sliders,\n"
          "                     eyes=14,nose=16,mouth=6,jaw=16,ear=11,breast=2,nails=1 (one\n"
          "                     not said: the default), or creator, its corpo preset's\n"
@@ -888,6 +931,10 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     a ride that leaves a guest on foot behind)\n"
          "  --drive-speed M    drive: the car's speed round it, in m/s (default 8, up to 60;\n"
          "                     0: it stands there, seated)\n"
+         "  --drive-beside M   drive: with --drive-through, M metres beside your V (+Y)\n"
+         "  --drive-road X,Z,G drive: the car's height on the road: Z at X, G m up a metre\n"
+         "                     along +X (default: as high as your V stands, which is in\n"
+         "                     the road for a car, and more where it climbs)\n"
          "  --drive-through    drive: back and forth through your V (25 m each way, 12 m/s)\n"
          "                     instead of round it: our car runs into your V on every pass\n"
          "  --radio STATION    drive: the car's radio plays STATION (0-13 or its name,\n"
@@ -938,12 +985,19 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     gorilla (Items.StrongArms), monowire (Items.NanoWires) in the\n"
          "                     right hand, launcher (Items.ProjectileLauncher) in the left\n"
          "                     (Held; --hold, --hold-left say another)\n"
+         "  --arms-style S     --arms, --look random: our look says them as a glamdoc's\n"
+         "                     brand draws them (brand), or says nothing: the plain ones\n"
+         "                     in our skin (plain, default)\n"
+         "  --arms-colours A,B --arms-style brand: its two colours, RRGGBB each, linear\n"
+         "                     (default 00FF00,FF00FF: green and magenta)\n"
          "  --hit-you N        host: an NPC (a replayed one if any) hits each guest's V for\n"
          "                     10 physical every N seconds\n"
          "  --hit-you-melee X  --hit-you: on, the hits are melee (blockable; the guest\n"
          "                     waits for its proxy's swing)\n"
-         "  --hit-you-kind K   --hit-you: shot (default), explosion (Attacks.FragGrenade) or\n"
-         "                     pressure (Attacks.PressureWave): an area attack, 30 physical\n"
+         "  --hit-you-kind K   --hit-you: shot (default), explosion (Attacks.FragGrenade),\n"
+         "                     pressure (Attacks.PressureWave) or fire "
+         "(Attacks.IncendiaryGrenade,\n"
+         "                     which sets the V on fire): an area attack, 30 physical\n"
          "  --difficulty D     host: the session's difficulty: easy | hard | veryhard | story\n"
          "                     (or 0-3); guests play at it\n"
          "  --area-hit N       every N seconds our \"grenade\" hits every other player's V for\n"
@@ -1086,8 +1140,12 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     the session: the host slows the NPCs around this V\n"
          "  --sandevistan-for N  --sandevistan-at: switch it off after N seconds (default 5)\n"
          "  --sandevistan-scale S  --sandevistan-at: the world speed it asks for (default 0.25)\n"
+         "  --call-at N        our V on a holocall N seconds after another player is in, for\n"
+         "                     10 s (its eyes glow on the others' screens)\n"
          "  --scan-at N        as --sandevistan-at, with its scanner's slow motion instead\n"
          "                     (--sandevistan-for and --sandevistan-scale apply)\n"
+         "  --upload-at N      as --scan-at, a quickhack of its V's at a device instead: no\n"
+         "                     slow motion (--sandevistan-for applies)\n"
          "  --grab-npcs N      join: every N seconds grab one of the host's NPCs, then take it\n"
          "                     down (lethal, then non-lethal, in turn)\n"
          "  --carry-npcs N     join: every N seconds pick up a dead NPC, carry it, throw it\n"
@@ -1212,6 +1270,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     its name or the item's record hash; SECONDS into the session\n"
          "                     (5). Twice the same SPEC: the second is answered at once when\n"
          "                     the first was host-only or local\n"
+         "  --own-gig Q[+][@S] a guest's own gig is under way: its journal quest's hash (0:\n"
+         "                     none), + when it goes on beside the host; S into the session (5)\n"
          "  --interact-answer V a host's verdict on every guest's use: local (default: no world\n"
          "                     of ours, the guest's copy is all), performed, host-only,\n"
          "                     missing, busy, too-far, or none (silent)\n"
@@ -1239,6 +1299,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --trade-offer      ask the first other player to trade, every 20 s until one\n"
          "                     trade is done; we agree once they do\n"
          "  --trade-accept     accept whoever asks us to trade; we agree once they do\n"
+         "  --trade-silent     never answer a commit (our game ended in that moment)\n"
+         "  --trade-settles    answer a commit ourselves, one of an earlier session too\n"
          "  --race-join S      join every street race another game starts on its grid\n"
          "                     (activities.md, \"Races\"), pass a checkpoint every S s once\n"
          "                     it runs, finish at its last\n"
@@ -1290,9 +1352,15 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     is with us (default 0), round where it is then\n"
          "  --traffic-vehicle REC  the cars' record (Vehicle.v_standard2_archer_hella)\n"
          "  --wreck-at N       host --traffic: the first car burns N seconds in, then blows up\n"
+         "  --street-through   host --traffic 1 --parked-east 25: that car drives, back and\n"
+         "                     forth through the guest's V (25 m each way, 8 m/s)\n"
+         "  --parked-east M    host --traffic: the parked car alone, M metres east (+X) of\n"
+         "                     the guest, across its way\n"
          "  --dent-traffic N   host --traffic: the parked car is dented N seconds in, its\n"
          "                     front bumper off (VehicleDamage of a street car: every proxy)\n"
          "  --ram-traffic N    join: ram a shared vehicle every N seconds (TrafficHit)\n"
+         "  --ram-driven       --ram-traffic: the first one with a driver, a push alone,\n"
+         "                     no damage\n"
          "  --hack-traffic S   join: quickhack the nearest shared vehicle S seconds into the\n"
          "                     session, once (brakes for 8 s: TrafficHack)\n"
          "  --steal-at N       join: N seconds in, get into the nearest shared vehicle and sit\n"
@@ -1634,6 +1702,21 @@ Options::InteractOrder InteractOrderOf(std::string_view spec) {
   return order;
 }
 
+// --own-gig QUEST[+][@SECONDS]
+Options::GigOrder GigOrderOf(std::string_view spec) {
+  Options::GigOrder order;
+  if (const auto at = spec.find('@'); at != std::string_view::npos) {
+    order.atSeconds = Number<int>(spec.substr(at + 1));
+    spec = spec.substr(0, at);
+  }
+  if (spec.ends_with('+')) {
+    order.goesOn = true;
+    spec.remove_suffix(1);
+  }
+  order.quest = Number<std::uint32_t>(spec);
+  return order;
+}
+
 int InteractVerdictOf(std::string_view word) {
   namespace proto = tandem::proto;
   if (word == "performed")
@@ -1776,6 +1859,14 @@ Options Parse(int argc, char **argv) {
       options.tradeAccept = true;
       continue;
     }
+    if (flag == "--trade-silent") {
+      options.tradeSilent = true;
+      continue;
+    }
+    if (flag == "--trade-settles") {
+      options.tradeSettles = true;
+      continue;
+    }
     if (flag == "--breach-failed") {
       options.breachFailed = true;
       continue;
@@ -1849,8 +1940,20 @@ Options Parse(int argc, char **argv) {
       options.ricochet = true;
       continue;
     }
+    if (flag == "--street-through") {
+      options.streetThrough = true;
+      continue;
+    }
+    if (flag == "--ram-driven") {
+      options.ramDriven = true;
+      continue;
+    }
     if (flag == "--steal-driven") {
       options.stealDriven = true;
+      continue;
+    }
+    if (flag == "--echo-pose") {
+      options.echoPose = true;
       continue;
     }
     if (i + 1 >= args.size())
@@ -1977,11 +2080,19 @@ Options Parse(int argc, char **argv) {
       options.breachPrograms = ProgramsOf(value);
     else if (flag == "--interact")
       options.interacts.push_back(InteractOrderOf(value));
+    else if (flag == "--own-gig")
+      options.gigs.push_back(GigOrderOf(value));
     else if (flag == "--interact-answer")
       options.interactAnswer = InteractVerdictOf(value);
+    else if (flag == "--call-at")
+      options.callAtSeconds = Number<int>(value);
     else if (flag == "--scan-at") {
       options.sandevistanAtSeconds = Number<int>(value);
       options.timeAbility = tandem::proto::kTimeScanning;
+    } else if (flag == "--upload-at") {
+      options.sandevistanAtSeconds = Number<int>(value);
+      options.timeAbility = tandem::proto::kTimeHacking;
+      options.sandevistanScale = 1.f;
     } else if (flag == "--level") {
       options.level = Number<int>(value);
       if (options.level < 1 || options.level > tandem::proto::kMaxLevel)
@@ -2106,6 +2217,28 @@ Options Parse(int argc, char **argv) {
       if (std::ranges::find(kinds, value) == std::end(kinds))
         Usage("--arms is mantis, gorilla, monowire or launcher");
       options.arms = std::string(value);
+    } else if (flag == "--barefoot") {
+      options.barefootSeconds = std::max(0, Number<int>(value));
+    } else if (flag == "--skin") {
+      options.skin = std::string(value);
+    } else if (flag == "--arms-style") {
+      if (value != "plain" && value != "brand")
+        Usage("--arms-style is plain or brand");
+      options.brandArms = value == "brand";
+    } else if (flag == "--arms-colours") {
+      const auto rgb = [](std::string_view text) {
+        int out = -1;
+        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out, 16);
+        return text.size() == 6 && error == std::errc{} && end == text.data() + text.size() ? out
+                                                                                            : -1;
+      };
+      const auto text = std::string_view(value);
+      options.armColours =
+          text.size() == 13 && text[6] == ','
+              ? tandem::puppets::ArmColoursOf(rgb(text.substr(0, 6)), rgb(text.substr(7)))
+              : 0;
+      if (options.armColours == 0)
+        Usage("--arms-colours is RRGGBB,RRGGBB");
     } else if (flag == "--strike-attack")
       options.strikeAttack = std::string(value);
     else if (flag == "--strike-you")
@@ -2113,9 +2246,9 @@ Options Parse(int argc, char **argv) {
     else if (flag == "--hit-record")
       options.hitRecord = std::string(value);
     else if (flag == "--hit-you-kind") {
-      constexpr std::string_view kinds[] = {"shot", "explosion", "pressure"};
+      constexpr std::string_view kinds[] = {"shot", "explosion", "pressure", "fire"};
       if (std::ranges::find(kinds, value) == std::end(kinds))
-        Usage("--hit-you-kind is shot, explosion or pressure");
+        Usage("--hit-you-kind is shot, explosion, pressure or fire");
       options.hitYouKind = std::string(value);
     } else if (flag == "--protocol") {
       const auto version = Number<int>(value);
@@ -2259,7 +2392,18 @@ Options Parse(int argc, char **argv) {
       options.freezeSeconds = std::clamp(Number<float>(value), 0.f, 6.f);
     else if (flag == "--drive-radius")
       options.driveRadius = std::clamp(Number<float>(value), 3.f, 400.f);
-    else if (flag == "--drive-speed")
+    else if (flag == "--drive-beside")
+      options.driveBeside = std::clamp(Number<float>(value), -20.f, 20.f);
+    else if (flag == "--drive-road") {
+      std::array<float, 3> road{};
+      std::size_t from = 0;
+      for (auto &part : road) {
+        const auto to = value.find(',', from);
+        part = Number<float>(value.substr(from, to == value.npos ? to : to - from));
+        from = to == value.npos ? value.size() : to + 1;
+      }
+      options.driveRoad = road;
+    } else if (flag == "--drive-speed")
       options.driveSpeed = std::clamp(Number<float>(value), 0.f, 60.f);
     else if (flag == "--radio") {
       if (value == "off")
@@ -2321,6 +2465,10 @@ Options Parse(int argc, char **argv) {
         options.shapeAtSeconds = 15;
     } else if (flag == "--shape-at") {
       options.shapeAtSeconds = std::max(0, Number<int>(value));
+    } else if (flag == "--arms-change") {
+      options.armsChangeSeconds = std::max(0, Number<int>(value));
+    } else if (flag == "--arms-again") {
+      options.armsAgainSeconds = std::max(1, Number<int>(value));
     } else if (flag == "--look-change") {
       options.lookChangeSeconds = Number<int>(value);
     } else if (flag == "--dress") {
@@ -2373,8 +2521,6 @@ Options Parse(int argc, char **argv) {
       options.seat = std::string(value);
     else if (flag == "--driver-npc")
       options.driverNpc = std::string(value);
-    else if (flag == "--echo-pose")
-      options.echoPose = true;
     else if (flag == "--show-step")
       options.showStepSeconds = std::max(1.f, Number<float>(value));
     else if (flag == "--ahead")
@@ -2562,6 +2708,13 @@ Options Parse(int argc, char **argv) {
       if (!code)
         Usage(std::format("not a join code: {}", value));
       options.code = *code;
+    } else if (flag == "--host-id") {
+      const auto id = tandem::net::ParseHostId(value);
+      if (!id)
+        Usage("--host-id is 32 hex digits");
+      if (!options.relay)
+        options.relay.emplace();
+      options.relay->hostId = *id;
     } else if (flag == "--story") {
       options.storyFile = value;
     } else if (flag == "--restrict") {
@@ -2616,6 +2769,8 @@ Options Parse(int argc, char **argv) {
       options.trafficVehicle = std::string(value);
     } else if (flag == "--wreck-at") {
       options.wreckAtSeconds = Number<int>(value);
+    } else if (flag == "--parked-east") {
+      options.parkedEast = Number<float>(value);
     } else if (flag == "--dent-traffic") {
       options.dentTrafficSeconds = Number<int>(value);
     } else if (flag == "--ram-traffic") {
@@ -2673,7 +2828,10 @@ Options Parse(int argc, char **argv) {
   if (options.mode == Mode::Path && options.pathFile.empty() && !options.check)
     Usage("--mode path needs --path FILE");
   if (!options.host && !options.check) {
-    if (options.address.empty() && options.code.empty())
+    const bool byId = options.relay && options.relay->hostId;
+    if (byId && (options.relay->address.empty() || !options.code.empty()))
+      Usage("--host-id needs --relay, and goes without --code");
+    if (options.address.empty() && options.code.empty() && !byId)
       Usage("join needs an address or --code");
     if (!options.code.empty() && (!options.relay || options.relay->address.empty()))
       Usage("--code needs --relay");
@@ -2820,7 +2978,7 @@ public:
     std::uint64_t atUs;
     tandem::proto::Message message;
   };
-  static std::vector<Entry> Load(const std::string &path) {
+  static std::vector<Entry> Load(const std::string &path, tandem::play::Unread *unread = nullptr) {
     std::vector<Entry> out;
     std::ifstream in(path, std::ios::binary);
     for (;;) {
@@ -2832,7 +2990,10 @@ public:
       std::vector<std::byte> bytes(size);
       if (!in.read(reinterpret_cast<char *>(bytes.data()), size))
         break;
-      if (auto message = tandem::proto::Decode(bytes))
+      auto message = tandem::proto::Decode(bytes);
+      if (unread)
+        unread->Note(bytes, message.has_value());
+      if (message)
         out.push_back({at, std::move(*message)});
     }
     return out;
@@ -3679,6 +3840,9 @@ std::string Describe(const tandem::proto::Message &message) {
   }
   if (const auto *gates = std::get_if<proto::StoryGates>(&message))
     return std::format("story gates: player {} flags {}", gates->player, gates->flags);
+  if (const auto *gig = std::get_if<proto::OwnGig>(&message))
+    return std::format("own gig: player {} quest {}{}", gig->player, gig->quest,
+                       gig->goesOn ? " goes on" : "");
   if (const auto *passed = std::get_if<proto::NoReturn>(&message))
     return std::format("story: the host passed a point of no return (by {})",
                        passed->how == proto::kNoReturnCheckpoint ? "its checkpoint"
@@ -4570,18 +4734,34 @@ private:
     return out;
   }
 
-  // --drive-through: back and forth along X through where your V is now,
-  // 25 m out each way at 12 m/s: the car runs into your V on every pass.
+  // Where a car stands at `at` (--drive-road). As low as V's feet, 0.80 m into a
+  // road that climbs, a copy given its weight was thrown up out of the ground
+  // under our car (wheels-shove, 2026-12-27).
+  Vec3 OnRoad(Vec3 at) const {
+    if (const auto &road = m_options.driveRoad)
+      at.z = (*road)[1] + (*road)[2] * (at.x - (*road)[0]);
+    return at;
+  }
+
+  // --drive-through: back and forth along X through where your V was as it
+  // last turned, 25 m out each way at 12 m/s: the car runs into your V on
+  // every pass. (Through where V is now, a V it pushed took the car along,
+  // which pushed it on: 27 m in a second, the car at 12 m/s and V's speed
+  // more, wheels-run-over-slowmo 2026-12-27.)
   std::pair<std::optional<PlayerState>, std::optional<tandem::proto::VehicleState>>
   DriveThrough(std::uint64_t nowUs) {
     constexpr float kReach = 25.f, kSpeed = 12.f;
-    const auto target = m_heard.back().second.position;
     const float period = 4.f * kReach / kSpeed; // out and back
     const float phase = std::fmod(static_cast<float>(nowUs / 1e6), period) / period;
     // A triangle from -kReach to +kReach and back.
     const bool east = phase < 0.5f;
+    if (!m_through || m_throughEast != east) {
+      m_through = m_heard.back().second.position;
+      m_throughEast = east;
+    }
+    const auto target = *m_through;
     const float s = east ? -kReach + 4.f * kReach * phase : 3.f * kReach - 4.f * kReach * phase;
-    const Vec3 at{target.x + s, target.y, target.z};
+    const Vec3 at{target.x + s, target.y + m_options.driveBeside, target.z};
     const Vec3 velocity{east ? kSpeed : -kSpeed, 0.f, 0.f};
     // The game's forward is +Y turned by yaw: -90 degrees faces +X.
     const auto facing = tandem::sync::FromYaw(east ? -std::numbers::pi_v<float> / 2.f
@@ -4591,7 +4771,7 @@ private:
     body.velocity = velocity;
     body.orientation = facing;
     tandem::proto::VehicleState car;
-    car.position = at;
+    car.position = OnRoad(at);
     car.orientation = facing;
     car.velocity = velocity;
     return {body, car};
@@ -4623,7 +4803,7 @@ public:
     body.velocity = velocity;
     body.orientation = facing;
     tandem::proto::VehicleState car;
-    car.position = at;
+    car.position = OnRoad(at);
     car.orientation = facing;
     car.velocity = velocity;
     return {body, car};
@@ -4661,6 +4841,8 @@ public:
 
 private:
   std::optional<Vec3> m_center;
+  std::optional<Vec3> m_through; // --drive-through: what this pass goes through
+  bool m_throughEast{};
   std::optional<Vec3> m_parkedAt;
   std::optional<std::uint64_t> m_parkedUs; // --park-walk: when Parked was first asked
   std::uint64_t m_frozenUs{};              // drive: how long our game stood still in all (--freeze)
@@ -5347,6 +5529,42 @@ int TraceMain(std::string_view command, const std::vector<std::string> &args) {
   return result.Clean() ? 0 : 1;
 }
 
+// Why a recording cannot be played by this build ("": it can): a play's
+// or a session's file, or an NPC recording, told by its first bytes.
+std::string StaleRecording(const std::string &path) {
+  std::string error, lost;
+  if (const auto recording = tandem::play::Load(path, error)) {
+    lost = recording->unread.Stale(tandem::play::NeededBy(recording->header.kind));
+  } else {
+    tandem::play::Unread unread;
+    Recording::Load(path, &unread);
+    lost = unread.Stale(tandem::play::NeededByNpcs());
+  }
+  // (tools/scenario.sh and tools/recordings.py read this line.)
+  return lost.empty()
+             ? ""
+             : std::format("replay: {} is of another build: {} not readable; record it anew", path,
+                           lost);
+}
+
+// recording-check FILE...: a line for each that cannot be played here; 1 when
+// there is one, 2 when a file is not there.
+int RecordingCheck(const std::vector<std::string> &paths) {
+  int status = 0;
+  for (const auto &path : paths) {
+    if (!std::filesystem::is_regular_file(path)) {
+      std::cout << std::format("replay: no file {}\n", path);
+      status = 2;
+    } else if (const auto stale = StaleRecording(path); !stale.empty()) {
+      std::cout << stale << '\n';
+      status = std::max(status, 1);
+    } else {
+      std::cout << std::format("replay: {} can be played\n", path);
+    }
+  }
+  return status;
+}
+
 int PlayInfo(const std::string &path) {
   std::string error;
   const auto recording = tandem::play::Load(path, error);
@@ -5609,6 +5827,8 @@ static int Shape(const std::vector<std::string> &args) {
 int main(int argc, char **argv) {
   if (argc >= 3 && std::string_view(argv[1]) == "play-info")
     return PlayInfo(argv[2]);
+  if (argc >= 3 && std::string_view(argv[1]) == "recording-check")
+    return RecordingCheck(std::vector<std::string>(argv + 2, argv + argc));
   // Golden traces (tandem/trace.hpp): replayed through this build's core.
   if (argc >= 3 &&
       (std::string_view(argv[1]) == "trace-replay" || std::string_view(argv[1]) == "trace-info" ||
@@ -5629,6 +5849,13 @@ int main(int argc, char **argv) {
     std::cout << "options ok\n";
     return 0;
   }
+  // A recording of another build plays in part, or not at all, and the test it
+  // is for fails later for another reason or passes on nothing: not begun.
+  for (const auto &file : {options.replayFile, options.playSessionFile, options.playFile})
+    if (const auto stale = file.empty() ? std::string() : StaleRecording(file); !stale.empty()) {
+      Log("{}", stale);
+      return 3;
+    }
   // --play-session: a real host's session instead of the mode's motion and
   // --replay (its V's body: the rig the guest gives our puppet).
   std::optional<tandem::play::Player> sessionPlay;
@@ -5681,9 +5908,11 @@ int main(int argc, char **argv) {
 
   std::string error;
   // A guest with a code but no address goes through the relay only.
-  const tandem::JoinTarget target{.address = options.address,
-                                  .port = options.port,
-                                  .relay = options.code.empty() ? std::nullopt : options.relay};
+  const tandem::JoinTarget target{
+      .address = options.address,
+      .port = options.port,
+      .relay = options.code.empty() && !(options.relay && options.relay->hostId) ? std::nullopt
+                                                                                 : options.relay};
   // A bad network: the shaper takes the public side of the direct link
   // (host: the port the others join; guest: a local port the endpoint joins),
   // the endpoint sits behind it on loopback. The relay path is not shaped.
@@ -5692,6 +5921,7 @@ int main(int argc, char **argv) {
   // --protocol, --hello-layout: a game of another release.
   const tandem::Identity identity{.name = options.name,
                                   .body = options.body,
+                                  .settlesTrades = options.tradeSilent || options.tradeSettles,
                                   .protocol = options.protocol,
                                   .oldHelloLayout = options.oldHelloLayout};
   if (options.protocol != tandem::proto::kProtocolVersion || options.oldHelloLayout)
@@ -5778,6 +6008,10 @@ int main(int argc, char **argv) {
   const auto lookKeysDir = LookKeysDir(options.lookKeys);
   const auto lookSeed = options.lookSeed.value_or(std::random_device{}());
   auto ownKeys = tandem::sim::LookKeysOf(options.lookKeys, options.body);
+  if (!options.skin.empty() && tandem::sim::Reskin(ownKeys, options.skin) == 0) {
+    std::cerr << "tandem-peer: --skin is one of the character creator's\n";
+    std::exit(2);
+  }
   // --shape, --shape-then: our V's face and body, and as a mirror leaves it.
   const auto shapeOf = [&](const std::string &spec) {
     std::string wrong;
@@ -5790,9 +6024,18 @@ int main(int argc, char **argv) {
   };
   auto ourShape = shapeOf(options.shape);
   const auto thenShape = shapeOf(options.shapeThen);
+  const auto withArms = [&](tandem::proto::Appearance look) {
+    if (options.brandArms) {
+      look.drawnArms = tandem::sim::ArmsOf(options.arms);
+      look.drawn = tandem::sim::BrandArms(look);
+      look.armColours = look.drawnArms != 0 ? options.armColours : 0;
+      Log("our look: its drawn arms are a brand's, {} keys", look.drawn.size());
+    }
+    return look;
+  };
   if (!options.echoLook && !playback && !sessionPlay)
-    endpoint->SetLocalAppearance(
-        RandomLook(options.body, options.voice, lookSeed, ownKeys, options.lookPieces, ourShape));
+    endpoint->SetLocalAppearance(withArms(
+        RandomLook(options.body, options.voice, lookSeed, ownKeys, options.lookPieces, ourShape)));
   // --record-session: what the host sends us, from its welcome on (kept
   // until we know who we are, then written with a header that says it).
   tandem::play::Writer sessionOut;
@@ -5847,6 +6090,9 @@ int main(int argc, char **argv) {
         options.relay
             ? std::format(", and on relay {}:{}", options.relay->address, options.relay->port)
             : "");
+  else if (options.address.empty() && options.relay->hostId)
+    Log("joining by a host ID through relay {}:{} as {}", options.relay->address,
+        options.relay->port, options.name);
   else if (options.address.empty())
     Log("joining code {} through relay {}:{} as {}", tandem::net::DisplayJoinCode(options.code),
         options.relay->address, options.relay->port, options.name);
@@ -6111,7 +6357,7 @@ int main(int argc, char **argv) {
   std::optional<std::chrono::steady_clock::time_point> chargeFrom;
   int chargeStep = -1;
   float ourHealth = 1.f;
-  bool ourMenu = false, ourLoading = false, presenceSent = false;
+  bool ourMenu = false, ourLoading = false, ourCall = false, presenceSent = false;
   std::size_t reactionStep = 0;
   int holsterStep = 0;
   std::optional<std::chrono::steady_clock::time_point> sharedSince;
@@ -6324,11 +6570,17 @@ int main(int argc, char **argv) {
     std::optional<std::chrono::steady_clock::time_point> parkedAt;
   } summon;
   std::string showing; // --mode show: the step shown
+  // --arms-change: the same.
+  std::optional<std::chrono::steady_clock::time_point> armsChangeFrom;
+  bool armsChanged = false;
+  int armsChanges = 0;
   // --look-change: since when we are in, and whether it was sent.
   std::optional<std::chrono::steady_clock::time_point> lookChangeFrom;
   bool lookChanged = false;
   // --shape-then: since when we are in, and whether it was sent.
   std::optional<std::chrono::steady_clock::time_point> shapeFrom;
+  std::optional<std::chrono::steady_clock::time_point> barefootFrom;
+  bool barefoot = false;
   bool shapeChanged = false;
   // --dress: our clothes as we joined, the next change and when.
   std::optional<tandem::proto::Appearance> dressed;
@@ -6615,6 +6867,7 @@ int main(int argc, char **argv) {
   };
   std::vector<StreetCar> street;
   std::optional<Vec3> streetCentre;
+  std::optional<bool> throughWest; // --street-through: which way it goes
   tandem::traffic::Budget streetBudget;
   auto nextStreetState = std::chrono::steady_clock::now();
   int wreckStep = 0;
@@ -6819,8 +7072,9 @@ int main(int argc, char **argv) {
                 if (!options.echoLook && !playback && !sessionPlay && ownKeys.empty() &&
                     e.appearance.body == options.body) {
                   ownKeys = e.appearance.look;
-                  endpoint->SetLocalAppearance(RandomLook(options.body, options.voice, lookSeed,
-                                                          ownKeys, options.lookPieces, ourShape));
+                  endpoint->SetLocalAppearance(
+                      withArms(RandomLook(options.body, options.voice, lookSeed, ownKeys,
+                                          options.lookPieces, ourShape)));
                 }
               }
               if (options.echoLook &&
@@ -7150,7 +7404,9 @@ int main(int argc, char **argv) {
             } else if constexpr (std::is_same_v<E, tandem::events::Trade>) {
               using Kind = tandem::trade::Seat::Event::Kind;
               tradeSeat.SetYou(endpoint->You());
-              auto heard = tradeSeat.On(e.message, tandem::net::NowUs());
+              const auto *again = std::get_if<tandem::proto::TradeCommit>(&e.message);
+              auto heard = again && again->hold ? tradeSeat.Hold(*again)
+                                                : tradeSeat.On(e.message, tandem::net::NowUs());
               tradeSend(heard.send);
               for (const auto &event : heard.events) {
                 switch (event.kind) {
@@ -7196,6 +7452,16 @@ int main(int argc, char **argv) {
                       "stacks and {} eddies",
                       event.with, tradeSeat.Give().items.size(), tradeSeat.Give().money,
                       tradeSeat.Take().items.size(), tradeSeat.Take().money);
+                  if (options.tradeSettles)
+                    tradeSend({tandem::proto::Trade{.id = tradeSeat.Give().id,
+                                                    .verb = tandem::proto::TradeVerb::Applied}});
+                  break;
+                case Kind::Held:
+                  Log("trade: a trade cut off goes on: our side is held for it again");
+                  break;
+                case Kind::Short:
+                  Log("trade: a trade cut off is over: player {} no longer has its side",
+                      event.with);
                   break;
                 case Kind::Returned:
                   Log("trade: what we held for the table is ours again: {} stacks and {} eddies",
@@ -8253,6 +8519,29 @@ int main(int argc, char **argv) {
           Log("summon: we get in our car");
         }
       }
+      // --arms-change: a glamdoc's style: our look's arms alone; --arms-again:
+      // off and on in turn.
+      if (options.armsChangeSeconds >= 0 && !armsChanged && endpoint->IsJoined()) {
+        if (!armsChangeFrom)
+          armsChangeFrom = now;
+        if (now >= *armsChangeFrom + std::chrono::seconds(options.armsChangeSeconds)) {
+          armsChanged = options.armsAgainSeconds == 0;
+          *armsChangeFrom += std::chrono::seconds(options.armsAgainSeconds);
+          const auto plain = RandomLook(options.body, options.voice, lookSeed, ownKeys,
+                                        options.lookPieces, ourShape);
+          auto styled = tandem::sim::StyledFists(plain);
+          if (styled.look == plain.look) {
+            armsChanged = true;
+            Log("arms change: no plain arms in our look to change (--look random, --look-keys)");
+          } else {
+            ++armsChanges;
+            options.brandArms = armsChanges % 2 == 1;
+            Log("arms change: our look sent again with {} ({})",
+                options.brandArms ? "a glamdoc's fists" : "its plain arms", armsChanges);
+            endpoint->SetLocalAppearance(withArms(options.brandArms ? std::move(styled) : plain));
+          }
+        }
+      }
       // --look-change: another body look, once (a mirror's, a ripperdoc's).
       // Without a real V's keys there is none to change: said, not silent.
       if (options.lookChangeSeconds >= 0 && !lookChanged && endpoint->IsJoined()) {
@@ -8270,6 +8559,20 @@ int main(int argc, char **argv) {
             endpoint->SetLocalAppearance(RandomLook(options.body, options.voice, lookSeed, keys,
                                                     options.lookPieces, ourShape));
           }
+        }
+      }
+      // --barefoot: the shoes off, once, everything else as it was.
+      if (options.barefootSeconds >= 0 && !barefoot && endpoint->IsJoined()) {
+        if (!barefootFrom)
+          barefootFrom = now;
+        if (now >= *barefootFrom + std::chrono::seconds(options.barefootSeconds)) {
+          barefoot = true;
+          auto look = tandem::sim::RandomLook(options.body, lookSeed, ownKeys, options.lookPieces);
+          look.voice = options.voice;
+          look.shape = ourShape;
+          look = tandem::sim::Barefoot(std::move(look));
+          Log("barefoot: our shoes off: {}", tandem::sim::ClothesNames(look));
+          endpoint->SetLocalAppearance(std::move(look));
         }
       }
       // --shape-then: a mirror's change of the face alone.
@@ -8427,7 +8730,9 @@ int main(int argc, char **argv) {
           frozenAtUs.reset();
         }
         if (car && !frozen) {
-          endpoint->SendLocalVehicle(*car);
+          auto said = *car;
+          said.worldRate = tandem::proto::PackRate(1.f); // our world never slows
+          endpoint->SendLocalVehicle(said);
           frozenWatch.Said(*car);
           lastCar = car;
           // The NPC at the wheel goes where the car goes (10 Hz).
@@ -9052,8 +9357,10 @@ int main(int argc, char **argv) {
     }
     // --sandevistan-at (or --scan-at): on, then off.
     if (options.sandevistanAtSeconds >= 0 && sandevistanStep != PauseStep::Done) {
-      const char *ability =
-          options.timeAbility == tandem::proto::kTimeScanning ? "scanning" : "sandevistan";
+      const char *ability = options.timeAbility == tandem::proto::kTimeScanning ? "scanning"
+                            : options.timeAbility == tandem::proto::kTimeHacking
+                                ? "a device's upload"
+                                : "sandevistan";
       if (!togetherSince && endpoint->IsJoined() && endpoint->Players().size() > 1)
         togetherSince = now;
       const auto at = togetherSince
@@ -9283,6 +9590,15 @@ int main(int argc, char **argv) {
                                                        .timeUs = endpoint->HostNowUs()});
       Log("interact: our V uses {:x} ({:#x}), question {}", order.entity, order.choice,
           interactSeq);
+    }
+    // --own-gig: each at its time into the session (a guest's word).
+    for (auto &gig : options.gigs) {
+      if (gig.done || !devicesFrom || now < *devicesFrom + std::chrono::seconds(gig.atSeconds))
+        continue;
+      gig.done = true;
+      endpoint->SendStory(tandem::proto::OwnGig{
+          .quest = gig.quest, .goesOn = static_cast<std::uint8_t>(gig.goesOn ? 1 : 0)});
+      Log("own gig: quest {}{}", gig.quest, gig.goesOn ? ", it goes on" : "");
     }
     for (auto it = deviceAnswers.begin(); it != deviceAnswers.end();) {
       if (now < it->second.first) {
@@ -9625,7 +9941,7 @@ int main(int argc, char **argv) {
     // endpoint for whoever joins.
     if ((options.friendlyFire || options.enemyScaling || options.enemyDamage) && options.host &&
         !rulesSent && endpoint->IsJoined()) {
-      const bool friendly = options.friendlyFire.value_or(false);
+      const bool friendly = options.friendlyFire.value_or(true); // tandem.ini's default
       // (The level gap the mock host's endpoint has always used: the plain
       // mean.)
       const auto rules = tandem::scaling::WithEnemyDamage(
@@ -10023,8 +10339,10 @@ int main(int argc, char **argv) {
                      (options.hitYouMelee && !area ? tandem::proto::kHitMelee : 0)),
                  .position = them.value_or(Vec3{}),
                  .direction = {0.f, area ? 0.f : 1.f, area ? -1.f : 0.f},
-                 .attack =
-                     area ? TweakDBID(wave ? "Attacks.PressureWave" : "Attacks.FragGrenade") : 0}))
+                 .attack = !area                          ? 0
+                           : wave                         ? TweakDBID("Attacks.PressureWave")
+                           : options.hitYouKind == "fire" ? TweakDBID("Attacks.IncendiaryGrenade")
+                                                          : TweakDBID("Attacks.FragGrenade")}))
           Log("npc {} hit player {} for {:.0f} physical{}", shooter, id, physical,
               area                  ? std::format(" ({})", options.hitYouKind)
               : options.hitYouMelee ? std::string(" (melee)")
@@ -10080,6 +10398,22 @@ int main(int argc, char **argv) {
       namespace proto = tandem::proto;
       const auto place = [&](const StreetCar &car) {
         tandem::traffic::Car at{.id = car.id};
+        if (options.streetThrough) {
+          // A triangle over where the guest's V is as each way begins, along X.
+          constexpr float kReach = 25.f, kSpeed = 8.f;
+          const float phase = std::fmod(static_cast<float>(shared) * kSpeed / (4.f * kReach), 1.f);
+          const bool west = phase < 0.5f;
+          if (otherV && west != throughWest) {
+            streetCentre = otherV->position;
+            throughWest = west;
+          }
+          const float x =
+              west ? kReach - 4.f * kReach * phase : 4.f * kReach * phase - 3.f * kReach;
+          at.position = {streetCentre->x + x, streetCentre->y, streetCentre->z};
+          at.orientation = tandem::sync::FromYaw((west ? 0.5f : -0.5f) * std::numbers::pi_v<float>);
+          at.velocity = {west ? -kSpeed : kSpeed, 0.f, 0.f};
+          return at;
+        }
         at.position = {streetCentre->x + std::cos(car.angle) * car.radius,
                        streetCentre->y + std::sin(car.angle) * car.radius, streetCentre->z};
         // Along the circle, anticlockwise: yaw 0 looks along +Y.
@@ -10088,16 +10422,21 @@ int main(int argc, char **argv) {
         return at;
       };
       if (!streetCentre) {
-        streetCentre = firstRemote->position;
-        for (int n = 0; n <= options.trafficCars; ++n) {
+        streetCentre = options.streetThrough && otherV ? otherV->position : firstRemote->position;
+        const bool alone = options.parkedEast > 0.f;
+        for (int n = alone ? options.trafficCars : 0; n <= options.trafficCars; ++n) {
           const bool parked = n == options.trafficCars;
           StreetCar car{
               .id = proto::MakeTrafficId(endpoint->You(), static_cast<std::uint32_t>(n + 1)),
-              .angle =
-                  6.2832f * static_cast<float>(n) / static_cast<float>(options.trafficCars + 1),
-              .radius = parked ? 8.f : 14.f + 4.f * static_cast<float>(n % 3),
+              .angle = alone ? 0.f
+                             : 6.2832f * static_cast<float>(n) /
+                                   static_cast<float>(options.trafficCars + 1),
+              .radius = alone    ? options.parkedEast
+                        : parked ? 8.f
+                                 : 14.f + 4.f * static_cast<float>(n % 3),
               .speed = parked ? 0.f : 7.f,
-              .flags = parked ? proto::kTrafficParked : proto::kTrafficLights};
+              .flags =
+                  parked && !options.streetThrough ? proto::kTrafficParked : proto::kTrafficLights};
           const auto at = place(car);
           endpoint->SendTrafficSpawn({.id = car.id,
                                       .record = TweakDBID(options.trafficVehicle),
@@ -10131,7 +10470,8 @@ int main(int argc, char **argv) {
         std::vector<Vec3> viewers;
         if (otherV)
           viewers.push_back(otherV->position);
-        endpoint->SendTrafficStates({.cars = streetBudget.Pick(cars, viewers)});
+        endpoint->SendTrafficStates(
+            {.cars = streetBudget.Pick(cars, viewers), .worldRate = tandem::proto::PackRate(1.f)});
       }
       // --wreck-at: the first car burns, then blows up 4 s later.
       if (options.wreckAtSeconds >= 0 && !street.front().gone) {
@@ -10172,13 +10512,18 @@ int main(int argc, char **argv) {
     if (options.ramTrafficSeconds && !options.host && endpoint->IsJoined() && !sharedCars.empty() &&
         now >= nextRam) {
       nextRam = now + std::chrono::seconds(options.ramTrafficSeconds);
-      const auto &[id, spawn] = *sharedCars.begin();
+      const auto driven = std::ranges::find_if(sharedCars, [](const auto &entry) {
+        return (entry.second.flags &
+                (tandem::proto::kTrafficParked | tandem::proto::kTrafficDestroyed)) == 0;
+      });
+      const auto &[id, spawn] =
+          options.ramDriven && driven != sharedCars.end() ? *driven : *sharedCars.begin();
       endpoint->SendTrafficHit({.id = id,
-                                .damage = 300.f,
+                                .damage = options.ramDriven ? 0.f : 300.f,
                                 .flags = tandem::proto::kTrafficHitCollision,
                                 .position = spawn.position,
                                 .impulse = {0.f, 6.f, 0.f}});
-      Log("street: rammed vehicle {:#x} for 300", id);
+      Log("street: rammed vehicle {:#x} for {}", id, options.ramDriven ? 0 : 300);
     }
     // --hack-traffic: our V quickhacks the nearest shared vehicle that still
     // drives, once: its owner applies it, every game marks it.
@@ -10462,8 +10807,8 @@ int main(int argc, char **argv) {
     }
     // --hurt: our V's health, a quarter down each time, then full again.
     // --menu-at: in a menu for 5 s. Both are our Presence.
-    if (endpoint->IsJoined() &&
-        (options.hurtSeconds || options.menuAtSeconds >= 0 || options.loadingAtSeconds >= 0)) {
+    if (endpoint->IsJoined() && (options.hurtSeconds || options.menuAtSeconds >= 0 ||
+                                 options.loadingAtSeconds >= 0 || options.callAtSeconds >= 0)) {
       bool changed = !presenceSent;
       if (options.hurtSeconds && now >= nextHurt) {
         nextHurt = now + std::chrono::seconds(options.hurtSeconds);
@@ -10506,17 +10851,21 @@ int main(int argc, char **argv) {
                           shared < options.menuAtSeconds + 5;
       const bool inLoading = options.loadingAtSeconds >= 0 && shared >= options.loadingAtSeconds &&
                              shared < options.loadingAtSeconds + 5;
-      changed |= inMenu != ourMenu || inLoading != ourLoading;
+      const bool onCall = options.callAtSeconds >= 0 && shared >= options.callAtSeconds &&
+                          shared < options.callAtSeconds + 10;
+      changed |= inMenu != ourMenu || inLoading != ourLoading || onCall != ourCall;
+      ourCall = onCall;
       ourMenu = inMenu;
       ourLoading = inLoading;
       if (changed) {
         presenceSent = true;
-        endpoint->SetLocalPresence({.health = tandem::presence::HealthCode(ourHealth),
-                                    .flags = static_cast<std::uint8_t>(
-                                        (ourMenu ? tandem::proto::kPresenceMenu : 0) |
-                                        (ourLoading ? tandem::proto::kPresenceLoading : 0))});
-        Log("our V: health {:.0f} %{}{}", ourHealth * 100.f, ourMenu ? ", in a menu" : "",
-            ourLoading ? ", behind a loading screen" : "");
+        endpoint->SetLocalPresence(
+            {.health = tandem::presence::HealthCode(ourHealth),
+             .flags = static_cast<std::uint8_t>((ourMenu ? tandem::proto::kPresenceMenu : 0) |
+                                                (ourLoading ? tandem::proto::kPresenceLoading : 0) |
+                                                (ourCall ? tandem::proto::kPresenceCall : 0))});
+        Log("our V: health {:.0f} %{}{}{}", ourHealth * 100.f, ourMenu ? ", in a menu" : "",
+            ourLoading ? ", behind a loading screen" : "", ourCall ? ", on a call" : "");
       }
     }
     // --holster-at: the weapon away, then drawn again.

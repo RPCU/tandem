@@ -59,6 +59,7 @@ downloaded but nixpkgs' cache, nothing of Oodle in the repository.
 | `task re:sectors -- stand …`         | for each: an AI spot node MIN to MAX m away, at its height (a stand)   |
 | `task re:sectors -- props …`         | each world node prop's body: ID/PART (its name in every game), place   |
 | `task re:archive -- tools/archive/S` | any `tools/archive` script with Kraken (`scan.py`, `worldstate.py`…)   |
+| `… carlooks.py`                      | writes `scripts/tandem/CarLookTable.reds`: the cars' looks by family   |
 
     task re:sectors -- nodes --near -2100 -2450 900 --block ep1 --class ExplosiveTriggerDevice
     task re:sectors -- stand --near -2100 -2450 900 --block ep1 --class SniperNest --range 0 60

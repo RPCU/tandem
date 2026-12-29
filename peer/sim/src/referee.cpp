@@ -100,6 +100,8 @@ TANDEM_SAID_BY(Guest, Hello)
 TANDEM_SAID_BY(Guest, Ping)
 TANDEM_SAID_BY(Guest, PhoneAction)
 TANDEM_SAID_BY(Guest, PhoneReply)
+// A gig of a guest's own under way, for the host's player (regions.md).
+TANDEM_SAID_BY(Guest, OwnGig)
 TANDEM_SAID_BY(Guest, ResyncRequest)
 TANDEM_SAID_BY(Guest, DeviceUse)
 TANDEM_SAID_BY(Guest, PlayerLevel)
@@ -250,6 +252,9 @@ TANDEM_SAID_BY(Either, TrafficLights)
 TANDEM_SAID_BY(Either, NpcVoice)
 // A body's rest: its owner's word (the host checks whose, as a wound's).
 TANDEM_SAID_BY(Either, CorpsePose)
+// A body its owner cannot read: asked by the owner, answered by who shows it,
+// once an ask (stamped; Seen).
+TANDEM_SAID_BY(Either, CorpseSeen)
 // Physics props: the game that runs a prop's area says how it moves and
 // rests (stamped: owner); a push is a player's own (stamped: player).
 TANDEM_SAID_BY(Either, PropStates)
@@ -421,8 +426,9 @@ p::PlayerId *SenderOf(p::Message &message) {
                            std::is_same_v<M, p::QuestInteract> || std::is_same_v<M, p::Fracture> ||
                            std::is_same_v<M, p::DeviceFire> || std::is_same_v<M, p::ThrowPath> ||
                            std::is_same_v<M, p::TurretHands> || std::is_same_v<M, p::Race> ||
-                           std::is_same_v<M, p::StoryGates> || std::is_same_v<M, p::WeakSpotHit> ||
-                           std::is_same_v<M, p::HackTraced> || std::is_same_v<M, p::HackDone> ||
+                           std::is_same_v<M, p::StoryGates> || std::is_same_v<M, p::OwnGig> ||
+                           std::is_same_v<M, p::WeakSpotHit> || std::is_same_v<M, p::HackTraced> ||
+                           std::is_same_v<M, p::HackDone> || std::is_same_v<M, p::CorpseSeen> ||
                            std::is_same_v<M, p::DeviceHack> || std::is_same_v<M, p::ListenScene> ||
                            std::is_same_v<M, p::ListenLine> || std::is_same_v<M, p::ListenPose> ||
                            std::is_same_v<M, p::ListenRig> || std::is_same_v<M, p::ListenTracks>)
@@ -466,6 +472,9 @@ constexpr std::uint64_t kTraceEndUs = 90'000'000;
 // link in game: soak-guest 2026-12-02; the proxy's spawn and the NpcGone
 // back on the link's way).
 constexpr std::uint64_t kTwinMergeUs = 3'000'000;
+// One post: each world's own copy of a placed person stands a step from the
+// next one's, and an entry's several people further apart than this (metres).
+constexpr float kSamePost = 1.f;
 
 // A car driven remotely is its driver's own (Seat's slot tandemRemote).
 bool RemoteSeatOfAnother(const p::Seat &seat) {
@@ -572,6 +581,9 @@ std::string Describe(const p::Message &message,
           return std::format("Regions rev {}{}", m.revision, pairs);
         } else if constexpr (std::is_same_v<M, p::RegionHold>)
           return std::format("RegionHold player {} {}", m.player, m.held ? "held" : "free");
+        else if constexpr (std::is_same_v<M, p::OwnGig>)
+          return std::format("OwnGig player {} quest {} {}", m.player, m.quest,
+                             m.goesOn ? "goes on" : "waits");
         else if constexpr (std::is_same_v<M, p::ResyncRequest>)
           return std::format("ResyncRequest domains {:#x}", m.domains);
         else if constexpr (std::is_same_v<M, p::OwnedDigest>)
@@ -913,6 +925,8 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
       }
     }
   }
+  if (const auto *seen = std::get_if<p::CorpseSeen>(&message); seen && seen->bodies.empty())
+    m_restAsked[seen->npc].clear();
   if (m_host) {
     // What a guest's game may answer: an NPC's attack on its V (blocked or
     // parried), its trace (run to its end), a trade's commit (applied).
@@ -1223,6 +1237,8 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     Add("authority.guest-only", std::format("the host sent {}: only a guest sends that", name));
     return;
   }
+  if (const auto *seen = std::get_if<p::CorpseSeen>(&message))
+    CheckSeen(seen->player, *seen);
   // A request reaches us only for an NPC our game runs; what is said of an
   // NPC is said by its owner, never of ours by another.
   // (One we just gave away: the host passes requests on to us until our
@@ -1344,7 +1360,10 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           timeUs = m.timeUs;
         } else if constexpr (std::is_same_v<M, p::PoseState>) {
           timeUs = m.timeUs;
-        } else if constexpr (std::is_same_v<M, p::NpcSpawn> || std::is_same_v<M, p::NpcDeath>) {
+        } else if constexpr (std::is_same_v<M, p::NpcSpawn>) {
+          finite = Finite(m.position) && std::isfinite(m.yaw);
+          inRange = m.variant == 0 || m.appearance != 0; // a variant is one of a look
+        } else if constexpr (std::is_same_v<M, p::NpcDeath>) {
           finite = Finite(m.position) && std::isfinite(m.yaw);
         } else if constexpr (std::is_same_v<M, p::NpcStates>) {
           timeUs = m.timeUs;
@@ -1433,8 +1452,11 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           finite = Finite(m.position);
         } else if constexpr (std::is_same_v<M, p::World>) {
           // The rain's wetness: 0..1, or none (v47).
-          finite = std::isfinite(m.rainMoisture) && std::isfinite(m.rainPuddles);
-          inRange = !finite || (p::WetnessFits(m.rainMoisture) && p::WetnessFits(m.rainPuddles));
+          // And a change of weather: its length and how far it is.
+          finite = std::isfinite(m.rainMoisture) && std::isfinite(m.rainPuddles) &&
+                   std::isfinite(m.weatherBlend) && std::isfinite(m.weatherProgress);
+          inRange = !finite || (p::WetnessFits(m.rainMoisture) && p::WetnessFits(m.rainPuddles) &&
+                                p::WeatherChangeFits(m.weatherBlend, m.weatherProgress));
         } else if constexpr (std::is_same_v<M, p::Elsewhere>) {
           finite = Finite(m.anchor) && std::isfinite(m.yaw);
         } else if constexpr (std::is_same_v<M, p::TimeEffect>) {
@@ -1449,6 +1471,8 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = m.tier <= 5;
         } else if constexpr (std::is_same_v<M, p::StoryGates>) {
           inRange = (m.flags & ~p::kGateFlags) == 0;
+        } else if constexpr (std::is_same_v<M, p::OwnGig>) {
+          inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::WorldPrefabs>) {
           inRange = m.prefabs.size() <= p::kMaxWorldPrefabs;
         } else if constexpr (std::is_same_v<M, p::OpenWorldDone>) {
@@ -1594,6 +1618,10 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           // A health in 0..1, effects ascending, spots percents (Fits).
           finite = std::isfinite(m.health);
           inRange = !finite || p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::CorpseSeen>) {
+          // An ask names its NPC; an answer is a body's rest.
+          finite = Finite(m.position) && std::isfinite(m.yaw);
+          inRange = !finite || p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::CorpsePose>) {
           // An NPC named, a place and a heading, its ragdoll's bodies (1 to
           // kMaxRagdollBodies), each turned by a unit quaternion.
@@ -1696,11 +1724,16 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
                       std::ranges::find(m.shape.begin(), m.shape.begin() + static_cast<long>(i),
                                         m.shape[i].region, &p::ShapePart::region) ==
                           m.shape.begin() + static_cast<long>(i);
+          // Drawn arms are of an arm cyberware the game has.
+          inRange = inRange && m.drawnArms <= p::kMaxDrawnArms &&
+                    (m.drawnArms != 0 || (m.drawn.empty() && m.armColours == 0)) &&
+                    p::ArmColoursFit(m.armColours);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = m.Fits();
         } else if constexpr (std::is_same_v<M, p::Presence>) {
           inRange = (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat |
-                                 p::kPresenceLoading)) == 0;
+                                 p::kPresenceLoading | p::kPresenceNoticed | p::kPresenceGuarded |
+                                 p::kPresenceRecord | p::kPresenceCall)) == 0;
         } else if constexpr (std::is_same_v<M, p::StatusVisuals>) {
           // The whole set, sorted, each record once, bounded (StatusSet).
           inRange = m.records.size() <= p::kMaxStatusVisuals &&
@@ -1725,7 +1758,7 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
                              std::is_same_v<M, p::TimeSkipResult>) {
           inRange = m.why <= p::kSkipWhyMax;
         } else if constexpr (std::is_same_v<M, p::Trade>) {
-          inRange = m.verb <= p::TradeVerb::Applied && m.reason <= p::TradeReason::Off;
+          inRange = m.verb <= p::TradeVerb::Applied && m.reason <= p::TradeReason::Short;
         } else if constexpr (std::is_same_v<M, p::TradeOffer>) {
           // What the host passes on: within the limits, every stack there.
           inRange = trade::Valid(m);
@@ -2120,9 +2153,36 @@ void Referee::CheckListen(p::PlayerId owner, const p::Message &message, const ch
   }
 }
 
+// A body its owner cannot read (regions.md §5): asked by the game that runs its
+// NPC alone; answered by another, only when asked, once each.
+void Referee::CheckSeen(p::PlayerId from, const p::CorpseSeen &seen) {
+  NeedNpc(seen.npc, "CorpseSeen");
+  const bool owns = OwnerOf(seen.npc) == from || NpcRanBy(seen.npc, from, LagUs());
+  if (seen.bodies.empty()) {
+    if (!owns)
+      Add("authority.not-owner",
+          std::format("player {} asks how npc {}'s body lies, which player {} runs", from, seen.npc,
+                      OwnerOf(seen.npc)));
+    m_restAsked[seen.npc].clear();
+    return;
+  }
+  const auto asked = m_restAsked.find(seen.npc);
+  if (OwnerOf(seen.npc) == from)
+    Add("authority.own-state-back",
+        std::format("player {} answers how its own npc {}'s body lies", from, seen.npc));
+  else if (asked == m_restAsked.end())
+    Add("reply.unasked",
+        std::format("player {} says how npc {}'s body lies, and nobody asked", from, seen.npc));
+  else if (!asked->second.insert(from).second)
+    Add("oneshot.corpse-seen-twice",
+        std::format("player {} says twice how npc {}'s body lies", from, seen.npc));
+}
+
 void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
   const auto &limits = m_options.limits;
   const char *name = p::NameOf(message);
+  if (const auto *seen = std::get_if<p::CorpseSeen>(&message))
+    CheckSeen(from, *seen);
   if (std::holds_alternative<p::ListenScene>(message) ||
       std::holds_alternative<p::ListenLine>(message) ||
       std::holds_alternative<p::ListenPose>(message) ||
@@ -2396,6 +2456,9 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // (A game back from a crash under its old id is handed the commit
           // of what its former self agreed: decided, it stands. sim-fuzz
           // seed 177, 2026-12-13.)
+          // (A trade cut off goes on as its other party comes back, at any time.)
+          else if (m.hold)
+            m_trades.insert(m.id);
           else if (!m_trades.contains(m.id) && m_nowUs - m_welcomedUs > 30'000'000)
             Add("ids.unknown-trade",
                 std::format("the host committed trade {:#x}, which we are not in", m.id));
@@ -3293,6 +3356,7 @@ void Referee::Note(const p::Message &message, bool sent) {
           // and its next absence is not the one an early word was of.
           // sim-fuzz --mix, seed 61083.)
           m_notShownEarly.erase(m.npc);
+          m_npcs[m.npc].position = m.position;
         } else if constexpr (std::is_same_v<M, p::NpcOwner>) {
           if (!sent)
             m_gaveAway.erase(m.npc);
@@ -3517,9 +3581,12 @@ void Referee::Note(const p::Message &message, bool sent) {
           // one owner; of two, only while they are apart (Tick: twins).
           const auto [it, fresh] = m_placed.try_emplace(m.entity, m.npc);
           if (!fresh && it->second != m.npc) {
-            const auto other = m_npcs.find(it->second);
-            if (other != m_npcs.end() && other->second.live) {
-              if (OwnerOf(it->second) == OwnerOf(m.npc))
+            if (Shared(it->second)) {
+              // (One handed to a game that runs its own of it: as between two
+              // games, one gives way in time.)
+              const auto owner = OwnerOf(m.npc);
+              if (OwnerOf(it->second) == owner && regions::Announcer(it->second) == owner &&
+                  regions::Announcer(m.npc) == owner)
                 Add("ids.reused", std::format("placed entity {:#x} is npc {} and npc {} at once",
                                               m.entity, it->second, m.npc));
               else {
@@ -3531,6 +3598,20 @@ void Referee::Note(const p::Message &message, bool sent) {
               }
             }
             it->second = m.npc;
+          }
+          // One person, one place: another member of its entry, alive, at
+          // its very post (Tick: samePost).
+          const auto named = m_npcs.find(m.npc);
+          const auto first = m.entity / regions::kEntryMembers * regions::kEntryMembers;
+          for (auto near = m_placed.lower_bound(first); // (0: no entry's id)
+               m_options.limits.onePostUs != 0 && first != 0 && near != m_placed.end() &&
+               regions::OfEntry(near->first, first);
+               ++near) {
+            const auto other = m_npcs.find(near->second);
+            if (near->first != m.entity && near->second != m.npc && named != m_npcs.end() &&
+                Shared(near->second) && named->second.live &&
+                regions::Distance(other->second.position, named->second.position) < kSamePost)
+              m_samePost.try_emplace(std::minmax(near->second, m.npc), 0);
           }
         } else if constexpr (std::is_same_v<M, p::Throw>) {
           m_thrown.insert({m.player != p::kNoPlayer ? m.player : m_self, m.id});
@@ -3544,6 +3625,12 @@ void Referee::Note(const p::Message &message, bool sent) {
         }
       },
       message);
+}
+
+bool Referee::Shared(p::NpcId npc) const {
+  const auto known = m_npcs.find(npc);
+  return known != m_npcs.end() && known->second.live &&
+         (!m_endpoint || m_endpoint->SharedNpcs().contains(npc));
 }
 
 void Referee::Tick(std::uint64_t nowUs) {
@@ -3626,8 +3713,7 @@ void Referee::Tick(std::uint64_t nowUs) {
   // way once their owners are linked (regions.md, section 3).
   for (auto it = m_twins.begin(); it != m_twins.end();) {
     auto &twin = it->second;
-    const auto a = m_npcs.find(twin.a), b = m_npcs.find(twin.b);
-    if (a == m_npcs.end() || b == m_npcs.end() || !a->second.live || !b->second.live) {
+    if (!Shared(twin.a) || !Shared(twin.b)) {
       it = m_twins.erase(it);
       continue;
     }
@@ -3639,7 +3725,12 @@ void Referee::Tick(std::uint64_t nowUs) {
     }
     if (!twin.linkedUs)
       twin.linkedUs = nowUs;
-    if (ownerA != ownerB && nowUs - twin.linkedUs <= kTwinMergeUs) {
+    // (One owner running both: told at once, unless one of them was handed
+    // to it: its own copy gives way as between two games, the block, sim.md,
+    // 2026-12-24.)
+    const bool handed =
+        regions::Announcer(twin.a) != ownerA || regions::Announcer(twin.b) != ownerB;
+    if ((ownerA != ownerB || handed) && nowUs - twin.linkedUs <= kTwinMergeUs) {
       ++it;
       continue;
     }
@@ -3650,6 +3741,27 @@ void Referee::Tick(std::uint64_t nowUs) {
                     static_cast<double>(nowUs - twin.linkedUs) / 1e6));
     it = m_twins.erase(it);
   }
+  // Two members of one entry at one post, once both are in one place's
+  // screens: their owners linked, or one owner running both.
+  std::erase_if(m_samePost, [&](auto &post) {
+    const auto &[first, second] = post.first;
+    if (!Shared(first) || !Shared(second))
+      return true;
+    const auto ownerA = OwnerOf(first), ownerB = OwnerOf(second);
+    if (ownerA != ownerB && !m_regionLinks.Linked(ownerA, ownerB)) {
+      post.second = 0;
+      return false;
+    }
+    if (post.second == 0)
+      post.second = nowUs;
+    if (nowUs - post.second <= m_options.limits.onePostUs)
+      return false;
+    Add("ids.one-person",
+        std::format("npc {} (player {}) and npc {} (player {}) are one person of a community "
+                    "entry, at one post, for {:.1f} s: two bodies on every screen near",
+                    first, ownerA, second, ownerB, static_cast<double>(nowUs - post.second) / 1e6));
+    return true;
+  });
   const auto &limits = m_options.limits;
   const auto seconds = [&](std::uint64_t sinceUs) {
     return static_cast<double>(nowUs - sinceUs) / 1e6;

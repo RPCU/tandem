@@ -66,10 +66,15 @@ public native class TandemWheels extends IScriptable {
   public static native func OwnerOf(vehicle: Uint32) -> Uint32
 
   // A vehicle another game drives, moved to where its driver's game says in
-  // `seconds` (the engine's kinematic move; false: not moved, teleport it).
+  // `seconds` (the engine's kinematic move; false: not moved, teleport it),
+  // its driver's world running at `worldRate` (1.0 real time, 0.0 not known).
   // ... and whether it can be used in this game (the layout check).
   public static native func CanMove() -> Bool
-  public static native func Move(vehicle: ref<Entity>, position: Vector4, orientation: Quaternion, seconds: Float) -> Bool
+  public static native func Move(vehicle: ref<Entity>, position: Vector4, orientation: Quaternion, seconds: Float, worldRate: Float) -> Bool
+  // The time a copy had for a step of `seconds` of our world, its own running at
+  // `worldRate` (moves::MoveSeconds, as Move reads it): `seconds`, or longer in
+  // our slow motion.
+  public static native func MoveSeconds(seconds: Float, worldRate: Float) -> Float
   // The ride's frame (vehicles.md, "The ride's frame"), test switches: the
   // early move of the car our V rides in that another game drives (false:
   // it cannot run), the car and its owner every tick (null: none), whether
@@ -94,6 +99,9 @@ public native class TandemWheels extends IScriptable {
   // be used here, and whether a body is in it now.
   public static native func CanHold() -> Bool
   public static native func Hold(vehicle: ref<Entity>, on: Bool) -> Bool
+  // Let go too of what the engine keeps a new vehicle out of its physics by
+  // (moves::kNotInPhysics): held from its first frame, a copy may keep it.
+  public static native func TakeIntoPhysics(vehicle: ref<Entity>) -> Bool
   public static native func Held(vehicle: ref<Entity>) -> Bool
   // Our vehicle's own guns turned to a remote gunner's world point at each
   // of its weapons' turns for the next half second (false: the feature is
@@ -181,7 +189,8 @@ public native class TandemWheels extends IScriptable {
   public static native func AskGunner(vehicle: Uint32, seat: CName, leave: Bool)
   public static native func FreeGunner(vehicle: Uint32)
   public static native func SendAim(vehicle: Uint32, yaw: Float, pitch: Float, firing: Bool)
-  public static native func NoteContact(player: Uint32)
+  public static native func NoteContact(player: Uint32, strength: Float)
+  public static native func NoteJolt(player: Uint32, change: Float)
   public static native func SendBump(other: Uint32, impulse: Vector4, position: Vector4)
   public static native func SendRam(npc: Uint32, velocity: Vector4, position: Vector4, flags: Int32)
   public static native func SendChase(id: Uint32, target: Uint32, flags: Int32)
@@ -200,6 +209,9 @@ public native class TandemWheels extends IScriptable {
   public static native func AimOf(vehicle: Uint32) -> Vector4
   public static native func SeatCombatOf(player: Uint32) -> Int32
   public static native func TakePushes() -> array<TandemWheelsPush>
+  // The same for the street's cars we run (`player`: the vehicle).
+  public static native func TakeStreetPushes() -> array<TandemWheelsPush>
+  public static native func NoteStreetContact(vehicle: Uint32, strength: Float)
 
   // The rules (core/include/tandem/vehicle_combat.hpp).
   public static native func ExitKindOf(speed: Bool, collision: Bool, death: Bool, forced: Bool, bike: Bool, destroyed: Bool) -> Int32
@@ -245,6 +257,8 @@ public native class TandemMoveRules extends IScriptable {
   // Held from its first placement, asked again at every move; a hold the
   // engine took away (state -1: not readable).
   public static native func MayHold(hold: Bool, teleportOnly: Bool) -> Bool
+  // A body in this physics state gives way to nothing (moves::GivesNoWay).
+  public static native func GivesNoWay(state: Int32) -> Bool
   public static native func HoldLost(held: Bool, state: Int32) -> Bool
   public static native func MovesKinematic(kinematic: Bool, hold: Bool, held: Bool, teleportOnly: Bool, first: Bool, gap: Float) -> Bool
   public static native func MoveStep(step: Float) -> Float
@@ -253,6 +267,40 @@ public native class TandemMoveRules extends IScriptable {
   public static native func SnapReason(first: Bool, kinematic: Bool, teleportOnly: Bool, hold: Bool, held: Bool) -> Int32
   public static native func StillHeld(held: Bool, at: Float, now: Float) -> Bool
   public static native func RideTeleports(holdOff: Bool, waiting: Int32, frames: Int32) -> Bool
+}
+
+// Where a copy may be put beside our V's vehicle or our V (tandem/beside.hpp,
+// its doctests in tests/beside_test.cpp; plugin/src/wheels_natives.cpp).
+// Kinds: 0 a car, 1 a bike, 2 our V on foot. Pure: any thread.
+public native class TandemBesideRules extends IScriptable {
+  public static native func Landing(ourKind: Int32, ours: Vector4, ourYaw: Float, kind: Int32, it: Vector4, yaw: Float) -> Vector4
+  public static native func Step(ourKind: Int32, ours: Vector4, ourYaw: Float, is: Vector4, kind: Int32, it: Vector4, yaw: Float, told: Float, seconds: Float) -> Vector4
+  // W 1.0: clear of us, it may jump; 0.0: its next step away.
+  public static native func Leave(ourKind: Int32, ours: Vector4, ourYaw: Float, going: Float, kind: Int32, is: Vector4, yaw: Float, told: Float, seconds: Float) -> Vector4
+  public static native func Told(before: Float, known: Bool, went: Float, seconds: Float) -> Float
+  public static native func Turned(is: Quaternion, said: Quaternion, seconds: Float) -> Quaternion
+  public static native func Push(impact: Float, ours: Float, told: Float) -> Float
+  public static native func Over(change: Float, before: Float, after: Float, told: Float, bike: Bool) -> Float
+}
+
+// A partner's car our car runs into (tandem/ramming.hpp, its doctests in
+// tests/ramming_test.cpp; plugin/src/wheels_natives.cpp). Pure: any thread.
+public native class TandemRamRules extends IScriptable {
+  // `ourBike`, `bike`: a bike's box, not a car's.
+  public static native func Rams(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool
+  public static native func Soon(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool
+  // A slow car about to touch ours.
+  public static native func Comes(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool
+  // How much our car lost, or was given, in this step when that is a hit's; else 0.0.
+  public static native func Jolt(before: Float, now: Float, seconds: Float) -> Float
+  // What then: 0 held, 1 loose, 2 free, 3 led back, 4 put there, 5 too fast.
+  public static native func Next(phase: Int32, rams: Bool, soon: Bool, comes: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool, presses: Bool) -> Int32
+  // Led back, it would press into our car.
+  public static native func Presses(is: Vector4, yaw: Float, bike: Bool, said: Vector4, their: Vector4, ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, seconds: Float) -> Bool
+  // Where it goes in the next `seconds` (`ours`: W 0.0, no car of ours).
+  public static native func Toward(is: Vector4, yaw: Float, bike: Bool, said: Vector4, their: Vector4, ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, back: Bool, seconds: Float) -> Vector4
+  public static native func Angle(is: Quaternion, said: Quaternion) -> Float
+  public static native func Turned(is: Quaternion, said: Quaternion, seconds: Float) -> Quaternion
 }
 
 // What a remote player's puppet is due each tick (tandem/puppet_rules.hpp,
@@ -270,6 +318,8 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func ArmsPart(component: String) -> Bool
   // ArmsStep: 0 keep, 1 its own arms hidden, 2 shown again.
   public static native func ArmsStep(hide: Bool, hidden: Bool, armsCheckAt: Float, now: Float) -> Int32
+  // PlatesStep: 0 held, 1 shown and looked at again, 2 shown for good.
+  public static native func PlatesStep(settled: Bool, seen: Bool, since: Float) -> Int32
   public static native func Reseats(dressed: Bool, seatChanged: Bool) -> Bool
   public static native func YieldsSeat(yielded: Bool, driverSeat: Bool, claimed: Bool) -> Bool
   // SeatStep: 0 keep, 1 tried, 2 checked.
@@ -291,6 +341,11 @@ public native class TandemPuppetRules extends IScriptable {
   // 2 its body built again, 3 it stands, moved by us. `again`: seconds since it
   // was handed over again (< 0: it was not).
   public static native func FootStep(ours: Bool, since: Float, again: Float, inView: Bool) -> Int32
+  // Our controller gone from a body on its feet, nothing else placing it;
+  // looked at every LostCheck, watched as after a seat once lost for good.
+  public static native func LostController(controlled: Bool, ours: Bool, held: Bool) -> Bool
+  public static native func LostForGood(lostFor: Float) -> Bool
+  public static native func LostCheck() -> Float
   // Seated from afar: hidden until a pose newer than the seat comes.
   public static native func SeatPoseLate(posed: Uint64, seatPosed: Uint64, since: Float) -> Bool
   // Its collider off (players.md, "Two Vs on one spot"): our V within

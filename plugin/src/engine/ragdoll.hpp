@@ -35,7 +35,8 @@ bool CheckRagdoll();
 std::vector<RagdollBody> ReadRagdoll(RED4ext::ent::Entity *entity, std::string &why);
 
 // Game thread. Sets every body of the entity's ragdoll (the same count, the
-// same order as ReadRagdoll's), its velocities cleared: the bodies lie
-// there at rest. "" when done, else why not (nothing set then).
+// same order as ReadRagdoll's), its velocities cleared, and puts them to
+// sleep in the physics: the bodies lie there until something wakes them. ""
+// when done, else why not.
 std::string WriteRagdoll(RED4ext::ent::Entity *entity, const std::vector<RagdollBody> &bodies);
 } // namespace tandem::plugin::engine

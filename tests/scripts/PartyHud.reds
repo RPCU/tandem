@@ -13,12 +13,77 @@ public func VmTestGiveDialogue(dialogue: ref<TandemDialogue>) -> Void {
 }
 
 @addMethod(TandemPartyHud)
+public func VmTestDoing(entry: ref<TandemPartyEntry>, status: Int32, flags: Int32, abilities: Int32) -> String {
+  return this.SayDoing(entry, TandemPartyHud.DoingKey(status, flags, abilities));
+}
+
+// Each time all our English texts are built.
+@wrapMethod(TandemTextEnglish)
+protected func DefineTexts() -> Void {
+  TandemVmSetInt("textsBuilt", TandemVmGetInt("textsBuilt") + 1);
+  wrappedMethod();
+}
+
+@addMethod(TandemPartyHud)
 public func VmTestChoices() -> Bool {
   this.m_game = GetGameInstance();
   return this.Choices();
 }
 
+// The HUD layer's window, by the names of the widgets on it.
+public class VmHudWindow extends inkVirtualWindow {
+  public let vmNames: array<CName>;
+
+  public func GetWidgetByPathName(path: CName) -> wref<inkWidget> {
+    return ArrayContains(this.vmNames, path) ? this : null;
+  }
+
+  public func RemoveChildByName(name: CName) -> Void {
+    let i = ArrayFindFirst(this.vmNames, name);
+    if i >= 0 {
+      ArrayErase(this.vmNames, i);
+    }
+  }
+}
+
+public class VmHudLayer extends inkLayerWrapper {
+  public func GetVirtualWindow() -> ref<inkVirtualWindow> {
+    return TandemVmGet("hudWindow") as VmHudWindow;
+  }
+
+  public func GetGameControllers() -> array<ref<inkGameController>> {
+    let all: array<ref<inkGameController>>;
+    let phone = TandemVmGet("hudPhone") as NewHudPhoneGameController;
+    if IsDefined(phone) {
+      ArrayPush(all, phone);
+    }
+    return all;
+  }
+}
+
+public class VmInk extends inkSystem {
+  public func GetLayer(name: CName) -> ref<inkLayerWrapper> {
+    return TandemVmGet("hudLayer") as VmHudLayer;
+  }
+}
+
 public class TandemVmTestPartyHud {
+  // A save loaded in a session ends no script of the world before: its list, its
+  // plates, "NAME paused the game" and a race's times stayed drawn beside ours.
+  public static func TestTheWorldBeforesWidgetsGo() -> Void {
+    VmScene.Reset();
+    let window = new VmHudWindow();
+    window.vmNames = [n"tandem_party", n"the_games_own", n"tandem_nameplates", n"tandem_paused_by", n"tandem_paused_by"];
+    TandemVmSet("hudWindow", window);
+    TandemVmSet("hudLayer", new VmHudLayer());
+    TandemVmSet("GetInkSystem", new VmInk());
+    let hud = new TandemPartyHud();
+    hud.Start(GetGameInstance());
+    TandemVmEqualInt(ArraySize(window.vmNames), 1, "ours gone");
+    TandemVmEqualStr(NameToString(window.vmNames[0]), "the_games_own", "the game's left");
+    TandemVmSet("GetInkSystem", null);
+  }
+
   // A hub of ours the choice widget holds (a host's on a guest, a call's
   // choices) is not on the game's board: the list yields to it all the same
   // (hud-layout, 2026-12-24: the hub on screen, the list full beside it).
@@ -74,6 +139,36 @@ public class TandemVmTestPartyHud {
     TandemVmEqualStr(TandemPartyHud.StateText(7, 0, -1.0, true), "Waiting for signal...", "silent");
     TandemVmEqualStr(TandemPartyHud.StateText(0, 0, -1.0, true), "", "up: nothing");
     TandemVmEqualStr(TandemPartyHud.StateText(8, 0, -1.0, true), "Loading", "behind a loading screen");
+  }
+
+  // What an up partner does: its scan (which slows us with it) before its
+  // fight; nothing while its state already says why it does not play.
+  public static func TestAPartnersScanAndFightAreSaid() -> Void {
+    TandemVmEqualStr(TandemPartyHud.DoingKey(0, 0, 0), "", "walking about: nothing");
+    TandemVmEqualStr(TandemPartyHud.DoingKey(0, 4, 0), "Party-Combat", "seen by an enemy");
+    TandemVmEqualStr(TandemPartyHud.DoingKey(0, 16, 0), "Party-Noticed", "a guard turns to it");
+    TandemVmEqualStr(TandemPartyHud.DoingKey(0, 20, 0), "Party-Combat", "found: no longer only noticed");
+    TandemVmEqualStr(TandemPartyHud.DoingKey(1, 16, 0), "", "down: Down alone");
+    TandemVmEqualStr(TandemPartyHud.DoingKey(0, 4, 8), "Party-Scanning", "a scan in the fight");
+    TandemVmEqualStr(TandemPartyHud.DoingKey(0, 4, 1), "Party-Combat", "a Sandevistan is no scan");
+    TandemVmEqualStr(TandemPartyHud.DoingKey(1, 4, 8), "", "down: Down alone");
+    TandemVmEqualStr(TandemPartyHud.DoingKey(5, 4, 0), "", "in a menu: that alone");
+  }
+
+  // A partner's fight goes on for minutes: its line is read as it begins, not
+  // on every tick (the English one builds all our texts).
+  public static func TestAFightIsReadOnce() -> Void {
+    let hud = new TandemPartyHud();
+    let entry = new TandemPartyEntry();
+    TandemVmSetInt("textsBuilt", 0);
+    let i = 0;
+    while i < 30 {
+      TandemVmEqualStr(hud.VmTestDoing(entry, 0, 4, 0), "In combat", "the line shown");
+      i += 1;
+    }
+    TandemVmAssert(TandemVmGetInt("textsBuilt") <= 2, s"our texts built \(TandemVmGetInt("textsBuilt")) times in 30 ticks");
+    TandemVmEqualStr(hud.VmTestDoing(entry, 0, 0, 0), "", "over");
+    TandemVmEqualStr(hud.VmTestDoing(entry, 0, 4, 8), "Scanning", "another");
   }
 
   // A car whose UI slots have no marker slot had all its components copied

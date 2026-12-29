@@ -216,6 +216,24 @@ tandem puppet]
   the renderer for the whole scene (its vtable +0x168), no entity named:
   one pair of colours a game. A partner's styled arms would show ours.
   [2.5-untested]
+- That call (2.51's wrapper `0x1423A3CB0`) keeps nothing itself: scene, enabled
+  and the two colours go to the renderer. What a save has is the script's own
+  `savedData`, which every change is written to before it is handed over
+  (`RestoreCyberwareCustomization`,
+  `OnSaveAndApplyCyberwareCustomizationColorRequest`). [2.51-offline]
+- Of 94 arm meshes looked at, 38 name it, all of a brand (`pimp_chrome`):
+  `metal_base_cyberware_customization.mt`; no plain arm, holstered or drawn,
+  does. [2.51-offline]
+- The material of a brand's plates, `metal_base_cyberware_customization.mt`
+  (Arasaka's blades), has a mask for the two colours (`CWCustomizationMask`) and
+  no colour of its own but `CWCustomizationDebugPrimary`, `…Secondary`: a body
+  has none to be given. [2.51-offline]
+
+- Twelve of the styles have an index of their own for long sleeves
+  (`…_longsleeved` options: mantis 14 to 19, monowire 11 to 13, `strongarms`
+  11 and 12, launcher 8, on both bodies), with other third-person parts than
+  the short one's. `SetIndexForCustomizationSwitcher` changes the option at
+  once, in the call. [2.51-offline]
 
 ### 13.499 A held arm cyberware's meshes are on the holder's own component list (2026-12-24, two games on 2.51's `pair-arms`; the arms entities of the 2.51 archives read)
 
@@ -275,6 +293,10 @@ tandem puppet]
   give eyes, lashes and brows an `archive_xl\…\{he,hel,heb}_000_{pwa,pma}__basehead….app`
   of each body. A key of them names nothing in a game without ArchiveXL
   (a release brings it). [2.51-offline]
+  One V's look is read under ArchiveXL's names first and under the game's
+  after its first style change, the appearances' names the same (two runs,
+  2026-12-28; why is not known): `puppets::SameLook` and `ArmsAlone` take
+  them for one. [2.51-tested]
 - **A woman's arms**: her options have no group `holstered_default` (a man's
   do) but `holstered_default_tpp` and `_fpp`, which `perspectiveInfo` maps it
   to; the arms getter (`0x1430D13B0`, its lookup `0x1430D1C40`) goes through
@@ -418,6 +440,14 @@ tandem puppet]
   [2.51-offline] Seen for a woman's monowire and launcher (three scenarios,
   2026-12-25). With the keys below asked for by us, `arms-woman` had the
   hands of all four on her body. [2.51-tested]
+- **Its two parts**, +0xF8 (its default group, `defaultGroupName` +0xE0) and
+  +0x160 (the drawn one's, the group's name +0xC8): §13.520.
+- **The groups** `unholstered_*` have no third-person name of their own: the
+  getter gives the same keys for both views. A brand's option keeps the base
+  one's skin (`__base.app`) and brings its own `cyberware_01`, with one look
+  a sex (`male`, `female`); its wire has both in one, by skin. The monowire's
+  group has the look's plain nails too (a woman's: first person's).
+  [2.51-offline]
 - With the item, before any key of ours, a second set of plain arms comes on
   the body in the first skin (pale hands on a dark woman while her drawn arms
   were dark, until every `a0_001_` part was switched off with her own).
@@ -434,6 +464,110 @@ tandem puppet]
   the torso's `t0_000_p{w,m}a_base__SKIN`. The drawn blades' and launcher's
   nails apps name their appearances as `a0_000_base__nails.app` does.
   Core's `puppets::DrawnArmsKeys`. [2.51-offline]
+
+### 13.519 A V's chosen breast size shows on a bare chest alone (2026-12-26, the 2.50 exe and the archives read; a film of two games)
+
+- **Seen**: a woman's puppet with the creator's corpo shape (`breast`
+  `t0_000_wa_base__full_breast_big`) in `Items.FormalShirt_02_basic_03` and
+  `Items.FormalJacket_04_basic_02`: two round patches of her skin through
+  both, from the front and the side. [2.51-tested]
+- **The option `breast` is a morph alone** (group `breast`, no appearance);
+  the garments are cut for the default one. [2.51-offline]
+- **`gameuiCharacterCustomizationGenitalsController`** (vtable `0x14317dcc0`,
+  in both puppets' templates, `upperBodyGroupName` `breast`,
+  `bottomBodyGroupName` `genitals`) puts the group on, or takes it off, as
+  the slots change (`0x140759cb4`; what it asks: `0x14075639c`). The upper
+  one is off while an item is in `AttachmentSlots.Torso` or `Chest`, or one
+  worn has the visual tag `hide_T1` or `hide_T2`; the bottom one while one is
+  in `Legs` or `UnderwearBottom`, or has `hide_L1` or `hide_Genitals`.
+  [2.50 code read]
+- As the arms' (§13.517), it works from our own V's state of the body's sex:
+  a bare puppet of our V's sex gets ours (until §13.520's hooks), one of the
+  other sex nothing. [2.50 code read]
+- `gameuiCharacterCustomizationFeetController` (`0x14075bc20`) shows one of
+  `lifted_feet` and `flat_feet`: lifted while a thing is in the slot it asks
+  (`Feet`) or has the visual tag `hide_S1`, flat with none. A puppet's look
+  has both keys, so a barefoot woman showed both until 2026-12-26
+  (`puppets::SplitFeet`). [2.50 code read]
+
+### 13.520 V's cutscene body puts our own V's look on as it starts (2026-12-26, the 2.51 exe read; logs of 2026-12-24)
+
+- **The controllers** in both of V's cutscene templates:
+  `gameuiCharacterCustomization` + `BodyController`, `HairstyleController`,
+  `FaceController`, `BeardController` (a man's), `NailsController`,
+  `FeetController` (a woman's), `GenitalsController`,
+  `ArmCyberwareController`. [2.51-offline]
+- **As they start** each asks the customization system for the state of the
+  body's own sex (its record's gender; vtable +0x1F0): our V's when it is of
+  that sex, else null. The body controller (`0x1431F9010`, 1582048687) puts it
+  on the whole body (`0x14176DE60`), or does nothing on null. The others fill
+  their parts (`0x1431FB4F0`, 4190576795, called by those starts alone); hair,
+  face and beard then schedule their group's keys at once (`0x1431FD620`).
+  [2.51-offline]
+- **A part**: a lock +0x08, busy +0x10, the state it shows +0x14 (1 off, 2
+  on), the appearance changer +0x28, the customization +0x30 and the body
+  +0x40 (weak handles). A slot's change (`0x1431FB740`, 294729374, then
+  `0x1431FB7A0`, 1239562427) and the customization's (`0x1431FBB50`,
+  1707758916: a mirror's) do nothing with +0x30 or +0x28 empty. Parts at: feet +0xD0, +0x120; breasts and genitals +0xE0, +0x130;
+  nails, hair, face, beard +0xC8; arms +0xF8, +0x160 (their start
+  `0x1431FFE10`, 2741119205). [2.51-offline]
+- **Seen**: a man's puppet on a man's game (four logs, `puppet parts`) had
+  each mesh of head, hair, body and arms twice; a woman's on that game its
+  head and hair once. [2.51-tested] The arms' second set was the impostor's
+  (§13.503), left out since that evening; head, hair and body stayed twice
+  (2026-12-26 19:00), and are there once with the two starts hooked (four
+  bodies, 19:21). [2.51-tested]
+
+### 13.521 A thing in a slot puts its customizable parts' look on the body from our own V's customization (2026-12-27, the 2.51 exe read; two games' logs)
+
+- **An arm cyberware's meshes are its parts'**: part records with
+  `isCustomizable` and an `appearanceName` that is a customization group:
+  `unholstered_mantis`, `elemental_mantis_base`… (TweakDB). [2.51-offline]
+- **Where**: `0x142565630` (3484229115), the step of a slot's thing that puts
+  its look on the holder, and takes it off (its second argument). The job has
+  the groups' names (+0xB8, count +0xC4; gathered by `0x1424F16F0`, a part at a
+  time), its sex (+0x118) and the holder (its vtable +0x58: a handle). For
+  each: the state of that sex (vtable +0x1F0) and the group's keys; on null
+  the game's default arms (+0x290: a pale plain pair, §13.517's second set) or
+  head (+0x280). With no group: neither. [2.51-offline]
+- **So** a body of our V's sex gets our drawn arms by this way too, whatever
+  its controllers were given (§13.520); the other sex gets plain pale arms and
+  no blade, no cable. [2.51-offline]
+- **Seen**, with §13.520's hooks and our own keys on a dark man of a brand
+  (`arms-man`, 2026-12-26 19:25, 2026-12-27 06:34): `whip1_l` and every part of three arms
+  twice, a brand's set and a plain one; of the monowire our V's hands alone
+  shown (`a0_002_ma__monowire_whip_l`), his (`a0_002_wa__…_cableless`) hidden as
+  his own: pale. A woman's blades: hands, no `_blade` part. [2.51-tested]
+- **With the step hooked** (its count set to 0 for a partner's puppet): one
+  set on a man and a woman, plain and of a brand, on a man's game; blades and
+  cable there, a dark man's plain arms dark (`arms-man`, `arms-woman`,
+  2026-12-27 06:54 to 07:01). [2.51-tested]
+- **A holstered monowire's hands and a brand's drawn ones have one name**
+  (`a0_002_wa__monowire_whip_{l,r}_cableless`), two meshes: the plain
+  holstered `.ent` also has `…_l_cableless4788`, a brand's `…1231`. Both showed
+  on a branded man (`arms-respawn`, 2026-12-27 07:19). [2.51-tested]
+- **A brand's plates hide the skin**: Arasaka's blade arms, the Mox's fists
+  and Darra's launcher have appearances `male` and `female` alone, no skin's
+  (the Mox's mesh names `arm_01_ca_pale` itself); a brand's monowire has one a
+  skin. [2.51-offline]
+- **V's own third-person double** (`gameTPPRepresentationComponent`) asks the
+  same of the customization by code of its own (`0x141F81F80`, 3921300146, and
+  `0x141F7F930`): only our V has that component; a hook there did nothing for a
+  puppet (2026-12-27). [2.51-tested]
+- **`elemental_*`**: a group an arm and a damage, each with a brand's variants;
+  resources `a0_003__mantisblade\appearances\a0_003_wa__mantisblades_edge.app`,
+  `a0_002_wa__monowire_whip_cable.app`, `a0_005_wa_strongarms_knuckles.app`,
+  `a0_006_ma__launcher_fragment.app`, appearances `male_base`,
+  `female_thermal`… [2.51-offline]
+- **Nothing found changes a coat as an arm is drawn**: photo mode's script puts
+  the arm on V and takes the holstered ones off, no garment asked
+  (`PhotoModePlayerEntityComponent`); garments' `appearanceSuffixes` are the
+  body's gender, the camera, the hair and `Partial`, none an arm's; the arms
+  controller's choice (`0x143200480`) only asks what is worn for the tag
+  `hide_ArmCyberware`, and with a drawn arm keeps that arm on. So blades through
+  a sleeve and a launcher under one are the game's own look; its answer is a
+  style's own long-sleeved version (§13.462). [2.51-offline] Our V in photo mode
+  in a coat, beside a partner: not looked at. [unverified]
 
 ### 13.516 The meshes of a V's head, by component name and class (2026-12-24, every option of both creators read offline, up to four appearances of each `.app`; two puppets' logs)
 
@@ -473,3 +607,201 @@ t0_000_pwa_base__full_seamfix MorphTargetSkinnedMesh2004 …`. [2.51-tested]
   switched off one by one. [unverified]
 - An `IComponent`'s `appearancePath` (Codeware) should be the `.app` it came
   from; not read on a puppet. [unverified]
+
+### 13.528 A look's key whose resource is no appearance: the engine dies
+
+Read in the 2.51 exe (offline), from the appearance changer's schedule
+(386815609, 0x14075D354) down. [2.51-offline], not run in game.
+
+- One job loads every key's resource (`EntityBuilder_LoadAllCustomAppearance`,
+  0x140A0D5CC), one per key looks its appearance up
+  (`EntityBuilder_LoadCustomAppearance`, 0x140BA59DC). There:
+  - a load that failed (the token's +0x5C) is skipped: a path nobody has is
+    harmless;
+  - a loaded one is taken as an `appearanceAppearanceResource` by a checked
+    cast (0x140199C64: the class 0x143BC31D8, whose getter is the first slot
+    of that class's vtable 0x14303F3F0): null for any other class;
+  - the lookup (0x140199AC8) is then called on it with no test: it takes the
+    lock at +0xF0 of a null.
+- So the path of any file of the game that is no `.app` (a mesh, an entity),
+  sent as a piece of a V's look, ends every game that dresses that V.
+  `ResourceDepot::ResourceExists` says only that there is such a file.
+- Both the changer and we load by the same call (`IssueLoadingRequest`,
+  0x1403E7240), so ArchiveXL's virtual `archive_xl\…` pieces (eyes, lashes,
+  brows) come to us as to it. `ResourceExists` alone does not know them: 60
+  kept logs say "does not see our own look (11 of 15 pieces)", 9 "15 of 15".
+- `lookkind.cpp` loads each piece by path first (the loader's request, as
+  conversations and lipsync do) and reads its class.
+
+### 13.530 A person's look that is a family's first: one of the family is rolled as the body is built (2026-12-27, the 2.51 exe and the appearance files read; two screens of one street)
+
+- **Seen**: one walker in orange on one screen, grey and green on the other,
+  both games naming its look the same. [2.51-tested]
+- **Families**: a look in a person's `.app` may have children
+  (`parentAppearance`, the definition's +0x38; its own name +0x30): 102 of
+  532 files, some 904 firsts, 3,083 children (2,423 of them passers-by). Of
+  1,511 bodies in two nights' logs 403 (27 %) were named by a first, 10 by a
+  child. The cars': §13.560. [2.51-offline]
+- **The roll**: `0x1418791A0` (2956074170: the resource, where the name goes,
+  the look), a uniform pick among the look and its children whose +0xE0 is 0,
+  from the thread's own generator. One caller: the job that builds an
+  entity's appearance, `0x1418D3550` (368711144; its work: the builder +0x00,
+  the template's appearance +0x18, that one's name in the `.app` +0x10). [2.51-offline]
+- **The request** (the builder's +0xA0): the entity's id +0x20, the look
+  +0x28, the variant +0x30, whether to roll +0xCB. A variant it already names
+  is taken if it is one of that look's children, else the job rolls; what was
+  drawn is written back to +0x30. So a body streamed in again keeps its own.
+  The look itself, named there, is no child: it is rolled again. [2.51-offline]
+  In game each of 101 and 384 copies was built in the variant named for it, the
+  first time (`pair-people-looks`, 2026-12-27). [2.51-tested]
+- **The builder may be gone as the job runs.** The job looks at "called off"
+  first (work +0x08, its +0x5C), then takes a weak handle to the builder (work
+  +0x20, the count +0x28; 0: it returns) and only then reads it; it lets go by
+  2816742918 (true: the last), 2574584325 and 1100747769. [2.51-offline] Seen
+  with the count 0 and a triangle list in the builder's place: our hook read
+  first, and a partner's game died (`pair-regroup-seated`, 2026-12-28 00:59).
+  [2.51-tested]
+- People's `.ent` files list no child (0 of 96 looks in three read): one
+  cannot be spawned by its name, and `GetCurrentAppearanceName` answers the
+  first. [2.51-offline]
+
+### 13.531 The gorilla arms have a rig of their own, and a forearm in one piece with the hand (2026-12-27, the meshes, the rig and a coat of 2.51 read; `arms-sleeves` 13:33)
+
+- **Seen**: below the elbow of a hanging arm, their skin through
+  `Items.Coat_01_basic_03`, plain or styled; the coat off and on again changes
+  nothing. Chunk 4 of `a0_005_ma__strongarms_l` (3 of `_r`) off cures it and
+  takes the wrist's band and the thumb's base with it. [2.51-tested]
+- **Pieces** (the man's left): 1 the upper arm to 2 cm below the elbow, 14 to
+  17 the rings there, 2 the inner arm and 4 the forearm's skin, both from the
+  elbow to the palm; a styled pair's (`…_mox`) 12 and 13 two plates of the
+  forearm alone, 13 up to 9 mm outside the coat in the bind pose. Each arm is
+  drawn by two components with opposite `chunkMask`s. [2.51-offline]
+- **The rig** `a0_005_ma__strongarms.rig` (both bodies'; 170 bones):
+  `l_plate_a`, `_b`, `l_plate_up_a`, `_b`, `l_plate_dn_a`, `_b` and
+  `l_forearmTwist01_JNT` hang from `LeftForeArm`, `l_elbow_bend_A_mscl_JNT`
+  and `_B` from their offset; nothing hangs from any of them. The forearm's
+  skin is on them (the plates all of it from a quarter of the way down), the
+  coat's on the body rig's (`l_Wrist_0_JNT`…). [2.51-offline]
+- At 0.7 (plates) and 0.3 (twist, elbow) of their size the least room under
+  that coat goes from 8 to 17 mm below the elbow; past the wrist nothing moves.
+  In game the arms are drawn so, and nothing comes through a man's three long
+  sleeves (`arms-sleeves` 14:04). [2.51-tested] A woman's sleeves are tighter:
+  her suit's (`t2_103_pwa_jacket__agent`) is 38 to 45 mm from the axis, a man's
+  coat 50 to 64, and at those sizes 6 to 9 mm were left: skin and the
+  mechanism inside (`…_int_l`) came through it. [2.51-tested] The plates'
+  bones are brought to the axis too, and the twist's turned inward
+  (`sleeves::kForearms`): 17 mm in his coat and 12 in her suit from below the
+  elbow to the cuff, 14 and 2 to 6 at the elbow itself. [2.51-offline] In game
+  no skin comes through on either body (`arms-sleeves` 15:43 to 15:46).
+  [2.51-tested]
+- **A bone the body's rig has by the same name is one with the body's**: the
+  elbow's (`l_elbow_bend_A_mscl_JNT`, `_B`) turned inward pinched every sleeve
+  to half its width there (14:58). The plates, the twist, the pistons and the
+  muscles are the arms' own. [2.51-tested]
+- **A garment's reach** to the side (`CMesh.boundingBox` in the bind pose; the
+  elbow at 0.36 m): of the 112 torso garments with sleeves, a man's to the elbow
+  or a little past it 0.38 to 0.474, to the wrist from 0.489; a woman's 0.38 to
+  0.446 and from 0.451. `Coat_04_rich_02` ends at the elbow with a wide cuff
+  (0.458, 0.416) and is tagged `LongSleeve`. A shirt under a coat may have its
+  sleeves not drawn, its measure the same. [2.51-offline]
+
+### 13.532 A styled arm's plates: their picture is light grey where a colour goes, and the engine takes one made at run time (2026-12-27, the files, 2.50 and 2.51 read; `arm-tint` 13:08 and 13:47)
+
+- **The material's own pair is read by nothing**: `CWCustomizationDebug` 1 with
+  a `…Primary` and a `…Secondary` on a copy of the material leaves the plates in
+  the scene's pair, while the same copy with `CWCustomizationMask` black and a
+  `BaseColorScale` shows it. So a material added to a loaded mesh, under a name
+  an added `meshMeshAppearance` has for its chunks, is drawn. [2.51-tested]
+- A mesh finds a material by name in `materialEntries` (its lock +0x218), first
+  the entry's weak handle (`0x140DA4960`); an appearance has its mesh at +0x50.
+  The mesh's own materials are let go when nobody shows their look. Every
+  reader of the entries takes that lock; a load that ends (`0x140DA6467`) looks
+  for its entry by number, within the size, and by name, and leaves one that has
+  a material of its own. The appearances have no lock. [2.51-offline]
+- **The plates** (42 pairs of picture and mask, every brand): `BaseColor` is grey
+  (140 to 254) wherever a colour goes, to be multiplied by it; the mask is red
+  for the first, green for the second, black on bare metal, skin and print, both
+  sRGB. One piece mostly has both. [2.51-offline]
+- **A texture made in memory**: a new `CBitmapTexture` (`setup` +0x54:
+  `TCM_None`, `TRF_TrueColor`, `isGamma`) whose +0x88 is a new
+  `rendRenderTextureBlobPC` (0xD0): header version 2 (1 or 2 are taken), `flags`
+  bit 0 (else it is refused), one `mipMapInfo` a size, a row 4 bytes a pixel, the
+  sizes one after the other, and in `textureData` the bytes as `raw` with state 2
+  (loaded). `PostLoad` (2.51 `0x14061CC80`) makes the texture on the video card
+  at once (its vtable's +0x158, +0x160 `0x14061CD90`), kept at +0x68; the game's
+  own `fx_dirt_3x3.xbm` is such a file. [2.51-offline] In game the plates are in
+  their player's colours (`arms-colours` 16:43, `pair-arms-colours` 16:54).
+  [2.51-tested]
+- `DynamicTexture` with an `ImageTextureGenerator` (+0x88; vtable +0x110, 2.51
+  `0x1434613D0`, 3750239561, takes a PNG; `dataFormat` +0x58) has one size only and is uploaded a
+  frame later: given at once, the plates were black. [2.51-tested] Not used.
+- A `CBitmapTexture`'s data can be asked for again once it is on the video card:
+  its blob (+0x88) has a deferred buffer (+0x78), `LoadRefAsync` (3857663888)
+  gives a copy, whose +0x18 is set when it is there. [2.51-offline]
+
+### 13.533 The parts of a body that hang from no other are gathered in a list of 192, with no check (2026-12-27, a dump of two games' styled arms at 16:56, 2.51 read)
+
+- **The crash**: a write in `0x1417AD4E0` (2098209992), at `0x1417AD605`. As
+  parts are put on an entity (its caller `0x1417A9FB0`) it goes through the
+  entity's components (+0xA0, count +0xAC) and gathers each placed one
+  (`entIPlacedComponent`) that hangs from no other (`0x1417A9040`, 2134974303: no
+  `entITransformAttachment` that is on), to hang it from the body's root or
+  skeleton: 16 bytes each on its stack, the count right behind the 192nd. The
+  193rd overwrites the count with its own address, the 194th is written wherever
+  that points. [2.51-offline]
+- What an earlier pass hung (an attachment's +0x50, bit 2) is taken off first
+  (`0x1417A9140`, 4011596609), so all of them are gathered each time. Both read
+  the entity's list and nothing else of it; each part is looked at by itself. So
+  a list can be handed over in stretches, and no part is left out. [2.51-offline]
+- **Called several times for one body.** The root is a handle passed by address:
+  it is read (`r13`: `[r13]`, `[r13+8]`, a count taken for each copy) and never
+  written nor let go; the function's end lets go of the gathered parts alone.
+  Each caller lets go of its own once, after it: `0x1417A9FB0` makes it at
+  `[rbp+0x60]` (`0x140314F30`) and calls `0x140288DE0` on it at `0x1417AA17F`, the
+  other (its call at `0x1417AB3E8`) on `[rbp-0x58]` at `0x1417ABCFE`. [2.51-offline]
+- Nothing is done once a call: after the loop there is that end alone. Each part
+  taken off (`0x1418154A0`) or hung (`0x1418152B0`) tells itself and the root, once
+  each, as in one go. The root's list keeps its order as one is taken out
+  (`0x1419019A0` moves the rest down) and a new one goes last, so after the last
+  stretch it has the order of one go: what was there before, then the parts in
+  the body's. In between, the parts of the later stretches still hang as before,
+  where one go has none of them hanging. [2.51-offline]
+- In the dump the 192 are 192 different parts, the count is the 193rd's address,
+  27 more components were to come. By the timing it was our V, 0.17 s after a
+  third glamdoc's style was put on it, its gorilla arms just drawn. [2.51-offline]
+- **What filled it: our own V's parts pile up over changes of style.**
+  `pair-arms-wear`, tint off, 18:31: 158 parts, 29 of them loose, at rest; then
+  183/37, 192/40, 626/190 and 2120/687 after each `test style off`, most of them
+  `fx_spawner` (147, then 221), which each knuckles file and the plain drawn
+  arms have. A partner's body stayed at 151 to 175. [2.51-tested]
+- The step that puts a thing's look on its holder and takes it off (`0x142565630`,
+  §13.521) asks the customization's state for the group's keys both times: a
+  style changed in between, it takes off keys that are not there and the first
+  ones stay. There the style went 0.27 s after the holster. That each change
+  multiplies what is there is not explained by it. [2.51-offline]
+- **Only when the two overlap, and with no session** (one game, 18:49 to 18:59,
+  the plugin loaded): 4 s between arms away and style off, eight rounds: 175
+  parts, 41 loose at most, no growth; 0 s: 183/37 after the fourth, 398/114 after
+  the seventh, 1478/474 and a crash after the eighth. Changed with the arms
+  out, three times, does it too: 815 parts, then 1486 and a crash as a test reset
+  took arms and style off together (2026-12-28 09:24). The 256 list
+  again: the overrun count taken for a size, hence the assertion. So the parts
+  guard cannot cure it; the style waits until the arms are away for 3 s
+  (`TandemArmStyleWait`, a wrap of `RestoreCyberwareCustomization`, solo too): the
+  game asks for one at each jacket put on or off, arms out or not
+  (`PlayerPuppet.OnItemAddedToSlot`). From which gap on is not
+  known, nor whether a load clears them. [2.51-tested]
+- A style taken off with the arms away leaves its holstered arms beside the
+  plain ones until the next draw: 37 or 41 loose parts by the style where V at
+  rest has 29, the same in ten rounds, and 29 with none of them once drawn
+  (2026-12-28). Twelve changes in a row with no draw do
+  not add up: 29 and 41 by turns, 29 once drawn (`arms-style-undrawn`).
+  [2.51-tested]
+- A second list with no check: `0x141810360` gathers what hangs from one part,
+  256 places, the count right behind; the crash at `0x14181043A` (18:32:24, 2120
+  parts). A third end, at 1478: the engine's own assertion on an offset over 32
+  bits. [2.51-tested]
+- Barghest's holstered gorilla arms (`…_barghest__cyberware_01_tpp.app`) name
+  their parts as drawn ones (`a0_005_ma__strongarms_l`), the only brand of the
+  gorilla arms that does; its drawn hand has 25 and 24 materials, its holstered
+  one 17 and 16, the plain one 18 and 17. [2.51-offline]

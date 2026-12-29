@@ -30,7 +30,6 @@ Comms.reds TandemComms.Word
 Contests.reds TandemContests.Tick
 Coop.reds PauseMenuGameController.TandemActivate
 Coop.reds SingleplayerMenuGameController.TandemActivate
-Coop.reds TandemCoop.StatusLines
 Coop.reds TandemCoopMenu.CreatePanel
 Coop.reds TandemCoopMenu.LogShown
 Coop.reds TandemCoopMenu.Offered
@@ -209,7 +208,6 @@ Turrets.reds TandemTurrets.Shoot
 VehicleMoves.reds TandemVehicleMoves.MoveBody
 Vendors.reds TandemVendors.FindOwn
 Vendors.reds TandemVendors.LogLacking
-Vendors.reds TandemVendors.Nearest
 Vendors.reds TandemVendors.Prompt
 Vendors.reds TandemVendors.Tick
 Wheels.reds TandemWheelsSync.Apply

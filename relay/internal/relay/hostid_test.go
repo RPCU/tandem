@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"bytes"
 	"crypto/rand"
 	"net/netip"
 	"testing"
@@ -165,6 +166,8 @@ func TestHostIDRepliesAreSmall(t *testing.T) {
 		req  []byte
 	}{
 		{hostA, BindHostID(secret, hostKey, FlagHostOpen, netip.AddrPort{})},
+		{hostA, BindHostIDAfter(secret, hostKey, 0, netip.AddrPort{}, [SecretSize]byte{8})},
+		{guestA, JoinHostAgain(HostIDOf(hostKey), [SecretSize]byte{8})},
 		{nobody, BindHostID(secret, [HostIDSize]byte{1}, FlagHostOpen, v6)},
 		{nobody, QueryHost(id)},
 		{guestA, JoinHost(id)},
@@ -211,5 +214,115 @@ func TestAHostIDLivesOnItsOwner(t *testing.T) {
 				t.Fatalf("entrance for owner %d: %+v", shard, f)
 			}
 		}
+	}
+}
+
+// An invite-only host whose address changed has a new session. A guest of the
+// one before finds it by the host's ID with that session's secret; nobody else
+// does, and is told what it was told before.
+func TestAGuestFindsItsInviteOnlyHostThatMoved(t *testing.T) {
+	now := time.Now()
+	s := newServer(t)
+	id := boundHost(t, s, false, now)
+	moved, again := netip.MustParseAddrPort("198.51.100.77:5000"), netip.MustParseAddrPort("198.51.100.78:5000")
+	second, third := [SecretSize]byte{2, 2}, [SecretSize]byte{3, 3}
+	bind := func(from netip.AddrPort, sec, was [SecretSize]byte, at time.Time) {
+		t.Helper()
+		mustHandle(t, s, from, RegisterHost(sec, token), at)
+		if r := mustHandle(t, s, from, BindHostIDAfter(sec, hostKey, 0, netip.AddrPort{}, was), at); r.HostState != HostOnline {
+			t.Fatalf("bind: %+v", r)
+		}
+	}
+	ask := func(sec [SecretSize]byte, at time.Time) Reply {
+		t.Helper()
+		return mustHandle(t, s, guestA, JoinHostAgain(id, sec), at)
+	}
+	refused := func(what string, r Reply) {
+		t.Helper()
+		if r.HasSecret || r.HostState != HostOnline {
+			t.Fatalf("%s: %+v", what, r)
+		}
+	}
+	// Still in its session: found there (its relay may have changed).
+	if r := ask(secret, now); r.Secret != secret {
+		t.Fatalf("the same session: %+v", r)
+	}
+	now = now.Add(5 * time.Second)
+	bind(moved, second, secret, now)
+	if r := ask(secret, now); !r.HasSecret || r.Secret != second {
+		t.Fatalf("a guest of the session before: %+v", r)
+	}
+	// The plain form follows it (for a relay that knows no other): it stands.
+	mustHandle(t, s, moved, BindHostID(second, hostKey, 0, netip.AddrPort{}), now)
+	if r := ask(secret, now); r.Secret != second {
+		t.Fatalf("after the plain form: %+v", r)
+	}
+	refused("a stranger", mustHandle(t, s, nobody, JoinHost(id), now))
+	refused("a wrong secret", ask([SecretSize]byte{9, 9, 8}, now))
+	refused("no secret", ask([SecretSize]byte{}, now))
+	// A wrong one costs a lookup as any, and is told the same bytes: nothing
+	// says that the host moved, nor that it knows of a session before.
+	plain, _ := s.handle(guestB, JoinHost(id), now)
+	tokens := s.hostLookups[sourceOf(guestB)].tokens
+	wrong, _ := s.handle(guestB, JoinHostAgain(id, [SecretSize]byte{7}), now)
+	if !bytes.Equal(plain.data, wrong.data) || s.hostLookups[sourceOf(guestB)].tokens != tokens-1 {
+		t.Fatalf("a wrong secret: %x, none: %x", wrong.data, plain.data)
+	}
+	// Who knows the ID, or the session's secret, cannot say it goes on in one
+	// of theirs: that takes the host's key.
+	thief := [SecretSize]byte{6, 6}
+	mustHandle(t, s, nobody, RegisterHost(thief, token), now)
+	mustHandle(t, s, nobody, BindHostIDAfter(thief, id, 0, netip.AddrPort{}, second), now)
+	if r := ask(secret, now); r.Secret != second {
+		t.Fatalf("taken by who has no key: %+v", r)
+	}
+	// Moved once more while the guest was away: found all the same.
+	now = now.Add(20 * time.Second)
+	bind(again, third, second, now)
+	if r := ask(secret, now); r.Secret != third {
+		t.Fatalf("moved twice: %+v", r)
+	}
+	// Not for ever.
+	later := now.Add(hostWasFor)
+	bind(again, third, second, later)
+	refused("too late", ask(second, later))
+}
+
+// The line was down for longer than a binding lives (a router that starts
+// again), or the relay started again: the host's word is enough.
+func TestAHostThatMovedAfterALongCutKeepsItsGuests(t *testing.T) {
+	now := time.Now()
+	s := newServer(t)
+	id := boundHost(t, s, false, now)
+	now = now.Add(100 * time.Second)
+	s.sweep(now)
+	if len(s.hosts) != 0 {
+		t.Fatal("the binding is still there")
+	}
+	moved, second := netip.MustParseAddrPort("198.51.100.77:5000"), [SecretSize]byte{2, 2}
+	mustHandle(t, s, moved, RegisterHost(second, token), now)
+	mustHandle(t, s, moved, BindHostIDAfter(second, hostKey, 0, netip.AddrPort{}, secret), now)
+	if r := mustHandle(t, s, guestA, JoinHostAgain(id, secret), now); r.Secret != second {
+		t.Fatalf("after a long cut: %+v", r)
+	}
+}
+
+// A host that begins another invite-only session says nothing of the one
+// before: its guests are not let in.
+func TestANewInviteOnlySessionForgetsTheOneBefore(t *testing.T) {
+	now := time.Now()
+	s := newServer(t)
+	id := boundHost(t, s, false, now)
+	second := [SecretSize]byte{2, 2}
+	from := netip.MustParseAddrPort("198.51.100.77:5000")
+	mustHandle(t, s, from, RegisterHost(second, token), now)
+	mustHandle(t, s, from, BindHostID(second, hostKey, 0, netip.AddrPort{}), now)
+	if r := mustHandle(t, s, guestA, JoinHostAgain(id, secret), now); r.HasSecret || r.HostState != HostOnline {
+		t.Fatalf("a guest of the evening before: %+v", r)
+	}
+	// Its session gone, the host is offline to its guest too.
+	s.forgetForTest(from)
+	if r := mustHandle(t, s, guestA, JoinHostAgain(id, second), now); r.HasSecret || r.HostState != HostOffline {
+		t.Fatalf("offline: %+v", r)
 	}
 }

@@ -61,14 +61,15 @@ arms_show() {
   note "NOT SHOWN within $secs s: $want, seen '$on_it'"
   missed+=("$arm, its arms on our screen: '$on_it', not $want")
 }
-# blades_out: the left mantis blade moved away from where it lay as the hands
-# came (`blade A B`, metres from the wrist): its meshes are on, folded in the
-# forearm, all the same (11:28, 2026-12-24).
+# blades_out: the left mantis blade away from the wrist (`blade A B`, metres, as
+# the hands came and now): its meshes are on, folded in the forearm, all the same
+# (11:28, 2026-12-24). Folded 0.10 to 0.14, out 0.30; out already as the hands came
+# twice, so A says nothing (2026-12-29).
 blades_out() {
   local blade start=$SECONDS
   while :; do
     query blade arms
-    if awk '{ b = $NF; a = $(NF - 1); d = b - a; exit !(a >= 0 && b >= 0 && d * d > 0.0025) }' <<<"$blade"; then
+    if awk '{ exit !($NF >= 0.2) }' <<<"$blade"; then
       echo "  ok: the blades are out: $blade"
       return 0
     fi
@@ -138,9 +139,9 @@ arm_look() {
   pmark
   pcmd test arms "$record"
   look_says partner "test arms: $record \($type\) installed" 10 || true
-  # Its look sent with the cyberware's arms; our copy built again with them.
+  # Its look sent with the cyberware's arms; our copy takes them on the same body.
   look_says partner "our look sent: [0-9]+ keys, [0-9]+ clothes, arms $group," 10 || true
-  look_says ours "player [0-9]+: their look changed: its body built again for it" 15 || true
+  look_says ours "look: entity [0-9a-f]+: its arms alone are others, [0-9]+ keys for [0-9]+, on the same body" 15 || true
   if [ "$arm" = launcher ]; then
     # Drawn only while its button is held: the pilot holds it 12 s, then
     # puts it away unfired (launcher.pilot).
@@ -285,10 +286,10 @@ arm_pair mantis Items.MantisBlades Cyb_MantisBlades
 arm_pair gorilla Items.StrongArms Cyb_StrongArms
 arm_pair monowire Items.NanoWires Cyb_NanoWires
 # (e) A takedown with the arms out: asked of us, accepted, our NPC down.
-# The blades' arms in its look again: our copy built again with them first.
+# The blades' arms in its look again: our copy takes them first.
 mark
 pcmd test arms Items.MantisBlades
-expect "player [0-9]+: their look changed: its body built again for it" 15
+expect "look: entity [0-9a-f]+: its arms alone are others, [0-9]+ keys for [0-9]+, on the same body" 15
 expect "arms: player [0-9]+'s own arms hidden, Items.MantisBlades drawn in its hand: " 30
 cmd npc spawn 1
 pause 4 # settle: the ganger spawned here and its proxy on the partner's game before the grab; no line shows the proxy

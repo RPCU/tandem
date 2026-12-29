@@ -51,12 +51,16 @@
 //   test query vitem took N   our save says it took session N's record
 //                             (as the save written after the gains says),
 //                             and the records are read again: how many wait
-//   test query vitem storage  a storage screen's move of one crafting
-//                             component from our V to the first remote
-//                             player's puppet (any object with an inventory:
-//                             the move's wrap asks only whether our world's
-//                             storage is locked, Trade.reds): kept or moved;
-//                             none: no puppet
+//   test query vitem storage [in|out|old|gun|held]   a storage screen's
+//                             move between our V and the first remote player's
+//                             puppet (any object with an inventory: the move's
+//                             wrap asks only whether our world's storage is
+//                             locked, Trade.reds): one crafting component
+//                             given to our V and stored (in), taken back
+//                             (out), one the storage had before asked for
+//                             (old), our first weapon not equipped stored
+//                             (gun): kept or moved; held: how many of the
+//                             component our V has; none: no puppet
 //   test query vitem locker   our V uses the nearest security locker
 //                             within 10 m as its interaction would (the
 //                             locker's own action, queued to its device
@@ -171,7 +175,7 @@ public abstract class TandemVRecordTest {
       return "given";
     }
     if Equals(verb, "storage") {
-      return TandemVRecordTest.Storage(game, player);
+      return TandemVRecordTest.Storage(game, player, ArraySize(words) >= 3 ? words[2] : "in");
     }
     if Equals(verb, "locker") {
       return TandemVRecordTest.Locker(game, player);
@@ -193,6 +197,9 @@ public abstract class TandemVRecordTest {
       return s"\(TandemWorldOverlay.RecordsSetAside())";
     }
     if Equals(verb, "took") && ArraySize(words) >= 3 {
+      // As the load of such a save tells it: a record's file goes by the
+      // loaded save's word, not the running game's (vrecord::Taken).
+      TandemWorldOverlay.HomeLoaded(EngineTime.ToFloat(GameInstance.GetSimTime(game)), true);
       story.RecordStamps(story.RecordOwed(), StringToUint64(words[2]));
       TandemWorldOverlay.RecordLoad();
       return s"\(TandemWorldOverlay.RecordsWaiting())";
@@ -231,7 +238,7 @@ public abstract class TandemVRecordTest {
     return count;
   }
 
-  private static func Storage(game: GameInstance, player: ref<PlayerPuppet>) -> String {
+  private static func Storage(game: GameInstance, player: ref<PlayerPuppet>, what: String) -> String {
     let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
     if !IsDefined(system) {
       return "none";
@@ -245,12 +252,38 @@ public abstract class TandemVRecordTest {
       return "none";
     }
     let ts = GameInstance.GetTransactionSystem(game);
-    let item = ItemID.FromTDBID(t"Items.CommonMaterial1");
-    ts.GiveItem(player, item, 1);
+    let item = ItemID.FromTDBID(Equals(what, "old") ? t"Items.UncommonMaterial1" : t"Items.CommonMaterial1");
+    if Equals(what, "held") {
+      return s"\(ts.GetItemQuantity(player, item))";
+    }
+    if Equals(what, "gun") {
+      item = TandemVRecordTest.SpareWeapon(game, player);
+    } else if Equals(what, "in") {
+      ts.GiveItem(player, item, 1);
+    } else if Equals(what, "old") {
+      ts.GiveItem(puppet, item, 1);
+    }
+    let taking = Equals(what, "out") || Equals(what, "old");
     let before = ts.GetItemQuantity(player, item);
     let screen = new VendorDataManager();
-    screen.TransferItem(player, puppet, ts.GetItemData(player, item), 1);
+    if taking {
+      screen.TransferItem(puppet, player, ts.GetItemData(puppet, item), 1);
+    } else {
+      screen.TransferItem(player, puppet, ts.GetItemData(player, item), 1);
+    }
     return ts.GetItemQuantity(player, item) == before ? "kept" : "moved";
+  }
+
+  private static func SpareWeapon(game: GameInstance, player: ref<PlayerPuppet>) -> ItemID {
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(game).GetItemList(player, items);
+    let equipment = EquipmentSystem.GetInstance(player);
+    for data in items {
+      if IsDefined(data) && RPGManager.IsItemWeapon(data.GetID()) && !data.HasTag(n"Quest") && IsDefined(equipment) && !equipment.IsEquipped(player, data.GetID()) {
+        return data.GetID();
+      }
+    }
+    return ItemID.None();
   }
 
   // The proficiencies a V gains XP in, in the order `vitem kinds` picks them.

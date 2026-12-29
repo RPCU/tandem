@@ -137,6 +137,18 @@ public native struct TandemScreenPoint {
 
 public native class TandemPresence extends IScriptable {
   public static native func Send(health: Float, flags: Int32) -> Bool;
+  // Whether an enemy is noticing our V, from its meter's hostile part (0..100)
+  // and what was said last.
+  public static native func Noticed(was: Bool, meter: Float) -> Bool;
+  // The record players of V's homes (RecordMusic.reds): whether our V's plays (its
+  // scene's fact); whether a partner's, `metres` from us, is near; 1 we play a
+  // partner's music, 2 hushed until none plays, 0 neither.
+  public static native func PlaysRecord(fact: Int32, at: Vector4) -> Bool;
+  public static native func RecordNear(was: Bool, plays: Bool, metres: Float) -> Bool;
+  public static native func RecordStep(was: Int32, ours: Bool, beside: Bool) -> Int32;
+  // How a partner's eyes glow (Eyes.reds): -1 none, at once; 0 none; 1 a call,
+  // 2 its scanner, 3 its quickhack.
+  public static native func Eyes(status: Int32, hidden: Bool, flags: Int32, abilities: Int32, uploads: Bool) -> Int32;
   public static native func Health(player: Uint32) -> Float;
   public static native func Flags(player: Uint32) -> Int32;
   public static native func SendCue(kind: Int32, arg: Int32, at: Vector4) -> Void;
@@ -172,12 +184,30 @@ public native class TandemPresence extends IScriptable {
   // bodies told, a copy's ragdoll laid as its owner's lies ("" when done,
   // else why not), and a body forgotten.
   public static native func SendCorpse(npc: Uint32, entity: ref<Entity>, position: Vector4, yaw: Float) -> String;
+  // A body its owner cannot read (proto::CorpseSeen). Owner: the others asked
+  // how it lies (AskCorpse), their answer taken, told to everyone and kept for
+  // LayCorpse (TakeCorpseSeen: false, none yet). Every other game: the bodies
+  // asked of us, and ours read and told to its owner ("" when sent, else why
+  // not). SettleBody: what to do with one now, `metres` from our V, `since`
+  // seconds after the last try (-1: none): 0 wait, 1 try, 2 it stays as it
+  // fell, 3 try, not counted. MayMoveBody: whether one off its place may be
+  // moved now, for our V may see it. CorpseOff: how far off the place told of
+  // it a body lies (metres, up and down twice; -1: none told).
+  public static native func AskCorpse(npc: Uint32) -> Void;
+  public static native func TakeCorpseSeen(npc: Uint32) -> Bool;
+  public static native func TakeCorpseAsks() -> array<Uint32>;
+  public static native func AnswerCorpse(npc: Uint32, entity: ref<Entity>, position: Vector4, yaw: Float) -> String;
+  public static native func SettleBody(metres: Float, inView: Bool, tries: Int32, since: Float, off: Float) -> Int32;
+  public static native func MayMoveBody(metres: Float, inView: Bool, off: Float) -> Bool;
+  public static native func CorpseOff(npc: Uint32, entity: ref<Entity>, position: Vector4, limbs: Int32) -> Float;
   public static native func TakeCorpses() -> array<TandemCorpse>;
-  public static native func LayCorpse(npc: Uint32, entity: ref<Entity>) -> String;
+  // `limbs`: those cut off the copy, a bit each (TandemOutcomes.PartOf's
+  // indices): what a copy with fewer bodies lacks (presence::CutBodies).
+  public static native func LayCorpse(npc: Uint32, entity: ref<Entity>, limbs: Int32) -> String;
   // A ledger death's body (Ledger.reds) laid as its owner's lies, by the
   // placed NPC's entity (proto::DeathPose). "" when done, else why not.
   public static native func LayDeathBody(placed: EntityID, entity: ref<Entity>) -> String;
-  public static native func CorpseApart(npc: Uint32, entity: ref<Entity>) -> Float;
+  public static native func CorpseApart(npc: Uint32, entity: ref<Entity>, limbs: Int32) -> Float;
   public static native func CorpseDrift(npc: Uint32, entity: ref<Entity>) -> Float;
   public static native func ForgetCorpse(npc: Uint32) -> Void;
   // Owner: a body whose ragdoll could not be read lies as its copies do

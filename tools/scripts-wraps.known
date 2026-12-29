@@ -31,6 +31,7 @@ BaseProjectile.OnProjectileInitialize e5ea347ba96a 2.51
 BaseWorldMapMappinController.GetDesiredOpacityAndInteractivity 32604a6d0e8c 2.51
 BaseWorldMapMappinController.UpdateIcon 039a3d7ae768 2.51
 BillboardDevice.OnPhysicalDestructionEvent ba6d095d624f 2.51
+BountyManager.CompleteBounty c085c048afec 2.51
 CallPolice.Activate d1d9af8df994 2.51
 CarriedObjectEvents.CleanUpCarryStateMachine d16aed5089e1 2.51
 CerberusComponent.OnAIEvent 9b32e7548e32 2.51
@@ -38,6 +39,8 @@ CerberusDetectionCombat.Check 44bc9a03948d 2.51
 CerberusDetectionOpticalCamo.Check 58a709fff03a 2.51
 CerberusRangedKillTask.Activate c7c31bb6bbbe 2.51
 ConsumeAction.ProcessPermanentFood f107dc79657d 2.51
+CyberwareCustomizationSystem.OnSaveAndApplyCyberwareCustomizationColorRequest 8c9a80c534aa 2.51
+CyberwareCustomizationSystem.RestoreCyberwareCustomization 3fadedf57317 2.51
 DamageSystem.CalculateSourceModifiers 107b142cc24a 2.51
 DamageSystem.CalculateTargetModifiers 9bfd524c3763 2.51
 DamageSystem.CheckForQuickExit 91c55995755d 2.51
@@ -105,6 +108,7 @@ FullscreenVendorGameController.OnSetUserData cd9e86bab7ff 2.51
 FullscreenVendorGameController.OnUninitialize 951f3bd94bb9 2.51
 FullscreenVendorGameController.PopulatePlayerInventory b118d6633ef5 2.51
 FullscreenVendorGameController.SetTimeDilatation 3867498df985 2.51
+GameObject.GetNPCsAroundObject 7dcdf97f9bed ?
 GameObject.OnPhysicalDestructionEvent 1ef2555cb84c 2.51
 GameObject.OnVehicleHit 91d7fdffed77 2.51
 GameObject.PlayVoiceOver d767f7e0cdb3 2.51
@@ -120,6 +124,7 @@ HighLevelTransition.SetIsResurrectionAllowedBasedOnState 73daba6e81df 2.51
 HitReactionComponent.ProcessHitReactionZone 47cc04fe6168 2.51
 HitReactionComponent.ProcessWoundsAndDismemberment bc82ee264783 2.51
 HitReactionComponent.SendTwitchDataToAnimationGraph ecd754f1cde8 2.51
+IgnoreFriendlyTargets.Process d6806a17348b ?
 ImmediateExitWithForceEvents.OnEnter df2b986be0b6 2.51
 InVehicleCombatDecorator.ChaseNewTarget fbb2fb07e979 2.51
 InVehicleCombatDecorator.Deactivate 236126f9d19d 2.51
@@ -142,6 +147,7 @@ MarketSystem.OnDeattachVendorRequest b2877053661e 2.51
 MarketSystem.OnDispenseRequest 2e70d6136cd3 2.51
 MeleeAttackGenericEvents.OnEnter 791aa4d17bc2 2.51
 MeleeAttackGenericEvents.SpawnAttackGameEffect ea9381241c0b 2.51
+MeleeLeapDecisions.EnterCondition ddc961803d22 2.51
 MeleeProjectile.OnCollision 704088bd02fa 2.51
 MeleeProjectile.OnInteractionActivationEvent c1ce8904e51f 2.51
 MeleeProjectile.OnProjectileInitialize 433e5380c553 2.51
@@ -166,6 +172,9 @@ MinimapContainerController.CreateMappinUIProfile 4a9a11acc54b 2.51
 MinimapPOIMappinController.Update 2b41376be0f0 2.51
 MinimapPOIMappinController.UpdateIcon 85f27a59e444 2.51
 NPCPoiseListener.OnStatPoolMinValueReached 7da1597a30c6 2.51
+NPCPuppet.CompileScannerChunks 012ac202dd31 2.51
+NPCPuppet.HandleRagdollOnDeath af87554d23c7 ?
+NPCPuppet.Kill f0cd49dfcce7 2.51
 NPCPuppet.KillIfUnderwater 3c95c9e41f6f 2.51
 NPCPuppet.OnGameAttached 4bc6ccd3ac71 2.51
 NPCPuppet.OnItemAddedToSlot 599b18e631dd 2.51
@@ -210,6 +219,9 @@ PingSquadEffector.MarkSquad 255333a0aee8 2.51
 PlayerPuppet.OnDeath bb745cdf70f2 2.51
 PlayerPuppet.OnDodgeToAvoidCombatEvent 7ea545ff41ad 2.51
 PlayerPuppet.OnItemAddedToInventory c9df11f0f5eb 2.51
+PlayerPuppet.OnItemBeingRemovedFromInventory 4f8e1bb67806 2.51
+PlayerPuppet.OnItemChangedEvent 041ca249478d ?
+PlayerPuppet.OnItemRemovedFromSlot 20c6f678d549 ?
 PlayerPuppet.OnMeleeHitEvent c744481461a5 2.51
 PlayerPuppet.OnResurrected 02b8b485e1a7 2.51
 PlayerPuppet.OnRewardEvent db70abcabb4c 2.51
@@ -219,6 +231,7 @@ PlayerPuppet.OnStartedBeingTrackedAsHostile 96cd182103a4 2.51
 PlayerPuppet.OnStatusEffectApplied ad85bba5a2ec 2.51
 PlayerPuppet.OnStatusEffectRemoved 959d1150bdf6 2.51
 PlayerPuppet.OnStoppedBeingTrackedAsHostile 7a9cd0c33099 2.51
+PlayerPuppet.UpdateLookAtObject e75f488bb95f ?
 PoliceAgentRegistry.IsPoliceInCombatWithPalyer 91ee7e8a34f3 2.51
 PopupsManager.OnSpawnPonRRewardsScreen 1dcf1c8fb381 2.51
 PreventionSystem.ChangeHeatStage 00bb5ed017a3 2.51
@@ -244,6 +257,7 @@ QuestMappinController.UpdateVisibility c3f5ed1baeaf 2.51
 QuestTrackerObjectiveLogicController.SetData 8d1a9afd9e03 2.51
 QuickHackMappinController.OnIntro 15ac299b44e6 2.51
 QuickHackMappinController.UpdateView 62e63dd612d6 2.51
+QuickHackUploadListener.OnStatPoolAdded 6100f1b277f8 2.51
 QuickMeleeEvents.OnEnter 3a2a66786934 2.51
 QuickSlotsManager.SendRadioEvent 356ccf16bb75 2.51
 QuickhacksListGameController.ApplyQuickHack 8424c39b4c50 2.51
@@ -258,6 +272,7 @@ ReactionManagerComponent.ReactOnPlayerStealthStim d4a867f23db7 2.51
 ReactionManagerComponent.ShouldEventBeProcessed 512b2865d8e6 2.51
 ReactionManagerComponent.ShouldStimBeProcessed a8b93b931b0d 2.51
 ReactionManagerComponent.TryTriggerCombatOrAlertedFromHostileStim 0633bf0e30f0 2.51
+RefreshQhWithTagInAreaEffector.ActionOn bb61209041e9 ?
 ReloadEvents.OnEnter 442916b6774a 2.51
 ReloadEvents.OnExit b6ba9c4ec0c2 2.51
 RetractableAd.OnPhysicalDestructionEvent 7dfc24de91ef 2.51
@@ -265,6 +280,7 @@ RoadBlock.OnPhysicalDestructionEvent 5c748da4ce3f 2.51
 ScannerControlComponent.OnAIEvent d9e8b3ab5b0a 2.51
 ScriptableDeviceComponentPS.FinalizeGetActions 7c0b2598dfea 2.51
 ScriptableDeviceComponentPS.Notify 90ed6735081e 2.51
+ScriptedPuppet.IsQuickHackAble 45e3d9dfe8ba 2.51
 ScriptedPuppet.OnAccessPointMiniGameStatus c6409b4bf6ea 2.51
 ScriptedPuppet.OnHackTargetEvent 105938c60574 2.51
 ScriptedPuppet.OnInteractionActivated 54c70e8d05af 2.51
@@ -273,6 +289,9 @@ ScriptedPuppet.OnScanningLookAtEvent 75b084065441 2.51
 ScriptedPuppet.OnUploadProgressStateChanged 631e233db9a2 2.51
 ScriptedPuppet.OnWorkspotFinishedEvent a38d3a5858e2 2.51
 ScriptedPuppet.OnWorkspotStartedEvent 16ee9d6baf22 2.51
+ScriptedPuppet.RewardKiller 24d16c2ef4a0 2.51
+ScriptedPuppet.SendQuickhackCommands 0be18dd2a6a8 2.51
+ScriptedPuppet.SoftKill a41efce067d1 2.51
 ScriptedPuppet.TriggerNewPerkFinisherBluntHold 8bacdd84c0c6 2.51
 ScriptedWeakspotObject.DestroyWeakspot 894348e1f656 2.51
 ScriptedWeakspotObject.OnWeakspotDestroy 6a9a4ed5c99f 2.51
@@ -306,6 +325,7 @@ SingleplayerMenuGameController.OnUninitialize 2417354e6077 2.51
 SingleplayerMenuGameController.PopulateMenuItemList 2764b5e61118 2.51
 SmasherFindTeleportPositionAroundTarget.IsInPlayersFOV 5850e78b0fb1 2.51
 SpeedExitingEvents.OnEnter 544f1b5fbd7d 2.51
+SpreadAreaEffector.ActionOn 17a7c134d1b9 ?
 StatusEffectManagerComponent.OnStatusEffectApplied 02699cb55dbc 2.51
 StimBroadcasterComponent.TriggerSingleBroadcast 807b9d354711 2.51
 SuperheroLandEvents.SpawmGroundSlamAoEAttack 6dc54798c650 2.51
@@ -330,6 +350,7 @@ TimeskipGameController.Cancel d841f407e14a 2.51
 TimeskipGameController.OnUninitialize c90b11ecc2e6 2.51
 TrafficLight.OnTrafficLightChangeEvent 597c76315f9c 2.51
 TrafficZebra.OnTrafficLightChangeEvent 2d53a2ecf436 2.51
+TriggerAttackOnNearbyEnemiesEffector.GetClosestEnemies 6da0868ac7f7 ?
 TriggerAttackOnNearbyEnemiesEffector.SendHitEvent 7bf2e645b866 2.51
 UpdateWhistlePosition.Activate 60626fda7bd5 2.51
 UploadFromNPCToPlayerListener.OnStatPoolMaxValueReached 0efb445eef76 2.51
@@ -362,6 +383,7 @@ WarningMessageGameController.OnWarningMessageUpdate 0bed09d52e0a 2.51
 Window.OnPhysicalDestructionEvent dc8f1e477edd 2.51
 WorldMapMenuGameController.RefreshInputHints 93e2bf232a1e 2.51
 WorldMapMenuGameController.TryFastTravel 22aff8cc03b8 2.51
+WorldMapMenuGameController.TryTrackQuestOrSetWaypoint dc3039c0aecb 2.51
 WorldMapMenuGameController.UpdateTooltip 6bc57c98f6be 2.51
 WorldMappinsContainerController.CreateMappinUIProfile d49801d95d75 2.51
 dialogWidgetGameController.OnInteractionsChanged ac960fd2cc58 2.51

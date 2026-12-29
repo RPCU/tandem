@@ -632,6 +632,12 @@ TEST_CASE(
   CHECK(npcs::RestoreEffect(true, false));
   CHECK_FALSE(npcs::RestoreEffect(true, true));
   CHECK_FALSE(npcs::RestoreEffect(false, false)); // a mod's, our game lacks it
+  // A burn's ticks are its putter's game's: from the giver's puppet they hurt
+  // nothing here; a stun is ours to run.
+  CHECK(npcs::RestoreFromWhom(true, true) == npcs::RestoreFrom::Giver);
+  CHECK(npcs::RestoreFromWhom(true, false) == npcs::RestoreFrom::NotPut);
+  CHECK(npcs::RestoreFromWhom(false, true) == npcs::RestoreFrom::Nobody);
+  CHECK(npcs::RestoreFromWhom(false, false) == npcs::RestoreFrom::Nobody);
   CHECK(npcs::RestoreTime(true, 0.5f));
   CHECK_FALSE(npcs::RestoreTime(true, 0.0f));
   CHECK_FALSE(npcs::RestoreTime(false, 3.0f));
@@ -764,7 +770,7 @@ TEST_CASE("npcs: a proxy shows its owner's outcome; one put down further here ge
   CHECK_FALSE(npcs::DownHere(false, false, false, false, 2, false, at, due).due);
 }
 
-TEST_CASE("npcs: a proxy's seat waits for our V on foot, the guard, its body, one a second") {
+TEST_CASE("npcs: a proxy's seat waits for our V on foot, the guard, its body, one at a time") {
   CHECK(npcs::ReattachDue(1.0f, 1.0f));
   CHECK_FALSE(npcs::ReattachDue(1.0f, 0.9f));
   CHECK_FALSE(npcs::ReattachDue(0.0f, 5.0f));
@@ -806,10 +812,54 @@ TEST_CASE("npcs: a proxy's seat waits for our V on foot, the guard, its body, on
   CHECK(npcs::SeatGate(true, 1.0f, 0.0f, 5.0f) == 5.5f);
   CHECK(npcs::SeatGate(false, 1.0f, 0.0f, 5.0f) == -1.0f);
   CHECK(npcs::SeatGate(true, 2.0f, 0.0f, 5.0f) == -1.0f);
-  CHECK(npcs::SeatGate(false, 0.0f, 5.5f, 5.0f) == 5.5f);
+  CHECK(npcs::SeatGate(false, 0.0f, 5.2f, 5.0f) == 5.2f);
   CHECK(npcs::SeatGate(false, 0.0f, 5.0f, 5.0f) == -1.0f);
-  // A gate more than a second ahead (a clock that went back) holds nothing.
+  // A gate further ahead than one seat (a clock that went back) holds nothing.
   CHECK(npcs::SeatGate(false, 0.0f, 7.0f, 5.0f) == -1.0f);
+}
+
+TEST_CASE("npcs: the seats keep up with a street our V rides through") {
+  // 188 riders in 134 s (two games through Watson by day, 2026-12-26), one
+  // every 0.71 s, eight at once each 20 s: the last of them waits its turn no
+  // longer than a car is empty anyway (kFreshCar).
+  float gate = 0.f, worst = 0.f;
+  for (int i = 0; i < 188; ++i) {
+    const float ready = 10.f + 0.71f * static_cast<float>(i - i % 8);
+    float now = std::max(ready, gate);
+    CHECK(npcs::SeatGate(false, 0.f, gate, now) < 0.f);
+    gate = now + npcs::kSeatEvery;
+    worst = std::max(worst, now - ready);
+  }
+  CHECK(worst < npcs::kFreshCar);
+}
+
+TEST_CASE("npcs: a rider is drawn once its bones say that it sits") {
+  using npcs::Draws;
+  using npcs::Hips;
+  // As measured in game, 2026-12-26.
+  for (const float hips : {0.65f, 0.67f, 0.68f, 0.42f, 0.04f, 0.08f, 0.16f})
+    CHECK(npcs::ReadHips(true, hips) == Hips::Sits);
+  for (const float hips : {0.86f, 0.95f, 1.01f})
+    CHECK(npcs::ReadHips(true, hips) == Hips::Upright);
+  for (const float hips : {-0.94f, 3.9f, -16384.f})
+    CHECK(npcs::ReadHips(true, hips) == Hips::Unread);
+  CHECK(npcs::ReadHips(false, 0.67f) == Hips::Unread);
+  CHECK(npcs::DrawsRider(Hips::Sits, true, false, 0.2f) == Draws::Wait);
+  CHECK(npcs::DrawsRider(Hips::Sits, true, false, npcs::kSitSettle) == Draws::Draw);
+  // Never first and hidden after; not read is not sitting.
+  CHECK(npcs::DrawsRider(Hips::Upright, true, false, 0.3f) == Draws::Wait);
+  CHECK(npcs::DrawsRider(Hips::Upright, true, false, npcs::kUprightWait) == Draws::Never);
+  CHECK(npcs::DrawsRider(Hips::Unread, true, false, 1.f) == Draws::Wait);
+  CHECK(npcs::DrawsRider(Hips::Unread, true, false, npcs::kUprightWait) == Draws::Never);
+  CHECK(npcs::DrawsRider(Hips::Sits, true, false, 60.f) == Draws::Draw); // it sat after all
+  // A bike's, a player's passenger, a quest's; one that fights or acts.
+  CHECK(npcs::DrawsRider(Hips::Unread, false, false, npcs::kSitSettle) == Draws::Draw);
+  CHECK(npcs::DrawsRider(Hips::Upright, true, true, npcs::kSitSettle) == Draws::Draw);
+  CHECK(npcs::HidesRider(Hips::Upright, Hips::Upright, true, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Sits, Hips::Upright, true, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Upright, Hips::Unread, true, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Upright, Hips::Upright, false, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Upright, Hips::Upright, true, true));
 }
 
 TEST_CASE("npcs: the checks see the world streamed again after a gap, a rebuild, a jump, a skip") {
@@ -894,6 +944,13 @@ TEST_CASE("npcs: a stray proxy is put back: far at once, near after 2 s, out of 
   // Within 20 m of a copy in a pair with our V (a boss's finisher): not a stray.
   CHECK(npcs::Stray(13.0f, false, true, 5.0f, 10.0f).since == 0.0f);
   CHECK(npcs::Stray(25.0f, false, true, 0.0f, 10.0f).due);
+  // One that strays for nobody (no workspot, no pair) strays for no answer to
+  // those two: the script asks them only of the others (CheckStray).
+  for (const float off : {0.5f, 2.9f, 3.1f, 13.0f, 19.0f, 21.0f, 80.0f})
+    for (const bool spot : {false, true})
+      for (const bool pair : {false, true})
+        if (npcs::Stray(off, false, false, 5.0f, 10.0f).since == 0.0f)
+          CHECK(npcs::Stray(off, spot, pair, 5.0f, 10.0f).since == 0.0f);
   // Vanilla's pair test: both in a workspot, the copy synced.
   CHECK(npcs::PairedWithOurV(true, true, true));
   CHECK_FALSE(npcs::PairedWithOurV(false, true, true));

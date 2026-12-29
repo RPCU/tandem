@@ -117,6 +117,9 @@ public native class TandemStreet extends IScriptable {
   // Where to draw a shared vehicle now (W 0: nothing says).
   public static native func Position(id: Uint32) -> Vector4
   public static native func Orientation(id: Uint32) -> Quaternion
+  // How fast the world of the game that runs it goes (1: real time; 0: not
+  // known).
+  public static native func WorldRate(id: Uint32) -> Float
   public static native func Velocity(id: Uint32) -> Vector4
   // Its lamps, horn and doors as its owner shows them then (TrafficEntry
   // lamps bits; 0: nothing says).
@@ -162,12 +165,13 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func Afoot(mounted: Bool, hidden: Bool) -> Bool
   // The riders of a crowd car of ours within reach of another V, asked twice
   // a second (RiderInterval, `due`), and on the round it comes (`asked` false).
-  public static native func AsksRiders(mine: Bool, nearestOther: Float, due: Bool, asked: Bool) -> Bool
+  public static native func AsksRiders(mine: Bool, nearestOther: Float, closing: Float, due: Bool, asked: Bool) -> Bool
   public static native func RiderInterval() -> Float
   public static native func LeavesOneSided(body: Bool, away: Bool, owns: Bool, seated: Bool, taken: Bool, flags: Int32) -> Bool
   // Ours and another game's car of its record at one spot, where another
   // game runs our area: ours leaves the share (`apart` below 0: none).
   public static native func Paired(owns: Bool, apart: Float, claimed: Bool) -> Bool
+  public static native func OneAnnouncer(a: Uint32, b: Uint32) -> Bool
   // Of two games' cars of one spot, each run in its own area, ours gives way
   // to theirs (traffic::YieldsSpot): `seconds` both stood.
   public static native func YieldsSpot(ours: Uint32, theirs: Uint32, seconds: Float) -> Bool
@@ -179,6 +183,10 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func AdoptsOwn(apart: Float, claimed: Bool, parked: Bool) -> Bool
   public static native func StreamedHeir(distances: array<Float>) -> Int32
   public static native func PairMetres() -> Float
+  // A vehicle of our world keeps another game's car without a body here
+  // (traffic::OwnInTheWay). `whose`: 0 our world's, 1 a player's that every
+  // game has, 2 one of our V's the others do not have.
+  public static native func OwnInTheWay(whose: Int32, ours: Vector4, oursYaw: Float, theirs: Vector4, theirsYaw: Float) -> Bool
   public static native func OursStep(body: Bool, away: Bool, taken: Bool, nearest: Float, reach: Float) -> Int32
   public static native func HoldAsked(away: Bool, known: Bool, remote: Bool) -> Bool
   public static native func RacerOurs(held: Bool, away: Bool, racing: Bool, remote: Bool) -> Bool
@@ -234,6 +242,21 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func CarGiveRefused(mine: Bool, claimed: Bool, boarded: Bool, remote: Bool, taken: Bool, away: Bool) -> Bool
   public static native func StaysInOurTraffic(crowd: Bool, managed: Bool, takerDrivesIt: Bool) -> Bool
   public static native func DrivesOn(flags: Int32, remote: Bool) -> Bool
+  // One of ours nobody else has, standing in our V's sight: 0 it waits, 1 drawn
+  // out now, 2 gone (`fading`: seconds since it began, below 0: not yet).
+  public static native func FadeStep(stood: Float, parked: Bool, nearest: Float, fading: Float) -> Int32
+  // A partner's V there, turned so (radians), sees a car at that place.
+  public static native func LooksAt(from: Vector4, yaw: Float, at: Vector4) -> Bool
+  // A partner's car pushed one of ours: out of its lane; into it again.
+  public static native func Shoved(push: Float) -> Bool
+  public static native func LaneAgain(since: Float, speed: Float) -> Bool
+  // How far from its body a car of ours is told, that the engine put farther
+  // along its lane (W 1.0: now); it glides there.
+  public static native func GlideOff(off: Vector4, from: Vector4, to: Vector4, way: Vector4, read: Float, known: Bool, seconds: Float) -> Vector4
+  // It joins our lanes now, or waits for the way ahead (JoinLane); a waiting
+  // one no longer drives on.
+  public static native func JoinsNow(speed: Float, at: Vector4, forward: Vector4, right: Vector4, others: array<Vector4>) -> Bool
+  public static native func JoinOff(flags: Int32) -> Bool
   public static native func RetireStep(own: Bool, defined: Bool, managed: Bool, seated: Bool, claimed: Bool, mounted: Bool) -> Int32
   // A body someone sat in, left over by a session (Leftovers.reds): 0
   // removed, else why it stays, and those words.

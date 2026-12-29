@@ -10,6 +10,7 @@
 #include "degradations.hpp"
 #include "engine/access.hpp"
 #include "engine/casts.hpp"
+#include "engine/communities.hpp"
 #include "engine/conversations.hpp"
 #include "engine/journal.hpp"
 #include "engine/lipsync.hpp"
@@ -294,6 +295,7 @@ carry::Ledger &TheLedger() {
 struct OwnContent {
   own::Watch watch;
   own::Tally tally;
+  own::GigHold hold;
   // Rewards the host's game sent us, or a partner's race, about to be given
   // (their RewardEvent is not our own world's), with when.
   std::vector<std::pair<std::uint64_t, float>> hostGave;
@@ -639,6 +641,11 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
     Story::Get().GatesOf()[gates->player] = gates->flags;
     out.EmplaceBack(
         TandemStoryEvent{.kind = kGates, .player = gates->player, .flags = gates->flags});
+  } else if (const auto *gig = std::get_if<proto::OwnGig>(&m)) {
+    // Read by GigNotes.reds (PartnerGig).
+    Story::Get().OwnGigs()[gig->player] = *gig;
+    log::Info("own gig: player {} quest {}{}", gig->player, gig->quest,
+              gig->goesOn ? ", it goes on beside us" : "");
   } else if (const auto *restrictions = std::get_if<proto::StoryRestrictions>(&m)) {
     // The host's set, kept here for RestrictUpdate; the script hears how
     // many (and acts on its next check).
@@ -720,6 +727,11 @@ struct TandemStory : Red::IScriptable {
     static std::uint64_t told = 0;
     return tandem::conversations::TellRefusedShop(
         entity, entity != 0 && engine::ShopTalkRefused(vendor.value), told);
+  }
+  // A shop's record: its conversation did not start for our V here, the last
+  // time it would have (the host's, or a quest's).
+  static bool ShopTalkWithheld(Red::TweakDBID vendor) {
+    return engine::ShopTalkWithheld(vendor.value);
   }
   // Spike C2: log phases and their journal nodes.
   static void QuestTrace(bool on) { engine::SetQuestTrace(on); }
@@ -922,7 +934,8 @@ struct TandemStory : Red::IScriptable {
   // The host's quest reached its end with us.
   static void CarryCompleted(std::uint32_t quest) { TheLedger().NoteCompleted(quest); }
   // Guest: the host's reward for our V. 0 pay it (recorded now), 1 paid
-  // already in co-op, 2 we finished that quest alone before.
+  // already in co-op, 2 we finished that quest alone before: its XP and eddies
+  // (recorded now), never its items.
   static std::int32_t CarryPay(std::uint32_t quest, Red::TweakDBID reward) {
     return static_cast<std::int32_t>(TheLedger().PayReward(quest, reward.value));
   }
@@ -982,6 +995,38 @@ struct TandemStory : Red::IScriptable {
   // gameJournalEntryState of the quest entry, apart from the host).
   static bool OwnGigDone(std::int32_t kind, std::int32_t state, bool apart) {
     return own::GigDone(kind, state, apart);
+  }
+  // A gig of ours under way where our V stands (own::GigHold): an objective
+  // of it done; its quest's hash (0: none); whether our game holds the region.
+  static bool OwnGigMoved(std::int32_t kind, std::int32_t state, bool apart) {
+    return own::GigMoved(kind, state, apart);
+  }
+  static void OwnGigAt(std::uint32_t quest, float x, float y, float z, float now) {
+    TheOwn().hold.Moved(quest, {x, y, z}, now);
+  }
+  static std::uint32_t OwnGigUnderWay() { return TheOwn().hold.Quest(); }
+  static bool OwnGigHolds(float x, float y, float z, bool active, bool hostScene, float now) {
+    return TheOwn().hold.Update({x, y, z}, active, hostScene, now);
+  }
+  // Guest: said to the host as it changes. Host: a guest's, its quest (0:
+  // none) and whether it goes on beside us. Whether to tell it now
+  // (own::GigNear: 0 nothing, 1 say it, 2 the approach is over).
+  static void SendOwnGig(std::uint32_t quest, bool goesOn) {
+    Story::Get().Send(proto::OwnGig{
+        .quest = quest, .goesOn = static_cast<std::uint8_t>(quest != 0 && goesOn ? 1 : 0)});
+  }
+  static std::uint32_t PartnerGig(std::uint32_t player) {
+    const auto &gigs = Story::Get().OwnGigs();
+    const auto it = gigs.find(player);
+    return it == gigs.end() ? 0 : it->second.quest;
+  }
+  static bool PartnerGigGoesOn(std::uint32_t player) {
+    const auto &gigs = Story::Get().OwnGigs();
+    const auto it = gigs.find(player);
+    return it != gigs.end() && it->second.goesOn != 0;
+  }
+  static std::int32_t OwnGigNear(bool said, float metres) {
+    return static_cast<std::int32_t>(own::GigNearOf(said, metres));
   }
   // Any thread (the reward and journal hooks): queued for the tick.
   static void OwnRewardSeen(Red::TweakDBID reward) {
@@ -1054,6 +1099,7 @@ struct TandemStory : Red::IScriptable {
   }
   // The session is over: nothing of it is matched any more.
   static void OwnClear() {
+    TheOwn().hold.Clear();
     auto &own = TheOwn();
     own.watch.Reset();
     own.tally.Clear();
@@ -1102,6 +1148,26 @@ struct TandemStory : Red::IScriptable {
       for (const auto fact : own::FactsOf(*content))
         out.EmplaceBack(Red::CString(std::string(fact).c_str()));
     return out;
+  }
+  static Red::DynArray<Red::CString> OwnPeople(Red::CString id) {
+    Red::DynArray<Red::CString> out;
+    for (const auto ref : own::PeopleOf(id.c_str()))
+      out.EmplaceBack(Red::CString(std::string(ref).c_str()));
+    return out;
+  }
+  // Whether they are switched off now (own::PeopleGo).
+  static bool OwnPeopleGo(std::int32_t bodies, float nearest, bool seen) {
+    return own::PeopleGo(bodies, nearest, seen);
+  }
+  // A community (its one `entry`, or all) or a spawner switched as the
+  // game's quest nodes do (engine/communities.hpp). False: nothing asked.
+  // `phase` (switched on): the one that entry is to play. A spawner goes on
+  // in a test game alone (its slot has no hash to be checked by).
+  static bool SwitchPeople(std::uint64_t node, Red::CName entry, bool spawner, bool on,
+                           Red::CName phase) {
+    if (spawner)
+      return (!on || Runtime::Get().config.test) && engine::SwitchSpawner(node, on);
+    return engine::SwitchCommunity(node, entry.hash, on, phase.hash);
   }
   static Red::CString OwnPinPath(Red::CString id) {
     const auto *content = own::Find(id.c_str());
@@ -2440,6 +2506,9 @@ struct TandemStory : Red::IScriptable {
   }
   // Before a teleport beside a partner: to its feet rather than behind it
   // (landing::ToFeet).
+  static bool LandingSetDown(std::int32_t flags, bool seated, float below) {
+    return landing::SetDown(static_cast<std::uint16_t>(flags), seated, below);
+  }
   static bool LandingToFeet(float metres, bool groundBehind, bool partnerStands) {
     return landing::ToFeet(metres, groundBehind, partnerStands);
   }
@@ -2624,13 +2693,16 @@ struct TandemStory : Red::IScriptable {
   }
   // A leave without the trip home (gates::Stranded): 0 where our story has
   // it, 1 past one of its gates, 2 in a host's prefab our world dropped.
-  static std::int32_t Stranded(std::int32_t ours, bool lifted, bool grounded, bool joined,
-                               bool jWatson, bool jDogtown) {
+  // `traced`: ground found under our V; `flags`: its movement's
+  // (TandemMovement.Flags; gates::Grounded).
+  static std::int32_t Stranded(std::int32_t ours, bool lifted, bool traced, std::int32_t flags,
+                               bool joined, bool jWatson, bool jDogtown) {
     std::optional<gates::Spot> join;
     if (joined)
       join = gates::Spot{.x = 0, .y = 0, .z = 0, .inWatson = jWatson, .inDogtown = jDogtown};
     return static_cast<std::int32_t>(
-        gates::Stranded(static_cast<std::uint8_t>(ours), lifted, grounded, join));
+        gates::Stranded(static_cast<std::uint8_t>(ours), lifted,
+                        gates::Grounded(traced, static_cast<std::uint16_t>(flags)), join));
   }
   // Where it goes (gates::Back): the fast-travel points first (StrandPoint,
   // in their order), then -1 the join spot, -2 nowhere, else a point's index.
@@ -3073,6 +3145,14 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(CarryReport);
   RTTI_METHOD(OwnWatch);
   RTTI_METHOD(OwnGigDone);
+  RTTI_METHOD(OwnGigMoved);
+  RTTI_METHOD(OwnGigAt);
+  RTTI_METHOD(OwnGigUnderWay);
+  RTTI_METHOD(OwnGigHolds);
+  RTTI_METHOD(SendOwnGig);
+  RTTI_METHOD(PartnerGig);
+  RTTI_METHOD(PartnerGigGoesOn);
+  RTTI_METHOD(OwnGigNear);
   RTTI_METHOD(OwnRewardSeen);
   RTTI_METHOD(OwnJournalSeen);
   RTTI_METHOD(OwnJournalTake);
@@ -3092,6 +3172,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(OwnGigIds);
   RTTI_METHOD(OwnGigsReport);
   RTTI_METHOD(OwnFacts);
+  RTTI_METHOD(OwnPeople);
+  RTTI_METHOD(OwnPeopleGo);
+  RTTI_METHOD(SwitchPeople);
   RTTI_METHOD(OwnPinPath);
   RTTI_METHOD(OwnQuestPath);
   RTTI_METHOD(SendEffect);
@@ -3103,6 +3186,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ActivitiesGrouped);
   RTTI_METHOD(KeepConversations);
   RTTI_METHOD(TellRefusedShop);
+  RTTI_METHOD(ShopTalkWithheld);
   RTTI_METHOD(ActivitiesSend);
   RTTI_METHOD(ActivitiesSteps);
   RTTI_METHOD(ActivitiesLift);
@@ -3224,6 +3308,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(LandingBacks);
   RTTI_METHOD(LandingReturned);
   RTTI_METHOD(LandingStands);
+  RTTI_METHOD(LandingSetDown);
   RTTI_METHOD(LandingToFeet);
   RTTI_METHOD(KeepOut);
   RTTI_METHOD(ActorSource);

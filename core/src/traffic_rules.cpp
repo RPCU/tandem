@@ -34,10 +34,14 @@ float RiderReach(bool attached, float radius) {
   return radius + (attached ? kRiderHoldMargin : 0.f);
 }
 
-bool WantsRiders(bool mine, float nearestOther) { return mine && nearestOther <= kRiderReach; }
+bool WantsRiders(bool mine, float nearestOther, float closing) {
+  if (!mine || nearestOther > kRiderReach)
+    return false;
+  return nearestOther <= kRiderNear || nearestOther - kRiderSeen <= closing * kRiderLead;
+}
 
-bool AsksRiders(bool mine, float nearestOther, bool due, bool asked) {
-  return WantsRiders(mine, nearestOther) && (due || !asked);
+bool AsksRiders(bool mine, float nearestOther, float closing, bool due, bool asked) {
+  return WantsRiders(mine, nearestOther, closing) && (due || !asked);
 }
 
 bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, std::int32_t flags) {
@@ -46,6 +50,48 @@ bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, st
 
 bool Paired(bool owns, float apart, bool claimed) {
   return !owns && !claimed && apart >= 0.f && apart <= kPairMetres;
+}
+
+bool OneAnnouncer(proto::TrafficId a, proto::TrafficId b) {
+  return proto::TrafficOwner(a) == proto::TrafficOwner(b);
+}
+
+namespace {
+struct Axis {
+  float x, y;
+};
+// A yaw's forward, degrees (0: +Y, counter-clockwise).
+Axis Forward(float yaw) {
+  const float r = yaw * 0.01745329f;
+  return {-std::sin(r), std::cos(r)};
+}
+float Along(Axis a, Axis b) { return a.x * b.x + a.y * b.y; }
+// How far a car's box reaches along `axis` from its middle.
+float Reach(Axis forward, Axis axis) {
+  const Axis right{forward.y, -forward.x};
+  return kHalfLength * std::abs(Along(forward, axis)) + kHalfWidth * std::abs(Along(right, axis));
+}
+// Two cars' boxes seen from above, `between` their middles, overlap (no side
+// of either parts them).
+bool BoxesTouch(Axis between, float yawA, float yawB) {
+  const Axis a = Forward(yawA), b = Forward(yawB);
+  for (const Axis axis : {a, Axis{a.y, -a.x}, b, Axis{b.y, -b.x}})
+    if (std::abs(Along(between, axis)) > Reach(a, axis) + Reach(b, axis))
+      return false;
+  return true;
+}
+} // namespace
+
+bool OwnInTheWay(Standing whose, const proto::Vec3 &ours, float oursYaw, const proto::Vec3 &theirs,
+                 float theirsYaw) {
+  const Axis between{theirs.x - ours.x, theirs.y - ours.y};
+  const float apart = std::hypot(between.x, between.y, theirs.z - ours.z);
+  if (whose == Standing::World)
+    return apart < kOwnMetres;
+  if (apart < kPairMetres)
+    return true;
+  return whose == Standing::OursAlone && apart < kOwnMetres &&
+         BoxesTouch(between, oursYaw, theirsYaw);
 }
 
 bool YieldsSpot(std::uint32_t ours, std::uint32_t theirs, float seconds) {
@@ -220,6 +266,13 @@ Respawned RespawnSaid(bool first, bool rebuilt, std::int32_t tries) {
 
 bool RemoveAsked(bool removeMode, bool playerMounted) { return removeMode && !playerMounted; }
 
+Fade FadeStep(float stood, bool parked, float nearest, float fading) {
+  if (fading >= 0.f)
+    return fading >= kFadeFor ? Fade::Go : Fade::Wait;
+  return stood >= (parked ? kFadeParked : kFadeStood) && nearest >= kFadeNear ? Fade::Out
+                                                                              : Fade::Wait;
+}
+
 bool RemoveTimed(float density, float removedAt, float now) {
   if (density < kDensityQuiet)
     return false;
@@ -293,7 +346,66 @@ bool ShownLongEnough(std::uint64_t shownSinceUs, std::uint64_t nowUs) {
 
 bool GoesBackToGiver(bool inherited, bool giverHere) { return !inherited && giverHere; }
 
-bool DrivesOn(std::int32_t flags, bool remote) { return (flags & 5) == 0 && !remote; }
+bool DrivesOn(std::int32_t flags, bool remote) {
+  if (remote || (flags & proto::kTrafficDestroyed) != 0)
+    return false;
+  return (flags & proto::kTrafficParked) == 0 ||
+         ((flags & proto::kTrafficLane) != 0 &&
+          (flags & (proto::kTrafficAbandoned | proto::kTrafficPolice)) == 0);
+}
+
+bool LooksAt(const proto::Vec3 &from, float yaw, const proto::Vec3 &at) {
+  const float dx = at.x - from.x, dy = at.y - from.y;
+  const float off = std::hypot(dx, dy, at.z - from.z);
+  if (!(off <= kLookReach) || !std::isfinite(yaw))
+    return false;
+  const float flat = std::hypot(dx, dy);
+  return off <= kLookBeside || (dy * std::cos(yaw) - dx * std::sin(yaw)) >= kLookCos * flat;
+}
+
+bool Shoved(float push) { return push >= kShoved; }
+
+bool LaneAgain(float since, float speed) {
+  return since >= kShovedMost || (since >= kShovedFor && speed < 1.f);
+}
+
+Glide GlideOff(const proto::Vec3 &off, const proto::Vec3 &from, const proto::Vec3 &to,
+               const proto::Vec3 &way, float read, bool known, float seconds) {
+  const float before = std::hypot(off.x, off.y, off.z);
+  if (!(seconds >= 0.f) || seconds > kGlideGap || !std::isfinite(before))
+    return {};
+  Glide out;
+  const float left = before > 0.f ? std::max(0.f, before - kGlide * seconds) / before : 0.f;
+  out.off = {off.x * left, off.y * left, off.z * left};
+  const proto::Vec3 step{to.x - from.x, to.y - from.y, to.z - from.z};
+  const proto::Vec3 past{step.x - way.x * seconds, step.y - way.y * seconds,
+                         step.z - way.z * seconds};
+  const float went = std::hypot(step.x, step.y, step.z);
+  const float jump = std::hypot(past.x, past.y, past.z);
+  // (its own pulling away or braking, 10 m/s², is none; nor is a stop)
+  const float least = kHopLeast + 5.f * seconds * seconds;
+  if (!known || !(jump >= least) || jump > kHopMost || went < least)
+    return out;
+  const bool backward = step.x * way.x + step.y * way.y + step.z * way.z < 0.f;
+  const float fastest = std::max(std::hypot(way.x, way.y, way.z), read < kHopRead ? read : 0.f);
+  if (!backward && went < fastest * seconds + least)
+    return out;
+  out.hop = true;
+  out.off = {out.off.x - past.x, out.off.y - past.y, out.off.z - past.z};
+  const float all = std::hypot(out.off.x, out.off.y, out.off.z);
+  if (all > kHopMost)
+    out.off = {out.off.x * kHopMost / all, out.off.y * kHopMost / all, out.off.z * kHopMost / all};
+  return out;
+}
+
+bool JoinsNow(float speed, const proto::Vec3 &at, const proto::Vec3 &forward,
+              const proto::Vec3 &right, std::span<const proto::Vec3> others) {
+  return speed > kJoinStands || !LaneBlocked(at, forward, right, kJoinReach, others);
+}
+
+bool JoinOff(std::int32_t flags) {
+  return (flags & (proto::kTrafficDestroyed | proto::kTrafficAbandoned)) != 0;
+}
 
 Retire RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed, bool mounted) {
   if (own || !defined || !managed)

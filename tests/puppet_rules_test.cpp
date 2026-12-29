@@ -44,6 +44,21 @@ TEST_CASE("puppets: a body's shape is asked for once, and a region back to its d
   CHECK(puppets::ShapeSteps({}, {{1, 11}, {1, 12}, {0, 9}, {4, 0}}) == Shape{{1, 11}});
 }
 
+TEST_CASE("puppets: a chosen breast size shows on a bare chest alone") {
+  using Shape = std::vector<proto::ShapePart>;
+  // The names' hashes as the engine has them.
+  constexpr std::uint64_t kBreast = 0xC875A9D7A49A37AC, kNose = 11;
+  const Shape chosen{{kNose, 1}, {kBreast, 2}};
+  CHECK(puppets::ShownShape(chosen, false) == chosen);
+  CHECK(puppets::ShownShape(chosen, true) == Shape{{kNose, 1}});
+  CHECK(puppets::ShownShape({}, true).empty());
+  // The shirt off, then on again: hers, then the default a garment is cut for.
+  CHECK(puppets::ShapeSteps(puppets::ShownShape(chosen, true),
+                            puppets::ShownShape(chosen, false)) == Shape{{kBreast, 2}});
+  CHECK(puppets::ShapeSteps(puppets::ShownShape(chosen, false),
+                            puppets::ShownShape(chosen, true)) == Shape{{kBreast, 0}});
+}
+
 TEST_CASE("puppets: a new body is seen dressed, and never stays unseen") {
   using puppets::Dressed;
   using puppets::DressStep;
@@ -257,6 +272,18 @@ TEST_CASE("puppets: its own arms hidden while an arm cyberware is drawn, shown a
   CHECK(puppets::ArmsStep(false, false, 0.0f, 5.0f) == Arms::Keep);
 }
 
+TEST_CASE("puppet rules: a styled arm's plates wait for their colours, and none stays off") {
+  using puppets::Plates;
+  CHECK(puppets::PlatesStep(false, false, 0.1f) == Plates::Hold);
+  // Its other parts were seen first and its picture came 1.4 s later: held for
+  // good, the plates were not drawn at all (arms-colours, 2026-12-27 16:02).
+  CHECK(puppets::PlatesStep(false, true, 1.4f) == Plates::Hold);
+  CHECK(puppets::PlatesStep(true, true, 1.5f) == Plates::Done);
+  CHECK(puppets::PlatesStep(true, false, 0.3f) == Plates::Go);
+  CHECK(puppets::PlatesStep(false, true, 3.0f) == Plates::Done);
+  CHECK(puppets::PlatesStep(false, false, 9.0f) == Plates::Done);
+}
+
 namespace {
 std::uint64_t Fnv(std::string_view text) {
   std::uint64_t hash = 0xCBF29CE484222325;
@@ -268,7 +295,33 @@ proto::AppearanceKey Key(const std::string &app, std::string_view appearance) {
   return {Fnv("base\\characters\\common\\player_base_bodies\\appearances\\" + app),
           Fnv(appearance)};
 }
+// What the drawn arms strike with: a blade, a cable, knuckles, a round.
+proto::AppearanceKey Strikes(const std::string &app, std::string_view appearance) {
+  return {Fnv("base\\characters\\cyberware\\player\\" + app), Fnv(appearance)};
+}
+const std::string kEdge = "a0_003__mantisblade\\appearances\\a0_003_wa__mantisblades_edge.app";
+const std::string kCable = "a0_002__monowire_whip\\appearances\\a0_002_wa__monowire_whip_cable.app";
+const std::string kKnuckles = "a0_005__strongarms\\appearances\\a0_005_wa_strongarms_knuckles.app";
+const std::string kRound =
+    "a0_006__launcher\\entities\\appearances\\a0_006_ma__launcher_fragment.app";
 } // namespace
+
+TEST_CASE("puppets: a woman wears one pair of feet, by her shoes") {
+  const auto torso = Key("t0_000_base__full.app", "t0_000_pwa_base__05_bl_espresso");
+  const auto raised = Key("l0_000_base__full.app", "l0_000_pwa_base__05_bl_espresso");
+  const auto flat = Key("l0_000_base__cs_flat.app", "l0_000_pwa_base__05_bl_espresso");
+  using Keys = std::vector<proto::AppearanceKey>;
+  const Keys woman{torso, raised, flat};
+  CHECK(puppets::SplitFeet(woman, true).look == Keys{torso});
+  CHECK(puppets::SplitFeet(woman, true).feet == Keys{raised});
+  CHECK(puppets::SplitFeet(woman, false).look == Keys{torso});
+  CHECK(puppets::SplitFeet(woman, false).feet == Keys{flat});
+  // A man's look has none, a mod's body may have one of its own: left alone.
+  for (const auto &look : {Keys{torso}, Keys{torso, raised}, Keys{flat}, Keys{}}) {
+    CHECK(puppets::SplitFeet(look, false).look == look);
+    CHECK(puppets::SplitFeet(look, false).feet.empty());
+  }
+}
 
 // The engine's arms controller has no arms for a body of the other sex than
 // our V's (arms-host, combat-throw-launcher, fpp-pose-wheelchair, 2026-12-25).
@@ -285,12 +338,14 @@ TEST_CASE("puppets: the drawn arms of a partner in its own sex, skin and nails")
                     Key("arms\\mantisblade\\a0_000_unholstered_mantisblade__cyberware_01.app",
                         "female__05_bl_espresso"),
                     Key("arms\\mantisblade\\a0_000_unholstered_mantisblade__nails.app",
-                        "a0_000_pwa_base__nails_02_fire__multilayer")});
-  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Strong).size() == 2);
+                        "a0_000_pwa_base__nails_02_fire__multilayer"),
+                    Strikes(kEdge, "female_base")});
+  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Strong).size() == 3);
   CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Nanowire) ==
         std::vector{Key("arms\\monowire_whip\\a0_000_unholstered_monowire_whip.app",
-                        "female__05_bl_espresso")});
-  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Launcher).size() == 3);
+                        "female__05_bl_espresso"),
+                    Strikes(kCable, "female_base")});
+  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Launcher).size() == 4);
   // A man on a woman's game, his skin read from his arms.
   const std::vector<proto::AppearanceKey> man = {
       Key("a0_000_base__full.app", "a0_000_pma_base__01_ca_pale_00_warm_ivory")};
@@ -298,7 +353,8 @@ TEST_CASE("puppets: the drawn arms of a partner in its own sex, skin and nails")
         std::vector{Key("arms\\launcher\\a0_000_unholstered_launcher__base.app",
                         "male__01_ca_pale_00_warm_ivory"),
                     Key("arms\\launcher\\a0_000_unholstered_launcher__cyberware_01.app",
-                        "male__01_ca_pale_00_warm_ivory")});
+                        "male__01_ca_pale_00_warm_ivory"),
+                    Strikes(kRound, "male_base")});
   // Every skin of the creator, both sexes: the names the game's drawn arms
   // have (2.51's .app files, each with these for both, down to the meshes).
   for (const std::string skin :
@@ -322,11 +378,60 @@ TEST_CASE("puppets: the drawn arms of a partner in its own sex, skin and nails")
         std::vector<proto::AppearanceKey> real;
         for (const auto &app : apps)
           real.push_back(Key(app, (male ? "male__" : "female__") + skin));
+        real.push_back(Strikes(arms == DrawnArms::Mantis     ? kEdge
+                               : arms == DrawnArms::Strong   ? kKnuckles
+                               : arms == DrawnArms::Nanowire ? kCable
+                                                             : kRound,
+                               male ? "male_base" : "female_base"));
         CHECK(
             puppets::DrawnArmsKeys({Key("t0_000_base__full.app",
                                         (male ? "t0_000_pma_base__" : "t0_000_pwa_base__") + skin)},
                                    male, arms) == real);
       }
+  // What its player's game says of its drawn arms goes before the plain ones:
+  // their own style, and a skin the creator has not.
+  proto::Appearance said{
+      .look = woman,
+      .drawnArms = 1,
+      .drawn = {
+          Key("arms\\mantisblade\\a0_000_unholstered_mantisblade__base.app", "female__mod_skin"),
+          Key("arms\\mantisblade\\pimp_chrome\\arasaka\\a0.app", "female")}};
+  const auto all = [](std::uint64_t) { return true; };
+  const auto wear = [&](DrawnArms arms, const auto &has) {
+    return puppets::DrawnArmsToWear(said, false, arms, has);
+  };
+  CHECK(wear(DrawnArms::Mantis, all) == said.drawn);
+  // Another cyberware in the hand than the one said, a style our game lacks:
+  // the plain arms in her skin.
+  CHECK(wear(DrawnArms::Launcher, all) ==
+        puppets::DrawnArmsKeys(woman, false, DrawnArms::Launcher));
+  const auto lacks = [&](std::uint64_t resource) { return resource != said.drawn[1].resource; };
+  CHECK(wear(DrawnArms::Mantis, lacks) == puppets::DrawnArmsKeys(woman, false, DrawnArms::Mantis));
+  // No skin of the creator to make plain ones of: what we have of hers.
+  said.look.clear();
+  CHECK(wear(DrawnArms::Mantis, lacks) == std::vector{said.drawn[0]});
+  CHECK(wear(DrawnArms::None, all).empty());
+  // The nails a look wears already are never taken off with the arms.
+  said.look = woman;
+  said.drawnArms = 3;
+  said.drawn = {
+      Key("arms\\monowire_whip\\a0_000_unholstered_monowire_whip.app", "female__05_bl_espresso"),
+      Key("a0_000_fpp__nails.app", "a0_000_pwa_fpp__nails_02_fire__multilayer"), woman[2]};
+  CHECK(wear(DrawnArms::Nanowire, all) == std::vector{said.drawn[0]});
+  // Each arms group has its drawn one.
+  for (const auto arms :
+       {DrawnArms::Mantis, DrawnArms::Strong, DrawnArms::Nanowire, DrawnArms::Launcher})
+    CHECK(puppets::DrawnArmsOf("holstered_" + std::string(puppets::DrawnGroup(arms)).substr(12)) ==
+          arms);
+  CHECK(puppets::DrawnArmsOf("holstered_default") == DrawnArms::None);
+  CHECK(puppets::DrawnGroup(DrawnArms::None).empty());
+  // And what it strikes with, by its damage.
+  CHECK(puppets::ElementGroup(DrawnArms::Mantis, "thermal") == "elemental_mantis_thermal");
+  CHECK(puppets::ElementGroup(DrawnArms::Strong, "chemical") == "elemental_strong_chemical");
+  CHECK(puppets::ElementGroup(DrawnArms::Nanowire, "electric") == "elemental_nanowire_electric");
+  CHECK(puppets::ElementGroup(DrawnArms::Launcher, "") == "elemental_launcher_base");
+  CHECK(puppets::ElementGroup(DrawnArms::Mantis, "physical") == "elemental_mantis_base");
+  CHECK(puppets::ElementGroup(DrawnArms::None, "base").empty());
   // None drawn, a mod's skin, no look: nothing.
   CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::None).empty());
   CHECK(puppets::DrawnArmsKeys({Key("t0_000_base__full.app", "t0_000_pwa_base__mod")}, false,
@@ -643,6 +748,15 @@ TEST_CASE("puppets: out of its seat, our controller is on its body or it gets a 
   static_assert(puppets::kFootMost - puppets::kFootSoon <= 1.f);
 }
 
+TEST_CASE("puppets: our controller lost on foot, no seat in it, is seen") {
+  CHECK(puppets::LostController(true, false, false));
+  CHECK_FALSE(puppets::LostController(true, true, false));
+  CHECK_FALSE(puppets::LostController(true, false, true));   // something else places it
+  CHECK_FALSE(puppets::LostController(false, false, false)); // not on it yet
+  CHECK_FALSE(puppets::LostForGood(puppets::kLostFor - 0.1f));
+  CHECK(puppets::LostForGood(puppets::kLostFor));
+}
+
 TEST_CASE("puppets: the body where its player's word has it, whatever the order") {
   const auto now = Minutes(true);
   MESSAGE("longest away from its word: ", now.longest, " s; new bodies: ", now.rebuilds);
@@ -836,4 +950,126 @@ TEST_CASE("puppets: our V seated in no vehicle is brought back to its feet, step
   CHECK(puppets::LostSeatStep(7, true, 99.f, 4) == 0);
   CHECK(puppets::LostSeatStep(4, true, 9.f, 0) == 0); // getting in or out
   CHECK(puppets::LostSeatStep(4, true, 10.f, 0) == 1);
+}
+
+TEST_CASE("a look's piece is worn only once it is known to be an appearance") {
+  using puppets::Piece;
+  CHECK(puppets::PieceStep(false, false, false, 0.f) == Piece::Wait);
+  CHECK(puppets::PieceStep(false, false, false, puppets::kPieceLoads - 0.1f) == Piece::Wait);
+  CHECK(puppets::PieceStep(true, false, true, 0.1f) == Piece::Wear);
+  CHECK(puppets::PieceStep(true, false, true, 60.f) == Piece::Wear);
+  // A mesh, an entity, a scene: any other file of the game.
+  CHECK(puppets::PieceStep(true, false, false, 0.1f) == Piece::LeaveOff);
+  // No such file: the engine's own to skip, as before.
+  CHECK(puppets::PieceStep(false, true, false, 0.1f) == Piece::Wear);
+  CHECK(puppets::PieceStep(false, false, false, puppets::kPieceLoads) == Piece::LeaveOff);
+}
+
+TEST_CASE("the scene's arm colours are a partner's only while our V has no style") {
+  using Colours = puppets::SceneArmColours;
+  using Step = Colours::Step;
+  const auto red = puppets::ArmColoursOf(0xFF0000, 0x00FF00);
+  const auto blue = puppets::ArmColoursOf(0x0000FF, 0x101010);
+  CHECK(red == (proto::kArmColoursOn | 0xFF000000FF00ULL));
+  CHECK(puppets::ArmColoursOf(0, 0) == proto::kArmColoursOn);
+  CHECK(puppets::ArmColoursOf(-1, 5) == 0);
+  CHECK(puppets::ArmColoursOf(5, -1) == 0);
+  const std::vector<Colours::Partner> none, plain{{2, 0}, {3, 0}}, one{{2, 0}, {3, red}},
+      two{{2, blue}, {3, red}};
+
+  // Alone, or nobody with a style: nothing is ever asked of the engine,
+  // whatever our own V wears and the game does.
+  Colours solo;
+  for (const bool ours : {false, true})
+    for (const bool gameSet : {false, true})
+      for (const auto &there : {none, plain})
+        CHECK(solo.Next(ours, gameSet, there) == Step::Keep);
+  CHECK(solo.On() == 0);
+
+  // Theirs once, and ours back as they leave (or the session ends).
+  Colours scene;
+  CHECK(scene.Next(false, false, one) == Step::Theirs);
+  CHECK(scene.On() == red);
+  CHECK(scene.Whose() == 3);
+  CHECK(scene.Next(false, false, one) == Step::Keep);
+  CHECK(scene.Next(false, false, none) == Step::Ours);
+  CHECK(scene.Next(false, false, none) == Step::Keep);
+
+  // The first keeps them; the next has them once the first has none.
+  CHECK(scene.Next(false, false, one) == Step::Theirs);
+  CHECK(scene.Next(false, false, two) == Step::Keep);
+  CHECK(scene.Whose() == 3);
+  CHECK(scene.Next(false, false, std::vector<Colours::Partner>{{2, blue}, {3, 0}}) == Step::Theirs);
+  CHECK(scene.On() == blue);
+  // Other colours of the same partner.
+  CHECK(scene.Next(false, false, std::vector<Colours::Partner>{{2, red}}) == Step::Theirs);
+
+  // We choose a style: the game hands ours over by itself. Then we take it off.
+  CHECK(scene.Next(true, true, two) == Step::Keep);
+  CHECK(scene.On() == 0);
+  CHECK(scene.Next(true, false, two) == Step::Keep);
+  CHECK(scene.Next(false, true, two) == Step::Theirs);
+  // A style of ours the game said nothing of: ours are put back by us.
+  CHECK(scene.Next(true, false, two) == Step::Ours);
+  // The game sets its own while we have none (a load): theirs again.
+  CHECK(scene.Next(false, false, one) == Step::Theirs);
+  CHECK(scene.Next(false, true, one) == Step::Theirs);
+}
+
+TEST_CASE("puppets: another arm alone is changed on the body it is on") {
+  const auto head = Key("h0_000_base__basehead.app", "pale"),
+             torso = Key("t0_000_base__full.app", "pale"),
+             plain = Key("a0_000_base__full.app", "pale"),
+             nails = Key("a0_000_base__nails.app", "one"),
+             fists = Key("arms\\strong_arms\\mox_tpp.app", "male");
+  const std::vector was{head, torso, plain, nails}, now{head, torso, fists, nails};
+  const auto swap = puppets::ArmsAlone(was, now);
+  REQUIRE(swap);
+  CHECK(swap->off == std::vector{plain});
+  CHECK(swap->on == std::vector{fists});
+  // Two parts in the place of one, and back.
+  const auto more = puppets::ArmsAlone(was, {head, torso, fists, plain, nails});
+  CHECK_FALSE(more); // nothing goes: never one arm on top of another
+  const auto link = Key("arms\\personal_link.app", "default");
+  const auto both = puppets::ArmsAlone(was, {head, torso, fists, link, nails});
+  REQUIRE(both);
+  CHECK(both->on.size() == 2);
+  // The same head and body named in another order, as a look read again.
+  const auto hair = Key("hh_000_base__hair.app", "red");
+  const auto turned =
+      puppets::ArmsAlone({head, hair, torso, plain, nails}, {hair, head, torso, nails, fists});
+  REQUIRE(turned);
+  CHECK(turned->off == std::vector{plain});
+  CHECK(turned->on == std::vector{fists});
+  CHECK_FALSE(puppets::ArmsAlone({head, hair, torso, plain}, {head, torso, fists}));
+  // Another head, another skin, no torso, the same look, an arm less.
+  CHECK_FALSE(puppets::ArmsAlone(was, {fists, torso, fists, nails}));
+  CHECK_FALSE(puppets::ArmsAlone(was, {head, Key("t0_000_base__full.app", "dark"), fists, nails}));
+  CHECK_FALSE(puppets::ArmsAlone({head, plain}, {head, fists}));
+  CHECK_FALSE(puppets::ArmsAlone(was, was));
+  CHECK_FALSE(puppets::ArmsAlone(was, {head, torso, plain}));
+  CHECK_FALSE(puppets::ArmsAlone({}, now));
+}
+
+TEST_CASE("puppets: eyes, lashes and brows under ArchiveXL's names are the game's") {
+  // The two looks of 2026-12-28 11:06, their keys that differed: another style
+  // of the arms, and one face named twice.
+  const proto::AppearanceKey eyes{0x7aa10b870b773e8b, 0x1071a544bd0da7b3},
+      brows{0x9abf187c3555613c, 0x6875ad728eaa4cf8}, lashes{0x5ffbfe358af802dd, 0xfad0da2e569314a2},
+      eyes2{0xdea52cf038a18f64, 0x1071a544bd0da7b3}, brows2{0xfbe31b1dab0b8915, 0x6875ad728eaa4cf8},
+      lashes2{0xf1da7edfe34c0b1e, 0xfad0da2e569314a2}, plain{0x9fe8cc9d970ce64a, 0x49a80e5de57789a},
+      styled{0xc174f742769a60bf, 0x1f6a59a2cea667b0};
+  const auto torso = Key("t0_000_base__full.app", "pale");
+  const std::vector was{eyes, brows, lashes, torso, plain};
+  const auto swap = puppets::ArmsAlone(was, {eyes2, brows2, lashes2, torso, styled});
+  REQUIRE(swap);
+  CHECK(swap->off == std::vector{plain});
+  CHECK(swap->on == std::vector{styled});
+  CHECK(puppets::SameLook(was, {eyes2, brows2, lashes2, torso, plain}));
+  CHECK_FALSE(puppets::SameLook(was, {eyes2, brows2, lashes2, torso, styled}));
+  // Eyes of another colour are others, under either name.
+  const proto::AppearanceKey green{eyes2.resource, 1};
+  CHECK_FALSE(puppets::SameLook(was, {green, brows2, lashes2, torso, plain}));
+  CHECK_FALSE(puppets::ArmsAlone(was, {green, brows2, lashes2, torso, styled}));
+  CHECK_FALSE(puppets::SameLook({}, {}));
 }

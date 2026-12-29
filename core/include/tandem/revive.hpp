@@ -122,9 +122,10 @@ bool ViewDue(bool said, float now, float downAt);
 bool WaterDue(float placeAt, float now, float last);
 
 // Nobody else in the session: our downed V dies after kAloneFor (a roster
-// in flight), after kLostFor following a lost session (the host's reload).
+// in flight), after kLostFor following a lost session: a line lost for a moment. (A host
+// that reloads keeps its line; one whose game crashed is not told from it.)
 inline constexpr float kAloneFor = 3.0f;
-inline constexpr float kLostFor = 120.0f;
+inline constexpr float kLostFor = 20.0f;
 float AloneFor(bool lost);
 bool AloneDies(bool lost, float now, float since);
 // Down with nobody reviving it for kDownFor (since it went down or the last
@@ -196,6 +197,10 @@ float CalmSince(bool calm, float since, float now);
 inline constexpr float kCalmFor = 3.0f;
 inline constexpr float kOutFor = 30.0f;
 std::int32_t RespawnWhy(bool calm, float now, float calmSince, float downAt);
+// Down while we wait for a lost line (session.md): the time stands still,
+// `dt` seconds gone since the last tick; back, at least kLeftAfterWait is left.
+inline constexpr float kLeftAfterWait = 10.0f;
+float DownAtWaiting(float downAt, float dt, float now);
 // The nearest partner that is up and seen (distance < 0: not seen): its
 // index, -1 none.
 std::int32_t NearestUp(std::span<const std::int32_t> lives, std::span<const float> distances);

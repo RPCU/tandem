@@ -164,6 +164,35 @@ public abstract class TandemWorldCommands {
     TandemNative.Log(s"npc hostile kill: \(killed) killed, \(standing) standing");
   }
 
+  // (test, combat-shared-xp) "npc hostile hurt N": our V hits each standing
+  // test NPC for N physical, through the damage pipeline as a real hit goes
+  // ("npc punch" is for another game's).
+  // script logic: (test) a test command, no rule of play
+  private static func HostileHurt(system: ref<TandemSystem>, amount: Float) -> Void {
+    let player = GetPlayer(system.GetGameInstance());
+    let context: AttackInitContext;
+    context.record = TweakDBInterface.GetAttackRecord(t"Attacks.VehicleImpact");
+    context.instigator = player;
+    context.source = player;
+    let struck = 0;
+    for id in system.m_testNpcs {
+      let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
+      if IsDefined(npc) && !npc.IsDead() && !ScriptedPuppet.IsDefeated(npc) {
+        let hit = new gameHitEvent();
+        hit.target = npc;
+        hit.attackData = new AttackData();
+        hit.attackData.SetSource(player);
+        hit.attackData.SetInstigator(player);
+        hit.attackData.SetAttackDefinition(IAttack.Create(context));
+        hit.attackComputed = new gameAttackComputed();
+        hit.attackComputed.SetAttackValue(amount, gamedataDamageType.Physical);
+        GameInstance.GetDamageSystem(system.GetGameInstance()).QueueHitEvent(hit, npc);
+        struck += 1;
+      }
+    }
+    TandemNative.Log(s"npc hostile hurt: our V hits \(struck) for \(amount)");
+  }
+
   // (test, pair-enemy-damage) "npc hostile blast [puppet]": the first
   // standing test NPC's frag grenade goes off at our V, or at the first
   // partner's puppet: a blast of an enemy, with no weapon.
@@ -186,6 +215,39 @@ public abstract class TandemWorldCommands {
       }
     }
     TandemNative.Log("npc hostile blast: no test NPC standing, or nobody to hit");
+  }
+
+  // (test, npcs-burn-alone) "npc hostile burn": a hit of the first standing
+  // test NPC's incendiary grenade on our V, 30 physical, put in the game's
+  // damage pipeline: alone, everything after it is the game's own.
+  private static func HostileBurn(system: ref<TandemSystem>, attack: TweakDBID) -> Void {
+    let game = system.GetGameInstance();
+    let player = GetPlayer(game);
+    for id in system.m_testNpcs {
+      let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
+      if IsDefined(npc) && !npc.IsDead() {
+        let context: AttackInitContext;
+        context.record = TweakDBInterface.GetAttackRecord(attack);
+        context.instigator = npc;
+        context.source = npc;
+        let hit = new gameHitEvent();
+        hit.target = player;
+        hit.hitPosition = player.GetWorldPosition();
+        hit.attackData = new AttackData();
+        hit.attackData.SetAttackDefinition(IAttack.Create(context));
+        hit.attackData.SetInstigator(npc);
+        hit.attackData.SetSource(npc);
+        hit.attackData.SetAttackType(gamedataAttackType.Explosion);
+        hit.attackData.SetAttackPosition(player.GetWorldPosition());
+        hit.attackData.AddFlag(hitFlag.FriendlyFire, n"tandem_test");
+        hit.attackComputed = new gameAttackComputed();
+        hit.attackComputed.SetAttackValue(30.0, gamedataDamageType.Physical);
+        GameInstance.GetDamageSystem(game).QueueHitEvent(hit, player);
+        TandemNative.Log(s"npc hostile burn: \(TandemNames.Of(npc.GetRecordID())) sets our V on fire");
+        return;
+      }
+    }
+    TandemNative.Log("npc hostile burn: no test NPC standing");
   }
 
   public static func Command(system: ref<TandemSystem>, command: String) -> Bool {
@@ -226,7 +288,7 @@ public abstract class TandemWorldCommands {
       if IsDefined(system.m_traffic) {
         system.m_traffic.LanesReport();
       }
-    } else if Equals(command, "npc parity") || Equals(command, "npc list") || Equals(command, "npc placed") || StrBeginsWith(command, "npc sense ") || StrBeginsWith(command, "npc seats ") || StrBeginsWith(command, "npc hide ") || Equals(command, "npc riders") {
+    } else if Equals(command, "npc parity") || Equals(command, "npc list") || Equals(command, "npc placed") || StrBeginsWith(command, "npc sense ") || StrBeginsWith(command, "npc seats ") || StrBeginsWith(command, "npc hide ") || Equals(command, "npc riders") || Equals(command, "npc riders near") || StrBeginsWith(command, "npc rider ") {
       // (test) "npc parity": how far each NPC we run is in detecting each V
       // (ours against the puppets'); "npc sense player|npc": the puppets'
       // visible object as a player's, or as the NPC body's (the default);
@@ -402,6 +464,10 @@ public abstract class TandemWorldCommands {
       TandemNative.Log(s"npc hostile immortal: \(ArraySize(system.m_testNpcs)) test NPC(s)");
     } else if StrBeginsWith(command, "npc hostile blast") {
       TandemWorldCommands.HostileBlast(system, Equals(command, "npc hostile blast puppet"));
+    } else if StrBeginsWith(command, "npc hostile burn") {
+      // (test, npcs-burn-alone) "npc hostile burn [NUMBER]": the first one's
+      // incendiary grenade hits our V, or the attack whose TweakDB id is NUMBER.
+      TandemWorldCommands.HostileBurn(system, StrLen(command) > 17 ? TDBID.FromNumber(StringToUint64(StrAfterFirst(command, "burn "), 0ul)) : t"Attacks.IncendiaryGrenade");
     } else if Equals(command, "npc hostile weapons") {
       // (test, record-drain) how many test NPCs still stand, and the gun in
       // each one's right hand, each watched by the record watch (a test
@@ -413,6 +479,9 @@ public abstract class TandemWorldCommands {
     } else if StrBeginsWith(command, "npc hostile wake") {
       // (test, record-drain) "npc hostile wake [puppets]": each turned to its target, which it is told of.
       TandemWorldCommands.HostileWake(system, StrContains(command, "puppets"));
+    } else if StrBeginsWith(command, "npc hostile hurt ") {
+      // (test, combat-shared-xp) "npc hostile hurt N": our V's hit of N.
+      TandemWorldCommands.HostileHurt(system, StringToFloat(StrAfterFirst(command, "hurt "), 0.0));
     } else if StrBeginsWith(command, "npc hostile kill") {
       // (test, record-drain) "npc hostile kill [N]": guns dropped by deaths.
       TandemWorldCommands.HostileKill(system, StrLen(command) > 17 ? StringToInt(StrAfterFirst(command, "kill "), 0) : 0);
@@ -444,6 +513,10 @@ public abstract class TandemWorldCommands {
       // hid the ganger from the seat's shots (pair-car-gunfight).
       // "npc hostile puppets late": a puppet that comes after the NPC was
       // set up is left to the reports (npcs-shoot-puppet-late).
+      // "npc hostile unaware …": hostile to our V alone, and told of nobody:
+      // it finds our V with its own eyes. Any other is given every puppet as a
+      // threat at its spawn and at each report, and fights the partner before
+      // it has looked at our V (pair-noticed, 2026-12-26).
       // "… standing [RANGE]": RANGE m (12) ahead and 3 m to the right, or as
       // near that as the ground allows, facing our V, told to hold its
       // position as the game tells its road blocks' police: it fights, it
@@ -456,6 +529,10 @@ public abstract class TandemWorldCommands {
       system.m_hostileLate = Equals(asked, "npc hostile puppets late");
       if system.m_hostileLate {
         asked = "npc hostile puppets";
+      }
+      system.m_hostileUnaware = Equals(asked, "npc hostile unaware");
+      if system.m_hostileUnaware {
+        asked = "npc hostile";
       }
       system.m_hostileToV = !Equals(asked, "npc hostile puppets");
       let record = StrLen(asked) > 12 && system.m_hostileToV ? StrAfterFirst(asked, "hostile ") : "Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
@@ -490,6 +567,7 @@ public abstract class TandemWorldCommands {
       ArrayClear(system.m_testPairNpc);
       ArrayClear(system.m_testPairBody);
       system.m_hostileLate = false;
+      system.m_hostileUnaware = false;
       system.m_hostileStands = false;
       system.m_hostileReports = 0;
     } else if Equals(command, "relic mark") {
@@ -525,6 +603,11 @@ public abstract class TandemWorldCommands {
       let ganger = Equals(command, "npc punch ganger");
       let byNpc = StrEndsWith(command, " by npc");
       let rest = StrAfterFirst(byNpc ? StrBeforeLast(command, " by npc") : command, "punch ");
+      // "npc punch soft N npc ID": the same, non-lethal (it knocks out).
+      let soft = StrBeginsWith(rest, "soft ");
+      if soft {
+        rest = StrAfterFirst(rest, "soft ");
+      }
       let on = 0u;
       if StrContains(rest, " npc ") {
         on = Cast<Uint32>(StringToInt(StrAfterFirst(rest, " npc "), 0));
@@ -562,6 +645,9 @@ public abstract class TandemWorldCommands {
         hit.attackData.SetSource(striker);
         hit.attackData.SetInstigator(striker);
         hit.attackData.SetAttackDefinition(IAttack.Create(context));
+        if soft {
+          hit.attackData.AddFlag(hitFlag.Nonlethal, n"tandem_test");
+        }
         if byNpc {
           // Forced whatever the two think of each other: the pipeline drops
           // a hit between friends before its damage (CheckForQuickExit), and
@@ -622,8 +708,11 @@ public abstract class TandemWorldCommands {
       // (test, mod-compat.md "Weather is the host's") "weather mod NAME":
       // our weather set as another mod sets it (WeatherSwitcher, a CET
       // console call): the native setter, at once, its usual priority.
-      let name = StringToName(StrAfterFirst(command, "weather mod "));
-      let ok = GameInstance.GetWeatherSystem(system.GetGameInstance()).SetWeather(name, 0.0, 9u);
+      // "… over S": in S seconds, as a slow change of the game's own.
+      let asked = StrAfterFirst(command, "weather mod ");
+      let over = StrContains(asked, " over ") ? StringToFloat(StrAfterFirst(asked, " over ")) : 0.0;
+      let name = StringToName(over > 0.0 ? StrBeforeFirst(asked, " over ") : asked);
+      let ok = GameInstance.GetWeatherSystem(system.GetGameInstance()).SetWeather(name, over, 9u);
       TandemNative.Log(s"weather mod: \(NameToString(name)) set as a mod would (\(ok))");
     } else {
       return false;

@@ -35,6 +35,8 @@
 //                         Sandevistan, a deflect's bullet time), else no
 //   item RECORD           how many of RECORD our inventory holds (0: none)
 //   money                 our eddies
+//   xp | cred             all the level XP, or street cred, our V ever earned
+//                         (each level's and this one's so far)
 //   fact NAME             a quest fact's value (0: never set)
 //   journal PATH [CLASS]  a journal entry's state (Inactive, Active, ...)
 //   position              our V's X Y Z (2 decimals)
@@ -43,6 +45,10 @@
 //   mounted [player N | puppet]  the vehicle and seat our V (or player N's
 //                         puppet, or the first remote player's) is mounted
 //                         in: RECORD SLOT ENTITYHASH
+//   loose [puppet]        our V's parts (or the first remote player's
+//                         puppet's): all, and those that hang from no other,
+//                         which the engine has room for 192 of (-1: not
+//                         known); their names go to the log
 //   arms                  the first remote player's puppet, its arms as they
 //                         show: "RECORD own N hands N other N", the arm
 //                         cyberware in its hand (none), its own arm parts on,
@@ -62,6 +68,8 @@
 //                         gunner), or player N's as we last heard them
 //   npc ID health         a shared NPC's health, percent: our own NPC or
 //                         our proxy of it
+//   npc ID hurt           the share of its health our V's hits took, percent
+//   npc ID bounty         the street cred the game drew for it
 //   npc ID position       where it stands here, our own or our proxy of it:
 //                         X Y Z (2 decimals)
 //   threat puppet         the largest threat value an NPC we run near our V
@@ -76,6 +84,7 @@
 //                         TRAFFIC", SORT camera, turret, vehicle, device or
 //                         other, where the view is, the shared vehicle it
 //                         drives (0: none); none: in its body
+//   car speed N           the speed the engine reads of it here (m/s)
 //   car player N          our copy of player N's car (driven, or the last it
 //                         left parked): X Y Z
 //   traffic ID position   our body of shared vehicle ID (ours or its proxy):
@@ -174,6 +183,11 @@ public class TandemTestQuery {
     // "test query corpses [kill]": Corpses.reds.
     if StrBeginsWith(command, "test query corpses") {
       TandemCorpsesTest.Command(game, command);
+      return;
+    }
+    // "test query sky": where our weather's change is, "TO PERCENT FROM S".
+    if StrBeginsWith(command, "test query sky") {
+      TandemNative.Log(s"test query: sky = \(TandemNative.SkySays(GameInstance.GetWeatherSystem(game)))");
       return;
     }
     // "test query strand dogtown|where": StrandTest.reds.
@@ -283,6 +297,11 @@ public class TandemTestQuery {
       if IsDefined(player) {
         value = IntToString(GameInstance.GetTransactionSystem(game).GetItemQuantity(player, MarketSystem.Money()));
       }
+    } else if Equals(what, "xp") || Equals(what, "cred") {
+      let growth = IsDefined(player) ? PlayerDevelopmentSystem.GetData(player) : null;
+      if IsDefined(growth) {
+        value = IntToString(growth.TandemEarned(Equals(what, "xp") ? gamedataProficiencyType.Level : gamedataProficiencyType.StreetCred));
+      }
     } else if Equals(what, "fact") && count > 3 {
       value = IntToString(GameInstance.GetQuestsSystem(game).GetFactStr(arg));
     } else if Equals(what, "journal") && count > 3 {
@@ -334,6 +353,20 @@ public class TandemTestQuery {
       if IsDefined(who) {
         value = TandemTestQuery.Mounted(game, who);
       }
+    } else if Equals(what, "loose") {
+      let whose: ref<GameObject> = player;
+      if Equals(arg, "puppet") {
+        let them = system.PuppetPlayers();
+        whose = null;
+        if ArraySize(them) > 0 {
+          whose = system.PuppetOf(them[0]);
+        }
+      }
+      if IsDefined(whose) {
+        let all = whose.GetComponents();
+        value = s"\(ArraySize(all)) \(TandemNative.LooseParts(whose))";
+        TandemNative.Log(s"loose parts\(Equals(arg, "puppet") ? " (puppet)" : ""): \(TandemNative.LoosePartNames(whose))");
+      }
     } else if Equals(what, "arms") {
       value = TandemArms.Report(system);
     } else if Equals(what, "hands") {
@@ -361,7 +394,11 @@ public class TandemTestQuery {
       let optics = system.Optics();
       if IsDefined(optics) && Equals(arg, "head") {
         value = optics.QueryHead();
+      } else if IsDefined(optics) && Equals(arg, "eyes") {
+        value = optics.QueryEyes();
       }
+    } else if Equals(what, "scanned") {
+      value = TandemPartnerPanel.Scanned(system.GetGameInstance());
     } else if Equals(what, "scan") {
       value = TandemSeatHacks.Query(system);
     } else if Equals(what, "weapons") {
@@ -379,6 +416,21 @@ public class TandemTestQuery {
         if EntityID.IsDefined(id) && IsDefined(npc) {
           value = TandemTestQuery.Health(game, npc);
         }
+      }
+    } else if Equals(what, "npc") && count > 4 && Equals(words[4], "hurt") {
+      // (combat-shared-xp) The share of its health our V's hits took (Assists.reds).
+      let owners = system.Npcs();
+      let struck = IsDefined(owners) ? GameInstance.FindEntityByID(game, owners.EntityOfNpc(Cast<Uint32>(StringToInt(arg, 0)))) as NPCPuppet : null;
+      if IsDefined(struck) {
+        value = FloatToStringPrec(struck.tandemHurt, 1);
+      }
+    } else if Equals(what, "npc") && count > 4 && Equals(words[4], "bounty") {
+      // (combat-shared-xp) The street cred the game drew for it (its Bounty).
+      let sharers = system.Npcs();
+      let worth = IsDefined(sharers) ? GameInstance.FindEntityByID(game, sharers.EntityOfNpc(Cast<Uint32>(StringToInt(arg, 0)))) as NPCPuppet : null;
+      if IsDefined(worth) {
+        let bounty = worth.GetBounty();
+        value = IntToString(bounty.m_streetCredAmount);
       }
     } else if Equals(what, "npc") && count > 4 && Equals(words[4], "position") {
       let walkers = system.Npcs();
@@ -426,6 +478,14 @@ public class TandemTestQuery {
         let at = body.GetWorldPosition();
         value = s"\(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2))";
       }
+    } else if Equals(what, "car") && Equals(arg, "speed") && count > 4 {
+      // The speed the engine reads of player N's car here (m/s): what a hit
+      // on our V goes by.
+      let wheels = system.Wheels();
+      let body: ref<VehicleObject> = IsDefined(wheels) ? wheels.BodyOf(TandemWheels.CarOf(Cast<Uint32>(StringToUint64(words[4]))), system) as VehicleObject : null;
+      if IsDefined(body) {
+        value = FloatToStringPrec(Vector4.Length(body.GetLinearVelocity()), 2);
+      }
     } else if Equals(what, "traffic") && count > 4 && Equals(words[4], "position") {
       let traffic = TandemTraffic.Of(game);
       let body = IsDefined(traffic) ? TandemTraffic.Body(game, traffic.BodyOf(Cast<Uint32>(StringToUint64(arg)))) : null;
@@ -440,6 +500,11 @@ public class TandemTestQuery {
       }
     } else if Equals(what, "leftovers") {
       value = system.Leftovers().Query(arg);
+    } else if Equals(what, "rider") {
+      let rider = IsDefined(system.NpcsSync()) ? GameInstance.FindEntityByID(game, system.NpcsSync().ProxyEntity(Cast<Uint32>(StringToInt(arg, 0)))) as ScriptedPuppet : null;
+      if IsDefined(rider) {
+        value = count > 4 && Equals(words[4], "hidden") ? s"\(rider.tandemMeshesHidden)" : count > 4 && Equals(words[4], "saddle") ? FloatToStringPrec(TandemRiderProbe.Saddle(game, rider), 2) : FloatToStringPrec(Vector4.Distance(GetPlayer(game).GetWorldPosition(), rider.GetWorldPosition()), 1);
+      }
     } else if Equals(what, "summons") {
       let summons = system.Summons();
       if IsDefined(summons) {
@@ -500,7 +565,7 @@ public class TandemTestQuery {
       value = "unknown";
     }
     if Equals(value, "unknown") {
-      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, restrictions, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], weapons [player N], npc ID health|position, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
+      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, restrictions, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], weapons [player N], npc ID health|position|hurt|bounty, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
       return;
     }
     TandemNative.Log(s"test query: \(asked) = \(value)");
@@ -716,4 +781,22 @@ public abstract class TandemTestPopup {
 @addMethod(TutorialPopupDisplayController)
 public final func TandemTitle() -> String {
   return inkTextRef.GetText(this.m_title);
+}
+
+// (test) All the experience of `type` our V ever earned: a level's own count
+// starts again at 0 (AddExperience), so what each level it passed took, by the
+// game's own curve (GetExperienceForNextLevel), and what it has in this one.
+@addMethod(PlayerDevelopmentData)
+public final func TandemEarned(type: gamedataProficiencyType) -> Int32 {
+  let curves = n"None";
+  let column = n"None";
+  this.GetProficiencyExpCurveNames(type, curves, column);
+  let stats = GameInstance.GetStatsDataSystem(this.m_owner.GetGame());
+  let earned = this.GetCurrentLevelProficiencyExp(type);
+  let level = this.GetProficiencyLevel(type);
+  while level > 1 {
+    earned += Cast<Int32>(stats.GetValueFromCurve(curves, Cast<Float>(level), column));
+    level -= 1;
+  }
+  return earned;
 }

@@ -207,11 +207,81 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   the other's copy, and sends the push its car gave (`VehicleBump`, from
   the game's `VehicleBumpEvent`). The other game applies the push to its
   real car (a `PhysicalImpulseEvent`, the push times the car's mass) only
-  when it did not feel that contact itself: a push is held 400 ms
-  (`BumpLedger::kWindowUs`), and our own car touching the sender's copy
-  within that window either side cancels it (the copy is drawn a little in
-  the past, so our side may come first or second). One push per contact,
-  never two; a push older than 1.5 s or above 25 m/s is dropped.
+  for what it did not feel itself: a push is held 400 ms
+  (`BumpLedger::kWindowUs`), and what our own car took from the sender's copy
+  within that window either side counts against it (the copy is drawn a
+  little in the past, so our side may come first or second, and weaker: the
+  sender's car has slowed by then). 1 m/s or more missing is given 0.1 s after
+  our last contact. What it felt is the larger of the engine's figures and our
+  car's own changes of speed as that copy was by it (`BumpLedger::Jolted`, from
+  `WatchOurs`): the engine said 0.91 of one of 4.4, and nothing of one whose
+  push was then given on top (2026-12-29). One hit counts once: never more than it was; a push older
+  than 1.5 s or above 25 m/s is dropped.
+- **A partner's car, or bike, gives way to ours** (`tandem/ramming.hpp`,
+  `TandemVehicleMoves.Ramming`, in place of
+  `TandemVehicleMoves.Shove`, which knew a standing car only; each game for the other's car). Held where its
+  driver's game says, a copy has no weight: a wall, twice the hit for our
+  car. When our car will touch it within 0.35 s, closing at 2.5 m/s or more
+  where they touch (two boxes of a car's size; a graze, two abreast or in a
+  row close slower, never: below that, 9 km/h, a partner's car stays solid, a
+  stated limit of 0.5.0), the copy has its weight back (`Loose`), moved by its
+  driver's stream still, so the engine works the hit out between two cars.
+  0.12 s before the touch (`ramming::kSoon`) it is left to itself: the engine
+  tells a touch two or three frames late, and put back on its driver's place in
+  each of those it was a wall (ours from 9.9 m/s to 0.9 in two frames, from 9.6 to
+  5.1 against a car of our own game, `wheels-shove` 2026-12-28); not touched
+  after all, it is led back 0.3 s later. One that comes at ours standing the same:
+  put on in each frame after the touch, it was pressed into our car, which left at
+  14.7 m/s from one that came at 9.4 (its copy on the rammer's screen: 5.5;
+  `pair-cars-ram` 2026-12-29). One that only grazes ours (`ramming::kGraze`) is let go by its touch
+  alone, or a bike riding by fell into us; one that passes beside, however near, is never let go (a bike by its own box, the
+  0.3 m of room along the way they close alone; `wheels-pass-by`). Any touch it is told then, or still loose as they
+  meet, is the hit, and so is our own car's jolt where the engine tells none
+  (`ramming::Jolt`: 8.3 to 5.4 m/s in a frame).
+ Our car's touch says it is hit (`Touched`: the engine's own bump event, 1.5 m/s or
+  more; never its speed, which falls by itself with nobody driving it: a bike was
+  "hit" nine times by nothing, `wheels-shove-bike` 2026-12-27): it is its
+  physics' for 0.6 s (a bike 0.35 s, nobody holds it up here), what it took
+  sent as the `VehicleBump`; then led back to its driver's word (`Toward`,
+  `Turned`): from where it is, 1.5 m/s and 1 for each metre it is off faster than
+  its driver goes (4 at most, and while it is loose), upright at 2.5 rad/s, never the whole way in a frame (the
+  engine reads that step as its speed). It never comes nearer to our
+  car than `kOff` by the bodies' length (`beside::BoxOf`: two cars touch at 5.8 m between
+  their middles, 0.8 m before the hit's boxes do; led on from there it threw ours,
+  5.8 to 21.5 m/s in a frame), slides along it, and is its
+  physics' again at any touch, or while its driver's word leads into ours
+  (`Presses`): a body given a place each frame is carried on past it by a third of its
+  speed, and behind our rolling car it crept in and threw it (14.5 to 20.5 m/s in a
+  frame, 2026-12-29). A car that comes at ours slower than a ram is let go
+  too, just before the bodies touch (`Comes`): held, its touch gave our standing car
+  6.1 m/s. It pushes with what it rolls on with, no engine behind it, and by the push
+  told (`BumpLedger`); a bike stays held (nobody holds it up here), and so does a copy
+  our own car comes at that slowly: the limit above. One whose driver's word is in our
+  ground stays held as well, and its touch can be a blow (10.2 m/s, 7.2 taken back,
+  a car called beside another player's, 2026-12-29). For 2 s after a hit the debug log has each copy within 7 m, its phase and
+  place (`near frame`). Not there after 15 s, 1 s unseen, or over 12 m
+  off, it is put there by a teleport, which has no speed, once nothing stands there
+  (`IsClear`). Over 60 m/s it is held again, a wall (`ram too fast`,
+  degraded: a scenario fails on it). Only for the car our
+  V drives; never the one our V rides in (held again as our V gets in). Who sits
+  in it is hurt, thrown off or ragdolled by its own game alone: a copy's health,
+  dents and wreck are its owner's word, a hit between two vehicles is not told to
+  a player's (`ByCollision`: 1000 health points at the first touch blew a bike up); a part a real hit knocks off
+  the copy stays off on our screen alone, its rider is not knocked off here
+  (`RiderElsewhere`). The street's cars a partner's game
+  runs too (`traffic.md`, "A ram"). Not in our slow motion (a copy's speed reads off there): firm
+  there for that moment, the push told all the same. Two games 0.1 to 0.25 s apart,
+  a hit of 5 to 25 m/s: each car hit once, as hard as between two cars
+  (`tests/ramming_test.cpp`). Not run in game; a truck's length is not read (let
+  loose later, a wall still at a low speed). Scenarios `wheels-shove`,
+  `wheels-shove-bike`, `wheels-ram` (the hitter's side), `wheels-pushed` (the owner's).
+  **How far ours leans** at a touch is logged for every vehicle it touches
+  (`TandemWheelsSync.Lean`: `our car leaned N degrees at most in 1.5 s after it
+  touched …`), a car of our own game being the reference (`wheels-shove-own`).
+  A copy whose driver's word is in our ground keeps its hold (`InGround`): given
+  its weight there it is thrown up out of the ground, 1.04 m under our car, which
+  leaned 61 degrees (2026-12-27; the mock's car stood 0.80 m in the road:
+  `--drive-road` puts it on it).
 - **A car into an NPC.** On the driver's game the proxy is hit by the
   game's own vehicle hit (the damage goes to the NPC's owner as
   `NpcStrike`, as any hit on a proxy); the physical half goes as `NpcRam`
@@ -240,9 +310,26 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   dropped it, the car read from the event's `carId`). Once: the driver's game, its
   car running into that V's puppet, sends nothing of the collision, even
   with friendly fire on (its V's `Attacks.VehicleCollision` is not
-  `TandemOutcomes.HurtsPartner`: `TandemCombat.IsVehicleCollision`). Scenario `wheels-run-over` (the mock player drives
+  `TandemOutcomes.HurtsPartner`: `TandemCombat.IsVehicleCollision`). The same
+  of a crash with a car a partner's V rides in: neither that car's damage nor its
+  passengers' is told (`TandemWheelsSync.ByCollision`,
+  `TandemCombat.IsPassengersCrash`: `Attacks.NPCCarInCollision` gave a
+  partner's V and its bike 6410 health points at 7.4 m/s, 2026-12-27). Scenario `wheels-run-over` (the mock player drives
   through our V, `--drive-through`): hit, never twice within 1 s, alive;
   four hits of 10 % in 20 s, 2026-12-07.
+- **In our slow motion a partner's car pushes our V by its own speed.** The
+  engine pushes V in step with the car's speed as our world reads it
+  (research `vehicles.md` §13.518), and a copy whose own game does not slow
+  with ours read 1/dilation times its speed (5 at 0.2; the hit itself is one
+  fixed attack): a host with `time_host = bubble`, a partner in a slow motion of
+  its own, one driving through a remote view, and about 0.1 s at each end of every
+  bubble (F57). So each state of a car says how fast its game's world runs
+  (`worldRate`: `VehicleState`, `VehicleMotion`, `TrafficStates`; the world's step over the
+  engine's undilated one, `engine::WorldRate`; 0 when not read: as before),
+  and a car of a world less slowed than ours is moved over that world's step
+  (`moves::MoveSeconds`): it is put where it was, only the speed read
+  changes. A car slowed as we are, and normal time, are as they were, bit
+  for bit. Scenario `wheels-run-over-slowmo` (not run).
 - **A partner's rider is thrown off its bike by its own game only**
   (`TandemWheelsSync.RiderElsewhere`, over the game's
   `VehicleComponent.HandleBikeCollisionReaction`). To the other games that
@@ -351,6 +438,11 @@ copy; `scripts/tandem/SeatHacks.reds`):
   our car, a turn): 1.5 s at most (`kSeatHoldSeconds`), while it stands,
   within 100 m, and another target looked at takes its place at once. The
   view is never turned.
+
+- **It is said**: the game's hint bar tells a passenger only how to get out
+  (seen, 2026-12-24), so ours adds "Scan and quickhack" with the player's
+  binding (`VisionHold`) while our V rides so with a cyberdeck, off while it
+  scans (`TandemSeatHacks.Hint`; not run in game).
 
 A target dead or gone from this game during the upload loses the hack and
 its RAM, as on foot. The tick says which vehicle we ride

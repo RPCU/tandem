@@ -960,8 +960,8 @@ public:
   // when nothing was sent (not ours to say, nobody to send to, refused by the rules).
   bool SendCombat(proto::Message message);
   // The session's rules as this game knows them (the host's own; a guest's,
-  // what the host said; none yet: every flag off).
-  proto::Rules Rules() const { return m_rules.value_or(proto::Rules{}); }
+  // what the host said; none yet: proto::kRulesUnsaid).
+  proto::Rules Rules() const { return m_rules.value_or(proto::kRulesUnsaid); }
   // The host's card (proto::HostCard: its host ID on the relay). Host: ours,
   // said to each guest with the world (at its welcome, at a resync). Guest:
   // the host's, once it said it.
@@ -974,6 +974,11 @@ public:
   bool SendTrade(proto::Message message);
   // Host: the table (who is trading, what was committed).
   const trade::Table &Trades() const { return m_trades; }
+  // Host: the commits a side has yet to answer, as our save keeps them
+  // (trade::PackedUnsettled), and those of the save, for a guest that comes
+  // back another evening (trade.md, "Another evening").
+  std::vector<std::uint64_t> TradesLeftOver() const;
+  void KeepTrades(const std::vector<std::uint64_t> &words);
   // The level the host scales its NPCs to (none: not said yet), and the
   // host's level for each NPC it shares.
   const std::optional<proto::SessionLevel> &SessionLevel() const { return m_sessionLevel; }
@@ -1333,6 +1338,11 @@ public:
   proto::Life LifeOf(proto::PlayerId player) const;
   const std::map<proto::PlayerId, proto::Vitals> &Lives() const { return m_lives; }
 
+  // Every other player here, with its life (up unless it said otherwise): who
+  // can revive whom. Not one away (session.md, "Away"): its place is kept, its
+  // V is nowhere. Listed with no life, it read as "back up" as its line went.
+  std::vector<proto::Vitals> OthersHere() const;
+
   // Comms (docs/architecture/comms.md). Our ping, to every other player
   // (`from` filled in; the host holds each guest to comms::kHostMark* and
   // drops the rest). False: not sent (not in a session).
@@ -1500,6 +1510,7 @@ public:
     std::uint64_t poseOtherKey{}, poseDropped{};
     std::uint64_t statesHeld{}, statesSkipped{};
     std::uint64_t npcMotions{}, npcWhole{};
+    std::uint64_t notFinite{}; // messages dropped (proto::KeepFinite, KeepKnown)
   };
   NetCounters Counters() const;
   // Off: the wire as before netcode.md (every state every frame, whole
@@ -1547,7 +1558,7 @@ public:
   // far it got (nullopt while still trying directly).
   std::optional<net::RelayStatus> Relay() const { return m_session->Relay(); }
   // Guest through a relay: the session's secret, to join again without the
-  // code (JoinTarget::relay->secret).
+  // code (JoinTarget::relay->secret). Host: the same, to note (SessionNote).
   std::optional<net::RelaySecret> RelaySessionSecret() const {
     return m_session->RelaySessionSecret();
   }
@@ -1851,6 +1862,10 @@ private:
   std::map<proto::NpcId, std::set<proto::PlayerId>> m_corpseWitnesses;
   void NoteCorpse(proto::NpcId npc, proto::PlayerId owner);
   void ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owner, net::PeerId except = 0);
+  // Host: a body its owner cannot read (CorpseSeen), said by `from`: the
+  // owner's ask to who shows it, an answer to the owner alone. Whether it is
+  // for our own game.
+  bool PassSeen(const proto::CorpseSeen &seen, proto::PlayerId from);
   // An owner's word on an NPC that may be a body by now (a reaction): as
   // ShareNpc, a body's to its witnesses alone.
   void NoteDeathPose(const proto::CorpsePose &corpse, std::vector<SessionEvent> &out);
@@ -2034,6 +2049,7 @@ private:
   std::map<proto::PlayerId, pose::PoseEncoder> m_relayEncoders;
   std::map<proto::PlayerId, pose::PoseDecoder> m_poseDecoders;
   std::uint64_t m_poseSkipped{}, m_statesSkipped{}, m_npcMotions{}, m_npcWhole{};
+  std::uint64_t m_notFinite{};
   netcode::StillGate<proto::PlayerState> m_stateGate;
   netcode::StillGate<proto::VehicleState> m_vehicleGate;
   // The last state of our V and of its car we sent: the next one carries it
@@ -2081,6 +2097,7 @@ private:
   void SendLocalRadioNow();
   std::optional<proto::World> m_world;
   std::uint32_t m_worldRevision{};
+  std::uint64_t m_worldAtUs{}; // when our game (the host) said m_world
   std::map<proto::NpcId, proto::NpcSpawn> m_npcs;
   std::map<proto::NpcId, proto::NpcHealth> m_npcHealth;
   std::map<proto::NpcId, proto::NpcHold> m_npcHolds;
@@ -2314,6 +2331,13 @@ private:
                      std::vector<SessionEvent> &out);
   void MoveTraffic(proto::TrafficId id, proto::PlayerId now, proto::TrafficHandoverState state,
                    std::vector<SessionEvent> &out);
+  // (host) What its next owner hears of it: a car of the lanes stays one, as
+  // it was announced (kTrafficLane), unless its driver died at the wheel.
+  std::uint16_t LaneFlags(proto::TrafficId id, std::uint16_t flags) const;
+  // `giver` gave it to a player never told of it (state.to): it stays the
+  // giver's, and nothing of it goes to that player.
+  void ReturnTraffic(proto::TrafficId id, proto::PlayerId giver, proto::TrafficHandoverState state,
+                     std::vector<SessionEvent> &out);
   // `refuser` could not run what `giver` gave it: back to the giver.
   void HandTrafficBack(proto::TrafficId id, proto::PlayerId refuser, proto::PlayerId giver,
                        proto::TrafficHandoverState state, std::vector<SessionEvent> &out);

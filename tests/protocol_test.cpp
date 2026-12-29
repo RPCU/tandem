@@ -1,11 +1,14 @@
 #include "tandem/consistency.hpp"
+#include "tandem/finite.hpp"
 #include "tandem/protocol.hpp"
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <limits>
+#include <regex>
 #include <string>
 #include <string_view>
 
@@ -53,7 +56,10 @@ TEST_CASE("every message survives encoding") {
                         .look = {{0x1111, 0x2222}, {0x3333, 0x4444}},
                         .items = {0x15e213846eULL},
                         .voice = Body::Male,
-                        .shape = {{0x5555, 0x6666}, {0x7777, 0x8888}}});
+                        .shape = {{0x5555, 0x6666}, {0x7777, 0x8888}},
+                        .drawnArms = 4,
+                        .drawn = {{0x9999, 0xAAAA}},
+                        .armColours = kArmColoursOn | 0xFF8000'00FF7FULL});
   RoundTrips(Held{.player = 2, .revision = 4, .right = 0x1234567890ULL, .left = 0});
   RoundTrips(Shot{.player = 2, .seq = 9, .hand = Hand::Left, .effect = 17});
   RoundTrips(
@@ -63,7 +69,8 @@ TEST_CASE("every message survives encoding") {
                           .timeUs = 5'000'000,
                           .position = {1.f, 2.f, 3.f},
                           .orientation = {0.f, 0.f, 0.38f, 0.92f},
-                          .velocity = {10.f, 0.f, 0.f}});
+                          .velocity = {10.f, 0.f, 0.f},
+                          .worldRate = 8});
   RoundTrips(
       NpcSpawn{.npc = 7, .record = 0x2a1b, .appearance = 0x33, .position = {1, 2, 3}, .yaw = 0.5f});
   RoundTrips(
@@ -90,6 +97,17 @@ TEST_CASE("every message survives encoding") {
   CHECK_FALSE(
       Decode(Encode(World{.rainPuddles = std::numeric_limits<float>::quiet_NaN()})).has_value());
   CHECK(Decode(Encode(World{})).has_value());
+  // A change of weather, from where to where and how far (57).
+  RoundTrips(World{.revision = 4,
+                   .weather = 0x1234,
+                   .weatherFrom = 0x99,
+                   .weatherBlend = 112.5f,
+                   .weatherProgress = 0.25f});
+  CHECK_FALSE(Decode(Encode(World{.weatherBlend = -1.f})).has_value());
+  CHECK_FALSE(Decode(Encode(World{.weatherBlend = kMaxWeatherBlend * 2.f})).has_value());
+  CHECK_FALSE(Decode(Encode(World{.weatherProgress = 1.5f})).has_value());
+  CHECK_FALSE(Decode(Encode(World{.weatherProgress = std::numeric_limits<float>::quiet_NaN()}))
+                  .has_value());
   RoundTrips(Pause{.player = 3, .paused = true});
   RoundTrips(Pause{.player = 2, .paused = false});
   RoundTrips(TimeEffect{.player = 2, .abilities = kTimeSandevistan, .scale = 0.25f});
@@ -148,7 +166,11 @@ TEST_CASE("every message survives encoding") {
   RoundTrips(
       Seat{.player = 2, .vehicle = 5, .seat = 6, .owner = 2, .hint = {.type = 9, .size = 4}});
   RoundTrips(Appearance{.player = 2, .items = {1, 2}, .hints = {{.type = 3}}});
-  RoundTrips(NpcSpawn{.npc = 7, .record = 8, .hint = {.type = 1, .tag = 2}});
+  RoundTrips(NpcSpawn{.npc = 7,
+                      .record = 8,
+                      .appearance = 9,
+                      .hint = {.type = 1, .tag = 2},
+                      .variant = 0xABCDEFULL});
   CHECK(std::string(NameOf(ModList{})) == "ModList");
   CHECK(std::string(NameOf(Substitutes{})) == "Substitutes");
   CHECK(IsReliable(ModList{}));
@@ -227,16 +249,18 @@ TEST_CASE("every message survives encoding") {
                            .timeUs = 1'800'000'000'000'000,
                            .position = {1, 2, 3},
                            .orientation = {1, 2, 3, 4, 5},
-                           .velocity = {2000, 0, -5}});
+                           .velocity = {2000, 0, -5},
+                           .worldRate = 255});
   RoundTrips(VehicleMotion{.player = 2,
                            .seq = 9,
                            .timeUs = 1'800'000'000'000'000,
+                           .worldRate = 8,
                            .before = {.timeBack = 333,
                                       .offset = {-600, 0, 2},
                                       .orientation = {5, 4, 3, 2, 1},
                                       .velocity = {1990, 0, -5}}});
-  CHECK(Encode(VehicleMotion{}).size() == 39);
-  CHECK(Encode(VehicleMotion{.before = {.timeBack = 1}}).size() == 39 + 17);
+  CHECK(Encode(VehicleMotion{}).size() == 40);
+  CHECK(Encode(VehicleMotion{.before = {.timeBack = 1}}).size() == 40 + 17);
   CHECK(ChannelOf(PlayerMotion{}) == Channel::State);
   CHECK(ChannelOf(VehicleMotion{}) == Channel::State);
   RoundTrips(NpcMotion{.seq = 5,
@@ -561,7 +585,7 @@ TEST_CASE("hit outcomes survive encoding, travel reliably and are refused out of
                      .physical = 30.f,
                      .thermal = 5.f,
                      .attackType = 3,
-                     .flags = kHitCritical,
+                     .flags = kHitCritical | kHitSameShot,
                      .position = {1, 2, 3},
                      .direction = {0, 0, -1},
                      .attack = 0x99,
@@ -672,8 +696,22 @@ TEST_CASE("an appearance past its limits is refused") {
   CHECK_FALSE(Decode(Encode(big)).has_value());
   big.shape.resize(kMaxShapeParts);
   CHECK(Decode(Encode(big)).has_value());
-  // A whole V's shape is sent with its look, never streamed: some bytes.
-  CHECK(Encode(Appearance{.shape = std::vector<ShapePart>(8, {1, 2})}).size() <= 160);
+  big.drawn.resize(kMaxDrawnKeys + 1);
+  CHECK_FALSE(Decode(Encode(big)).has_value());
+  big.drawn.resize(kMaxDrawnKeys);
+  big.drawnArms = kMaxDrawnArms + 1;
+  CHECK_FALSE(Decode(Encode(big)).has_value());
+  big.drawnArms = kMaxDrawnArms;
+  CHECK(Decode(Encode(big)).has_value());
+  big.armColours = 0xFF0000; // colours with no word that there are any
+  CHECK_FALSE(Decode(Encode(big)).has_value());
+  big.armColours = kArmColoursOn << 1;
+  CHECK_FALSE(Decode(Encode(big)).has_value());
+  big.armColours = kArmColoursOn; // black and black
+  CHECK(Decode(Encode(big)).has_value());
+  // A whole V's shape is sent with its look, never streamed: some bytes (8 of
+  // them the arms' two colours, there or not).
+  CHECK(Encode(Appearance{.shape = std::vector<ShapePart>(8, {1, 2})}).size() <= 168);
   CHECK(IsReliable(Appearance{}));
   CHECK(IsReliable(Held{}));
   CHECK(ChannelOf(Shot{}) == Channel::State);
@@ -1716,11 +1754,40 @@ TEST_CASE("region messages survive encoding, are reliable and bounded") {
   CHECK(Message(Regions{}).index() == Message(DeviceDigest{}).index() + 1);
 }
 
+// Read from the header itself, so that a flag added to it is judged with no
+// list to keep: two branches each took 16 for theirs (2026-12-26), and the
+// referee's mask, which held both names, could not tell.
+TEST_CASE("no two presence flags share a bit") {
+  std::ifstream header(TANDEM_SOURCE_DIR "/core/include/tandem/protocol.hpp");
+  REQUIRE(header);
+  const std::regex flag(R"(constexpr std::uint8_t (kPresence\w+) = (\d+);)");
+  unsigned taken = 0;
+  int found = 0;
+  for (std::string line; std::getline(header, line);) {
+    std::smatch match;
+    if (!std::regex_search(line, match, flag))
+      continue;
+    const std::string name = match[1];
+    const auto bit = static_cast<unsigned>(std::stoul(match[2]));
+    CAPTURE(name);
+    CHECK((bit != 0 && bit <= 128 && (bit & (bit - 1)) == 0)); // one bit
+    CHECK((taken & bit) == 0);                                 // nobody else's
+    taken |= bit;
+    ++found;
+  }
+  CHECK(found >= 6);
+  CHECK((taken & kPresenceNoticed) != 0);
+  CHECK((taken & kPresenceGuarded) != 0);
+  CHECK((taken & kPresenceCall) != 0);
+}
+
 TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, and stay small") {
   RoundTrips(Presence{.player = 2,
                       .revision = 9,
                       .health = 128,
-                      .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading});
+                      .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading |
+                               kPresenceNoticed | kPresenceGuarded | kPresenceRecord |
+                               kPresenceCall});
   RoundTrips(Cue{.player = 3,
                  .seq = 77,
                  .kind = CueKind::Trace,
@@ -2803,6 +2870,21 @@ TEST_CASE("a guest nothing comes from: a session message, reliable, appended") {
   CHECK_FALSE(Decode(Encode(PlayerSilent{.player = 2, .silent = 2})).has_value());
 }
 
+TEST_CASE("a guest's own gig under way: a story message, reliable, appended") {
+  const OwnGig gig{.player = 2, .quest = 0xDEADBEEF, .goesOn = 1};
+  RoundTrips(gig);
+  RoundTrips(OwnGig{.player = 2});
+  CHECK(Message(gig).index() == Message(PlayerSilent{}).index() + 1); // appended
+  CHECK(std::string_view(NameOf(gig)) == "OwnGig");
+  CHECK(ChannelOf(gig) == Channel::Event);
+  CHECK(IsStory(gig));
+  CHECK_FALSE(IsCombat(gig));
+  CHECK_FALSE(tandem::consistency::IsOneShot(gig)); // a state
+  CHECK_FALSE(Decode(Encode(OwnGig{.player = kMaxPlayerId + 1, .quest = 1})).has_value());
+  CHECK_FALSE(Decode(Encode(OwnGig{.player = 2, .quest = 1, .goesOn = 2})).has_value());
+  CHECK_FALSE(Decode(Encode(OwnGig{.player = 2, .goesOn = 1})).has_value()); // none, going on
+}
+
 TEST_CASE("a ledger death's body at rest: a combat message, reliable, kept, appended") {
   const DeathPose pose{.entity = 0xABCDEF0123456789ULL,
                        .position = {10.f, -4.f, 7.5f},
@@ -2923,4 +3005,108 @@ TEST_CASE("a scene's section, a held prop's grip, its picture: story messages, a
   slow.fadeSeconds = kMaxFadeSeconds + 1.f;
   CHECK_FALSE(Decode(Encode(slow)).has_value());
   CHECK_FALSE(Decode(Encode(SceneLook{.fade = kFadeIn})).has_value());
+}
+
+TEST_CASE("a message whose numbers are none is dropped, a list keeps its good entries") {
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const float inf = std::numeric_limits<float>::infinity();
+  const auto kept = [](Message message) { return KeepFinite(message); };
+  CHECK(kept(PlayerState{.position = {1.f, 2.f, 3.f}}));
+  CHECK_FALSE(kept(PlayerState{.position = {nan, 2.f, 3.f}}));
+  CHECK_FALSE(kept(PlayerState{.velocity = {0.f, 0.f, inf}}));
+  CHECK_FALSE(kept(PlayerMotion{.position = {0.f, inf, 0.f}}));
+  CHECK_FALSE(kept(VehicleMotion{.position = {0.f, nan, 0.f}}));
+  CHECK_FALSE(kept(NpcSpawn{.npc = 1, .position = {0.f, 0.f, nan}}));
+  CHECK_FALSE(kept(NpcSpawn{.npc = 1, .yaw = inf}));
+  CHECK_FALSE(kept(NpcMotion{.origin = {nan, 0.f, 0.f}}));
+  CHECK_FALSE(kept(PlayerHit{.player = 1, .npc = 2, .physical = nan}));
+  CHECK_FALSE(kept(NpcHit{.npc = 2, .damage = inf}));
+  CHECK_FALSE(kept(NpcHealth{.npc = 2, .health = nan}));
+  // Texts, lists and marks with no number of the kind.
+  CHECK(kept(Hello{.name = "V"}));
+  CHECK(kept(Roster{.players = {{1, "V"}, {2, "V (2)"}}}));
+
+  Message states = NpcStates{.npcs = {{.npc = 1, .position = {nan, 0.f, 0.f}},
+                                      {.npc = 2, .position = {4.f, 5.f, 6.f}},
+                                      {.npc = 3, .velocity = {0.f, inf, 0.f}}}};
+  CHECK(KeepFinite(states));
+  REQUIRE(std::get<NpcStates>(states).npcs.size() == 1);
+  CHECK(std::get<NpcStates>(states).npcs[0].npc == 2);
+
+  // How it left stands without its speed.
+  Message exit = VehicleExit{.player = 2, .kind = ExitKind::Thrown, .velocity = {nan, 1.f, 1.f}};
+  CHECK(KeepFinite(exit));
+  CHECK(std::get<VehicleExit>(exit).velocity == Vec3{});
+  // Mended by their handlers (the rest of what they say holds).
+  CHECK(kept(Elsewhere{.place = Place::Johnny, .anchor = {nan, 0.f, 0.f}}));
+  CHECK(kept(TimeEffect{.abilities = 1, .scale = nan}));
+}
+
+TEST_CASE("a message of a kind no game has is dropped, a list keeps its good entries") {
+  const auto kept = [](Message message) { return KeepKnown(message); };
+  CHECK(kept(PlayerHit{.player = 1, .attackType = kLastAttackType}));
+  CHECK_FALSE(kept(PlayerHit{.player = 1, .attackType = kLastAttackType + 1}));
+  CHECK_FALSE(kept(AreaHit{.player = 1, .attackType = 200}));
+  CHECK_FALSE(kept(Crime{.kind = CrimeKind::Kill, .attackType = 99}));
+  // (By default: no zone, no shape, no part.)
+  CHECK(kept(NpcStrike{.npc = 1}));
+  CHECK_FALSE(kept(NpcStrike{.npc = 1, .zone = kLastZone + 1}));
+  CHECK_FALSE(kept(NpcStrike{.npc = 1, .part = 6}));
+  CHECK_FALSE(kept(NpcStrike{.npc = 1, .shape = -2}));
+  CHECK(kept(HitTaken{.player = 1}));
+  CHECK_FALSE(kept(HitTaken{.player = 1, .shape = 4}));
+  CHECK_FALSE(kept(Noise{.stim = kLastStim + 1}));
+  CHECK(kept(Subtitle{.type = 13})); // a narrator's
+  CHECK_FALSE(kept(Subtitle{.type = 14}));
+  CHECK_FALSE(kept(ListenLine{.type = 14}));
+  CHECK_FALSE(kept(PhoneCall{.phase = 4}));
+  CHECK_FALSE(kept(PhoneCall{.visuals = 2}));
+  // The game's own effects, and ours from 200 on; none between.
+  CHECK(kept(Shot{.effect = 16}));
+  CHECK(kept(Shot{.effect = 201}));
+  CHECK_FALSE(kept(Shot{.effect = 20}));
+  CHECK_FALSE(kept(NpcShot{.npc = 1, .effect = 199}));
+  CHECK(kept(Hello{.name = "V"}));
+
+  Message anims =
+      NpcAnims{.npcs = {{.npc = 1, .highLevel = 11}, {.npc = 2}, {.npc = 3, .stance = 9}}};
+  CHECK(KeepKnown(anims));
+  REQUIRE(std::get<NpcAnims>(anims).npcs.size() == 1);
+  CHECK(std::get<NpcAnims>(anims).npcs[0].npc == 2);
+  Message journal = Journal{.entries = {{.hash = 1, .state = 5}, {.hash = 2, .state = 4}}};
+  CHECK(KeepKnown(journal));
+  REQUIRE(std::get<Journal>(journal).entries.size() == 1);
+  CHECK(std::get<Journal>(journal).entries[0].hash == 2);
+  // Its NPC still changes hands.
+  Message given = NpcHandoverState{.npc = 7, .highLevel = 90};
+  CHECK(KeepKnown(given));
+  CHECK(std::get<NpcHandoverState>(given).highLevel == 5);
+}
+
+TEST_CASE("a body its owner cannot read: asked with no bodies, answered with a rest") {
+  const CorpseSeen ask{.npc = 7};
+  RoundTrips(ask);
+  CHECK(Encode(ask).size() < 32);
+  CorpseSeen seen{.player = 3, .npc = 7, .position = {4.f, 5.f, 6.f}, .yaw = 1.5f};
+  for (std::int16_t i = 0; i < 22; ++i)
+    seen.bodies.push_back({.offset = {i, std::int16_t(-i), 30}, .rotation = {0, 0, i, 32767}});
+  RoundTrips(seen);
+  CHECK(ChannelOf(seen) == Channel::Event);
+  CHECK(IsCombat(seen));
+  CHECK_FALSE(tandem::consistency::IsOneShot(seen));
+  CHECK(std::string_view(NameOf(seen)) == "CorpseSeen");
+  CHECK(Message(seen).index() == Message(OwnGig{}).index() + 1); // appended
+  CHECK(RestOf(seen).npc == 7);
+  CHECK(RestOf(seen).bodies == seen.bodies);
+  // No NPC, a place that is no number, too many bodies, no player of ours: refused.
+  CHECK_FALSE(Decode(Encode(CorpseSeen{})).has_value());
+  auto bad = seen;
+  bad.position.z = std::numeric_limits<float>::quiet_NaN();
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = seen;
+  bad.bodies.resize(kMaxRagdollBodies + 1);
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = seen;
+  bad.player = kMaxPlayerId + 1;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
 }

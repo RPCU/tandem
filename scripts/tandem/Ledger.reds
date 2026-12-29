@@ -615,7 +615,7 @@ public class TandemLedger {
           body.posed = true;
           TandemDegraded.Fallback("corpse pose", s"the body of placed npc \(EntityID.ToDebugString(body.entity)) could not be laid as its owner's in 10 s (\(why)): it lies as laid down");
         } else if IsDefined(npc) {
-          TandemCorpses.Ragdoll(npc);
+          TandemCorpses.Ragdoll(npc, why);
         }
       }
     }
@@ -630,9 +630,14 @@ public class TandemLedger {
   }
 
   // The session is over: the bodies go; what we kept out of our world stays
-  // hidden until it streams out (Npcs.reds), and is alive again after.
+  // hidden until it streams out (Npcs.reds), and is alive again after; one only
+  // out of our V's way is shown (ShowHeldBack), and kept out anew by the next
+  // session's word: a line cut and joined again is one, in this same world.
   public func End() -> Void {
     this.Clear();
+    ArrayClear(this.m_keptIds);
+    ArrayClear(this.m_keptOwn);
+    ArrayClear(this.m_keptBody);
     ArrayClear(this.m_witnessed);
     ArrayClear(this.m_witnessedAt);
     ArrayClear(this.m_fellIds);

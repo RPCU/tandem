@@ -107,6 +107,23 @@ TEST_CASE("a large journal snapshot crosses a bad link whole, in fragments") {
   }
 }
 
+TEST_CASE("a large message crosses a path that swallows datagrams over 1280 bytes") {
+  // The least an internet path carries whole (IPv6's), less 28 bytes of IP
+  // and UDP and the relay's 7. ENet's own 1392 were swallowed each time they
+  // were sent again: the message and all behind it on its channel never came,
+  // in a session that went on (2026-12-26).
+  Pair pair({.latencyMs = 20, .largest = 1280 - 28 - 7});
+  REQUIRE(pair.Pump(test::Patience(10s), [&] { return pair.Joined(); }));
+  const auto journals = [&] {
+    return std::ranges::count_if(pair.stories, [](const events::Story &story) {
+      return std::holds_alternative<proto::Journal>(story.message);
+    });
+  };
+  pair.host->SendStory(Snapshot(1000));
+  CHECK(pair.Pump(test::Patience(5s), [&] { return journals() == 1; }));
+  CHECK_FALSE(pair.guestEnded);
+}
+
 TEST_CASE("a quiet session stays up on pings alone, over a lossy link") {
   const Timing timing{.timeout = 2'000ms, .takeover = 800ms};
   Pair pair({.latencyMs = 80, .jitterMs = 20, .loss = 0.05f, .burst = 3}, timing);

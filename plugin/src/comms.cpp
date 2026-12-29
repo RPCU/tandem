@@ -228,6 +228,12 @@ std::vector<CommsEvent> Comms::Update(std::uint64_t nowUs) {
       for (const auto player : std::vector(m_links.Players().begin(), m_links.Players().end()))
         Queue(m_links.Forget(player));
       m_links.Clear();
+      // A link that goes with its session is no link broken: with no tick in
+      // between, the script hears of it in the next session, where the same
+      // id is a player again.
+      for (auto &event : m_events)
+        if (event.kind == CommsEvent::Kind::Link)
+          event.id = 1;
       for (const auto &[player, kind] : m_waypointsShown)
         m_events.push_back({.kind = CommsEvent::Kind::Waypoint, .player = player});
       m_waypointsShown.clear();

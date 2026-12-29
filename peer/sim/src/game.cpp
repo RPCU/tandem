@@ -1,4 +1,5 @@
 #include "tandem/sim/game.hpp"
+#include "tandem/sim/block.hpp"
 #include "tandem/sim/golden.hpp"
 #include "tandem/sim/looks.hpp"
 #include "tandem/sim/virtual_clock.hpp"
@@ -161,6 +162,8 @@ bool Game::Connect(std::string &error) {
   }
   if (!m_endpoint)
     return false;
+  if (m_shaper && m_linkCut)
+    m_shaper->SetOutage(true);
   m_referee = std::make_unique<Referee>(m_options.host);
   m_referee->Attach(*m_endpoint);
   if (m_cutSinceUs)
@@ -275,6 +278,7 @@ void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
 }
 
 void Game::CutLink(bool cut) {
+  m_linkCut = cut;
   if (m_shaper)
     m_shaper->SetOutage(cut);
 }
@@ -495,6 +499,21 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
             m_world->OnHackDone(*done);
           else if (const auto *weak = std::get_if<p::WeakSpotHit>(&e.message))
             m_world->OnWeakSpot(*weak, nowUs, out);
+          else if (const auto *corpse = std::get_if<p::CorpseSeen>(&e.message)) {
+            // A body of ours another game sees, or one its owner cannot read:
+            // as our copy of it lies, when its rig was measured (RestOf), as
+            // the plugin answers only a copy it can read.
+            const auto it = m_scene.npcs.find(corpse->npc);
+            if (!corpse->bodies.empty()) {
+              m_world->OnCorpseSeen(*corpse, nowUs);
+            } else if (it != m_scene.npcs.end() && it->second.body) {
+              if (auto bodies = RestOf(it->second.record); !bodies.empty())
+                out.push_back({p::CorpseSeen{.npc = corpse->npc,
+                                             .position = it->second.position,
+                                             .yaw = it->second.yaw,
+                                             .bodies = std::move(bodies)}});
+            }
+          }
         } else if constexpr (std::is_same_v<E, events::NpcRamBy>) {
           m_world->OnRam(e.ram, nowUs, out);
         } else if constexpr (std::is_same_v<E, events::NpcEffectBy>) {
@@ -866,6 +885,9 @@ void Game::Step(std::chrono::milliseconds wait) {
           m_holding = hold;
           m_scene.holding = hold;
           m_endpoint->SetRegionHold(hold);
+          // (Said with it, as the scripts do of a gig: OwnContent.reds.)
+          m_endpoint->SendStory(
+              p::OwnGig{.quest = hold ? 0x6161u : 0u, .goesOn = static_cast<std::uint8_t>(hold)});
           if (hold)
             m_coverage.Hit("regions.hold");
         }
@@ -1595,11 +1617,14 @@ public:
       return;
     }
     const auto hostId = h->You();
-    // The games in the session now, by player.
+    // The games in the session now, by player. (Not one the host keeps the
+    // place of alone: its line gone, it has yet to learn that the session is
+    // over for it, and runs what the host's game took over: --storm, seed
+    // 33013.)
     std::map<p::PlayerId, const Game *> in{{hostId, host}};
     for (std::size_t i = 1; i < games.size(); ++i) {
       const auto *g = games[i] ? games[i]->Wire() : nullptr;
-      if (g && g->IsJoined() && h->Players().contains(g->You()))
+      if (g && g->IsJoined() && h->Players().contains(g->You()) && !h->IsAway(g->You()))
         in[g->You()] = games[i];
     }
     // Whoever comes or goes, the session's own records heal again.
@@ -1625,8 +1650,12 @@ public:
         continue;
       }
       m_joinedUs.try_emplace(who, nowUs);
+      // (The players' presence: below, a word on its way told from one lost;
+      // of two that change twice a second over a line losing 15 %, one was on
+      // its way at every look for 6 s: --storm, seed 30027.)
       for (const auto &[what, same] : EndpointRecords(*h, *g))
-        Expect(who, what, same, {}, nowUs);
+        if (what != "the players' presence")
+          Expect(who, what, same, {}, nowUs);
       std::string lives;
       for (const auto &[player, game] : in)
         if (lifeOf(*h, player) != lifeOf(*g, player))
@@ -1719,6 +1748,9 @@ public:
     // What was not looked at this round (its player left) starts again.
     std::erase_if(m_since, [&](const auto &entry) { return !m_touched.contains(entry.first); });
   }
+  // The host's line is gone (--storm): what a guest still in the session shows
+  // is as old as the cut, longer than the graces. They count from its end.
+  void Cut(std::uint64_t nowUs) { m_joinedUs["the session"] = nowUs; }
   const std::vector<std::string> &Findings() const { return m_findings; }
   double UpKbps() const { return m_upKbps; }
   double DownKbps() const { return m_downKbps; }
@@ -1825,6 +1857,17 @@ private:
 };
 } // namespace
 
+namespace {
+// A port for a host that quits and hosts again on it: below the ones the
+// system gives to sockets that ask for any (32768 up on Linux), or a guest's
+// new socket, or another shard's, may have it by then (--storm, seed 33012).
+std::uint16_t HostPort(std::uint64_t seed, int attempt) {
+  constexpr std::uint64_t kFirst = 12'000, kCount = 20'000;
+  return static_cast<std::uint16_t>(
+      kFirst + (seed * 7919 + static_cast<std::uint64_t>(attempt) * 131) % kCount);
+}
+} // namespace
+
 PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   PartyResult result;
   auto personas = options.personas;
@@ -1883,8 +1926,15 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   };
 
   std::string error;
-  auto host = std::make_unique<Game>(optionsOf(0, options.seed, 0), coverage);
-  if (!host->Start(error)) {
+  std::unique_ptr<Game> host;
+  for (int attempt = 0; attempt < 32; ++attempt) {
+    host = std::make_unique<Game>(optionsOf(0, options.seed, HostPort(options.seed, attempt)),
+                                  coverage);
+    if (host->Start(error))
+      break;
+    host.reset(); // someone has that port: the next
+  }
+  if (!host) {
     fail("the host did not start: " + error);
     return result;
   }
@@ -1900,7 +1950,16 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   double hostBackAt = 0.;
   std::vector<bool> loaded(guestCount + 1);
   std::optional<double> cutUntil;
-  bool cutOver = false;
+  bool cutOver = false, cutDropped = false;
+  std::uint32_t cutSession = 0;
+  std::optional<double> hostLoadedAt;
+  std::vector<double> startedAt(guestCount, -1.), joinedAt(guestCount, -1.);
+  // The storm: until when, each guest's session and id as it began.
+  std::optional<double> stormUntil;
+  bool stormOver = false;
+  std::vector<std::uint32_t> sessionsAtStorm(guestCount);
+  std::vector<p::PlayerId> idAtStorm(guestCount);
+  std::vector<bool> lostInStorm(guestCount), backFromStorm(guestCount);
   // Each guest's sessions when the host quit: one still in the old session
   // (its goodbye lost, the timeout not yet over) may bear the id the new
   // session gave another (sim-fuzz --players 4, seed 604023: its old world's
@@ -1930,6 +1989,15 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
         return true;
     return false;
   };
+  // A guest's link passes nothing, or does again: every referee is told.
+  const auto cutLink = [&](Game &guest, bool cut) {
+    guest.CutLink(cut);
+    if (host)
+      host->NoteCut(cut);
+    for (const auto &other : guests)
+      if (other)
+        other->NoteCut(cut);
+  };
   while ((elapsed() < options.seconds || waitingForGuests()) && !g_stop) {
     const double t = elapsed();
     for (std::size_t i = 0; i < guestCount; ++i) {
@@ -1940,8 +2008,11 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
         continue;
       guests[i] = std::make_unique<Game>(
           optionsOf(i + 1, options.seed * 7919 + 1 + 104'729 * i, port), coverage);
+      startedAt[i] = t;
       if (!guests[i]->Start(error))
         fail(std::format("guest {} did not start: {}", i + 1, error));
+      if (stormUntil && !stormOver) // (told as the others were)
+        cutLink(*guests[i], true);
     }
     if (options.hostQuitsAt > 0. && !quit && host && t >= options.hostQuitsAt * options.seconds) {
       quit = true;
@@ -1980,23 +2051,18 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
       if (!game->Joined())
         continue; // not in the session yet: when it is
       loaded[i] = true;
+      if (i == 0)
+        hostLoadedAt = t;
       say(i == 0 ? std::string{"party: the host loads a save"}
                  : std::format("party: guest {} loads a save", i));
       game->LoadSave();
     }
-    // One guest's link passes nothing for a while: every referee is told.
-    const auto cutLink = [&](Game &guest, bool cut) {
-      guest.CutLink(cut);
-      if (host)
-        host->NoteCut(cut);
-      for (const auto &other : guests)
-        if (other)
-          other->NoteCut(cut);
-    };
+    // One guest's link passes nothing for a while.
     if (const std::size_t i = options.cutGuest - 1;
         options.cutAt > 0. && i < guestCount && guests[i]) {
       if (!cutUntil && t >= options.cutAt * options.seconds && host && guests[i]->Joined()) {
         cutUntil = t + options.cutSeconds;
+        cutSession = guests[i]->Sessions();
         say(std::format("party: guest {}'s link cut", i + 1));
         cutLink(*guests[i], true);
       } else if (cutUntil && !cutOver && t >= *cutUntil) {
@@ -2004,6 +2070,22 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
         say(std::format("party: guest {}'s link back", i + 1));
         cutLink(*guests[i], false);
       }
+    }
+    if (options.stormAt > 0. && !stormUntil && t >= options.stormAt * options.seconds) {
+      stormUntil = t + options.stormSeconds;
+      say("party: the host's line is gone");
+      for (std::size_t i = 0; i < guestCount; ++i)
+        if (guests[i]) {
+          sessionsAtStorm[i] = guests[i]->Sessions();
+          idAtStorm[i] = guests[i]->Joined() ? guests[i]->Wire()->You() : p::PlayerId{};
+          cutLink(*guests[i], true);
+        }
+    } else if (stormUntil && !stormOver && t >= *stormUntil) {
+      stormOver = true;
+      say("party: the host's line is back");
+      for (auto &guest : guests)
+        if (guest)
+          cutLink(*guest, false);
     }
     if (host)
       host->Step(1ms);
@@ -2014,11 +2096,41 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
         guests[i]->Step(1ms);
         const bool in = host && current && guests[i]->Joined() && guests[i]->Wire() &&
                         host->Wire() && host->Wire()->Players().contains(guests[i]->Wire()->You());
+        if (in && !joined[i])
+          joinedAt[i] = t;
         joined[i] = joined[i] || in;
         back[i] = back[i] || (in && hostAgain);
+        if (stormUntil && idAtStorm[i] != 0 && guests[i]->Sessions() > sessionsAtStorm[i])
+          lostInStorm[i] = true;
+        if (in && stormOver && !host->Wire()->IsAway(guests[i]->Wire()->You()) &&
+            !backFromStorm[i]) {
+          backFromStorm[i] = true;
+          // Its place was kept: the same player. (A chaos guest leaves for good
+          // by itself, a new host gives new ids.)
+          const auto id = guests[i]->Wire()->You();
+          if (!quit && options.timing.grace.count() > 0 && idAtStorm[i] != 0 && lostInStorm[i] &&
+              guests[i]->Sessions() == sessionsAtStorm[i] + 1 && personas[i + 1] != "chaos" &&
+              id != idAtStorm[i])
+            fail(
+                std::format("guest {} was player {} and came back as {}", i + 1, idAtStorm[i], id));
+        }
       }
       games.push_back(current ? guests[i].get() : nullptr);
     }
+    // Back within the timeout, it stays (session.md, "Liveness"): its game
+    // plays on in the session it was cut in, and the host has it.
+    if (const auto *cut = options.cutAt > 0. ? guests[options.cutGuest - 1].get() : nullptr;
+        cut && cutOver && !cutDropped && !quit && host && host->Wire() && t < *cutUntil + 3. &&
+        cut->Wire() && cut->Joined() && cut->Sessions() == cutSession) {
+      const auto you = cut->Wire()->You();
+      if (!host->Wire()->Players().contains(you) || host->Wire()->IsAway(you)) {
+        cutDropped = true;
+        fail(std::format("guest {} was dropped, its link back after {:.1f} s", options.cutGuest,
+                         options.cutSeconds));
+      }
+    }
+    if (stormUntil && !stormOver)
+      check.Cut(net::NowUs());
     check.Tick(games, net::NowUs());
     // A game one protocol behind knocks, once somebody plays: refused in
     // words, the session none the worse.
@@ -2067,6 +2179,22 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
     else if (hostAgain && !back[i])
       fail(std::format("guest {} ({}) was not back {:.0f} s after the host hosted again", i + 1,
                        personas[i + 1], kBackWithin));
+  }
+  for (std::size_t i = 0; i < guestCount && stormOver; ++i) {
+    result.stormLost += lostInStorm[i] ? 1 : 0;
+    result.stormBack += backFromStorm[i] ? 1 : 0;
+    if (!backFromStorm[i])
+      fail(std::format("guest {} ({}) was not in the session again after the host's line was back",
+                       i + 1, personas[i + 1]));
+  }
+  if (hostLoadedAt) {
+    constexpr double kMetS = PartyResult::kMetS;
+    result.loadMetCut = cutUntil && *hostLoadedAt >= *cutUntil - options.cutSeconds - kMetS &&
+                        *hostLoadedAt <= *cutUntil + kMetS;
+    for (std::size_t i = 0; i < guestCount; ++i)
+      result.loadMetJoin =
+          result.loadMetJoin || (joinedAt[i] >= 0. && *hostLoadedAt >= startedAt[i] - kMetS &&
+                                 *hostLoadedAt <= joinedAt[i] + kMetS);
   }
   result.upKbps = check.UpKbps();
   result.downKbps = check.DownKbps();
@@ -2132,7 +2260,15 @@ int SimUsage(std::string_view error) {
                "  --players N        sim-fuzz: parties of 3 or 4 (a host, N-1 guests arriving\n"
                "                     in turn, networks by seed, the host quitting and hosting\n"
                "                     again, a game of another release refused); default 2\n"
+               "  --mix              sim-fuzz --players 3 or 4: a guest's link cut and the last\n"
+               "                     guest joining around the moment the host loads a save\n"
+               "  --storm            sim-fuzz --players 3 or 4: the host's line gone for 7 s, a\n"
+               "                     guest joining in it, the host quitting or loading a save\n"
+               "                     as they come back\n"
                "  --real-time        sim-fuzz: on the machine's clock, not a simulated one\n"
+               "  --block            sim-fuzz: the block instead (sim.md): the same people and\n"
+               "                     parked cars in every game's world, every screen compared,\n"
+               "                     --players games, all the seeds side by side\n"
                "  --quiet            sim-fuzz: only each pair's result and what it found\n"
                "  --keep-failed DIR  sim-fuzz: each seed's golden traces and its whole log, the\n"
                "                     games' wire journals in it, under DIR/seed-N, kept for a\n"
@@ -2147,13 +2283,83 @@ template <class T> std::optional<T> NumberOf(std::string_view text) {
     return std::nullopt;
   return value;
 }
+
+// sim-fuzz --block: every seed's block side by side, a failed one with its
+// plan and the command that plays it again.
+int FuzzBlocks(std::size_t players, std::uint64_t first, std::uint64_t seeds, double seconds,
+               bool quiet) {
+  std::vector<BlockOptions> blocks;
+  for (std::uint64_t seed = first; seed < first + seeds; ++seed) {
+    // (Three games and more settle who names whom between each two of them in
+    // turn: six seconds. One seed in five each: the worlds differ, block.hpp.)
+    BlockOptions block{.games = players,
+                       .seed = seed,
+                       .seconds = seconds,
+                       .grace = 6.,
+                       .differ = seed % 5 < 3 ? static_cast<int>(seed % 5) : 0};
+    // One seed in three on a link of the parties'.
+    if (seed % 3 == 0)
+      block.link = kPartyLinks[seed / 3 % std::size(kPartyLinks)].second;
+    if (!quiet && seeds == 1)
+      block.log = [](const std::string &line) { Log("{}", line); };
+    blocks.push_back(std::move(block));
+  }
+  SimulateTime();
+  const auto results = RunBlocks(blocks);
+  std::uint32_t failed = 0;
+  std::map<std::string, std::uint32_t> counts;
+  double inSight = 0.;
+  // Before a V's eyes, over every seed: twice, missing (sum, the longest),
+  // and how many of either lasted over a second, over two.
+  double twice = 0., missing = 0., longestTwice = 0., longestMissing = 0.;
+  std::size_t overOne = 0, overTwo = 0;
+  for (std::size_t i = 0; i < results.size(); ++i) {
+    const auto &result = results[i];
+    for (const auto &[what, count] : result.counts)
+      counts[what] += count;
+    inSight = std::max(inSight, result.longestInSight);
+    twice += result.doubledSeen;
+    missing += result.missingSeen;
+    longestTwice = std::max(longestTwice, result.longestDoubledSeen);
+    longestMissing = std::max(longestMissing, result.longestMissingSeen);
+    for (const auto &[lasted, what] : result.seen) {
+      overOne += lasted > 1. ? 1 : 0;
+      overTwo += lasted > 2. ? 1 : 0;
+      if (!quiet)
+        Log("sim-fuzz:   seen {:.1f} s, seed {}, {}", lasted, blocks[i].seed, what);
+    }
+    Log("sim-fuzz: block seed {}, {} games: {} ({} violation(s), {} finding(s){})", blocks[i].seed,
+        players, result.Clean() ? "ok" : "FAILED", result.violations, result.findings.size(),
+        result.joined ? "" : ", never joined");
+    if (result.Clean())
+      continue;
+    ++failed;
+    for (const auto &finding : result.findings)
+      Log("sim-fuzz:   {}", finding);
+    for (const auto &step : BlockPlan(blocks[i]))
+      Log("sim-fuzz:   plan: {}", Describe(step));
+    Log("sim-fuzz:   again: tandem-peer sim-fuzz --block --players {} --seeds 1 --first {} "
+        "--seconds {}",
+        players, blocks[i].seed, seconds);
+  }
+  std::string what;
+  for (const auto &[name, count] : counts)
+    what += std::format("{}{} {}", what.empty() ? "" : ", ", name, count);
+  Log("sim-fuzz: block: {}; a twin waited {:.1f} s at most before a V's eyes", what, inSight);
+  Log("sim-fuzz: block: seen by a V: twice {:.1f} s ({:.1f} at most), missing {:.1f} s ({:.1f} at "
+      "most), {} over a second, {} over two",
+      twice, longestTwice, missing, longestMissing, overOne, overTwo);
+  Log("sim-fuzz: {} of {} seed(s) failed", failed, seeds);
+  return failed == 0 ? 0 : 1;
+}
 } // namespace
 
 int SimMain(std::string_view command, const std::vector<std::string_view> &args) {
   GameOptions options;
   double minutes = 5., seconds = 60.;
   std::uint64_t seeds = 10, first = 1;
-  bool roleGiven = false, quiet = false, realTime = false;
+  bool roleGiven = false, quiet = false, realTime = false, mix = false, storm = false,
+       block = false;
   std::string pairHost, pairGuest; // sim-fuzz --pair HOST:GUEST
   std::size_t players = 2;         // sim-fuzz --players N
   std::optional<proto::Body> body; // sim --body
@@ -2173,8 +2379,20 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       quiet = true;
       continue;
     }
+    if (flag == "--mix") {
+      mix = true;
+      continue;
+    }
+    if (flag == "--storm") {
+      storm = true;
+      continue;
+    }
     if (flag == "--real-time") {
       realTime = true;
+      continue;
+    }
+    if (flag == "--block") {
+      block = true;
       continue;
     }
     if (!flag.starts_with("--")) {
@@ -2254,6 +2472,10 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   std::signal(SIGINT, [](int) { g_stop = 1; });
   std::signal(SIGTERM, [](int) { g_stop = 1; });
 
+  if ((mix || storm) && (command != "sim-fuzz" || players < 3 || (mix && storm)))
+    return SimUsage("--mix and --storm are sim-fuzz's, one of them, with --players 3 or 4");
+  if (command == "sim-fuzz" && block)
+    return FuzzBlocks(players, first, seeds, seconds, quiet);
   if (command == "sim-fuzz") {
     if (!realTime)
       SimulateTime();
@@ -2261,6 +2483,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     Coverage coverage;
     std::uint32_t failed = 0;
     std::map<std::string, std::uint32_t> soak; // every seed's (Game::Soak)
+    std::uint32_t metCut = 0, metJoin = 0;     // seeds (PartyResult::loadMet…)
+    std::uint32_t stormLost = 0, stormBack = 0;
     // --keep-failed: a seed's lines, every game's (its wire journal too),
     // printed unless --quiet and kept with its traces when it fails.
     std::vector<std::string> seedLines;
@@ -2294,11 +2518,14 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       file << result << '\n';
       for (const auto &finding : findings)
         file << "sim-fuzz:   " << finding << '\n';
-      Log("sim-fuzz:   kept in {}; again: tandem-peer sim-fuzz{}{} --seeds 1 --first {} "
+      Log("sim-fuzz:   kept in {}; again: tandem-peer sim-fuzz{}{}{} --seeds 1 --first {} "
           "--seconds {} --pace {} --keep-failed DIR",
           dir.string(), realTime ? " --real-time" : "",
-          players > 2 ? std::format(" --players {}", players) : std::string{}, seed, seconds,
-          options.pace);
+          players > 2 ? std::format(" --players {}", players) : std::string{},
+          mix     ? " --mix"
+          : storm ? " --storm"
+                  : "",
+          seed, seconds, options.pace);
     };
     for (std::uint64_t seed = first; seed < first + seeds && !g_stop && players > 2; ++seed) {
       // A party (RunParty): its personas, networks and events by seed. One
@@ -2338,11 +2565,61 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       }
       // One seed in three has a guest's link pass nothing for 4 s: said
       // silent to the others, heard again (session.md, "Silent").
-      if (seed % 3 == 1) {
+      if (seed % 3 == 1 && !mix && !storm) {
         party.cutAt = 0.4;
         if (auto &link = party.links[party.cutGuest]; !link || !link->Active())
           link = net::LinkShape{.latencyMs = 15, .jitterMs = 10};
         cast += ", guest 1's link cut";
+      }
+      // --mix: all of it at once, in every seed. The cut begins from 3.5 s
+      // before the host's load to 1 s after it, the last guest comes from 1 s
+      // before it to 0.5 s after.
+      if (mix) {
+        const double load = 0.4 * seconds;
+        const auto about = [&](std::uint64_t by, double from, double to) {
+          return (load + from + (to - from) * static_cast<double>(seed / by % 10) / 9.) / seconds;
+        };
+        party.hostQuitsAt = 0.;
+        party.stranger = false;
+        party.loadsAt.assign(players, 0.);
+        party.loadsAt[0] = 0.4;
+        if (seed % 3 == 0) // (and a guest's load, a moment later)
+          party.loadsAt[1] = about(2, 1., 4.);
+        party.joinAt.assign(players - 1, 0.);
+        if (players == 4)
+          party.joinAt[1] = 0.1;
+        party.joinAt.back() = about(3, -1., 0.5);
+        party.cutGuest = 1 + seed % (players - 2);
+        cast += std::format(", guest {}'s link cut", party.cutGuest);
+        party.cutAt = about(1, -3.5, 1.);
+        party.cutSeconds = 4.3; // within what a link may be gone (4.6 s, session.md)
+        if (auto &link = party.links[party.cutGuest]; !link || !link->Active())
+          link = net::LinkShape{.latencyMs = 15, .jitterMs = 10};
+      }
+      // --storm: the host's line gone past the timeout for every guest at
+      // once, the last one joining within 3 s of it; as they come back the
+      // host quits (and hosts again), or it loads a save in the storm.
+      if (storm) {
+        const auto about = [&](std::uint64_t by, double from, double to) {
+          return (0.3 * seconds + from + (to - from) * static_cast<double>(seed / by % 10) / 9.) /
+                 seconds;
+        };
+        party.stormAt = 0.3;
+        party.stranger = false;
+        party.hostQuitsAt = seed % 2 == 0 ? about(1, 6., 15.) : 0.;
+        party.loadsAt.assign(players, 0.);
+        if (seed % 2 == 1)
+          party.loadsAt[0] = about(1, -1., 9.);
+        if (seed % 3 == 0)
+          party.loadsAt[1] = about(2, 8., 14.);
+        party.joinAt.assign(players - 1, 0.);
+        if (players == 4)
+          party.joinAt[1] = 0.1;
+        party.joinAt.back() = about(3, -1.5, 3.);
+        for (std::size_t i = 1; i < players; ++i)
+          if (auto &link = party.links[i]; !link || !link->Active())
+            link = net::LinkShape{.latencyMs = 15, .jitterMs = 10};
+        cast += ", the host's line gone";
       }
       party.log = seedLog();
       if (!keepDir.empty()) {
@@ -2354,6 +2631,10 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       coverage.Merge(run);
       for (const auto &[what, count] : result.soak)
         soak[what] += count;
+      metCut += result.loadMetCut ? 1 : 0;
+      metJoin += result.loadMetJoin ? 1 : 0;
+      stormLost += result.stormLost;
+      stormBack += result.stormBack;
       const bool everyone = result.guestsJoined == players - 1 &&
                             (party.hostQuitsAt == 0. || result.backAfterHost == players - 1);
       const bool ok = everyone && result.violations == 0 && result.checkFailures == 0;
@@ -2425,6 +2706,14 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       kept += std::format("{}{} x{}", kept.empty() ? "" : ", ", what, count);
     Log("sim-fuzz: soak: {}", kept.empty() ? "no record outlived its NPC, vehicle or player by 20 s"
                                            : "records kept 20 s past theirs: " + kept);
+    // So that a green run says its subject happened.
+    if (metCut + metJoin > 0 || mix)
+      Log("sim-fuzz: the host loaded a save within {:.0f} s of a guest's cut link in {} of {} "
+          "seed(s), of a guest's join in {}",
+          PartyResult::kMetS, metCut, seeds, metJoin);
+    if (storm)
+      Log("sim-fuzz: the host's line gone: {} guest(s) lost the session, {} of {} in it again",
+          stormLost, stormBack, seeds * (players - 1));
     Log("sim-fuzz: {} of {} seed(s) failed", failed, seeds);
     return failed == 0 ? 0 : 1;
   }

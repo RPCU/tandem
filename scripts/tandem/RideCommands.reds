@@ -61,6 +61,10 @@ public abstract class TandemRideCommands {
       TandemPillionTest.Solo(system, StrAfterFirst(command, "vehicle pillion solo "));
       return true;
     }
+    if Equals(command, "vehicle inside") {
+      TandemPillionTest.Inside(system);
+      return true;
+    }
     if Equals(command, "vehicle pillion eyes") {
       // (test) where the picture is taken from now, and what is wrong with it.
       TandemPillion.SayEyes(system, GetPlayer(system.GetGameInstance()), "now");
@@ -309,6 +313,8 @@ public abstract class TandemRideCommands {
         }
       }
       TandemNative.Log(s"ride: \(ArraySize(system.m_puppets)) puppet(s) \(hide ? "hidden" : "shown")");
+    } else if StrBeginsWith(command, "touch probe") {
+      TandemTouchProbe.Command(system, command);
     } else if Equals(command, "vehicle probe stop") {
       if IsDefined(system.m_vehicleProbe) {
         system.m_vehicleProbe.Stop();

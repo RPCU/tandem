@@ -34,6 +34,18 @@ public:
   // stall, a loading screen) is dropped here: its copy would fly late.
   std::vector<proto::Message> TakeInbound();
   void Send(proto::Message message);
+  // Any thread (combat::PartnerShots): our V's hit on another V, at `at` of
+  // the game's time, marked when it is of the same shot as the last; the
+  // number of the shot a hit of `from` that arrived is of; what of a
+  // partner's hit on our V lands.
+  void SendPartnerHit(proto::AreaHit hit, float at);
+  std::uint32_t PartnerShot(proto::PlayerId from, bool same);
+  float PartnerLands(std::uint32_t shot, float damage, float cap, bool whole);
+  void PartnerLeft(std::uint32_t shot, proto::PlayerId from, combat::PartnerShots::Leaves kind,
+                   float lands, float now);
+  float PartnerTicks(proto::PlayerId from, combat::PartnerShots::Leaves kind, float damage,
+                     float cap, float now);
+  void PartnerForget();
   proto::Rules Rules() const {
     const auto rules = m_rules.load(std::memory_order_relaxed);
     return {.flags = static_cast<std::uint8_t>(rules & 0xFF),
@@ -147,6 +159,7 @@ private:
   std::vector<bosses::AiHeard> m_bossAiHeard; // since the last take, every copy
   bosses::PulseBook m_bossPulses;
   combat::NpcStrikeMerger m_npcStrikes; // under m_lock
+  combat::PartnerShots m_partnerShots;  // under m_lock
   void Queue(proto::Message message);   // under m_lock
   std::vector<BossKill> m_bossKills;
   std::vector<HandedAttack> m_handedAttacks;
@@ -157,14 +170,13 @@ private:
   std::mutex m_lock;
   std::vector<Inbound> m_inbound;
   std::vector<proto::Message> m_outbound;
-  // proto::Rules in one word (none said yet: every flag off, enemy damage
-  // x1.0).
+  // proto::Rules in one word (none said yet: proto::kRulesUnsaid).
   static constexpr std::uint64_t Packed(const proto::Rules &rules) {
     return std::uint64_t{rules.flags} | std::uint64_t{rules.enemyHealth} << 8 |
            std::uint64_t{rules.levelGap} << 16 | std::uint64_t{rules.detection} << 24 |
            std::uint64_t{rules.enemyDamage} << 32;
   }
-  std::atomic<std::uint64_t> m_rules{Packed(proto::Rules{})};
+  std::atomic<std::uint64_t> m_rules{Packed(proto::kRulesUnsaid)};
   std::atomic<std::uint32_t> m_staleThrows{};
   std::uint32_t m_overflows{};      // under m_lock
   std::uint32_t m_inboundDropped{}; // under m_lock, of m_overflows

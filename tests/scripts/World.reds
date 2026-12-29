@@ -40,6 +40,7 @@ native func TandemVmAction(name: CName, type: gameinputActionType, value: Float)
 // The scene: its systems, then entities placed in it.
 public abstract class VmScene {
   public static func Reset() -> Void {
+    TandemVmSet("GetPhotoModeSystem", new VmPhotoMode());
     TandemVmSet("GetStatusEffectSystem", new VmStatusEffects());
     TandemVmSet("GetStatPoolsSystem", new VmStatPools());
     TandemVmSet("GetScriptableSystemsContainer", new VmSystems());
@@ -322,6 +323,11 @@ public class VmAttitude extends AttitudeAgent {
 
 public class VmCharacterRecord extends Character_Record {
   public let vmCrowd: Bool;
+  public let vmChild: Bool;
+
+  public func IsChild() -> Bool {
+    return this.vmChild;
+  }
 
   public func IsCrowd() -> Bool {
     return this.vmCrowd;
@@ -405,11 +411,16 @@ public class VmNpc extends NPCPuppet {
   public let vmType: gamedataNPCType;
   public let vmRarity: gamedataNPCRarity;
   public let vmBoss: Bool;
+  public let vmDown: Bool;
   public let vmHighLevel: gamedataNPCHighLevelState;
   public let vmAttitude: ref<VmAttitude>;
 
   public func GetRecordID() -> TweakDBID {
     return this.vmRecord;
+  }
+
+  public const func IsIncapacitated() -> Bool {
+    return this.vmDown;
   }
 
   public func GetNPCType() -> gamedataNPCType {
@@ -500,6 +511,8 @@ public class VmPlayer extends PlayerPuppet {
 // player's (the garage's).
 // A car (a WheeledObject: a world vehicle Traffic.reds shares): not of the
 // crowd, no panic, until set.
+public class VmCarMesh extends MeshComponent {}
+
 public class VmCar extends WheeledObject {
   public let vmRecord: TweakDBID;
   public let vmRemote: Bool;
@@ -547,8 +560,38 @@ public class VmCar extends WheeledObject {
     return this.vmRecord;
   }
 
+  // Its meshes (VmPaint): until set, none.
+  public let vmParts: array<ref<IComponent>>;
+
+  public func GetComponents() -> array<ref<IComponent>> {
+    return this.vmParts;
+  }
+
+  // A part of its body painted so (MeshComponent.meshAppearance).
+  public func VmPaint(part: CName, paint: CName) -> Void {
+    let mesh = new VmCarMesh();
+    TandemVmSetNative(mesh, "name", ToVariant(part));
+    mesh.meshAppearance = paint;
+    ArrayPush(this.vmParts, mesh);
+  }
+
   public func IsVehicleRemoteControlled() -> Bool {
     return this.vmRemote;
+  }
+
+  // Woken for our traffic (TandemDriveOn): counted.
+  public let vmWoken: Int32;
+
+  public func PhysicsWakeUp() -> Void {
+    this.vmWoken += 1;
+  }
+
+  public func GetAIComponent() -> ref<AIVehicleAgent> {
+    return null;
+  }
+
+  public func GetTotalMass() -> Float {
+    return 1500.0;
   }
 
   public func IsPlayerVehicle() -> Bool {

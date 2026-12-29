@@ -66,14 +66,17 @@
 #include "../runtime.hpp"
 #include "access.hpp"
 #include "guarded.hpp"
+#include "lookkind.hpp"
 #include "posestream.hpp"
 
 #include "tandem/blades.hpp"
 #include "tandem/pillion.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/rigpose.hpp"
+#include "tandem/sleeves.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Box.hpp>
 #include <RED4ext/Scripting/Natives/animRig.hpp>
 
 #include <windows.h>
@@ -85,6 +88,7 @@
 #include <cmath>
 #include <cstring>
 #include <format>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -296,6 +300,10 @@ float g_aimWeight = 0.f;
 // Our V has its launcher out (PoseLauncher), and how long its right arm may
 // be out to the side yet (pose::RestLeft; under g_sourceLock).
 std::atomic_bool g_launcher{false};
+// On a holocall with nothing else to do (PoseCall), and how far its sent pose is
+// in the call's (pose::CallWeight; under g_sourceLock).
+std::atomic_bool g_call{false};
+float g_callWeight = 0.f;
 float g_restLeft = 0.f;
 std::mutex g_sourceLock;
 std::chrono::steady_clock::time_point g_lastSend{};
@@ -350,7 +358,7 @@ void ReadSource(std::uintptr_t object) {
     return;
 
   std::array<std::uint32_t, pose::kBones> index{}, own{};
-  float referenceHips = 1.f, aimWeight = 0.f;
+  float referenceHips = 1.f, aimWeight = 0.f, callWeight = 0.f;
   bool restArm = false;
   {
     std::lock_guard _(g_sourceLock);
@@ -361,6 +369,8 @@ void ReadSource(std::uintptr_t object) {
     aimWeight = g_aimWeight;
     g_restLeft = pose::RestLeft(g_restLeft, g_launcher.load(std::memory_order_relaxed), since);
     restArm = g_restLeft > 0.f;
+    g_callWeight = pose::CallWeight(g_callWeight, g_call.load(std::memory_order_relaxed), since);
+    callWeight = g_callWeight;
     if (g_source.skeleton != skeleton || g_source.signature != signature) {
       g_source = {};
       g_source.skeleton = skeleton;
@@ -380,7 +390,7 @@ void ReadSource(std::uintptr_t object) {
   }
 
   std::array<proto::Quat, pose::kBones> model{};
-  proto::Vec3 hips{};
+  std::array<proto::Vec3, pose::kBones> places{};
   for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
     Transform t{};
     if (!ReadAt(transforms + index[bone] * sizeof(Transform), t)) {
@@ -388,9 +398,9 @@ void ReadSource(std::uintptr_t object) {
       return;
     }
     model[bone] = {t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]};
-    if (bone == pose::kHips)
-      hips = {t.translation[0], t.translation[1], t.translation[2]};
+    places[bone] = {t.translation[0], t.translation[1], t.translation[2]};
   }
+  const auto &hips = places[pose::kHips];
   if (aimWeight > 0.f) {
     // Aiming from a seat: the arms that hold and aim the gun are V's own
     // (its shadow's rest on the door), each in its own model direction.
@@ -410,6 +420,15 @@ void ReadSource(std::uintptr_t object) {
   auto sent = pose::FromModel(model, hips, referenceHips);
   if (restArm)
     pose::RestRightArm(sent);
+  if (callWeight > 0.f) {
+    // The pose that goes out alone: our own V's body, in our mirror or our photo
+    // mode, is not touched.
+    static const int leftArm = pose::BoneIndex("LeftArm"), rightArm = pose::BoneIndex("RightArm"),
+                     elbow = pose::BoneIndex("RightForeArm"), wrist = pose::BoneIndex("RightHand"),
+                     head = pose::BoneIndex("Head");
+    const auto at = [&places](int bone) { return places[static_cast<std::size_t>(bone)]; };
+    pose::HoldCall(sent, {at(leftArm), at(rightArm), at(elbow), at(wrist), at(head)}, callWeight);
+  }
   if (g_ownBehind.load(std::memory_order_acquire) != 0) {
     // Behind a rider: the look its body has no part in (pillion::LookAside).
     std::lock_guard _(g_ownViewLock);
@@ -1228,6 +1247,84 @@ void CommitBlades(std::uintptr_t instance, void *sampled) {
   }
 }
 
+// ---- a partner's gorilla arms under a sleeve (tandem/sleeves.hpp) ----
+
+// As BladeSlot: the arms' own graph instance on one puppet, where its rig has
+// the forearms' bones, and whether a sleeve covers them now.
+struct SleeveSlot {
+  std::atomic<std::uintptr_t> instance{0};
+  std::atomic<std::uint32_t> player{0};
+  std::atomic_bool covered{false};
+  std::mutex lock;
+  std::uintptr_t rigAt = 0;
+  std::uint32_t count = 0;
+  std::array<std::uint32_t, sleeves::kBones> at{};
+  std::array<std::array<float, 2>, sleeves::kBones> aside{}; // where each is under a sleeve
+};
+std::array<SleeveSlot, 8> g_sleeves;
+std::atomic_int g_sleeveCount{0};
+
+// Its rig is the gorilla arms' (every bone by name): where they are.
+bool MapForearms(std::uintptr_t address, SleeveSlot &slot) {
+  if (!IsRig(address))
+    return false;
+  const auto *resource = reinterpret_cast<const RED4ext::anim::Rig *>(address);
+  const auto &names = resource->boneNames;
+  if (names.Size() == 0 || names.Size() > kMaxBones || !resource->referencePoseLS)
+    return false;
+  for (std::size_t b = 0; b < sleeves::kBones; ++b) {
+    const RED4ext::CName wanted(sleeves::kForearms[b].name.data());
+    std::uint32_t i = 0;
+    while (i < names.Size() && names[i] != wanted)
+      ++i;
+    if (i == names.Size())
+      return false;
+    slot.at[b] = i;
+    // (Along x is the forearm's length, for all that these hang from.)
+    const auto &rest = resource->referencePoseLS[i].Translation;
+    slot.aside[b] = {rest.Y * sleeves::kForearms[b].out, rest.Z * sleeves::kForearms[b].out};
+  }
+  slot.rigAt = address;
+  slot.count = names.Size();
+  return true;
+}
+
+// Set, not multiplied: the graph has each at 1. A plate that opens for a blow
+// stays shut under the sleeve.
+void CommitSleeves(std::uintptr_t instance, void *sampled) {
+  if (g_sleeveCount.load(std::memory_order_acquire) <= 0)
+    return;
+  for (auto &slot : g_sleeves) {
+    if (slot.instance.load(std::memory_order_acquire) != instance)
+      continue;
+    if (!slot.covered.load(std::memory_order_acquire))
+      return;
+    const Perf::Scope timed(Work::PoseWrite);
+    const std::unique_lock guard(slot.lock, std::try_to_lock);
+    std::uintptr_t rigAddress = 0, bonesAddress = 0;
+    std::uint32_t count = 0;
+    const auto base = reinterpret_cast<std::uintptr_t>(sampled);
+    if (!guard.owns_lock() || slot.instance.load(std::memory_order_acquire) != instance ||
+        !ReadAt(instance + kInstanceRig, rigAddress) || rigAddress != slot.rigAt ||
+        !ReadAt(base + kSampledCount, count) || count != slot.count ||
+        !ReadAt(base + kSampledBones, bonesAddress) || bonesAddress < 0x10000 ||
+        (bonesAddress & 0xF) != 0)
+      return;
+    auto *bones = reinterpret_cast<Transform *>(bonesAddress);
+    Transform last;
+    if (!CopyOut(&bones[slot.count - 1], &last, sizeof(last)))
+      return;
+    for (std::size_t b = 0; b < sleeves::kBones; ++b) {
+      auto &bone = bones[slot.at[b]];
+      bone.translation[1] = slot.aside[b][0];
+      bone.translation[2] = slot.aside[b][1];
+      for (int axis = 0; axis < 3; ++axis)
+        bone.scale[axis] = sleeves::kForearms[b].scale;
+    }
+    return;
+  }
+}
+
 // alone: nothing: it writes only on bodies bound to a player or an actor.
 void DetourCommit(void *instance, void *params, void *sampled, std::uint32_t lod) {
   const auto address = reinterpret_cast<std::uintptr_t>(instance);
@@ -1244,6 +1341,7 @@ void DetourCommit(void *instance, void *params, void *sampled, std::uint32_t lod
   } else {
     CommitRig(address, sampled);
     CommitBlades(address, sampled);
+    CommitSleeves(address, sampled);
   }
   g_originalCommit(instance, params, sampled, lod);
 }
@@ -1584,6 +1682,135 @@ bool HoldBladesOut(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Ent
   return true;
 }
 
+namespace {
+// A mesh's measure in its bind pose, by its path: read once from the mesh the
+// body already has loaded.
+std::map<std::uint64_t, sleeves::Garment> g_garments;
+
+// What of a garment is read, by its class; a mesh's box by the SDK's place for
+// it. Any other than measured: nothing is (SlimForearms says no).
+struct GarmentLayout {
+  RED4ext::CClass *garment = nullptr;
+  std::size_t mesh = 0, mask = 0;
+  bool ok = false;
+};
+constexpr std::size_t kMeshBox = 0x40;
+const GarmentLayout &GarmentsOf() {
+  static const GarmentLayout s_layout = [] {
+    auto *rtti = RED4ext::CRTTISystem::Get();
+    GarmentLayout layout{rtti->GetClass("entGarmentSkinnedMeshComponent")};
+    auto *mesh = rtti->GetClass("CMesh");
+    auto *box = mesh ? mesh->GetProperty("boundingBox") : nullptr;
+    auto *path = layout.garment ? layout.garment->GetProperty("mesh") : nullptr;
+    auto *mask = layout.garment ? layout.garment->GetProperty("chunkMask") : nullptr;
+    layout.ok = path && mask && box && box->valueOffset == kMeshBox;
+    if (layout.ok) {
+      layout.mesh = path->valueOffset;
+      layout.mask = mask->valueOffset;
+    } else {
+      log::Error(
+          "pose stream: a garment's or a mesh's layout is not 2.51's: sleeves not looked at");
+    }
+    return layout;
+  }();
+  return s_layout;
+}
+
+// Whether a garment of this body goes down to its wrists, and the farthest
+// one. One whose mesh still loads is none yet.
+bool InSleeves(const RED4ext::ent::Entity &body, bool male, sleeves::Garment &widest) {
+  const auto &layout = GarmentsOf();
+  std::vector<sleeves::Garment> worn;
+  for (const auto &component : body.components) {
+    if (!component || !component->isEnabled || !component->GetType()->IsA(layout.garment))
+      continue;
+    const auto at = reinterpret_cast<std::uintptr_t>(component.GetPtr());
+    const auto path = *reinterpret_cast<const std::uint64_t *>(at + layout.mesh);
+    const std::string_view name(component->name.ToString());
+    // Not drawn, whole; and an arm is no sleeve of itself.
+    if (path == 0 || *reinterpret_cast<const std::uint64_t *>(at + layout.mask) == 0 ||
+        name.starts_with("a0_"))
+      continue;
+    auto known = g_garments.find(path);
+    if (known == g_garments.end()) {
+      const auto mesh = LoadedResource(path);
+      if (!mesh || mesh->GetType()->GetName() != "CMesh")
+        continue;
+      const auto *box = reinterpret_cast<const RED4ext::Box *>(
+          reinterpret_cast<std::uintptr_t>(mesh.GetPtr()) + kMeshBox);
+      known = g_garments
+                  .emplace(path, sleeves::Garment{.side = std::max(-box->Min.X, box->Max.X),
+                                                  .top = box->Max.Z,
+                                                  .inner = name.starts_with("t1_")})
+                  .first;
+    }
+    worn.push_back(known->second);
+    if (sleeves::Covers(known->second, male) && known->second.side > widest.side)
+      widest = known->second;
+  }
+  return sleeves::Covered(worn, male);
+}
+} // namespace
+
+bool SlimForearms(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity,
+                  const RED4ext::Handle<RED4ext::ent::Entity> &body, bool male) {
+  static auto *animatedClass = RED4ext::CRTTISystem::Get()->GetClass("entAnimatedComponent");
+  SleeveSlot *slot = nullptr;
+  for (auto &candidate : g_sleeves)
+    if (candidate.player.load() == player && candidate.instance.load() != 0)
+      slot = &candidate;
+  std::uintptr_t instance = 0, rigAddress = 0;
+  SleeveSlot found;
+  if (player != 0 && entity && body && animatedClass && LayoutOk() && GarmentsOf().ok)
+    for (const auto &component : entity->components) {
+      std::uintptr_t candidate = 0;
+      if (component && component->GetType()->IsA(animatedClass) &&
+          ReadAt(reinterpret_cast<std::uintptr_t>(component.GetPtr()) + kComponentInstance,
+                 candidate) &&
+          candidate != 0 && ReadAt(candidate + kInstanceRig, rigAddress) &&
+          MapForearms(rigAddress, found)) {
+        instance = candidate;
+        break;
+      }
+    }
+  if (instance == 0) {
+    if (slot && !entity) { // let go; one not found now may be on the other entity
+      slot->instance.store(0, std::memory_order_release);
+      g_sleeveCount.fetch_sub(1);
+    }
+    return false;
+  }
+  if (!slot || slot->instance.load() != instance || slot->rigAt != found.rigAt) {
+    if (slot) {
+      slot->instance.store(0, std::memory_order_release);
+      g_sleeveCount.fetch_sub(1);
+    }
+    for (auto &candidate : g_sleeves)
+      if (!slot && candidate.instance.load() == 0)
+        slot = &candidate;
+    if (!slot)
+      return false;
+    {
+      std::lock_guard guard(slot->lock);
+      slot->player.store(player, std::memory_order_release);
+      slot->covered.store(false, std::memory_order_release);
+      slot->rigAt = found.rigAt;
+      slot->count = found.count;
+      slot->at = found.at;
+      slot->aside = found.aside;
+    }
+    slot->instance.store(instance, std::memory_order_release);
+    g_sleeveCount.fetch_add(1);
+  }
+  sleeves::Garment widest{};
+  const bool covered = InSleeves(*body.GetPtr(), male, widest);
+  if (slot->covered.exchange(covered, std::memory_order_acq_rel) != covered)
+    log::Info("pose stream: player {}'s forearms {}", player,
+              covered ? std::format("small, under a sleeve {:.2f} m to the side", widest.side)
+                      : std::string("as they are: no sleeve down to the wrist"));
+  return true;
+}
+
 void ClearPoseActors() {
   for (auto &source : g_actorSources)
     if (source.object.exchange(0) != 0)
@@ -1600,6 +1827,9 @@ void ForgetPoseWorld() {
   for (auto &slot : g_blades)
     if (slot.instance.exchange(0) != 0)
       g_bladeCount.fetch_sub(1);
+  for (auto &slot : g_sleeves)
+    if (slot.instance.exchange(0) != 0)
+      g_sleeveCount.fetch_sub(1);
   for (auto &binding : g_bindings)
     binding.instance.store(0, std::memory_order_release);
   ClearPoseActors();
@@ -1711,6 +1941,14 @@ void PoseLauncher(bool drawn) {
               drawn ? "is out: its right arm, which the game leaves out to the side, is sent "
                       "hanging"
                     : "is put away");
+}
+
+void PoseCall(bool holds) {
+  if (g_call.exchange(holds) != holds)
+    log::Info("pose stream: our V {}", holds
+                                           ? "is on a call, its hands free: sent with its hand at "
+                                             "its ear"
+                                           : "is no longer sent in the call's pose");
 }
 
 void PoseStreamReport() {

@@ -5,8 +5,8 @@
 - **World** (`scripts/tandem/World.reds`): the host sends `World` (game
   time in seconds, the weather state's name, paused) on a weather change or
   a clock jump and every 10 s; guests set their clock to the host's when it
-  is more than a minute off and blend to the host's weather over 10 s
-  (Codeware's `WeatherSystem.SetWeather`); never, for 20 s, to a host time
+  is more than a minute off and lay the host's sky ("Weather", below);
+  never, for 20 s, to a host time
   from before a skip both just made (`TandemActivities.UndoesSkip`: the
   host's endpoint sent its pre-skip `World` again behind the host's own
   loading screen and set the partner back 3 h, pair-world 2026-11-29);
@@ -26,6 +26,26 @@
   (not yet run in game).
   Open: a guest whose own quest pins its clock (the guest's quest phases
   are to be suppressed: milestone 6) is corrected again every 10 s.
+- **Weather** (`World.reds` `FollowSky`, core `weather::FollowHost`,
+  `engine/weather.cpp`; research `time.md` §13.541; not run in game): the
+  game names a state from the first instant of a change to it, and a change
+  of its own takes a quarter of an hour of game time (~2 minutes). So
+  `World` says where the host's sky is: the state it goes to (`weather`),
+  the one it leaves (`weatherFrom`), how long the change takes in real
+  seconds (`weatherBlend`) and how far it is (`weatherProgress`; protocol
+  57). It is read as of now, not of when it was said (`weather::AsOf`: the
+  host for a newcomer, a guest from its arrival; never past the end). A guest lays that sky (`engine::LaySky`: the engine's own functions,
+  as a load restores a save's sky) as it joins and after every load and
+  loading screen, whatever its own goes to, in the middle of the host's
+  change when it is in one; at each change of the host's, over the host's
+  time; and again when a word finds it more than 15 % elsewhere in the
+  change (the host skipped time). Before, a guest compared names alone: its
+  own weather changing to the host's state as it joined, it stood a minute
+  in a fog under the host's clear sky (pair-car-paint 2026-12-27), and it
+  took each change in 10 s. An area's own weather stays its place's. Engine
+  feature `weather change`; without it the name alone, set at once at a
+  join and over 10 s at a change. Query `test query sky`; scenario
+  `pair-weather`.
 - **Rain** (`World.reds`, `engine/weather.cpp`, core `weather.hpp`;
   research `time.md` §13.341, §13.342; built 2026-12-11, not run in game):
   how wet the streets are and how big the puddles have grown are the

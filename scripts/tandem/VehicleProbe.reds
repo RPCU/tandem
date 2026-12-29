@@ -115,7 +115,7 @@ public class TandemVehicleProbe {
       if !Equals(this.m_path, "velocity") {
         TandemWheels.Hold(vehicle, true);
       }
-      moved = TandemWheels.Move(vehicle, target, EulerAngles.ToQuat(TandemYawAngles(heading)), ClampF(step, 0.005, 0.2));
+      moved = TandemWheels.Move(vehicle, target, EulerAngles.ToQuat(TandemYawAngles(heading)), ClampF(step, 0.005, 0.2), 0.0);
     }
     if !moved {
       TandemVehicles.Teleport(this.m_game, vehicle, target, TandemYawAngles(heading));

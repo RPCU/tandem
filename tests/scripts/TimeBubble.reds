@@ -14,13 +14,14 @@ public abstract class VmStubsTimeBubble {
     return slow;
   }
 
-  // No slow motion of a mod's.
+  // Core's TimeBubbles::UnexplainedSlow and CoveredSlow, as
+  // tests/timebubble_test.cpp has them.
   public static func TandemNative_TimeUnexplainedSlow(global: Float, explained: Float, isLocal: Bool) -> Float {
-    return 1.0;
+    return isLocal || global <= 0.0 || global >= 0.99 || global >= explained - 0.02 ? 1.0 : MaxF(global, 0.02);
   }
 
   public static func TandemNative_TimeCoveredSlow(unexplained: Float, shared: Float) -> Float {
-    return 1.0;
+    return unexplained < 1.0 && shared < 1.0 && AbsF(unexplained - shared) <= 0.02 ? unexplained : 1.0;
   }
 
   // Player 1 scans ("scans"), and its game is heard ("quiet": no more).
@@ -63,6 +64,7 @@ public abstract class VmStubsTimeBubble {
 
   // No NPC around: core's bubbles have nobody.
   public static func TandemNative_UpdateTimeBubbles(owners: array<Uint32>, scales: array<Float>, ownerPositions: array<Vector4>, npcs: array<Uint32>, npcPositions: array<Vector4>) -> array<TandemTimeChange> {
+    TandemVmSetInt("bubble people", ArraySize(npcs));
     let none: array<TandemTimeChange>;
     return none;
   }
@@ -151,9 +153,24 @@ public func VmDilated(reason: CName) -> Bool {
   return this.IsTimeDilationActive(state, scripts, reason);
 }
 
+public class VmPhotoMode extends PhotoModeSystem {
+  public let vmOn: Bool;
+
+  public func IsPhotoModeActive() -> Bool {
+    return this.vmOn;
+  }
+}
+
+// Our clock moved `ago` seconds before the activities' last look (a skip).
+@addMethod(TandemActivities)
+public func VmMovedClock(now: Float, ago: Float) -> Void {
+  this.m_now = now;
+  this.m_movedAt = now - ago;
+}
+
 public class TandemVmTestTimeBubble {
   // Our V (2) beside player 1, who scans.
-  private static func Begin() -> ref<VmBubbleTimes> {
+  public static func Begin() -> ref<VmBubbleTimes> {
     VmScene.Reset();
     VmScene.Player(7001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     TandemVmSetInt("started", 1);
@@ -169,6 +186,7 @@ public class TandemVmTestTimeBubble {
     times.vmExempt = true;
     times.vmOurV = 1.0;
     TandemVmSet("GetTimeSystem", times);
+    TandemVmSet("GetPhotoModeSystem", new VmPhotoMode());
     return times;
   }
 
@@ -292,5 +310,127 @@ public class TandemVmTestTimeBubble {
     TandemVmAssert(Equals(TandemVmGetStr("said:time"), "0 100"), "said so");
     TandemVmSetTime(120.0);
     TandemVmEqualInt(time.VmSend(game, times), 4, "then nothing more");
+  }
+
+  // A new session's time, nothing said yet, a slow motion under no reason
+  // we know on from 100.
+  private static func Nameless(factor: Float) -> ref<VmBubbleTimes> {
+    let times = TandemVmTestTimeBubble.Begin();
+    TandemVmSetTime(100.0);
+    times.Put(n"nameless", factor);
+    return times;
+  }
+
+  private static func Ours() -> ref<TandemTime> {
+    let time = new TandemTime();
+    time.Start(GetGameInstance());
+    TandemVmSetInt("said:times", 0);
+    return time;
+  }
+
+  private static func SaidMod() -> Bool {
+    return StrContains(TandemVmGetStr("logAll"), "a slow motion of no reason we know");
+  }
+
+  // Another mod's slow motion: shared once it lasts, and until it ends.
+  public static func TestModsSlowIsShared() -> Void {
+    let times = TandemVmTestTimeBubble.Nameless(0.5);
+    let game = GetGameInstance();
+    let time = TandemVmTestTimeBubble.Ours();
+    TandemVmEqualInt(time.VmSend(game, times), 0, "its first tick: not yet known whose");
+    TandemVmSetTime(100.5);
+    TandemVmEqualInt(time.VmSend(game, times), 1, "half a second on: a mod's");
+    TandemVmAssert(Equals(TandemVmGetStr("said:time"), "4 50") && TandemVmTestTimeBubble.SaidMod(), "at its speed, said");
+    times.UnsetTimeDilation(n"nameless");
+    TandemVmEqualInt(time.VmSend(game, times), 2, "over");
+    TandemVmAssert(Equals(TandemVmGetStr("said:time"), "0 100"), "said so");
+  }
+
+  // Photo mode slows our world a tick before the game says it is on, and
+  // may end a tick after: never a mod's.
+  public static func TestPhotoModeIsNoBubble() -> Void {
+    let times = TandemVmTestTimeBubble.Nameless(0.05);
+    let game = GetGameInstance();
+    let photo = TandemVmGet("GetPhotoModeSystem") as VmPhotoMode;
+    let time = TandemVmTestTimeBubble.Ours();
+    time.VmSend(game, times);
+    photo.vmOn = true;
+    TandemVmSetTime(100.02);
+    time.VmSend(game, times);
+    TandemVmSetTime(160.0);
+    time.VmSend(game, times);
+    photo.vmOn = false;
+    TandemVmSetTime(160.02);
+    time.VmSend(game, times);
+    times.UnsetTimeDilation(n"nameless");
+    TandemVmSetTime(160.04);
+    TandemVmEqualInt(time.VmSend(game, times), 0, "nothing to the others");
+    TandemVmAssert(!TandemVmTestTimeBubble.SaidMod(), "no notice");
+  }
+
+  // A mod's bubble ends as we open photo mode, and is back after it.
+  public static func TestPhotoModeOverAMods() -> Void {
+    let times = TandemVmTestTimeBubble.Nameless(0.5);
+    let game = GetGameInstance();
+    let photo = TandemVmGet("GetPhotoModeSystem") as VmPhotoMode;
+    let time = TandemVmTestTimeBubble.Ours();
+    time.VmSend(game, times);
+    TandemVmSetTime(101.0);
+    time.VmSend(game, times);
+    photo.vmOn = true;
+    TandemVmEqualInt(time.VmSend(game, times), 2, "photo mode: no bubble");
+    TandemVmAssert(Equals(TandemVmGetStr("said:time"), "0 100"), "said so");
+    photo.vmOn = false;
+    TandemVmSetTime(110.0);
+    time.VmSend(game, times);
+    TandemVmSetTime(110.5);
+    TandemVmEqualInt(time.VmSend(game, times), 3, "out of it, the mod's still on");
+  }
+
+  // The hub (character, inventory with its doll, map) and a skipped time:
+  // the game's own slow motion, however long; a mod's shared before stays.
+  public static func TestTheGamesOwnScreens() -> Void {
+    let game = GetGameInstance();
+    let times = TandemVmTestTimeBubble.Nameless(0.05);
+    let ui = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UI_System);
+    ui.SetBool(GetAllBlackboardDefs().UI_System.IsInMenu, true);
+    let time = TandemVmTestTimeBubble.Ours();
+    time.VmSend(game, times);
+    TandemVmSetTime(105.0);
+    TandemVmEqualInt(time.VmSend(game, times), 0, "a menu's");
+    ui.SetBool(GetAllBlackboardDefs().UI_System.IsInMenu, false);
+
+    times = TandemVmTestTimeBubble.Nameless(0.5);
+    time = TandemVmTestTimeBubble.Ours();
+    time.VmSend(game, times);
+    TandemVmSetTime(101.0);
+    TandemVmEqualInt(time.VmSend(game, times), 1, "a mod's");
+    ui = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UI_System);
+    ui.SetBool(GetAllBlackboardDefs().UI_System.IsInMenu, true);
+    TandemVmSetTime(101.5);
+    TandemVmEqualInt(time.VmSend(game, times), 1, "still on in a menu: still shared");
+    ui.SetBool(GetAllBlackboardDefs().UI_System.IsInMenu, false);
+  }
+
+  // Our clock moved by a skip: the game slows both games' worlds for one to
+  // eight seconds after it (2026-12-26).
+  public static func TestSkippedTimeIsNoBubble() -> Void {
+    let times = TandemVmTestTimeBubble.Nameless(0.001);
+    let game = GetGameInstance();
+    let acts = new TandemActivities();
+    TandemVmTestTimeBubble.System().m_activities = acts;
+    let time = TandemVmTestTimeBubble.Ours();
+    acts.VmMovedClock(100.0, 0.1);
+    time.VmSend(game, times);
+    acts.VmMovedClock(108.0, 8.1);
+    TandemVmSetTime(108.0);
+    TandemVmEqualInt(time.VmSend(game, times), 0, "the skip's until it ends");
+    times.UnsetTimeDilation(n"nameless");
+    time.VmSend(game, times);
+    times.Put(n"nameless", 0.5);
+    TandemVmSetTime(109.0);
+    time.VmSend(game, times);
+    TandemVmSetTime(109.5);
+    TandemVmEqualInt(time.VmSend(game, times), 1, "the next one is a mod's");
   }
 }

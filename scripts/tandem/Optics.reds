@@ -49,6 +49,9 @@ public class TandemOptics {
   // The partner's puppet, left out of what the look finds while the picture
   // is its eyes' (none: nobody left out). The hooks read it.
   private let m_body: EntityID;
+  // The vehicle that partner sits in, left out the same way: the glass and the
+  // dashboard round its eyes hid the street behind them from our scanner.
+  private let m_theirRide: EntityID;
   // The camera body asked for, live (the picture is its), its fault said.
   private let m_camera: EntityID;
   private let m_cameraAsked: Bool;
@@ -57,6 +60,9 @@ public class TandemOptics {
   // The leave key: pressed while looking, released (OnAction notes it, the
   // tick acts).
   private let m_leaveArmed: Bool;
+  // The scanner or the quickhack panel is up, as of the last frame: the leave
+  // key is theirs (F opens the panel and runs the hack, a pad's X too).
+  private let m_keyTheirs: Bool;
   private let m_leaveAsked: Bool;
   // When the rules were last asked (4 a second), the aim last measured
   // (CheckAim: once a second), what it followed, twice in a row.
@@ -90,6 +96,11 @@ public class TandemOptics {
     return IsDefined(system) ? system.Optics() : null;
   }
 
+  // Our V is held where it stands (no save meanwhile: TandemSystem.HoldsOurV).
+  public func Holds() -> Bool {
+    return this.m_held;
+  }
+
   // Whose optics our V looks through (0: none). Read only: RemoteView.reds
   // asks it from the takeover's hook too.
   public static func Looking(game: GameInstance) -> Uint32 {
@@ -103,11 +114,31 @@ public class TandemOptics {
     return IsDefined(optics) ? optics.m_place : Vector4(0.0, 0.0, 0.0, 0.0);
   }
 
-  // The body whose eyes the picture is: no target, nor in the look's way
-  // (none: the picture is our own).
-  public static func BodyOf(game: GameInstance) -> EntityID {
+  // The body or the vehicle left out that `scanner` (the scanner's own word) or
+  // `target` (what is chosen) is; else the body.
+  public static func LeftOut(game: GameInstance, scanner: EntityID, target: EntityID) -> EntityID {
     let optics = TandemOptics.Of(game);
-    return IsDefined(optics) ? optics.m_body : EntityID.FromHash(0ul);
+    if !IsDefined(optics) {
+      return EntityID.FromHash(0ul);
+    }
+    let theirs = EntityID.IsDefined(optics.m_theirRide) && (scanner == optics.m_theirRide || target == optics.m_theirRide);
+    return theirs ? optics.m_theirRide : optics.m_body;
+  }
+
+  // The vehicle the partner whose eyes we look from sits in (none: on foot, or
+  // our own eyes): no quickhack target of ours, as our own ride is none.
+  public static func TheirRide(game: GameInstance) -> EntityID {
+    let optics = TandemOptics.Of(game);
+    return IsDefined(optics) ? optics.m_theirRide : EntityID.FromHash(0ul);
+  }
+
+  // The world goes, a save loaded mid-look too (Stop does not run then): the
+  // hold and the camera go with it, the audio listener is the game's, not the
+  // world's (whether a load resets it is not measured): given back.
+  public func WorldGoes() -> Void {
+    if this.m_held {
+      GameInstance.GetAudioSystem(this.m_game).SetBDCameraListenerOverride(false);
+    }
   }
 
   // test reset: our own eyes, at once.
@@ -136,7 +167,10 @@ public class TandemOptics {
       return 1;
     }
     let puppet = system.PuppetOf(player);
-    let session = system.InSession() && IsDefined(puppet);
+    // Its body made anew under a look (a stuck seat, another look) is not here
+    // for a moment: it is still a player of ours, and its view still comes.
+    let players = system.PuppetPlayers();
+    let session = system.InSession() && (IsDefined(puppet) || !begin && ArrayContains(players, player));
     let linked = TandemCommsNative.LinkState(player) == 3;
     let elsewhere = TandemElsewhere.IsElsewhere(this.m_game, player);
     let theyLook = TandemOpticsRules.TargetOf(player) != 0u;
@@ -154,7 +188,10 @@ public class TandemOptics {
     let ours = TandemRemoteView.Ours(this.m_game);
     let remote = ours.on && ours.sort != 5;
     let view = TandemOpticsRules.View(player);
-    let silent = view.age < 0.0 ? TandemClock.Real(this.m_game) - this.m_since : view.age;
+    // Since this look began, or its last view if that is later: a second look at
+    // the same partner is not ended by the last view of the first.
+    let looked = TandemClock.Real(this.m_game) - this.m_since;
+    let silent = view.age < 0.0 ? looked : MinF(view.age, looked);
     if begin {
       return TandemOpticsRules.MayLook(session, linked, elsewhere, theyLook, distance, down, mounted, scene, remote, 0.0);
     }
@@ -225,7 +262,7 @@ public class TandemOptics {
     this.m_seen = EntityID.FromHash(0ul);
     this.m_seenAt = 0.0;
     this.ReleaseCamera();
-    this.LeaveOut(EntityID.FromHash(0ul));
+    this.LeaveOutBoth(EntityID.FromHash(0ul), EntityID.FromHash(0ul));
     this.ShowHead(target);
     let v = GetPlayer(this.m_game);
     if IsDefined(v) && this.m_listening {
@@ -266,7 +303,7 @@ public class TandemOptics {
     let name = ListenerAction.GetName(action);
     if Equals(name, n"Choice1") {
       if ListenerAction.IsButtonJustPressed(action) {
-        this.m_leaveArmed = true;
+        this.m_leaveArmed = !this.m_keyTheirs;
       } else if this.m_leaveArmed && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
         this.m_leaveArmed = false;
         this.m_leaveAsked = true;
@@ -281,8 +318,19 @@ public class TandemOptics {
     return false;
   }
 
+  // Our V's scanner or its quickhack panel is up.
+  private static func Scans(v: ref<PlayerPuppet>) -> Bool {
+    let hud = IsDefined(v) ? v.GetHudManager() : null;
+    if IsDefined(hud) && hud.IsQuickHackPanelOpened() {
+      return true;
+    }
+    let psm = IsDefined(v) ? v.GetPlayerStateMachineBlackboard() : null;
+    return IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vision) == 1;
+  }
+
   // Each frame while looking: the rules 4 times a second, the picture.
   private func Watch(now: Float) -> Void {
+    this.m_keyTheirs = TandemOptics.Scans(GetPlayer(this.m_game));
     if this.m_leaveAsked {
       this.m_leaveAsked = false;
       TandemNative.Log("optics: the player leaves the view");
@@ -315,34 +363,52 @@ public class TandemOptics {
     }
   }
 
-  // The partner's puppet as it is now (made anew, gone), out of the look.
+  // The partner's puppet as it is now (made anew, gone), and the vehicle it
+  // sits in (got in, got out), out of the look.
   private func LeaveOutTheirs() -> Void {
+    let none = EntityID.FromHash(0ul);
     let puppet = IsDefined(this.m_system) ? this.m_system.PuppetOf(this.m_target) : null;
-    this.LeaveOut(IsDefined(puppet) ? puppet.GetEntityID() : EntityID.FromHash(0ul));
+    let ride: wref<VehicleObject>;
+    let seated = IsDefined(puppet) && VehicleComponent.GetVehicle(this.m_game, puppet, ride) && IsDefined(ride);
+    this.LeaveOutBoth(IsDefined(puppet) ? puppet.GetEntityID() : none, seated ? ride.GetEntityID() : none);
   }
 
-  // The body the look passes through (none: nobody), as the game leaves a
-  // camera's own body out while V looks through it (Device.
-  // TakeControlOverCamera; §13.414). Our V's look alone; its shots' collision,
-  // everyone's, stays. SeatHacks.reds keeps the scanner's word off it too.
-  private func LeaveOut(body: EntityID) -> Void {
-    if body == this.m_body {
+  // What the look passes through (none: nothing), as the game leaves a camera's
+  // own body out while V looks through it (Device.TakeControlOverCamera;
+  // §13.414) and a driver's car out of the driver's look. Our V's look alone;
+  // its shots' collision, everyone's, stays. SeatHacks.reds keeps the scanner's
+  // word off both too.
+  private func LeaveOutBoth(body: EntityID, ride: EntityID) -> Void {
+    if body == this.m_body && ride == this.m_theirRide {
       return;
     }
     let v = GetPlayer(this.m_game);
-    let targeting = GameInstance.GetTargetingSystem(this.m_game);
-    let known = IsDefined(v) && IsDefined(targeting);
-    if known && EntityID.IsDefined(this.m_body) {
-      targeting.RemoveIgnoredLookAtEntity(v, this.m_body);
+    if body != this.m_body {
+      this.Swap(v, this.m_body, body);
+      this.m_body = body;
+      TandemNative.Log(EntityID.IsDefined(body) ? s"optics: the look passes through the partner's body \(EntityID.ToDebugStringDecimal(body))" : "optics: the look finds every body again");
     }
-    this.m_body = body;
-    if known && EntityID.IsDefined(body) {
-      targeting.AddIgnoredLookAtEntity(v, body);
+    if ride != this.m_theirRide {
+      this.Swap(v, this.m_theirRide, ride);
+      this.m_theirRide = ride;
+      TandemNative.Log(EntityID.IsDefined(ride) ? s"optics: the look passes through the partner's vehicle \(EntityID.ToDebugStringDecimal(ride))" : "optics: the partner is in no vehicle the look passes through");
     }
-    TandemNative.Log(EntityID.IsDefined(body) ? s"optics: the look passes through the partner's body \(EntityID.ToDebugStringDecimal(body))" : "optics: the look finds every body again");
     let hud = IsDefined(v) ? v.GetHudManager() : null;
     if IsDefined(hud) {
       hud.TandemLookAgain();
+    }
+  }
+
+  private func Swap(v: ref<PlayerPuppet>, was: EntityID, now: EntityID) -> Void {
+    let targeting = GameInstance.GetTargetingSystem(this.m_game);
+    if !IsDefined(v) || !IsDefined(targeting) {
+      return;
+    }
+    if EntityID.IsDefined(was) {
+      targeting.RemoveIgnoredLookAtEntity(v, was);
+    }
+    if EntityID.IsDefined(now) {
+      targeting.AddIgnoredLookAtEntity(v, now);
     }
   }
 
@@ -352,8 +418,9 @@ public class TandemOptics {
     let hud = IsDefined(v) ? v.GetHudManager() : null;
     if IsDefined(hud) {
       hud.TandemLookPast(this.m_body);
+      hud.TandemLookPast(this.m_theirRide);
       let seen = hud.TandemLookedAt();
-      if EntityID.IsDefined(seen) && seen != this.m_body {
+      if EntityID.IsDefined(seen) && seen != this.m_body && seen != this.m_theirRide {
         this.m_seen = seen;
         this.m_seenAt = now;
       }
@@ -363,8 +430,10 @@ public class TandemOptics {
   // The partner's view on our camera body (Spectate.reds GuestFrame's way).
   private func Frame() -> Void {
     let view = TandemOpticsRules.View(this.m_target);
-    if !view.on {
-      // None yet, or a gap: the last picture stays (the rules end a long one).
+    // None yet, or a gap: the last picture stays (the rules end a long one).
+    // Nor one of a look before (the plugin draws on it for a second): our own
+    // eyes until a view of this one came.
+    if !view.on || view.age > TandemClock.Real(this.m_game) - this.m_since {
       return;
     }
     let eye = TandemOpticsRules.EyeOf(view.x, view.y, view.z, view.i, view.j, view.k, view.r, this.m_yaw, this.m_pitch);
@@ -459,6 +528,31 @@ public class TandemOptics {
       return "none";
     }
     return s"hidden \(ArraySize(this.m_headParts)) \(this.HeadShown())";
+  }
+
+  // (test) `test query optics eyes`: how far the picture is from the head of the
+  // partner's puppet as drawn, the eyes' lead included (0.3 m), and whether it
+  // sits: "0.31 m on foot"; "none": no picture.
+  public func QueryEyes() -> String {
+    let body = GameInstance.FindEntityByID(this.m_game, this.m_camera);
+    let puppet = IsDefined(this.m_system) ? this.m_system.PuppetOf(this.m_target) : null;
+    if !this.m_cameraLive || !IsDefined(body) || !IsDefined(puppet) {
+      return "none";
+    }
+    let head = TandemOptics.HeadOf(puppet);
+    return s"\(FloatToStringPrec(Vector4.Distance(body.GetWorldPosition(), head), 2)) m \(EntityID.IsDefined(this.m_theirRide) ? "seated" : "on foot")";
+  }
+
+  private static func HeadOf(puppet: ref<GameObject>) -> Vector4 {
+    let head: WorldTransform; // assigned on every path: read only once the slot filled it
+    let body = puppet as ScriptedPuppet;
+    let slots = IsDefined(body) ? body.GetSlotComponent() : null;
+    if IsDefined(slots) && slots.GetSlotTransform(n"Head", head) {
+      return WorldPosition.ToVector4(WorldTransform.GetWorldPosition(head));
+    }
+    let at = puppet.GetWorldPosition();
+    at.Z += 1.65;
+    return at;
   }
 
   private func ShowHead(player: Uint32) -> Void {

@@ -22,7 +22,8 @@ they are judged. A goodbye (`Refused`, `Bye`) is delivered before the
 disconnect that follows it, and a guest's `Bye` removes it at once.
 **One host**: the session is the host's game's. When the host leaves (a
 goodbye) or goes silent for the 5 s, the session ends for every guest with
-a notice ("the host is gone", `Reason-HostGone`), each guest's game gets
+a notice (the log's "the host is gone", on screen "the connection to the host
+was lost", `Reason-HostGone`: a guest whose own line dropped reads it too), each guest's game gets
 its own world back and tries to join again every 5 s (consistency.md,
 "Unplanned disconnects"). Host migration (a guest taking over) is not
 planned: the design has one host (the user, 2026-12-20).
@@ -64,7 +65,8 @@ coming back is newer than what it sent before.
 guest lost without a goodbye (the timeout, ENet's disconnect) is away for
 the grace time, **180 s** in the plugin's and the mock player's hosts
 (`kPlayerGrace`; 0 in the tests' `Timing`, where it leaves at the timeout).
-Its id, name and slot stay (the roster keeps it); everything its game
+Its id, name and slot stay (the roster keeps it), its life is not told to the scripts
+(`Endpoint::OthersHere`: "back up" was said of a downed V as its line went); everything its game
 held, ran or did goes at once as at a leave (`Endpoint::DropPlayer`, with
 `keep`: NPCs and vehicles to heirs, holds, seats, trades, revives, time
 skips, its car's words); it counts in nothing that asks who is here (region
@@ -104,6 +106,65 @@ Tests: "three players: a guest nothing comes from…"
 "a guest's link cut a while…" (`tests/sim_test.cpp`; one party seed in three of
 `sim-fuzz` cuts a guest's link for 4 s), referee `silent.broken`; scenario
 `pair-partner-silent`.
+
+**A number that is not one** (`proto::KeepFinite`, `tandem/finite.hpp`): each
+endpoint looks at every message as it comes, before anything reads it or
+passes it on. One with a NaN or an infinite number (a V at no place, a hit
+of no damage: to the engine as it is, a body teleported nowhere, a health
+pool that stays so in the save) is dropped, never its sender: a game whose
+physics broke may say it. In a list of bodies (`NpcStates`, `TrafficStates`,
+`PropStates`) the bad entry alone goes; `VehicleExit` loses its speed;
+those whose handler mends them (`Elsewhere`, `Activity`, `TimeEffect`,
+`VehicleDamage`, `TrafficHandoverState`) are left to it. Counted
+(`NetCounters::notFinite`), said in the log each minute it grew. An owner
+leaves such an NPC out of its list (`SendNpcStates`), and `sync::Track`, as
+`VehicleTrack`, takes no state past 1 000 km. Tests: "a guest's numbers that
+are none…", "one of our NPCs at no place…" (`tests/endpoint_test.cpp`), "a
+message whose numbers are none…" (`tests/protocol_test.cpp`), "a state no
+body can be in…" (`tests/interpolation_test.cpp`).
+
+**Coming back by itself** (0.5.0, `sessionrules::ComeBack`; not run in game).
+A guest in the host's world (`host_world` on) whose session ends with "the host
+is gone" (5 s without a word: its line, or the host's game) does not go home: it
+waits where it stands, 120 s at most, its net thread trying again a second
+after each try. No loading screen, no code, no choice of a V.
+
+|                         | The guest                                                                                                                                                                                                                                                                                                                                                                                                       | The host and the others                                                                                                                                  |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 5 s                     | "Connection to NAME lost: trying again (N s)", again every 10 s; partners, their cars and the host's people leave its screen; a rider stands beside where its driver's car was                                                                                                                                                                                                                                  | as ever: away, its place kept 180 s, its NPCs and cars to heirs, holds, its trade before a commit, its time bubble over, enemies no longer scaled for it |
+| meanwhile               | walks or drives; safe, no fight, loot, door or talk (`NoCombat`, `NoWorldInteractions`, `Invulnerable`, `TandemStorySystem.WaitTick`); a V in the air is set on the ground under it (`landing::SetDown`); a V down lies there, its count held, 10 s left at least (`revive::DownAtWaiting`), and waits 20 s, no more (`ComeBack::Lies`); its own quests frozen, nothing saved, its V's record written every 5 s | play on                                                                                                                                                  |
+| back                    | "Back with NAME", in place under its id; the join's snapshots bring people, cars, devices and the story; the same record goes on                                                                                                                                                                                                                                                                                | "NAME is back"                                                                                                                                           |
+| gone again within 10 s  | the same 120 s go on                                                                                                                                                                                                                                                                                                                                                                                            | away again                                                                                                                                               |
+| 120 s, a refusal, Leave | home, as a session left (`progression.md`, "The trip home")                                                                                                                                                                                                                                                                                                                                                     | its place kept to its end                                                                                                                                |
+
+- `Leave::Tick` and `Home::Tick` hear "in a session" for as long as it waits
+  (`Saves.reds` `Guest`, `Story.reds` `HostWorldTick`): neither saves the
+  host's world nor begins another record.
+- What our game says to the host only as it changes, and the host forgot with
+  our line, is said again (`TandemStorySystem.SayAgain`: our own gig and its
+  hold of the region; our story flags at every welcome).
+- Only in the host's world: with `host_world` off, or no join's save, our own
+  world is home at once, the player's saves are the game's and the join tries
+  again every 5 s. A save the player loads ends the wait the same way.
+- A goodbye (the host quits, a kick in words) is not waited for.
+- The tries go by the session's secret; through a relay, the first after the loss and
+  then every other one by the host's ID (`net::Rejoin`): a host
+  whose game started again, or whose public address changed, has a new
+  session there. An invite-only host takes its own guests back by the secret they
+  had, said with the ID (`relay.md`, "Host IDs"). A host whose line was down
+  longer than it waits for its relay (20 s) and comes back from another address
+  registers a new session at once (`RelayLink::OnError`, 5). By address: the same address.
+- Tests: `session_rules_test.cpp`, "joining again…" (`relay_test.cpp`), the
+  storm (`sim.md`), `tests/scripts/ComeBack.reds` on the plugin's own code.
+
+**A kind no game has** (`proto::KeepKnown`, same place and count): the game's
+enums a message carries (an attack's type, a stimulus, an NPC's states, a
+journal entry's, a pin's…) go to the engine as they are, which looks tables up
+by them. One past the enum's last value drops the message, or its entry in a
+list; a hand-over loses its state of mind, never its NPC. The last values are
+`tandem/finite.hpp`'s, held against the SDK's as the plugin is built
+(`plugin/src/enums_check.cpp`): a game update that adds one stops the build.
+Test: "a message of a kind no game has…" (`tests/protocol_test.cpp`).
 
 **Names** (`core/include/tandem/names.hpp`, [`presence.md`](presence.md),
 Names): the host sanitizes the name each `Hello` brings (controls and

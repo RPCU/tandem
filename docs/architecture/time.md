@@ -17,7 +17,8 @@
   shows "NAME paused the game" on screen while the world stands still (a
   note of the party HUD's on the HUD layer, set from `TandemPause.Frame`:
   the notification queue and our tick wait for the world; log `hud: paused
-note shown [...]`, to verify in game: `pause`) and in the notifications,
+note shown [...]`, to verify in game: `pause`; a notice only with no HUD
+  layer to draw on, for it would come up once the world runs again),
   and resumes when nobody is paused. A world already paused by a menu of
   its own player's (V's death screen, a vendor) is left paused at the
   resume: the pause is that menu's (a guest's pause and resume unpaused a
@@ -89,7 +90,15 @@ on its remote view|V at X Y Z`.
   `pair-world` refuses it; a mod's slow motion shared before the HUD hid,
   still at that factor, stays shared through it, core
   `TimeBubbles::CoveredSlow`, `time-mod-slowmo`; a local one over it
-  meanwhile ends the share until the HUD is back), a ride's skip (`customFFTimeDilation`, a
+  meanwhile ends the share until the HUD is back), the same with a menu
+  open (`UI_System.IsInMenu`: character, inventory), in a braindance, on a
+  fast travel's trip, and from a skip that moved our clock until that slow
+  motion ends (`GamesOwn`: 1 to 8 s with the HUD shown, told as a mod's on
+  both games of `pair-seated-handover`, 2026-12-26), photo mode (`PhotoMode`:
+  its stop is no bubble, and ends a mod's one while it is on; seen as a
+  mod's 2026-12-26: its 0.05 begins a tick before the game says photo mode
+  is on, so a slow motion is shared only once it has lasted 0.25 s,
+  `Lasting`; script tests, not yet run in game), a ride's skip (`customFFTimeDilation`, a
   speed-up) and our V slowed by another V's bubble (`tandemBubble`) are
   never taken for one. A host cannot take it back (no reason to hold): its
   world stays slowed and the NPCs it shares are exempted, as with
@@ -181,7 +190,8 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
   was in the session before; now the scanner's own dilation (reason
   `focusMode`) makes a bubble exactly as a Sandevistan's does, through the
   same path: `TimeEffect` with `kTimeScanning`, a bubble ability since
-  protocol 7 (`proto::kTimeBubbleAbilities`); the same reach
+  protocol 7 (`proto::kTimeBubbleAbilities`; `kTimeHacking` beside them, a
+  quickhack that uploads, makes none: presence.md, "Eyes"); the same reach
   (`TimeBubbles::kRadius`, 150 m: in single player the scanner slows the
   whole world, as the Sandevistan does, and one reach for every bubble
   keeps the rules one), the same sticky membership, the same slowing of

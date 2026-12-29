@@ -12,6 +12,8 @@
 #include "engine/hooks.hpp"
 #include "engine/lipsync.hpp"
 #include "engine/nodeprops.hpp"
+#include "engine/ownlook.hpp"
+#include "engine/partsguard.hpp"
 #include "engine/pose.hpp"
 #include "engine/posestream.hpp"
 #include "engine/quests.hpp"
@@ -24,6 +26,7 @@
 #include "engine/storychoices.hpp"
 #include "engine/trace.hpp"
 #include "engine/turret.hpp"
+#include "engine/variants.hpp"
 #include "engine/vehiclemove.hpp"
 #include "exceptions.hpp"
 #include "file_work.hpp"
@@ -152,7 +155,7 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
       tandem::plugin::ResolveExceptions();
   }
   // Once, at the first frame: the installed scripts' natives against ours
-  // (a stale r6/scripts/tandem beside a new DLL: scripts_check.hpp).
+  // (stale scripts beside a new DLL: scripts_check.hpp).
   static bool s_nativesChecked = false;
   if (!s_nativesChecked) {
     s_nativesChecked = true;
@@ -179,6 +182,54 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   static ScriptFrame pause{"TandemPause", "pause"};
   pause.Call(game);
   return false; // ignored for the running state
+}
+
+// An older release's scripts, away from ours (compat::SetOldScriptsAside).
+bool OldScriptsStuck(const std::filesystem::path &folder) {
+  using namespace tandem::plugin;
+  using tandem::compat::OldScripts;
+  const auto old = tandem::compat::SetOldScriptsAside(GameDirectoryOf(folder));
+  if (old == OldScripts::SetAside)
+    log::Info("scripts: an older release's, in r6/scripts/tandem, moved to {}",
+              log::Shown(folder / "old-scripts"));
+  return old == OldScripts::Stuck;
+}
+
+// Our scripts, told to RED4ext by us and by nobody else: with no DLL (an
+// antivirus took it, RED4ext is off) redscript never sees them, and the game
+// starts without tandem instead of ending on natives nobody registered
+// (tandem/compat.hpp, ScriptsFolder). Compiled later in the game's start.
+// Without the mods they are written on they stay out, and every other mod's
+// scripts run; no menu of ours is there to say it, so a window does.
+void AddScripts(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle,
+                const tandem::plugin::Runtime::Installation &found, bool oldStuck) {
+  using namespace tandem::plugin;
+  const auto scripts = tandem::compat::ScriptsFolder(found.game);
+  if (oldStuck) {
+    log::Error("scripts: an older release's in r6/scripts/tandem could not be moved away: ours are "
+               "not added, delete that folder");
+    return;
+  }
+  if (scripts.parent_path() == found.game / "r6" / "scripts")
+    return; // redscript finds them there by itself
+  if (!tandem::compat::ScriptsCanCompile(found.facts)) {
+    log::Error("scripts: not added, a mod they need is missing or too old: the game runs without "
+               "tandem");
+    std::string text;
+    for (const auto &problem : found.startup.problems)
+      text += problem + "\n\n";
+    text += "The game starts without co-op. Extract the whole tandem zip into the game's folder "
+            "again.\n\nLe jeu d\u00e9marre sans la coop. Extrayez de nouveau tout le zip de tandem "
+            "dans le dossier du jeu.";
+    std::wstring wide(text.size(), L'\0');
+    wide.resize(static_cast<std::size_t>(
+        MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(),
+                            static_cast<int>(wide.size()))));
+    MessageBoxW(nullptr, wide.c_str(), L"tandem", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+    return;
+  }
+  if (!sdk->scripts->Add(handle, scripts.c_str()))
+    log::Error("scripts: RED4ext did not take {}", log::Shown(scripts));
 }
 
 // What is installed around us, judged and logged once (tandem/compat.hpp):
@@ -296,7 +347,9 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
         log::Warn("{}: bad port {}", tandem::instance::kPortVariable, narrow);
       }
     }
+    const bool oldStuck = OldScriptsStuck(PluginDirectory(handle));
     CheckInstallation(runtime, PluginDirectory(handle));
+    AddScripts(sdk, handle, runtime.installation, oldStuck);
     runtime.ResetChoice();
     // A command left from an earlier run is not for this one.
     std::error_code ignored;
@@ -354,9 +407,19 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // before that system's world attach (an engine race at a load: re.md
     // §13.244). Whatever the role: solo loads too.
     const auto targeting = engine::InstallTargetingGuard(sdk, handle);
+    // Every platform: V's count of who hunts it, which the engine drops at a
+    // death and a V revived in a session needs (engine/stealth.md §13.527).
+    // A pass-through without a session.
+    const auto hunterCount = engine::InstallHunterCount(sdk, handle);
+    // Every platform: V's own shots and blows find another V's body while
+    // friendly fire is on (engine/combat.md §13.562). A pass-through without one.
+    const auto partnerHits = engine::InstallPartnerHits(sdk, handle);
     // Every platform: V's vehicle camera placed for a vehicle that is gone
     // (engine/vehicles.md §13.474). Whatever the role: solo too.
     const auto vehicleCamera = engine::InstallVehicleCameraGuard(sdk, handle);
+    // Every platform: a body with more parts than the engine has room for
+    // (engine/appearance.md §13.533). Whatever the role: solo too.
+    const auto partsGuard = engine::InstallPartsGuard(sdk, handle);
     // Every platform: the crowd managers' spawn, held while another game
     // runs our street (engine/vehicles.md §13.192). A pass-through until then.
     const auto crowdSpawn = engine::InstallCrowdSpawnHook(sdk, handle);
@@ -364,6 +427,13 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // the seat behind a bike's rider (engine/slots.cpp, vehicles.md
     // §13.469). A pass-through until a session gives a bike that seat.
     const auto bikeSeat = engine::InstallBikeSeat(sdk, handle);
+    // Every platform: what the game's customization controllers start by: a
+    // partner's body takes nothing of our V's look (engine/ownlook.hpp).
+    const auto ownLook = engine::InstallOwnLook(sdk, handle);
+    // Every platform: what builds a body's appearance: which variant of its look
+    // the engine rolled, and a copy's told (engine/variants.hpp). It only reads
+    // until a copy is asked in one.
+    const auto lookVariants = engine::InstallLookVariants(sdk, handle);
     // Every platform: every world node's attach and detach, which note the
     // instanced destructible ones (the street's physics props: props.md,
     // "World nodes"). A pass-through for any other node.
@@ -451,14 +521,18 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           "tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
           "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
           "guard {}; kinematic force guard {}; targeting guard {}; crowd spawn {}; node props {}; "
-          "partner riders {}; turret aim {}; radio song {}; vehicle camera guard {}; bike seat {}",
+          "partner riders {}; turret aim {}; radio song {}; vehicle camera guard {}; parts guard "
+          "{}; "
+          "hunter count {}; partner hits {}; "
+          "bike seat {}; own look {}; look variants {}",
           runtime.config.role == Config::Role::Off
               ? std::string("solo, passive")
               : std::format("co-op at load as {}", NameOf(runtime.config.role)),
           hooks,
           runtime.config.recorder ? (runtime.config.recorderFull ? "on (full)" : "on") : "off",
           guard, dismemberment, slide, vehicleTeleport, forceGuard, targeting, crowdSpawn,
-          nodeProps, partnerRiders, turretAim, radioSong, vehicleCamera, bikeSeat ? "on" : "off");
+          nodeProps, partnerRiders, turretAim, radioSong, vehicleCamera, partsGuard, hunterCount,
+          partnerHits, bikeSeat ? "on" : "off", ownLook, lookVariants);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;
@@ -476,9 +550,12 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     Recording::Get().Shutdown();
     engine::RemoveHooks(g_sdk, handle);
     engine::RemoveCrashGuards(g_sdk, handle);
+    engine::RemovePartsGuard(g_sdk, handle);
     engine::RemoveForceGuard(g_sdk, handle);
     engine::RemoveCrowdSpawnHook(g_sdk, handle);
     engine::RemoveBikeSeat(g_sdk, handle);
+    engine::RemoveOwnLook(g_sdk, handle);
+    engine::RemoveLookVariants(g_sdk, handle);
     engine::RemovePartnerRiders(g_sdk, handle);
     engine::RemoveTurretAim(g_sdk, handle);
     engine::RemoveRadioSong(g_sdk, handle);

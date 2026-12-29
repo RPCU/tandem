@@ -8,6 +8,7 @@
 // hand-overs and hands an owner's vehicles on when it goes.
 
 #include "tandem/endpoint.hpp"
+#include "tandem/mods.hpp"
 #include "tandem/traffic.hpp"
 
 #include <algorithm>
@@ -27,6 +28,7 @@ constexpr std::uint64_t kHandoverRetryUs = 1'000'000;
 constexpr int kHandoverTries = 3;
 constexpr std::uint64_t kRefusedUs = 5'000'000;
 constexpr std::size_t kHandoversPerPass = 8;
+constexpr std::uint64_t kDriverSeat = mods::NameHash("seat_front_left");
 
 bool Finite(const proto::Vec3 &v) {
   return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
@@ -546,6 +548,13 @@ void Endpoint::OnTrafficGiven(proto::PlayerId from, proto::TrafficHandoverState 
     DropTraffic(id, out);
     return;
   }
+  if (!Sees(to, from)) {
+    // Never told of it (a partner who has just joined, no link yet), or it let
+    // it go as they parted: nothing of it there to wake, and its riders would
+    // be NPCs nobody announced to it (outcomes-defeat-credit-host, 2026-12-26).
+    ReturnTraffic(id, from, std::move(state), out);
+    return;
+  }
   state.from = from;
   state.handover = 0;
   ++m_trafficHandoversDone;
@@ -605,12 +614,41 @@ void Endpoint::RefuseTraffic(proto::TrafficId id, proto::PlayerId from, proto::P
   // The new owner cannot run it (no body there): back to its giver, whose
   // body is still its proxy, and left alone a while. Never left with
   // nobody: with no giver to take it back, it goes.
+  // Nor one that let it go meanwhile (told of it no more: they parted).
+  const bool told = giver == m_you || Sees(giver, from);
   if (!traffic::GoesBackToGiver((state.handover & proto::kHandoverInherited) != 0,
-                                giver != from && m_players.contains(giver))) {
+                                giver != from && m_players.contains(giver) && told)) {
     DropTraffic(id, out);
     return;
   }
   HandTrafficBack(id, from, giver, std::move(state), out);
+}
+
+void Endpoint::ReturnTraffic(proto::TrafficId id, proto::PlayerId giver,
+                             proto::TrafficHandoverState state, std::vector<SessionEvent> &out) {
+  // It never moved, nor its riders: only its giver, whose game takes its body
+  // for a proxy now, hears that it is its own again; a refusal (no body of it
+  // there any more) lets it go, as anybody's refusal of an inherited one.
+  const auto &spawn = m_traffic.at(id);
+  state.id = id;
+  state.from = std::exchange(state.to, giver);
+  state.handover = proto::kHandoverInherited;
+  state = Sanitized(std::move(state));
+  state.flags = LaneFlags(id, state.flags);
+  if (!Finite(state.position))
+    state.position = spawn.position;
+  const auto now = net::NowUs();
+  m_trafficUnanswered.erase(id);
+  m_trafficHandoffs[id] = {.from = giver, .to = giver, .state = state, .sentUs = now, .tries = 0};
+  m_trafficRefusedUntilUs[id] = now + kRefusedUs;
+  if (giver == m_you) {
+    out.push_back(events::TrafficTake{std::move(state)});
+  } else if (const auto peer = PeerOf(giver)) {
+    // The word first: its give was heard, so this state is no repeat of an
+    // older one (OnGuestMessage).
+    Send(*peer, proto::TrafficOwnership{.id = id, .owner = state.from});
+    Send(*peer, state);
+  }
 }
 
 void Endpoint::HandTrafficBack(proto::TrafficId id, proto::PlayerId refuser, proto::PlayerId giver,
@@ -631,6 +669,20 @@ void Endpoint::HandTrafficBack(proto::TrafficId id, proto::PlayerId refuser, pro
     ShowTrafficTo(*peer, id);
 }
 
+std::uint16_t Endpoint::LaneFlags(proto::TrafficId id, std::uint16_t flags) const {
+  const auto known = m_traffic.find(id);
+  bool lane = known != m_traffic.end() && (known->second.flags & proto::kTrafficLane) != 0;
+  // Killed at its wheel: it drives nowhere.
+  if (lane && (flags & proto::kTrafficParked) != 0)
+    for (const auto &[npc, seat] : m_npcSeats)
+      if (seat.owner == proto::TrafficSeatOwner(id) && seat.seat == kDriverSeat)
+        if (const auto health = m_npcHealth.find(npc);
+            health != m_npcHealth.end() && health->second.health <= 0.f)
+          lane = false;
+  return static_cast<std::uint16_t>(lane ? flags | proto::kTrafficLane
+                                         : flags & ~proto::kTrafficLane);
+}
+
 void Endpoint::MoveTraffic(proto::TrafficId id, proto::PlayerId now,
                            proto::TrafficHandoverState state, std::vector<SessionEvent> &out) {
   const auto was = TrafficOwnerOf(id);
@@ -644,6 +696,7 @@ void Endpoint::MoveTraffic(proto::TrafficId id, proto::PlayerId now,
   // A giver's place no world has: the taker puts it where the record has it.
   if (!Finite(state.position))
     state.position = spawn.position;
+  state.flags = LaneFlags(id, state.flags);
   const proto::TrafficStatus status{
       .id = id,
       .health = state.health,
@@ -811,7 +864,8 @@ bool Endpoint::OnGuestTraffic(net::PeerId peer, proto::PlayerId player,
           [&](const proto::TrafficSpawn &spawn) {
             // A new one of its own range only; one we have is not said twice.
             if (m_traffic.contains(spawn.id) || proto::TrafficOwner(spawn.id) != player ||
-                !Finite(spawn.position) || !Finite(spawn.orientation))
+                regions::TrafficFull(m_traffic, player) || !Finite(spawn.position) ||
+                !Finite(spawn.orientation))
               return true;
             m_traffic[spawn.id] = spawn;
             m_idFloors[player].NoteTraffic(spawn.id);

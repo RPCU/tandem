@@ -90,6 +90,9 @@ inline constexpr const char *kTickSections[] = {
     "npc attitudes",
     "npc look",
     "npc anims",
+    // Inside "drive": what the puppets are heard doing, their flinches, the
+    // party HUD (Presence.reds).
+    "drive presence",
 };
 inline constexpr std::size_t kTickSectionCount = std::size(kTickSections);
 
@@ -100,7 +103,7 @@ enum class Work : std::size_t {
   PoseWrite,      // a puppet's pose written (animation job)
   NetPass,        // one pass of the net thread's loop
   LogWrite,       // a log line written and flushed, its lock's wait included (any thread)
-  VRecordText,    // a guest's V record made text (game thread), per write
+  VRecordText,    // a guest's V record copied for its writer (game thread), per write
   VRecordWrite,   // its write (the writer's thread: tandem/vrecord_writer.hpp)
   Count,
 };

@@ -13,6 +13,8 @@
 #include <RED4ext/Handle.hpp>
 #include <RED4ext/Scripting/Natives/entEntity.hpp>
 
+#include "tandem/guarded.hpp"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -42,11 +44,25 @@ static_assert(__builtin_offsetof(AnimationData, style) == 0x0C);
 static_assert(__builtin_offsetof(AnimationData, time) == 0x28);
 static_assert(__builtin_offsetof(AnimationData, speed) == 0x38);
 
+// What the engine's driver holds of a body (engine size 0x30): filled by its
+// Attach, zeroed by its Detach. Only `component` is read here.
+// (anim::AnimFeature_Locomotion, anim::AnimFeature_CrowdLocomotion,
+// ent::AnimationControllerComponent: base types keep the generated headers out.)
+struct DriverBinding {
+  RED4ext::Handle<RED4ext::ISerializable> locomotion;
+  RED4ext::Handle<RED4ext::ISerializable> crowd;
+  RED4ext::WeakHandle<RED4ext::ISerializable> component;
+};
+static_assert(__builtin_offsetof(DriverBinding, component) == 0x20);
+static_assert(sizeof(DriverBinding) == 0x30);
+
 // The engine's animation driver: binds to an entity's animation controller.
-// Engine size 0x30. Its functions are the engine's, called by hash.
+// Its functions are the engine's, called by hash, each on a binding of the
+// caller's own: the engine takes its move component's lock around our
+// controller's Attach and Detach, not around its send (0x14223a881 on 2.51),
+// and Detach empties the handles field by field (puppets.md §13.641).
 struct AnimationDriver {
   AnimationDriver() = default;
-  ~AnimationDriver();
   AnimationDriver(const AnimationDriver &) = delete;
   AnimationDriver &operator=(const AnimationDriver &) = delete;
 
@@ -60,15 +76,9 @@ struct AnimationDriver {
   // (part of the "puppet movement" feature's check).
   static bool Available();
 
-  // Filled by the engine's Attach, zeroed by its Detach; only `component` is
-  // read here. (anim::AnimFeature_Locomotion, anim::AnimFeature_CrowdLocomotion,
-  // ent::AnimationControllerComponent: base types keep the generated headers out.)
-  RED4ext::Handle<RED4ext::ISerializable> locomotion;
-  RED4ext::Handle<RED4ext::ISerializable> crowd;
-  RED4ext::WeakHandle<RED4ext::ISerializable> component;
-  bool attached{};
+private:
+  Guarded<DriverBinding> m_bound; // empty: not attached
 };
-static_assert(__builtin_offsetof(AnimationDriver, component) == 0x20);
 
 // At the first frame (access.hpp): the clip-length query.
 bool CheckClipLengths();

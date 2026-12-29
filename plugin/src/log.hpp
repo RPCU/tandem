@@ -14,6 +14,7 @@
 #include "perf.hpp"
 
 #include "tandem/hide_codes.hpp"
+#include "tandem/log_budget.hpp"
 
 #include <RED4ext/Api/v1/Logger.hpp>
 #include <RED4ext/Api/v1/PluginHandle.hpp>
@@ -22,6 +23,7 @@
 #include <filesystem>
 #include <format>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace tandem::plugin::log {
@@ -62,6 +64,10 @@ void CloseFile();
 // A line to it, when there is one.
 void ToFile(const char *level, const std::string &message);
 
+// Whether a line of this kind (tandem/log_budget.hpp) is written now; what was
+// left out before is said here. A test game (`log = debug`) takes them all.
+bool Within(std::uint64_t kind, std::string_view like);
+
 // An info line whatever the level (asked for: tools/game.sh cmd perf).
 template <class... Args> void Always(std::format_string<Args...> format, Args &&...args) {
   if (!g_logger)
@@ -90,8 +96,11 @@ template <class... Args> void Debug(std::format_string<Args...> format, Args &&.
     Observe('D', message);
 }
 
-template <class... Args> void Info(std::format_string<Args...> format, Args &&...args) {
-  const bool logged = g_logger && Enabled(Level::Info);
+// `kind`, `like`: Within's.
+template <class... Args>
+void InfoOf(std::uint64_t kind, std::string_view like, std::format_string<Args...> format,
+            Args &&...args) {
+  const bool logged = g_logger && Enabled(Level::Info) && Within(kind, like);
   if (!logged && !Observing())
     return;
   const auto message = Written(std::format(format, std::forward<Args>(args)...));
@@ -104,8 +113,13 @@ template <class... Args> void Info(std::format_string<Args...> format, Args &&..
     Observe('I', message);
 }
 
+template <class... Args> void Info(std::format_string<Args...> format, Args &&...args) {
+  InfoOf(KindOfFormat(format.get()), format.get(), format, std::forward<Args>(args)...);
+}
+
 template <class... Args> void Warn(std::format_string<Args...> format, Args &&...args) {
-  const bool logged = g_logger && Enabled(Level::Warn);
+  const bool logged =
+      g_logger && Enabled(Level::Warn) && Within(KindOfFormat(format.get()), format.get());
   if (!logged && !Observing())
     return;
   const auto message = Written(std::format(format, std::forward<Args>(args)...));

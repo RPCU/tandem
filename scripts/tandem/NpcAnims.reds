@@ -279,6 +279,8 @@ public class TandemNpcAnimSent {
 // applied.
 public class TandemNpcAnimProxy {
   public let npc: Uint32;
+  // Its place among the proxies as last found (TandemNpcs.ProxyPlace).
+  public let place: Int32;
   public let anim: TandemNpcAnim;
   public let dirty: Bool;
   public let applied: Bool;
@@ -1399,7 +1401,11 @@ public class TandemNpcAnims {
       // lookup walks every proxy; 160 of them made the guest's NPC section
       // 3 ms a tick at kabuki-market, 2026-11-23).
       let seatDue = now - proxy.seatCheckedAt >= 0.5 || now < proxy.seatCheckedAt;
-      let body = proxy.dirty || seatDue || this.SpotDue(proxy, now) ? this.Body(proxy.npc) : null;
+      let body: ref<ScriptedPuppet>;
+      if (proxy.dirty || seatDue || this.SpotDue(proxy, now)) && IsDefined(this.m_npcs) {
+        proxy.place = this.m_npcs.ProxyPlace(proxy.npc, proxy.place);
+        body = this.m_npcs.ReadyProxyAt(proxy.place);
+      }
       if IsDefined(body) {
         // Seated or not: twice a second (a mount changes rarely).
         if seatDue {

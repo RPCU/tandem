@@ -224,6 +224,75 @@ std::string Redact(std::string text, const std::filesystem::path &game) {
   return text;
 }
 
+std::vector<std::string> JoinedNames(std::string_view ini, std::string_view recent) {
+  std::vector<std::string> names;
+  constexpr std::string_view kSpace = " \t\r;#";
+  // `host` or `host:port`, with what may stand around it.
+  const auto note = [&](std::string_view target) {
+    target.remove_prefix(std::min(target.find_first_not_of(kSpace), target.size()));
+    target = target.substr(0, target.find_first_of(kSpace));
+    target = target.substr(0, target.find(':'));
+    const bool named = std::ranges::any_of(target, [](char c) {
+      const char low = Lower(c);
+      return low >= 'a' && low <= 'z';
+    });
+    if (named && target != "localhost" && std::ranges::find(names, target) == names.end())
+      names.emplace_back(target);
+  };
+  const auto lines = [](std::string_view text, auto &&each) {
+    while (!text.empty()) {
+      const auto end = text.find('\n');
+      each(text.substr(0, end));
+      text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
+    }
+  };
+  lines(ini, [&](std::string_view line) {
+    const auto equals = line.find('=');
+    if (equals == std::string_view::npos)
+      return;
+    auto key = line.substr(0, equals);
+    key.remove_prefix(std::min(key.find_first_not_of(kSpace), key.size()));
+    key = key.substr(0, key.find_first_of(kSpace));
+    if (key == "address" || key == "last_address")
+      note(line.substr(equals + 1));
+  });
+  // [id:HEX ]address:port[ name], or a code in the address's place (hosts.cpp).
+  lines(recent, [&](std::string_view line) {
+    if (line.starts_with("id:"))
+      line.remove_prefix(std::min(line.find(' '), line.size()));
+    line.remove_prefix(std::min(line.find_first_not_of(' '), line.size()));
+    if (!line.starts_with("code:") && !line.starts_with('#') && !line.starts_with(';'))
+      note(line);
+  });
+  return names;
+}
+
+std::string HideNames(std::string text, const std::vector<std::string> &names) {
+  constexpr std::string_view kHidden = "<address>";
+  const auto inName = [](char c) {
+    const char low = Lower(c);
+    return IsDigit(c) || (low >= 'a' && low <= 'z') || c == '-' || c == '_';
+  };
+  for (const auto &name : names) {
+    const bool dotted = name.find('.') != std::string::npos;
+    for (std::size_t at = 0; !name.empty() && at + name.size() <= text.size(); ++at) {
+      if (Lower(text[at]) != Lower(name[0]) ||
+          !std::equal(name.begin(), name.end(), text.begin() + static_cast<std::ptrdiff_t>(at),
+                      [](char a, char b) { return Lower(a) == Lower(b); }))
+        continue;
+      const auto end = at + name.size();
+      if ((at > 0 && (inName(text[at - 1]) || text[at - 1] == '.')) ||
+          (end < text.size() && inName(text[end])))
+        continue;
+      if (!dotted && !(end + 1 < text.size() && text[end] == ':' && IsDigit(text[end + 1])))
+        continue;
+      text.replace(at, name.size(), kHidden);
+      at += kHidden.size() - 1;
+    }
+  }
+  return text;
+}
+
 std::string RedactIni(std::string_view ini, const std::filesystem::path &game) {
   std::string out;
   while (!ini.empty()) {
@@ -241,6 +310,9 @@ std::string RedactIni(std::string_view ini, const std::filesystem::path &game) {
       key.remove_suffix(1);
     if (line.find('=') != std::string_view::npos && (key == "relay_token" || key == "join"))
       out += std::format("{}= <removed>\n", line.substr(0, line.find('=')));
+    else if (line.find('=') != std::string_view::npos &&
+             (key == "address" || key == "last_address") && !JoinedNames(line, {}).empty())
+      out += std::format("{}= <address>\n", line.substr(0, line.find('=')));
     else
       out += std::format("{}\n", line);
   }
@@ -354,22 +426,32 @@ Result Write(const Options &options) {
     entries.push_back({std::move(name), std::move(text)});
   };
 
+  const auto plugin = game / "red4ext" / "plugins" / "tandem";
+  const auto ini = ReadTail(plugin / "tandem.ini", kLogBytes);
+  const auto joined = JoinedNames(ini, ReadTail(plugin / "recent.txt", kLogBytes));
+  const auto clean = [&](std::string text) {
+    return Redact(HideNames(std::move(text), joined), game);
+  };
+
   add("versions.txt", options.versions);
   const auto logs = game / "red4ext" / "logs";
   const auto ours = Newest(logs, "tandem-");
   if (!ours.empty())
-    add("tandem.log", Redact(ReadTail(ours[0], kLogBytes), game));
+    add("tandem.log", clean(ReadTail(ours[0], kLogBytes)));
   if (ours.size() > 1)
-    add("tandem.previous.log", Redact(ReadTail(ours[1], kLogBytes), game));
+    add("tandem.previous.log", clean(ReadTail(ours[1], kLogBytes)));
   if (const auto loader = Newest(logs, "red4ext-"); !loader.empty())
     add("red4ext.log", Redact(TailLines(ReadTail(loader[0], kLogBytes), kTailLines), game));
   add("redscript.log",
       Redact(TailLines(ReadTail(game / "r6" / "logs" / "redscript_rCURRENT.log", kLogBytes),
                        kTailLines),
              game));
-  const auto plugin = game / "red4ext" / "plugins" / "tandem";
-  add("tandem.ini", RedactIni(ReadTail(plugin / "tandem.ini", kLogBytes), game));
-  add("last-session.txt", Redact(ReadTail(plugin / "last-session.txt", kLogBytes), game));
+  add("tandem.ini", HideNames(RedactIni(ini, game), joined));
+  add("last-session.txt", clean(ReadTail(plugin / "last-session.txt", kLogBytes)));
+  // The game that froze was killed: started again, its report is the
+  // previous one (stall::Start).
+  add("stall.log", clean(ReadTail(plugin / "stall.log", kLogBytes)));
+  add("stall.previous.log", clean(ReadTail(plugin / "stall.prev.log", kLogBytes)));
 
   if (entries.empty()) {
     result.error = "nothing to report: no log, no tandem.ini";

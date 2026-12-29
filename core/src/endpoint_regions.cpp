@@ -136,6 +136,30 @@ void Endpoint::ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owne
       Send(peer, corpse);
 }
 
+bool Endpoint::PassSeen(const proto::CorpseSeen &seen, proto::PlayerId from) {
+  const auto body = m_corpseOwner.find(seen.npc);
+  if (body == m_corpseOwner.end() || (body->second == from) != seen.bodies.empty())
+    return false; // no body, asked by who does not own it, or answered by who does
+  const auto witnesses = m_corpseWitnesses.find(seen.npc);
+  const auto shows = [&](proto::PlayerId player) {
+    return Sees(player, body->second) &&
+           (witnesses == m_corpseWitnesses.end() || witnesses->second.contains(player));
+  };
+  if (!seen.bodies.empty()) {
+    if (from != m_you && !shows(from))
+      return false;
+    if (body->second == m_you)
+      return true;
+    if (const auto peer = PeerOf(body->second))
+      Send(*peer, seen);
+    return false;
+  }
+  for (const auto &[peer, player] : m_playerOfPeer)
+    if (player != from && shows(player))
+      Send(peer, seen);
+  return from != m_you && Sees(m_you, from);
+}
+
 void Endpoint::NoteDeathPose(const proto::CorpsePose &corpse, std::vector<SessionEvent> &out) {
   // Host: an owner's body at rest whose NPC is a death of the ledger: kept
   // with it and told to everyone by the entity every game knows, for the
@@ -846,9 +870,10 @@ void Endpoint::OnGiven(proto::PlayerId from, proto::NpcHandoverState state,
     kept = std::move(pending->second.kept);
     m_handovers.erase(pending);
   }
-  if (to == from || !m_players.contains(to)) {
-    // Whoever it was for has left: the giver's body is a proxy now, so the
-    // NPC goes rather than stay with nobody running it.
+  if (to == from || !m_players.contains(to) || !Sees(to, from)) {
+    // Whoever it was for has left, or was never told of it (no link: it would
+    // refuse it): the giver's body is a proxy now, so the NPC goes rather than
+    // stay with nobody running it.
     DropNpc(npc, out);
     TellKept(npc, kept);
     return;
@@ -1027,12 +1052,15 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
                   kept->second.appearance == spawn.appearance)
                 return true;
               kept->second.appearance = spawn.appearance;
+              kept->second.variant = spawn.variant;
               ShareNpc(spawn, player, peer);
               if (here)
                 out.push_back(events::HostNpcSpawn{spawn});
               return true;
             }
-            if (regions::Announcer(spawn.npc) != player)
+            // (Its bodies count too: one killed as it is announced stays in that record.)
+            if (regions::Announcer(spawn.npc) != player || regions::NpcsFull(m_npcs, player) ||
+                regions::NpcsFull(m_corpseOwner, player))
               return true;
             m_corpseOwner.erase(spawn.npc);
             m_corpseWitnesses.erase(spawn.npc);
@@ -1262,9 +1290,13 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             return true;
           },
           [&](const proto::Crime &crime) {
-            // A witness that game runs, or one it does not share (0). (Never
-            // its own V: RouteToPlayer.)
-            if ((crime.npc == 0 || owns(crime.npc)) && RouteToPlayer(crime.player, crime, player))
+            // A witness that game runs, or one it does not share (0): that one
+            // nobody can check, so the V it saw must be where that game has
+            // people at all. (Never its own V: RouteToPlayer.)
+            const bool theirs = crime.npc != 0
+                                    ? owns(crime.npc)
+                                    : PlayersApart(player, crime.player) <= regions::kWitnessReach;
+            if (theirs && RouteToPlayer(crime.player, crime, player))
               out.push_back(events::CrimeReported{crime});
             return true;
           },

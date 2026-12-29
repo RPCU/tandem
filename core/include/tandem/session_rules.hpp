@@ -7,7 +7,10 @@
 // values, asks `TandemSessionRules` (plugin/src/coop_natives.cpp,
 // CoopNatives.reds) and does what they answer.
 
+#include <algorithm>
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <string_view>
 
 namespace tandem::sessionrules {
@@ -19,6 +22,20 @@ inline constexpr std::int32_t kInSession = 3, kRetrying = 4, kFailed = 5;
 // tandem, the session full, a game without Phantom Liberty), or the relay
 // knows no session by that code.
 bool JoinRefused(std::string_view detail);
+
+// How a session we were in ended, by its reason (events::Ended), for what a
+// guest reads once home: its scripts are made anew by the load between.
+// Nothing of it a goodbye says is a lost line ("the host is gone": nothing
+// heard for 5 s; the relay gone under it).
+enum class End : std::int32_t { WeLeft = 0, Lost = 1, HostEnded = 2 };
+End EndOf(std::string_view reason);
+
+// What a join by code given up after its last try says (net_thread.cpp): why
+// that try failed (no answer from the relay, the host silent, too many
+// tries). A code nobody has is a refusal, said at its first answer; told of
+// the code all the same, the player asked a friend for another when it was
+// their own line that was down.
+std::string_view GivenUpByCode(std::string_view last);
 
 // What the join's watch does now, as bits (WatchJoin): the host could not
 // open (said once); a join given up on the plugin's word (it stopped
@@ -34,6 +51,47 @@ inline constexpr float kJoinGiveUpAfter = 60.f; // seconds of the world's time s
 // reason said last; `sinceLoad`: the world's seconds since the load.
 std::uint32_t WatchJoin(std::int32_t role, std::int32_t state, bool arriving, bool hostFailSaid,
                         std::string_view detail, std::string_view said, float sinceLoad);
+
+// A guest whose line is lost waits where it stands (session.md, "Coming back
+// by itself"): in the host's world still, its own story frozen, its V's record
+// written on, no load, while the net thread tries again. It ends by the
+// welcome (Back), the player's leave or a host that refuses us (Over), or
+// after kComeBackWithinUs. The host keeps our place longer (kPlayerGrace).
+class ComeBack {
+public:
+  static constexpr std::uint64_t kWithinUs = 120'000'000;
+  // ...with our V down: nothing tells a host whose game crashed from a line
+  // lost for a moment, and a V lies through no more than this for it.
+  static constexpr std::uint64_t kLyingUs = 20'000'000;
+  static constexpr std::uint64_t kHeldUs = 10'000'000;
+  static constexpr std::uint64_t kTryEveryUs = 1'000'000; // from one try's end to the next
+  // A session we were in ended so, now: true when we wait for it (a line lost
+  // or a host's game gone without a word; a goodbye is the host's choice).
+  // `inHostsWorld`: the host's world applied to ours. Else (host_world off, or
+  // no join's save) our own world is home already: nothing to wait in.
+  bool Lost(std::string_view why, bool inHostsWorld, std::string host, std::uint64_t nowUs);
+  // A try ended so: a host that says no in words ends the wait.
+  void Tried(std::string_view why);
+  // In the session again. A line that comes and goes: lost again within
+  // kHeldUs, the same two minutes go on.
+  void Back(std::uint64_t nowUs);
+  void Over() { *this = {}; }
+  // Our V lies down or out through this wait: kLyingUs from the loss at most.
+  void Lies() { m_lies = true; }
+  bool Waits(std::uint64_t nowUs) const { return !m_backUs && m_untilUs && nowUs < Until(); }
+  // Seconds left (0: not waiting), and whom for.
+  float Left(std::uint64_t nowUs) const;
+  const std::string &Host() const { return m_host; }
+
+private:
+  std::uint64_t Until() const {
+    return m_lies ? std::min(*m_untilUs, m_lostUs + kLyingUs) : *m_untilUs;
+  }
+  std::optional<std::uint64_t> m_untilUs, m_backUs;
+  std::uint64_t m_lostUs{};
+  bool m_lies{};
+  std::string m_host;
+};
 
 // The host's join code on screen (ShowCode): 0 nothing, 1 the code (new
 // or changed), 2 the relay's problem (no code: said once per problem).

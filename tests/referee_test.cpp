@@ -38,8 +38,9 @@ bool Broke(Referee &referee, std::string_view rule, bool hint = false) {
 
 // A guest's referee, welcomed as player 2 by host 1, with a roster.
 // `silence`: a host that stops sending digests is told too.
-Referee Guest(bool silence = false, std::uint64_t now = kSecond) {
+Referee Guest(bool silence = false, std::uint64_t now = kSecond, std::uint64_t onePostUs = 0) {
   Referee::Options options;
+  options.limits.onePostUs = onePostUs;
   if (!silence)
     options.limits.digestSilenceUs = 1'000'000 * kSecond;
   Referee referee(false, options);
@@ -99,6 +100,36 @@ TEST_CASE("referee: a region of a V's shape has one target, never none") {
   referee.Received(2, proto::Appearance{.revision = 2, .shape = {{1, 2}, {1, 3}}}, kSecond);
   referee.Received(2, proto::Appearance{.revision = 3, .shape = {{1, 0}}}, kSecond);
   CHECK(Rules(referee) == std::vector<std::string>(2, "value.range"));
+}
+
+TEST_CASE("referee: drawn arms are of an arm cyberware the V wears") {
+  auto referee = Host();
+  referee.Received(2, proto::Appearance{.revision = 1, .drawnArms = 1, .drawn = {{1, 2}}}, kSecond);
+  referee.Received(2, proto::Appearance{.revision = 2, .drawnArms = 4}, kSecond); // not read
+  CHECK(Rules(referee).empty());
+  referee.Received(2, proto::Appearance{.revision = 3, .drawn = {{1, 2}}}, kSecond);
+  referee.Received(2, proto::Appearance{.revision = 4, .drawnArms = 5}, kSecond);
+  CHECK(Rules(referee) == std::vector<std::string>(2, "value.range"));
+  // A style's colours: of arms it has, two of them.
+  auto colours = Host();
+  colours.Received(
+      2, proto::Appearance{.revision = 1, .drawnArms = 2, .armColours = proto::kArmColoursOn | 7},
+      kSecond);
+  CHECK(Rules(colours).empty());
+  colours.Received(2, proto::Appearance{.revision = 2, .armColours = proto::kArmColoursOn},
+                   kSecond);
+  colours.Received(2, proto::Appearance{.revision = 3, .drawnArms = 2, .armColours = 7}, kSecond);
+  CHECK(Rules(colours) == std::vector<std::string>(2, "value.range"));
+}
+
+TEST_CASE("referee: an NPC's variant is one of a look") {
+  auto referee = Host();
+  const auto npc = regions::MakeNpcId(2, 1);
+  referee.Received(2, proto::NpcSpawn{.npc = npc, .record = 1, .appearance = 5, .variant = 6},
+                   kSecond);
+  CHECK_FALSE(Broke(referee, "value.range"));
+  referee.Received(2, proto::NpcSpawn{.npc = npc + 1, .record = 1, .variant = 6}, kSecond);
+  CHECK(Broke(referee, "value.range"));
 }
 
 TEST_CASE("referee: every owner sends its NPCs' motion, numbered and within its rate") {
@@ -1111,6 +1142,7 @@ TEST_CASE("referee: an NPC's hit says it is an enemy's, a V's area hit never") {
                  kSecond);
   guest.Received(1, proto::AreaHit{.from = 1, .player = 2, .flags = proto::kHitCannotKill},
                  kSecond);
+  guest.Received(1, proto::AreaHit{.from = 1, .player = 2, .flags = proto::kHitSameShot}, kSecond);
   CHECK(Rules(guest).empty());
   guest.Received(1, proto::PlayerHit{.player = 2, .physical = 1.f, .flags = 128}, kSecond);
   guest.Received(1, proto::AreaHit{.from = 1, .player = 2, .flags = proto::kHitByEnemy}, kSecond);
@@ -3592,6 +3624,49 @@ TEST_CASE(
   CHECK(Rules(guest).empty());
   guest.Tick(26 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
+  // The host's handed to player 3, which runs its own of it: one of the two
+  // gives way there in the same time; if none does, it is told.
+  constexpr proto::NpcId kHosts3 = 7, kThirds3 = (2u << 24) | 7u;
+  guest.Received(1, proto::NpcSpawn{.npc = kThirds3, .record = 1}, 40 * kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = kThirds3, .entity = 0xE4}, 40 * kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = kHosts3, .record = 1}, 40 * kSecond);
+  guest.Received(1, proto::NpcOwner{.npc = kHosts3, .owner = 3}, 40 * kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = kHosts3, .entity = 0xE4}, 40 * kSecond);
+  guest.Tick(41 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Tick(45 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
+}
+
+TEST_CASE("referee: two members of one community entry at one post are one person twice") {
+  // A guest linked with the host; three alike at a corner, each named under
+  // an id of its own (regions::PlacedMember).
+  auto guest = Guest(false, kSecond, 3 * kSecond);
+  guest.Received(1, proto::Regions{.revision = 1, .pairs = {1, 1, 2, 2, 3, 3, 1, 2, 1, 3, 2, 3}},
+                 kSecond);
+  const auto placed = [&](proto::NpcId npc, std::uint64_t entity, float x, std::uint64_t atUs) {
+    guest.Received(1, proto::NpcSpawn{.npc = npc, .record = 1, .position = {x, 0.f, 0.f}}, atUs);
+    guest.Received(1, proto::NpcPlaced{.npc = npc, .entity = entity}, atUs);
+  };
+  constexpr std::uint64_t kEntry = 0xE0000;
+  placed(5, kEntry, 0.f, kSecond);
+  placed(6, kEntry + 1, 1.9f, kSecond);
+  guest.Tick(9 * kSecond);
+  CHECK(Rules(guest).empty()); // side by side: two people
+  // The host's own copy streamed in again beside the one it took over, and
+  // was announced: one owner, one person, two numbers.
+  placed(7, kEntry + 2, 0.3f, 10 * kSecond);
+  guest.Tick(12 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Tick(16 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.one-person"});
+  // Another game's, gone in time (a twin that gave way): nothing.
+  constexpr proto::NpcId kThirds = (2u << 24) | 5u;
+  placed(kThirds, kEntry + 3, 2.1f, 17 * kSecond);
+  guest.Tick(18 * kSecond);
+  guest.Received(1, proto::NpcGone{.npc = kThirds, .reason = proto::kGoneAway}, 19 * kSecond);
+  guest.Tick(25 * kSecond);
+  CHECK(Rules(guest).empty());
 }
 
 TEST_CASE("referee: levels, rules, visuals and links carry values their versions know") {
@@ -3601,12 +3676,17 @@ TEST_CASE("referee: levels, rules, visuals and links carry values their versions
   host.Received(2, proto::Link{.revision = 1, .mode = proto::LinkMode::Listed, .players = {1}},
                 kSecond);
   host.Received(2, proto::Install{.build = "0.2.0"}, kSecond);
+  host.Received(2,
+                proto::Presence{.revision = 1,
+                                .flags = proto::kPresenceNoticed | proto::kPresenceGuarded |
+                                         proto::kPresenceRecord | proto::kPresenceCall},
+                kSecond);
   CHECK(Rules(host).empty());
   host.Received(2, proto::PlayerLevel{.level = 0}, kSecond);
   host.Received(2, proto::StatusVisuals{.revision = 2, .records = {9, 5}}, kSecond);
   host.Received(2, proto::Link{.revision = 2, .mode = static_cast<proto::LinkMode>(7)}, kSecond);
-  host.Received(2, proto::Presence{.revision = 1, .flags = 0x80}, kSecond);
-  CHECK(Rules(host) == std::vector<std::string>(4, "value.range"));
+  CHECK(Rules(host) ==
+        std::vector<std::string>(3, "value.range")); // (every presence flag is known)
 
   auto guest = Guest();
   guest.Received(1, proto::Rules{.flags = proto::kRuleFriendlyFire}, kSecond);
@@ -3743,6 +3823,12 @@ TEST_CASE("referee: the host's rain wetness is 0..1 or none") {
       1, proto::World{.revision = 4, .rainMoisture = std::numeric_limits<float>::quiet_NaN()},
       kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.not-finite"});
+  // Its change of weather: 0..1 of it done, over a time.
+  guest.Received(1, proto::World{.revision = 5, .weatherBlend = 60.f, .weatherProgress = 0.5f},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::World{.revision = 6, .weatherProgress = 2.f}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
 }
 
 TEST_CASE("referee: the objectives are the host's story, each once") {
@@ -3927,6 +4013,16 @@ TEST_CASE("referee: a silent guest is the host's word, of another guest of the r
   CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
 }
 
+TEST_CASE("referee: a guest's own gig is its word to the host alone") {
+  auto host = Host();
+  host.Received(2, proto::OwnGig{.player = 2, .quest = 7}, kSecond);
+  host.Received(2, proto::OwnGig{.player = 2}, 2 * kSecond);
+  CHECK(Rules(host).empty());
+  auto guest = Guest();
+  guest.Received(1, proto::OwnGig{.player = 3, .quest = 7}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.guest-only"});
+}
+
 TEST_CASE("referee: a player away keeps its place, its words over until it is back") {
   const auto camera = static_cast<std::uint32_t>(proto::RemoteSort::Camera);
   auto guest = Guest();
@@ -3975,4 +4071,29 @@ TEST_CASE("referee: a twitch whose spawn its host could not resend is not told")
   talking.Received(1, proto::NpcHealth{.npc = 7, .health = 0.5f}, 8 * kSecond);
   talking.Tick(8'500'000);
   CHECK(Rules(talking) == std::vector<std::string>{"ids.unknown-npc"});
+}
+
+TEST_CASE("referee: how a body lies is asked by its owner, answered once by another") {
+  const std::vector<proto::RagdollBody> bodies{
+      {.offset = {0, 0, 10}, .rotation = {0, 0, 0, 32767}}};
+  auto host = Host();
+  host.Sent(0, proto::NpcSpawn{.npc = 1, .record = 1}, kSecond);
+  host.Sent(0, proto::NpcGone{.npc = 1, .reason = proto::kGoneDead}, kSecond);
+  // Unasked; then asked, once each.
+  host.Received(2, proto::CorpseSeen{.player = 2, .npc = 1, .bodies = bodies}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"reply.unasked"});
+  host.Sent(2, proto::CorpseSeen{.player = 1, .npc = 1}, kSecond);
+  host.Received(2, proto::CorpseSeen{.player = 2, .npc = 1, .bodies = bodies}, 2 * kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::CorpseSeen{.player = 2, .npc = 1, .bodies = bodies}, 4 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"oneshot.corpse-seen-twice"});
+  // A guest asks of its own NPCs alone.
+  host.Received(2, proto::CorpseSeen{.player = 2, .npc = 1}, 5 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+  // Asked by the host of its NPC: a guest hears it.
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 1, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcGone{.npc = 1, .reason = proto::kGoneDead}, kSecond);
+  guest.Received(1, proto::CorpseSeen{.player = 1, .npc = 1}, kSecond);
+  CHECK(Rules(guest).empty());
 }

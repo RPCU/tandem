@@ -14,6 +14,7 @@
 #include "tandem/protocol.hpp"
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -43,6 +44,12 @@ std::vector<proto::ShapePart>
 CollectShape(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
              bool male, std::string_view arms);
 
+// The keys `state`'s own V puts on as an arm cyberware is drawn: of its groups
+// (puppets::DrawnGroup, ElementGroup). Empty when it has none or is unusable.
+std::vector<proto::AppearanceKey>
+CollectDrawn(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
+             bool male, const std::vector<std::string> &groups);
+
 // What `entity`'s morph target manager is still to be asked for `shape`
 // (puppets::ShapeSteps), taken as worn from now on.
 std::vector<proto::ShapePart> TakeShapeSteps(std::uint64_t entity,
@@ -52,19 +59,25 @@ std::vector<proto::ShapePart> TakeShapeSteps(std::uint64_t entity,
 // already wears exactly these keys is left alone (re-applying an identical
 // look many times crashed NCO's observers). One that wears other keys is not
 // given these on top (the engine's change only adds: both looks would show):
-// puppets::kLookWearsAnother (-2), its body is to be built again. Answers the
-// number scheduled, 0 when skipped, -1 on failure (logged).
+// puppets::kLookWearsAnother (-2), its body is to be built again; unless their
+// arms alone differ (puppets::ArmsAlone): those are exchanged on the same body,
+// puppets::kLookArmsOut while a drawn arm is on it. Answers the
+// number scheduled, 0 when skipped, -1 on failure (logged),
+// puppets::kLookLoading while the class of a piece is not known (lookkind.hpp):
+// nothing done yet, ask again.
 std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
                           const std::vector<proto::AppearanceKey> &keys);
 
-// The arms of the cyberware drawn in the hand of a body of the other sex
-// (puppets::DrawnArmsKeys; empty: put away): the ones there before taken off
-// and these put on in one change, as the engine's own arms controller does.
-// The number of keys put on; 0 when it wears just these; -1 on failure
-// (logged); kArmsBusy while its last change is not done: ask again.
-inline constexpr std::int32_t kArmsBusy = -2;
-std::int32_t ScheduleArms(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
-                          const std::vector<proto::AppearanceKey> &keys);
+// A puppet's parts beside its look, which change while the body lives: the
+// arms of the cyberware drawn in its hand (puppets::DrawnArmsToWear; empty:
+// put away), and a woman's feet (puppets::SplitFeet). The ones there before
+// are taken off and these put on in one change, as the engine's own
+// controllers do. The number of keys put on; 0 when it wears just these; -1 on
+// failure (logged); kPartsBusy while its last change is not done: ask again.
+enum class Parts : std::uint8_t { Arms, Feet };
+inline constexpr std::int32_t kPartsBusy = -2;
+std::int32_t ScheduleParts(const RED4ext::Handle<RED4ext::ent::Entity> &entity, Parts which,
+                           const std::vector<proto::AppearanceKey> &keys);
 
 // Schedules `state`'s look on `entity` (asynchronous). Answers the number of
 // appearance keys scheduled, 0 or puppets::kLookWearsAnother as ScheduleLook

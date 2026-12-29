@@ -139,8 +139,8 @@ public func VmTestCalling(player: Uint32, name: String) -> Void {
 }
 
 @addMethod(TandemComms)
-public func VmTestLinkChanged(player: Uint32, now: Int32, before: Int32) -> Void {
-  this.LinkChanged(player, now, before);
+public func VmTestLinkChanged(player: Uint32, now: Int32, before: Int32, opt over: Bool) -> Void {
+  this.LinkChanged(player, now, before, over);
 }
 
 @addMethod(TandemComms)
@@ -173,9 +173,22 @@ public func VmTestMode() -> Int32 {
   return this.m_mode;
 }
 
+// The HUD phone's "no answer" timer, stopped.
+@replaceMethod(NewHudPhoneGameController)
+public final func CancelTimeoutFailsafe() -> Void {
+  TandemVmSetInt("timeouts stopped", TandemVmGetInt("timeouts stopped") + 1);
+}
+
 public class TandemVmTestComms {
+  private static func Hud() -> Void {
+    TandemVmSet("hudPhone", new NewHudPhoneGameController());
+    TandemVmSet("hudLayer", new VmHudLayer());
+    TandemVmSet("GetInkSystem", new VmInk());
+  }
+
   private static func Comms() -> ref<TandemComms> {
     VmScene.Reset();
+    TandemVmTestComms.Hud();
     VmSession.Join(2u, "Judy");
     let comms = new TandemComms();
     comms.VmTestStart();
@@ -286,6 +299,7 @@ public class TandemVmTestComms {
   // 20 s; a call not taken shown 2 s; a clock gone back ends it.
   public static func TestCallLapses() -> Void {
     VmScene.Reset();
+    TandemVmTestComms.Hud();
     let calling = new TandemHolocall();
     calling.VmTestSet(2u, "Judy", 2, 10.0);
     calling.Tick(31.0, false);
@@ -304,6 +318,22 @@ public class TandemVmTestComms {
     TandemVmEqualInt(back.VmTestMode(), 0, "a clock gone back: over");
   }
 
+  // Their ring taken back: the phone's own end, and its "no answer" timer with
+  // it, or it ended their next ring (pair-phone-call, 2026-12-27). One never
+  // placed ends nothing of the phone's.
+  public static func TestARingTakenBackLeavesNoTimer() -> Void {
+    VmScene.Reset();
+    TandemVmTestComms.Hud();
+    TandemVmSetInt("timeouts stopped", 0);
+    let call = new TandemHolocall();
+    call.VmTestSet(2u, "Judy", 1, 10.0);
+    call.RingStopped(2u);
+    TandemVmEqualInt(TandemVmGetInt("requests"), 1, "the phone's own end");
+    TandemVmEqualInt(TandemVmGetInt("timeouts stopped"), 1, "its timer stopped");
+    call.Stop();
+    TandemVmEqualInt(TandemVmGetInt("timeouts stopped"), 1, "nothing placed: nothing stopped");
+  }
+
   // A ping answered (comms::Board): what its mark says.
   public static func TestAnsweredLabel() -> Void {
     let comms = TandemVmTestComms.Comms();
@@ -311,6 +341,19 @@ public class TandemVmTestComms {
     TandemVmEqualStr(comms.AnsweredLabel("Enemy", 0u), "Enemy", "nobody");
     TandemVmEqualStr(comms.AnsweredLabel("Enemy", 2u), "Enemy (Judy is on it)", "a partner");
     TandemVmEqualStr(comms.AnsweredLabel("Judy: Enemy", 1u), "Judy: Enemy (you are on it)", "our V");
+  }
+
+  // link = auto: a partner who joins is linked with no word of it; one who
+  // called, or whom we called, is.
+  public static func TestALinkNobodyAskedForSaysNothing() -> Void {
+    let comms = TandemVmTestComms.Comms();
+    TandemVmSetInt("linkSetting", 0);
+    let notices = TandemVmGetInt("notices");
+    comms.VmTestLinkChanged(2u, 3, 0);
+    TandemVmEqualInt(TandemVmGetInt("notices"), notices, "at the join: the party list shows it");
+    comms.VmTestCalling(2u, "Judy");
+    comms.VmTestLinkChanged(2u, 3, 1);
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Comms-Linked: "), "called and answered: said");
   }
 
   // Linked, broken, gone while we called.
@@ -326,6 +369,9 @@ public class TandemVmTestComms {
     let notices = TandemVmGetInt("notices");
     comms.VmTestLinkChanged(2u, 1, 0);
     TandemVmEqualInt(TandemVmGetInt("notices"), notices + 1, "link = ask: our request out, said");
+    // The last session's link, heard of after a join: not a link broken.
+    comms.VmTestLinkChanged(2u, 0, 3, true);
+    TandemVmEqualInt(TandemVmGetInt("notices"), notices + 1, "an ended session's link: nothing said");
     comms.VmTestCalling(2u, "Judy");
     TandemVmSetInt("gone:2", 1);
     comms.VmTestLinkChanged(2u, 0, 1);

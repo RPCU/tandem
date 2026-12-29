@@ -295,7 +295,11 @@ signals dropped`: more than 4096 held, or a give-back that could not
     hub reach guests within 25 m (holocall lines and phone hubs: everyone),
     drawn by the guest's own subtitle and hub widgets (a stand-in hub). A
     guest moves its own cursor and can suggest; the host's pick closes
-    every hub. The story's voices: scene replay. A minor conversation's
+    every hub. An open hub follows the guest (`FollowHub`, ten times a
+    second): shown once it comes within 25 m, closed as it leaves (30 m).
+    Asked only as the hub opened until 2026-12-26, a guest on its way to a
+    host that waited at a choice, or one that had just joined, never saw it
+    (`pair-choice-late`). The story's voices: scene replay. A minor conversation's
     lines, any game's, go as its own (`ListenLine`, voiced and subtitled
     within 40 and 20 m of the speaker; its hub stays its owner's, its
     picks read as the owner's V's lines:
@@ -616,7 +620,8 @@ lifted`); a camera that comes after that lift takes a second short black
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
     - _What watching does_: the host's view on a camera of the guest's own
       (the watch camera's: `simple_free_camera.ent`, drawn from the same
-      `scene::CameraTrack`, any play), activated with the audio listener
+      `scene::CameraTrack`, any play; behind by what the line takes too, so that
+      it goes on evenly: 2026-12-27, `tests/scene_test.cpp`), activated with the audio listener
       (engine facts §13.96: else the listener stays the V's). First person
       (the view within 1 m of the host's puppet, 1.5 m to leave): only the
       puppet's head meshes and head, eyes and face items are hidden, as V's
@@ -1244,16 +1249,18 @@ the engine's way and the game does the rest:
    story put them. One that does not take is the fallback `host entry`
    (no such community here: tried again 30 s later, said once a session;
    until 2026-12-14 never again in the session).
-   An entry of a community any of whose people are in our world (active,
-   or any entry's spawned, spawning, restored or reserved: its entries
-   share spots and areas) is not switched: it waits until they have
-   streamed out (the fallback `host entry`, said once a session); at most
-   one entry changes every 0.25 s. Switched off under its people, a job
-   thread still reading one of them read a freed entity (the 2026-11-29
-   crash, §13.191); it came again in 2 of 5 runs with the entry's own
-   people checked alone, and in none of 26 since the whole community is
-   (#349: `hostworld-leave` and `hostworld-crash` 20 runs, entries on;
-   `hostworld-crash-facts` 6, facts alone; instance a, 2026-11-29).
+   Asked the way the game's own quest nodes ask (`People.reds`,
+   `engine/communities.cpp`): queued for the community system's own pass. An
+   entry is not switched off before our V's eyes: it waits while anyone of its
+   community stands within 40 m of our V or in its picture
+   (`own::PeopleGo`; the fallback `host entry`, said once a session); at most
+   one entry changes every 0.25 s. Until 2026-12-27 Codeware's calls did it,
+   which run that pass beside the system's own: with people out a job thread
+   read a stub gone (the 2026-11-29 crash, §13.191: `hostworld-leave` and
+   `hostworld-crash` in 2 of 5 runs), so any entry whose engine ids were not
+   empty waited, and those stay with every body gone: some never went off. The
+   session's end says how many were asked, off, on and waiting (`host world:
+story entries of this session`). Not run in game since.
    `host_entries = off` (tandem.ini, the chosen state `host entries`,
    said from the world's start) sets the facts alone:
    `hostworld-crash-facts` tells the entries' part of a crash from the
@@ -1297,11 +1304,13 @@ BG3, Diablo): nothing is carried, nothing moved after the load. Without it
 (`host_world = off`, or no join's save) the guest stays where it stands,
 which may be where its own story has nothing: past a gate its story keeps
 shut (in Dogtown, out of Watson in the lockdown: ridden there in the host's
-car) or in a host's quest prefab our world dropped at the leave (no ground
-under it a second after). Then (`StoryWorld.StrandTick`, core
+car) or in a host's quest prefab our world dropped at the leave (a second
+after, no ground traced under it, `Static` or `Terrain`, and its movement
+not standing: `gates::Grounded`). Then (`StoryWorld.StrandTick`, core
 `gates::Stranded` and `gates::Back`, `tests/prefabs_test.cpp`) it goes back
 behind the fast travel's loading screen to where it joined from (kept at
-the join), else to the nearest fast-travel point of its own on its open
+the join; within 40 m a plain move: no loading screen comes there and the
+screen stayed black), else to the nearest fast-travel point of its own on its open
 side (vanilla's fast travel), with one notice (`Strand-Back`); with
 neither, the fallback `stranded`. A V on the same sides of the gates as
 at its join is never stranded by a gate, and the join spot is taken

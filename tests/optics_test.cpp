@@ -9,11 +9,14 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <functional>
 #include <map>
 #include <optional>
+#include <random>
+#include <string>
 #include <vector>
 
 using namespace std::chrono_literals;
@@ -207,6 +210,247 @@ proto::OpticsView View(float x) {
 }
 } // namespace
 
+TEST_CASE("optics: eyes that ride or turn are no jump, a teleport and a car's other camera are") {
+  const proto::Vec3 at{10.f, 20.f, 1.7f};
+  // 60 frames a second, 50 m/s; 30 frames, 90 m/s; one long frame.
+  CHECK_FALSE(optics::EyesJump(at, {10.83f, 20.f, 1.7f}, 0.0167f));
+  CHECK_FALSE(optics::EyesJump(at, {13.f, 20.f, 1.7f}, 0.0333f));
+  CHECK_FALSE(optics::EyesJump(at, {30.f, 20.f, 1.7f}, 0.25f));
+  CHECK_FALSE(optics::EyesJump(at, at, 0.f));
+  // From the seat to behind the car, put across the street, a time that is none.
+  CHECK(optics::EyesJump(at, {10.f, 16.f, 2.7f}, 0.0167f));
+  CHECK(optics::EyesJump(at, {40.f, 20.f, 1.7f}, 0.0167f));
+  CHECK(optics::EyesJump(at, {90.f, 20.f, 1.7f}, 9.f));
+}
+
+// A partner's eyes and its body, one stream each at 30 a second, told at the
+// same moments, `transitUs` on their way: how far the drawn eyes are from the
+// drawn body's, at worst, over three seconds at `speed` m/s.
+namespace {
+struct Drawn {
+  float byBody{}, byOwnDelay{}; // m off, the moment the body's or the stream's own
+  int still{};                  // frames the eyes by their own delay stood still
+};
+Drawn RunEyes(float speed, std::uint64_t transitUs) {
+  constexpr std::uint64_t kStart = 100'000'000, kStep = 33'333, kFrame = 16'667;
+  sync::Track body;
+  scene::CameraTrack eyes;
+  Drawn out;
+  float lastX = 0.f;
+  std::uint32_t seq = 0;
+  std::uint64_t told = kStart;
+  for (std::uint64_t now = kStart; now < kStart + 5'000'000; now += kFrame) {
+    for (; told + transitUs <= now; told += kStep) {
+      const float x = speed * static_cast<float>(told - kStart) / 1e6f;
+      proto::PlayerState state;
+      state.seq = ++seq;
+      state.timeUs = told;
+      state.position = {x, 0.f, 0.f};
+      state.velocity = {speed, 0.f, 0.f};
+      body.Push(state, told + transitUs);
+      auto camera = scene::PackCamera(1, {{x, 0.f, 1.7f}, {0.f, 0.f, 0.f, 1.f}, 70.f}, false);
+      camera.seq = seq;
+      camera.timeUs = told;
+      eyes.Push(camera);
+    }
+    const auto view = body.At(now);
+    scene::CameraView byBody, own;
+    if (!view.valid || !eyes.AtMoment(now - body.DelayUs(), byBody) || !eyes.At(now, own) ||
+        now < kStart + 2'000'000)
+      continue;
+    out.byBody = std::max(out.byBody, std::abs(byBody.position.x - view.position.x));
+    out.byOwnDelay = std::max(out.byOwnDelay, std::abs(own.position.x - view.position.x));
+    out.still += own.position.x == lastX ? 1 : 0;
+    lastX = own.position.x;
+  }
+  return out;
+}
+} // namespace
+
+TEST_CASE("optics: the eyes are drawn at their body's moment, whatever the line's transit") {
+  for (const std::uint64_t transitUs : {2'000ull, 45'000ull, 90'000ull, 150'000ull}) {
+    CAPTURE(transitUs);
+    // A sprint, then a car.
+    CHECK(RunEyes(7.f, transitUs).byBody < 0.05f);
+    CHECK(RunEyes(25.f, transitUs).byBody < 0.15f);
+  }
+  // What it was: 90 ms on the way, the stream's own delay (70 ms) runs out
+  // before each next view, and the picture goes on in steps, ahead of the body.
+  const auto far = RunEyes(7.f, 90'000);
+  CHECK(far.still > 30);
+  CHECK(RunEyes(25.f, 90'000).byOwnDelay > 0.5f);
+}
+
+// The same V over a line that loses datagrams in bursts, delays each its own
+// time and so brings some after later ones; states and views apart, each its
+// own fate. It walks to and fro (a turn every 2 s), 20 s.
+namespace {
+struct Line {
+  const char *name;
+  std::uint64_t latencyUs, jitterUs;
+  int lossPercent, burst;
+};
+struct Look {
+  optics::LookStats stats;
+  float off{}; // the eyes from the body's, at worst (m)
+};
+Look RunLine(const Line &line, float speed, std::uint64_t carryUs) {
+  constexpr std::uint64_t kStart = 100'000'000, kEnd = kStart + 20'000'000, kFrame = 16'667;
+  std::mt19937 random(7);
+  const auto draw = [&](std::uint32_t below) { return below == 0 ? 0u : random() % below; };
+  struct Sent {
+    std::uint64_t at, told;
+    std::uint32_t seq;
+  };
+  const auto where = [&](std::uint64_t us) {
+    const float legs = static_cast<float>(us - kStart) / 2e6f;
+    const float in = legs - std::floor(legs);
+    return speed * 2.f * (static_cast<int>(legs) % 2 == 0 ? in : 1.f - in);
+  };
+  const auto send = [&](std::uint64_t everyUs) {
+    std::vector<Sent> out;
+    int losing = 0;
+    std::uint32_t seq = 0;
+    for (auto told = kStart; told < kEnd; told += everyUs) {
+      ++seq;
+      if (losing == 0 &&
+          draw(1000) < static_cast<std::uint32_t>(line.lossPercent * 10 / line.burst))
+        losing = line.burst;
+      if (losing > 0) {
+        --losing;
+        continue;
+      }
+      out.push_back(
+          {told + line.latencyUs + draw(static_cast<std::uint32_t>(line.jitterUs) + 1), told, seq});
+    }
+    std::ranges::stable_sort(out, {}, &Sent::at);
+    return out;
+  };
+  // (Views as anya sends them: some 22 a second.)
+  const auto states = send(33'333), views = send(45'000);
+  sync::Track body;
+  scene::CameraTrack eyes;
+  Look out;
+  std::size_t s = 0, v = 0;
+  for (std::uint64_t now = kStart; now < kEnd; now += kFrame) {
+    for (; s < states.size() && states[s].at <= now; ++s) {
+      proto::PlayerState state;
+      state.seq = states[s].seq;
+      state.timeUs = states[s].told;
+      state.position = {where(states[s].told), 0.f, 0.f};
+      state.velocity = {(where(states[s].told + 1'000) - where(states[s].told)) * 1000.f, 0.f, 0.f};
+      body.Push(state, states[s].at);
+    }
+    for (; v < views.size() && views[v].at <= now; ++v) {
+      auto camera = scene::PackCamera(
+          1, {{where(views[v].told), 0.f, 1.7f}, {0.f, 0.f, 0.f, 1.f}, 70.f}, false);
+      camera.seq = views[v].seq;
+      camera.timeUs = views[v].told;
+      const bool kept = eyes.Push(camera);
+      if (now > kStart + 2'000'000)
+        out.stats.Heard(camera.seq, now, kept);
+    }
+    const auto drawn = body.At(now);
+    const auto moment = now - body.DelayUs();
+    scene::CameraView view;
+    if (now < kStart + 2'500'000 || !drawn.valid || !eyes.AtMoment(moment, view, carryUs))
+      continue;
+    out.stats.Drawn(moment, eyes.NewestUs(), view.position);
+    out.off = std::max(out.off, std::abs(view.position.x - drawn.position.x));
+  }
+  return out;
+}
+constexpr Line kGood{"good", 15'000, 5'000, 0, 1}, kOrdinary{"ordinary", 45'000, 15'000, 2, 2},
+    kBad{"bad", 80'000, 30'000, 8, 3};
+} // namespace
+
+TEST_CASE("optics: the eyes stay in their head over a line that delays, shakes and loses") {
+  for (const auto &line : {kGood, kOrdinary, kBad})
+    for (const float speed : {4.f, 7.f}) {
+      const auto held = RunLine(line, speed, 0), now = RunLine(line, speed, optics::kCarryUs);
+      MESSAGE(std::string(line.name), " at ", speed, " m/s: ", now.stats.Text(), ", off by ",
+              now.off * 100.f, " cm (a held picture: jolt ", held.stats.Jolt() * 100.f,
+              " cm, off by ", held.off * 100.f, " cm)");
+      CAPTURE(std::string(line.name));
+      CAPTURE(speed);
+      // (Its turns are instant, harder than any V's; the bad line's bursts wait
+      // a third of a second. The bars of pair-optics-line.)
+      CHECK(now.stats.Held() * 100 <= now.stats.Frames());
+      CHECK(now.stats.Jolt() <= held.stats.Jolt() + 0.01f);
+      CHECK(now.stats.Jolt() < (line.lossPercent > 5 ? 0.6f : 0.3f));
+      CHECK(now.off < (line.lossPercent > 5 ? 0.9f : 0.3f));
+    }
+}
+
+TEST_CASE("optics: a jump of the eyes whose cut was lost is not carried on") {
+  constexpr std::uint64_t kStep = 45'000;
+  // (A seat's camera, a step aside, a teleport told by no cut.)
+  for (const float jump : {0.8f, 3.f, 60.f}) {
+    CAPTURE(jump);
+    scene::CameraTrack eyes;
+    std::uint64_t at = 100'000'000;
+    float x = 0.f;
+    std::uint32_t seq = 0;
+    const auto view = [&](float to) {
+      x = to;
+      at += kStep;
+      auto camera = scene::PackCamera(1, {{x, 0.f, 1.7f}, {0.f, 0.f, 0.f, 1.f}, 70.f}, false);
+      camera.seq = ++seq;
+      camera.timeUs = at;
+      REQUIRE(eyes.Push(camera));
+    };
+    const auto carried = [&] {
+      scene::CameraView out;
+      REQUIRE(eyes.AtMoment(at + 200'000, out, optics::kCarryUs));
+      return out.position.x - x;
+    };
+    // 2 m/s: 0.4 m on in 0.2 s, the views lost.
+    for (int i = 0; i < 6; ++i)
+      view(x + 0.09f);
+    CHECK(carried() == doctest::Approx(0.4f).epsilon(0.05));
+    view(x + jump); // no more than the walk before it
+    CHECK(std::abs(carried()) < 0.45f);
+    view(x + 0.09f); // the walk after it
+    CHECK(std::abs(carried()) < 0.45f);
+    // It stands: nothing to go on with.
+    view(x);
+    CHECK(std::abs(carried()) < 0.01f);
+  }
+}
+
+TEST_CASE("optics: a look's numbers, one line as it ends") {
+  optics::LookStats stats;
+  stats.Drawn(1, 1, {}); // before any view: nothing
+  CHECK(stats.Frames() == 0);
+  std::uint64_t now = 1'000'000;
+  for (const std::uint32_t seq : {5u, 6u, 9u}) { // 7 came late, 8 never
+    stats.Heard(seq, now, true);
+    now += seq == 6u ? 140'000 : 40'000;
+  }
+  stats.Heard(7, now, false);
+  CHECK(stats.Views() == 3);
+  CHECK(stats.Late() == 1);
+  CHECK(stats.Lost() == 1);
+  CHECK(stats.LongGaps() == 1);
+  CHECK(stats.LongestGapUs() == 140'000);
+  // 2 m/s, a frame each 20 ms, the newest view at 2.1 s.
+  const auto frame = [&](std::uint64_t us, float x) { stats.Drawn(us, 2'100'000, {x, 0.f, 0.f}); };
+  for (std::uint64_t us = 2'000'000; us <= 2'400'000; us += 20'000)
+    frame(us, static_cast<float>(us - 2'000'000) / 500'000.f);
+  frame(2'400'000, 0.8f); // asked again in the frame
+  CHECK(stats.Frames() == 21);
+  CHECK(stats.Carried() == 15);
+  CHECK(stats.Held() == 3); // 2.36, 2.38, 2.4
+  CHECK(stats.Jolt() < 0.001f);
+  frame(2'420'000, 1.04f); // 20 cm past where it was going
+  CHECK(stats.Jolt() == doctest::Approx(0.2f).epsilon(0.02));
+  frame(2'440'000, 40.f); // a teleport is no jolt
+  CHECK(stats.Jolt() == doctest::Approx(0.2f).epsilon(0.02));
+  CHECK(stats.Text() == "3 over 0.2 s (16.7 a second), 1 lost, 1 late, 1 gaps over 100 ms "
+                        "(longest 140 ms); 23 frames, 17 past the newest view (longest 340 ms), "
+                        "5 held, largest jolt 20 cm");
+}
+
 TEST_CASE("optics in a session: a view goes to those who look through it alone, paced, and "
           "stops with the look or the link") {
   std::string error;
@@ -248,6 +492,16 @@ TEST_CASE("optics in a session: a view goes to those who look through it alone, 
     CHECK((heard[1].views.front().camera.flags & proto::kCameraCut) != 0);
     CHECK(heard[1].views.front().camera.play == 1);
     CHECK(heard[1].views.back().camera.seq > heard[1].views.front().camera.seq);
+    // Its game's own moment when it says one, else when it was sent.
+    CHECK(heard[1].views.back().camera.timeUs != 0);
+    heard[1].views.clear();
+    auto stamped = View(3.f);
+    stamped.camera.timeUs = 1'234'567;
+    Run(
+        all, heard, [&] { host->SendOpticsView(stamped); },
+        [&] { return !heard[1].views.empty(); });
+    REQUIRE_FALSE(heard[1].views.empty());
+    CHECK(heard[1].views.back().camera.timeUs == 1'234'567);
 
     SUBCASE("the look ends: the host sends no more") {
       a->SetLocalActivity({});

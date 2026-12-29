@@ -59,10 +59,17 @@ public class TandemTradeTable {
   private let m_theirs: array<ref<gameItemData>>;
   // Items of their side our game lacks (a mod): the trade is never agreed.
   private let m_unknownTheirs: Int32;
+  // Those of a quest, or that cannot leave a V: their game should not have
+  // put them there (TandemTradeTable.WhyNot, judged by their game alone).
+  private let m_questTheirs: Int32;
   // The screen, once it is up; whether it is to be drawn again; when we
   // asked the game for it.
   private let m_screen: wref<FullscreenVendorGameController>;
   private let m_dirty: Bool;
+  // The body the last table's screen was asked on, and such a screen that came
+  // up once its trade was over (Late).
+  private let m_tableOn: EntityID;
+  private let m_late: wref<FullscreenVendorGameController>;
   private let m_opening: Bool;
   private let m_openAt: Float;
   // Items we took whose stats are stamped again once the game's own
@@ -78,6 +85,8 @@ public class TandemTradeTable {
   // A save of the game was written since (OnSaved). One that began before
   // the trade may end just after it and holds nothing of it: none counts, and
   // none is asked for, until then.
+  // What we hold is for a trade that was cut off (HoldAgain).
+  private let m_again: Bool;
   private let m_savedSince: Bool;
   private let m_saveFrom: Float;
   private let m_saveAskedAt: Float;
@@ -146,6 +155,7 @@ public class TandemTradeTable {
       }
     }
     this.SaveLock(this.HeldOut());
+    this.CloseLate();
     // (One we asked for since the last trade began after it, whenever it ends.)
     if now < this.m_saveFrom && this.m_saveStep == 0 {
       this.m_savedSince = false;
@@ -530,7 +540,14 @@ public class TandemTradeTable {
         this.Notice(TandemTradeTable.WhyClosed(event.reason), 4.0, name);
         break;
       case 8:
+        let late = this.m_again || TandemTrade.TradeSettled();
+        this.m_again = false;
         this.Apply(event.player);
+        if late {
+          // (Not the table we may be at now.) What left our V just now is said.
+          this.Notice("Trade-DoneLate", 8.0, name);
+          break;
+        }
         this.CloseTable();
         this.Notice("Trade-Done", 4.0, name);
         break;
@@ -541,6 +558,13 @@ public class TandemTradeTable {
         this.m_dirty = true;
         this.Notice("Trade-NotKept", 5.0);
         TandemNative.Log("trade: our V's record could not be written: our agreement is taken back, nobody heard it");
+        break;
+      case 11:
+        this.HoldAgain(name);
+        break;
+      case 12:
+        this.Notice("Trade-TheyShort", 8.0, name);
+        TandemNative.Log(s"trade: \(name) no longer has its side of a trade that was cut off: nothing more changes hands");
         break;
       default:
         break;
@@ -574,6 +598,7 @@ public class TandemTradeTable {
     // at the end of this file).
     let storage = new StorageUserData();
     storage.storageObject = puppet;
+    this.m_tableOn = puppet.GetEntityID();
     this.m_opening = true;
     this.m_openAt = this.m_now;
     let local = GetPlayer(this.m_game);
@@ -641,6 +666,33 @@ public class TandemTradeTable {
     }
     let puppet = this.m_system.PuppetOf(this.m_with);
     return IsDefined(puppet) && puppet.GetEntityID() == object.GetEntityID();
+  }
+
+  // `object` is a partner's body and no table (any more): the trade ended
+  // while its screen was up, or before the game drew it (a fight as they
+  // accept). A storage on that body would take our items for good, or hand out
+  // what the body wears.
+  public func WasTable(object: wref<GameObject>) -> Bool {
+    if !IsDefined(object) || this.IsTable(object) {
+      return false;
+    }
+    let id = object.GetEntityID();
+    return (EntityID.IsDefined(this.m_tableOn) && id == this.m_tableOn) || (IsDefined(this.m_system) && this.m_system.PlayerOfPuppet(id) != 0u);
+  }
+
+  // That screen came up all the same: closed on the next tick (its own set-up
+  // runs on after OnSetUserData).
+  public func Late(screen: ref<FullscreenVendorGameController>) -> Void {
+    this.m_late = screen;
+    TandemNative.Log("trade: the table's screen came up after the trade was over: closed");
+  }
+
+  public func CloseLate() -> Void {
+    let screen = this.m_late;
+    this.m_late = null;
+    if IsDefined(screen) {
+      screen.TandemTradeClose();
+    }
   }
 
   // The screen we asked for is on its way up (it must not stop time).
@@ -805,13 +857,26 @@ public class TandemTradeTable {
     this.SendOffer();
   }
 
-  public func ToggleAgree() -> Void {
-    // Their side holds an item our game lacks (a mod): it cannot come
-    // here, so we never agree, and nothing changes hands.
-    if !TandemTrade.TradeWeConfirmed() && this.m_unknownTheirs > 0 {
+  // Their side holds what cannot come here: we never agree, and nothing
+  // changes hands. An item our game lacks (a mod); one of a quest, which our
+  // own quests ask for and our V loses again as it leaves the session.
+  private func TheirsCannotCome() -> Bool {
+    if this.m_unknownTheirs > 0 {
       this.Notice("Trade-Unknown", 5.0, TandemCoop.NameOf(TandemTrade.TradeWith()));
       TandemNative.Log(s"trade: their side has \(this.m_unknownTheirs) item(s) our game lacks: not agreed");
       TandemDegraded.Fallback("record substituted", s"a trade's other side has \(this.m_unknownTheirs) item(s) our game lacks: not agreed");
+      return true;
+    }
+    if this.m_questTheirs > 0 {
+      this.Notice("Trade-NotForTrade", 5.0, TandemText.Get("Trade-Not-Quest"));
+      TandemNative.Log(s"trade: their side has \(this.m_questTheirs) item(s) of a quest: not agreed");
+      return true;
+    }
+    return false;
+  }
+
+  public func ToggleAgree() -> Void {
+    if !TandemTrade.TradeWeConfirmed() && this.TheirsCannotCome() {
       return;
     }
     if TandemTrade.TradeWeConfirmed() {
@@ -840,7 +905,11 @@ public class TandemTradeTable {
   }
 
   private func Record() -> ref<TandemVRecord> {
-    let story = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemStorySystem") as TandemStorySystem;
+    return TandemTradeTable.RecordOf(this.m_game);
+  }
+
+  public static func RecordOf(game: GameInstance) -> ref<TandemVRecord> {
+    let story = TandemStorySystem.Get(game);
     let world = IsDefined(story) ? story.HostWorld() : null;
     return IsDefined(world) ? world.Record() : null;
   }
@@ -854,13 +923,13 @@ public class TandemTradeTable {
       return;
     }
     let ready = TandemWorldOverlay.Overlay() || !TandemWorldOverlay.Enabled() || TandemNative.IsHost();
-    let step = TandemTrade.TradeSettle(ready, ready && this.Covers(7));
+    let step = TandemTrade.TradeSettle(ready, ready && this.Covers(7), ready && this.Unchanged(7));
     if step == 4 {
       this.Notice("Trade-LeftShort", 6.0);
     }
     // (5 is said again each second until that write.)
     if step != 0 && step != 5 {
-      let said = ["", "ours, applied now", "applied before: only answered", "not our V's: nothing moves", "ours, but we no longer have our side of it: nothing moves", "applied: answered once our V's record is written"];
+      let said = ["", "ours, applied now", "applied before: only answered", "not our V's: nothing moves", "ours, but we no longer have our side of it: nothing moves", "applied: answered once our V's record is written", "it was cut off and goes on: our side is held for it again"];
       TandemNative.Log(s"trade: a trade left before its end: \(said[step])");
     }
   }
@@ -879,6 +948,68 @@ public class TandemTradeTable {
       i += 1;
     }
     return ts.GetItemQuantity(player, MarketSystem.Money()) >= TandemTrade.TradeMoney(side);
+  }
+
+  // Nothing of a side was worked on since the trade: our own went back to us
+  // as it was cut off, and one we upgraded or fitted since is not taken for
+  // what we agreed to give.
+  // script logic: engine reads, one item's stats and parts against its line.
+  private func Unchanged(side: Int32) -> Bool {
+    let player = GetPlayer(this.m_game);
+    let ts = GameInstance.GetTransactionSystem(this.m_game);
+    let count = TandemTrade.TradeItemCount(side);
+    let i = 0;
+    while i < count {
+      let item = TandemTrade.TradeItemAt(side, i);
+      let data: wref<gameItemData> = null;
+      if item.seed != 0u {
+        data = ts.GetItemData(player, this.Ours(side, i, false));
+      }
+      if IsDefined(data) {
+        for stat in [gamedataStatType.WasItemUpgraded, gamedataStatType.Quality, gamedataStatType.IsItemPlus] {
+          let has = data.HasStatData(stat) ? data.GetStatValueByType(stat) : 0.0;
+          if AbsF(has - this.Said(side, i, item, stat)) > 0.01 {
+            TandemNative.Log(s"trade: \(TandemNames.Of(item.record)) was changed since that trade (stat \(EnumInt(stat)): \(has))");
+            return false;
+          }
+        }
+        let parts = TandemTradeTable.PartsOf(data);
+        if ArraySize(parts) != item.parts {
+          TandemNative.Log(s"trade: \(TandemNames.Of(item.record)) was changed since that trade (\(ArraySize(parts)) parts, it had \(item.parts))");
+          return false;
+        }
+      }
+      i += 1;
+    }
+    return true;
+  }
+
+  // A trade cut off goes on: its other party is back, and our side, given back
+  // to us meanwhile, leaves our V again (side 4) until the host's word.
+  private func HoldAgain(name: String) -> Void {
+    let player = GetPlayer(this.m_game);
+    let ts = GameInstance.GetTransactionSystem(this.m_game);
+    let count = TandemTrade.TradeItemCount(4);
+    let i = 0;
+    while i < count {
+      let item = TandemTrade.TradeItemAt(4, i);
+      ts.RemoveItem(player, this.Ours(4, i, true), item.quantity);
+      i += 1;
+    }
+    let money = TandemTrade.TradeMoney(4);
+    if money > 0 {
+      ts.RemoveItem(player, MarketSystem.Money(), money);
+    }
+    this.m_again = true;
+    this.SaveLock(this.HeldOut());
+    TandemNative.Log(s"trade: the trade with \(name) that was cut off goes on: \(count) stacks and \(money) eddies of ours held for it again");
+    this.Durable();
+  }
+
+  // Hosting: a trade waits for a guest that left, our side is ours again: our
+  // save is to know it.
+  public func KeptForReturn() -> Void {
+    this.OweSave();
   }
 
   // Our side is held for the table, or our withdrawal waits for the host's
@@ -983,6 +1114,7 @@ public class TandemTradeTable {
   // The host's word on our agreement, other than a commit: what we held
   // comes back into our inventory, each item whole (side 5).
   private func GiveBack() -> Void {
+    this.m_again = false;
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       TandemNative.Log("trade: what we held for the table has no V to come back to");
@@ -1308,6 +1440,7 @@ public class TandemTradeTable {
     let player = GetPlayer(this.m_game);
     ArrayClear(this.m_theirs);
     this.m_unknownTheirs = 0;
+    this.m_questTheirs = 0;
     let count = TandemTrade.TradeItemCount(1);
     let i = 0;
     while i < count {
@@ -1335,7 +1468,14 @@ public class TandemTradeTable {
     let data = Inventory.CreateItemData(params, player);
     if IsDefined(data) {
       this.Stamp(data, 1, i, item);
-      ArrayPush(this.m_theirs, data);
+      this.TakeTheir(data);
+    }
+  }
+
+  private func TakeTheir(data: ref<gameItemData>) -> Void {
+    ArrayPush(this.m_theirs, data);
+    if data.HasTag(n"Quest") || data.HasTag(n"UnequipBlocked") || Equals(data.GetItemType(), gamedataItemType.Gen_Keycard) {
+      this.m_questTheirs += 1;
     }
   }
 
@@ -1358,11 +1498,36 @@ public class TandemTradeTable {
     }
   }
 
+  // Set for good, in our V's save: whatever the partner's game says of its
+  // item, no stat but those a trade carries, and none past MostStat.
   private func SetStat(data: wref<gameItemData>, stat: Int32, value: Float) -> Void {
+    if !TandemTradeTable.Carries(stat) {
+      TandemNative.Log(s"trade: stat \(stat) (\(value)) said of an item: no trade carries it, not set");
+      return;
+    }
     let stats = GameInstance.GetStatsSystem(this.m_game);
     let type = IntEnum<gamedataStatType>(stat);
+    let held = ClampF(value, -TandemTradeTable.MostStat(), TandemTradeTable.MostStat());
     stats.RemoveAllModifiers(data.GetStatsObjectID(), type, true);
-    stats.AddSavedModifier(data.GetStatsObjectID(), RPGManager.CreateStatModifier(type, gameStatModifierType.Additive, value));
+    stats.AddSavedModifier(data.GetStatsObjectID(), RPGManager.CreateStatModifier(type, gameStatModifierType.Additive, held));
+  }
+
+  public static func Carries(stat: Int32) -> Bool {
+    if stat == EnumInt(gamedataStatType.ScalingBlocked) {
+      return true;
+    }
+    let carried = TandemTradeTable.Stats();
+    for known in carried {
+      if stat == EnumInt(known) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Past any level, tier or count the game gives an item.
+  public static func MostStat() -> Float {
+    return 10000.0;
   }
 
   // ---- the commit ----
@@ -1646,16 +1811,19 @@ public final func GetStorageItems() -> array<ref<gameItemData>> {
   if IsDefined(table) && table.IsTable(this.m_VendorObject) {
     return table.Shown();
   }
+  if IsDefined(table) && table.WasTable(this.m_VendorObject) {
+    let none: array<ref<gameItemData>>;
+    return none;
+  }
   return wrappedMethod();
 }
 
 // Every move on the storage screen ends here (a click, the quantity
 // picker, the equipped-item confirmation). At a trade table nothing moves:
 // the table takes note. At a storage of our own world (the stash, a car's
-// trunk) while our V's record is in force (the host's world, or its gains
-// given at home) nothing moves either: the storage is never in the record,
-// so a deposit would be gone at home and a withdrawal there twice
-// (progression.md, "Not carried"; progress::Home::StorageLocked).
+// trunk) while our V's record is in force (progress::Home::StorageLocked):
+// what our V puts in is kept its own in the record, and only that comes out
+// again (Stored.reds, VRecord.reds StoreMove).
 @wrapMethod(VendorDataManager)
 public final func TransferItem(source: wref<GameObject>, target: wref<GameObject>, itemData: wref<gameItemData>, amount: Int32) -> Void {
   let game = GetGameInstance();
@@ -1664,12 +1832,42 @@ public final func TransferItem(source: wref<GameObject>, target: wref<GameObject
     table.Move(source, itemData, amount);
     return;
   }
-  if TandemWorldOverlay.StorageLocked() {
-    TandemNative.Log("v record: a storage move refused (the host's world: the stash is not in our V's record)");
-    TandemText.NoticeAs(game, SimpleMessageType.Neutral, 4.0, "HostWorld-StorageLocked");
+  if IsDefined(table) && table.WasTable(this.m_VendorObject) {
+    TandemNative.Log("trade: a move on the table's screen refused: the trade is over: nothing moves");
     return;
   }
+  // (TripHome: the session over, our own save not loaded yet: a thing put in
+  // between would be in neither.)
+  if TandemWorldOverlay.StorageLocked() || TandemWorldOverlay.TripHome() {
+    TandemStorageMove(this, source, target, itemData, amount);
+    return;
+  }
+  let player = GetPlayer(game);
+  if IsDefined(target) && IsDefined(player) && target.GetEntityID() == player.GetEntityID() {
+    TandemLoot.Back(itemData);
+  }
   wrappedMethod(source, target, itemData, amount);
+}
+
+// A storage's move in the host's world: as much of it as our V's record can
+// answer for, through the game's own transfer.
+public static func TandemStorageMove(screen: ref<VendorDataManager>, source: wref<GameObject>, target: wref<GameObject>, itemData: wref<gameItemData>, amount: Int32) -> Void {
+  let game = GetGameInstance();
+  let player = GetPlayer(game);
+  let record = TandemTradeTable.RecordOf(game);
+  let taking = IsDefined(target) && IsDefined(player) && target.GetEntityID() == player.GetEntityID();
+  let may = IsDefined(record) ? record.StoreMove(itemData, amount, taking) : 0;
+  if may <= 0 {
+    TandemNative.Log("v record: a storage move refused (the host's world: not in our V's record)");
+    TandemText.NoticeAs(game, SimpleMessageType.Neutral, 6.0, taking ? "HostWorld-StorageBefore" : "HostWorld-StorageLocked");
+    return;
+  }
+  if taking {
+    TandemLoot.Back(itemData);
+  }
+  let id = itemData.GetID();
+  GameInstance.GetTransactionSystem(game).TransferItem(source, target, id, may);
+  record.StoreMoved(id, taking ? source : target);
 }
 
 // The screen is up: if it is ours, its title is the trade and its hints
@@ -1682,11 +1880,11 @@ protected cb func OnSetUserData(userData: ref<IScriptable>) -> Bool {
   if IsDefined(table) && IsDefined(this.m_storageUserData) && table.IsTable(this.m_storageUserData.storageObject) {
     table.Bind(this);
     this.TandemTradeRefresh();
-  } else {
-    if IsDefined(this.m_storageUserData) && TandemWorldOverlay.StorageLocked() {
-      // Our own stash or a car's trunk: looked at, nothing moved (TransferItem).
-      TandemText.NoticeAs(GetGameInstance(), SimpleMessageType.Neutral, 6.0, "HostWorld-StorageLocked");
-    }
+  } else if IsDefined(table) && IsDefined(this.m_storageUserData) && table.WasTable(this.m_storageUserData.storageObject) {
+    table.Late(this);
+  } else if IsDefined(this.m_storageUserData) && (TandemWorldOverlay.StorageLocked() || TandemWorldOverlay.TripHome()) {
+    // Our own stash or a car's trunk in the host's world (Stored.reds).
+    TandemText.NoticeAs(GetGameInstance(), SimpleMessageType.Neutral, 8.0, TandemWorldOverlay.Overlay() ? "HostWorld-Storage" : "HostWorld-StorageLocked");
   }
   return result;
 }

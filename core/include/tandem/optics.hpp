@@ -16,6 +16,7 @@
 
 #include <cstdint>
 #include <map>
+#include <string>
 #include <vector>
 
 namespace tandem::optics {
@@ -85,6 +86,54 @@ WatchersOf(const std::map<proto::PlayerId, proto::Activity> &activities, proto::
 // Our game streams its view while someone looks through it (`watchers`),
 // never from a private scene nor from another world.
 bool Shares(std::int32_t watchers, bool privateScene, bool elsewhere);
+
+// Our eyes jumped from one frame's view to the next, `seconds` later (a
+// teleport, a car's camera from the seat to behind the car): the watcher's
+// picture jumps too. Not a scene's rule (scene::IsCut: a camera on a dolly):
+// eyes ride in cars and turn as fast as a mouse, and a view told as a cut is
+// not blended, so the picture stood still between two views.
+bool EyesJump(const proto::Vec3 &from, const proto::Vec3 &to, float seconds);
+
+// How long the watcher's picture goes on without a new view, as the partner's
+// body does (sync::Track::kExtrapolateUs).
+inline constexpr std::uint64_t kCarryUs = 250'000;
+
+// How smooth a look was, counted as it runs and told in one line as the
+// stream ends: the views that came, those lost and those that came after a
+// later one, the longest wait between two; the frames drawn, those drawn past
+// the newest view (carried on) and those past kCarryUs too (the picture held),
+// and the largest jolt: how far a frame was from where the one before was
+// going (m; a jump of the eyes is none).
+class LookStats {
+public:
+  static constexpr std::uint64_t kLongGapUs = 100'000;
+  // A view, `kept` when it is newer than all before.
+  void Heard(std::uint32_t seq, std::uint64_t nowUs, bool kept);
+  // A frame drawn at the stream's `momentUs`, its newest view at `newestUs`.
+  void Drawn(std::uint64_t momentUs, std::uint64_t newestUs, const proto::Vec3 &at);
+  std::uint32_t Views() const { return m_views; }
+  std::uint32_t Lost() const;
+  std::uint32_t Late() const { return m_late; }
+  std::uint32_t LongGaps() const { return m_longGaps; }
+  std::uint64_t LongestGapUs() const { return m_longestGapUs; }
+  std::uint32_t Frames() const { return m_frames; }
+  std::uint32_t Carried() const { return m_carried; }
+  std::uint32_t Held() const { return m_held; }
+  float Jolt() const { return m_jolt; }
+  // Seconds from the first view to the last.
+  float Seconds() const;
+  // "412 over 20.1 s (20.5 a second), 9 lost, 2 late, ..."
+  std::string Text() const;
+
+private:
+  std::uint32_t m_views{}, m_late{}, m_longGaps{}, m_frames{}, m_carried{}, m_held{};
+  std::uint32_t m_firstSeq{}, m_lastSeq{};
+  std::uint64_t m_firstUs{}, m_lastUs{}, m_longestGapUs{}, m_longestPastUs{};
+  std::uint64_t m_drawnUs{};
+  proto::Vec3 m_at{}, m_velocity{}; // of the frame before, m/s
+  int m_known{};                    // frames in a row (2: its velocity is known)
+  float m_jolt{};
+};
 
 // The watcher's gaze off the partner's (degrees; left and up positive).
 struct Turn {

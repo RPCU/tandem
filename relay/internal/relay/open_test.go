@@ -255,3 +255,65 @@ func BenchmarkForwardOpen(b *testing.B) {
 		}
 	}
 }
+
+// A host that left says nothing to the relay, which keeps its session until
+// it is idle (2 min). It must not cost the same player their next one: host,
+// leave, host, leave, host again within those two minutes.
+func TestAHostGoneGivesItsPlaceToTheNext(t *testing.T) {
+	s := openServer(t)
+	now := time.Now()
+	ip := netip.MustParseAddr("198.51.100.40")
+	at := func(i int) netip.AddrPort { return netip.AddrPortFrom(ip, uint16(5000+i)) }
+	sec := func(i int) [SecretSize]byte { return [SecretSize]byte{byte(i), 40} }
+	for i := range s.cfg.MaxSessionsPerSource {
+		if r := openHost(t, s, at(i), sec(i), now); !r.Registered {
+			t.Fatalf("session %d: %+v", i, r)
+		}
+	}
+	// Session 0's host still plays (a word every 5 s at most); the
+	// other's went silent. Within the games' hold (20 s) nothing is taken: it
+	// may come back.
+	later := now.Add(20 * time.Second)
+	s.handle(at(0), Keepalive(), later)
+	if r := openHost(t, s, at(8), sec(8), later); r.Error != ErrSourceBusy {
+		t.Fatalf("a place taken from a host that may come back: %+v", r)
+	}
+	later = now.Add(s.cfg.HostGone + time.Second)
+	s.handle(at(0), Keepalive(), later)
+	if r := openHost(t, s, at(8), sec(8), later); !r.Registered {
+		t.Fatalf("after a host gone: %+v", r)
+	}
+	if r := mustHandle(t, s, at(0), RegisterHost(sec(0), noToken), later); !r.Registered {
+		t.Fatalf("the host still playing lost its session: %+v", r)
+	}
+	if n := s.openCount(); n != s.cfg.MaxSessionsPerSource {
+		t.Fatalf("%d open sessions", n)
+	}
+}
+
+// The same on a full relay, whoever the host gone was; one refused for its
+// source's own cap takes nobody else's place.
+func TestAFullRelayTakesThePlaceOfAHostGone(t *testing.T) {
+	s := openServer(t)
+	s.cfg.MaxOpenSessions = 3
+	now := time.Now()
+	for i := range 3 {
+		if r := openHost(t, s, launchHost(i), launchSecret(i), now); !r.Registered {
+			t.Fatalf("host %d: %+v", i, r)
+		}
+	}
+	later := now.Add(s.cfg.HostGone + time.Second)
+	s.handle(launchHost(0), Keepalive(), later)
+	s.handle(launchHost(2), Keepalive(), later)
+	if r := openHost(t, s, launchHost(3), launchSecret(3), later); !r.Registered {
+		t.Fatalf("a host on a relay full of one gone: %+v", r)
+	}
+	if r := openHost(t, s, launchHost(4), launchSecret(4), later); r.Error != ErrTooManySession {
+		t.Fatalf("a host on a relay full of players: %+v", r)
+	}
+	for _, i := range []int{0, 2, 3} {
+		if r := mustHandle(t, s, launchHost(i), RegisterHost(launchSecret(i), noToken), later); !r.Registered {
+			t.Fatalf("host %d lost its session: %+v", i, r)
+		}
+	}
+}

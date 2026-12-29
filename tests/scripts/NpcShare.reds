@@ -283,7 +283,7 @@ public abstract class VmStubsNpcShare {
     return slot * 16777216u + Cast<Uint32>(counter);
   }
 
-  public static func TandemNative_SendNpcSpawn(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, hint: TandemRecordHint) -> Void {
+  public static func TandemNative_SendNpcSpawn(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, hint: TandemRecordHint, entity: EntityID) -> Void {
     TandemVmSetStr("spawn", TandemVmGetStr("spawn") + s"\(npc) \(TDBID.ToStringDEBUG(record)) at \(position.X) \(position.Y) \(position.Z);");
   }
 
@@ -533,6 +533,12 @@ public func VmTestRoundOn() -> String {
   return s"\(this.m_roundOn) \(this.m_roundNext) of \(ArraySize(this.m_roundAround))";
 }
 
+// Whether it is one we announced.
+@addMethod(TandemNpcs)
+public func VmTestShares(id: EntityID) -> Bool {
+  return IsDefined(this.Find(id));
+}
+
 // Handed over (Give, TakeOwn): no longer ours.
 @addMethod(TandemNpcs)
 public func VmTestForget(npc: Uint32) -> Void {
@@ -544,12 +550,14 @@ public func VmTestForget(npc: Uint32) -> Void {
 @addMethod(TandemNpcs)
 public func VmTestHoldUnlisted(npc: ref<NPCPuppet>) -> Void {
   ArrayPush(this.m_unlisted, npc);
+  ArrayPush(this.m_unlistedIds, npc.GetEntityID());
 }
 
 // A rider of one of our shared cars, held as RefreshSeated holds it.
 @addMethod(TandemNpcs)
 public func VmTestHoldRider(npc: ref<NPCPuppet>) -> Void {
   ArrayPush(this.m_seatedRiders, npc);
+  ArrayPush(this.m_seatedIds, npc.GetEntityID());
 }
 
 // The round's NPCs (Around) with what its look-up found for each: entity
@@ -587,6 +595,28 @@ public class TandemVmTestNpcShare {
     npcs.VmTestShare(1.0);
     TandemVmEqualStr(TandemVmGetStr("anim"), "1;", "sampled on its first round");
     TandemVmEqualStr(npcs.VmTestScaledAt(1u), "1", "scaled on its first round");
+  }
+
+  // Photo mode's double of our V is never announced, during it or after; one that
+  // comes while it is on waits for its end.
+  public static func TestPhotoModesPeople() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    let photo = new VmPhotoMode();
+    photo.vmOn = true;
+    TandemVmSet("GetPhotoModeSystem", photo);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let double = VmScene.Npc(9101ul, t"Character.Player_Puppet_Photomode", new Vector4(1.0, 0.0, 0.0, 1.0));
+    let guest = VmScene.Npc(9102ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    TandemVmAssert(!npcs.VmTestShares(double.GetEntityID()) && !npcs.VmTestShares(guest.GetEntityID()), "none while it is on");
+    photo.vmOn = false;
+    npcs.VmTestShare(2.0);
+    TandemVmAssert(!npcs.VmTestShares(double.GetEntityID()), "its double never");
+    TandemVmAssert(npcs.VmTestShares(guest.GetEntityID()), "another once it is over");
   }
 
   // The round's lookup answers as Find, IsPuppet, IsProxyEntity and the

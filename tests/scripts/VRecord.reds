@@ -63,6 +63,12 @@ public abstract class VmStubsVRecord {
   // unless the test says the game refuses that stat ("refuse"). Saved ones
   // are only noted ("saved").
   public static func gameItemData_GetStatValueByType(type: gamedataStatType) -> Float {
+    // ("held": the game counts more on the Quality than it lets show, here 2
+    // under the least it reads: an iconic's tier over its upgrades.)
+    if TandemVmGetInt("held") == 1 && Equals(type, gamedataStatType.Quality) {
+      let more = TandemVmGetInt("probing") == 1 && TandemVmGetInt("probeStat") == EnumInt(type) ? Cast<Float>(TandemVmGetInt("probeValue")) : 0.0;
+      return MaxF(1.0 + more, 3.0);
+    }
     let value = Equals(type, gamedataStatType.WasItemUpgraded) ? 1.0 : 0.0;
     if Equals(type, gamedataStatType.Quality) {
       value = 3.0;
@@ -110,6 +116,32 @@ public abstract class VmStubsVRecord {
 
   public static func InnerItemData_GetItemID(itemData: InnerItemData) -> ItemID {
     return ItemID.CreateFromSeedWithOffset(t"Items.VmOldScope", 5u, 0);
+  }
+
+  public static func TandemWorldOverlay_HomeLoaded(now: Float, loaded: Bool) -> Void {
+    TandemVmSetStr("told", TandemVmGetStr("told") + (loaded ? "loaded; " : "again; "));
+  }
+
+  public static func TandemWorldOverlay_SaveStamps(owed: Uint64, took: Uint64) -> Void {
+    TandemVmSetStr("told", TandemVmGetStr("told") + s"stamps \(owed) \(took); ");
+  }
+
+  public static func TandemWorldOverlay_SaveTrades(words: array<Uint64>) -> Void {}
+
+  public static func TandemTrade_LeftOverLoaded(words: array<Uint64>) -> Void {}
+
+  public static func TandemStory_OwnStandingGigs(words: array<Uint64>) -> array<Uint32> {
+    let none: array<Uint32>;
+    return none;
+  }
+
+  public static func TandemNative_RecorderStreams() -> Uint32 {
+    return 0u;
+  }
+
+  public static func TandemWorldOverlay_RecordLoad() -> Bool {
+    TandemVmSetStr("told", TandemVmGetStr("told") + "read; ");
+    return false;
   }
 
   public static func StatsSystem_AddSavedModifier(objID: StatsObjectID, modifierData: ref<gameStatModifierData>) -> Bool {
@@ -329,6 +361,16 @@ private func Unlock(vehicle: TweakDBID) -> Void {
 @wrapMethod(TandemVRecord)
 private func SnapshotDevelopment(which: Int32, player: ref<PlayerPuppet>) -> Void {}
 
+@wrapMethod(TandemUsedForGood)
+private func TakeLevels(player: ref<PlayerPuppet>, now: Float) -> Void {}
+
+// The save's persistent stamps, as the load brings them.
+@addMethod(TandemStorySystem)
+public func VmStamps(owed: Uint64, took: Uint64) -> Void {
+  this.m_vOwed = owed;
+  this.m_vTook = took;
+}
+
 @addMethod(TandemVRecord)
 public func VmTestRound(now: Float) -> Void {
   if this.m_fixRound == 0 {
@@ -400,6 +442,44 @@ public class TandemVmTestVRecord {
     TandemVmSetStr("snap", "");
     record.VmTestSnapshot(1);
     TandemVmAssert(!StrContains(TandemVmGetStr("snap"), "data "), "the V now: no item's state in the 5 s snapshot");
+  }
+
+  // A gun our V just gained: its state goes with the write that first has it
+  // (a crash before the next brought a plain one home); the old one's, after.
+  public static func TestANewGunsStateGoesWithIt() -> Void {
+    let player = TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    record.VmTestSnapshot(0);
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    items.GiveItem(player, ItemID.CreateFromSeedWithOffset(t"Items.VmRifle", 42u, 0), 1);
+    TandemVmSetStr("snap", "");
+    record.VmTestSnapshot(1);
+    TandemVmAssert(StrContains(TandemVmGetStr("snap"), "data Items.VmRifle 42;"), "the new one's, now");
+    TandemVmAssert(!StrContains(TandemVmGetStr("snap"), "data Items.VmGun"), "not the old one's");
+    TandemVmSetStr("snap", "");
+    record.VmTestSnapshot(1);
+    TandemVmAssert(!StrContains(TandemVmGetStr("snap"), "data "), "once");
+  }
+
+  // What came into the pack is a gain the record is written for; what left it
+  // is none.
+  public static func TestAGainIsNoted() -> Void {
+    let player = TandemVmTestVRecord.Scene() as PlayerPuppet;
+    let used = TandemUsedForGood.New();
+    TandemVmSetTime(50.0);
+    used.Take(player);
+    TandemVmAssert(used.SinceGain(GetGameInstance()) > 100.0, "nothing yet");
+    player.m_tandemPackMoved = true;
+    used.Take(player);
+    TandemVmAssert(used.SinceMoved(GetGameInstance()) < 0.1, "something left the pack");
+    TandemVmAssert(used.SinceGain(GetGameInstance()) > 100.0, "no gain");
+    player.TandemPackCame(null);
+    used.Take(player);
+    TandemVmAssert(used.SinceGain(GetGameInstance()) < 0.1, "a gain");
+    TandemVmSetTime(53.0);
+    used.Take(player);
+    TandemVmEqualInt(RoundF(used.SinceGain(GetGameInstance())), 3, "once");
   }
 
   // A round: the rifle given and the junk sold first, then the scope
@@ -545,6 +625,50 @@ public class TandemVmTestVRecord {
     TandemVmAssert(!upgrades.VmTestGiven(), "a Gen_Misc item's refused upgrades stay left");
   }
 
+  // An iconic that went out of the pack and came back in the session (a
+  // security locker): at home one step more moved its tier by nothing, the
+  // game's sum being past what it shows (hostworld-locker, 2026-12-27). The
+  // step that makes it read as it did is found, and that one saved.
+  public static func TestATierPastWhatItShowsIsReached() -> Void {
+    TandemVmTestVRecord.Scene();
+    TandemVmSetInt("held", 1);
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    record.VmTestRound(10.0);
+    TandemVmAssert(StrContains(TandemVmGetStr("saved"), s"\(EnumInt(gamedataStatType.Quality)) +3; "), TandemVmGetStr("saved"));
+    TandemVmEqualInt(TandemVmGetInt("probing"), 0, "no probe left on");
+  }
+
+  // Our save said to have taken a record (`vitem took`, hostworld-record-taken):
+  // told as a load tells it, the only word a record's file goes by.
+  public static func TestTookIsToldAsALoadDoes() -> Void {
+    TandemVmTestVRecord.Scene();
+    let story = new VmStory();
+    TandemVmSet("system:TandemStorySystem", story);
+    TandemVmSetStr("told", "");
+    TandemVRecordTest.Command(GetGameInstance(), "test query vitem took 4242");
+    TandemVmEqualStr(TandemVmGetStr("told"), "loaded; stamps 0 4242; read; ", "a load's order");
+    TandemVmSet("system:TandemStorySystem", null);
+  }
+
+  // A world loaded: its save's own stamps are told before any record is read,
+  // whatever the world before ended with (an older save, loaded after one with
+  // the gains: its record's file went by the later one's word otherwise).
+  public static func TestALoadTellsItsOwnStampsFirst() -> Void {
+    TandemVmTestVRecord.Scene();
+    let story = new VmStory();
+    story.VmStamps(1000ul, 0ul);
+    TandemVmSetInt("storyOff", 1);
+    TandemVmSetInt("thawed", 1);
+    TandemVmSetStr("told", "");
+    story.Begin();
+    TandemVmEqualStr(TandemVmGetStr("told"), "loaded; stamps 1000 0; read; ", "the load, its stamps, then the records");
+    // Begun again in this world: no load told.
+    TandemVmSetStr("told", "");
+    story.Begin();
+    TandemVmAssert(!StrContains(TandemVmGetStr("told"), "loaded; "), TandemVmGetStr("told"));
+  }
+
   // Steps that never take (7 rounds): the rest is said, the save comes.
   public static func TestWhatNeverTakesIsSaid() -> Void {
     TandemVmTestVRecord.Scene();
@@ -582,6 +706,28 @@ public class TandemVmTestVRecord {
   }
 
   // All given: nothing left out is said.
+  // Home with all of it: the way back to that host (what ended the session
+  // was said a tenth of a second before the loading screen).
+  public static func TestHomeSaysTheWayBack() -> Void {
+    VmScene.Reset();
+    let recent: array<TandemHost>;
+    VmCoop.Get().recent = recent;
+    TandemVRecord.SayHome(GetGameInstance());
+    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-Home: Back in your own world. Your V keeps what it earned in co-op: saved", "a host with no name");
+    let host: TandemHost;
+    host.name = "Rook";
+    ArrayPush(recent, host);
+    VmCoop.Get().recent = recent;
+    TandemVRecord.SayHome(GetGameInstance());
+    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-HomeFrom: Back in your own world. Your V keeps what it earned in co-op: saved. To go back to Rook: pause menu, Co-op, Join a game", "the last host joined");
+    TandemSessionRules.NoteEnd("the host is gone");
+    TandemVRecord.SayHome(GetGameInstance());
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "HostWorld-HomeLost: The connection to Rook was lost. "), "why, where it can be read: " + TandemVmGetStr("notice"));
+    TandemSessionRules.NoteEnd("Rook stopped");
+    TandemVRecord.SayHome(GetGameInstance());
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "HostWorld-HomeEnded: Rook ended the session. "), "the host's own end: " + TandemVmGetStr("notice"));
+  }
+
   public static func TestAllGivenSaysNothingLeft() -> Void {
     TandemVmTestVRecord.Scene();
     let record = new TandemVRecord();

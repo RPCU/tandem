@@ -22,6 +22,23 @@ public abstract class VmStubsSession {
     return TandemVmGetStr("setting:" + key);
   }
 
+  // TandemVmSetInt("waiting", SECONDS): a lost line waited for.
+  public static func TandemNative_Waiting() -> Bool {
+    return TandemVmGetInt("waiting") > 0;
+  }
+
+  public static func TandemNative_WaitingDown() -> Void {
+    TandemVmSetInt("waitingDown", TandemVmGetInt("waitingDown") + 1);
+  }
+
+  public static func TandemNative_WaitingLeft() -> Float {
+    return Cast<Float>(TandemVmGetInt("waiting"));
+  }
+
+  public static func TandemNative_WaitingFor() -> String {
+    return "Pana";
+  }
+
   public static func TandemNative_HookRan(name: CName) -> Void {}
 
   public static func TandemNative_PlayerName(player: Uint32) -> String {
@@ -246,6 +263,7 @@ public class VmVisibility extends TandemVisibility {
 public static func Say(game: GameInstance, kind: SimpleMessageType, seconds: Float, key: String, text: String, english: String) -> Void {
   TandemVmSetInt("notices", TandemVmGetInt("notices") + 1);
   TandemVmSetStr("notice", s"\(key): \(english)");
+  TandemVmSetInt("noticeKind", EnumInt(kind));
 }
 
 @addMethod(TandemSystem)

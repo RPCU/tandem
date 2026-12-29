@@ -3,7 +3,7 @@
 # replicas (the first also serving the fleet's entrance), the "relay" suite
 # of tandem-tests against it (TANDEM_RELAY: replica 0; TANDEM_RELAY_FLEET,
 # TANDEM_RELAY_FRONT; TANDEM_RELAY_BIN for the cases that start and stop a
-# relay of their own), then the mock player hosting at the entrance and a
+# relay of their own; TANDEM_RELAY_PRESSED: one short of wrong codes), then the mock player hosting at the entrance and a
 # second one joining at the other replica by the code the first logged, as
 # players would; last, the same through a PROXY v2 forwarder
 # (relay/internal/proxyfwd, playit.gg's way) in front of a relay run with
@@ -70,7 +70,18 @@ for shard in 0 1; do
 done
 echo "relays on $peers, entrance $front"
 
-TANDEM_RELAY=$replica0 TANDEM_RELAY_FLEET=$peers TANDEM_RELAY_FRONT=$front \
+# One more, alone, whose wrong codes of a minute are used up at the second:
+# from the first on it asks for a proof of work (codes.go).
+"$work/tandem-relay" serve --host-tokens= --udp 127.0.0.1:0 --http 127.0.0.1:0 --max-code-failures 2 \
+  --code-lookup-burst 50 --drain-timeout 1s --expect-public-clients=false >"$work/pressed.log" 2>&1 &
+pressed=$(wait_for "$work/pressed.log" 's/.*"msg":"relay up".*"udp":"\([^"]*\)".*/\1/p')
+if [ -z "$pressed" ]; then
+  echo "the relay under a flood of wrong codes did not start:" >&2
+  cat "$work/pressed.log" >&2
+  exit 1
+fi
+
+TANDEM_RELAY=$replica0 TANDEM_RELAY_PRESSED=$pressed TANDEM_RELAY_FLEET=$peers TANDEM_RELAY_FRONT=$front \
   TANDEM_RELAY_BIN=$work/tandem-relay TANDEM_RELAY_TOKEN=$(cat "$work/host-tokens") \
   "$tests" --test-suite=relay
 
@@ -89,6 +100,20 @@ if [ -z "$joined" ]; then
   exit 1
 fi
 echo "tandem-peer hosted at the entrance with no token (a proof of work) and joined by code $code at another replica"
+
+# An invite-only host, and one that knows its ID and has no code: refused.
+key=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
+"$peer" host --mode idle --port 0 --relay "$replica0" --host-key "$key" --host-invite >"$work/invite.log" 2>&1 &
+id=$(wait_for "$work/invite.log" 's/.*host ID \([0-9a-f]\{32\}\) (invite only).*/\1/p')
+code=$(wait_for "$work/invite.log" 's/.*join code \([0-9A-Z-]*\) .*/\1/p')
+sleep 1 # (the ID is bound as the host registers, beside its code)
+"$peer" join --host-id "$id" --relay "$replica0" --mode idle >"$work/stranger.log" 2>&1 || true
+if [ -z "$id" ] || [ -z "$code" ] || ! grep -q 'session ended: .*not open to a join by its ID' "$work/stranger.log"; then
+  echo "tandem-peer join --host-id of an invite-only host: not refused as such" >&2
+  cat "$work/invite.log" "$work/stranger.log" >&2
+  exit 1
+fi
+echo "an invite-only host refused one that knows its ID"
 
 # Behind a tunnel that says who its clients are in PROXY v2 headers
 # (playit.gg): the relay trusts only the forwarder's address (127.0.0.2),

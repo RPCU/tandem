@@ -79,4 +79,28 @@ grep -qE 'recording saved: [0-9]+ NPC messages, [1-9][0-9]* spawns' "$dir/join-$
 : >"$dir/empty.rec"
 host --replay "$dir/empty.rec"
 wait_for "$dir/host-$port.log" 'replay: no NPC spawns' || fail "an empty replay was not reported"
+
+# One of another build (its spawns a byte short, as a field they lack): named,
+# with what is lost, by the check and by the mock, which does not host it.
+python3 - "$dir/good.rec" "$dir/old.rec" <<'PY'
+import struct, sys
+data, out, at = open(sys.argv[1], "rb").read(), b"", 0
+spawn = data[12]  # the first message of a street is a spawn
+while at + 12 <= len(data):
+    time, size = struct.unpack_from("<QI", data, at)
+    body = data[at + 12 : at + 12 + size]
+    if body[0] == spawn:
+        body = body[:-1]
+    out += struct.pack("<QI", time, len(body)) + body
+    at += 12 + size
+open(sys.argv[2], "wb").write(out)
+PY
+stale='replay: .*/old.rec is of another build: ([1-9][0-9]*) of \1 NpcSpawn not readable; record it anew'
+"$peer" recording-check "$dir/good.rec" >/dev/null || fail "the check refuses this build's own recording"
+status=0
+"$peer" recording-check "$dir/good.rec" "$dir/old.rec" >"$dir/check.txt" || status=$?
+{ [ "$status" = 1 ] && grep -qE "$stale" "$dir/check.txt"; } || fail "the check passes a recording of another build: $(cat "$dir/check.txt")"
+status=0
+timeout 20 "$peer" host --port 0 --replay "$dir/old.rec" >"$dir/old.txt" 2>&1 || status=$?
+{ [ "$status" = 3 ] && grep -qE "$stale" "$dir/old.txt"; } || fail "the mock hosts a recording of another build (status $status): $(tail -2 "$dir/old.txt")"
 echo "peer_replay: ok"

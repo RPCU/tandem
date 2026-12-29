@@ -88,6 +88,12 @@ bool Leave::Locked() const {
          m_step == LeaveStep::Dirty || (m_mode == LeaveMode::Home && m_step == LeaveStep::Loading);
 }
 
+bool WritesNow(double since, double sinceMoved, double sinceGain) {
+  if (sinceGain < since && since >= kGainWriteEvery && sinceMoved >= kPackSettle)
+    return true;
+  return since >= 5.0 && (sinceMoved >= kPackSettle || since >= 5.0 + kPackWriteBy);
+}
+
 LeaveAction Leave::Tick(const LeaveInput &input) {
   // The load is on its way: nothing else is ours to decide (Reset follows).
   // Home after an exit or a checkpoint loads nothing: a session again is
@@ -99,6 +105,7 @@ LeaveAction Leave::Tick(const LeaveInput &input) {
     // already asked for is the game's own, of a clean world.
     m_step = LeaveStep::Session;
     m_save = false;
+    m_packSince = -1.0;
     return LeaveAction::None;
   }
   switch (m_step) {
@@ -118,7 +125,15 @@ LeaveAction Leave::Tick(const LeaveInput &input) {
   case LeaveStep::Session:
     if (m_mode == LeaveMode::Home) {
       // Nothing of this world may be saved: home by our own save at once,
-      // or (an exit, a checkpoint) by the record alone, at the next load.
+      // or (an exit, a checkpoint) by the record alone, at the next load. Our
+      // V is read as it goes: not in the frames after its pack changed.
+      if (input.settling) {
+        if (m_packSince < 0.0)
+          m_packSince = input.now;
+        if (input.now - m_packSince < kLeavePackBy)
+          return LeaveAction::None;
+      }
+      m_packSince = -1.0;
       m_step = LeaveStep::Loading;
       m_owed = false;
       return input.save ? LeaveAction::Saved : LeaveAction::Load;
@@ -135,6 +150,8 @@ LeaveAction Leave::Tick(const LeaveInput &input) {
     if (input.now - m_since < kLeaveSettle)
       return LeaveAction::None;
     if (input.left != 0) {
+      if (input.joining) // its time begins once the join is in, or given up
+        m_since = input.now;
       if (input.now - m_since < kLeaveCleanBy)
         return LeaveAction::None;
       m_step = LeaveStep::Dirty;
@@ -172,7 +189,7 @@ LeaveAction Leave::Tick(const LeaveInput &input) {
     if (input.saved > 0) {
       m_owed = false;
       // Never a load before an exit or a rejoin: the save is all they need.
-      if (m_mode == LeaveMode::Reload && m_chosen && !m_save) {
+      if (m_mode == LeaveMode::Reload && m_chosen && !m_save && !input.hosting) {
         m_step = LeaveStep::Loading;
         return LeaveAction::Load;
       }
@@ -351,7 +368,13 @@ bool SavingLocked(bool pilot, bool leftDown, bool down, bool inGame, std::uint32
 
 std::uint32_t LeftOver(std::uint32_t story, bool followsHost, std::int32_t puppets,
                        std::int32_t leaving, std::int32_t npcs, std::int32_t levels,
-                       std::int32_t scaling, bool borrowed, bool quiet, bool leftDown, bool down) {
+                       std::int32_t scaling, bool borrowed, bool quiet, bool leftDown, bool down,
+                       bool hosting, std::int32_t leavingBefore) {
+  if (hosting) {
+    puppets = npcs = levels = scaling = 0;
+    leaving = leavingBefore;
+    borrowed = quiet = down = false;
+  }
   std::uint32_t left = story;
   if (followsHost)
     left += kLeftDifficulty;
@@ -384,6 +407,29 @@ Blocker SaveBlocker(bool dirty, bool leftDown, bool down, bool pilot,
       why = Blocker::Other;
   }
   return why;
+}
+
+bool LockLasts(std::string_view reason) {
+  constexpr std::string_view passing[] = {"Nothing",       "Script",
+                                          "LoadingScreen", "PlayerStateMachine",
+                                          "PlayerState",   "PlayerOnMovingPlatform"};
+  return std::ranges::find(passing, reason) == std::end(passing);
+}
+
+JoinHold JoinHoldOf(const JoinHoldInput &input) {
+  const bool lasting = input.session || (input.lasting && input.sinceLoad >= kJustLoaded);
+  const bool home = input.home == HomeStep::Giving || input.home == HomeStep::Saving ||
+                    (input.home == HomeStep::Settling && input.pending);
+  // (Given, its save held by a fight: the record stays on disk until a save
+  // has it, and the join has no save of its own to hope for either.)
+  if (home && input.waited < kJoinHomeBy && !(lasting && input.home == HomeStep::Saving))
+    return JoinHold::Wait;
+  if (!input.blocked && !home)
+    return JoinHold::Save;
+  if (!home && !lasting && input.waited < kJoinHomeBy &&
+      (input.waited < kJoinLockBy || input.sinceLoad < kJustLoaded))
+    return JoinHold::Wait;
+  return JoinHold::Without;
 }
 
 bool ExitOwes(bool guest, LeaveStep step, bool owed) {

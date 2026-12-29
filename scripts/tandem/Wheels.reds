@@ -74,6 +74,15 @@ public class TandemWheelsSync {
   private let m_now: Float;
   // Our car: the one we drive or last drove, and how we last said it stands.
   private let m_own: wref<VehicleObject>;
+  // Its lean after a touch (Lean): what it touched, since when, the most; and
+  // its lean and speed the tick before.
+  private let m_leanHit: EntityID;
+  private let m_leanOf: EntityID;
+  private let m_leanFrom: Float;
+  private let m_leanMost: Float;
+  private let m_leanBefore: Float;
+  private let m_leanSpeed: Float;
+  private let m_leanLeft: Float;
   private let m_ownRef: Uint32;
   private let m_sentHealth: Float;
   private let m_sentFlags: Int32;
@@ -121,6 +130,10 @@ public class TandemWheelsSync {
   // last request; shots played for gunners.
   private let m_gunnerFiredBody: array<EntityID>;
   private let m_gunnerFiredAt: array<Float>;
+  // The vehicles whose guns fired a shot told us (FireAt), and when last:
+  // their NPC combat is taken off again once they rest (RestGuns).
+  private let m_firedBodies: array<wref<VehicleObject>>;
+  private let m_firedAt: array<Float>;
   // The vehicle of ours whose guns follow a remote gunner's aim now.
   private let m_gunsAimed: wref<VehicleObject>;
   private let m_lastTurret: Float;
@@ -330,6 +343,7 @@ public class TandemWheelsSync {
     this.TakeEvents(system);
     this.Drove();
     this.Pushes();
+    this.Lean(system);
     if now - this.m_lastSample >= 0.25 || this.m_dirty {
       this.m_lastSample = now;
       this.m_dirty = false;
@@ -343,6 +357,7 @@ public class TandemWheelsSync {
     this.FollowRollers(system);
     this.Aim();
     this.Turret(system);
+    this.RestGuns(3.0);
     if now - this.m_lastCheck >= 1.0 {
       this.m_lastCheck = now;
       this.Check(system);
@@ -368,6 +383,7 @@ public class TandemWheelsSync {
     ArrayClear(this.m_putBack);
     ArrayClear(this.m_putBackAt);
     this.StopGuns();
+    this.RestGuns(-1.0);
     this.m_rolling = null;
     this.m_gunnerOf = 0u;
     this.m_sent = false;
@@ -508,6 +524,11 @@ public class TandemWheelsSync {
   }
 
   // ---- our car ----
+
+  // The last vehicle of its own our V drove (null: none, or out of our world).
+  public func OurLast() -> ref<VehicleObject> {
+    return this.m_own;
+  }
 
   private func SampleOwn(system: ref<TandemSystem>) -> Void {
     let player = GetPlayer(this.m_game);
@@ -907,6 +928,12 @@ public class TandemWheelsSync {
     if named == 0u || TandemWheels.OwnerOf(named) == this.m_you {
       return;
     }
+    // Two vehicles that ran into each other: its driver's game has that hit too,
+    // and its damage (a partner's bike took 6410 health points of our word at
+    // the first touch and blew up, wheels-shove-bike 2026-12-27).
+    if !TandemWheels.IsStreet(named) && TandemWheelsSync.ByCollision(hit) {
+      return;
+    }
     let flags = 0;
     let kind = hit.attackData.GetAttackType();
     if Equals(kind, gamedataAttackType.Explosion) || Equals(kind, gamedataAttackType.PressureWave) {
@@ -962,7 +989,7 @@ public class TandemWheelsSync {
     // nothing: that V's own game tells its hits.)
     let runs = system.NpcRunBy(shooter.GetEntityID());
     let ours = runs == this.m_you;
-    return TandemCombatRules.NpcShotOnCar(runs, TandemWheels.OwnerOf(named), this.m_you, !ours && shots.IsSimulatedHit(hit), ours && shots.HandedAway(shooter.GetEntityID()));
+    return TandemCombatRules.NpcShotOnCar(runs, TandemWheels.OwnerOf(named), this.m_you, !ours && shots.IsSimulatedHit(hit), ours && shots.HandedAway(hit));
   }
 
   // The owner: another player's game hit one of our vehicles.
@@ -1069,7 +1096,7 @@ public class TandemWheelsSync {
     }
     let game = vehicle.GetGame();
     let system = TandemSystem.Of(game);
-    return IsDefined(system) && system.You() != 0u && system.DrivenByOther(vehicle.GetEntityID(), 0u) && !TandemWheelsSync.CollisionOurs(game, system, vehicle);
+    return IsDefined(system) && system.You() != 0u && (system.DrivenByOther(vehicle.GetEntityID(), 0u) && !TandemWheelsSync.CollisionOurs(game, system, vehicle) || IsDefined(system.Traffic()) && system.Traffic().ProxyOfBody(vehicle.GetEntityID()) != 0u);
   }
 
   // job thread safe: a log line's counter (the hit queue's job: two hits at once may lose a count)
@@ -1128,6 +1155,13 @@ public class TandemWheelsSync {
     TandemNative.Log(s"wheels: player \(event.player)'s car ran into npc \(event.npc) (flags \(event.a))");
   }
 
+  // A hit two vehicles gave each other, or who rides in one: a vehicle's, no
+  // weapon in it, no blast.
+  public static func ByCollision(hit: ref<gameHitEvent>) -> Bool {
+    let source = hit.attackData.GetSource() as VehicleObject;
+    return TandemCombat.IsVehicleCollision(hit) || TandemCombat.IsPassengersCrash(hit) || IsDefined(source) && !IsDefined(hit.attackData.GetWeapon()) && !TandemCombat.IsVehicleExplosion(hit);
+  }
+
   // Our car and another vehicle bumped (VehicleObject.OnVehicleBumpEvent).
   public func Bumped(vehicle: ref<VehicleObject>, other: ref<VehicleObject>, impact: Float, system: ref<TandemSystem>) -> Void {
     if this.m_you == 0u || !IsDefined(other) || !IsDefined(this.m_own) || impact <= 0.5 {
@@ -1138,11 +1172,19 @@ public class TandemWheelsSync {
       return;
     }
     let theirs = mine == vehicle ? other : vehicle;
+    this.m_leanHit = theirs.GetEntityID();
     let player = system.LastCarOwnerOf(theirs.GetEntityID());
     if player == 0u {
       return; // a shared world vehicle's is Traffic.reds's
     }
-    TandemWheels.NoteContact(player);
+    // (Each of the two cars says the contact: ours, how hard it was pushed.)
+    if mine == vehicle {
+      TandemWheels.NoteContact(player, impact);
+    }
+    // One that has its weight here is free from now on (Ramming).
+    if system.Moves().HasWeight(theirs.GetEntityID()) {
+      system.Moves().Touched(theirs.GetEntityID(), impact);
+    }
     // One per contact, by player: its slot, else a free one (0), else the
     // first (more drivers than slots: a bump told once more).
     let i = ArrayFindFirst(this.m_bumpPlayers, player);
@@ -1162,9 +1204,54 @@ public class TandemWheelsSync {
     this.m_bumpAt[i] = this.m_now;
     let way = theirs.GetWorldPosition() - mine.GetWorldPosition();
     way.Z = 0.0;
-    way = Vector4.Normalize(way) * impact;
+    let push = TandemBesideRules.Push(impact, system.Moves().OursBefore(mine.GetEntityID(), Vector4.Length(mine.GetLinearVelocity())), system.Moves().ToldOf(theirs.GetEntityID()));
+    way = Vector4.Normalize(way) * push;
     TandemWheels.SendBump(player, way, theirs.GetWorldPosition());
-    TandemNative.Log(s"wheels: our car pushed player \(player)'s car at \(impact) m/s");
+    TandemNative.Log(s"wheels: our car pushed player \(player)'s car at \(push) m/s (the engine's figure: \(impact))");
+  }
+
+  // (game thread) Our car, at `speed`, hit a copy and the engine told no touch
+  // (VehicleMoves.reds Ramming).
+  public func HitUntold(body: EntityID, speed: Float) -> Void {
+    this.m_leanHit = body;
+    this.m_leanSpeed = speed;
+  }
+
+  // (debug) How far our car leans in the 1.5 s after it touched a vehicle, a
+  // partner's copy, a street car or one of our own game's alike: a copy that is
+  // no car to the engine makes ours climb it. Noted by Bumped (any thread: an
+  // id), read each tick.
+  private func Lean(system: ref<TandemSystem>) -> Void {
+    if !IsDefined(this.m_own) {
+      return;
+    }
+    let up = this.m_own.GetWorldUp();
+    let lean = Rad2Deg(AcosF(ClampF(up.Z, -1.0, 1.0)));
+    if !EntityID.IsDefined(this.m_leanOf) {
+      if EntityID.IsDefined(this.m_leanHit) {
+        this.m_leanOf = this.m_leanHit;
+        this.m_leanFrom = this.m_now;
+        this.m_leanMost = 0.0;
+        this.m_leanLeft = 0.0;
+      } else {
+        this.m_leanBefore = lean;
+        this.m_leanSpeed = Vector4.Length(this.m_own.GetLinearVelocity());
+        return;
+      }
+    }
+    this.m_leanHit = EntityID.FromHash(0ul);
+    this.m_leanMost = MaxF(this.m_leanMost, lean);
+    if this.m_now - this.m_leanFrom <= 0.1 {
+      this.m_leanLeft = Vector4.Length(this.m_own.GetLinearVelocity());
+    }
+    if this.m_now - this.m_leanFrom < 1.5 && this.m_now >= this.m_leanFrom {
+      return;
+    }
+    let player = system.LastCarOwnerOf(this.m_leanOf);
+    let traffic = system.Traffic();
+    let whose = player != 0u ? s"player \(player)'s" : (IsDefined(traffic) && traffic.ProxyOfBody(this.m_leanOf) != 0u ? "another game's street car" : "a car of our game");
+    TandemNative.LogDebug(s"wheels: our car leaned \(this.m_leanMost) degrees at most in 1.5 s after it touched \(whose), at \(this.m_leanSpeed) m/s, \(this.m_leanBefore) before; \(this.m_leanLeft) m/s left 0.1 s after");
+    this.m_leanOf = EntityID.FromHash(0ul);
   }
 
   // Pushes the others' cars gave ours that our game did not feel itself.
@@ -1333,6 +1420,14 @@ public class TandemWheelsSync {
     roller.body = body;
     roller.since = this.m_now;
     roller.seatChanges = TandemNative.RemoteSeatChanges(event.player);
+    // (Its stream moves one car: the last it left, whatever it left before.)
+    let i = ArraySize(this.m_rollers) - 1;
+    while i >= 0 {
+      if this.m_rollers[i].player == event.player {
+        ArrayErase(this.m_rollers, i);
+      }
+      i -= 1;
+    }
     ArrayPush(this.m_rollers, roller);
     TandemNative.Log(s"wheels: player \(event.player)'s car rolls on with nobody at the wheel");
   }
@@ -1497,7 +1592,7 @@ public class TandemWheelsSync {
         return;
       }
       this.NoteGunnerFired(body);
-      TandemWheelsSync.FireAt(body, target);
+      this.Fires(body, target);
       this.m_turretShots += 1;
       if this.m_turretShots == 1 || this.m_turretShots % 10 == 0 {
         TandemNative.Log(s"wheels: our vehicle \(event.vehicle) fires for its gunner, player \(event.player) (\(this.m_turretShots) shot(s), armed \(body.IsArmedVehicle()))");
@@ -1505,7 +1600,41 @@ public class TandemWheelsSync {
       return;
     }
     // A copy's shot: cosmetic here (CausedElsewhere drops what it hits).
+    this.Fires(body, target);
+  }
+
+  private func Fires(body: ref<VehicleObject>, target: Vector4) -> Void {
     TandemWheelsSync.FireAt(body, target);
+    let i = 0;
+    while i < ArraySize(this.m_firedBodies) {
+      if this.m_firedBodies[i] == body {
+        this.m_firedAt[i] = this.m_now;
+        return;
+      }
+      i += 1;
+    }
+    ArrayPush(this.m_firedBodies, body);
+    ArrayPush(this.m_firedAt, this.m_now);
+  }
+
+  // NPC combat off again on those that fired none for `after` seconds, or it
+  // stayed on for good and the game went on running their weapons. Not our
+  // vehicle while it aims for its gunner (StopGuns); one in a burst: later,
+  // or never at the session's end (`after` below 0), as StopGuns.
+  private func RestGuns(after: Float) -> Void {
+    let i = ArraySize(this.m_firedBodies) - 1;
+    while i >= 0 {
+      let body = this.m_firedBodies[i];
+      let bursts = IsDefined(body) && body.IsNPCShooting();
+      if after < 0.0 || !IsDefined(body) || (!bursts && this.m_now - this.m_firedAt[i] >= after) {
+        if IsDefined(body) && !bursts && body != this.m_gunsAimed {
+          body.EnableNPCCombat(false);
+        }
+        ArrayErase(this.m_firedBodies, i);
+        ArrayErase(this.m_firedAt, i);
+      }
+      i -= 1;
+    }
   }
 
   // A vehicle's own guns at a point, the way vanilla's armed cars fire at
@@ -1989,7 +2118,8 @@ protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<Sta
     }
   }
   this.noWeaponsRestrictionApplied = false;
-  StatusEffectHelper.RemoveStatusEffect(scriptInterface.executionOwner, t"GameplayRestriction.NoWeapons");
+  // (The seat's own stack, as vanilla's: a quest's stays under it.)
+  StatusEffectHelper.RemoveStatusEffect(scriptInterface.executionOwner, t"GameplayRestriction.NoWeapons", 1u);
   TandemNative.Log(s"wheels: our V beside player \(system.CarOwnerOf(car.GetEntityID()))'s puppet: weapons kept (a friend's car)");
 }
 

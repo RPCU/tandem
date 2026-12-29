@@ -143,6 +143,12 @@ its old run gave and its heirs still ran (the host took neither spawn); a
 seed from the host's clock in milliseconds (before protocol 50) wrapped
 onto those ids in a session past 2^24 ms (4.7 h).
 
+The host's record takes at most what a resync's set carries of one
+announcer (`regions::NpcsFull`, `TrafficFull`: 1024 NPCs, its bodies apart,
+and 512 vehicles; a game shares 125 and 96): past it a new one is left out,
+so that a changed game fills no memory. Test: "a guest that announces without
+end…" (`tests/endpoint_test.cpp`).
+
 **The owner** is the announcer (`regions::Announcer(id)`) until the host
 says otherwise with `NpcOwner{npc, owner}`. Every endpoint keeps the map;
 `Endpoint::NpcOwner(npc)` answers for scripts and routing. A request about
@@ -262,7 +268,9 @@ host                 giver O                         receiver P
   (`target`), the Vs it is hostile to (`hostileTo`, a bit per player) and
   which of them a gang's anger only drew in (`drawnIn`, npcs.md),
   its high-level state, and up to 8 status effects with remaining time and
-  stacks. What cannot be carried (the behaviour tree's inner state, cover,
+  stacks. A damage over time is put on it from its giver's puppet, and not
+  at all when the giver is gone: its ticks are its putter's game's, sent as
+  strikes (`npcs::RestoreFromWhom`). What cannot be carried (the behaviour tree's inner state, cover,
   squad, the animation in progress) is in coop-regions §2.3: the receiver's
   NPC decides again from its target.
 - **Refusal.** The giver may answer `NpcHandoverDone{accepted = false}`:
@@ -407,7 +415,7 @@ each of its bodies' transforms (`entRagdollComponentReplicatedState`'s read
 and apply, research `engine/presence.md` §13.162).
 
 - **The owner**: each shared NPC it reports dead or knocked out is
-  watched; once still (3 s after the fall, under 2 cm for 1 s; or 8 s
+  watched; once still (3 s after the fall, under 2 cm for 1 s; or 11 s
   after), its ragdoll's bodies are read (`TandemPresence.SendCorpse`) and
   sent with the entity's place and heading, each body as cm from that
   place and a quaternion (14 bytes; a ganger's ragdoll fits a datagram),
@@ -422,6 +430,7 @@ and apply, research `engine/presence.md` §13.162).
   sent again (`CorpseDrift`, 3 times at most). A body held (carried on a
   shoulder, grappled; not a vehicle's seat, which its copies take too) is
   watched while held, 2 minutes at most, then anew from where it is let go
+  (one put down or thrown long after its death too: `Takedowns.reds` `LiesAnew`)
   (pass 5: a stash's carry past 20 s left it unposed, with nothing said);
   one never read when its watch ends: `corpse pose` fallback, unless it
   is still in a vehicle's seat (`corpse: npc N dead in a vehicle seat`:
@@ -438,20 +447,27 @@ and apply, research `engine/presence.md` §13.162).
   copies lie as it does (`corpse: npc N lies in its death animation, never
 ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   game since; a death with no hit tells one too, `npcs.md`, `DiesUnhit`);
-  else the `corpse pose` fallback, naming its last reaction.
+  else it lies apart (below). A child's
+  (research §13.526) is none: it has no death animation nor ragdoll anywhere.
   A body gone before it was read (streamed out, removed) ends with a debug
   line, no fallback: its copies go with it. One
   read and sent, unreadable since (put to sleep), is no more watched: its
   copies lie as it was sent.
 - **Every other game**: its copy's ragdoll's bodies are set where the
   owner's lie, at rest (`LayCorpse`), when the copy is there (or comes
-  again), once more 1 s after (its own fall may still move it), then it
-  sleeps (`RagdollPutToSleepEvent`) and is measured 1 s later; a copy made
+  again), and put to sleep in the physics (research §13.564: until
+  2026-12-27 nothing slept, and laid copies slid); laid once more 1 s after
+  only when it did not stay (its own fall may still move it), and measured 1 s
+  later; a copy made
   to ragdoll stays animated until then (let go after its first lay, one was
   never laid again nor measured: corpse-rest, instance c 2026-12-05). A
   copy that slides on is laid again past 10 cm, read each second for 15 s
   more, 3 times at most (`KeepLaid`: 0.10 m off when measured, 0.51 m 14 s
-  later, `pair-corpse-pose` 2026-12-25; run in no game since). A
+  later, `pair-corpse-pose` 2026-12-25). Once laid, none is moved under our V's
+  eyes (nearer than 25 m and in the picture: it waits until our V looks away),
+  a body told again neither, but one more than a metre off its place, or half a
+  metre up or down (hanging, sunk), at once (`presence::MayMoveBody`). A
+  sleeping copy wakes as any body: a hit, a blast, a car, a pick-up. A
   second lay that fails is said once; the copy lies as first laid. Its
   ragdoll is read back each tick from 0.2 s after a lay: one the engine
   ends first (a forced copy 93.5 m from V, within 1 s of its lay:
@@ -461,7 +477,12 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   limb's: 22 told, 20 there, pair-arms 2026-12-21) has each of its bodies
   matched to a told one by its joints (core `presence::MatchBodies`: up to
   4 missing, the drop under which the most pairs hold where the owner's
-  do, unique), those laid and measured; one not matched, with more
+  do, unique; a tie, which one stretched joint makes, settled by the limbs
+  its owner cut off it, `presence::CutBodies`: of the 22 bodies the left arm takes 16
+  and 20, the right 17 and 21, the left leg 7 and 18, the right 8 and 19, or
+  19 alone when cut coarsely, the head none), those laid
+  and measured; a refusal writes both games' bodies to the log at debug
+  (`corpse: refused`); one not matched, with more
   bodies than told, another rig's or none keeps its own fall's
   (`corpse pose`); one with more bodies than told after its cuts is cut
   again once first (combat.md, wounds). A copy tried twice and never
@@ -472,6 +493,25 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   10 s. A test reset forgets them unsaid. No cap: a lay
   is a one-off write, nothing is held per frame. `test query corpses`
   reads every copy's bodies back against its owner's (`CorpseApart`).
+- **A body its owner cannot read, or a copy that would not take its word**
+  (built 2026-12-27, not run in game): the engine ends a far body's ragdoll
+  (82 m off, pair-street-fill 2026-12-27; a copy 93.5 m off before), so it lay
+  on one game as on no other. Its owner asks the games that show it
+  (`CorpseSeen` with no bodies); each whose copy can be read answers once, to
+  the owner alone; the first within 1 s, the lowest player's when two answer
+  (`presence::SeenRests`), becomes the owner's word (`CorpsePose`) for everyone.
+  Every such body stays on a list (`Corpses.reds` `TickApart`) and is seen to
+  as this game's V comes within 70 m, moved as any laid copy is (above;
+  `presence::SettleBody`). Then it is laid as told; or,
+  nobody having seen it, ours is read and told; made to ragdoll first when it
+  has none, once a second. Ten tries within 25 m in vain: `corpse pose`. From
+  farther nobody can tell how it lies: tried on, a debug line every ten, no
+  lesser path. A ragdoll whose physics the engine let go far off is started
+  anew (`TandemCorpses.Freed`, `Restart`, research §13.564: its component off and
+  on, as asks alone were dropped), not on a body held, burning or dead for less
+  than a second; its copies are told neither its end nor its start. A body our
+  V picked up and its owner refused it (`Takedowns.reds` `OnReply`) is put back
+  the same way (`TandemCorpses.PutBack`).
 - **Measured** (2026-11-28, `pair-corpse-pose`, three gangers thrown, five
   runs): copies within 0.01 to 0.08 m of the owner's bodies; one still
   sliding when read, 0.46 m (sent again since). A copy whose ragdoll has no
@@ -824,6 +864,29 @@ belongs to the world of the player who starts it), and how each point is met.
   back. The hold exists for that case; the quest work must set it before
   the gig's first NPCs spawn. Until it does, a guest's gig is only
   protected by rule 4 (pinned NPCs) and by ownership being sticky.
+  **The guest's game sets it for a gig the host has done**
+  (`OwnContent.reds` `HoldForGig`, core `own::GigHold`, 2026-12-26, not run in
+  game; scenario `gig-hold`). A gig is under way from an objective of it done
+  while apart (its place reached, a target down; the call that offers it is
+  none, the V may be anywhere), until 20 s after its quest ends, its V 150 m
+  from where it last moved, 15 min with nothing of it moved, or a scene of the
+  host's within 40 m. The host has done it when its journal, as mirrored, says
+  so (`TandemStorySystem.HostDid`).
+- **A gig the host has not done waits as it comes near**, however far the
+  guest is in it (decided 2026-12-26, after two real games: both had "Scrolls
+  Before Swine", the guest inside; the host 29 m off, the guest's tracker
+  stepped back to the host's stage; 480 m off again, it was back where it
+  was, 185 entries, 0 wrong). Held on, the host's own copy would start over it
+  as the host walks in, and that cannot be stopped safely: holding a quest
+  phase back keeps its signals out of the graph, and a host saves in a
+  session (autosaves too), so a save made meanwhile would have lost them, the
+  gig stuck for good. A guest's never can: it does not save.
+- **Both are told, before the games link** (`GigNotes.reds`, core
+  `own::GigNear`: at 250 m, once an approach, again after 300 m; not run in
+  game, scenarios `gig-waits`, `gig-partner`): what becomes of the gig, by
+  name, on the guest's screen and on the host's, which hears of it from the
+  guest's game (`proto::OwnGig`, guest to host, a state said as it changes).
+- **The host is not paid a guest's gig.**
 - No hand-over mid-gig means the holder's NPCs stay shared only within
   90 m of the holder's V (`kLose`). A helper that stays in a room the
   holder has left by more than that sees those NPCs go, although its own V
@@ -838,23 +901,24 @@ belongs to the world of the player who starts it), and how each point is met.
 
 ## 10. Edge cases
 
-| Case                                                              | What happens                                                                                                                                                                       |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Two players stand between each other's NPCs                       | nothing moves: an NPC changes owner only when its owner is beyond 80 m of it                                                                                                       |
-| An NPC chases a player away from its owner                        | it is handed to the chased player when the owner is 80 m behind: wounds, burns and target kept                                                                                     |
-| The owner walks off, nobody is near the NPC                       | no hand-over; beyond 90 m from its owner the NPC leaves the shared world (`NpcGone` 0), as at the 60 m edge before                                                                 |
-| A hand-over is asked while the NPC is grappled, carried or hacked | the giver refuses; asked again 5 s later                                                                                                                                           |
-| The NPC dies during a hand-over                                   | the giver answers with its death (`NpcGone` 1) instead of a state; the host drops the hand-over. Dead bodies never change owner: a corpse stays with the game where it fell        |
-| The receiver leaves or vanishes before `Done`                     | it owned the NPC already: the vanish rule (§7) finds an heir, the giver included (its body is still there, lent)                                                                   |
-| The giver vanishes before its state arrives                       | the NPC was still the giver's: the vanish rule                                                                                                                                     |
-| Both players fast travel at once                                  | each epoch moves that owner's NPCs on; with nobody left near them they all go                                                                                                      |
-| A player in cyberspace or a braindance                            | its place is its body's; its game shares no NPC while away (as before), and takes none: it refuses hand-overs                                                                      |
-| NCART                                                             | no NPC is shared from a train (as before); passengers are each game's own                                                                                                          |
-| A guest joins far from everyone                                   | linked with nobody until its first state, then only if within 150 m: no proxy either way, its crowd never off                                                                      |
-| Three players, A–B linked, B–C linked, A–C not                    | an NPC of A's is shown to B only. If B takes it over, C starts seeing it (it is B's now)                                                                                           |
-| A lent body (given in place) when the link breaks                 | it was the game's own entity: hidden for good, like a suppressed NPC (it belongs to the other world now)                                                                           |
-| A woken proxy (taken over) that walks out of its owner's range    | deleted by its owner when it leaves the shared world: it is one of our spawned entities, the game would never stream it out                                                        |
-| An older build in the session                                     | the new messages are appended; a build that does not know them ignores them and never owns an NPC as a guest (the protocol version is unchanged, so it is not refused: do not mix) |
+| Case                                                              | What happens                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two players stand between each other's NPCs                       | nothing moves: an NPC changes owner only when its owner is beyond 80 m of it                                                                                                                                                                                        |
+| An NPC chases a player away from its owner                        | it is handed to the chased player when the owner is 80 m behind: wounds, burns and target kept                                                                                                                                                                      |
+| The owner walks off, nobody is near the NPC                       | no hand-over; beyond 90 m from its owner the NPC leaves the shared world (`NpcGone` 0), as at the 60 m edge before                                                                                                                                                  |
+| A hand-over is asked while the NPC is grappled, carried or hacked | the giver refuses; asked again 5 s later                                                                                                                                                                                                                            |
+| The NPC dies during a hand-over                                   | the giver answers with its death (`NpcGone` 1) instead of a state; the host drops the hand-over. Dead bodies never change owner: a corpse stays with the game where it fell                                                                                         |
+| The receiver leaves or vanishes before `Done`                     | it owned the NPC already: the vanish rule (§7) finds an heir, the giver included (its body is still there, lent)                                                                                                                                                    |
+| The giver vanishes before its state arrives                       | the NPC was still the giver's: the vanish rule                                                                                                                                                                                                                      |
+| Both players fast travel at once                                  | each epoch moves that owner's NPCs on; with nobody left near them they all go                                                                                                                                                                                       |
+| A player in cyberspace or a braindance                            | its place is its body's; its game shares no NPC while away (as before), and takes none: it refuses hand-overs                                                                                                                                                       |
+| A player in photo mode                                            | the double of its V that photo mode poses, and any character that comes while it is on, are neither shared nor held back (`PosesForPhoto`): the double's proxy is a player to the engine, and its going ended the partner's session and froze its game (2026-12-29) |
+| NCART                                                             | no NPC is shared from a train (as before); passengers are each game's own                                                                                                                                                                                           |
+| A guest joins far from everyone                                   | linked with nobody until its first state, then only if within 150 m: no proxy either way, its crowd never off                                                                                                                                                       |
+| Three players, A–B linked, B–C linked, A–C not                    | an NPC of A's is shown to B only. If B takes it over, C starts seeing it (it is B's now)                                                                                                                                                                            |
+| A lent body (given in place) when the link breaks                 | it was the game's own entity: hidden for good, like a suppressed NPC (it belongs to the other world now)                                                                                                                                                            |
+| A woken proxy (taken over) that walks out of its owner's range    | deleted by its owner when it leaves the shared world: it is one of our spawned entities, the game would never stream it out                                                                                                                                         |
+| An older build in the session                                     | the new messages are appended; a build that does not know them ignores them and never owns an NPC as a guest (the protocol version is unchanged, so it is not refused: do not mix)                                                                                  |
 
 ## 11. Where the code is
 

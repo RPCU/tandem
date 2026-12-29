@@ -61,7 +61,8 @@ public native struct TandemNpcEvent {
   native let dz: Float;
   // 5 effect: who put it besides a V (flags: 4 an NPC, 8 a device, 16 a
   // vehicle: proto::kStrikeBy* >> 8): the NPC (0: one with no session id),
-  // the device's entity or the vehicle's TrafficId.
+  // the device's entity or the vehicle's TrafficId. 1 spawn: `source` is the
+  // variant of its look its owner draws it in (WantVariant).
   native let attacker: Uint32;
   native let source: Uint64;
 }
@@ -386,6 +387,13 @@ public native class TandemNative extends IScriptable {
   public static native func Arriving() -> Bool
   public static native func TakeArrival() -> Bool
   public static native func ResetChoice()
+  // A guest in the host's world whose line is lost waits for it in place:
+  // seconds left (0: not waiting), and the host's name.
+  public static native func WaitingLeft() -> Float
+  public static native func Waiting() -> Bool
+  // Our V is down or out through it: 20 s from the loss at most.
+  public static native func WaitingDown() -> Void
+  public static native func WaitingFor() -> String
   public static native func SessionStatus() -> TandemStatus
   public static native func SessionPlayers() -> array<TandemPlayer>
   public static native func RecentHosts() -> array<TandemHost>
@@ -473,7 +481,14 @@ public native class TandemNative extends IScriptable {
   public static native func PoseWatch(entity: ref<Entity>, label: String, depth: Int32)
   public static native func PoseCopy(source: ref<Entity>, target: ref<Entity>)
   public static native func PoseReport()
-  public static native func SendNpcSpawn(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, hint: TandemRecordHint)
+  public static native func SendNpcSpawn(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, hint: TandemRecordHint, entity: EntityID)
+  // A copy just asked for under this id: built in this variant of its look (its
+  // owner's: a spawn's `source`, TandemSyncNpc.variant; 0: any).
+  public static native func WantVariant(entity: EntityID, variant: Uint64)
+  // The variant of its look this body was built in (its look's own name:
+  // drawn as itself; 0: not known).
+  public static native func LookVariant(entity: EntityID) -> Uint64
+  public static native func LookVariantsReport()
   public static native func SendNpcStates(npcs: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, detected: array<Int32>)
   public static native func SendNearNpcStates(npcs: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, detected: array<Int32>)
   public static native func SendNpcGone(npc: Uint32, reason: Int32, killer: Uint32, flags: Int32)
@@ -490,6 +505,9 @@ public native class TandemNative extends IScriptable {
   public static native func TakeShotHits() -> array<TandemShotHit>
   public static native func NpcDetected(npc: Uint32) -> Int32
   public static native func NpcsDetectingUs() -> Int32
+  // Whether our V's own count of who hunts it outlives its death (the entity
+  // given, from now on; none: as the engine has it, false).
+  public static native func KeepHunterCount(v: EntityID) -> Bool
   public static native func NpcAwareness(npc: Uint32) -> Float
   public static native func SendNpcAwareness(npcs: array<Uint32>, players: array<Uint32>, levels: array<Float>)
   public static native func SendStealth(flags: Int32, visibility: Float, camo: TweakDBID)
@@ -572,9 +590,14 @@ public native class TandemNative extends IScriptable {
   public static native func HostWorldChanges() -> Int32
   public static native func HostGameTime() -> Int32
   public static native func HostWeather() -> CName
-  // Our weather not the host's: 0 wait (blending), 1 blend into it, 2 set
-  // it back at once (another mod changed ours; core weather::FollowHost).
-  public static native func FollowHostWeather(hostChanged: Bool, set: Bool, sinceSet: Float) -> Int32
+  // About our sky: 0 leave it, 1 lay the host's, 2 the same, another mod
+  // having changed ours (core weather::FollowHost).
+  public static native func FollowHostWeather(weatherSystem: ref<IScriptable>, same: Bool, fresh: Bool, first: Bool, hostChanged: Bool, sinceSet: Float) -> Int32
+  // The host's sky put here as it stands, in the middle of its change if it
+  // is in one (false: the engine's feature is off, or a state we have not).
+  public static native func LayHostWeather(weatherSystem: ref<IScriptable>) -> Bool
+  // (test) Our sky: "TO PERCENT FROM SECONDS" ("none": not readable).
+  public static native func SkySays(weatherSystem: ref<IScriptable>) -> String
   public static native func SendPaused(paused: Bool)
   public static native func PausedPlayers() -> array<Uint32>
   public static native func PausedChanges() -> Int32
@@ -629,6 +652,7 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteVehicleOrientation(player: Uint32) -> Quaternion
   // The speed its newest state says (m/s; its car's, not the copy's); -1
   // when there is none.
+  public static native func RemoteVehicleWorldRate(player: Uint32) -> Float
   public static native func RemoteVehicleSpeed(player: Uint32) -> Float
   // Rides (Transit.reds): kind 0 none, 1 metro, 2 ride, 3 scene, 4 along; flags 1
   // skipping, 2 seats for partners; stations are ENcartStations (0 unknown).
@@ -650,17 +674,18 @@ public native class TandemNative extends IScriptable {
   public static native func TakeShots() -> array<TandemShot>
   // voiceMale: the voice tone chosen at the V's creation (the state's brain
   // gender), sent with the look; arms: the arms group of the arm cyberware
-  // worn (TandemArms.Ours).
-  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
+  // worn (TandemArms.Ours); the colours: its style's (TandemArmColours.Ours).
+  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, element: String, firstColour: Int32, secondColour: Int32, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
   public static native func RemoteAppearanceChanges(player: Uint32) -> Int32
   public static native func RemoteItems(player: Uint32) -> array<TweakDBID>
   // The keys scheduled (0: what it wears already), -1 none or failed, -2 it
-  // wears another look: nothing scheduled, its body is to be built again.
+  // wears another look: nothing scheduled, its body is to be built again, -3
+  // its pieces still load: nothing yet, ask again on the next tick.
   public static native func ApplyRemoteLook(entity: ref<Entity>, player: Uint32) -> Int32
   // What this puppet is still to be given of its player's shape (its face,
   // breast size, long nails): a region, then its target, each in turn; None:
   // the default again. Taken: worn from now on.
-  public static native func TakeShape(entity: ref<Entity>, player: Uint32) -> array<CName>
+  public static native func TakeShape(entity: ref<Entity>, player: Uint32, chestCovered: Bool) -> array<CName>
   // A stand-in look of that body (1 female, 2 male) when a player's own is
   // missing or failed: the last real one seen (-1: none yet).
   public static native func ApplyStandInLook(entity: ref<Entity>, body: Int32) -> Int32
@@ -675,19 +700,50 @@ public native class TandemNative extends IScriptable {
   public static native func PoseLoop(player: Uint32)
   public static native func PoseStreamReport()
   public static native func PoseSeatedHips(mode: Int32)
-  // The arm cyberware drawn in the hand of a puppet of the other sex than our
-  // V (arms: 0 none, 1 mantis blades, 2 gorilla arms, 3 monowire, 4
-  // launcher): its meshes on the body, which the engine puts there for our
-  // V's own sex only. The keys put on, 0 nothing to change, -1 none, -2 busy:
-  // ask again.
+  // A woman's feet on her puppet, raised in a shoe or flat (`shod`), never
+  // both. The keys put on, 0 nothing to change, -1 failed, -2 busy: ask again.
+  public static native func WearFeet(entity: ref<Entity>, player: Uint32, shod: Bool) -> Int32
+  // Whether this puppet took nothing of our V's look as its body started: all
+  // it wears is ours to put on, its drawn arms too (DrawArms).
+  public static native func HasOwnLook(entity: ref<Entity>) -> Bool
+  // (tests) A body's parts that hang from no other, which the engine has room
+  // for 192 of (the plugin's engine/partsguard.hpp): how many (-1: not known),
+  // and their names, each once with how often.
+  public static native func LooseParts(entity: ref<Entity>) -> Int32
+  public static native func LoosePartNames(entity: ref<Entity>) -> String
+  // (tests) How many of them the guard hands over at once (0: its own number).
+  public static native func TestPartsStretch(most: Int32) -> Void
+  // The arm cyberware drawn in a puppet's hand (arms: 0 none, 1 mantis
+  // blades, 2 gorilla arms, 3 monowire, 4 launcher): its meshes on the body,
+  // in its player's own skin and style. The keys put on, 0 nothing to change,
+  // -1 none, -2 busy: ask again.
   public static native func DrawArms(entity: ref<Entity>, player: Uint32, arms: Int32, male: Bool) -> Int32
+  // The colours of styled arms, one pair a scene (TandemArmColours alone): 0
+  // as they are, 1 a partner's to put on (ArmColour, 0xRRGGBB, of
+  // ArmColoursWhose), 2 our own V's again. `there`: the partners with a body.
+  public static native func ArmColoursStep(ours: Bool, gameSet: Bool, there: array<Uint32>) -> Int32
+  public static native func ArmColour(second: Bool) -> Int32
+  public static native func ArmColoursWhose() -> Uint32
+  // The appearance this mesh component is to be changed to for a brand's plates
+  // to be in this player's own two colours; n"tandem_tint_waits": their picture
+  // is being made, ask again; None: nothing to change (no plates, or they are).
+  public static native func ArmTint(component: ref<IComponent>, player: Uint32) -> CName
+  // (tests) false: a partner's plates left as they are from now on.
+  public static native func TestArmTint(on: Bool) -> Void
   // This player's puppet holds mantis blades (`entity`: its body, or the
   // item): put out while their own graph has them folded. True: found on it;
   // null: let go.
   public static native func PoseBlades(player: Uint32, entity: ref<Entity>) -> Bool
+  // This player's gorilla arms (`entity`: the item, or its body): their
+  // forearms small enough for the sleeves `body` wears down to its wrists, as
+  // they are under any other. True: found on it; null: let go.
+  public static native func PoseSleeves(player: Uint32, entity: ref<Entity>, body: ref<Entity>, male: Bool) -> Bool
   // Our V has its launcher out and its right hand empty: that arm, which
   // the game leaves straight out to the side, is sent hanging.
   public static native func PoseLauncher(drawn: Bool)
+  // Our V on a holocall (TandemEyes.HoldCall): whether it is sent with its hand
+  // at its ear, by what else it does; `movement`: TandemMovement.Flags.
+  public static native func PoseCall(call: Bool, movement: Int32, speed: Float, hands: Bool, combat: Bool, mounted: Bool, tier: Int32, up: Bool, was: Bool) -> Bool
   public static native func VehicleSmoothing(on: Bool)
   public static native func SendRegroup(to: Uint32, reason: Int32, point: TweakDBID, marker: NodeRef, position: Vector4, orientation: Quaternion, label: String) -> Uint32
   // Host: our V taken far with no travel of ours: kept, offered to the
@@ -700,6 +756,12 @@ public native class TandemNative extends IScriptable {
   // any, 1 along at once, 2 once its loading screen is over, 3 a gate our
   // story keeps closed between: offered.
   public static native func GoesAlong(taken: Bool, grouped: Bool, beside: Float, gateBetween: Bool, gateMayLie: Bool, hostLoads: Bool, locked: Bool) -> Int32
+  // A join our player chooses (core's travel::HowToJoin): 0 beside them,
+  // held 1 they fight, 2 the police are after them, 3 too soon after our last
+  // (`since` seconds, under 0: none), 4 to our point near them (they are
+  // past guards), 5 no such point: on foot. JoinAgainIn: seconds left of 3.
+  public static native func HowToJoin(fights: Bool, hunted: Bool, guarded: Bool, lockedIn: Bool, since: Float, pointToThem: Float, usToThem: Float) -> Int32
+  public static native func JoinAgainIn(since: Float) -> Int32
   public static native func SendRegroupAnswer(to: Uint32, offer: Uint32, accepted: Bool)
   public static native func TakeRegroups() -> array<TandemRegroup>
   public static native func NodeRefHash(node: NodeRef) -> Uint64

@@ -4,6 +4,7 @@
 #include "tandem/combat.hpp"
 #include "tandem/compat.hpp"
 #include "tandem/elsewhere.hpp"
+#include "tandem/finite.hpp"
 #include "tandem/host_clock.hpp"
 #include "tandem/names.hpp"
 #include "tandem/npcs.hpp"
@@ -14,6 +15,7 @@
 #include "tandem/progress.hpp"
 #include "tandem/timebubble.hpp"
 #include "tandem/traffic.hpp"
+#include "tandem/weather.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -217,6 +219,7 @@ Endpoint::NetCounters Endpoint::Counters() const {
       .statesSkipped = m_statesSkipped,
       .npcMotions = m_npcMotions,
       .npcWhole = m_npcWhole,
+      .notFinite = m_notFinite,
   };
   for (const auto &[player, decoder] : m_poseDecoders) {
     counters.poseOtherKey += decoder.OtherKey();
@@ -431,12 +434,16 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
     m_seq = 1;
   }
 
-  const auto polled = m_session->Poll(wait);
+  auto polled = m_session->Poll(wait);
   if (m_tracer)
     m_tracer->Polled(net::NowUs());
-  for (const auto &event : polled) {
+  for (auto &event : polled) {
     if (m_tracer)
       m_tracer->Net(event);
+    if (event.message && !(proto::KeepFinite(*event.message) && proto::KeepKnown(*event.message))) {
+      ++m_notFinite;
+      continue;
+    }
     if (IsHost())
       OnHostEvent(event, out);
     else
@@ -1061,7 +1068,7 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               out.push_back(events::RemoteVehicle{netcode::Whole(wire)});
             },
             [&](const proto::VehicleRadio &radio) {
-              // A guest only speaks for the car it drives.
+              // The car it drives, or its pick in one it rides in.
               auto relayed = radio;
               relayed.player = player;
               if (!Keep(m_radios, relayed))
@@ -1884,6 +1891,21 @@ void Endpoint::TradesBack(proto::PlayerId player, bool settles, std::vector<Sess
   RouteTrade(m_trades.Back(player, TradeNameOf(player), net::NowUs()), out);
 }
 
+std::vector<std::uint64_t> Endpoint::TradesLeftOver() const {
+  if (!IsHost())
+    return {};
+  return trade::PackedUnsettled(
+      m_trades.LeftOver(m_you, [this](proto::PlayerId player) { return TradeNameOf(player); }),
+      m_you);
+}
+
+void Endpoint::KeepTrades(const std::vector<std::uint64_t> &words) {
+  if (m_tracer)
+    m_tracer->Invoke("KeepTrades", {TraceList(words)});
+  if (IsHost())
+    m_trades.Keep(trade::UnpackedUnsettled(words, m_you));
+}
+
 std::size_t Endpoint::Slots() const {
   return std::clamp<std::size_t>(m_timing.guests, 1, kMaxGuests);
 }
@@ -2009,8 +2031,11 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
         Send(peer, vitals);
   }
   if (domains & proto::kDomainWorld) {
+    // (Said when our game last spoke of it, up to 10 s ago: a change of
+    // weather has gone on since.)
     if (m_world)
-      Send(peer, *m_world);
+      Send(peer,
+           weather::AsOf(*m_world, static_cast<float>(net::PeekNowUs() - m_worldAtUs) / 1e6f));
     if (m_difficulty)
       Send(peer, *m_difficulty);
     if (m_rules)
@@ -2368,6 +2393,13 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
         KeepRest(*corpse);
         out.push_back(events::Combat{message});
       }
+      return;
+    }
+    // How a body lies where another game sees it: asked by its owner of who
+    // shows it, answered to its owner.
+    if (const auto *seen = std::get_if<proto::CorpseSeen>(&message)) {
+      if (seen->player != m_you && SpeaksFor(seen->npc) != seen->bodies.empty())
+        out.push_back(events::Combat{message});
       return;
     }
     if (const auto *car = std::get_if<proto::OwnCar>(&message)) {
@@ -3284,7 +3316,11 @@ void Endpoint::SetLocalAppearance(proto::Appearance appearance) {
   // others would only redress the puppet.
   if (m_localAppearance && m_localAppearance->body == appearance.body &&
       m_localAppearance->look == appearance.look && m_localAppearance->items == appearance.items &&
-      m_localAppearance->shape == appearance.shape)
+      m_localAppearance->shape == appearance.shape &&
+      m_localAppearance->drawnArms == appearance.drawnArms &&
+      m_localAppearance->drawn == appearance.drawn &&
+      m_localAppearance->armColours == appearance.armColours &&
+      m_localAppearance->voice == appearance.voice)
     return;
   appearance.revision = ++m_appearanceRevision;
   m_localAppearance = std::move(appearance);
@@ -3375,6 +3411,7 @@ void Endpoint::SetWorld(proto::World world) {
     return; // a guest's world is the host's
   world.revision = ++m_worldRevision;
   m_world = world;
+  m_worldAtUs = net::PeekNowUs();
   Broadcast(world);
 }
 
@@ -3459,6 +3496,9 @@ bool Endpoint::PlacedTaken(const proto::NpcPlaced &placed) const {
 
 void Endpoint::SendNpcStates(proto::NpcStates states, bool partial) {
   states.timeUs = SessionStamp(states.timeUs); // when our game read them, else now
+  // One read at no place (a body whose physics broke): the first of the list
+  // would take the others' places with it (NpcCoder's origin).
+  std::erase_if(states.npcs, [](const proto::NpcEntry &entry) { return !proto::Finite(entry); });
   // Our own read of their pace (the recording keeps it: a replay sends it).
   m_npcVelocities.Fill(states);
   Record(states);
@@ -4791,7 +4831,10 @@ bool Endpoint::SendOpticsView(proto::OpticsView view) {
   view.player = m_you;
   view.camera.play = m_opticsPlay;
   view.camera.seq = ++m_opticsSeq;
-  view.camera.timeUs = HostNowUs();
+  // The moment its game saw it, as that V's body and car are stamped: sent
+  // some milliseconds after, eyes in a car at speed stood ahead of their seat.
+  if (view.camera.timeUs == 0)
+    view.camera.timeUs = HostNowUs();
   m_opticsSentUs = now;
   if (IsHost())
     DeliverOptics(view, 0);
@@ -4879,6 +4922,17 @@ void Endpoint::SendRevive(proto::Revive revive) {
     Send(*peer, revive);
 }
 
+std::vector<proto::Vitals> Endpoint::OthersHere() const {
+  std::vector<proto::Vitals> others;
+  for (const auto &[id, info] : m_players) {
+    if (id == m_you || IsAway(id))
+      continue;
+    const auto it = m_lives.find(id);
+    others.push_back(it != m_lives.end() ? it->second : proto::Vitals{.player = id});
+  }
+  return others;
+}
+
 proto::Life Endpoint::LifeOf(proto::PlayerId player) const {
   const auto it = m_lives.find(player);
   return it == m_lives.end() ? proto::Life::Up : it->second.life;
@@ -4947,6 +5001,10 @@ void Endpoint::OnGuestStory(net::PeerId peer, proto::PlayerId player, const prot
       return;
     Broadcast(relayed, peer);
     out.push_back(events::Story{relayed});
+  } else if (const auto *gig = std::get_if<proto::OwnGig>(&message)) {
+    auto said = *gig;
+    said.player = player;
+    out.push_back(events::Story{said});
   } else if (const auto *ask = std::get_if<proto::QuestInteract>(&message)) {
     OnGuestInteract(peer, player, *ask, out);
   }
@@ -5002,6 +5060,8 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
       state->player = m_you;
     else if (auto *gates = std::get_if<proto::StoryGates>(&message))
       gates->player = m_you;
+    else if (auto *gig = std::get_if<proto::OwnGig>(&message))
+      gig->player = m_you;
     else if (auto *ask = std::get_if<proto::QuestInteract>(&message)) {
       if (ask->verdict != proto::kInteractAsk)
         return;
@@ -5036,8 +5096,9 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
     return;
   }
   if (std::holds_alternative<proto::PhoneAction>(message) ||
-      std::holds_alternative<proto::PhoneReply>(message))
-    return; // the host applies its own answers itself
+      std::holds_alternative<proto::PhoneReply>(message) ||
+      std::holds_alternative<proto::OwnGig>(message))
+    return; // the host applies its own answers itself, and its gigs are the ones played
   if (auto *cursor = std::get_if<proto::ChoiceCursor>(&message))
     cursor->player = m_you;
   if (auto *state = std::get_if<proto::StoryState>(&message))
@@ -6002,6 +6063,11 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
     }
     if (Sees(m_you, player))
       out.push_back(events::Combat{message});
+  } else if (const auto *seen = std::get_if<proto::CorpseSeen>(&message)) {
+    auto stamped = *seen;
+    stamped.player = player;
+    if (PassSeen(stamped, player))
+      out.push_back(events::Combat{stamped});
   } else if (const auto *poise = std::get_if<proto::NpcPoise>(&message)) {
     if (!m_npcs.contains(poise->npc) || NpcOwner(poise->npc) != player)
       return;
@@ -6250,7 +6316,29 @@ void Endpoint::RouteTrade(const std::vector<trade::Out> &outs, std::vector<Sessi
 // The host's word for our seat. A commit is acknowledged every time it
 // comes and reported to the game once: a trade is never applied twice.
 void Endpoint::HearTrade(const proto::Message &message, std::vector<SessionEvent> &out) {
-  if (const auto *commit = std::get_if<proto::TradeCommit>(&message)) {
+  const auto *commit = std::get_if<proto::TradeCommit>(&message);
+  if (commit && commit->hold) {
+    // Our side again, for a trade cut off: our game's to say; one that keeps
+    // no trades holds it still.
+    if (m_identity.settlesTrades) {
+      out.push_back(events::Trade{message});
+      return;
+    }
+    const bool first = commit->first.player == m_you;
+    const proto::Trade held{.id = commit->id,
+                            .from = m_you,
+                            .verb = proto::TradeVerb::Confirm,
+                            .mine = (first ? commit->first : commit->second).revision,
+                            .theirs = (first ? commit->second : commit->first).revision};
+    if (IsHost()) {
+      const auto now = net::NowUs();
+      RouteTrade(m_trades.On(m_you, held, now, Present(now)), out);
+    } else {
+      Send(m_hostPeer, held);
+    }
+    return;
+  }
+  if (commit) {
     const bool fresh = m_tradesApplied.insert(commit->id).second;
     // (A game that answers itself hears each copy until it has: a save it
     // loaded since may have undone what it applied.)
@@ -6581,6 +6669,20 @@ bool Endpoint::SendCombat(proto::Message message) {
     } else {
       Send(m_hostPeer, message);
     }
+    return true;
+  }
+  // ...or how it lies where it cannot be read there (asked of the others by
+  // its owner, answered by who shows it).
+  if (auto *seen = std::get_if<proto::CorpseSeen>(&message)) {
+    if (!proto::Fits(*seen) || m_you == proto::kNoPlayer ||
+        SpeaksFor(seen->npc) != seen->bodies.empty() ||
+        (!seen->bodies.empty() && !m_corpseOwner.contains(seen->npc)))
+      return false;
+    seen->player = m_you;
+    if (IsHost())
+      PassSeen(*seen, m_you);
+    else
+      Send(m_hostPeer, message);
     return true;
   }
   // ...and the player whose hit left it defeated, alive (npcs.md,

@@ -590,6 +590,12 @@ public class TandemActivities {
     return this.m_movedAt > 0.0 && this.m_now - this.m_movedAt < 20.0 && host < this.m_movedTo - 60;
   }
 
+  // Our clock moved a moment ago: the game slows our world after it, for one
+  // to eight seconds (Time.reds, GamesOwn).
+  public func JustMovedClock() -> Bool {
+    return this.m_movedAt > 0.0 && this.m_now - this.m_movedAt < 2.0;
+  }
+
   // Our clock by `delta` seconds, the wheel's way when it is whole hours;
   // our V fast forwarded as the wheel does; a new epoch (the crowd is new).
   private func MoveClock(delta: Int32, fastForward: Bool) -> Void {

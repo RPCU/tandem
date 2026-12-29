@@ -2145,3 +2145,34 @@ false)` answered V's own car at 0.52 m, and with line of sight and
 - Seated again, the body left the seat once or twice more within 2 s with no
   bump seen, in its riding pose, up to 114 m off. The forced ragdoll still on
   as it is mounted is the likely reason. [unverified]
+
+### 13.518 A car hitting V on foot: the push grows with the car's speed (2026-12-26, game 2.50, exe read)
+
+- `gameOnCarHitPlayer` (`PlayerPuppet.OnCarHitPlayer`: its `hitDirection`
+  `+0x40`, `seperationImpulse` `+0x50`, `carId` `+0x60`) is made in two places. `0x142b92c80`
+  (from `0x141235090`): the direction from the car to V, no impulse.
+  `0x142af13d0` (from `0x14252ba54`, reached by the grid walk `0x140b3b4d4`):
+  per vehicle an entry of place, reach, forward and a signed speed; past a
+  threshold of that speed, V touched and on the side it moves to, with an
+  impulse from `0x142ae43e4`. [2.5-static]
+- `0x142ae43e4`: a part to the car's side (75 falling to 0 as V's height over
+  the car's front goes 0 to 0.2 m, whatever the speed) and a part along the
+  motion, 0 to 500 as the speed goes 0 to 50 m/s, and no more. [2.5-static]
+- Where the entry's speed comes from (the runtime data's, §13.155, or
+  another) was not followed. [unverified]
+- The script queues `Attacks.CarHitPlayer` whatever the speed, once per 5 s,
+  and gives V the impulse when it is not zero. [2.51-offline]
+
+### 13.571 The physics state's bits 0x20 and 0x40: a vehicle not yet in the engine's physics; a copy held from its first frame may keep them (2026-12-28, the 2.50 exe read with `tools/re`, logs of game 2.51)
+
+- **Set and cleared by the state's own setter** (2592348558, §13.155): `0x20`
+  is set where a vehicle is attached (`0x140593118`, unless `0x80` is); both are
+  cleared one after the other by `0x1404d9e88`, `0x14059bfb8` and `0x14250deba`,
+  `0x20` alone by `0x1404da14c`, `0x1406e4980` and `0x1408a2c40`. [2.5-static]
+- **With either set the body is an immovable one**, tandem's hold (`0x100`) let go
+  or not (§13.155's rule: any bit but `0x1` and `0x10`): four hits on a partner's
+  standing car at 8 to 11 m/s (`wheels-shove`): at state 32 up to the touch our car
+  went from 10.8 to 0.8 m/s; at state 0, from 8.6, 9.7 and 8.1 to 4.7, 3.6 and 3.6;
+  against a car of our own game from 9.6 to 5.1. [2.51-tested]
+- **tandem since**: a copy given its weight is taken into the physics by the
+  same setter (`engine::TakeIntoPhysics`), with ground under it. [2.51-untested]

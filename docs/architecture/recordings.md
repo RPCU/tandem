@@ -23,6 +23,15 @@
   (`tools/scenario.sh` `recordings_here`), else the scenario fails; a
   scenario's `play NAME` takes `NAME.tplay` from there too, and plays
   synthetic motion when neither has it.
+  **A recording of another build**: a message that changed since decodes no
+  more. The mock does not play such a file (`replay: FILE is of another build: N
+of M NpcSpawn not readable; record it anew`, exit 3: any lost of a kind the
+  replay needs, `play::NeededBy`, or a whole kind). `tandem-peer
+recording-check FILE…` says it without playing, `tools/scenario.sh` asks it
+  before a scenario's replay and fails there, and `tools/sweep.sh` asks for all
+  its scenarios (`tools/recordings.py NAME…`) and first plays what records
+  them anew (`tools/scenarios/recordings.txt`). It is made anew in this tree
+  alone: the shared copy stays, for trees of its build, until copied over.
   The `npcs-host` scenario spawns its own gangers first
   (`tools/game.sh cmd npc spawn [N]`). Tested on Linux by
   `tests/peer_replay.sh` (part of `task test`).
@@ -244,7 +253,9 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   2026-12-24 for protocol 57 (`Rules`, `PlayerHit`'s enemy flag,
   `NpcHandoverState` grew, then `Appearance`), `sim-seed-2` again that day
   (the first ping's slow answer no longer moves the guest's clock), both a
-  last time that day (`Hello.seat`, the one-shots' `timeUs`). Real games'
+  last time that day (`Hello.seat`, the one-shots' `timeUs`), and
+  2026-12-26 (`Appearance` grew again, then `VehicleMotion`: `worldRate`),
+  and 2026-12-27 (`Appearance.armColours`, then `NpcSpawn.variant`, then `World`: where its change of weather is). Real games'
   join them
   (`tools/golden.py collect NAME`, testing.md). A diff there is a change of
   what a recorded session does: intended, the trace is recorded again (in

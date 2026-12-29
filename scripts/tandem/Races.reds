@@ -174,6 +174,18 @@ public class TandemRaces {
     return TandemRaceRules.RaceOpen(this.m_phase) && ArraySize(this.m_joiners) > 0;
   }
 
+  // Whether any vehicle may be a racer to share now (Racer), asked once for a
+  // walk over the street's cars.
+  public static func AnyRacers(game: GameInstance) -> Bool {
+    let races = TandemRaces.Of(game);
+    return IsDefined(races) && races.SharesRacers();
+  }
+
+  // Racer, `any` as AnyRacers said for this walk.
+  public static func RacerOf(any: Bool, game: GameInstance, vehicle: ref<VehicleObject>) -> Bool {
+    return any && TandemRaces.Racer(game, vehicle);
+  }
+
   public static func Racer(game: GameInstance, vehicle: ref<VehicleObject>) -> Bool {
     let races = TandemRaces.Of(game);
     return IsDefined(races) && IsDefined(vehicle) && races.SharesRacers() && GameInstance.GetRacingSystem(game).IsAIVehicleRegistered(vehicle);

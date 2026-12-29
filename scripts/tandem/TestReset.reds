@@ -70,6 +70,7 @@ public class TandemTestReset {
     if this.Dead() {
       return;
     }
+    system.TestScreens().Begin(game, now);
     // No session running on a choice made in game (the trip home ends a
     // join, solo since): tandem.ini's role again, as a new start has it.
     if !TandemNative.IsStarted() {
@@ -98,6 +99,7 @@ public class TandemTestReset {
     if this.Dead() {
       return;
     }
+    system.TestScreens().Begin(game, now);
     let player = GetPlayer(game);
     let seated = IsDefined(player) && GameInstance.GetMountingFacility(game).IsMountedToAnything(player.GetEntityID());
     let working = IsDefined(player) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player);
@@ -182,7 +184,6 @@ public class TandemTestReset {
     TandemNoticeLine.Clear();
     TandemTestReset.RecordAgain();
     TandemTestReset.WorldAgain(system.GetGameInstance());
-    TandemTestReset.CloseTutorial(system.GetGameInstance());
     // Our V's god mode off and its health full, as a session's reset has
     // them: a partner game kept an earlier scenario's 0 health points (its
     // "god on" kept it standing), so pair-combat-target's and
@@ -193,6 +194,7 @@ public class TandemTestReset {
       gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
       gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
       TandemGodMode.Set(system.GetGameInstance(), player, 0);
+      TandemBladeTest.ArmsReset(player);
       let shed = TandemGrabs.ShedVictimEffects(player);
       if shed > 0 {
         TandemNative.Log(s"test reset: \(shed) boss grab effect(s) off our V (solo)");
@@ -285,6 +287,13 @@ public class TandemTestReset {
       return "the world's time stopped";
     }
     return "";
+  }
+
+  // WorldStill, or a game screen that would take the next keys.
+  private func Covered() -> String {
+    let still = TandemTestReset.WorldStill(this.m_game);
+    let open = this.m_system.TestScreens().Open();
+    return Equals(still, "") && NotEquals(open, "") ? s"a game screen open (\(open))" : still;
   }
 
   // The game's own tutorial popup left open (gunner-turret, 2026-12-25: the
@@ -533,6 +542,12 @@ public class TandemTestReset {
     }
     if IsDefined(this.m_system) {
       this.m_system.ClearTestState();
+      if IsDefined(this.m_system.Travel()) {
+        this.m_system.Travel().ForgetChosen();
+      }
+      if IsDefined(this.m_system.Presence()) {
+        this.m_system.Presence().Pretend(-1);
+      }
       let summons = this.m_system.Summons();
       if IsDefined(summons) {
         summons.ClearTest();
@@ -542,7 +557,7 @@ public class TandemTestReset {
         traffic.ClearTest();
       }
     }
-    TandemTestReset.CloseTutorial(this.m_game);
+    TandemBladeTest.ArmsReset(player);
     let corpses = TandemCorpses.Of(this.m_game);
     if IsDefined(corpses) {
       corpses.ClearTest();
@@ -650,8 +665,15 @@ public class TandemTestReset {
     if this.m_step == 0 {
       return;
     }
+    let screens = this.m_system.TestScreens();
+    screens.Tick(this.m_game, now);
+    // No game screen over the world (8 s at most: then the reset fails, by
+    // its name).
+    if this.m_step == 3 && !screens.Shut(now) && now - this.m_since < 8.0 {
+      return;
+    }
     if this.m_step == 3 {
-      let waiting = TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving();
+      let waiting = TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving() + TandemStyleTest.Waits(GetPlayer(this.m_game));
       let unwell = TandemTestReset.Unwell(this.m_game, GetPlayer(this.m_game));
       let settled = Equals(unwell, "") || now - this.m_since > TandemTestReset.SoloSettle();
       // Out of the conversation it left (LeaveTalk): its scene ends a few
@@ -667,7 +689,7 @@ public class TandemTestReset {
           unwell = s"still in a conversation after leaving it: \(talk)";
         }
         if Equals(unwell, "") {
-          unwell = TandemTestReset.WorldStill(this.m_game);
+          unwell = this.Covered();
         }
         if NotEquals(unwell, "") {
           // Dead, down or not healed: the harness restarts this game.
@@ -754,8 +776,8 @@ public class TandemTestReset {
     let near = Vector4.Distance(at, TandemTestReset.Field()) < 3.0;
     let least = this.m_wasNear ? 0.5 : 3.0;
     // (and our vehicles' gated deletions done: Entities.reds)
-    let settled = now - this.m_since >= least && now - this.m_stillSince >= 1.5 && near && TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving() == 0;
-    if !settled && now - this.m_since < 20.0 {
+    let settled = now - this.m_since >= least && now - this.m_stillSince >= 1.5 && near && TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving() + TandemStyleTest.Waits(player) == 0;
+    if !settled && now - this.m_since < 20.0 || !screens.Shut(now) && now - this.m_since < 8.0 {
       return;
     }
     this.Finish(player, near && settled, at);
@@ -806,7 +828,10 @@ public class TandemTestReset {
     if IsDefined(police) && police.IsChasingPlayer() {
       ArrayPush(this.m_left, s"police heat \(police.GetHeatStageAsInt())");
     }
-    let still = TandemTestReset.WorldStill(this.m_game);
+    let still = this.Covered();
+    if this.m_system.TestScreens().Unanswered() {
+      ArrayPush(this.m_left, "the game's popups said nothing");
+    }
     let phone = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_ComDevice);
     if IsDefined(phone) && (phone.GetBool(GetAllBlackboardDefs().UI_ComDevice.isDisplayingMessage) || phone.GetBool(GetAllBlackboardDefs().UI_ComDevice.ContactsActive)) {
       ArrayPush(this.m_left, "the phone open");

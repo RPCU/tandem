@@ -169,7 +169,10 @@ TEST_CASE("degraded: a passing look has no notice, and is registered as any othe
   CHECK_FALSE(degraded::Notices("clothes late"));
   CHECK_FALSE(degraded::Notices("arms look"));
   CHECK_FALSE(degraded::Notices("seat stuck"));
+  CHECK_FALSE(degraded::Notices("rider upright"));
   CHECK_FALSE(degraded::Notices("game key"));
+  // A dead body stays as it fell: no notice either, and counted (below).
+  CHECK_FALSE(degraded::Notices("corpse pose"));
   // What stays lesser is told; so is an id nobody knows.
   CHECK(degraded::Notices("stand-in look"));
   CHECK(degraded::Notices("record substituted"));
@@ -187,4 +190,6 @@ TEST_CASE("degraded: a passing look has no notice, and is registered as any othe
   REQUIRE(registry.List().size() == 1);
   CHECK(registry.List().front().count == 2);
   CHECK(registry.Summary() == "degraded: fallbacks: clothes late x2");
+  CHECK(registry.Count("corpse pose", "npc 50") == 1);
+  CHECK(registry.List().size() == 2);
 }

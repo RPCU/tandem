@@ -249,6 +249,11 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   the VM writes the dropped answer to address 8 and the game is gone
   (research `re.md` §13.481; `tools/scripts-droppedref.py`, run by
   `scripts:check`).
+- **No field holds an entity by `ref`** (`array<ref<NPCPuppet>>` neither):
+  a session outlives a load, and an NPC held past its world released its
+  persistent state once too often (research `re.md` §13.642). A `wref`, or
+  its EntityID; `// held: <until when>` above one that must
+  (`tools/scripts-held.py`, run by `scripts:check`).
 - **Never look an item up by an id made again** from its record and seed
   (`CreateFromSeedWithOffset`; `FromTDBID` of a unique record): each gets a
   new running number the inventory and `==` compare. Find it in
@@ -274,7 +279,9 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   queue's pipelines: a parallel job, several hits at once; research
   `combat.md` §13.227), a wrap of a player state machine's state
   (`StateFunctor`: the puppets' update jobs). None of these runs beside the
-  script tick (`re.md` §13.229), but two of them may run at once. Wraps
+  script tick (`re.md` §13.229) but Codeware's `Entity/Extract` and
+  `Entity/Assemble` (streaming's jobs: they do), and two of them may run at
+  once. Wraps
   that pushed into a system's array there corrupted the heap while a save
   loaded (2026-11-20); two NPCs'
   `AIWeapon.Fire` erasing from one array crashed a guest (2026-12-06): what
@@ -462,8 +469,8 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
 - The game runs on **anya** (`ssh anya`, Proton), installed at
   `/data/Steam/steamapps/common/Cyberpunk 2077`. The player's other mods
   live there too.
-- Only ever write inside `red4ext/plugins/tandem/` (and later
-  `r6/scripts/tandem/`). Never overwrite the player's `tandem.ini`
+- Only ever write inside `red4ext/plugins/tandem/` (our
+  scripts are in its `scripts/`) and `r6/tweaks/tandem/`. Never overwrite the player's `tandem.ini`
   (`task deploy` uses `--ignore-existing`).
 - **Tests never run on the Steam game: on instances** (`tools/instance.sh`,
   each with its own install, prefix and saves; `tools/game.sh`,

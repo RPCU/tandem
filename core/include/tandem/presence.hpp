@@ -18,6 +18,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -204,6 +205,49 @@ const char *NameOf(Status status);
 // game, said over all but down and out (what it last said may be over).
 Status StatusOf(proto::Life life, proto::Place place, std::uint8_t tier, std::uint8_t storyFlags,
                 bool paused, std::uint8_t presenceFlags, bool remote = false, bool silent = false);
+
+// A partner's eyes on its puppet, lit as the game lights its own people's
+// (presence.md "Eyes"; research presence.md §13.529): on a holocall gold (V's
+// own body in a story's), scanning blue (a doorman's who looks V over), while
+// a quickhack uploads red (a netrunner's). One at a time: a hack is sent from
+// the scanner, and a call goes on behind both.
+enum class Eyes : std::int8_t {
+  Cut = -1, // none, and what is on goes at once: its V does not look at anything
+  None = 0, // none, and what is on fades as the game's does
+  Call = 1,
+  Scan = 2,
+  Hack = 3,
+};
+// `hidden`: its body is not drawn; `uploads`: a quickhack of its V's is on its
+// way to an NPC (its game says so of any target: proto::kTimeHacking). Up or in a menu (a call goes
+// on there) alone.
+Eyes EyesOf(Status status, bool hidden, std::uint8_t presenceFlags, std::uint8_t timeAbilities,
+            bool uploads);
+
+// An enemy is noticing our V, for the others' party list (kPresenceNoticed):
+// from the hostile part of its own stealth meter, 0..100. On from a quarter of
+// it (a glance across a street is no news), off once it has all but emptied, so
+// that a meter about the limit does not go in and out.
+inline constexpr float kNoticedFrom = 25.f, kNoticedUntil = 5.f;
+bool Noticed(bool was, float meter);
+
+// The record players of V's bought homes (kPresenceRecord; activities.md,
+// "V's homes"). Our V's plays: its scene's fact is on, and our V is in that
+// home (a save made there keeps the fact).
+inline constexpr float kRecordHome = 25.f; // metres from the record player
+bool PlaysRecord(std::int32_t fact, const proto::Vec3 &at);
+// Which music our game plays: a partner's, whose V is `metres` from ours
+// (`theirs`: one near says its record plays), is started here; ours never is,
+// the scene does. Ours begun, theirs is ours to stop with it: it stays silent
+// until no partner's plays (`hushed`).
+struct RecordMusic {
+  bool theirs{}; // we started a partner's
+  bool hushed{};
+  friend bool operator==(const RecordMusic &, const RecordMusic &) = default;
+};
+inline constexpr float kRecordNear = 30.f, kRecordGone = 40.f;
+bool RecordNear(bool was, bool plays, float metres);
+RecordMusic RecordStep(RecordMusic was, bool ours, bool beside);
 
 // Where the partner is from our camera: how far, and which way when the
 // camera does not see them.
@@ -460,6 +504,73 @@ struct BodyPose {
 // it is.
 inline constexpr std::size_t kMaxMissingBodies = 4;
 inline constexpr float kBodyMatchM = 0.03f;
+//
+// Drops often tie (a forearm and its hand, or a forearm and the foot beside
+// it in the rig's order: one pair of joints tells them apart, and one joint
+// stretched past kBodyMatchM is enough: pair-arms npc 50, 2026-12-27). `cut`,
+// the bodies its known cuts take (CutBodies), settles a tie it is one of; it
+// never beats a better drop. Over 362 pairs of real corpses, a left arm or a
+// right leg cut: right 361 times, 253 without it, wrong never.
 std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> owner,
-                                                    std::span<const BodyPose> copy);
+                                                    std::span<const BodyPose> copy,
+                                                    std::span<const std::size_t> cut = {});
+
+// The bodies of a whole human ragdoll (kHumanBodies) that cut limbs take, in
+// order, when they are `missing` in all; `limbs`: bit 1 << a limb's index
+// (proto::NpcWound::part: left arm 0, right arm 1, left leg 2, right leg 3,
+// head 4, body 5). Read off the owners' corpses in the logs: an arm's forearm
+// and hand, a leg's shin and foot; a coarse cut of the right leg took the foot
+// alone (2026-12-26); a head's none (scenario corpse-limbs, 2026-12-27). Empty
+// for another rig, another count, or the body, which no log has shown.
+inline constexpr std::size_t kHumanBodies = 22;
+std::vector<std::size_t> CutBodies(std::size_t bodies, std::uint32_t limbs, std::size_t missing);
+
+// ---- a body its owner cannot read (Corpses.reds; regions.md §5) ----
+
+// The engine ends a far body's ragdoll, or makes none: such a body lies on
+// one game as nobody else's does. It is seen to when our V comes near it: laid
+// as told, or read and told, or made to ragdoll for that; past kSettleReach the
+// engine lets it go again.
+enum class SettleStep : std::uint8_t {
+  Wait = 0, // too far, too soon, or our V looks at it
+  Try = 1,
+  Fail = 2,   // near, kSettleTries times: it stays as it fell
+  TryFar = 3, // tried, not counted: nobody can tell from there how it lies
+};
+inline constexpr float kSettleReach = 70.f;
+inline constexpr float kSettleUnseen = 25.f;
+inline constexpr float kSettleEvery = 1.f;
+inline constexpr int kSettleTries = 10;
+// How far off its place a body lies that our V sees put right: one that hangs
+// in the air or lies in a wall is a worse sight than one that moves.
+inline constexpr float kSettleOff = 1.f;
+// How far off a body is, by its place's difference: metres, one up or down
+// counting twice.
+float OffBy(float dx, float dy, float dz);
+// Whether a body may be moved now: not under our V's eyes, but past
+// kSettleUnseen it is too small to be seen moving. `off`: OffBy (< 0: unknown).
+bool MayMoveBody(float metres, bool inView, float off);
+// `metres` from our V (< 0: no body); `since` the last try, seconds (< 0: none);
+// `tries` those counted.
+SettleStep SettleBody(float metres, bool inView, int tries, float since, float off);
+
+// How the others say a body of ours lies that we cannot read (CorpseSeen's
+// answers): the first within kSeenWaitUs of the first, the lowest player's when
+// several say it, taken once; whoever answers later is not asked any more.
+class SeenRests {
+public:
+  static constexpr std::uint64_t kSeenWaitUs = 1'000'000;
+  static constexpr std::size_t kMax = 64;
+  void Asked(proto::NpcId npc);
+  void Heard(const proto::CorpseSeen &seen, std::uint64_t nowUs);
+  std::optional<proto::CorpsePose> Take(proto::NpcId npc, std::uint64_t nowUs);
+  void Clear() { m_asked.clear(); }
+
+private:
+  struct Asking {
+    std::optional<proto::CorpseSeen> seen;
+    std::uint64_t firstUs{};
+  };
+  std::map<proto::NpcId, Asking> m_asked;
+};
 } // namespace tandem::presence

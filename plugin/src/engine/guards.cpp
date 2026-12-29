@@ -34,12 +34,19 @@
 // thread; a spawn that ran first read through null. The guard keeps that
 // call until the attach has run, then makes it.
 
+// Beside them, on every platform (stealth.md §13.527): V's count of those who
+// hunt it, which the engine drops for good at V's death, kept in a session,
+// where a V that lies down gets up again.
+
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "../combat.hpp"
 #include "../log.hpp"
 #include "access.hpp"
 #include "guards.hpp"
+
+#include "tandem/combat.hpp"
 
 #include <windows.h>
 
@@ -642,6 +649,110 @@ void NotifyDetour(void *self, std::uint16_t mask) {
   g_notifyOriginal(self, mask);
 }
 
+// AITargetTrackerComponent's answer to its own entity's death or defeat
+// (0x141FCD050 on 2.51 behind the jump 0x141FCD140 both events call;
+// 0x14039EAC0 on 2.50; stealth.md §13.527): its threats cleared, its place in
+// the tracker manager given back, its count of the trackers that hold its
+// entity as hostile zeroed (+0x200), and the byte every one of its functions
+// asks first (+0x1FC) off, which only its initialization sets again. V's
+// "started" and "stopped being tracked as hostile" come from that count alone.
+constexpr std::uint32_t kTrackerEnd = 4134343353;
+constexpr std::size_t kTrackerEntity = 0x120;
+// Its start, up to its first call: the component's lock (+0x230) taken.
+constexpr std::array<std::uint8_t, 0x22> kTrackerEndStart{
+    0x48, 0x89, 0x5C, 0x24, 0x08,             // mov [rsp+8], rbx
+    0x48, 0x89, 0x74, 0x24, 0x10,             // mov [rsp+0x10], rsi
+    0x48, 0x89, 0x7C, 0x24, 0x18,             // mov [rsp+0x18], rdi
+    0x41, 0x56,                               // push r14
+    0x48, 0x83, 0xEC, 0x70,                   // sub rsp, 0x70
+    0x48, 0x8D, 0x99, 0x30, 0x02, 0x00, 0x00, // lea rbx, [rcx+0x230]
+    0x48, 0x8B, 0xF9,                         // mov rdi, rcx
+    0x48, 0x8B, 0xCB,                         // mov rcx, rbx
+};
+// The entity's id (+0x120) read, and the two stores.
+constexpr std::size_t kTrackerEndIdAt = 0x30;
+constexpr std::array<std::uint8_t, 7> kTrackerEndId{0x48, 0x8B, 0x97, 0x20, 0x01, 0x00, 0x00};
+constexpr std::size_t kTrackerEndStoresAt = 0xC1;
+constexpr std::array<std::uint8_t, 18> kTrackerEndStores{
+    0x40, 0x88, 0xB7, 0xFC, 0x01, 0x00, 0x00, // mov [rdi+0x1FC], sil
+    0x4C, 0x8D, 0x5C, 0x24, 0x70,             // lea r11, [rsp+0x70]
+    0x89, 0xB7, 0x00, 0x02, 0x00, 0x00,       // mov [rdi+0x200], esi
+};
+using TrackerEnd = void (*)(void *);
+TrackerEnd g_trackerEndOriginal = nullptr;
+void *g_trackerEndTarget = nullptr;
+// Our V's entity id while its count is kept (a session), else 0.
+std::atomic<std::uint64_t> g_countedV{0};
+std::atomic<std::uint64_t> g_countsKept{0};
+
+// Where an entity's events are handled, any thread: one read, one count.
+// alone: nothing: the id is 0 without a session, every tracker ends as the engine has it.
+void TrackerEndDetour(void *tracker) {
+  if (const auto ours = g_countedV.load(std::memory_order_relaxed)) {
+    std::uint64_t entity = 0;
+    std::memcpy(&entity, reinterpret_cast<const std::uint8_t *>(tracker) + kTrackerEntity,
+                sizeof entity);
+    if (entity == ours) {
+      g_countsKept.fetch_add(1, std::memory_order_relaxed);
+      return;
+    }
+  }
+  g_trackerEndOriginal(tracker);
+}
+
+// gameEffectObjectFilter_PlayerIgnoreFriendlyAndAlive (research
+// engine/combat.md §13.562): in the effects of V's guns and most of its
+// blows, it drops from what was struck every living friend of V, before any
+// hit is made: a partner's body among them. What it asks of each target
+// (0x141E4E620 on 2.51, called at its two places alone: 0x1402D4DF4 on 2.50)
+// is `bool (asked, target)`, true to drop: false at once for the one
+// character record the filter names (+0x40: Silverhand), else whether the
+// target is friendly and alive. `asked` holds the filter, V and the stat
+// pools; of the filter it reads +0x40 alone (its whole code compared). So a
+// target it drops is asked about again, naming each record a partner's body
+// has: false then says it is one.
+constexpr std::uint32_t kIgnoreFriend = 2574981144;
+constexpr std::size_t kIgnoreFriendSize = 0x2BC;
+constexpr std::uint64_t kIgnoreFriendDigest = 0x70bcc879391d134full;
+constexpr std::size_t kFilterRecord = 0x40;
+constexpr std::size_t kFilterSize = 0x48;
+struct FriendAsked {
+  const void *filter;
+  void *player, *playerCount;
+  void *pools, *poolsCount;
+};
+using IgnoreFriend = bool (*)(const FriendAsked *, void *);
+IgnoreFriend g_ignoreFriendOriginal = nullptr;
+void *g_ignoreFriendTarget = nullptr;
+std::atomic<std::uint64_t> g_partnersKept{0};
+// The records of a player's body here (tweaks/tandem/puppet.tweak).
+constexpr std::array kPartnerRecords{"Character.TandemPuppetWa", "Character.TandemPuppetMa",
+                                     "Character.TandemPuppetWaPlain",
+                                     "Character.TandemPuppetMaPlain", "Character.TandemJohnny"};
+struct alignas(8) NamedFilter {
+  std::array<std::uint8_t, kFilterSize> bytes{};
+};
+std::array<NamedFilter, kPartnerRecords.size()> g_partnerFilters{};
+
+// On engine job threads, for each living friend V's own attack struck: the
+// engine's own reads again, one count. No lock, no allocation, no log.
+// alone: nothing: only another V's body has these records.
+bool IgnoreFriendDetour(const FriendAsked *asked, void *target) {
+  if (!g_ignoreFriendOriginal(asked, target))
+    return false;
+  if (!combat::FriendlyFire(Combat::Get().Rules()))
+    return true;
+  auto named = *asked;
+  for (const auto &filter : g_partnerFilters) {
+    named.filter = filter.bytes.data();
+    if (!g_ignoreFriendOriginal(&named, target)) {
+      g_partnersKept.fetch_add(1, std::memory_order_relaxed);
+      return false;
+    }
+  }
+  return true;
+}
+
 template <std::size_t N>
 bool Matches(const char *guard, const char *what, std::uintptr_t at,
              const std::array<std::uint8_t, N> &expected) {
@@ -946,6 +1057,63 @@ std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plug
   return "on";
 }
 
+std::string InstallHunterCount(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  const auto f = feature::kHunterCount;
+  const auto end = Follow(FindAddress(f, "the target tracker's end at a death", kTrackerEnd));
+  if (!end)
+    return "off (not found)";
+  constexpr const char *guard = "hunter count";
+  bool ok = Matches(guard, "its start", end, kTrackerEndStart);
+  ok = Matches(guard, "its entity's id", end + kTrackerEndIdAt, kTrackerEndId) && ok;
+  ok = Matches(guard, "its stores", end + kTrackerEndStoresAt, kTrackerEndStores) && ok;
+  if (!ok) {
+    FeatureOff(f, "the target tracker's end at a death differs from 2.51");
+    return "off (code differs from 2.51)";
+  }
+  g_trackerEndTarget = reinterpret_cast<void *>(end);
+  if (!sdk->hooking->Attach(handle, g_trackerEndTarget, reinterpret_cast<void *>(&TrackerEndDetour),
+                            reinterpret_cast<void **>(&g_trackerEndOriginal))) {
+    FeatureOff(f, "could not hook the target tracker's end at a death");
+    g_trackerEndTarget = nullptr;
+    return "off (hook refused)";
+  }
+  FeatureOn(f);
+  return "on (a pass-through without a session)";
+}
+
+std::string InstallPartnerHits(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  const auto f = feature::kPartnerHits;
+  const auto ask = Follow(FindAddress(f, "what leaves a friend out of V's hits", kIgnoreFriend));
+  if (!ask)
+    return "off (not found)";
+  if (!DigestIs("partner hits", "what leaves a friend out of V's hits", ask, kIgnoreFriendSize,
+                kIgnoreFriendDigest)) {
+    FeatureOff(f, "what leaves a friend out of V's hits differs from 2.51");
+    return "off (code differs from 2.51)";
+  }
+  for (std::size_t i = 0; i < kPartnerRecords.size(); ++i) {
+    const std::uint64_t record = RED4ext::TweakDBID(kPartnerRecords[i]).value;
+    std::memcpy(g_partnerFilters[i].bytes.data() + kFilterRecord, &record, sizeof record);
+  }
+  g_ignoreFriendTarget = reinterpret_cast<void *>(ask);
+  if (!sdk->hooking->Attach(handle, g_ignoreFriendTarget,
+                            reinterpret_cast<void *>(&IgnoreFriendDetour),
+                            reinterpret_cast<void **>(&g_ignoreFriendOriginal))) {
+    FeatureOff(f, "could not hook what leaves a friend out of V's hits");
+    g_ignoreFriendTarget = nullptr;
+    return "off (hook refused)";
+  }
+  FeatureOn(f);
+  return "on (a pass-through without a partner's body)";
+}
+
+bool KeepHunterCount(std::uint64_t entity) {
+  if (!FeatureIsOn(feature::kHunterCount))
+    return false;
+  g_countedV.store(entity, std::memory_order_relaxed);
+  return entity != 0;
+}
+
 void CheckDisposeGate() {
   const auto f = feature::kDisposeGate;
   const auto request = Follow(FindAddress(f, "the entity scene's request", kSceneRequest));
@@ -1126,6 +1294,19 @@ void ReportCrashGuards() {
         "its camera left as it is",
         cameras);
   }
+  static std::uint64_t s_countSaid = 0;
+  if (const auto counts = g_countsKept.load(std::memory_order_relaxed); counts != s_countSaid) {
+    s_countSaid = counts;
+    log::Info("hunter count: our V went down and still counts who hunts it, {} so far", counts);
+  }
+  // (Said at the first, then as the count doubles: an automatic gun's every
+  // round is one.)
+  static std::uint64_t s_partnersSaid = 0;
+  if (const auto found = g_partnersKept.load(std::memory_order_relaxed);
+      found && found >= s_partnersSaid * 2) {
+    s_partnersSaid = found;
+    log::Info("partner hits: our V's own fire or blow found a partner's body, {} so far", found);
+  }
   static std::uint64_t s_teleportSaid = 0;
   const auto n = g_notifySkipped.load(std::memory_order_relaxed);
   const auto slides = g_slideSkipped.load(std::memory_order_relaxed);
@@ -1152,6 +1333,15 @@ void RemoveCrashGuards(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle ha
     sdk->hooking->Detach(handle, g_attachTarget);
     g_controlTarget = nullptr;
     g_attachTarget = nullptr;
+  }
+  if (g_trackerEndTarget) {
+    g_countedV.store(0, std::memory_order_relaxed);
+    sdk->hooking->Detach(handle, g_trackerEndTarget);
+    g_trackerEndTarget = nullptr;
+  }
+  if (g_ignoreFriendTarget) {
+    sdk->hooking->Detach(handle, g_ignoreFriendTarget);
+    g_ignoreFriendTarget = nullptr;
   }
   if (g_cameraTarget) {
     sdk->hooking->Detach(handle, g_cameraTarget);

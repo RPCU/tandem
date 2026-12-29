@@ -30,6 +30,9 @@ public class TandemPhoneContacts {
   // call's PhoneCall_Restriction), 5 s at most: phone-regroup's join was
   // refused by the phone it came from (2026-11-29).
   private let m_waitedFrom: Float;
+  // Chosen on the quickhack panel (PartnerPanel.reds), when (real time; 0: on
+  // the phone): done once the scanner is off.
+  private let m_panelAt: Float;
   // (test) `phone open` wants the Contacts tab, whatever the phone would
   // open on (Messages while texts are unread, the game's own rule).
   private let m_wantContacts: Bool;
@@ -240,13 +243,40 @@ public class TandemPhoneContacts {
 
   // Chosen on the phone: done once the phone has closed (the next tick).
   public func Queue(player: Uint32, action: Int32) -> Void {
+    this.m_panelAt = 0.0;
     this.m_player = player;
     this.m_action = action;
     TandemNative.Log(s"phone: \(this.NameOf(player)): \(this.Label(player, action, true)) chosen");
   }
 
+  // Chosen on the panel over their V: done once the scanner is off (a trade's
+  // table, a join's loading screen never open under it).
+  public func QueueFromPanel(player: Uint32, action: Int32) -> Void {
+    this.Queue(player, action);
+    this.m_panelAt = MaxF(TandemClock.Real(this.m_game), 0.001);
+    TandemNative.Log(s"phone: \(this.NameOf(player)): action \(action) chosen on the panel");
+  }
+
+  // Our V's scanner is still on, 2 s at most after the choice.
+  private func ScannerFirst() -> Bool {
+    if this.m_panelAt <= 0.0 {
+      return false;
+    }
+    let v = GetPlayer(this.m_game);
+    let board = IsDefined(v) ? v.GetPlayerStateMachineBlackboard() : null;
+    let on = IsDefined(board) && board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vision) == 1;
+    if on && TandemClock.Real(this.m_game) - this.m_panelAt < 2.0 {
+      return true;
+    }
+    if on {
+      TandemNative.Log("phone: the scanner stayed on 2 s after the panel's choice: done all the same");
+    }
+    this.m_panelAt = 0.0;
+    return false;
+  }
+
   public func Tick() -> Void {
-    if this.m_action == 0 {
+    if this.m_action == 0 || this.ScannerFirst() {
       return;
     }
     let player = this.m_player;
@@ -281,7 +311,7 @@ public class TandemPhoneContacts {
       let trade = this.m_system.Trade();
       done = IsDefined(trade) && trade.AskFromPhone(player);
     } else if action == 3 {
-      done = TandemTravel.RegroupTo(this.m_game, player);
+      done = TandemTravel.ChooseJoin(this.m_game, player);
     } else {
       done = this.DoMore(player, action, name);
     }
@@ -344,7 +374,7 @@ public class TandemPhoneContacts {
 
   // ---- tools/game.sh cmd phone ... (the scenarios) ----
   // phone | phone open | phone close | phone pick TEXT |
-  // phone call|trade|join|invite NAME
+  // phone call|trade|join|invite NAME | phone panel [NAME]
   public func Command(command: String) -> Void {
     let words = StrSplit(command, " ");
     let verb = ArraySize(words) > 1 ? words[1] : "report";
@@ -363,6 +393,13 @@ public class TandemPhoneContacts {
     } else if Equals(verb, "close") {
       GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_ComDevice).SetBool(GetAllBlackboardDefs().UI_ComDevice.ContactsActive, false, true);
       TandemNative.Log("phone: closing the contacts list");
+    } else if Equals(verb, "panel") {
+      let player = this.PlayerNamed(rest);
+      if player == 0u || !IsDefined(this.m_system) {
+        TandemNative.Log(s"phone: no player \(rest) in the session");
+        return;
+      }
+      TandemPartnerPanel.Report(this.m_system, this, player);
     } else if Equals(verb, "pick") {
       this.Pick(rest);
     } else if Equals(verb, "call") || Equals(verb, "trade") || Equals(verb, "join") || Equals(verb, "invite") {

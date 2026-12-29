@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <limits>
 #include <numbers>
 
@@ -73,6 +74,77 @@ const char *KeyOf(Why why) {
     return "Optics-Silent";
   }
   return "Optics-Gone";
+}
+
+bool EyesJump(const proto::Vec3 &from, const proto::Vec3 &to, float seconds) {
+  const float dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+  // The fastest cars do 90 m/s; a seat's camera goes 3 m and more at once.
+  return std::sqrt(dx * dx + dy * dy + dz * dz) > 1.f + 100.f * std::clamp(seconds, 0.f, 0.5f);
+}
+
+void LookStats::Heard(std::uint32_t seq, std::uint64_t nowUs, bool kept) {
+  if (!kept) {
+    ++m_late;
+    return;
+  }
+  if (m_views++ == 0) {
+    m_firstSeq = seq;
+    m_firstUs = nowUs;
+  } else if (nowUs > m_lastUs) {
+    const auto gap = nowUs - m_lastUs;
+    m_longestGapUs = std::max(m_longestGapUs, gap);
+    m_longGaps += gap > kLongGapUs ? 1 : 0;
+  }
+  m_lastSeq = seq;
+  m_lastUs = nowUs;
+}
+
+std::uint32_t LookStats::Lost() const {
+  if (m_views == 0)
+    return 0;
+  const auto sent = m_lastSeq - m_firstSeq + 1, came = m_views + m_late;
+  return sent > came ? sent - came : 0;
+}
+
+void LookStats::Drawn(std::uint64_t momentUs, std::uint64_t newestUs, const proto::Vec3 &at) {
+  if (m_views == 0 || (m_known > 0 && momentUs == m_drawnUs))
+    return; // asked twice in a frame
+  ++m_frames;
+  if (momentUs > newestUs) {
+    const auto past = momentUs - newestUs;
+    m_longestPastUs = std::max(m_longestPastUs, past);
+    ++m_carried;
+    m_held += past > kCarryUs ? 1 : 0;
+  }
+  const bool on = m_known > 0 && momentUs > m_drawnUs && momentUs - m_drawnUs < 200'000;
+  const float seconds = on ? static_cast<float>(momentUs - m_drawnUs) / 1e6f : 0.f;
+  if (!on || EyesJump(m_at, at, seconds)) {
+    m_known = 1;
+  } else {
+    const float x = m_at.x + m_velocity.x * seconds - at.x;
+    const float y = m_at.y + m_velocity.y * seconds - at.y;
+    const float z = m_at.z + m_velocity.z * seconds - at.z;
+    if (m_known > 1)
+      m_jolt = std::max(m_jolt, std::sqrt(x * x + y * y + z * z));
+    m_velocity = {(at.x - m_at.x) / seconds, (at.y - m_at.y) / seconds, (at.z - m_at.z) / seconds};
+    m_known = 2;
+  }
+  m_at = at;
+  m_drawnUs = momentUs;
+}
+
+float LookStats::Seconds() const {
+  return m_lastUs > m_firstUs ? static_cast<float>(m_lastUs - m_firstUs) / 1e6f : 0.f;
+}
+
+std::string LookStats::Text() const {
+  const auto seconds = Seconds();
+  return std::format("{} over {:.1f} s ({:.1f} a second), {} lost, {} late, {} gaps over {} ms "
+                     "(longest {} ms); {} frames, {} past the newest view (longest {} ms), {} "
+                     "held, largest jolt {:.0f} cm",
+                     m_views, seconds, seconds > 0.f ? static_cast<float>(m_views) / seconds : 0.f,
+                     Lost(), m_late, m_longGaps, kLongGapUs / 1000, m_longestGapUs / 1000, m_frames,
+                     m_carried, m_longestPastUs / 1000, m_held, m_jolt * 100.f);
 }
 
 bool Looks(const proto::Activity &activity, proto::PlayerId target) {

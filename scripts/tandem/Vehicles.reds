@@ -27,6 +27,40 @@ public abstract class TandemVehicles {
     GameInstance.GetMountingFacility(game).Mount(request);
   }
 
+  // A mounted NPC in its seat's own workspot, as the engine seats its riders
+  // (each one of our own game's is in one) and as a V is put back in its seat
+  // (final.reds 552455: no slide, no entry). Mounted alone, told the stance
+  // and the seat's animations, it stood in its seat (research npcs.md
+  // §13.154). False: the car has none for it.
+  public static func SeatSpot(game: GameInstance, child: ref<GameObject>, car: ref<VehicleObject>, slot: CName) -> Bool {
+    return IsDefined(child) && IsDefined(car) && GameInstance.GetWorkspotSystem(game).MountToVehicle(car, child, 0.0, 0.0, n"OccupantSlots", slot);
+  }
+
+  // Out of it at once, before its mount is let go (OnForcedExit, 286285).
+  // True: it was in one. The car's body gone, the seat's workspot is left by the
+  // body's own way: still in it, no other car's took it (a passenger seated again
+  // as its car's body was replaced stayed out of sight for good, 2026-12-26).
+  public static func LeaveSeatSpot(game: GameInstance, child: ref<GameObject>, parentID: EntityID) -> Bool {
+    let car = GameInstance.FindEntityByID(game, parentID) as VehicleObject;
+    if !IsDefined(car) && IsDefined(child) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(child) {
+      GameInstance.GetWorkspotSystem(game).StopNpcInWorkspot(child);
+      return true;
+    }
+    let inSpot = IsDefined(child) && IsDefined(car) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(child);
+    if inSpot {
+      GameInstance.GetWorkspotSystem(game).UnmountFromVehicle(car, child, true);
+    }
+    // One dead or knocked out in its seat falls once out of it (VehicleDeathTask.Deactivate;
+    // its ragdoll off until then: SeatedDeath).
+    let npc = child as NPCPuppet;
+    if inSpot && IsDefined(npc) && (npc.IsDead() || npc.tandemSlumped) {
+      npc.tandemSlumped = false;
+      npc.SetDisableRagdoll(false);
+      npc.QueueEvent(CreateForceRagdollEvent(n"tandem_out_of_its_seat"));
+    }
+    return inSpot;
+  }
+
   public static func Unseat(game: GameInstance, child: ref<GameObject>, parentID: EntityID, slot: CName) -> Void {
     if TandemVehicles.ForgetMount(child) == 1 {
       TandemNative.LogDebug(s"vehicles: \(EntityID.ToDebugString(child.GetEntityID())) let out of its seat with its mount's request still open: taken off");
@@ -479,7 +513,9 @@ public abstract class TandemVehicles {
     position.W = 1.0;
     let orientation = TandemNative.RemoteVehicleOrientation(player);
     if IsDefined(system) {
-      system.Moves().MoveBody(system.Moves().MoverOf(car.GetEntityID()), car, position, orientation);
+      let moved = system.Moves().MoverOf(car.GetEntityID());
+      moved.worldRate = TandemNative.RemoteVehicleWorldRate(player);
+      system.Moves().MoveBody(moved, car, position, orientation);
       system.Moves().AskEarly(car, player);
     } else {
       TandemDegraded.Fallback("vehicle teleported", "no TandemSystem to move a remote V's car");
@@ -505,6 +541,9 @@ public class TandemMoved {
   public let at: Float;
   // The same moment exact (TandemClock.WorldSeconds): MoveBody's step.
   public let atExact: Double;
+  // How fast the world of the game that runs it goes (moves::MoveSeconds;
+  // 0.0: not known).
+  public let worldRate: Float;
   // The last move was the kinematic one, from here.
   public let kinematic: Bool;
   public let px: Float;
@@ -524,4 +563,30 @@ public class TandemMoved {
   // times the engine took that hold away (moves::HoldLost).
   public let held: Bool;
   public let holdLost: Int32;
+  // A player's car (MoverOf) or one of the street's: our car may run into it
+  // (Ramming); and where its owner said it is last.
+  public let players: Bool;
+  public let said: Vector4;
+  // Its owner's word last tick, and how fast that goes (beside::Told); what
+  // of ours it was put beside, not in it, until its place is clear (Beside).
+  public let word: Vector4;
+  public let told: Float;
+  public let toldKnown: Bool;
+  public let beside: EntityID;
+  // A partner's own car (MoverOf); the street cars of ours it is about to
+  // touch, looked for five times a second (NearStreet).
+  public let partners: Bool;
+  // Its driver's word is in our ground, asked last at (Ramming, InGround).
+  public let inGround: Bool;
+  // ... or has ground of ours under it, to stand on once it has its weight.
+  public let onGround: Bool;
+  public let groundAt: Float;
+  public let nears: array<EntityID>;
+  public let nearsAt: Float;
+  // Run into by our car (TandemVehicleMoves.Ramming): its phase
+  // (ramming::Phase: 0 held, 1 loose, 2 free, 3 led back) and since when.
+  public let ram: Int32;
+  public let ramAt: Float;
+  // Free: our car has touched it (Free comes just before the touch).
+  public let ramHit: Bool;
 }

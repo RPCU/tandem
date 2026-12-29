@@ -77,11 +77,19 @@ public class TandemVRecord {
   private let m_namedSeeds: array<Uint32>;
   private let m_namedKeys: array<Uint64>;
   private let m_loadBaseline: Bool;
+  // The unique items that came since the pack was last read.
+  private let m_cameSince: array<ItemID>;
   // Steps of the last giving that could not be made (told then: SayLeft).
   private let m_left: Int32;
+  // Our V before the giving, for the evening's sum (Evening.reds), and the
+  // unique items it was to give.
+  private let m_before: ref<TandemEvening>;
+  private let m_newItems: Int32;
   // What our V used for good, counted since this load or its record's
   // beginning (UsedForGood.reds).
   private let m_used: ref<TandemUsedForGood>;
+  // What our V put in our own world's storage in the host's (Stored.reds).
+  private let m_stored: ref<TandemStored>;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -107,11 +115,23 @@ public class TandemVRecord {
     this.m_loadBaseline = false;
     this.m_used = TandemUsedForGood.New();
     this.ForgetLockers();
-    // A world was loaded: the host's world went with the old one; a record
-    // not applied waits for its V (once this world plays).
-    TandemWorldOverlay.HomeLoaded(this.Now());
-    if TandemWorldOverlay.RecordLoad() {
-      TandemNative.Log("home: a co-op record of our V waits on disk: given once this world plays, if it is that V");
+    // A session begun again in a world that is still the host's (a
+    // checkpoint's join): its record stays in hand, its way home stays by our
+    // own save. (A world loaded clears that first: LeaveReset, or this
+    // system's first start in it.)
+    if IsDefined(story) && !story.FirstInWorld() && TandemWorldOverlay.TripHome() {
+      TandemNative.Log("home: this world is still a host's: our V's record goes on, home by our own save");
+    } else {
+      // A world was loaded (Story.reds Begin told it): the host's world went
+      // with the old one; a record not applied waits for its V (once this
+      // world plays). Or a session begins in a world loaded before: the gains
+      // given in no save yet stay in hand, and the join's save's stamp.
+      if IsDefined(story) && !story.JustLoaded() {
+        TandemWorldOverlay.HomeLoaded(this.Now(), false);
+      }
+      if TandemWorldOverlay.RecordLoad() {
+        TandemNative.Log("home: a co-op record of our V waits on disk: given once this world plays, if it is that V");
+      }
     }
     if !this.m_listening {
       GameInstance.GetSystemRequestsHandler().RegisterToCallback(n"OnSavingComplete", this, n"OnSaved");
@@ -123,6 +143,72 @@ public class TandemVRecord {
     if this.m_listening {
       GameInstance.GetSystemRequestsHandler().UnregisterFromCallback(n"OnSavingComplete", this, n"OnSaved");
       this.m_listening = false;
+    }
+  }
+
+  private func Stored() -> ref<TandemStored> {
+    if !IsDefined(this.m_stored) {
+      this.m_stored = TandemStored.New(this.m_game);
+    }
+    return this.m_stored;
+  }
+
+  // A move on the storage screen while the storage is locked (Trade.reds):
+  // how many of the item may go, noted as asked; 0: none. In the host's
+  // world alone: before it applies and while the gains are given at home,
+  // the record does not read our V.
+  public func StoreMove(item: wref<gameItemData>, amount: Int32, taking: Bool) -> Int32 {
+    if !TandemWorldOverlay.Overlay() || !IsDefined(item) {
+      return 0;
+    }
+    // (The host's quest props go back to it as we leave: never stored.)
+    let props: array<TweakDBID>;
+    if IsDefined(this.m_story) {
+      props = this.m_story.SessionItemRecords();
+    }
+    if !taking && ArrayContains(props, ItemID.GetTDBID(item.GetID())) {
+      return 0;
+    }
+    let may = this.Stored().May(item, amount, taking);
+    if may <= 0 {
+      return 0;
+    }
+    if !taking && Equals(ItemID.GetStructure(item.GetID()), gamedataItemStructure.Unique) {
+      // Its own state as it goes, under its name (picked up a moment ago, it
+      // has none yet): read a few items a tick otherwise.
+      if TandemVRecord.HasState(item.GetID()) && !ArrayContains(this.m_namedIds, item.GetID()) {
+        this.NameItem(item.GetID());
+      }
+      this.ReadData(1, item);
+    }
+    this.Stored().Asked(item.GetID(), may, taking);
+    return may;
+  }
+
+  // The move was made: the item's data where it is now.
+  public func StoreMoved(id: ItemID, storage: wref<GameObject>) -> Void {
+    this.Stored().Settle();
+    if IsDefined(storage) {
+      this.Stored().Data(id, GameInstance.GetTransactionSystem(this.m_game).GetItemData(storage, id));
+    }
+  }
+
+  // In the V now, as what a security locker holds (Lockers).
+  private func SnapStored() -> Void {
+    let stored = this.Stored();
+    stored.Settle();
+    let i = 0;
+    while i < stored.Size() {
+      let id = stored.IdAt(i);
+      let record = ItemID.GetTDBID(id);
+      let count = stored.CountAt(i) - this.TakeOut(record, ItemID.GetRngSeed(id), stored.CountAt(i));
+      if count > 0 {
+        TandemWorldOverlay.SnapItem(1, record, this.SeedOf(id), count);
+        if Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) && IsDefined(stored.DataAt(i)) {
+          ArrayPush(this.m_dataItems, stored.DataAt(i));
+        }
+      }
+      i += 1;
     }
   }
 
@@ -138,8 +224,25 @@ public class TandemVRecord {
     return EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
   }
 
+  // Said once our V is beside the host (GuestNotes.reds).
+  private func WorldNote(key: String) -> Void {
+    let notes: ref<TandemGuestNotes> = null;
+    if IsDefined(this.m_story) {
+      notes = this.m_story.GuestNotes();
+    }
+    if IsDefined(notes) {
+      notes.World(key);
+    }
+  }
+
   public func JoinSaved(success: Bool) -> Void {
     this.m_joinSaved = success ? 1 : -1;
+    // Gains given before it, in no save until this one (a session that had no
+    // host's world, left since): the join's save holds them.
+    if success && TandemWorldOverlay.RecordOwing() {
+      TandemWorldOverlay.RecordApplied();
+      TandemNative.Log("home: the join's save holds our V's co-op gains: the record is applied");
+    }
   }
 
   // script logic: engine glue (save locks, the record's writes) and the
@@ -168,7 +271,7 @@ public class TandemVRecord {
     // world (progress::OwnSaveOnDisk).
     let handler = GameInstance.GetSystemRequestsHandler();
     let checkpoint = IsDefined(handler) && handler.HasLastCheckpoint();
-    let loadedForJoin = TandemSaveRules.OwnSaveOnDisk(TandemWorldOverlay.SavesOn(), this.m_joinSaved, heldEarly, this.m_loadedInSession, checkpoint);
+    let loadedForJoin = TandemWorldOverlay.TripHome() || TandemSaveRules.OwnSaveOnDisk(TandemWorldOverlay.SavesOn(), this.m_joinSaved, heldEarly, this.m_loadedInSession, checkpoint);
     // Settling after a load: our V as loaded, read once it plays and again
     // each second until core gives or holds the record (a V read on its
     // first frames differs from the one that plays on: progress::Home,
@@ -233,10 +336,10 @@ public class TandemVRecord {
         this.m_lastWrite = now;
         if continues {
           TandemNative.Log("home: in the host's world; our V's record goes on from the last session's (in no save yet, saved at home)");
-          TandemCoop.Notice(this.m_game, "HostWorld-Carried");
+          this.WorldNote("HostWorld-Carried");
         } else {
           TandemNative.Log("home: in the host's world; our V's record begins (written beside tandem.ini)");
-          TandemCoop.Notice(this.m_game, "HostWorld-In");
+          this.WorldNote("HostWorld-In");
         }
         // An earlier session's record waits for its own save: kept, never
         // this session's file (vrecord::FileFor).
@@ -260,8 +363,9 @@ public class TandemVRecord {
         if this.m_gave {
           TandemNative.Log("home: our V's co-op gains are given and saved");
           if this.m_left == 0 {
-            TandemCoop.Notice(this.m_game, "HostWorld-Home");
+            TandemVRecord.SayHome(this.m_game);
           }
+          this.SayEvening();
         }
         break;
       case 7:
@@ -294,6 +398,7 @@ public class TandemVRecord {
         TandemNative.Log("home: our bags dropped before this load (if any) go to nobody: our pack is a save's, from before them");
       }
     }
+    this.Stored().Settle();
     for used in TandemStreaming.TakeStreamed(TandemStreamKind.SecurityLocker()) {
       this.LockerUsed(used.entity, used.attached);
     }
@@ -307,10 +412,11 @@ public class TandemVRecord {
     if this.m_fixRound > 0 && now >= this.m_fixAt {
       this.FixRound(now);
     }
-    // In the host's world: the record, every 5 s; its unique items' own
-    // state, 24 a tick.
+    // In the host's world: the record, every 5 s and soon after a gain
+    // (progress::WritesNow); its unique items' own state, 24 a tick, a new
+    // one's with the write that first has it (m_cameSince).
     if guest && TandemWorldOverlay.Overlay() {
-      if now - this.m_lastWrite >= 5.0 && !this.m_testStill {
+      if TandemProgress.RecordWritesNow(now - this.m_lastWrite, this.Used().SinceMoved(this.m_game), this.Used().SinceGain(this.m_game)) && !this.m_testStill {
         this.m_lastWrite = now;
         this.Snapshot(1);
         TandemWorldOverlay.RecordWrite();
@@ -339,6 +445,12 @@ public class TandemVRecord {
       return false;
     }
     return this.WriteWhole();
+  }
+
+  // (Saves.reds, the way home) Read now, our V could lack what it just used.
+  public func PackSettling() -> Bool {
+    this.Used().Take(GetPlayer(this.m_game));
+    return TandemProgress.PackSettling(this.Used().SinceMoved(this.m_game));
   }
 
   // The way out of a session whose record is in force (Saves.reds: Leave's
@@ -508,8 +620,27 @@ public class TandemVRecord {
         }
       }
     }
+    // What our V stored keeps its name (Stored.reds): a copy of it that came
+    // into the pack since (the partner's, one seed) must not take it, with
+    // the stored one's state.
+    let stored = this.Stored();
+    stored.Settle();
+    let s = 0;
+    while s < stored.Size() {
+      let id = stored.IdAt(s);
+      let at = ArrayFindFirst(this.m_namedIds, id);
+      if at >= 0 && !ArrayContains(ids, id) {
+        ArrayPush(ids, id);
+        ArrayPush(seeds, this.m_namedSeeds[at]);
+        ArrayPush(this.m_namedKeys, TandemVRecord.NameKey(ItemID.GetTDBID(id), this.m_namedSeeds[at]));
+      } else if at < 0 && TandemVRecord.HasState(id) {
+        ArrayPush(news, id);
+      }
+      s += 1;
+    }
     this.m_namedIds = ids;
     this.m_namedSeeds = seeds;
+    this.m_cameSince = news;
     for id in news {
       this.NameItem(id);
     }
@@ -624,6 +755,9 @@ public class TandemVRecord {
     }
     this.Snapshot(3);
     let left = TandemWorldOverlay.FixTake(this.m_fixRound == 1) - this.KeptLeft();
+    if this.m_fixRound == 1 {
+      this.m_newItems = TandemEvening.NewItems();
+    }
     if left == 0 || this.m_fixRound > 7 {
       this.FixDone(now, left);
       return;
@@ -845,13 +979,11 @@ public class TandemVRecord {
       return;
     }
     let id = item.GetStatsObjectID();
-    let probe = RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta);
-    statsSystem.AddModifier(id, probe);
-    let moved = item.GetStatValueByType(stat) - before;
-    statsSystem.RemoveModifier(id, probe);
+    let moved = this.Probe(statsSystem, item, stat, delta);
     let record = ItemID.GetTDBID(item.GetID());
-    if TandemVRecord.Took(moved, delta) {
-      statsSystem.AddSavedModifier(id, RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta));
+    let step = TandemVRecord.Took(moved, delta) ? delta : this.StepPast(statsSystem, item, stat, delta);
+    if step != 0.0 {
+      statsSystem.AddSavedModifier(id, RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, step));
       TandemNative.LogDebug(s"home: round \(this.m_fixRound): item \(TandemNames.Of(record)) stat \(statNumber): \(FloatToStringPrec(before, 4)) to \(FloatToStringPrec(item.GetStatValueByType(stat), 4)) (wants \(FloatToStringPrec(wanted, 4)))");
       return;
     }
@@ -862,6 +994,37 @@ public class TandemVRecord {
     } else {
       TandemNative.Log(s"home: a stat the game did not take (\(what)): not saved");
     }
+  }
+
+  // How far a modifier of `delta` moves what the item reads; taken off again.
+  private func Probe(statsSystem: ref<StatsSystem>, item: wref<gameItemData>, stat: gamedataStatType, delta: Float) -> Float {
+    let id = item.GetStatsObjectID();
+    let before = item.GetStatValueByType(stat);
+    let probe = RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta);
+    statsSystem.AddModifier(id, probe);
+    let moved = item.GetStatValueByType(stat) - before;
+    statsSystem.RemoveModifier(id, probe);
+    return moved;
+  }
+
+  // A Quality the game's own sum holds past what it lets show, by some tiers
+  // (an iconic's half its upgrades, which SetIconicWeaponsTier, final.reds,
+  // takes off as it comes into a pack and this giving does not): the step, more
+  // tiers of `delta`'s way, with which it reads as wanted. 0.0: none, the game
+  // keeps it.
+  private func StepPast(statsSystem: ref<StatsSystem>, item: wref<gameItemData>, stat: gamedataStatType, delta: Float) -> Float {
+    if NotEquals(stat, gamedataStatType.Quality) {
+      return 0.0;
+    }
+    let more = 1;
+    while more <= 5 {
+      let step = delta + (delta > 0.0 ? Cast<Float>(more) : -Cast<Float>(more));
+      if AbsF(this.Probe(statsSystem, item, stat, step) - delta) <= 0.0001 {
+        return step;
+      }
+      more += 1;
+    }
+    return 0.0;
   }
 
   // Whether a modifier of `delta` moved the read by about that much (half
@@ -946,6 +1109,34 @@ public class TandemVRecord {
       TandemNative.Log(s"home: left: slot \(TandemWorldOverlay.FixSlotName(i)): \(TandemNames.Of(TandemWorldOverlay.FixSlotRecord(i)))");
       i += 1;
     }
+  }
+
+  // Home, all given and saved: and the way back. The session's end was said
+  // a tenth of a second before our own save's loading screen (0.08 to 0.29 s
+  // in five logs, then 21 to 29 s of it): here is where a player whose
+  // connection dropped can read it. Twelve seconds: two sentences.
+  public static func SayHome(game: GameInstance) -> Void {
+    let host = TandemVRecord.LastHost();
+    // (sessionrules::EndOf: 0 we left, 1 the connection was lost, 2 the host
+    // ended it.)
+    let keys = ["HostWorld-HomeFrom", "HostWorld-HomeLost", "HostWorld-HomeEnded"];
+    TandemText.NoticeAs(game, SimpleMessageType.Neutral, 12.0, StrLen(host) > 0 ? keys[TandemSessionRules.LastEnd()] : "HostWorld-Home", host);
+  }
+
+  // The host our V was last welcomed by ("": none, or no name).
+  private static func LastHost() -> String {
+    let recent = TandemNative.RecentHosts();
+    return ArraySize(recent) > 0 ? recent[0].name : "";
+  }
+
+  private func SayEvening() -> Void {
+    if !IsDefined(this.m_before) {
+      return;
+    }
+    let now = TandemEvening.Read(GetPlayer(this.m_game));
+    now.items = this.m_newItems;
+    now.Say(this.m_game, this.m_before, TandemVRecord.LastHost());
+    this.m_before = null;
   }
 
   // The player is told here what is left out: the registry's own notice is
@@ -1093,10 +1284,14 @@ public class TandemVRecord {
     return total;
   }
 
+  public static func XpKinds() -> array<gamedataProficiencyType> {
+    return [gamedataProficiencyType.Level, gamedataProficiencyType.StreetCred, gamedataProficiencyType.CoolSkill, gamedataProficiencyType.IntelligenceSkill, gamedataProficiencyType.ReflexesSkill, gamedataProficiencyType.StrengthSkill, gamedataProficiencyType.TechnicalAbilitySkill, gamedataProficiencyType.Espionage];
+  }
+
   // Its XP, perks and attributes.
   private func SnapshotDevelopment(which: Int32, player: ref<PlayerPuppet>) -> Void {
     let dev = PlayerDevelopmentSystem.GetInstance(player);
-    let profs = [gamedataProficiencyType.Level, gamedataProficiencyType.StreetCred, gamedataProficiencyType.CoolSkill, gamedataProficiencyType.IntelligenceSkill, gamedataProficiencyType.ReflexesSkill, gamedataProficiencyType.StrengthSkill, gamedataProficiencyType.TechnicalAbilitySkill, gamedataProficiencyType.Espionage];
+    let profs = TandemVRecord.XpKinds();
     for prof in profs {
       TandemWorldOverlay.SnapXp(which, IntToString(EnumInt(prof)), TandemVRecord.XpOf(player, prof));
     }
@@ -1169,7 +1364,9 @@ public class TandemVRecord {
         if record != moneyRecord && quantity > 0 {
           TandemWorldOverlay.SnapItem(which, record, this.SeedOf(id), quantity);
           if Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) {
-            if which == 0 || which == 3 {
+            // (One our V just gained: with this write. Its state read after it, a
+            // crash before the next brought home a plain one.)
+            if which == 0 || which == 3 || which == 1 && ArrayContains(this.m_cameSince, id) {
               this.ReadData(which, item);
             } else if which == 1 {
               ArrayPush(this.m_dataItems, item);
@@ -1199,6 +1396,7 @@ public class TandemVRecord {
         }
         i += 1;
       }
+      this.SnapStored();
       this.SnapHeld();
       this.KeptInLockers();
     }
@@ -1440,6 +1638,7 @@ public class TandemVRecord {
   }
 
   private func ForgetLockers() -> Void {
+    this.m_stored = TandemStored.New(this.m_game);
     ArrayClear(this.m_lockers);
     ArrayClear(this.m_lockerBack);
     ArrayClear(this.m_heldIn);
@@ -1469,6 +1668,8 @@ public class TandemVRecord {
       return;
     }
     this.m_gave = true;
+    this.m_before = TandemEvening.Read(player);
+    this.m_newItems = 0;
     this.GiveLock();
     // The ledger: what we did in co-op, as the session left it. Each half
     // of a word is read as a Uint64: StringToInt is an Int32, and a half of
@@ -1581,6 +1782,7 @@ protected cb func OnUseSecurityLocker(evt: ref<UseSecurityLocker>) -> Bool {
         ArrayPush(records, ItemID.GetTDBID(id));
         ArrayPush(seeds, ItemID.GetRngSeed(id));
         ArrayPush(counts, item.GetQuantity());
+        TandemLoot.Back(item);
       }
     }
     this.tandemBackRecord = records;

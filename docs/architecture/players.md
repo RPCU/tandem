@@ -66,8 +66,10 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   and body travel as the appearance keys the game's appearance changer takes
   (a resource path hash and a name hash each: the same in every copy of the
   game), its clothes as the TweakDB ids of what the wardrobe shows. Sent as
-  `Appearance` (reliable) when the clothes change; the host keeps everyone's
-  latest for late joiners. A puppet wears the clothes as preview items, the
+  `Appearance` (reliable) when the clothes, the arm cyberware or its glamdoc
+  style change (`TandemArms.Style`: the game swaps the style only once a
+  long-sleeved garment is on or off, after the clothes); the host keeps
+  everyone's latest for late joiners. A puppet wears the clothes as preview items, the
   way the inventory paper doll dresses V. The shape chosen at the V's
   creation goes with the look (`Appearance.shape`: the face's regions, breast
   size, long nails, each not the default's: a region's name and its
@@ -75,7 +77,8 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   (`TandemOutfit.Shape`, what differs alone: `puppets::ShapeSteps`), which
   keeps it for parts and clothes that come later; a new body is given it
   again, a mirror's change goes on in place (research `appearance.md`
-  §13.501). V's templates have no meshes of
+  §13.501); a chosen breast size on a bare chest alone, as the game does
+  (`puppets::ShownShape`, `TandemOutfit.ChestCovered`, §13.519). V's templates have no meshes of
   their own, so clothes are never shown on no body: a look with no keys
   (the mock player's random look) or keys that fail get a stand-in body,
   the last real look of that body seen this game (ours or another
@@ -84,7 +87,7 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   in its own clothes), built again as their V once their look has keys.
   A body wears one look for its life: the engine's appearance change only
   adds the keys it is given (research `appearance.md` §5), so a puppet whose
-  player's keys change (a mirror's hair, a ripperdoc's arms, their own look
+  player's keys change (a mirror's hair, their own look
   after a stand-in's) is built again and the new body dressed
   (`ApplyRemoteLook` -2, `puppets::RelookStep`; the same keys again are
   skipped; a new body's entity id forgets what an earlier entity of that id
@@ -129,7 +132,8 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   the puppet undresses and dresses with V. On the receiving side a
   censored game (`IsNudityAllowed` false) adds the basic underwear
   (`Items.Underwear_Basic_01_Top`, `_Bottom`) where the look leaves the
-  body bare: never more than the sender's game shows. To check in game:
+  body bare: never more than the sender's game shows; our setting changed in
+  play dresses every partner again within 2 s (`FollowNudity`). To check in game:
   that the puppet's record takes items in the underwear slots.
 - **Player markers** (`scripts/tandem/Markers.reds`,
   `tweaks/tandem/markers.tweak`): every remote player has a marker in the
@@ -271,6 +275,30 @@ undeclared `prop put back` fallback on the partner, the Vs still. Walking off:
 (2026-12-24 21:57, 21:59, 2.51): a V walked 3.6 m into and past a partner
 3 m to its right, then 3.6 m on.
 
+## A partner's own look
+
+V's cutscene template carries the game's customization controllers: hair,
+face, beard, nails, feet, breasts, arm cyberware, and one for the whole body.
+As a body starts, each puts on what **our** V chose, when the body is of our
+V's sex, and nothing on the other (research appearance.md §13.520). A partner
+of our sex wore our V under its own look: two heads and two hairs in one,
+unseen while both test Vs were alike (a man's puppet had each of them twice,
+logs of 2026-12-24). `engine/ownlook.cpp` hooks what they all start by: a body
+registered as a partner's puppet (`RegisterPuppet`, in the tick that asks for
+it; every body: a first one, a respawn's, a changed look's) is given no
+customization, as one of the other sex. Our own V, its doubles (photo mode, a
+mirror, the menus' dolls) and a scene's V are never registered. Code or
+classes not the ones measured, or a hook refused: `own look` off, said. A
+partner then dresses by its look's keys, clothes and `Held` alone. A woman's
+look has both pairs of her feet; her body wears the one her shoes ask for
+(`puppets::SplitFeet`, `TandemOutfit.Feet`). Scenario
+`partner-same-sex`: a dark man of the creator's on our man's game, each part
+of his head once, and once more after a new body. Every partner's body is
+counted so a second after it is shown: `player N: one look on its body`, or the
+fallback `look twice` with what is there twice. In game: red before
+(2026-12-26 19:00, ten parts of head, hair and body twice), once each on four
+bodies with it (19:21).
+
 ## What a puppet's hands hold
 
 Its player's `Held` alone (`System.reds` `Rearm`). V's cutscene template,
@@ -297,8 +325,11 @@ arms area holds, never the game's `GetActiveMeleeWare`, weapons only, which
 left the launcher out, its category Cyberware), any
 other the plain `holstered_default`; a group our V's state gives no keys
 for sends the plain arms (fallback `arms look`). A change of arms at a
-ripperdoc is a change of look: the puppet is built again with it
-(`puppets::RelookStep`). Drawn: the cyberware's weapon item in the puppet's
+ripperdoc or a glamdoc is a change of look whose arms alone differ
+(`puppets::ArmsAlone`: what comes after the torso): taken off and put on in one
+change on the same body (`engine/look.cpp` `SwapArms`), where a new body is gone
+for 1.5 s; drawn arms go first and come back after (`ApplyRemoteLook` -4,
+`TandemArms.MakeRoom`). Scenario `arms-swap`, not yet run in game. Drawn: the cyberware's weapon item in the puppet's
 hand brings arms and hands of its own, whose meshes the engine puts on the
 body's own list of components, named as its own are. The puppet's own arms
 (its look's: the plain arms, the holstered cyberware's, kind 1 of
@@ -308,12 +339,22 @@ as those are not seen or the hand holds something else (`TandemArms.Drive`,
 `puppets::ArmsStep`); no hands of the item's in 5 s: its own stay (fallback
 `arms look`, which names the item's parts on the body, or none). The engine
 puts those meshes on from our own V's customization, and none on a body of the
-other sex (research `appearance.md` §13.517): for those `TandemArms.Other`
-asks for them (`TandemNative.DrawArms`, `puppets::DrawnArmsKeys`: the plain
-style in the partner's own skin and nails, read from its look) and takes them
-off as they are put away (`arms-woman`, passed 2026-12-26). Open: a partner of our
-V's own sex has its drawn arms in our V's skin and style, the engine's way; a
-mod's skin on the other sex has none (fallback). The item is told it is out
+other sex (research `appearance.md` §13.517). A puppet starts without
+any of it (`own look`, below), and `TandemArms.Other` asks for the
+drawn arms itself (`TandemNative.DrawArms`) and takes them off as they are put
+away: the keys its player's game read of its own customization
+(`Appearance.drawnArms`, `drawn`: skin, a mod's too, style, nails; core
+`puppets::DrawnArmsToWear`), or the plain style in the skin of its look when
+none were said, for another cyberware than the one drawn, or a file of theirs
+is not here (`puppets::DrawnArmsKeys`; `arms-woman`, passed 2026-12-26), and
+what it strikes with, by its damage (`puppets::ElementGroup`: the blades, the
+cable). The item in the hand asked our V's customization for a set of its own
+too, over theirs: pale hands on a dark man's monowire, and no blades on a
+woman (`arms-man`, `arms-woman`, 2026-12-26); left out on a puppet (`own
+look`'s third hook). With
+`own look` off, a partner of our V's sex shows our V's skin and style. The style's two accent colours: below. Scenario `arms-man`: a dark man with a brand's
+arms on our pale man's game (`tandem-peer --skin`, `--arms-style`); one set of
+hands each, blades and cable there. Not yet run with the third hook. The item is told it is out
 (`TandemArms.Unfold`), which is not
 enough for the mantis blades: their own graph keeps them folded on a puppet
 (`pair-arms` 13:10), so the plugin puts their bones where the rig's
@@ -326,10 +367,43 @@ the item's were switched off with its own: empty sleeves (`pair-arms`,
 cyberware's show
 (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines: `arms:
 player N's own arms hidden, RECORD drawn in its hand: K parts (names)`, `…
-shown again: …`; `test query arms` counts what shows. The drawn arms keep
-photo mode's limits: a jacket's sleeves show over them, and the skin tone is
-the item's. Glamdoc's arm colours are one pair per game, the renderer's: a
-partner's styled arms are drawn in our V's colours. Scenario `pair-arms`: a
+shown again: …`; `test query arms` counts what shows. Gorilla arms are
+thicker than an arm and came through a long coat below the elbow; that skin is
+one piece with the thumb's base, so it is not left out: while a garment goes
+from the shoulder down to the wrist (`sleeves::Covered`, by its mesh's measure
+in the bind pose, a man's and a woman's bar: the game's tag `LongSleeve` is on a
+coat to the elbow too; a coat with sleeves decides over the shirt under it),
+the forearms' own bones, on which no garment hangs, are drawn small as the
+arms' graph hands its pose over (`sleeves::kForearms`, `SlimForearms`;
+research appearance.md §13.531). Looked at once a second. Line: `pose stream:
+player N's forearms small, under a sleeve …`, `… as they are …`
+(`arms-sleeves`). Blades through a
+sleeve and a launcher under one are the game's own look, as in photo mode:
+nothing read in it changes a coat for a drawn arm (research §13.521; our V
+in photo mode, in a coat, not looked at yet).
+A style's
+two colours are one pair a scene, the renderer's, our own V's, read by a style's
+plates alone; `Appearance.armColours` says each player's. **A partner's plates
+have a picture of their own**: made on the file thread from the arm's own two
+pictures (light grey where a colour goes, a mask of which; `armpaint::Paint`,
+some 30 ms and 1 MB of video memory a picture of 512 a side, a third more with its smaller
+sizes), given to the engine as a texture (`engine/armpicture.*`) and put on a copy of the plates'
+material, in an appearance added to the loaded mesh for that pair
+(`engine/armtint.*`; research appearance.md §13.532). Looked at once a second
+and each tick while an arm is drawn: the drawn arm's parts are off, its own arms
+on, until theirs is there, 3 s at most (`TandemArms.Painted`, core
+`puppets::PlatesStep`). A pair's pictures
+are let go once nobody here wears it, after 10 s, all at once with the last; the
+looks and materials stay in their mesh until the engine lets go of that (nothing
+of ours is taken out of a loaded mesh), at most 16 pairs at once. A picture that cannot
+be made: `arm tint` is degraded, and the scene's pair is the first styled
+partner's while our own V has no style (`TandemArmColours`, core
+`puppets::SceneArmColours`), looked at again when the game hands ours over
+(`tandemSetOurs`), ours for all otherwise (`arm colours: player N's, our V has no
+style`, `arm colours: our own V's again`). Lines: `arm tint: a picture
+of …`, `arm tint: PART of LOOK in A and B: …`, `arm tint: nobody wears A and B:
+let go`. Scenarios `arms-colours`, `pair-arms-colours`, `pair-arms-wear`; tests: `test style KIND N
+A B`, `test scene A B`, `test noon` (`StyleTest.reds`). Scenario `pair-arms`: a
 close-up of each arm, drawn and put away, before any fight; a line missing
 is judged once every arm has its pictures. The launcher is drawn only while
 its button is held (`launcher.pilot`). Its clips move V's left arm alone and

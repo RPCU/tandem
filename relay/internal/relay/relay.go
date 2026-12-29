@@ -35,6 +35,10 @@ type Config struct {
 	// those too.
 	MaxGuests   int
 	IdleTimeout time.Duration
+	// A host silent this long is gone (a game that hosts sends every 5 s at
+	// most, see goneAfter, and gives a silent relay up after 20 s): when a new host finds
+	// no place, such a session gives its own, before it is idle.
+	HostGone time.Duration
 	// Per client, over one-second windows.
 	MaxPacketsPerSecond int
 	MaxBytesPerSecond   int
@@ -50,9 +54,12 @@ type Config struct {
 	// Failed lookups per minute from all sources together, for the whole
 	// fleet: each of its len(Peers) replicas takes its share. Past it, every
 	// lookup is refused until the minute ends, so many sources together
-	// cannot try codes faster either.
+	// cannot try codes faster either. Half of it is kept for lookups that
+	// prove their address and its work (ResolveCodeProved), from sources
+	// with few wrong codes before (CodeStrikes): a dozen addresses cannot
+	// use it up for everybody (codes.go).
 	MaxCodeFailuresPerMinute int
-	// Sources tracked at once; a new one beyond it is ignored.
+	// Sources tracked at once; a new one beyond it is asked for its proof.
 	MaxLookupSources int
 
 	// Host IDs (hostid.go): a binding lives this long after its host's last
@@ -130,6 +137,7 @@ func DefaultConfig() Config {
 		MaxSessions:         256,
 		MaxGuests:           5,
 		IdleTimeout:         2 * time.Minute,
+		HostGone:            30 * time.Second,
 		MaxPacketsPerSecond: 2000,
 		MaxBytesPerSecond:   4 << 20,
 
@@ -226,6 +234,8 @@ type client struct {
 	public  netip.AddrPort
 	session *session
 	channel uint16 // 0 for the host
+	// A guest's own key, as it registered (wire.go). Immutable.
+	key [GuestKeySize]byte
 
 	// Nanoseconds since the server's epoch.
 	lastSeen atomic.Int64
@@ -243,9 +253,29 @@ type client struct {
 	flags      byte
 	introduced time.Time
 
+	// Under Server.mu: when its channel was first asked for from another
+	// address (registerGuest).
+	wanted time.Time
+
 	// A guest of an open session: its link's bandwidth, each way (under mu).
 	up, down bucket
 }
+
+// Silent this long, a guest is gone and its place another's when all are
+// taken; until then it keeps it to IdleTimeout. A game says something to its
+// relay every 5 s at most, host or guest, over a direct path or alone too: it
+// asks a relay it has not heard for 5 s (core/src/relay.cpp, Timers:
+// idleProbeMs; 5.4 s was the longest gap of a host, alone and then with a
+// guest on a direct path, 2026-12-26). A silent host: Config.HostGone.
+const goneAfter = 20 * time.Second
+
+// A guest's channel asked for with the secret from another address: its
+// player moved if the address that has it is silent this long, before the
+// first asking or after it (registerGuest). A relayed guest speaks several
+// times a second (its ENet pings every 0.5 s); its game asks once it heard
+// nothing for 1 s (RelayTimes::probeMs), so perhaps 0.5 s after the move,
+// then every 0.5 s.
+const movedAfter = 750 * time.Millisecond
 
 type session struct {
 	secret [SecretSize]byte
@@ -376,8 +406,9 @@ type Server struct {
 	epoch    time.Time
 	started  time.Time
 	draining atomic.Bool
-	// Our share of the fleet's failed-lookup budget.
-	failCap int
+	// Our share of the fleet's failed-lookup budget, and how much of it is
+	// anyone's (the rest is for proved lookups: codes.go).
+	failCap, openFails int
 
 	clients clientTable
 
@@ -389,6 +420,10 @@ type Server struct {
 	// Failed code lookups in the minute that started at failWindow.
 	failWindow time.Time
 	failures   int
+	// Those of them taken from the proved lookups' half, and the sources
+	// that failed there (codes.go).
+	provedFails int
+	strikes     map[netip.Prefix]*codeStrikes
 	// Host IDs (hostid.go): the bindings we own, new ones per source, and
 	// the host lookups per source.
 	hosts         map[[HostIDSize]byte]*hostBinding
@@ -430,6 +465,7 @@ func NewServer(cfg Config, log *slog.Logger) *Server {
 		sessions: map[[SecretSize]byte]*session{},
 		codes:    map[string]*session{},
 		lookups:  map[netip.Prefix]*lookupBucket{},
+		strikes:  map[netip.Prefix]*codeStrikes{},
 		flows:    map[netip.AddrPort]flow{},
 
 		hosts:         map[[HostIDSize]byte]*hostBinding{},
@@ -441,6 +477,7 @@ func NewServer(cfg Config, log *slog.Logger) *Server {
 		usedChallenges: map[[ChallengeMACSize]byte]time.Time{},
 		openBySource:   map[netip.Prefix]int{},
 	}
+	s.openFails = s.failCap - s.failCap/2
 	s.clients.init()
 	s.watch.seen = make(map[netip.AddrPort]struct{}, sourceWatchCap)
 	s.watch.windowStart = now
@@ -603,10 +640,10 @@ func (s *Server) control(out []byte, from, who netip.AddrPort, d datagram, size 
 	case typeRegisterHost, typeRegisterHostKeep, typeRegisterHostOpen, typeRegisterHostOpenKeep:
 		return s.registerHost(out, from, who, d, now), true
 	case typeRegisterGuest, typeRejoinGuest:
-		return s.registerGuest(out, from, who, d, now), true
+		return s.registerGuest(out, from, who, d, now)
 	case typeRequestCode, typeReclaimCode:
 		return s.requestCode(out, from, d, size, now)
-	case typeResolveCode:
+	case typeResolveCode, typeResolveCodeProved:
 		return s.resolveCode(out, from, who, d, false, now)
 	case typeHostID:
 		return s.bindHost(out, from, who, d, now)
@@ -650,7 +687,7 @@ func (s *Server) front(out []byte, from, who netip.AddrPort, d datagram, now tim
 		}
 		s.Metrics.refused(refusedNoSession)
 		return appendError(out, ErrNoSession), true
-	case typeResolveCode:
+	case typeResolveCode, typeResolveCodeProved:
 		return s.resolveCode(out, from, who, d, true, now)
 	case typeHostID, typeQueryHost, typeJoinHost:
 		// To the ID's owner: its bindings are there.
@@ -818,86 +855,6 @@ func sourceOf(addr netip.AddrPort) netip.Prefix {
 	return p
 }
 
-// allowLookup spends one of the source's lookups. answer: tell it it is
-// over its limit (once per refill; after that it is ignored).
-func (s *Server) allowLookup(from netip.AddrPort, now time.Time) (allowed, answer bool) {
-	key := sourceOf(from)
-	b := s.lookups[key]
-	if b == nil {
-		if len(s.lookups) >= s.cfg.MaxLookupSources {
-			return false, false
-		}
-		b = &lookupBucket{tokens: s.cfg.CodeLookupBurst, last: now}
-		s.lookups[key] = b
-	}
-	if n := int(now.Sub(b.last) / s.cfg.CodeLookupInterval); n > 0 {
-		b.tokens = min(s.cfg.CodeLookupBurst, b.tokens+n)
-		b.last = b.last.Add(time.Duration(n) * s.cfg.CodeLookupInterval)
-		b.warned = false
-	}
-	if now.Sub(s.failWindow) >= time.Minute {
-		s.failWindow, s.failures = now, 0
-	}
-	if b.tokens == 0 || s.failures >= s.failCap {
-		answer = !b.warned
-		b.warned = true
-		return false, answer
-	}
-	b.tokens--
-	return true, true
-}
-
-// resolveCode trades a live join code for its session's secret, or sends
-// the guest to the replica owning the code. Like the registrations it may
-// answer an unregistered address: its request is padded to 64 bytes, every
-// answer is at most 24. A redirect spends the source's lookup here (and the
-// owner spends another): a flood across replicas is no cheaper than one at
-// the owner. It is not a failure: the owner counts those, and the
-// redirect says nothing about whether the code is live.
-func (s *Server) resolveCode(out []byte, from, who netip.AddrPort, d datagram, front bool, now time.Time) ([]byte, bool) {
-	// Limited by who asks: behind a proxy, its client (one we do not know
-	// of yet shares the proxy's budget).
-	source := who
-	if !source.IsValid() {
-		source = from
-	}
-	allowed, answer := s.allowLookup(source, now)
-	if !allowed {
-		s.Metrics.lookup(lookupLimited)
-		if answer {
-			return appendError(out, ErrSlowDown), true
-		}
-		return out, false
-	}
-	var sess *session
-	code, ok := NormalizeCode(string(bytes.TrimRight(d.code[:], "\x00")))
-	if ok {
-		// Another region's code: to its entrance (which sends it to the
-		// owner); another replica's: to it.
-		switch region, shard := s.ownerOf(code); {
-		case region != s.cfg.Region:
-			s.Metrics.lookup(lookupRedirected)
-			return appendRedirect(out, s.cfg.Regions[region]), true
-		case shard != s.cfg.Shard:
-			s.Metrics.lookup(lookupRedirected)
-			return appendRedirect(out, s.cfg.Peers[shard]), true
-		}
-		sess = s.codes[code]
-	}
-	if sess == nil || !now.Before(sess.codeExpires) {
-		s.failures++
-		s.Metrics.lookup(lookupUnknown)
-		return appendError(out, ErrNoCode), true
-	}
-	if front {
-		// Ours: the guest registers here, so it asks here.
-		s.Metrics.lookup(lookupRedirected)
-		return appendRedirect(out, s.self()), true
-	}
-	s.Metrics.lookup(lookupFound)
-	return appendSecret(out, sess.secret), true
-}
-
 func (s *Server) registerHost(out []byte, from, who netip.AddrPort, d datagram, now time.Time) []byte {
 	keep := d.kind == typeRegisterHostKeep || d.kind == typeRegisterHostOpenKeep
 	// A retry (the host's refreshes and probes) needs only the session's
@@ -951,13 +908,16 @@ func (s *Server) registerHost(out []byte, from, who netip.AddrPort, d datagram, 
 		s.Metrics.refused(refusedDraining)
 		return appendError(out, ErrDraining)
 	}
-	if len(s.sessions) >= s.cfg.MaxSessions || (open && s.openSessions >= s.cfg.MaxOpenSessions) {
-		s.Metrics.refused(refusedTooMany)
-		return appendError(out, ErrTooManySession)
-	}
-	if open && s.openBySource[source] >= s.cfg.MaxSessionsPerSource {
+	// The source's own cap first: one refused for it takes nobody's place.
+	if open && s.openBySource[source] >= s.cfg.MaxSessionsPerSource &&
+		!s.forgetHostGone(func(sess *session) bool { return sess.open && sess.source == source }, now) {
 		s.Metrics.refused(refusedSourceBusy)
 		return appendError(out, ErrSourceBusy)
+	}
+	if openFull := open && s.openSessions >= s.cfg.MaxOpenSessions; (openFull || len(s.sessions) >= s.cfg.MaxSessions) &&
+		!s.forgetHostGone(func(sess *session) bool { return sess.open || !openFull }, now) {
+		s.Metrics.refused(refusedTooMany)
+		return appendError(out, ErrTooManySession)
 	}
 	s.forget(from)
 
@@ -1038,19 +998,45 @@ func (s *Server) bindKept(sess *session, now time.Time) {
 
 // registerGuest: a RejoinGuest gets the channel it asks for when it is free
 // (a guest back on a relay that restarted keeps its place at the host).
-func (s *Server) registerGuest(out []byte, from, who netip.AddrPort, d datagram, now time.Time) []byte {
+func (s *Server) registerGuest(out []byte, from, who netip.AddrPort, d datagram, now time.Time) ([]byte, bool) {
 	sess := s.sessions[d.secret]
 	if sess == nil {
 		s.Metrics.refused(refusedNoSession)
-		return appendError(out, ErrNoSession)
+		return appendError(out, ErrNoSession), true
 	}
 	if c := s.clients.get(from); c != nil && c.session == sess && c.channel != 0 {
 		c.lastSeen.Store(s.mono(now)) // a retry
-		return appendRegistered(out, c.channel)
+		return appendRegistered(out, c.channel), true
+	}
+	if d.kind == typeRejoinGuest {
+		// Asked for from another address, its own silent since: the player's
+		// address changed, and the host goes on hearing the same guest.
+		// One that spoke a moment ago may have just moved: no answer until
+		// movedAfter has passed since the first asking (the game asks
+		// again), and another channel if it spoke meanwhile. Only by its own
+		// key: another guest of the session, who has the secret too, is given
+		// another channel.
+		if old := sess.guests[d.channel]; old != nil &&
+			subtle.ConstantTimeCompare(old.key[:], d.guestKey[:]) == 1 {
+			if s.silentFor(old, now) >= movedAfter {
+				s.log.Info("guest moved", "guest", from, "channel", d.channel, "host", sess.host.addr)
+				s.forget(old.addr)
+			} else if since := now.Sub(old.wanted); since < movedAfter || since > goneAfter {
+				if since > goneAfter {
+					old.wanted = now
+				}
+				return out, false
+			}
+		}
 	}
 	if len(sess.guests) >= s.cfg.MaxGuests {
-		s.Metrics.refused(refusedFull)
-		return appendError(out, ErrSessionFull)
+		// Room is made by one that is gone.
+		gone := s.longestSilent(sess)
+		if gone == nil || s.silentFor(gone, now) < goneAfter {
+			s.Metrics.refused(refusedFull)
+			return appendError(out, ErrSessionFull), true
+		}
+		s.forget(gone.addr)
 	}
 	s.forget(from)
 
@@ -1065,13 +1051,13 @@ func (s *Server) registerGuest(out []byte, from, who netip.AddrPort, d datagram,
 	if channel >= sess.nextChannel {
 		sess.nextChannel = channel + 1
 	}
-	guest := &client{addr: from, public: who, session: sess, channel: channel}
+	guest := &client{addr: from, public: who, session: sess, channel: channel, key: d.guestKey}
 	guest.lastSeen.Store(s.mono(now))
 	sess.guests[channel] = guest
 	sess.mu.Unlock()
 	s.clients.put(guest)
 	s.log.Info("guest joined", "guest", from, "channel", channel, "host", sess.host.addr)
-	return appendRegistered(out, channel)
+	return appendRegistered(out, channel), true
 }
 
 // forward hands a datagram to the other side of its session, rewritten in
@@ -1114,6 +1100,22 @@ func (s *Server) forward(w *worker, from netip.AddrPort, b []byte, now time.Time
 	return to, b, true
 }
 
+// silentFor: since the client was last heard.
+func (s *Server) silentFor(c *client, now time.Time) time.Duration {
+	return time.Duration(s.mono(now) - c.lastSeen.Load())
+}
+
+// longestSilent is the session's guest not heard for the longest. Under s.mu.
+func (s *Server) longestSilent(sess *session) *client {
+	var out *client
+	for _, g := range sess.guests {
+		if out == nil || g.lastSeen.Load() < out.lastSeen.Load() {
+			out = g
+		}
+	}
+	return out
+}
+
 // forget drops whatever this address was registered as. Under s.mu.
 func (s *Server) forget(addr netip.AddrPort) {
 	c := s.clients.get(addr)
@@ -1146,6 +1148,25 @@ func (s *Server) forget(addr netip.AddrPort) {
 		delete(sess.guests, c.channel)
 	}
 	sess.mu.Unlock()
+}
+
+// forgetHostGone ends, among the sessions `of` takes, the one whose host has
+// been silent the longest, when that is long enough to call it gone (a host
+// that leaves says nothing). False: every one of them has its host. Under
+// s.mu; asked only when a new host finds no place, after its proof of work.
+func (s *Server) forgetHostGone(of func(*session) bool, now time.Time) bool {
+	oldest := s.mono(now) - int64(s.cfg.HostGone)
+	var gone *session
+	for _, sess := range s.sessions {
+		if seen := sess.host.lastSeen.Load(); of(sess) && seen < oldest {
+			gone, oldest = sess, seen
+		}
+	}
+	if gone == nil {
+		return false
+	}
+	s.forget(gone.host.addr)
+	return true
 }
 
 // sweep forgets clients silent for longer than the idle timeout, expired
@@ -1185,6 +1206,7 @@ func (s *Server) sweep(now time.Time) {
 			delete(s.lookups, key)
 		}
 	}
+	s.sweepStrikes(now)
 	s.sweepHosts(now)
 	s.sweepLists(now)
 }

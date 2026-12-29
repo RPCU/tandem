@@ -7,6 +7,8 @@
 #include "../log.hpp"
 #include "access.hpp"
 #include "animation.hpp"
+#include "armtint.hpp"
+#include "communities.hpp"
 #include "conversations.hpp"
 #include "crowd.hpp"
 #include "dissolve.hpp"
@@ -18,6 +20,7 @@
 #include "look.hpp"
 #include "mappins.hpp"
 #include "nodeprops.hpp"
+#include "ownlook.hpp"
 #include "physics.hpp"
 #include "poses.hpp"
 #include "posestream.hpp"
@@ -34,6 +37,7 @@
 #include "slots.hpp"
 #include "storychoices.hpp"
 #include "turret.hpp"
+#include "variants.hpp"
 #include "vehiclemove.hpp"
 #include "weather.hpp"
 #include "workspots.hpp"
@@ -69,12 +73,16 @@ constexpr std::string_view kOrder[] = {
     feature::kLooks,
     feature::kLookKeys,
     feature::kLookShape,
+    feature::kOwnLook,
+    feature::kLookVariants,
+    feature::kArmTint,
     feature::kThirdPerson,
     feature::kPoseStream,
     feature::kQuestNodes,
     feature::kQuestFreeze,
     feature::kPrefabs,
     feature::kWorldNodes,
+    feature::kCommunitySwitch,
     feature::kWorkspots,
     feature::kPhysics,
     feature::kTransformGuard,
@@ -98,11 +106,15 @@ constexpr std::string_view kOrder[] = {
     feature::kConversationOptions,
     feature::kVehicleTeleportGuard,
     feature::kVehicleCameraGuard,
+    feature::kPartsGuard,
     feature::kPartnerRiders,
     feature::kNpcRarity,
     feature::kKinematicForceGuard,
     feature::kTargetingGuard,
+    feature::kHunterCount,
+    feature::kPartnerHits,
     feature::kRainWetness,
+    feature::kWeatherChange,
     feature::kVehicleLamps,
     feature::kLipsync,
     feature::kDissolve,
@@ -362,11 +374,15 @@ void CheckAccess() {
   CheckClipLengths();
   CheckLooks();
   CheckLookShape();
+  CheckOwnLook();
+  CheckLookVariants();
+  CheckArmTint();
   CheckThirdPerson();
   CheckPoseStream();
   CheckQuests();
   CheckPrefabs();
   CheckWorldState();
+  CheckCommunities();
   CheckWorkspots();
   CheckVehicleMove();
   CheckRideFrame();

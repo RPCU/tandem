@@ -81,3 +81,36 @@ TEST_CASE("never across a gate our story keeps closed, known or not") {
   ask.gateBetween = true;
   CHECK(GoesAlong(ask) == Along::Gated);
 }
+
+TEST_CASE("a join a player chooses: not into a fight, a hunt, nor again at once") {
+  using travel::HowToJoin;
+  using travel::JoinAgainIn;
+  using travel::JoinHow;
+  CHECK(HowToJoin({.usToThem = 900.f}) == JoinHow::Beside);
+  CHECK(HowToJoin({.fights = true}) == JoinHow::Fights);
+  CHECK(HowToJoin({.hunted = true}) == JoinHow::Hunted);
+  CHECK(HowToJoin({.since = 0.f}) == JoinHow::Again);
+  CHECK(HowToJoin({.since = 179.9f}) == JoinHow::Again);
+  CHECK(HowToJoin({.since = 180.f}) == JoinHow::Beside);
+  CHECK(HowToJoin({.since = -1.f}) == JoinHow::Beside);
+  // What they are in comes before our own wait: it is what ends first.
+  CHECK(HowToJoin({.fights = true, .since = 10.f}) == JoinHow::Fights);
+  CHECK(JoinAgainIn(-1.f) == 0);
+  CHECK(JoinAgainIn(0.f) == 180);
+  CHECK(JoinAgainIn(170.5f) == 10);
+  CHECK(JoinAgainIn(180.f) == 0);
+}
+
+TEST_CASE("a join a player chooses: never past guards, unless a quest shut them in") {
+  using travel::HowToJoin;
+  using travel::JoinHow;
+  CHECK(HowToJoin({.guarded = true, .pointToThem = 200.f, .usToThem = 900.f}) == JoinHow::Nearby);
+  // No point of ours, one too far from them, or none that brings us nearer.
+  CHECK(HowToJoin({.guarded = true, .pointToThem = -1.f, .usToThem = 900.f}) == JoinHow::OnFoot);
+  CHECK(HowToJoin({.guarded = true, .pointToThem = 1001.f, .usToThem = 5000.f}) == JoinHow::OnFoot);
+  CHECK(HowToJoin({.guarded = true, .pointToThem = 200.f, .usToThem = 250.f}) == JoinHow::OnFoot);
+  CHECK(HowToJoin({.guarded = true, .lockedIn = true, .pointToThem = 200.f, .usToThem = 900.f}) ==
+        JoinHow::Beside);
+  // Shut in and fighting: still not into the fight.
+  CHECK(HowToJoin({.fights = true, .guarded = true, .lockedIn = true}) == JoinHow::Fights);
+}

@@ -50,7 +50,18 @@ pshot pair-remote-car-partner
 reject "street: handover of vehicle $car to player [0-9]+ refused"
 reject_partner "street: handover out: vehicle $car "
 # Out of the car: the partner is back in its body.
-pmark
+# The game itself ends the control of a car that rolled too far from V's
+# body, before we ask (2026-12-27: a car taken at 18 m/s, 63 m away, rolled
+# 127 m on): its line is then in the log already, so no new mark, and only
+# after a roll over 60 m.
+pquery held remote
+if [ "$held" = none ]; then
+  awk -v a="$before" -v b="$after" 'BEGIN { split(a, p, " "); split(b, q, " "); d = sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2); exit !(d > 60) }' ||
+    fail "the partner lost the car's control by itself, the car near ($before -> $after)"
+  note "the game ended the control itself: the car rolled out of reach"
+else
+  pmark
+fi
 pcmd remote off
 expect_partner 'remote: our V is back in its body' 10
 pquery pback remote

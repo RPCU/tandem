@@ -172,6 +172,42 @@ copy cannot fly`): inherited it goes for everyone, else back to its
   free (`TandemDriveOn`: an impulse, then `AIVehicleJoinTrafficCommand`,
   research §13.70). A parked car or a wreck stays where it stands. Its driver
   wakes up in its seat (Npcs.reds keeps a rider seated on `Take`).
+  **A standing one waits for the way ahead** (`JoinLane`, `traffic::JoinsNow`):
+  out of our camera's sight the engine puts a joining car on its lane some way
+  ahead in one frame (82 of 165 taken: 4.85 m in most, 7 at most; the
+  4.0 m said before was read between two lists, seconds apart),
+  whoever stands there. One put 6.9 m on stood 14 s in the car before it, on
+  the taker's game (`pair-traffic-drivers` 17:33, 16777289 in 16777284; the only
+  such pair of the 252 takes in the kept logs), and the other game, which gives no
+  body within 2.5 m of another, had none of it. So it joins once no car we
+  know and no V stands within `kJoinReach` (12 m) ahead in its lane, asked twice a
+  second; or as soon as our V sees it within 40 m, or is 15 m from it
+  (`DrivesOntoItsLane`): there it drives onto its lane, so one stuck behind a wreck is
+  the game's own traffic's to take past it (it waited for as long as a V was near);
+  one a partner looks at and our V does not, 10 s after we took it, goes to that
+  partner's game (`GiveToWhoSees`, `traffic::LooksAt`: 40 m and 37 degrees
+  either side of where its V faces, or 12 m), whose camera sees it: it drives there.
+  Still waiting: one nobody looks at.
+  A wreck, an abandoned or a taken one never does. Not run in game.
+  **The engine puts a joining car on in one frame only out of our camera's
+  sight** (engine facts §13.561), moving ones too: our V never sees it, a
+  partner may (within 80 m in 16 of 82). So it is told gliding there at 3 m/s
+  over its own speed (`traffic::GlideOff`, `TandemTraffic.Told`), and never at the
+  150 m/s the engine reads for that frame. A jump is one step that stands out against the step before, not
+  against the velocity read: that is 0 for many a car in the traffic's hands, and each step
+  of two of them was taken for a jump, told ever farther behind (traffic-rammed
+  2026-12-27). Never two in a row, never over 8 m in all. Over the kept wire
+  records, 1629 cars run and 239 taken: 136 jumps, 3840 by the velocity.
+- **A ram** of another game's street car: its copy gives way here as a partner's
+  car does (`vehicle-combat.md`, `TandemVehicleMoves.Ramming`; one
+  distance read a frame for each beyond 40 m, none has a rule asked), and the push it
+  took goes to the game that runs it (`TrafficHit`, `RamTold`). That game had
+  only its driver react (`TandemBumped`): now it pushes the real car by what it did not feel itself
+  (`BumpLedger`, by vehicle), from 2 m/s (`traffic::Shoved`): out of the traffic's
+  hands (`TandemWheels.Hold`), pushed on with its speed, and into the traffic again 2.5 s later once it
+  stands (`LaneAgain`), not a wreck nor one whose driver the hit knocked out
+  (the game's own rule from 6.5 m/s: it stays put). A copy's rider is not
+  knocked off here (`RiderElsewhere`). Not run in game.
 - **Coming into sight** (not yet run in game). A link that forms sends
   the newly linked game every vehicle of the owner's at once, and a car
   newly shared near a V comes as its owner announces it: a proxy whose
@@ -186,7 +222,11 @@ copy cannot fly`): inherited it goes for everyone, else back to its
   dissolved in)"). Scenario `traffic-link-dissolve`.
 - **An owner that vanishes, or whose world is rebuilt**: its vehicles go to
   the highest-ranked player linked with it within 80 m of each
-  (`regions::Heir`, `kHandoverInherited`: the record's place and status);
+  (`regions::Heir`, `kHandoverInherited`: the record's place and status; a car
+  of the lanes, told as one when announced (`kTrafficLane`), drives on though
+  its last owner said "no driver", `traffic::DrivesOn`, `Endpoint::LaneFlags`:
+  three stood for good, two lanes queued behind them, pair-near-cars
+  2026-12-27);
   the rest go when it vanished, or stay its own after a fast travel (its game
   says what became of them). Rebuilt, only a load or a fast travel leaves
   them (`traffic::LeftOnRebuild`): after a time skip or a frozen game its V
@@ -264,8 +304,18 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   `traffic::kHeirMetres` (80 m, `regions::kKeep`) of where we last said it
   stood, it is given to the nearest such partner as it last stood
   (`traffic::StreamedHeir`, `TandemTraffic.HandsLost`: `street: vehicle N
-… left our world by itself: handed to player P`): that partner's proxy
-  body stays and runs on, and ours is a proxy asked for as any other. Both
+… left our world by itself: handed to player P`), a car of the traffic's
+  lanes as one that drives, though the engine kept its driver out of it
+  (`LostFlags`: given as parked, it stood in the taker's lane for good, a queue
+  behind it: 4 of some 13 in one drive, 2026-12-26): that partner's proxy
+  body stays and runs on, and ours is a proxy asked for as any other. **Only
+  to a player told of it**: the host moves no car (nor its riders, nor an NPC
+  given on foot) to one that is not linked with its giver (`Sees`): a partner
+  who has just joined, one that parted meanwhile. The car stays its
+  giver's (`ReturnTraffic`), or goes when the giver has no body of it either;
+  its riders never moved; an NPC on foot goes. A guest was given a car and
+  two riders 1.4 s after it joined, before its first word of the street
+  (`ids.unknown-npc`, outcomes-defeat-credit-host 2026-12-26). Both
   lines say what the car was at its last state (`LastSeen`: a lane car of
   the traffic, one the crowd parked, or neither; in our view or not; our
   V's distance; its speed). "No driver" (`CarFlags`' 1) is not "parked":
@@ -308,7 +358,11 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   freed behind a manager, `../research/engine/vehicles.md` §13.192; never while
   the scene detaches: the dispose gate, `../research/engine/vehicles.md`
   §13.157), two a second and never in the player's sight
-  (within 50 m in the camera's view: it waits; 27 disposed in one tick,
+  (within 50 m in the camera's view: it waits; one that stands there, 4 s, a
+  parked one 10 s, with our V 4 m off or more, is drawn out by the game's dissolve
+  and gone 1 s later, `FadesOut`, `traffic::FadeStep`: it stayed for as long as our V
+  looked, 96 s in the middle of a road on the guest's screen alone, pair-near-cars
+  2026-12-27; not run in game; 27 disposed in one tick,
   a burning wreck among them, and the game died, and again at 30 a second,
   2026-11-23), with whoever
   sits in them. No proxy is spawned within 5 m of one of ours still there
@@ -330,7 +384,9 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   record of ours nobody is shown takes it as its body
   (`traffic::AdoptsOwn`, `street: vehicle N … takes our unshared copy`):
   before, OwnNear put the proxy off for good and the owner's car stood still
-  here. Shared on both sides after a join, each showed twice on both screens
+  here. So does one that has stood for 3 s with somebody at its wheel (`StandsThere`):
+  one placed with its driver is not parked by its flags, and its driver waited for a
+  seat for good (`workspot not entered`, two drives 2026-12-26). Shared on both sides after a join, each showed twice on both screens
   (16777608 and 67109536, proof-dents 2026-12-21); pair-devices-mine checks both
   lists for a proxy beside ours or a bodiless one beside our unshared copy. **Our own copy that
   streams in after** a body we spawned for that car (a partner's car shown
@@ -339,7 +395,9 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
 vehicle N …: our own copy of it streamed in`), unless someone sat in it,
   or it is one we run and is hurt (ours goes then: `Doubled`): both stood there before, in 0.4.0 too
   (the simulated block, sim.md, 2026-12-24; scenario `pair-parked-late`). A
-  parked car is announced with its spot as its entity (`traffic::SpotId` in
+  parked car (never one the traffic spawned for its lanes, `OfTheLanes`: it
+  puts the next of its record at the same place, and the two were taken for
+  one car) is announced with its spot as its entity (`traffic::SpotId` in
   `TrafficSpawn::entity`, 0 before; a game of 0.4.0 finds no such entity
   and does as before): once it was driven off or rammed away, another
   game's own copy at that spot is still known for it (`AtSpot`,
@@ -416,7 +474,7 @@ world with it`). A guest's driver who walked to its own crowd car held
   shared whatever it rides: its copies stand (`workspot unread`), except a
   police unit in a police car of its game, which is announced wherever it
   is (Who announces). Seated
-  with `NpcSeat`: one proxy a second at most, the one whose vehicle is
+  with `NpcSeat`: one proxy a quarter second at most (`npcs::kSeatEvery`; one a second until 2026-12-26: riding through traffic 67 of 188 riders never had their turn), the one whose vehicle is
   nearest our V first (`npcs::SeatsFirst`), those in our V's view before
   the others, before all a player's own passenger, one that fights or is in a
   scene and one that has waited 10 s (`Npcs.reds` `SeatTurn`; in arrival order, the riders of
@@ -431,27 +489,45 @@ world with it`). A guest's driver who walked to its own crowd car held
   road behind it, until its turn, 2 to 3 s for most and 17 s at worst (405
   seated in six games, rideseat 2026-12-24). It is told to sit as it is
   mounted and again once its rig has loaded (`npcs::kRigLoad`), then seen
-  0.3 s later (`ShowSitting`); its car looks driverless meanwhile. Seen at
+  0.3 s later (`ShowSitting`) if its bones say that it sits; its car looks
+  driverless meanwhile. **By its bones** (`npcs::ReadHips`, `DrawsRider`): told
+  alike, 28 of 31 riders in view stood in their seat through the roof (two
+  games through Watson, 2026-12-26: hips 0.86 to 1.01 m over the body's root,
+  0.65 to 0.68 sitting, 0.04 to 0.16 in the seat's workspot, a biker's 0.07 and
+  0.15); their stance and our own flags said they sat. One that
+  does not sit after 5 s is put in its seat again, twice (`NeverSits`), then never drawn, animated for 10 s whether our camera sees it or
+  not so that its pose can be read, looked at still, and drawn should it sit
+  (`rider upright`, once a session); on a bike it is drawn as it is after those 5 s
+  (`seatAsIs`), so that none rides with nobody on it; one drawn that turns upright in view goes
+  out of sight again. Anew for another seat, car or body. Not judged (`HipsJudged`): a
+  player's passenger, a quest's or the story's,
+  one that fights or acts in a scene. Each one drawn is said for the run's
+  judge (`npcs: proxy N drawn in …`, debug; `tools/run-judge.py`). Seen at
   once all the same: one in a fight, in a scene here (not a crowd
   driver's own voice set's, a scene to the engine while it says a line) or in a
   conversation we listen in on; dead, knocked out, on foot or handed to us,
   as before. Not seated 20 s after its car's body came (`SeatLate`: no seat
   free), or no body of its street car here for 60 s (`CarLate`; their bodies
-  come two a second, and nobody sees one that has none): the fallback `workspot not
+  come eight a second, and nobody sees one that has none): the fallback `workspot not
 entered`, and still seated when it can be; a street car's rider out of sight
   until then (never a person standing in the road), a player's passenger seen
   standing where its owner's sits. `npc riders` counts them;
   pair-riders-seated.
   With the guard off (degraded `slide guard`) or `npc seats hold`, a seated proxy
   waits out of sight and the car has nobody at the wheel (`npc-compare`:
-  "its proxy is held"). Seated, a proxy sits the game's way (the seat's
-  animset override its AI would set, the stance `Vehicle`), never its
-  owner's stance or workspot (engine facts §13.154: drivers stood upright
+  "its proxy is held"). Seated, a proxy sits the game's way: 0.3 s after its
+  mount, its rig loaded, it is put in the seat's own workspot (the car's
+  `OccupantSlots`, `TandemVehicles.SeatSpot`), as the engine has each of its
+  riders, and out of it before its mount is let go (`LeaveSeatSpot`). With
+  the mount, the seat's animset override and the stance `Vehicle` alone it
+  stood in its seat, but for a few men's records (engine facts §13.154). Never
+  its owner's stance or workspot (engine facts §13.154: drivers stood upright
   through their seat, or were put out of it). A seat is a mount request
   nothing answers: a seated proxy is looked at every 0.5 s, and one out of
   its seat of the body its car has here for a second (the mount undone or
   never taken, the copy's body replaced) is seated again through the same
-  gates, five times in a row at most (`npcs::SeatLost`, `Npcs.reds`
+  gates, a street rider out of sight from the first look (`HideSlipped`), five
+  times in a row at most (`npcs::SeatLost`, `Npcs.reds`
   `CheckSeated`: "was out of its seat … seated again"). Two riders seated in
   a street car's copy were out of its seats 4 s on with nothing said, the
   copy empty while its owner's car had both (proof-seated, 2026-12-05).
@@ -474,7 +550,7 @@ entered`, and still seated when it can be; a street car's rider out of sight
   (§13.231). Twice a second
   (`traffic::kRiderInterval`, `Traffic.reds` `Riders`) the owner gives the
   other Vs' places to the plugin, which appends each (radius
-  `traffic::kRiderKeep`, 50 m) to those places after each of the
+  `traffic::kRiderKeep`, 90 m) to those places after each of the
   population system's reference updates, has the places' read count a
   rider (kind 2) within one of ours (on 2.51 the read is inlined in seven
   places: an assembly thunk at each that gives back every register, as
@@ -484,8 +560,9 @@ entered`, and still seated when it can be; a street car's rider out of sight
   sphere (`traffic::RiderReach`: the driver of a car standing at the
   sphere's edge, 85.2 m from V, came and went every half second and its
   copy left its seat, pair-glass 2026-12-07), and asks the occupant spawner of
-  each car of ours within `traffic::kRiderReach` (45 m) of another V for
-  its own spawn (`TandemWheels.SetPartnerPlaces`, `SpawnRiders`;
+  each car of ours within `traffic::kRiderNear` (45 m) of another V, or
+  within `traffic::kRiderReach` (85 m) and coming (at its speed within `kRiderSeen`,
+  30 m, in `kRiderLead`, 5 s, or less: `traffic::WantsRiders`), for its own spawn (`TandemWheels.SetPartnerPlaces`, `SpawnRiders`;
   `engine/riders.cpp`), a car just come within reach on the round it comes
   (`traffic::AsksRiders`: one the crowd spawned 29 m from the partner had
   waited 0.54 s); the riders of the cars asked are read every NPC
@@ -494,9 +571,24 @@ entered`, and still seated when it can be; a street car's rider out of sight
   before our controller (`npcs::FollowsSeat`): seated `kBodySettle` (1 s)
   after its body came, which our controller's `npcs::kRigLoad` (2 s) had
   pushed to 3 s; one seated before then keeps the seat's controller, ours
-  going on once it is out of the seat (`Attach`). From a car entering 45 m
-  of the partner to its riders seated there: their spawn, at most 0.1 s to
-  be shared, 1 s, and the seat gate (one a second; a car's copy here 2 s,
+  going on once it is out of the seat (`Attach`). At 45 m (until 2026-12-27) a street's
+  riders were seen 6.9 s after their car was told (median of 100: 4.0 until they
+  were asked for, 1.2 to their seat, 1.4 to a pose that sits), and 3 of 12 cars drove past
+  the partner with nobody (`pair-near-cars`). At 85 m for every car: seen 3.3 s after,
+  17 of 133 looks at a car near with nobody, and 0.5 ms more of the owner's tick (each
+  rider is an NPC of its), so past 45 m only one that comes. Of
+  those 17 nearly all were riders mounted and shown whose body was 16 to 27 km from
+  its car, for as long as it sat, their car empty in the partner's still. The cause is
+  not known: 9 of the 59 seen near that had our controller before the mount and none
+  of 9 that had not made it a suspect, but in the next run 34 of 38 such riders never
+  had it. (A rider still to sit in a street car gets none of ours all the same,
+  `Attach`; on foot it does.) So one mounted more than 12 m from its car counts as out
+  of its seat (`OutOfSeat`): out of sight and seated again after 1 s. That run: 38 of
+  118 riders, 143 times, up to 12 for one, and 75 cars near of 75 with somebody. One never sat: its car, handed over at a light, was
+  taken as the pair of another of its record; two cars one game announced are never a
+  pair (`traffic::OneAnnouncer`). From a car within
+  reach to its riders seated there: their spawn, at most 0.1 s to
+  be shared, 1 s, and the seat gate (four a second; a car's copy here 2 s,
   `npcs::kFreshCar`), 1.5 s at best: a car at 8 m/s covers the 25 m to
   20 m of the partner in about 3 s. Timeline of a car the crowd spawned
   29 m from the partner (pair-partner-riders, 2026-12-06 11:55): its copy
@@ -531,13 +623,21 @@ signals A -> B`. Off (degraded `vehicle lamps`): the lamps stay dark and
   indicators on each game's own traffic.
 - **Proxy bodies** come eight a quarter second, two a tick, at most (`MaySpawn`;
   four a quarter second before 2026-11-23: an area of 96 took 6 s, now 3
-  as reckoned; one put off is asked for again by the check, once a second, so
-  two a second: 35 cars took 17 s, 2026-12-24; about
+  as reckoned; those put off come eight a second, the nearest first
+  (`AskPutOff`): left to the check, once a second, they came two a second in no
+  order, 35 cars in 17 s, 48 in 25 s with one 16 m off after 16 s; not yet run
+  in game; about
   seventy asked for in one tick, our V arriving in an area another game
   shared 96 vehicles of, took the game down twice, `+0x22CA324`), never within
   5 m of a vehicle of ours still standing or 2.5 m of another proxy's body
   (`OwnNear`: copies spawned onto each other flickered and burnt on one
-  game). `street list` counts the proxies wrecked here only. With this
+  game). A player's vehicle stays where it stands, so it is judged closer
+  (`traffic::OwnInTheWay`): 2.5 m for one every game has (our V's last or
+  summoned one, a partner's copy: solid to the car's owner too), and one of
+  ours the others do not have (called before it) only where the two would
+  touch. By 5 m a guest back in the session had no body, for as long as they
+  stood, of two host cars 3.7 m from its own car and bike, and their riders
+  waited for a seat (`workspot not entered`, pair-pillion-ride 2026-12-26). `street list` counts the proxies wrecked here only. With this
   moment's spawns spent nothing asks `OwnNear` (`SpawnsSpent`), and
   `OwnNear` and `AdoptOwn` read each vehicle of our world's record and
   place once a tick (`LiveRead`), our cars' bodies looked for only among
@@ -547,14 +647,25 @@ signals A -> B`. Off (degraded `vehicle lamps`): the lamps stay dark and
   (pair-crowd-crossings, 2026-12-23).
 - **The look** is the owner's: a proxy takes the appearance its owner
   announced when its body is first shown (a body reused from another proxy,
-  our own instance of a placed car, a wreck), the wreck's too (an
+  our own instance of a placed car, a wreck; a copy of our own world taken
+  as its body gets it within a few ticks, one body each half second, once nobody
+  sits in it: `Repaint`; 37 of 672 cars kept a paint of ours, 2026-12-27).
+  What is announced is the look the body is **drawn** with
+  (`TandemCarLooks.Drawn`): a crowd car named by the first of a family of
+  looks is drawn as any of them (engine facts §13.560), read from the paint
+  of a mesh (`CarLookTable.reds`, generated by `tools/archive/carlooks.py`;
+  again after a game update). The wreck's too (an
   overturned wreck was yellow on one screen and red on its owner's,
   2026-11-23). A vehicle whose record changes under the same entity (the
   crowd reusing a body) is gone and announced again; whoever sits in it
   has its seat said again under the new id (`npcs::SeatSaidAgain`: a
   rider seated while our traffic still named the old car kept that car's
   id, its proxy standing beside the copy, proof-seated 2026-12-06). `street-compare`
-  compares record and appearance of every vehicle on both games.
+  compares record and drawn look of every vehicle on both games
+  (`pair-car-paint`).
+- **The share's round** (`Share`, 10 Hz) reads each of our cars' body, place and speed
+  once, the world's clock once (`NoteClock`), and its headlights twice a second (`Lit`;
+  its other flags every round): counted 14% lighter (`task scripts:cost`, `TestCostStreet`).
 - **The share's cap** is 96 vehicles of ours (`TandemTraffic.MaxShared`,
   48 before: a Kabuki crossing had 71 of ours within the range, most of
   them parked, and 23 went unshared).

@@ -31,6 +31,7 @@
 #include "tandem/session.hpp"
 #include "tandem/settings.hpp"
 #include "tandem/takedowns.hpp"
+#include "tandem/weather.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -76,6 +77,8 @@ void Runtime::Start(proto::Body body) {
       std::lock_guard _(m_posesLock);
       m_corpses.clear();
       m_corpseArrivals.clear();
+      m_corpseAsks.clear();
+      m_corpseSeen.Clear();
       m_deathPoses.clear();
     }
     // Our crowd held off where another game ran the old world's street: the
@@ -233,6 +236,39 @@ std::string Runtime::WriteReport(std::string &error) {
   const std::string shown(relative.begin(), relative.end());
   log::Info("report: written to {} ({})", shown, names);
   return shown;
+}
+
+bool Runtime::WaitForHost(std::string_view why, std::string host) {
+  std::lock_guard _(m_waitLock);
+  return m_comeBack.Lost(why, Story::Get().HostWorldUsed(), std::move(host), net::NowUs());
+}
+void Runtime::ComeBackTried(std::string_view why) {
+  std::lock_guard _(m_waitLock);
+  m_comeBack.Tried(why);
+}
+void Runtime::CameBack() {
+  std::lock_guard _(m_waitLock);
+  m_comeBack.Back(net::NowUs());
+}
+void Runtime::ComeBackOver() {
+  std::lock_guard _(m_waitLock);
+  m_comeBack.Over();
+}
+void Runtime::ComeBackLying() {
+  std::lock_guard _(m_waitLock);
+  m_comeBack.Lies();
+}
+bool Runtime::WaitingForHost() const {
+  std::lock_guard _(m_waitLock);
+  return m_comeBack.Waits(net::NowUs());
+}
+float Runtime::WaitingLeft() const {
+  std::lock_guard _(m_waitLock);
+  return m_comeBack.Left(net::NowUs());
+}
+std::string Runtime::WaitingFor() const {
+  std::lock_guard _(m_waitLock);
+  return m_comeBack.Host();
 }
 
 void Runtime::ResetChoice() {
@@ -815,6 +851,7 @@ void Runtime::Stop() {
   }
   const bool hadSession = net != nullptr;
   net.reset(); // joins outside the lock: the net thread takes it too
+  ComeBackOver();
   if (hadSession) {
     Recording::Get().SessionStopped();
     Observer::Get().SessionEnded();
@@ -1035,6 +1072,7 @@ void Runtime::SubmitLocalVehicle(const proto::VehicleState &vehicle) {
   // 0 while the session's clock is unknown: the endpoint stamps it).
   auto stamped = vehicle;
   stamped.timeUs = FrameStampUs();
+  stamped.worldRate = engine::WorldRate(EngineFrame());
   if (ride::On())
     ride::NoteLocal(stamped, EngineFrame(), net::NowUs(), FrameUs(), FrameStepUs());
   std::lock_guard _(m_lock);
@@ -1342,13 +1380,18 @@ std::optional<proto::World> Runtime::TakeWorld() {
 void Runtime::PushHostWorld(const proto::World &world) {
   std::lock_guard _(m_lock);
   m_hostWorld = world;
+  m_hostWorldAtUs = net::PeekNowUs();
   ++m_hostWorldChanges;
 }
 
 std::optional<proto::World> Runtime::HostWorld(std::uint32_t &changes) {
   std::lock_guard _(m_lock);
   changes = m_hostWorldChanges;
-  return m_hostWorld;
+  if (!m_hostWorld)
+    return std::nullopt;
+  // As of now: a change of weather has gone on since the word came (a load of
+  // ours stood in between, a tick of the script every 2 s).
+  return weather::AsOf(*m_hostWorld, static_cast<float>(net::PeekNowUs() - m_hostWorldAtUs) / 1e6f);
 }
 
 void Runtime::SubmitLocalPaused(bool paused) {
@@ -2384,6 +2427,7 @@ void Runtime::ResetSession() {
     m_aims.clear();
     m_seatCombat.clear();
     m_bumps.Clear();
+    m_streetBumps.Clear();
     m_ownDamage.clear();
     m_ownSaidDestroyed.clear();
     m_ownBodies.Clear();
@@ -2437,6 +2481,7 @@ void Runtime::SubmitTrafficCars(std::span<const traffic::Car> cars,
   states.cars = nearOnly ? traffic::PickNear(cars, viewers) : m_trafficBudget.Pick(cars, viewers);
   if (states.cars.empty())
     return;
+  states.worldRate = engine::WorldRate(EngineFrame());
   std::lock_guard _(m_lock);
   // Taken every net pass: more waiting is a stalled net thread.
   if (m_trafficStates.size() >= 8)
@@ -2483,7 +2528,8 @@ void Runtime::PushTrafficStates(const proto::TrafficStates &states) {
                                     .timeUs = states.timeUs,
                                     .position = car.position,
                                     .orientation = car.orientation,
-                                    .velocity = car.velocity};
+                                    .velocity = car.velocity,
+                                    .worldRate = states.worldRate};
     // Street cars are drawn as before 0.4.1 (VehicleTrack::SetAsBefore):
     // the follower is proven on player cars only.
     auto [track, added] = m_trafficTracks.try_emplace(entry.id);
@@ -2507,6 +2553,12 @@ void Runtime::ForgetTraffic(proto::TrafficId id) {
   m_trafficTracks.erase(id);
   m_trafficPace.erase(id);
   m_trafficLamps.erase(id);
+}
+
+float Runtime::TrafficWorldRate(proto::TrafficId id) {
+  std::lock_guard _(m_tracksLock);
+  const auto car = m_trafficTracks.find(id);
+  return car == m_trafficTracks.end() ? 0.f : car->second.WorldRateAt(UINT64_MAX);
 }
 
 sync::VehicleView Runtime::TrafficOf(proto::TrafficId id) {
@@ -2823,16 +2875,42 @@ proto::VehicleCombat Runtime::SeatCombatOf(proto::PlayerId player) {
   return it == m_seatCombat.end() ? proto::VehicleCombat{.player = player} : it->second;
 }
 
-void Runtime::NoteContact(proto::PlayerId player) {
+void Runtime::NoteContact(proto::PlayerId player, float strength) {
   const auto now = HostNowUs();
   std::lock_guard _(m_lock);
-  m_bumps.Contact(player, now);
+  m_bumps.Contact(player, now, strength);
+}
+
+void Runtime::NoteJolt(proto::PlayerId player, float change) {
+  const auto now = HostNowUs();
+  std::lock_guard _(m_lock);
+  m_bumps.Jolted(player, now, change);
 }
 
 void Runtime::PushBump(const proto::VehicleBump &bump) {
   const auto now = HostNowUs();
   std::lock_guard _(m_lock);
   m_bumps.Receive(bump, now);
+}
+
+void Runtime::NoteStreetContact(proto::TrafficId id, float strength) {
+  const auto now = HostNowUs();
+  std::lock_guard _(m_lock);
+  m_streetBumps.Contact(id, now, strength);
+}
+
+void Runtime::PushStreetBump(const proto::TrafficHit &hit) {
+  const auto now = HostNowUs();
+  std::lock_guard _(m_lock);
+  m_streetBumps.Receive(
+      {.player = hit.id, .impulse = hit.impulse, .position = hit.position, .atUs = hit.timeUs},
+      now);
+}
+
+std::vector<vehiclecombat::BumpLedger::Push> Runtime::TakeDueStreetPushes() {
+  const auto now = HostNowUs();
+  std::lock_guard _(m_lock);
+  return m_streetBumps.Due(now);
 }
 
 std::vector<vehiclecombat::BumpLedger::Push> Runtime::TakeDuePushes() {
@@ -2947,6 +3025,32 @@ std::optional<proto::CorpsePose> Runtime::CorpseOf(proto::NpcId npc) {
 void Runtime::ForgetCorpse(proto::NpcId npc) {
   std::lock_guard _(m_posesLock);
   m_corpses.erase(npc);
+}
+
+void Runtime::PushCorpseSeen(const proto::CorpseSeen &seen) {
+  std::lock_guard _(m_posesLock);
+  if (!seen.bodies.empty())
+    m_corpseSeen.Heard(seen, net::NowUs());
+  else if (m_corpseAsks.size() < 64)
+    m_corpseAsks.push_back(seen.npc);
+}
+
+std::vector<proto::NpcId> Runtime::TakeCorpseAsks() {
+  std::lock_guard _(m_posesLock);
+  return std::exchange(m_corpseAsks, {});
+}
+
+void Runtime::AskCorpse(proto::NpcId npc) {
+  std::lock_guard _(m_posesLock);
+  m_corpseSeen.Asked(npc);
+}
+
+std::optional<proto::CorpsePose> Runtime::TakeCorpseSeen(proto::NpcId npc) {
+  std::lock_guard _(m_posesLock);
+  auto rest = m_corpseSeen.Take(npc, net::NowUs());
+  if (rest)
+    m_corpses[npc] = *rest;
+  return rest;
 }
 
 void Runtime::PushDeathPose(const proto::DeathPose &pose) {
@@ -3147,6 +3251,33 @@ sync::View Runtime::ViewOf(proto::PlayerId player) {
   std::lock_guard _(m_tracksLock);
   const auto it = m_tracks.find(player);
   return it == m_tracks.end() ? sync::View{} : it->second.At(now);
+}
+
+std::uint64_t Runtime::DrawnMomentUs(proto::PlayerId player) {
+  std::uint32_t changes = 0;
+  const auto seat = RemoteSeat(player, changes);
+  const auto frameUs = FrameUs();
+  const auto now = m_clock.NowUs(frameUs);
+  std::lock_guard _(m_tracksLock);
+  if (seat && seat->vehicle != 0) {
+    // Its own stream (it drives), else its car's owner's.
+    for (const auto driver : {player, seat->owner}) {
+      const auto drawn = m_vehicleViews.find(driver);
+      const auto car = m_vehicles.find(driver);
+      if (drawn == m_vehicleViews.end() || car == m_vehicles.end() || !drawn->second.view.valid)
+        continue;
+      const auto momentUs = car->second.LastTrace().renderUs;
+      const auto sinceUs = frameUs > drawn->second.localUs ? frameUs - drawn->second.localUs : 0;
+      // (Not drawn for a while: a car left standing, its stream over.)
+      if (momentUs != 0 && sinceUs < 100'000)
+        return momentUs + sinceUs;
+    }
+  }
+  const auto body = m_tracks.find(player);
+  if (body == m_tracks.end() || body->second.Empty())
+    return 0;
+  const auto delayUs = body->second.DelayUs();
+  return now > delayUs ? now - delayUs : 0;
 }
 
 std::uint64_t Runtime::NewestStateUs(proto::PlayerId player) {

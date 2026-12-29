@@ -108,6 +108,9 @@ public class TandemHacks extends ScriptableSystem {
   private let m_carMarks: array<ref<TandemCarMark>>;
   private let m_carHeld: ref<TandemCarHackHeld>;
   private let m_npcHacks: array<ref<TandemPendingNpcHack>>;
+  // What our own V's quickhacks upload to, and since when.
+  private let m_ourTargets: array<EntityID>;
+  private let m_ourSince: array<Float>;
 
   public static func Get(game: GameInstance) -> ref<TandemHacks> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemHacks") as TandemHacks;
@@ -366,6 +369,45 @@ public class TandemHacks extends ScriptableSystem {
         TandemHacks.HoldBeingHacked(npc, upload, IsDefined(puppet) ? puppet.GetEntityID() : EntityID());
       }
     }
+  }
+
+  // proto::kTimeHacking (16) while a quickhack of our V's uploads, whatever the
+  // target, else 0: from the game's own upload bar on it, gone with its end,
+  // done or cut short.
+  public func OurUploads(game: GameInstance, now: Float) -> Int32 {
+    let player = GetPlayer(game);
+    for began in TandemStreaming.TakePoints(TandemPointKind.UploadBegan()) {
+      if IsDefined(player) && began.other == player.GetEntityID() && !ArrayContains(this.m_ourTargets, began.entity) {
+        ArrayPush(this.m_ourTargets, began.entity);
+        ArrayPush(this.m_ourSince, now);
+      }
+    }
+    let i = ArraySize(this.m_ourTargets) - 1;
+    while i >= 0 {
+      if !this.BarUp(game, this.m_ourTargets[i]) || now < this.m_ourSince[i] || now - this.m_ourSince[i] > 60.0 {
+        ArrayErase(this.m_ourTargets, i);
+        ArrayErase(this.m_ourSince, i);
+      }
+      i -= 1;
+    }
+    return ArraySize(this.m_ourTargets) > 0 ? 16 : 0;
+  }
+
+  private func BarUp(game: GameInstance, target: EntityID) -> Bool {
+    return GameInstance.GetStatPoolsSystem(game).IsStatPoolAdded(Cast<StatsObjectID>(target), gamedataStatPoolType.QuickHackUpload);
+  }
+
+  // A quickhack of that player's is on its way to a living NPC.
+  public func Uploads(game: GameInstance, player: Uint32) -> Bool {
+    for upload in this.m_uploads {
+      if upload.player == player && this.m_now < upload.endsAt {
+        let npc = TandemHacks.NpcEntity(game, upload.npc);
+        if !IsDefined(npc) || !npc.IsDead() {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   private func Uploading(npc: Uint32) -> Bool {
@@ -1003,6 +1045,20 @@ public abstract class TandemHacksTest {
 // (TandemHacks.Victim), in the session clock; 0: never.
 @addField(NPCPuppet)
 public let m_tandemHackAlertAt: Float;
+
+// Every quickhack's upload as its bar appears on the target, an NPC, a device
+// or a car (StartUpload): whose it is, for the others (OurUploads).
+@wrapMethod(QuickHackUploadListener)
+protected cb func OnStatPoolAdded() -> Bool {
+  let result = wrappedMethod();
+  if TandemNative.IsStarted() && IsDefined(this.m_action) && this.m_action.IsQuickHack() {
+    let by = this.m_action.GetExecutor();
+    if IsDefined(by) && by.IsPlayer() {
+      TandemStreaming.QueuePoint(TandemPointKind.UploadBegan(), this.m_action.GetRequesterID(), by.GetEntityID(), n"None", Vector4(0.0, 0.0, 0.0, 0.0), 0);
+    }
+  }
+  return result;
+}
 
 // Every upload to an NPC, as the game reports it to the target.
 @wrapMethod(ScriptedPuppet)
