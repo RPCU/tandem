@@ -444,6 +444,20 @@ TEST_CASE("a push between players' cars is applied once: not when our game felt 
   ledger.Receive({.player = 11, .impulse = {6, 0, 0}, .atUs = t + 1'000'000}, t + 1'060'000);
   CHECK(ledger.Due(t + 1'900'000).empty());
 
+  // By our car's own speed, whatever the engine told of it: a push of 1.9 m/s told,
+  // 2.6 and more taken, nothing said by the engine (pair-cars-ram, 2026-12-29).
+  ledger.Receive({.player = 12, .impulse = {1.9f, 0, 0}, .atUs = t}, t + 60'000);
+  ledger.Jolted(12, t + 210'000, 2.6f);
+  CHECK(ledger.Due(t + 421'000).empty());
+  CHECK(ledger.Held() == 0);
+  // The two are one contact, not two: 6 told, 4 taken, 0.9 by the engine.
+  ledger.Contact(13, t + 1'000'000, 0.9f);
+  ledger.Jolted(13, t + 1'000'000, 4.f);
+  ledger.Receive({.player = 13, .impulse = {6, 0, 0}, .atUs = t + 1'000'000}, t + 1'060'000);
+  due = ledger.Due(t + 1'110'000);
+  REQUIRE(due.size() == 1);
+  CHECK(due[0].impulse.x == doctest::Approx(2.f));
+
   // Too old (behind a loading screen), or absurd: nothing; too strong: clamped.
   ledger.Receive({.player = 5, .impulse = {1, 0, 0}, .atUs = t}, t + 5'000'000);
   ledger.Receive({.player = 6, .impulse = {300, 0, 0}, .atUs = t + 6'000'000}, t + 6'000'000);

@@ -190,6 +190,7 @@ public native class TandemWheels extends IScriptable {
   public static native func FreeGunner(vehicle: Uint32)
   public static native func SendAim(vehicle: Uint32, yaw: Float, pitch: Float, firing: Bool)
   public static native func NoteContact(player: Uint32, strength: Float)
+  public static native func NoteJolt(player: Uint32, change: Float)
   public static native func SendBump(other: Uint32, impulse: Vector4, position: Vector4)
   public static native func SendRam(npc: Uint32, velocity: Vector4, position: Vector4, flags: Int32)
   public static native func SendChase(id: Uint32, target: Uint32, flags: Int32)
@@ -279,7 +280,7 @@ public native class TandemBesideRules extends IScriptable {
   public static native func Told(before: Float, known: Bool, went: Float, seconds: Float) -> Float
   public static native func Turned(is: Quaternion, said: Quaternion, seconds: Float) -> Quaternion
   public static native func Push(impact: Float, ours: Float, told: Float) -> Float
-  public static native func Thrown(change: Float, before: Float, told: Float) -> Bool
+  public static native func Over(change: Float, before: Float, after: Float, told: Float) -> Float
 }
 
 // A partner's car our car runs into (tandem/ramming.hpp, its doctests in
@@ -288,7 +289,7 @@ public native class TandemRamRules extends IScriptable {
   // `ourBike`, `bike`: a bike's box, not a car's.
   public static native func Rams(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool
   public static native func Soon(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool
-  // How much our car lost in this step when that is a hit's; else 0.0.
+  // How much our car lost, or was given, in this step when that is a hit's; else 0.0.
   public static native func Jolt(before: Float, now: Float, seconds: Float) -> Float
   // What then: 0 held, 1 loose, 2 free, 3 led back, 4 put there, 5 too fast.
   public static native func Next(phase: Int32, rams: Bool, soon: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool) -> Int32

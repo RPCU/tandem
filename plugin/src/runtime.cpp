@@ -2881,6 +2881,12 @@ void Runtime::NoteContact(proto::PlayerId player, float strength) {
   m_bumps.Contact(player, now, strength);
 }
 
+void Runtime::NoteJolt(proto::PlayerId player, float change) {
+  const auto now = HostNowUs();
+  std::lock_guard _(m_lock);
+  m_bumps.Jolted(player, now, change);
+}
+
 void Runtime::PushBump(const proto::VehicleBump &bump) {
   const auto now = HostNowUs();
   std::lock_guard _(m_lock);

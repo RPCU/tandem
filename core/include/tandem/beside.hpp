@@ -85,8 +85,12 @@ proto::Quat Turned(const proto::Quat &is, const proto::Quat &said, float seconds
 inline constexpr float kSpring = 0.2f;
 float Push(float impact, float ours, float told);
 
-// Our car's speed changed by `change` in a step, a copy that went at `told`
-// having just been by it, itself at `before`: more than two that meet can.
+// Our car's speed changed by `change` in a step, from `before` to `after`, a copy
+// that went at `told` at most having just been by it. How much of that no two
+// that meet give each other, 0 within kRoom of it: over their closing speed,
+// or faster than either came (4.4 to 14.7 m/s by one that came at 9.4,
+// pair-cars-ram 2026-12-29). Our car that loses speed is never over the second:
+// it may have met a wall.
 inline constexpr float kRoom = 3.0f;
-bool Thrown(float change, float before, float told);
+float Over(float change, float before, float after, float told);
 } // namespace tandem::beside

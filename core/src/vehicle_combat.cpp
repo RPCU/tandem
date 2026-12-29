@@ -263,18 +263,27 @@ bool CollisionOurs(bool copy, bool weDrive, bool partnerDrives) {
 }
 
 void BumpLedger::Contact(proto::PlayerId other, std::uint64_t atUs, float strength) {
-  if (!std::isfinite(strength) || strength <= 0.f)
+  Keep(other, {.atUs = atUs, .strength = strength});
+}
+
+void BumpLedger::Jolted(proto::PlayerId other, std::uint64_t atUs, float change) {
+  Keep(other, {.atUs = atUs, .strength = change, .own = true});
+}
+
+void BumpLedger::Keep(proto::PlayerId other, const Touch &touch) {
+  if (!std::isfinite(touch.strength) || touch.strength <= 0.f)
     return;
   if (m_touches.size() >= 64 && !m_touches.contains(other))
     m_touches.clear(); // (street cars come and go: the old ones' are long past)
   auto &touches = m_touches[other];
   if (touches.size() >= 8)
     touches.erase(touches.begin());
-  touches.push_back({.atUs = atUs, .strength = strength});
+  touches.push_back(touch);
 }
 
 BumpLedger::Touch BumpLedger::Felt(const proto::VehicleBump &bump) const {
   Touch felt;
+  float own = 0.f;
   const auto it = m_touches.find(bump.player);
   if (it == m_touches.end())
     return felt;
@@ -283,8 +292,9 @@ BumpLedger::Touch BumpLedger::Felt(const proto::VehicleBump &bump) const {
     if (gap > kWindowUs)
       continue;
     felt.atUs = std::max(felt.atUs, touch.atUs);
-    felt.strength += touch.strength;
+    (touch.own ? own : felt.strength) += touch.strength;
   }
+  felt.strength = std::max(felt.strength, own);
   return felt;
 }
 

@@ -212,7 +212,10 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   within that window either side counts against it (the copy is drawn a
   little in the past, so our side may come first or second, and weaker: the
   sender's car has slowed by then). 1 m/s or more missing is given 0.1 s after
-  our last contact. One hit counts once: never more than it was; a push older
+  our last contact. What it felt is the larger of the engine's figures and our
+  car's own changes of speed as that copy was by it (`BumpLedger::Jolted`, from
+  `WatchOurs`): the engine said 0.91 of one of 4.4, and nothing of one whose
+  push was then given on top (2026-12-29). One hit counts once: never more than it was; a push older
   than 1.5 s or above 25 m/s is dropped.
 - **A partner's car, or bike, gives way to ours** (`tandem/ramming.hpp`,
   `TandemVehicleMoves.Ramming`, in place of
@@ -227,12 +230,14 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   tells a touch two or three frames late, and put back on its driver's place in
   each of those it was a wall (ours from 9.9 m/s to 0.9 in two frames, from 9.6 to
   5.1 against a car of our own game, `wheels-shove` 2026-12-28); not touched
-  after all, it is led back 0.3 s later. Only where our own car goes into it: one
-  that comes at ours standing is its driver's to run until they touch, and one
-  that passes beside, however near, is never let go (a bike by its own box, the
-  0.3 m of room along the way they close alone; `wheels-pass-by`). Any touch it is told then is the hit, and so
-  is our own car's jolt where the engine tells none (`ramming::Jolt`: 8.3 to 5.4 m/s
-  in a frame). Our car's touch says it is hit (`Touched`: the engine's own bump event, 1.5 m/s or
+  after all, it is led back 0.3 s later. One that comes at ours standing the same:
+  put on in each frame after the touch, it was pressed into our car, which left at
+  14.7 m/s from one that came at 9.4 (its copy on the rammer's screen: 5.5;
+  `pair-cars-ram` 2026-12-29). One that passes beside, however near, is never let go (a bike by its own box, the
+  0.3 m of room along the way they close alone; `wheels-pass-by`). Any touch it is told then, or still loose as they
+  meet, is the hit, and so is our own car's jolt where the engine tells none
+  (`ramming::Jolt`: 8.3 to 5.4 m/s in a frame).
+ Our car's touch says it is hit (`Touched`: the engine's own bump event, 1.5 m/s or
   more; never its speed, which falls by itself with nobody driving it: a bike was
   "hit" nine times by nothing, `wheels-shove-bike` 2026-12-27): it is its
   physics' for 0.6 s (a bike 0.35 s, nobody holds it up here), what it took

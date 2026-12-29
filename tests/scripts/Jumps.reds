@@ -25,6 +25,10 @@ public abstract class VmStubsJumps {
 
   public static func TandemWheels_NoteContact(player: Uint32, strength: Float) -> Void {}
 
+  public static func TandemWheels_NoteJolt(player: Uint32, change: Float) -> Void {
+    TandemVmSetInt("vmJolted", Cast<Int32>(player) * 1000 + RoundF(change * 10.0));
+  }
+
   // Clear of us from 5 m on; else a metre further.
   public static func TandemBesideRules_Leave(ourKind: Int32, ours: Vector4, ourYaw: Float, going: Float, kind: Int32, is: Vector4, yaw: Float, told: Float, seconds: Float) -> Vector4 {
     if Vector4.Distance(ours, is) >= 5.0 {
@@ -37,8 +41,8 @@ public abstract class VmStubsJumps {
     return MinF(impact, (ours + told) * 1.2);
   }
 
-  public static func TandemBesideRules_Thrown(change: Float, before: Float, told: Float) -> Bool {
-    return change > (before + told) * 1.2 + 3.0;
+  public static func TandemBesideRules_Over(change: Float, before: Float, after: Float, told: Float) -> Float {
+    return after > MaxF(before, told) + 3.0 ? after - MaxF(before, told) : 0.0;
   }
 
   public static func TandemWheels_MoveSeconds(seconds: Float, worldRate: Float) -> Float {
@@ -276,6 +280,28 @@ public class TandemVmTestJumps {
     TandemVmSetNative(ours, "velocity", ToVariant(new Vector4(54.0, 0.0, 0.0, 0.0)));
     moves.VmBy(copy, 10.2);
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "our car was thrown"), "thrown, as at the jump");
+  }
+
+  // Our car stands, a partner's came at 9.4 m/s and has slowed since: 4.4 m/s of
+  // ours is that partner's push, told to the ledger; at 14.7 it is faster than
+  // anything that came, and the rest is taken back (pair-cars-ram, 2026-12-29).
+  public static func TestWhatOurCarTookIsToldAndBounded() -> Void {
+    let moves = TandemVmTestJumps.Moves(4.0, true);
+    let copy = TandemVmTestJumps.Copy();
+    let ours = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9601ul));
+    let moved = moves.MoverOf(copy.GetEntityID());
+    TandemVmSetInt("vmJolted", 0);
+    moves.system.VmParks(5u, copy.GetEntityID());
+    moved.told = 9.4;
+    moves.VmBy(copy, 10.0);
+    moved.told = 4.5;
+    TandemVmSetNative(ours, "velocity", ToVariant(new Vector4(-4.4, 0.0, 0.0, 0.0)));
+    moves.VmBy(copy, 10.03);
+    TandemVmEqualInt(TandemVmGetInt("vmJolted"), 5044, "player 5's push, by our own car's speed");
+    TandemVmEqualInt(ArraySize(TandemVmQueued(ours)), 0, "a hit as any");
+    TandemVmSetNative(ours, "velocity", ToVariant(new Vector4(-14.7, 0.0, 0.0, 0.0)));
+    moves.VmBy(copy, 10.06);
+    TandemVmEqualInt(ArraySize(TandemVmQueued(ours)), 1, "5.3 m/s taken back");
   }
 
   // Its owner's word 23.77 m on: its hold let go before it is put there, or

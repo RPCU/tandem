@@ -75,13 +75,12 @@ bool Rams(const Body &ours, const Body &theirs, float ahead) {
 
 bool Soon(const Body &ours, const Body &theirs) {
   Flat closing{}, way{};
-  return Meets(ours, theirs, kSoon, closing, way) && Along(closing, way) >= kRam &&
-         Along({ours.velocity.x, ours.velocity.y}, way) >= kRam;
+  return Meets(ours, theirs, kSoon, closing, way) && Along(closing, way) >= kRam;
 }
 
 float Jolt(float before, float now, float seconds) {
-  const float lost = before - now;
-  return seconds > 0.f && lost >= kJolt && lost >= kNoBrakes * seconds ? lost : 0.f;
+  const float by = std::abs(before - now);
+  return seconds > 0.f && by >= kJolt && by >= kNoBrakes * seconds ? by : 0.f;
 }
 
 Then Next(Phase phase, const Now &now) {
@@ -94,7 +93,7 @@ Then Next(Phase phase, const Now &now) {
   const bool there = now.gap <= kThere && now.turned <= kTurned;
   switch (phase) {
   case Phase::Loose:
-    if (now.touch >= kHit || now.soon)
+    if (now.touch >= kHit || now.soon || (now.rams && now.touch > 0.f))
       return Then::Free;
     if (now.rams || now.since < kLooseFor)
       return Then::Loose;

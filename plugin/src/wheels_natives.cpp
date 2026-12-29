@@ -625,6 +625,10 @@ struct TandemWheels : Red::IScriptable {
   static void NoteContact(std::uint32_t player, float strength) {
     Runtime::Get().NoteContact(player, strength);
   }
+  // ... and its speed changed by `change` as that copy was by it.
+  static void NoteJolt(std::uint32_t player, float change) {
+    Runtime::Get().NoteJolt(player, change);
+  }
   // ...and the push it gave theirs, for their game.
   static void SendBump(std::uint32_t other, Red::Vector4 impulse, Red::Vector4 position) {
     if (!Finite(impulse) || !Finite(position))
@@ -901,8 +905,8 @@ struct TandemBesideRules : Red::IScriptable {
   static float Push(float impact, float ours, float told) {
     return beside::Push(impact, ours, told);
   }
-  static bool Thrown(float change, float before, float told) {
-    return beside::Thrown(change, before, told);
+  static float Over(float change, float before, float after, float told) {
+    return beside::Over(change, before, after, told);
   }
 
   RTTI_IMPL_TYPEINFO(TandemBesideRules);
@@ -1197,6 +1201,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(FreeGunner);
   RTTI_METHOD(SendAim);
   RTTI_METHOD(NoteContact);
+  RTTI_METHOD(NoteJolt);
   RTTI_METHOD(SendBump);
   RTTI_METHOD(SendRam);
   RTTI_METHOD(SendChase);
@@ -1669,7 +1674,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemBesideRules, "TandemBesideRules", {
   RTTI_METHOD(Told);
   RTTI_METHOD(Turned);
   RTTI_METHOD(Push);
-  RTTI_METHOD(Thrown);
+  RTTI_METHOD(Over);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRamRules, "TandemRamRules", {

@@ -74,12 +74,34 @@ note "touches: $(since | grep -aoE "our car pushed player [0-9]+'s car at [0-9.]
 if [ "$TOUCH_SPEED" -ge 7 ]; then
   metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'; }
   expect "vehicles: our car hit player $pid's car: it gives way here" 5
-  expect_partner "(vehicles: our car was pushed: its speed changed by|wheels: player 1's car pushed ours)" 5
   pause 4 # settle: led back to where its own game has it
+  # What the guest's own car got: about what its copy got on our screen, once, and
+  # never faster than ours came (it left at 14.7 m/s from one that came at 9.4, its
+  # copy at 5.5; at 8.2 from 7.5, its copy at 4.2: 2026-12-29). Both by the
+  # frames of the hit; the guest's by the read 0.1 s after the touch too.
+  most() { sort -g | tail -1; }
+  came=$(since | grep -aoE "after it touched player $pid's, at [0-9.]+ m/s" | grep -oE '[0-9.]+ m/s' | grep -oE '^[0-9.]+' | most)
+  copy=$(since | grep -aoE 'hit frame: physics state [0-9]+, it goes [0-9.]+' | grep -oE '[0-9.]+$' | most)
+  got=$({
+    psince | grep -aoE 'hit frame: .* ours [0-9.]+ ?' | grep -oE '[0-9.]+ ?$'
+    psince | grep -aE "after it touched player 1's" | grep -oE '[0-9.]+ m/s left' | grep -oE '^[0-9.]+'
+  } | most)
+  note "the hit: ours came at ${came:-?} m/s, the copy left at ${copy:-?}, the guest's own car at ${got:-?}; the guest's game: $(psince | grep -aoE "(our car was pushed: its speed changed by [0-9.]+|player 1's car pushed ours|our car hit player 1's car)" | head -4 | tr '\n' ';')"
+  [ -n "$came" ] && [ -n "$copy" ] && [ -n "$got" ] || fail "the hit is not read on both games: came '$came', its copy '$copy', the guest's car '$got'"
+  expect_value "$got" '>=' 1
+  expect_value "$got" '<=' "$came"
+  expect_value "$got" '<=' "$(awk -v c="$copy" 'BEGIN { print c + 3 }')"
+  # Hit by our copy's own weight, or the push our game told: never both.
+  if psince | has "vehicles: our car hit player 1's car"; then
+    reject_partner "wheels: player 1's car pushed ours"
+  else
+    expect_partner "wheels: player 1's car pushed ours" 1
+  fi
+  reject "vehicles: the car we hit is put back"
   pquery stands1 position
   query seen_at car player "$pid"
   query ours_at position
-  note "the guest's car: moved $(metres "$stands0" "$stands1") m on its own game; the host has it $(metres "$stands1" "$seen_at") m from there, its own car $(metres "$ours_at" "$stands1") m off; the guest's game: $(psince | grep -aoE "(our car was pushed: its speed changed by [0-9.]+|player 1's car pushed ours)" | head -4 | tr '\n' ';')"
+  note "the guest's car: moved $(metres "$stands0" "$stands1") m on its own game; the host has it $(metres "$stands1" "$seen_at") m from there, its own car $(metres "$ours_at" "$stands1") m off"
   expect_value "$(metres "$stands0" "$stands1")" '>=' 0.3
   # (Ours in its place: it waits until that is free, IsClear's 5.5 m.)
   if awk -v d="$(metres "$ours_at" "$stands1")" 'BEGIN { exit !(d > 5.5) }'; then

@@ -13,18 +13,33 @@ at jumps-street
 take_car
 mark
 # no ground: --drive-road is the road's height for the mock's bike, no spot of ours
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --drive-beside 1.8 --drive-road -918.99,62.84,0.022 --vehicle Vehicle.v_sportbike2_arch_player --drive-seconds 60 --body female
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --drive-beside 1.8 --drive-road -918.99,62.84,0.022 --vehicle Vehicle.v_sportbike2_arch_player --drive-seconds 90 --body female
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect 'seated in seat_front_left' 40
 pause 10 # settle: its first turns: it aims at where it first heard our V, 67 m off, then at where V is, a jump of its word (2026-12-29)
-query stood position
 mark
-pause 20 # measure: time-based: some five passes of 4 s
+# The street drives into a car that stands in its lane (moved 2.1 and 5.4 m,
+# 2026-12-29): how far ours moved is judged over 10 s in which no car of the street
+# touched it, one of four; the bike is, over all of them.
+street='our car leaned .* after it touched (a car of our game|another game.s street car)'
+quiet=
+for ((window = 1; window <= 4; window++)); do
+  touched=$(since | grep -cE "$street" || true)
+  query stood position
+  pause 10 # measure: time-based: some two passes of 4 s
+  query stands position
+  moved=$(awk -v a="$stood" -v b="$stands" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }')
+  pause 2 # settle: a touch is told 1.5 s after it
+  if [ "$(since | grep -cE "$street" || true)" = "$touched" ]; then
+    quiet=$window
+    break
+  fi
+  note "window $window: the street touched our car, moved $moved m: again"
+done
 shot wheels-pass-by
-query stands position
-moved=$(awk -v a="$stood" -v b="$stands" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }')
-note "our car moved $moved m"
+[ -n "$quiet" ] || fail "staging: the street touched our car in each of four windows"
+note "our car moved $moved m in window $quiet, no street car at it"
 expect_value "$moved" '<=' 0.5
 await_value rider '~' ' seat_front_left ' 10 mounted player "$pid"
 reject 'vehicles: (our car missed the one|the car we hit is)'

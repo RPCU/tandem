@@ -178,10 +178,19 @@ TEST_CASE("beside: the push told is one two vehicles can give") {
 
 TEST_CASE("beside: thrown, or only pushed") {
   // Thrown off the road at the jump: 10.9 to 53.9 m/s, 48.6 in all.
-  CHECK(beside::Thrown(48.6f, 10.9f, 12.f));
+  CHECK(beside::Over(48.6f, 10.9f, 53.9f, 12.f) == doctest::Approx(41.9f));
+  // Pressed by a copy put into it frame after frame (pair-cars-ram, 2026-12-29):
+  // faster than the rammer came, whatever its word reads by then.
+  CHECK(beside::Over(10.4f, 4.39f, 14.74f, 9.4f) == doctest::Approx(5.34f));
+  CHECK(beside::Over(10.4f, 4.39f, 14.74f, 4.49f) > 9.f);
+  // The rammer's own share, a head-on, a wall met at 20 with a partner standing by.
+  CHECK(beside::Over(5.5f, 0.f, 5.5f, 9.4f) == 0.f);
+  CHECK(beside::Over(16.f, 10.f, 6.f, 20.f) == 0.f);
+  CHECK(beside::Over(20.f, 20.f, 0.f, 0.f) == 0.f);
+  CHECK(beside::Over(std::numeric_limits<float>::quiet_NaN(), 0.f, 5.f, 0.f) == 0.f);
   // What the same bike's touches gave it after the mend.
   for (const float change : {4.5f, 6.7f, 6.6f, 6.0f, 7.1f})
-    CHECK_FALSE(beside::Thrown(change, 0.f, 12.f));
+    CHECK(beside::Over(change, 0.f, change, 12.f) == 0.f);
 }
 
 TEST_CASE("beside: a copy whose place jumps leaves us first, and pushes nobody") {
