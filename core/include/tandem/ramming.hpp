@@ -36,10 +36,9 @@ bool Rams(const Body &ours, const Body &theirs, float ahead = kAhead);
 // tells a touch two or three frames after it, and a copy put back on its
 // driver's place in each of those is a wall. Our car went from 9.9 m/s to 0.9 in
 // two frames against one that stood, from 9.6 to 5.1 against a car of our own
-// game (wheels-shove, 2026-12-28). Only where OUR car goes into it, at kRam: one
-// that comes at ours standing is its driver's to run until they touch (a bike
-// freed for passing stopped, and was put on 12 m a second later, 13 of 13,
-// wheels-copy-jumps 2026-12-28).
+// game (wheels-shove, 2026-12-28). One that comes at ours standing as well: put on
+// in each frame after the touch it was pressed into our car, which left at 14.7 m/s
+// from one that came at 9.4 (pair-cars-ram, 2026-12-29).
 inline constexpr float kSoon = 0.12f;
 bool Soon(const Body &ours, const Body &theirs);
 
@@ -62,11 +61,13 @@ inline constexpr float kMissedFor = 0.3f;
 // (wheels-shove-bike, 2026-12-27).
 // Let go because our car goes into it (Soon), any touch is that hit: the engine
 // said 0.94 and 1.18 m/s of two that took ours from 9.5 to 4.8 and from 8.0 to 3.9;
-// taken for misses, the copy was led back against our car (2026-12-28).
+// taken for misses, the copy was led back against our car (2026-12-28). So is any
+// touch of one still loose while they meet (0.91 of a hit of 9.4, 2026-12-29).
 inline constexpr float kHit = 1.5f;
 // The engine may tell no touch at all (8.3 to 5.4 m/s in a frame, 2026-12-28):
-// our own car's speed says it then. How much it lost in this step, when that is a
-// hit's: kJolt or more, faster than any brakes (12.5 m/s² at full); else 0.
+// our own car's speed says it then. How much it lost, or was given, in this step,
+// when that is a hit's: kJolt or more, faster than any brakes (12.5 m/s² at full)
+// or engine; else 0.
 inline constexpr float kJolt = 1.0f;
 inline constexpr float kNoBrakes = 25.0f; // m/s²
 float Jolt(float before, float now, float seconds);

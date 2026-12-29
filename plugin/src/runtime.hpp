@@ -770,6 +770,7 @@ public:
   // Pushes between players' cars (vehiclecombat::BumpLedger): our car
   // touched `player`'s copy; another's report of a push; the pushes due.
   void NoteContact(proto::PlayerId player, float strength);
+  void NoteJolt(proto::PlayerId player, float change);
   // The same for the street's cars we run, by vehicle: a partner's car ran
   // into one, on our screen (NoteStreetContact), on its own (PushStreetBump).
   void NoteStreetContact(proto::TrafficId id, float strength);

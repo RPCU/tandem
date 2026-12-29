@@ -142,7 +142,12 @@ float Push(float impact, float ours, float told) {
   return std::isfinite(impact) ? std::clamp(impact, 0.f, Meeting(ours, told)) : 0.f;
 }
 
-bool Thrown(float change, float before, float told) {
-  return change > Meeting(before, told) + kRoom;
+float Over(float change, float before, float after, float told) {
+  if (!std::isfinite(change) || !std::isfinite(after) || !(change > kRoom))
+    return 0.f;
+  const auto known = [](float speed) { return std::isfinite(speed) ? std::abs(speed) : 0.f; };
+  const float met = change - Meeting(before, told);
+  const float fast = after - std::max(known(before), known(told));
+  return std::clamp(std::max(met > kRoom ? met : 0.f, fast > kRoom ? fast : 0.f), 0.f, change);
 }
 } // namespace tandem::beside

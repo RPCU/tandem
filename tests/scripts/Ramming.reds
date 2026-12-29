@@ -53,7 +53,7 @@ public abstract class VmStubsRamming {
   }
 
   public static func TandemRamRules_Jolt(before: Float, now: Float, seconds: Float) -> Float {
-    return before - now >= MaxF(1.0, 25.0 * seconds) ? before - now : 0.0;
+    return AbsF(before - now) >= MaxF(1.0, 25.0 * seconds) ? AbsF(before - now) : 0.0;
   }
 
   // As core's (tests/ramming_test.cpp).
@@ -69,7 +69,7 @@ public abstract class VmStubsRamming {
     }
     switch phase {
       case 1:
-        return touch >= 1.5 || soon ? 2 : (rams || since < 0.25 ? 1 : (gap <= 0.2 ? 0 : 3));
+        return touch >= 1.5 || soon || rams && touch > 0.0 ? 2 : (rams || since < 0.25 ? 1 : (gap <= 0.2 ? 0 : 3));
       case 2:
         return touch > 0.0 || since < (hit ? 0.6 : 0.3) ? 2 : 3;
     }

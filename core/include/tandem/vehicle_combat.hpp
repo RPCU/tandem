@@ -213,6 +213,11 @@ public:
   // Our car touched `other`'s car (its copy here) at `atUs` (host clock) and
   // was pushed by `strength` (m/s; not known: as hard as any).
   void Contact(proto::PlayerId other, std::uint64_t atUs, float strength = kMaxImpulse);
+  // ... and its own speed changed by `change` then: what it really took. The
+  // engine's figure is far off both ways (0.91 of a push of 4.4, and none told
+  // where the push told was then given on top: pair-cars-ram, 2026-12-29), so
+  // the larger of the two sums counts.
+  void Jolted(proto::PlayerId other, std::uint64_t atUs, float change);
   // `bump.player`'s car says it gave ours `bump.impulse` (held until due).
   void Receive(const proto::VehicleBump &bump, std::uint64_t nowUs);
   // The pushes to give our car now: held long enough, not felt here, not
@@ -226,7 +231,9 @@ private:
   struct Touch {
     std::uint64_t atUs{};
     float strength{};
+    bool own{}; // by our car's own speed (Jolted)
   };
+  void Keep(proto::PlayerId other, const Touch &touch);
   std::map<proto::PlayerId, std::vector<Touch>> m_touches; // the newest 8 each
   std::vector<proto::VehicleBump> m_held;
   // Felt here: our contacts within the window of this bump's, together, and

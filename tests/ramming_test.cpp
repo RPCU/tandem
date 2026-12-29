@@ -638,11 +638,11 @@ TEST_CASE("ramming: a bike that rides past our standing car keeps its way") {
     if (x < 2.f)
       CHECK(Drive(ours, bike, 4.f).rammed);
   }
-  // At it: its driver's to run until they touch, not let go before.
+  // At it: let go before the touch, as ours into it.
   auto at = Car(0, -20, 12);
   at.bike = true;
   CHECK(Drive(ours, at, 1.2f).rammed);
-  CHECK(Drive(ours, at, 1.2f).freed == 0);
+  CHECK(Drive(ours, at, 1.5f).freed == 1);
   // Ours into it, standing: let go before the touch.
   auto stands = Car(0, 20, 0);
   stands.bike = true;
@@ -669,6 +669,80 @@ TEST_CASE("ramming: two cars that pass 0.2 m apart at 15 m/s each pass") {
   CHECK(std::abs(word.at.y - it.at.y) < 0.05f);
 }
 
+namespace {
+// Our car stands, a partner's copy comes at 9.4 m/s and its driver's word slows
+// to 3.9 as that car hits ours on its own game. What ours leaves at. A copy put
+// on its place each frame is put into ours, which leaves it by the whole depth
+// in a step; one left to itself shares its speed with it, once.
+double Rammed(int late, double told) {
+  constexpr double step = 1.0 / 30.0;
+  double ours = 0.0, speed = 0.0, word = -12.0, copy = -12.0, fast = 9.4, own = 9.4;
+  Phase phase = Phase::Held;
+  double since = 0.0;
+  bool hit = false;
+  std::deque<double> tells(static_cast<std::size_t>(late), 0.0);
+  for (double t = 0.0; t < 1.6; t += step) {
+    fast = word > -kLength ? 3.9 : 9.4;
+    word += fast * step;
+    const auto our = On(ours, speed), it = On(word, fast);
+    const bool rams = ramming::Rams(our, it);
+    const double touch = tells.front();
+    tells.pop_front();
+    const auto next =
+        static_cast<Phase>(ramming::Next(phase, {.rams = rams,
+                                                 .soon = rams && ramming::Soon(our, it),
+                                                 .hit = hit,
+                                                 .touch = static_cast<float>(touch),
+                                                 .since = static_cast<float>(since),
+                                                 .gap = static_cast<float>(std::abs(word - copy)),
+                                                 .speed = static_cast<float>(own),
+                                                 .seen = true}));
+    if (next != phase || (next == Phase::Loose && rams))
+      since = 0.0;
+    hit = next == Phase::Free && (hit || touch > 0.0);
+    phase = next;
+    since += step;
+    if (hit && since > 0.3)
+      return speed;
+    double gave = 0.0;
+    if (phase == Phase::Free) {
+      copy += own * step;
+      if (ours - copy < kLength && own > speed) {
+        gave = (own - speed) * kBounce / 2.0;
+        own -= gave;
+        speed += gave;
+      }
+    } else {
+      copy = word;
+      own = fast;
+      if (const double deep = copy + kLength - ours; deep > 0.0) {
+        gave = std::max(0.0, deep / step - speed);
+        speed += gave;
+      }
+    }
+    tells.push_back(gave > 0.0 ? told : 0.0);
+    ours += speed * step;
+  }
+  return speed;
+}
+} // namespace
+
+TEST_CASE("ramming: our standing car takes a rammer's share, never more than it came at") {
+  // Told weakly, late, or not at all (pair-cars-ram, 2026-12-29: 9.4 m/s came,
+  // 0.91 was told, ours left at 14.7; the copy on the rammer's screen at 5.5).
+  for (const int late : {1, 2, 3})
+    for (const double told : {0.91, 6.28}) {
+      CAPTURE(late);
+      CAPTURE(told);
+      const double left = Rammed(late, told);
+      CHECK(left > 3.5);
+      CHECK(left < 7.0);
+    }
+  // Still loose as they touch (a long frame): a weak touch lets it go.
+  CHECK(ramming::Next(Phase::Loose, {.rams = true, .touch = 0.91f}) == ramming::Then::Free);
+  CHECK(ramming::Next(Phase::Loose, {.touch = 0.91f}) == ramming::Then::Loose);
+}
+
 TEST_CASE("ramming: a car of ours at a standing one, as the six good hits, is let go in time") {
   for (const float speed : {8.7f, 10.1f, 8.05f, 10.7f, 10.2f, 7.8f}) {
     CAPTURE(speed);
@@ -688,7 +762,9 @@ TEST_CASE("ramming: our car's own jolt is a hit the engine did not tell") {
   CHECK(ramming::Jolt(9.0f, 9.0f - 12.5f * kFrame, kFrame) == 0.f);
   CHECK(ramming::Jolt(9.0f, 7.75f, 0.1f) == 0.f);
   CHECK(ramming::Jolt(9.0f, 8.9f, kFrame) == 0.f);
-  CHECK(ramming::Jolt(5.0f, 9.0f, kFrame) == 0.f);
+  // Ours, standing, is given 4.4 m/s: no engine does that.
+  CHECK(ramming::Jolt(0.0f, 4.39f, kFrame) == doctest::Approx(4.39f));
+  CHECK(ramming::Jolt(5.0f, 5.33f, kFrame) == 0.f);
   // At 120 frames a second a hit is as hard; nothing read is none.
   CHECK(ramming::Jolt(8.33f, 5.40f, 1.f / 120.f) > 2.f);
   CHECK(ramming::Jolt(std::nanf(""), 5.f, kFrame) == 0.f);

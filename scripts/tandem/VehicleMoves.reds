@@ -33,6 +33,10 @@ public class TandemVehicleMoves {
   private let m_oursLast2: Float;
   private let m_byAt: Float;
   private let m_byTold: Float;
+  private let m_byToldAt: Float;
+  private let m_byBody: EntityID;
+  private let m_byGap: Float;
+  private let m_oursSpeedAt: Float;
   private let m_wheelsAt: Float;
   // Our car's touches on the copies since the last tick, by body (Touched).
   public let m_touchBodies: array<EntityID>;
@@ -639,16 +643,30 @@ public class TandemVehicleMoves {
       return;
     }
     this.FindOurs(player, now);
-    if IsDefined(this.m_oursHere) && Vector4.Distance(this.m_oursHere.GetWorldPosition(), is) < 6.0 {
-      this.m_byAt = now;
-      this.m_byTold = moved.told;
+    let gap = IsDefined(this.m_oursHere) ? Vector4.Distance(this.m_oursHere.GetWorldPosition(), is) : 6.0;
+    // (The nearest of this frame's.)
+    if gap >= 6.0 || this.m_byAt == now && gap > this.m_byGap {
+      return;
     }
+    this.m_byAt = now;
+    this.m_byGap = gap;
+    this.Came(moved, now);
+  }
+
+  // How fast that copy came: its owner's word slows with the hit, before we touch.
+  private func Came(moved: ref<TandemMoved>, now: Float) -> Void {
+    if this.m_byBody != moved.body || moved.told >= this.m_byTold || now - this.m_byToldAt > 0.5 || now < this.m_byToldAt {
+      this.m_byTold = moved.told;
+      this.m_byToldAt = now;
+    }
+    this.m_byBody = moved.body;
   }
 
   // Our V's vehicle beside a copy: how much its speed changed since the last
   // frame, by the body itself (the engine's bump event says what a free body of
-  // the copy's mass would have changed by: beside::Push). More than two that
-  // meet can give: thrown, which a test refuses.
+  // the copy's mass would have changed by: beside::Push). What it took is told to
+  // the ledger of pushes, so the one its driver's game tells is not given on top.
+  // More than two that meet can give: thrown, which a test refuses.
   private func WatchOurs(now: Float) -> Void {
     if !IsDefined(this.m_oursHere) {
       this.m_oursSpeedOf = EntityID.FromHash(0ul);
@@ -657,9 +675,14 @@ public class TandemVehicleMoves {
     let speed = this.m_oursHere.GetLinearVelocity();
     if this.m_oursSpeedOf == this.m_oursIs && this.m_byAt > 0.0 && now - this.m_byAt < 0.3 && now >= this.m_byAt {
       let change = Vector4.Length(speed - this.m_oursSpeed);
-      if TandemBesideRules.Thrown(change, Vector4.Length(this.m_oursSpeed), this.m_byTold) {
-        TandemNative.Log(s"vehicles: our car was thrown: its speed changed by \(change) m/s in a frame, by a copy that went at \(this.m_byTold) m/s");
-        this.TakeBack(this.m_oursHere, speed - this.m_oursSpeed, change);
+      let owner = TandemRamRules.Jolt(change, 0.0, now - this.m_oursSpeedAt) > 0.0 ? this.system.LastCarOwnerOf(this.m_byBody) : 0u;
+      if owner != 0u {
+        TandemWheels.NoteJolt(owner, change);
+      }
+      let over = TandemBesideRules.Over(change, Vector4.Length(this.m_oursSpeed), Vector4.Length(speed), this.m_byTold);
+      if over > 0.0 {
+        TandemNative.Log(s"vehicles: our car was thrown: its speed changed by \(change) m/s in a frame, by a copy that went at \(this.m_byTold) m/s: \(over) taken back");
+        this.TakeBack(this.m_oursHere, (speed - this.m_oursSpeed) * (over / change));
       } else if change > 3.0 {
         TandemNative.LogDebug(s"vehicles: our car was pushed: its speed changed by \(change) m/s in a frame, by a copy that went at \(this.m_byTold) m/s");
       }
@@ -667,14 +690,14 @@ public class TandemVehicleMoves {
     this.m_oursLast2 = this.m_oursSpeedOf == this.m_oursIs ? this.m_oursLast : 0.0;
     this.m_oursLast = Vector4.Length(speed);
     this.m_oursSpeed = speed;
+    this.m_oursSpeedAt = now;
     this.m_oursSpeedOf = this.m_oursIs;
   }
 
   // What a contact with a partner's copy gave our V's vehicle over what two
-  // that meet can give (beside::Push) is taken back at once, the way a push is
+  // that meet can give (beside::Over) is taken back at once, the way a push is
   // given (TandemWheelsSync.Pushes).
-  private func TakeBack(ours: ref<VehicleObject>, given: Vector4, change: Float) -> Void {
-    let over = 1.0 - TandemBesideRules.Push(change, Vector4.Length(this.m_oursSpeed), this.m_byTold) / change;
+  private func TakeBack(ours: ref<VehicleObject>, over: Vector4) -> Void {
     let at = ours.GetWorldPosition();
     let mass = ours.GetTotalMass();
     let back = new PhysicalImpulseEvent();
@@ -682,9 +705,9 @@ public class TandemVehicleMoves {
     back.worldPosition.X = at.X;
     back.worldPosition.Y = at.Y;
     back.worldPosition.Z = at.Z + 0.5;
-    back.worldImpulse.X = -given.X * over * mass;
-    back.worldImpulse.Y = -given.Y * over * mass;
-    back.worldImpulse.Z = -given.Z * over * mass;
+    back.worldImpulse.X = -over.X * mass;
+    back.worldImpulse.Y = -over.Y * mass;
+    back.worldImpulse.Z = -over.Z * mass;
     ours.QueueEvent(back);
   }
 
