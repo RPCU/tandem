@@ -17,7 +17,6 @@ mark
 {
   echo 'limit 40'
   echo 'needs veh == 1'
-  echo 'calibrate steer'
   # (As wheels-shove: onto its line, then to a goal 15 m beyond it.)
   echo 'drive -895.99 1907.55 within 3 speed 9'
   echo 'drive -858.99 1907.55 speed 9 timeout 12'

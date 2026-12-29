@@ -17,8 +17,10 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect 'seated in seat_front_left' 40
+pause 10 # settle: its first turns: it aims at where it first heard our V, 67 m off, then at where V is, a jump of its word (2026-12-29)
 query stood position
-pause 25 # measure: time-based: some six passes of 4 s
+mark
+pause 20 # measure: time-based: some five passes of 4 s
 shot wheels-pass-by
 query stands position
 moved=$(awk -v a="$stood" -v b="$stands" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }')

@@ -5,20 +5,22 @@
 # copy of its car for an NPC aboard and gives it an NPC's crash damage
 # (Attacks.NPCCarInCollision); told as our hit, 6410 health points blew a
 # partner's bike up at 7.4 m/s (wheels-shove-bike 2026-12-27).
-# To look at: pair-cars-touch: the two cars nose to side, whole, on both screens.
+# To look at: pair-cars-4: the two cars nose to side, whole, on both screens.
+TOUCH_SPEED=${TOUCH_SPEED:-4} # pair-cars-ram: 9
 ensure host
+# Ours into its car first, then the guest 45 m up the road from it: placed from
+# the lane's fixture, the two cars stood 50 m apart the wrong way round, ours by
+# the parapet (2026-12-29).
+at jumps-street
+take_car
+query from_at position
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 cmd police off
 pcmd police off
-# The guest 40 m up the street, straight for 300 m there (pair-driver-jumps-out-guest).
-pat "$(spot jumps-street | awk '{ a = $4 * atan2(1, 1) / 45; printf "%.2f %.2f %.2f %s", $1 - 40 * sin(a), $2 + 40 * cos(a), $3, $4 }')"
+pat "$(awk '{ printf "%.2f 1907.55 %.2f -90", $1 + 45, 62.84 + 0.022 * ($1 + 45 + 918.99) + 0.3 }' <<<"$from_at")"
 take_car partner
 await_value driver '~' ' seat_front_left ' 30 mounted player "$pid"
-# (Ours there last, and into its car at once: waiting 35 s on the road, our V
-# was carried off by a street car, 507 m on, 2026-12-27.)
-at jumps-street
-take_car
 await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
 # car_health ours|partner: how whole that game says its own car is, 0 to 1.
 car_health() {
@@ -43,30 +45,19 @@ query from_at position
 gap=$(awk -v a="$from_at" -v b="$stood" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.0f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }')
 note "our car $gap m from the guest's"
 expect_value "$gap" '<=' 150
+expect_value "$gap" '>=' 25
+pquery stands0 position
 {
   echo 'limit 60'
   echo 'needs veh == 1'
-  echo 'calibrate steer'
   # (As wheels-shove: outside `drive` the pilot has no pedals and `drive` stops
   # 6 m short, so onto its line first, then to a goal 15 m beyond.)
-  awk -v a="$from_at" -v b="$stood" 'BEGIN { split(a, p, " "); split(b, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy) + 0.01; dx /= d; dy /= d
-    printf "drive %.2f %.2f within 3 speed 6\ndrive %.2f %.2f speed 4 timeout 25\n", q[1] - 14 * dx, q[2] - 14 * dy, q[1] + 15 * dx, q[2] + 15 * dy }'
+  awk -v a="$from_at" -v b="$stood" -v v="$TOUCH_SPEED" 'BEGIN { split(a, p, " "); split(b, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy) + 0.01; dx /= d; dy /= d
+    printf "drive %.2f %.2f within 3 speed 6\ndrive %.2f %.2f speed %s timeout 25\n", q[1] - (v > 6 ? 22 : 14) * dx, q[2] - (v > 6 ? 22 : 14) * dy, q[1] + 15 * dx, q[2] + 15 * dy, v }'
 } >"$out/touch.pilot"
-{
-  echo 'limit 8'
-  echo 'needs veh == 1'
-  echo 'trigger lt 1 3'
-} >"$out/stop.pilot"
 pmark
 $game pilot run "$out/touch.pilot" >"$out/pilot-touch.log" 2>&1 &
 drives=$!
-# (The steering's calibration drives round at 9 m/s, and took our car into the
-# parapet, 0.14 of its health, 2026-12-27: its health is read after that.)
-for _ in $(seq 1 40); do
-  grep -q 'ok: calibrate steer' "$out/pilot-touch.log" && break
-  sleep 0.5
-done
-grep -q 'ok: calibrate steer' "$out/pilot-touch.log" || fail "the pilot did not calibrate ($out/pilot-touch.log)"
 ours0=$(car_health ours)
 mark
 expect "wheels: our car pushed player $pid's car at [0-9.]+ m/s" 65
@@ -74,10 +65,28 @@ expect "wheels: our car pushed player $pid's car at [0-9.]+ m/s" 65
 # the guest's traffic was put into it (2026-12-27).
 $game pilot stop >/dev/null 2>&1 || true
 wait "$drives" || true
-$game pilot run "$out/stop.pilot" >"$out/pilot-stop.log" 2>&1 || true
-shotpair pair-cars-touch
+shotpair "pair-cars-$TOUCH_SPEED"
 pause 4 # settle: a hit told, and its answer, come within a second
 note "touches: $(since | grep -aoE "our car pushed player [0-9]+'s car at [0-9.]+ m/s" | grep -oE '[0-9.]+ m/s' | tr '\n' ' ')"
+# A ram is one on both games: it gives way here, and the guest's real car, on
+# its own game, is pushed and moves; then both have it in one place.
+if [ "$TOUCH_SPEED" -ge 7 ]; then
+  metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'; }
+  expect "vehicles: our car hit player $pid's car: it gives way here" 5
+  expect_partner "(vehicles: our car was pushed: its speed changed by|wheels: player 1's car pushed ours)" 5
+  pause 4 # settle: led back to where its own game has it
+  pquery stands1 position
+  query seen_at car player "$pid"
+  query ours_at position
+  note "the guest's car: moved $(metres "$stands0" "$stands1") m on its own game; the host has it $(metres "$stands1" "$seen_at") m from there, its own car $(metres "$ours_at" "$stands1") m off; the guest's game: $(psince | grep -aoE "(our car was pushed: its speed changed by [0-9.]+|player 1's car pushed ours)" | head -4 | tr '\n' ';')"
+  expect_value "$(metres "$stands0" "$stands1")" '>=' 0.3
+  # (Ours in its place: it waits until that is free, IsClear's 5.5 m.)
+  if awk -v d="$(metres "$ours_at" "$stands1")" 'BEGIN { exit !(d > 5.5) }'; then
+    expect_value "$(metres "$stands1" "$seen_at")" '<=' 1
+  fi
+  reject 'vehicles: our car was thrown'
+  reject_partner 'vehicles: our car was thrown'
+fi
 # (Before the healths are asked: car_health marks the logs anew.)
 reject "outcomes: our hit \(type 0\) on player $pid's puppet"
 reject_partner 'wheels: player 1 hit vehicle [0-9]+ for [1-9]'
@@ -90,8 +99,8 @@ pquery pv1 health
 ours1=$(car_health ours)
 theirs1=$(car_health partner)
 note "each by its own game: the host's car $ours0 -> $ours1, its V $v0 -> $v1; the guest's car $theirs0 -> $theirs1, its V $pv0 -> $pv1"
-# A bump at a walking pace costs a car next to nothing.
-least() { awk -v h="$1" 'BEGIN { printf "%.3f", h - 0.1 }'; }
+# A bump at a walking pace costs a car next to nothing; a ram some, never the car.
+least() { awk -v h="$1" -v v="$TOUCH_SPEED" 'BEGIN { printf "%.3f", h - (v < 7 ? 0.1 : 0.4) }'; }
 expect_value "$ours1" '>=' "$(least "$ours0")"
 expect_value "$theirs1" '>=' "$(least "$theirs0")"
 tenth_off() { awk -v h="$1" 'BEGIN { printf "%.1f", h * 0.9 }'; }

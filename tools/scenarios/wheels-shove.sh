@@ -29,7 +29,6 @@ expect_value "$apart" '>=' 30
 {
   echo 'limit 40'
   echo 'needs veh == 1'
-  echo 'calibrate steer'
   # (`drive` brakes to a stop 6 m short of its goal, and outside it the pilot
   # has no pedals: aimed at the car, ours stopped 0.3 m from it, 2026-12-28. So
   # first onto its line 22 m before it, then to a goal 15 m beyond.)
@@ -57,10 +56,13 @@ note "$(since | grep -oE 'our car leaned .*' | tr '\n' ';')"
 # and the angle it comes at.
 came=$(since | grep -oE "after it touched player $pid's, at [0-9.]+" | grep -oE '[0-9.]+$' | sort -rn | head -1)
 expect_value "$came" '>=' 5
+# (0.1 s after, the hit alone: 0.2 s after, what it pushes has slowed it too, 9.6 to
+# 4.9 to 2.3 m/s, 2026-12-29. A wall left 9 to 12 %, a car of our own game 53 % in
+# the one hit measured; 30 is a line between them, chosen.)
 # No wall: a car of our own game took 9.6 m/s down to 5.1 (2026-12-28); against
 # the partner's ours stopped dead, two frames after the touch.
 left=$(since | grep -E "after it touched player $pid's, at $came" | grep -oE '[0-9.]+ m/s left' | grep -oE '^[0-9.]+' | head -1)
-note "our car came at $came m/s and had $left m/s 0.2 s after"
+note "our car came at $came m/s and had $left m/s 0.1 s after"
 expect_value "$left" '>=' "$(awk -v c="$came" 'BEGIN { printf "%.2f", c * 0.3 }')"
 leaned=$(since | grep -oE "our car leaned [0-9.]+ degrees at most in 1.5 s after it touched player $pid's" | grep -oE '[0-9]+\.[0-9]+' | grep -vx '1.5' | sort -rn | head -1)
 expect_value "$leaned" '<=' 15

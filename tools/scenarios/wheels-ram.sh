@@ -29,6 +29,9 @@ cmd god off
 reject 'vehicle [0-9]+ blows up'
 lost=$(since | grep -oE 'vehicle [0-9]+ lost its [A-Za-z0-9_]+ here only' | sort | uniq -c | tr '\n' ';' || true)
 note "parts knocked off on our screen alone: ${lost:-none}"
-reject 'hit something here at ([6-9][0-9]|[0-9]{3,})\.'
+# (Not the engine's "hit something here at": a light bike's figure, 51.6 and 109 m/s
+# for a street car it pushed, whose own speed never changed by over 10.5 in a
+# step, 2026-12-29.)
+reject 'vehicles: our car was thrown'
 reject 'the car we hit read'
 reject 'watchdog: game thread silent'

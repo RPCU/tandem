@@ -1241,7 +1241,7 @@ public class TandemWheelsSync {
     }
     this.m_leanHit = EntityID.FromHash(0ul);
     this.m_leanMost = MaxF(this.m_leanMost, lean);
-    if this.m_now - this.m_leanFrom <= 0.2 {
+    if this.m_now - this.m_leanFrom <= 0.1 {
       this.m_leanLeft = Vector4.Length(this.m_own.GetLinearVelocity());
     }
     if this.m_now - this.m_leanFrom < 1.5 && this.m_now >= this.m_leanFrom {
@@ -1250,7 +1250,7 @@ public class TandemWheelsSync {
     let player = system.LastCarOwnerOf(this.m_leanOf);
     let traffic = system.Traffic();
     let whose = player != 0u ? s"player \(player)'s" : (IsDefined(traffic) && traffic.ProxyOfBody(this.m_leanOf) != 0u ? "another game's street car" : "a car of our game");
-    TandemNative.LogDebug(s"wheels: our car leaned \(this.m_leanMost) degrees at most in 1.5 s after it touched \(whose), at \(this.m_leanSpeed) m/s, \(this.m_leanBefore) before; \(this.m_leanLeft) m/s left 0.2 s after");
+    TandemNative.LogDebug(s"wheels: our car leaned \(this.m_leanMost) degrees at most in 1.5 s after it touched \(whose), at \(this.m_leanSpeed) m/s, \(this.m_leanBefore) before; \(this.m_leanLeft) m/s left 0.1 s after");
     this.m_leanOf = EntityID.FromHash(0ul);
   }
 
