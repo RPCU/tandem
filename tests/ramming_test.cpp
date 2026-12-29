@@ -650,6 +650,61 @@ TEST_CASE("ramming: a bike that rides past our standing car keeps its way") {
   CHECK(Drive(Car(0, 0, 12), stands, 1.4f).freed == 1);
 }
 
+TEST_CASE("ramming: a bike that grazes our standing car's box is not let go") {
+  // wheels-pass-by, 2026-12-29: 1.8 m beside our V, who sits 0.4 m off our car's
+  // middle, is 1.35 m beside that: let go there it hit us at 6.6 to 7.4 m/s, held
+  // it rode by. Our car, or the bike, a little askew too.
+  for (const float x : {1.35f, 1.45f, -1.35f})
+    for (const float yaw : {0.f, 3.f, -4.f}) {
+      CAPTURE(x);
+      CAPTURE(yaw);
+      auto bike = Car(x, -20, 12);
+      bike.bike = true;
+      auto ours = Car(0, 0, 0);
+      ours.yaw = yaw;
+      const auto pass = Drive(ours, bike, 4.f);
+      CHECK(pass.freed == 0);
+      CHECK(pass.jumps == 0);
+    }
+  // Into our nose, half a metre off the middle: it is.
+  auto at = Car(0.5f, -20, 12);
+  at.bike = true;
+  CHECK(Drive(Car(0, 0, 0), at, 1.5f).freed == 1);
+}
+
+TEST_CASE("ramming: led back, a copy never presses into our car") {
+  // Two cars nose to tail touch at 5.8 m between their middles, 0.8 m before the
+  // two boxes do. Led back from there the copy threw ours: 1.6 m/s to 10 in a
+  // frame (pair-cars-touch), 5.8 to 21.5 (pair-cars-ram, 2026-12-29).
+  struct Case {
+    float ours, their, apart, off;
+  };
+  for (const auto &c : {Case{1.62f, 2.61f, 5.89f, 0.65f}, Case{5.84f, 6.40f, 5.83f, 0.31f},
+                        Case{0.f, 0.f, 5.85f, 0.65f}}) {
+    CAPTURE(c.ours);
+    constexpr float kFrame = 1.f / 30.f;
+    Body ours{.at = {0, c.apart, 0}, .velocity = {0, c.ours, 0}};
+    Body it{.at = {0, 0, 0}};
+    float word = c.off, least = c.apart;
+    for (int i = 0; i < 30; ++i) {
+      ours.at.y += c.ours * kFrame;
+      word += c.their * kFrame;
+      it.at = ramming::Toward(it, {0, word, 0}, {0, c.their, 0}, &ours, true, kFrame);
+      least = std::min(least, ours.at.y - it.at.y);
+    }
+    CHECK(least > 5.79f);
+  }
+  // 2.6 and 4 m off in our sight: there within three seconds, no jump. Past our
+  // car's side too, not stopped at it.
+  for (const float off : {2.59f, 3.95f}) {
+    Body it{.at = {0, 0, 0}};
+    const Body ours{.at = {0, -9, 0}};
+    for (int i = 0; i < 90; ++i)
+      it.at = ramming::Toward(it, {0, off, 0}, {}, &ours, true, 1.f / 30.f);
+    CHECK(it.at.y == doctest::Approx(off).epsilon(0.05));
+  }
+}
+
 TEST_CASE("ramming: two cars that pass 0.2 m apart at 15 m/s each pass") {
   const auto pass = Drive(Car(0, -30, 15), Car(2.3f, 30, 15, 180), 4.f);
   CHECK_FALSE(pass.rammed);

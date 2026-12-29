@@ -183,6 +183,8 @@ TEST_CASE("beside: thrown, or only pushed") {
   // faster than the rammer came, whatever its word reads by then.
   CHECK(beside::Over(10.4f, 4.39f, 14.74f, 9.4f) == doctest::Approx(5.34f));
   CHECK(beside::Over(10.4f, 4.39f, 14.74f, 4.49f) > 9.f);
+  // Led back into it: 5.84 to 21.5, back to what it went; two from one that stood.
+  CHECK(beside::Over(15.69f, 5.84f, 21.51f, 6.40f) == doctest::Approx(15.67f));
   // The rammer's own share, a head-on, a wall met at 20 with a partner standing by.
   CHECK(beside::Over(5.5f, 0.f, 5.5f, 9.4f) == 0.f);
   CHECK(beside::Over(16.f, 10.f, 6.f, 20.f) == 0.f);
