@@ -24,12 +24,22 @@ float Reach(const beside::Box &box, Flat forward, Flat axis) {
 beside::Box BoxOf(const Body &b) {
   return beside::BoxOf(b.bike ? beside::Kind::Bike : beside::Kind::Car, b.at, b.yaw);
 }
+// As long as the body is.
+beside::Box Whole(const Body &b, const proto::Vec3 &at) {
+  auto box = BoxOf(b);
+  box.at = at;
+  box.halfLength += b.bike ? kBikeLonger : kLonger;
+  return box;
+}
 // The two boxes, `between` their middles, are within kNear of each other along
 // `closing`, the way they come together, and touch across it: the side that
-// parts them most in `way`, from ours to theirs.
-bool Touch(Flat between, const Body &ours, const Body &theirs, Flat closing, Flat &way) {
+// parts them most in `way`, from ours to theirs. The boxes narrower by `less` in all.
+bool Touch(Flat between, const Body &ours, const Body &theirs, Flat closing, Flat &way,
+           float less) {
   const Flat a = Forward(ours.yaw), b = Forward(theirs.yaw);
-  const auto boxA = BoxOf(ours), boxB = BoxOf(theirs);
+  auto boxA = BoxOf(ours), boxB = BoxOf(theirs);
+  boxA.halfWidth -= less / 2.f;
+  boxB.halfWidth -= less / 2.f;
   const float speed = std::hypot(closing.x, closing.y);
   float most = -1e9f;
   for (const Flat axis : {a, Flat{a.y, -a.x}, b, Flat{b.y, -b.x}}) {
@@ -53,7 +63,8 @@ constexpr float kLevel = 2.0f; // m: one on a bridge over the other
 
 namespace {
 // They touch within `ahead`: the way from ours to theirs there, in `way`.
-bool Meets(const Body &ours, const Body &theirs, float ahead, Flat &closing, Flat &way) {
+bool Meets(const Body &ours, const Body &theirs, float ahead, Flat &closing, Flat &way,
+           float less = 0.f) {
   if (!Finite(ours) || !Finite(theirs) || std::abs(ours.at.z - theirs.at.z) > kLevel)
     return false;
   const Flat between{theirs.at.x - ours.at.x, theirs.at.y - ours.at.y};
@@ -61,7 +72,8 @@ bool Meets(const Body &ours, const Body &theirs, float ahead, Flat &closing, Fla
   constexpr int kSteps = 14;
   for (int i = 0; i <= kSteps; ++i) {
     const float t = ahead * static_cast<float>(i) / kSteps;
-    if (Touch({between.x - closing.x * t, between.y - closing.y * t}, ours, theirs, closing, way))
+    if (Touch({between.x - closing.x * t, between.y - closing.y * t}, ours, theirs, closing, way,
+              less))
       return true;
   }
   return false;
@@ -75,7 +87,10 @@ bool Rams(const Body &ours, const Body &theirs, float ahead) {
 
 bool Soon(const Body &ours, const Body &theirs) {
   Flat closing{}, way{};
-  return Meets(ours, theirs, kSoon, closing, way) && Along(closing, way) >= kRam;
+  if (!Meets(ours, theirs, kSoon, closing, way) || Along(closing, way) < kRam)
+    return false;
+  return Along({ours.velocity.x, ours.velocity.y}, way) >= kRam ||
+         (Meets(ours, theirs, kSoon, closing, way, kGraze) && Along(closing, way) >= kRam);
 }
 
 float Jolt(float before, float now, float seconds) {
@@ -107,7 +122,7 @@ Then Next(Phase phase, const Now &now) {
                ? Then::Free
                : Then::Back;
   default:
-    if (now.touch >= kHit)
+    if (now.touch > 0.f || now.soon)
       return Then::Free;
     if (there)
       return Then::Held;
@@ -125,22 +140,30 @@ proto::Vec3 Toward(const Body &it, const proto::Vec3 &said, const proto::Vec3 &t
     way = {};
   proto::Vec3 rest{(said.x - it.at.x) / seconds - way.x, (said.y - it.at.y) / seconds - way.y,
                    (said.z - it.at.z) / seconds - way.z};
-  const float pull = back ? kPull : kCatchUp;
   const float asked = std::hypot(rest.x, rest.y, rest.z);
+  const float pull = back ? std::min(kCatchUp, kPull + asked * seconds) : kCatchUp;
   if (!std::isfinite(asked))
     return it.at;
   const float share = asked > pull ? pull / asked : 1.f;
   way = {way.x + rest.x * share, way.y + rest.y * share, way.z + rest.z * share};
-  const proto::Vec3 to{it.at.x + way.x * seconds, it.at.y + way.y * seconds,
+  const auto after = [&] {
+    return proto::Vec3{it.at.x + way.x * seconds, it.at.y + way.y * seconds,
                        it.at.z + way.z * seconds};
-  if (back && ours && Finite(*ours) && std::abs(ours->at.z - to.z) <= kLevel) {
-    Flat push{};
-    const Flat goes{ours->velocity.x - way.x, ours->velocity.y - way.y};
-    if (Touch({to.x - ours->at.x, to.y - ours->at.y}, *ours, it, goes, push) &&
-        Along(goes, push) > 0.f)
-      return it.at;
+  };
+  if (back && ours && Finite(*ours)) {
+    const auto is = beside::Between(Whole(*ours, ours->at), Whole(it, it.at));
+    const proto::Vec3 goes{ours->at.x + ours->velocity.x * seconds,
+                           ours->at.y + ours->velocity.y * seconds, ours->at.z};
+    if (beside::Between(Whole(*ours, goes), Whole(it, after())).gap < kOff) {
+      const float toward = (ours->velocity.x - way.x) * is.x + (ours->velocity.y - way.y) * is.y;
+      const float most = is.gap > kOff ? (is.gap - kOff) / seconds : -kEase;
+      if (toward > most) {
+        way.x += is.x * (toward - most);
+        way.y += is.y * (toward - most);
+      }
+    }
   }
-  return to;
+  return after();
 }
 
 proto::Quat Turned(const proto::Quat &is, const proto::Quat &said, float seconds) {

@@ -1,10 +1,12 @@
-# As host, at the wheel of our standing car: a partner's bike rides past it 0.3 m off its side at 12 m/s, both ways; it keeps its way on our screen, never let go, never put on by a jump, and our car is not touched
+# As host, at the wheel of our standing car: a partner's bike rides close past its side at 12 m/s, both ways; it keeps its way on our screen, never let go, never put on by a jump, and our car is not touched
 # shellcheck shell=bash disable=SC2317,SC2154
 # vehicle-combat.md, "Two players' cars". Taken for a car, the bike counted as
 # about to be hit, was let go, stopped, and was put on 12 m a second later
 # (wheels-copy-jumps, 13 passes of 13, 2026-12-28). The mock player's bike goes
-# back and forth 1.8 m beside our V along the road (--drive-beside): our car's
-# side is 1.05 m off its middle, the bike's 0.45.
+# back and forth 1.8 m beside our V along the road (--drive-beside): 1.35 m off our
+# car's middle, as V sits beside that; our car's side is 1.05 m off it, the bike's
+# 0.45: a graze by the boxes, none by the bodies. Let go there it fell into our car
+# on every pass (2026-12-29).
 # To look at: wheels-pass-by: our car as it stood, the bike beside it or gone by.
 ensure host
 cmd god on

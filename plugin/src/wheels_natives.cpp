@@ -905,8 +905,8 @@ struct TandemBesideRules : Red::IScriptable {
   static float Push(float impact, float ours, float told) {
     return beside::Push(impact, ours, told);
   }
-  static float Over(float change, float before, float after, float told) {
-    return beside::Over(change, before, after, told);
+  static float Over(float change, float before, float after, float told, bool bike) {
+    return beside::Over(change, before, after, told, bike);
   }
 
   RTTI_IMPL_TYPEINFO(TandemBesideRules);

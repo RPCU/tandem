@@ -73,10 +73,10 @@ public abstract class VmStubsRamming {
       case 2:
         return touch > 0.0 || since < (hit ? 0.6 : 0.3) ? 2 : 3;
     }
-    if touch >= 1.5 {
+    if touch > 0.0 || soon {
       return 2;
     }
-    return gap <= 0.2 ? 0 : (clear && since >= 6.0 ? 4 : 3);
+    return gap <= 0.2 ? 0 : (clear && since >= 15.0 ? 4 : 3);
   }
 
   // A tenth of a metre a round toward its place.

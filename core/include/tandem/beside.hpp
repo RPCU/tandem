@@ -55,7 +55,10 @@ proto::Vec3 Step(const Box &ours, const proto::Vec3 &is, const Box &it, float to
 // then), it may jump. Else `at`, its next step
 // straight away from us, faster than we follow (`going`, m/s) and than it is
 // `told`, but no faster than that: moving off, it pushes nobody of ours.
-inline constexpr float kApart = 0.5f;
+// The boxes are short of the bodies (a car's by 0.4 m at each end, a bike on its
+// side by more): 1.3 m clear by them, a bike's jump past us still gave 41 m/s
+// (wheels-copy-jumps, 2026-12-29).
+inline constexpr float kApart = 2.0f;
 inline constexpr float kLag = 0.1f;
 struct Leaving {
   bool apart{};
@@ -90,7 +93,9 @@ float Push(float impact, float ours, float told);
 // that meet give each other, 0 within kRoom of it: over their closing speed,
 // or faster than either came (4.4 to 14.7 m/s by one that came at 9.4,
 // pair-cars-ram 2026-12-29). Our car that loses speed is never over the second:
-// it may have met a wall.
+// it may have met a wall. Taken back to what a fair hit leaves: what it went, or
+// kShare of their meeting (a bike's kBikeShare), no less.
 inline constexpr float kRoom = 3.0f;
-float Over(float change, float before, float after, float told);
+inline constexpr float kShare = 0.5f, kBikeShare = 0.15f;
+float Over(float change, float before, float after, float told, bool bike = false);
 } // namespace tandem::beside

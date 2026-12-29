@@ -679,7 +679,7 @@ public class TandemVehicleMoves {
       if owner != 0u {
         TandemWheels.NoteJolt(owner, change);
       }
-      let over = TandemBesideRules.Over(change, Vector4.Length(this.m_oursSpeed), Vector4.Length(speed), this.m_byTold);
+      let over = TandemBesideRules.Over(change, Vector4.Length(this.m_oursSpeed), Vector4.Length(speed), this.m_byTold, IsDefined(GameInstance.FindEntityByID(this.system.GetGameInstance(), this.m_byBody) as BikeObject));
       if over > 0.0 {
         TandemNative.Log(s"vehicles: our car was thrown: its speed changed by \(change) m/s in a frame, by a copy that went at \(this.m_byTold) m/s: \(over) taken back");
         this.TakeBack(this.m_oursHere, (speed - this.m_oursSpeed) * (over / change));
@@ -929,7 +929,9 @@ public class TandemVehicleMoves {
     let yaw = IsDefined(ours) ? ours.GetWorldYaw() : 0.0;
     let ourBike = IsDefined(ours as BikeObject);
     let bike = IsDefined(car as BikeObject);
-    let rams = IsDefined(ours) && TandemRamRules.Rams(at, going, yaw, ourBike, said, their, body.GetWorldYaw(), bike);
+    // (On its way back, where it is.)
+    let from = moved.ram == 3 ? is : said;
+    let rams = IsDefined(ours) && TandemRamRules.Rams(at, going, yaw, ourBike, from, their, body.GetWorldYaw(), bike);
     let touch = this.TakeTouch(id);
     // Free, and no touch told: our own car's speed says the hit.
     if moved.ram == 2 && !moved.ramHit && touch <= 0.0 && IsDefined(ours) && this.m_oursSpeedOf == ours.GetEntityID() {
@@ -945,7 +947,7 @@ public class TandemVehicleMoves {
     let faces = body.GetWorldOrientation();
     let speed = moved.ram > 0 ? Vector4.Length(body.GetLinearVelocity()) : 0.0;
     let gap = Vector4.Distance(is, said - their * seconds);
-    let soon = rams && TandemRamRules.Soon(at, going, yaw, ourBike, said, their, body.GetWorldYaw(), bike);
+    let soon = rams && TandemRamRules.Soon(at, going, yaw, ourBike, from, their, body.GetWorldYaw(), bike);
     let next = TandemRamRules.Next(moved.ram, rams, soon, moved.ramHit, touch, bike, now - moved.ramAt, gap, TandemRamRules.Angle(faces, turn), speed, moved.ram < 2 || this.IsClear(moved.body, said, at), moved.ram < 3 || TandemSight.Seen(this.system.GetGameInstance(), body, 1.5, 2.5));
     if next == 0 {
       return this.Unram(moved);
@@ -1036,7 +1038,7 @@ public class TandemVehicleMoves {
   // Nothing stands where its driver says it is: our car, or one of the street's.
   // script logic: it reads three lists of places; what follows is ramming.hpp's.
   private func IsClear(id: EntityID, said: Vector4, ours: Vector4) -> Bool {
-    if ours.W > 0.0 && Vector4.Distance(ours, said) < 5.5 {
+    if ours.W > 0.0 && Vector4.Distance(ours, said) < 5.9 {
       return false;
     }
     for other in this.m_movers {

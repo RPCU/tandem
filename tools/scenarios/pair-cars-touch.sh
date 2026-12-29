@@ -97,7 +97,9 @@ if [ "$TOUCH_SPEED" -ge 7 ]; then
   else
     expect_partner "wheels: player 1's car pushed ours" 1
   fi
-  reject "vehicles: the car we hit is put back"
+  # Led there in our sight, no jump of it (4.0 and 2.6 m, 2026-12-29).
+  puts=$(since | grep -aoE 'the car we hit is put back, [0-9.]+' | grep -oE '[0-9.]+$' | most)
+  expect_value "${puts:-0}" '<=' 1
   pquery stands1 position
   query seen_at car player "$pid"
   query ours_at position

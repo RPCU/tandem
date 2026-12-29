@@ -233,7 +233,8 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   after all, it is led back 0.3 s later. One that comes at ours standing the same:
   put on in each frame after the touch, it was pressed into our car, which left at
   14.7 m/s from one that came at 9.4 (its copy on the rammer's screen: 5.5;
-  `pair-cars-ram` 2026-12-29). One that passes beside, however near, is never let go (a bike by its own box, the
+  `pair-cars-ram` 2026-12-29). One that only grazes ours (`ramming::kGraze`) is let go by its touch
+  alone, or a bike riding by fell into us; one that passes beside, however near, is never let go (a bike by its own box, the
   0.3 m of room along the way they close alone; `wheels-pass-by`). Any touch it is told then, or still loose as they
   meet, is the hit, and so is our own car's jolt where the engine tells none
   (`ramming::Jolt`: 8.3 to 5.4 m/s in a frame).
@@ -242,10 +243,13 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   "hit" nine times by nothing, `wheels-shove-bike` 2026-12-27): it is its
   physics' for 0.6 s (a bike 0.35 s, nobody holds it up here), what it took
   sent as the `VehicleBump`; then led back to its driver's word (`Toward`,
-  `Turned`): from where it is, 1.5 m/s faster than its driver goes at most
-  (4 while it is loose), upright at 2.5 rad/s, never the whole way in a frame (the
-  engine reads that step as its speed). While our car stands in its way it
-  stands too, not pressed into it. Not there after 6 s, 1 s unseen, or over 12 m
+  `Turned`): from where it is, 1.5 m/s and 1 for each metre it is off faster than
+  its driver goes (4 at most, and while it is loose), upright at 2.5 rad/s, never the whole way in a frame (the
+  engine reads that step as its speed). It never comes nearer to our
+  car than `kOff` by the bodies' length (`kLonger`: two cars touch at 5.8 m between
+  their middles, 0.8 m before their boxes do; led on from there it threw ours, 5.8 to
+  21.5 m/s in a frame, 2026-12-29): it slides along it, and is its physics' again at
+  any touch. Not there after 15 s, 1 s unseen, or over 12 m
   off, it is put there by a teleport, which has no speed, once nothing stands there
   (`IsClear`). Over 60 m/s it is held again, a wall (`ram too fast`,
   degraded: a scenario fails on it). Only for the car our

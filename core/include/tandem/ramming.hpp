@@ -39,7 +39,12 @@ bool Rams(const Body &ours, const Body &theirs, float ahead = kAhead);
 // game (wheels-shove, 2026-12-28). One that comes at ours standing as well: put on
 // in each frame after the touch it was pressed into our car, which left at 14.7 m/s
 // from one that came at 9.4 (pair-cars-ram, 2026-12-29).
+// One that comes at ours, and only it: not for a graze. The two boxes overlap by
+// more than kGraze across its way, or it is let go by its touch alone: a bike that
+// rode by 1.35 m beside our car's middle, let go, fell into it on every pass
+// (wheels-pass-by, 2026-12-29).
 inline constexpr float kSoon = 0.12f;
+inline constexpr float kGraze = 0.5f;
 bool Soon(const Body &ours, const Body &theirs);
 
 enum class Phase : std::int32_t {
@@ -73,12 +78,12 @@ inline constexpr float kNoBrakes = 25.0f; // m/s²
 float Jolt(float before, float now, float seconds);
 // On its way back it is there within kThere and kTurned; not there in time it
 // is put there without a way: after kBackHidden where nobody sees it,
-// kBackMost in our sight, or as soon as it is kLost off. Only where nothing
-// stands in its place; else it waits.
+// kBackMost in our sight (a jump: led there before that, where it can), or as soon as it is kLost
+// off. Only where nothing stands in its place; else it waits.
 inline constexpr float kThere = 0.2f;
 inline constexpr float kTurned = 0.1f; // rad
 inline constexpr float kBackHidden = 1.0f;
-inline constexpr float kBackMost = 6.0f;
+inline constexpr float kBackMost = 15.0f;
 inline constexpr float kLost = 12.0f;
 // Faster than any car: it is held as before, said as degraded.
 inline constexpr float kTooFast = 60.0f;
@@ -108,13 +113,21 @@ enum class Then : std::int32_t {
 Then Next(Phase phase, const Now &now);
 
 // Where one let loose goes in the next `seconds`: along its driver's way,
-// `their` velocity, and no faster than kCatchUp (loose) or kPull (on its way
-// back) over it toward `said`: from where it is, never the whole way at once.
-// The step, over a frame, was the speed the engine read: 340 m/s from 11 m
-// off. On its way back it stands (the same place) while that would press it
-// into our car.
+// `their` velocity, and no faster than kCatchUp (loose), or on its way back kPull
+// and 1 m/s for each metre it is off (kCatchUp at most), over it toward `said`:
+// from where it is, never the whole way at once. The step, over a frame, was the
+// speed the engine read: 340 m/s from 11 m off. On its way back it never presses
+// into our car: it slides along it (the same place, or a little off, when that is
+// all there is).
 inline constexpr float kCatchUp = 4.0f;
 inline constexpr float kPull = 1.5f;
+// The bodies are longer than their boxes by kLonger at each end: two cars touch at
+// 5.8 m between their middles, and one led on from there, the boxes 0.8 m apart,
+// threw ours (1.6 m/s to 10 and 5.8 to 21.5 in a frame, pair-cars-touch and -ram,
+// 2026-12-29). Led back it comes no nearer than kOff, and eases off at kEase.
+inline constexpr float kLonger = 0.4f, kBikeLonger = 0.1f;
+inline constexpr float kOff = 0.15f;
+inline constexpr float kEase = 0.5f;
 proto::Vec3 Toward(const Body &it, const proto::Vec3 &said, const proto::Vec3 &their,
                    const Body *ours, bool back, float seconds);
 // Its turn after the next `seconds`, toward how its driver's game says it is.

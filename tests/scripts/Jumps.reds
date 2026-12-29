@@ -41,7 +41,7 @@ public abstract class VmStubsJumps {
     return MinF(impact, (ours + told) * 1.2);
   }
 
-  public static func TandemBesideRules_Over(change: Float, before: Float, after: Float, told: Float) -> Float {
+  public static func TandemBesideRules_Over(change: Float, before: Float, after: Float, told: Float, bike: Bool) -> Float {
     return after > MaxF(before, told) + 3.0 ? after - MaxF(before, told) : 0.0;
   }
 

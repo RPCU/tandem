@@ -385,7 +385,8 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
   than our car and its owner go, until it is `beside::kApart` and `kLag` of our
   car's way clear; then it jumps. A copy the ramming puts back goes the same way.
   Were our car thrown all the same, what is over two vehicles' meeting, or
-  faster than either came, is taken back the next frame (`beside::Over`,
+  faster than either came, is taken back the next frame, to what a fair hit
+  leaves (`beside::Over`,
   `TakeBack`: 6.5 m/s given, 4.4 taken, once in game, 2026-12-29). The jump has its hold let go for that tick (not a crowd car
   of our own: its lane would take it back); one put down (a first placement, a
   jump) lands `beside::kClear` beside what is ours there, never inside, and

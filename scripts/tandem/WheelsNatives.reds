@@ -280,7 +280,7 @@ public native class TandemBesideRules extends IScriptable {
   public static native func Told(before: Float, known: Bool, went: Float, seconds: Float) -> Float
   public static native func Turned(is: Quaternion, said: Quaternion, seconds: Float) -> Quaternion
   public static native func Push(impact: Float, ours: Float, told: Float) -> Float
-  public static native func Over(change: Float, before: Float, after: Float, told: Float) -> Float
+  public static native func Over(change: Float, before: Float, after: Float, told: Float, bike: Bool) -> Float
 }
 
 // A partner's car our car runs into (tandem/ramming.hpp, its doctests in

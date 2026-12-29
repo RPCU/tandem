@@ -91,18 +91,20 @@ TEST_CASE("ramming: loose, free after a touch of ours alone, led back, held agai
   CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.29f; })) == Then::Free);
   CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.31f; })) == Then::Back);
   // A weak touch then is the hit all the same, and of one still loose as they
-  // meet (0.91 of a hit of 9.4 m/s, 2026-12-29); with none coming, or led back, not.
+  // meet (0.91 of a hit of 9.4 m/s, 2026-12-29); with none coming, not. Led back,
+  // it is its physics' again before it presses.
   CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.31f, n.touch = 0.94f; })) == Then::Free);
   CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = true, n.touch = 0.94f; })) == Then::Free);
-  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.touch = 0.94f; })) == Then::Back);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.touch = 0.94f; })) == Then::Free);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.rams = n.soon = true; })) == Then::Free);
   // On its way back: hit again; there, but lying on its side still; there.
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.touch = 2.f; })) == Then::Free);
-  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 5.f; })) == Then::Back);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 14.f; })) == Then::Back);
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 0.1f, n.turned = 1.4f; })) == Then::Back);
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 0.1f; })) == Then::Held);
   // Not in time: put there, sooner where nobody sees it; never into what
   // stands there: it waits.
-  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 6.f; })) == Then::Put);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 15.f; })) == Then::Put);
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 1.1f, n.seen = false; })) ==
         Then::Put);
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 60.f, n.clear = false; })) ==
@@ -136,11 +138,11 @@ TEST_CASE("ramming: never moved faster than its driver goes and a little") {
   // Its word jumped 30 m: no speed of its.
   to = ramming::Toward({.at = {0, 0, 0}}, {0, 30, 0}, {0, 900, 0}, nullptr, true, 0.0333f);
   CHECK(to.y < 0.1f);
-  // Our car stands in its way back: it waits, never pressed into it. Ours
+  // Our car stands in its way back: it goes no nearer, off it a little. Ours
   // moving off faster, or beside its way: on it goes.
   const Body ours{.at = {0, 0, 0}};
   const Body it{.at = {0, 5.1f, 0}};
-  CHECK(ramming::Toward(it, {0, 0, 0}, {}, &ours, true, 0.0333f).y == 5.1f);
+  CHECK(ramming::Toward(it, {0, 0, 0}, {}, &ours, true, 0.0333f).y >= 5.1f);
   const Body leaves{.at = {0, 0, 0}, .velocity = {0, -4, 0}};
   CHECK(ramming::Toward(it, {0, 0, 0}, {}, &leaves, true, 0.0333f).y < 5.1f);
   const Body beside{.at = {6, 3, 0}};
@@ -161,7 +163,7 @@ TEST_CASE("ramming: never moved faster than its driver goes and a little") {
 
 namespace {
 constexpr double kStep = 1.0 / 60.0;
-constexpr double kLength = 5.0;
+constexpr double kLength = 5.8; // (between their middles, as measured in game)
 constexpr double kBounce = 1.2; // two cars that touch: 1 and what they spring back
 
 Body On(double at, double speed) {
