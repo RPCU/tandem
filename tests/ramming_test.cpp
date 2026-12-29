@@ -709,6 +709,41 @@ TEST_CASE("ramming: led back, a copy never presses into our car") {
   }
 }
 
+TEST_CASE("ramming: led back behind our rolling car, a copy never gets into it") {
+  // pair-cars-ram, 2026-12-29: led back 0.77, 1.14 and 1.96 m off a word that was
+  // inside our car by the bodies, ours was thrown at 14.5 to 20.5 m/s 0.3 to 0.8 s
+  // later. The engine carries a body it is given a place on by about a third of its
+  // speed over the step (freed at 8.0 m/s and ahead, its word going 10.6).
+  struct Case {
+    float ours, their, apart, off;
+  };
+  constexpr float kFrame = 1.f / 30.f;
+  for (const auto &c : {Case{3.34f, 3.1f, 5.81f, 0.77f}, Case{4.2f, 4.3f, 5.79f, 1.14f},
+                        Case{3.5f, 3.4f, 5.80f, 1.96f}}) {
+    CAPTURE(c.off);
+    Body ours{.at = {0, c.apart, 0}, .velocity = {0, c.ours, 0}};
+    Body it{.at = {0, 0, 0}, .velocity = {0, c.ours - 0.3f, 0}};
+    float word = c.off, least = c.apart;
+    for (int i = 0; i < 60; ++i) {
+      word += c.their * kFrame;
+      const proto::Vec3 said{0, word, 0}, their{0, c.their, 0};
+      float went = 0.f;
+      if (false) {
+        it.velocity.y *= 0.99f; // rolling
+        went = it.velocity.y * kFrame;
+      } else {
+        const auto to = ramming::Toward(it, said, their, &ours, true, kFrame);
+        it.velocity.y = (to.y - it.at.y) / kFrame;
+        went = it.velocity.y * kFrame * 1.35f;
+      }
+      it.at.y += went;
+      ours.at.y += c.ours * kFrame;
+      least = std::min(least, ours.at.y - it.at.y);
+    }
+    CHECK(least > c.apart - 0.03f);
+  }
+}
+
 TEST_CASE("ramming: two cars that pass 0.2 m apart at 15 m/s each pass") {
   const auto pass = Drive(Car(0, -30, 15), Car(2.3f, 30, 15, 180), 4.f);
   CHECK_FALSE(pass.rammed);

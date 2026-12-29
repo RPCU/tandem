@@ -95,6 +95,25 @@ TEST_CASE("beside: a copy comes at us no faster than its owner told") {
   }
 }
 
+TEST_CASE("beside: a held copy is never put into our car by the bodies") {
+  // Two cars nose to tail touch at some 5.7 m between their middles. The word of one
+  // that pushes us, 0.8 m in: it stops at us, our car standing or rolling off.
+  for (const float goes : {0.f, 1.6f, 3.3f}) {
+    CAPTURE(goes);
+    float ours = 0.f;
+    proto::Vec3 at{-5.9f, 0.f, 0.f};
+    for (int i = 0; i < 40; ++i) {
+      const auto car = BoxOf(Kind::Car, {ours, 0.f, 0.f}, -90.f);
+      at = beside::Step(car, at, BoxOf(Kind::Car, {ours - 5.f, 0.f, 0.f}, -90.f), 2.5f, kFrame);
+      CHECK(ours - at.x > 5.75f);
+      ours += goes * kFrame;
+    }
+  }
+  // Put down by us, or before a jump: clear by the bodies too.
+  const auto car = BoxOf(Kind::Car, {0.f, 0.f, 0.f}, -90.f);
+  CHECK(beside::Landing(car, BoxOf(Kind::Car, {5.f, 0.f, 0.f}, -90.f)).x > 6.f);
+}
+
 TEST_CASE("beside: nothing else changes") {
   // Far from us: where its owner says, to the bit, a correction too.
   const auto far = Bike(-880.f);
