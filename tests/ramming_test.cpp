@@ -79,7 +79,7 @@ TEST_CASE("ramming: loose, free after a touch of ours alone, led back, held agai
   // It slows by itself as nobody drives it: no hit. (wheels-shove-bike: nine
   // of them, 1.6 to 2.4 m/s, before our car had touched it.)
   CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = true, n.speed = 9.6f; })) == Then::Loose);
-  CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = true, n.touch = 1.4f; })) == Then::Loose);
+  CHECK(Next(Phase::Loose, now([](Now &n) { n.touch = 1.4f; })) == Then::Loose);
   CHECK(Next(Phase::Loose, now([](Now &n) { n.touch = 4.9f; })) == Then::Free);
   CHECK(Next(Phase::Free, now([](Now &n) { n.touch = 4.9f, n.since = 0.5f; })) == Then::Free);
   CHECK(Next(Phase::Free, now([](Now &n) { n.hit = true, n.since = 0.59f; })) == Then::Free);
@@ -90,9 +90,10 @@ TEST_CASE("ramming: loose, free after a touch of ours alone, led back, held agai
   CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = n.soon = true; })) == Then::Free);
   CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.29f; })) == Then::Free);
   CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.31f; })) == Then::Back);
-  // A weak touch then is the hit all the same; loose, or led back, it is not.
+  // A weak touch then is the hit all the same, and of one still loose as they
+  // meet (0.91 of a hit of 9.4 m/s, 2026-12-29); with none coming, or led back, not.
   CHECK(Next(Phase::Free, now([](Now &n) { n.since = 0.31f, n.touch = 0.94f; })) == Then::Free);
-  CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = true, n.touch = 0.94f; })) == Then::Loose);
+  CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = true, n.touch = 0.94f; })) == Then::Free);
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.touch = 0.94f; })) == Then::Back);
   // On its way back: hit again; there, but lying on its side still; there.
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.touch = 2.f; })) == Then::Free);
