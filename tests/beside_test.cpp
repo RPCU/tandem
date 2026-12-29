@@ -114,6 +114,24 @@ TEST_CASE("beside: a held copy is never put into our car by the bodies") {
   CHECK(beside::Landing(car, BoxOf(Kind::Car, {5.f, 0.f, 0.f}, -90.f)).x > 6.f);
 }
 
+TEST_CASE("beside: one that grazes our car's side goes by, not stopped at its nose") {
+  // 0.1 m of the boxes' widths, no contact of the bodies: a bike, and a car.
+  for (const bool bike : {true, false}) {
+    CAPTURE(bike);
+    const float off = bike ? 1.4f : 2.f;
+    proto::Vec3 at{-10.f, off, 0.f};
+    const auto car = BoxOf(Kind::Car, {0.f, 0.f, 0.f}, -90.f);
+    for (int i = 0; i < 50; ++i) {
+      const auto word =
+          BoxOf(bike ? Kind::Bike : Kind::Car, {at.x + 12.f * kFrame, off, 0.f}, -90.f);
+      const auto to = beside::Step(car, at, word, 12.f, kFrame);
+      CHECK(std::abs(to.x - word.at.x) < 0.01f);
+      CHECK(std::abs(to.y - off) < 0.01f);
+      at = to;
+    }
+  }
+}
+
 TEST_CASE("beside: nothing else changes") {
   // Far from us: where its owner says, to the bit, a correction too.
   const auto far = Bike(-880.f);

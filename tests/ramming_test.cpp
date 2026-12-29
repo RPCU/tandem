@@ -748,6 +748,28 @@ TEST_CASE("ramming: led back behind our rolling car, a copy never gets into it")
   }
 }
 
+TEST_CASE("ramming: a slow car that comes at ours touches it with its weight, not held") {
+  // pair-cars-touch, 2026-12-29: 4.4 m/s, then 2.6, held at the touch: ours was given
+  // 6.1 m/s. The bodies touch at 5.8 m between their middles.
+  for (const float speed : {0.8f, 1.5f, 2.6f, 3.5f, 4.4f, 9.f}) {
+    CAPTURE(speed);
+    const auto ours = Car(0, 0, 0);
+    auto word = Car(0, -9, speed);
+    Phase phase = Phase::Held;
+    float since = 0.f;
+    while (word.at.y < -5.8f) {
+      word.at.y += speed / 30.f;
+      const bool rams = ramming::Rams(ours, word);
+      ramming::Now now{
+          .rams = rams, .soon = rams && ramming::Soon(ours, word), .since = since, .seen = true};
+      const auto next = static_cast<Phase>(ramming::Next(phase, now));
+      since = next == phase ? since + 1.f / 30.f : 0.f;
+      phase = next;
+    }
+    CHECK(phase == Phase::Free);
+  }
+}
+
 TEST_CASE("ramming: two cars that pass 0.2 m apart at 15 m/s each pass") {
   const auto pass = Drive(Car(0, -30, 15), Car(2.3f, 30, 15, 180), 4.f);
   CHECK_FALSE(pass.rammed);
