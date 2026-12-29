@@ -292,7 +292,9 @@ public native class TandemRamRules extends IScriptable {
   // How much our car lost, or was given, in this step when that is a hit's; else 0.0.
   public static native func Jolt(before: Float, now: Float, seconds: Float) -> Float
   // What then: 0 held, 1 loose, 2 free, 3 led back, 4 put there, 5 too fast.
-  public static native func Next(phase: Int32, rams: Bool, soon: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool) -> Int32
+  public static native func Next(phase: Int32, rams: Bool, soon: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool, presses: Bool) -> Int32
+  // Led back, it would press into our car.
+  public static native func Presses(is: Vector4, yaw: Float, bike: Bool, said: Vector4, their: Vector4, ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, seconds: Float) -> Bool
   // Where it goes in the next `seconds` (`ours`: W 0.0, no car of ours).
   public static native func Toward(is: Vector4, yaw: Float, bike: Bool, said: Vector4, their: Vector4, ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, back: Bool, seconds: Float) -> Vector4
   public static native func Angle(is: Quaternion, said: Quaternion) -> Float

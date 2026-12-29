@@ -97,6 +97,10 @@ TEST_CASE("ramming: loose, free after a touch of ours alone, led back, held agai
   CHECK(Next(Phase::Loose, now([](Now &n) { n.rams = true, n.touch = 0.94f; })) == Then::Free);
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.touch = 0.94f; })) == Then::Free);
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.rams = n.soon = true; })) == Then::Free);
+  // Against our car still, its word in it: its physics' own until they part.
+  CHECK(Next(Phase::Free, now([](Now &n) { n.hit = n.presses = true, n.since = 9.f; })) ==
+        Then::Free);
+  CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 0.8f, n.presses = true; })) == Then::Free);
   // On its way back: hit again; there, but lying on its side still; there.
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.touch = 2.f; })) == Then::Free);
   CHECK(Next(Phase::Back, now([](Now &n) { n.gap = 2.f, n.since = 14.f; })) == Then::Back);
@@ -728,8 +732,8 @@ TEST_CASE("ramming: led back behind our rolling car, a copy never gets into it")
       word += c.their * kFrame;
       const proto::Vec3 said{0, word, 0}, their{0, c.their, 0};
       float went = 0.f;
-      if (false) {
-        it.velocity.y *= 0.99f; // rolling
+      if (ramming::Presses(it, said, their, ours, kFrame)) { // its physics' own
+        it.velocity.y *= 0.99f;                              // rolling
         went = it.velocity.y * kFrame;
       } else {
         const auto to = ramming::Toward(it, said, their, &ours, true, kFrame);

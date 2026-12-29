@@ -28,13 +28,13 @@ bool Finite(const proto::Vec3 &v) {
 Box BoxOf(Kind kind, const proto::Vec3 &at, float yaw) {
   switch (kind) {
   case Kind::Bike:
-    return {at, yaw, 1.15f, 0.45f};
+    return {at, yaw, 1.15f + kBikeLonger, 0.45f};
   case Kind::Foot:
     return {at, yaw, 0.4f, 0.4f};
   case Kind::Car:
     break;
   }
-  return {at, yaw, traffic::kHalfLength, traffic::kHalfWidth};
+  return {at, yaw, traffic::kHalfLength + kCarLonger, traffic::kHalfWidth};
 }
 
 Apart Between(const Box &ours, const Box &it) {
@@ -84,7 +84,7 @@ proto::Vec3 Step(const Box &ours, const proto::Vec3 &is, const Box &it, float to
   const auto apart = Between(ours, next);
   // Only its own way toward us is cut short.
   const float toward = -(by.x * apart.x + by.y * apart.y);
-  const float cut = std::min(-kPress - apart.gap, toward);
+  const float cut = std::min(-apart.gap, toward);
   if (cut > 0.f) {
     next.at.x += apart.x * cut;
     next.at.y += apart.y * cut;

@@ -36,6 +36,8 @@ public class TandemVehicleMoves {
   private let m_byToldAt: Float;
   private let m_byBody: EntityID;
   private let m_byGap: Float;
+  // Our car's last hit of a copy (LogNear).
+  private let m_hitAt: Float;
   private let m_oursSpeedAt: Float;
   private let m_wheelsAt: Float;
   // Our car's touches on the copies since the last tick, by body (Touched).
@@ -316,6 +318,7 @@ public class TandemVehicleMoves {
     }
     moved.word = to;
     this.NoteBy(moved, is, now);
+    this.LogNear(moved, car, is, to, now);
     if first {
       moved.said = to;
     } else if moved.players && this.Ramming(moved, car, is, to, orientation, now, exact, step) {
@@ -653,6 +656,20 @@ public class TandemVehicleMoves {
     this.Came(moved, now);
   }
 
+  // (debug) The 2 s after a hit: every partner's copy within 7 m of our V's
+  // vehicle, frame by frame, whatever its phase (a throw came 0.9 to 1.4 s after).
+  private func LogNear(moved: ref<TandemMoved>, car: ref<GameObject>, is: Vector4, said: Vector4, now: Float) -> Void {
+    if !moved.partners || this.m_hitAt <= 0.0 || now < this.m_hitAt || now - this.m_hitAt > 2.0 || !IsDefined(this.m_oursHere) {
+      return;
+    }
+    let apart = Vector4.Distance(this.m_oursHere.GetWorldPosition(), is);
+    let body = car as VehicleObject;
+    if apart > 7.0 || !IsDefined(body) {
+      return;
+    }
+    TandemNative.LogDebug(s"vehicles: near frame: \(this.WhoseCar(moved.body, body)), phase \(moved.ram), held \(moved.held), physics state \(TandemWheels.PhysicsState(body)), it goes \(Vector4.Length(body.GetLinearVelocity())) m/s, told \(moved.told), ours \(Vector4.Length(this.m_oursHere.GetLinearVelocity())), \(Vector4.Distance(is, said)) m off its driver's word, \(apart) m from ours, turned \(car.GetWorldYaw()) to our \(this.m_oursHere.GetWorldYaw())");
+  }
+
   // How fast that copy came: its owner's word slows with the hit, before we touch.
   private func Came(moved: ref<TandemMoved>, now: Float) -> Void {
     if this.m_byBody != moved.body || moved.told >= this.m_byTold || now - this.m_byToldAt > 0.5 || now < this.m_byToldAt {
@@ -681,9 +698,11 @@ public class TandemVehicleMoves {
       }
       let over = TandemBesideRules.Over(change, Vector4.Length(this.m_oursSpeed), Vector4.Length(speed), this.m_byTold, IsDefined(GameInstance.FindEntityByID(this.system.GetGameInstance(), this.m_byBody) as BikeObject));
       if over > 0.0 {
+        this.m_hitAt = now;
         TandemNative.Log(s"vehicles: our car was thrown: its speed changed by \(change) m/s in a frame, by a copy that went at \(this.m_byTold) m/s: \(over) taken back");
         this.TakeBack(this.m_oursHere, (speed - this.m_oursSpeed) * (over / change));
       } else if change > 3.0 {
+        this.m_hitAt = now;
         TandemNative.LogDebug(s"vehicles: our car was pushed: its speed changed by \(change) m/s in a frame, by a copy that went at \(this.m_byTold) m/s");
       }
     }
@@ -948,7 +967,7 @@ public class TandemVehicleMoves {
     let speed = moved.ram > 0 ? Vector4.Length(body.GetLinearVelocity()) : 0.0;
     let gap = Vector4.Distance(is, said - their * seconds);
     let soon = rams && TandemRamRules.Soon(at, going, yaw, ourBike, from, their, body.GetWorldYaw(), bike);
-    let next = TandemRamRules.Next(moved.ram, rams, soon, moved.ramHit, touch, bike, now - moved.ramAt, gap, TandemRamRules.Angle(faces, turn), speed, moved.ram < 2 || this.IsClear(moved.body, said, at), moved.ram < 3 || TandemSight.Seen(this.system.GetGameInstance(), body, 1.5, 2.5));
+    let next = TandemRamRules.Next(moved.ram, rams, soon, moved.ramHit, touch, bike, now - moved.ramAt, gap, TandemRamRules.Angle(faces, turn), speed, moved.ram < 2 || this.IsClear(moved.body, said, at), moved.ram < 3 || TandemSight.Seen(this.system.GetGameInstance(), body, 1.5, 2.5), moved.ram > 1 && IsDefined(ours) && TandemRamRules.Presses(is, body.GetWorldYaw(), bike, said, their, at, going, yaw, ourBike, seconds));
     if next == 0 {
       return this.Unram(moved);
     }
@@ -971,6 +990,7 @@ public class TandemVehicleMoves {
     if next == 2 {
       if touch > 0.0 && !moved.ramHit {
         moved.ramHit = true;
+        this.m_hitAt = now;
         moved.ramAt = now;
         TandemNative.Log(s"vehicles: our car hit \(this.WhoseCar(moved.body, body)): it gives way here (\(touch) m/s)");
       }

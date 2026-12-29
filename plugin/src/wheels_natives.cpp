@@ -943,7 +943,7 @@ struct TandemRamRules : Red::IScriptable {
   // there, 5 too fast.
   static std::int32_t Next(std::int32_t phase, bool rams, bool soon, bool hit, float touch,
                            bool bike, float since, float gap, float turned, float speed, bool clear,
-                           bool seen) {
+                           bool seen, bool presses) {
     return static_cast<std::int32_t>(
         ramming::Next(static_cast<ramming::Phase>(phase), {.rams = rams,
                                                            .soon = soon,
@@ -955,7 +955,14 @@ struct TandemRamRules : Red::IScriptable {
                                                            .turned = turned,
                                                            .speed = speed,
                                                            .clear = clear,
-                                                           .seen = seen}));
+                                                           .seen = seen,
+                                                           .presses = presses}));
+  }
+  static bool Presses(Red::Vector4 is, float yaw, bool bike, Red::Vector4 said, Red::Vector4 their,
+                      Red::Vector4 ours, Red::Vector4 oursVelocity, float oursYaw, bool ourBike,
+                      float seconds) {
+    return ramming::Presses({.at = Of(is), .yaw = yaw, .bike = bike}, Of(said), Of(their),
+                            {Of(ours), Of(oursVelocity), oursYaw, ourBike}, seconds);
   }
   // Where it goes in the next `seconds` (`ours`: W 0, no car of ours).
   static Red::Vector4 Toward(Red::Vector4 is, float yaw, bool bike, Red::Vector4 said,
@@ -1678,6 +1685,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemBesideRules, "TandemBesideRules", {
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRamRules, "TandemRamRules", {
+  RTTI_METHOD(Presses);
   RTTI_METHOD(Rams);
   RTTI_METHOD(Soon);
   RTTI_METHOD(Jolt);
