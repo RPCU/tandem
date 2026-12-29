@@ -122,7 +122,7 @@ Then Next(Phase phase, const Now &now) {
                ? Then::Free
                : Then::Back;
   default:
-    if (now.touch > 0.f || now.soon)
+    if (now.touch >= kLight || now.soon)
       return Then::Free;
     if (there)
       return Then::Held;
@@ -157,9 +157,12 @@ proto::Vec3 Toward(const Body &it, const proto::Vec3 &said, const proto::Vec3 &t
     if (beside::Between(Whole(*ours, goes), Whole(it, after())).gap < kOff) {
       const float toward = (ours->velocity.x - way.x) * is.x + (ours->velocity.y - way.y) * is.y;
       const float most = is.gap > kOff ? (is.gap - kOff) / seconds : -kEase;
-      if (toward > most) {
-        way.x += is.x * (toward - most);
-        way.y += is.y * (toward - most);
+      // (Its own way at us is cut, and it eases off: it does not run ahead of
+      // our car, which may hit it again.)
+      const float own = std::max(0.f, -(way.x * is.x + way.y * is.y));
+      if (const float cut = std::min(toward - most, own + kEase); cut > 0.f) {
+        way.x += is.x * cut;
+        way.y += is.y * cut;
       }
     }
   }

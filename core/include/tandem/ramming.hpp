@@ -69,6 +69,9 @@ inline constexpr float kMissedFor = 0.3f;
 // taken for misses, the copy was led back against our car (2026-12-28). So is any
 // touch of one still loose while they meet (0.91 of a hit of 9.4, 2026-12-29).
 inline constexpr float kHit = 1.5f;
+// Led back, it is its physics' again from here on (the least our script reads of a
+// touch), before it presses.
+inline constexpr float kLight = 0.5f;
 // The engine may tell no touch at all (8.3 to 5.4 m/s in a frame, 2026-12-28):
 // our own car's speed says it then. How much it lost, or was given, in this step,
 // when that is a hit's: kJolt or more, faster than any brakes (12.5 m/s² at full)

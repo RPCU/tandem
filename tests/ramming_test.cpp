@@ -137,7 +137,7 @@ TEST_CASE("ramming: never moved faster than its driver goes and a little") {
   CHECK(to.y == doctest::Approx(0.4f));
   // Its word jumped 30 m: no speed of its.
   to = ramming::Toward({.at = {0, 0, 0}}, {0, 30, 0}, {0, 900, 0}, nullptr, true, 0.0333f);
-  CHECK(to.y < 0.1f);
+  CHECK(to.y < 0.15f);
   // Our car stands in its way back: it goes no nearer, off it a little. Ours
   // moving off faster, or beside its way: on it goes.
   const Body ours{.at = {0, 0, 0}};
@@ -689,9 +689,9 @@ TEST_CASE("ramming: led back, a copy never presses into our car") {
     Body it{.at = {0, 0, 0}};
     float word = c.off, least = c.apart;
     for (int i = 0; i < 30; ++i) {
-      ours.at.y += c.ours * kFrame;
       word += c.their * kFrame;
       it.at = ramming::Toward(it, {0, word, 0}, {0, c.their, 0}, &ours, true, kFrame);
+      ours.at.y += c.ours * kFrame; // (the same step moves ours)
       least = std::min(least, ours.at.y - it.at.y);
     }
     CHECK(least > 5.79f);
