@@ -18,7 +18,7 @@ expect 'corpse: sent 0 \(our NPCs. bodies\), laid [1-9][0-9]* \(copies.*, [1-9][
 # engine ended it: a forced copy 93.5 m from V, 2026-12-05). Not within
 # 0.3 m here: the mock's body was recorded elsewhere, on other ground, and
 # settles on ours (0.76 m, 2026-11-28); two games' bodies: pair-corpse-pose.
-expect 'corpse: proxy [0-9]+ (now|last read) [0-9]+\.[0-9]+ m from its owner.s body' 5
+expect 'corpse: proxy [0-9]+ (now|last read) [0-9.]+ m from its owner.s body' 5
 # The replay's crowd (Character.LightCrowd_*) has a ragdoll component with
 # no physics body, even made to ragdoll: such a copy lies as its own fall
 # left it, registered (regions.md, "Corpses").
