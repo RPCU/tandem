@@ -414,6 +414,7 @@
 {0x2176a35ba3ull, "ChoiceCaptionParts.FastTravelIcon"},
 {0x21856665a4ull, "ChoiceCaptionParts.OpenVendorIcon"},
 {0x21907c01b5ull, "Condition.TargetNotPlayerFollower"},
+{0x219edc71e0ull, "Character.Player_Puppet_Photomode"},
 {0x21b2f97c0eull, "BaseStatusEffect.CrippledHandLeft"},
 {0x21c179ece5ull, "BaseStatusEffect.CrippledLegRight"},
 {0x21da713c24ull, "Items.Preset_Baseball_Bat_Default"},
