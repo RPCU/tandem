@@ -1210,6 +1210,13 @@ public class TandemWheelsSync {
     TandemNative.Log(s"wheels: our car pushed player \(player)'s car at \(push) m/s (the engine's figure: \(impact))");
   }
 
+  // (game thread) Our car, at `speed`, hit a copy and the engine told no touch
+  // (VehicleMoves.reds Ramming).
+  public func HitUntold(body: EntityID, speed: Float) -> Void {
+    this.m_leanHit = body;
+    this.m_leanSpeed = speed;
+  }
+
   // (debug) How far our car leans in the 1.5 s after it touched a vehicle, a
   // partner's copy, a street car or one of our own game's alike: a copy that is
   // no car to the engine makes ours climb it. Noted by Bumped (any thread: an

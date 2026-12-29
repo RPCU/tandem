@@ -52,6 +52,10 @@ public abstract class VmStubsRamming {
     return TandemVmGetInt("vmSoon") == 1;
   }
 
+  public static func TandemRamRules_Jolt(before: Float, now: Float, seconds: Float) -> Float {
+    return before - now >= MaxF(1.0, 25.0 * seconds) ? before - now : 0.0;
+  }
+
   // As core's (tests/ramming_test.cpp).
   public static func TandemRamRules_Next(phase: Int32, rams: Bool, soon: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool) -> Int32 {
     if phase == 0 {
@@ -210,6 +214,25 @@ public class TandemVmTestRamming {
     TandemVmTestRamming.Round(moves, 10.1);
     TandemVmTestRamming.Round(moves, 10.2);
     TandemVmEqualInt(TandemVmGetInt("vmTaken"), 1, "taken into the physics");
+  }
+
+  // The engine tells no touch: our car's own jolt says the hit; its brakes do not.
+  public static func TestAnUntoldHitIsNoMiss() -> Void {
+    let moves = TandemVmTestRamming.Moves();
+    TandemVmSetInt("vmRams", 1);
+    TandemVmTestRamming.Round(moves, 10.0);
+    TandemVmSetInt("vmSoon", 1);
+    TandemVmTestRamming.Round(moves, 10.1);
+    let ours = TandemVmTestRamming.Car(9601ul);
+    moves.m_oursSpeedOf = ours.GetEntityID();
+    moves.m_oursLast2 = 8.3;
+    TandemVmSetNative(ours, "velocity", ToVariant(new Vector4(7.5, 0.0, 0.0, 0.0)));
+    TandemVmTestRamming.Round(moves, 10.2);
+    TandemVmAssert(!moves.m_movers[0].ramHit, "it brakes");
+    TandemVmSetNative(ours, "velocity", ToVariant(new Vector4(5.4, 0.0, 0.0, 0.0)));
+    TandemVmTestRamming.Round(moves, 10.25);
+    TandemVmAssert(moves.m_movers[0].ramHit, "2.9 m/s in a frame: hit");
+    TandemVmSetInt("vmSoon", 0);
   }
 
   // Just before the touch it is left alone, not put back on its driver's place

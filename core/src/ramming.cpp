@@ -79,6 +79,11 @@ bool Soon(const Body &ours, const Body &theirs) {
          Along({ours.velocity.x, ours.velocity.y}, way) >= kRam;
 }
 
+float Jolt(float before, float now, float seconds) {
+  const float lost = before - now;
+  return seconds > 0.f && lost >= kJolt && lost >= kNoBrakes * seconds ? lost : 0.f;
+}
+
 Then Next(Phase phase, const Now &now) {
   if (phase == Phase::Held)
     return now.rams ? Then::Loose : Then::Held;

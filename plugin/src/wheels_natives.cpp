@@ -932,6 +932,9 @@ struct TandemRamRules : Red::IScriptable {
     return ramming::Soon({Of(ours), Of(oursVelocity), oursYaw, ourBike},
                          {Of(theirs), Of(theirsVelocity), theirsYaw, bike});
   }
+  static float Jolt(float before, float now, float seconds) {
+    return ramming::Jolt(before, now, seconds);
+  }
   // What then (ramming::Then): 0 held, 1 loose, 2 free, 3 led back, 4 put
   // there, 5 too fast.
   static std::int32_t Next(std::int32_t phase, bool rams, bool soon, bool hit, float touch,
@@ -1672,6 +1675,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemBesideRules, "TandemBesideRules", {
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRamRules, "TandemRamRules", {
   RTTI_METHOD(Rams);
   RTTI_METHOD(Soon);
+  RTTI_METHOD(Jolt);
   RTTI_METHOD(Next);
   RTTI_METHOD(Toward);
   RTTI_METHOD(Angle);

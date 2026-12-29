@@ -288,6 +288,8 @@ public native class TandemRamRules extends IScriptable {
   // `ourBike`, `bike`: a bike's box, not a car's.
   public static native func Rams(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool
   public static native func Soon(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool
+  // How much our car lost in this step when that is a hit's; else 0.0.
+  public static native func Jolt(before: Float, now: Float, seconds: Float) -> Float
   // What then: 0 held, 1 loose, 2 free, 3 led back, 4 put there, 5 too fast.
   public static native func Next(phase: Int32, rams: Bool, soon: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool) -> Int32
   // Where it goes in the next `seconds` (`ours`: W 0.0, no car of ours).
