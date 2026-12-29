@@ -104,6 +104,7 @@ struct Now {
   float speed{};  // it reads, m/s
   bool clear{};   // nothing stands in its place
   bool seen{};    // our V sees it
+  bool presses{}; // led back, it would press into our car (Presses)
 };
 enum class Then : std::int32_t {
   Held = 0,
@@ -124,15 +125,25 @@ Then Next(Phase phase, const Now &now);
 // all there is).
 inline constexpr float kCatchUp = 4.0f;
 inline constexpr float kPull = 1.5f;
-// The bodies are longer than their boxes by kLonger at each end: two cars touch at
-// 5.8 m between their middles, and one led on from there, the boxes 0.8 m apart,
-// threw ours (1.6 m/s to 10 and 5.8 to 21.5 in a frame, pair-cars-touch and -ram,
-// 2026-12-29). Led back it comes no nearer than kOff, and eases off at kEase.
-inline constexpr float kLonger = 0.4f, kBikeLonger = 0.1f;
+// Led back it comes no nearer to our car than kOff by the bodies (beside::BoxOf;
+// from the shorter boxes here it was led 0.8 m into ours: 1.6 m/s to 10 and 5.8 to
+// 21.5 in a frame, pair-cars-touch and -ram, 2026-12-29), slower as it nears it
+// (kSlow), and eases off at kEase.
 inline constexpr float kOff = 0.15f;
+inline constexpr float kSlow = 0.3f; // s
 inline constexpr float kEase = 0.5f;
 proto::Vec3 Toward(const Body &it, const proto::Vec3 &said, const proto::Vec3 &their,
                    const Body *ours, bool back, float seconds);
+// It is against our car, or as good as, and its driver's word leads into ours, not
+// away: its physics' own then, not led. A body given a place each frame is carried
+// on past it by about a third of its speed (its hit frames: ahead of its word as it
+// was let go, at three quarters of its speed), so one led back behind our rolling
+// car crept into it and threw it at 14.5 to 20.5 m/s, 3 rams of 4 (2026-12-29).
+inline constexpr float kTight = 0.1f;
+inline constexpr float kCarried = 0.04f; // s of its way at our car
+inline constexpr float kParts = 0.5f;    // m/s: they part
+bool Presses(const Body &it, const proto::Vec3 &said, const proto::Vec3 &their, const Body &ours,
+             float seconds);
 // Its turn after the next `seconds`, toward how its driver's game says it is.
 inline constexpr float kTurn = 2.5f; // rad/s, and as fast as that turns itself
 proto::Quat Turned(const proto::Quat &is, const proto::Quat &said, float seconds);

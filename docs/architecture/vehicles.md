@@ -393,8 +393,9 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
   stays out of it until its place is clear: our V's vehicle, our V on foot, the
   last vehicle our V left within 15 m, and, for a partner's car, the street cars
   our game runs there. Within `beside::kNear` of these vehicles it goes at its
-  owner's speed and `beside::kOver` at most, pressed in no deeper
-  than `beside::kPress`, over the time it had (`moves::MoveSeconds`: in our slow
+  owner's speed and `beside::kOver` at most, up to
+  contact by the bodies' length (`beside::BoxOf`, measured: a car's 2.9 m each way, a
+  truck's own is not read), over the time it had (`moves::MoveSeconds`: in our slow
   motion its own world's). A jump of the word is no speed (`beside::Told`).
   Within 6 m of one it turns at `beside::kTurn` at most. Our V on foot is run
   over as before. The cost: each partner's car goes through the street's list

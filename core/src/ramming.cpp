@@ -21,14 +21,14 @@ float Reach(const beside::Box &box, Flat forward, Flat axis) {
   return box.halfLength * std::abs(Along(forward, axis)) +
          box.halfWidth * std::abs(Along(right, axis));
 }
-beside::Box BoxOf(const Body &b) {
-  return beside::BoxOf(b.bike ? beside::Kind::Bike : beside::Kind::Car, b.at, b.yaw);
-}
 // As long as the body is.
 beside::Box Whole(const Body &b, const proto::Vec3 &at) {
-  auto box = BoxOf(b);
-  box.at = at;
-  box.halfLength += b.bike ? kBikeLonger : kLonger;
+  return beside::BoxOf(b.bike ? beside::Kind::Bike : beside::Kind::Car, at, b.yaw);
+}
+// The box a hit is foreseen by: a little shorter.
+beside::Box BoxOf(const Body &b) {
+  auto box = Whole(b, b.at);
+  box.halfLength -= b.bike ? beside::kBikeLonger : beside::kCarLonger;
   return box;
 }
 // The two boxes, `between` their middles, are within kNear of each other along
@@ -116,13 +116,13 @@ Then Next(Phase phase, const Now &now) {
   case Phase::Free:
     if (now.touch > 0.f)
       return Then::Free;
-    return now.since < (!now.hit   ? kMissedFor
-                        : now.bike ? kBikeFreeFor
-                                   : kFreeFor)
+    return now.presses || now.since < (!now.hit   ? kMissedFor
+                                       : now.bike ? kBikeFreeFor
+                                                  : kFreeFor)
                ? Then::Free
                : Then::Back;
   default:
-    if (now.touch >= kLight || now.soon)
+    if (now.touch >= kLight || now.soon || now.presses)
       return Then::Free;
     if (there)
       return Then::Held;
@@ -130,11 +130,11 @@ Then Next(Phase phase, const Now &now) {
   }
 }
 
-proto::Vec3 Toward(const Body &it, const proto::Vec3 &said, const proto::Vec3 &their,
-                   const Body *ours, bool back, float seconds) {
-  if (!(seconds > 0.f) || !Finite(it))
-    return it.at;
-  proto::Vec3 way = their;
+namespace {
+// The way it would go toward `said`, whatever stands there (none: nothing read).
+bool Way(const Body &it, const proto::Vec3 &said, const proto::Vec3 &their, bool back,
+         float seconds, proto::Vec3 &way) {
+  way = their;
   // (its driver's word jumped: that is no speed of its)
   if (!(std::hypot(way.x, way.y, way.z) <= kTooFast))
     way = {};
@@ -143,30 +143,45 @@ proto::Vec3 Toward(const Body &it, const proto::Vec3 &said, const proto::Vec3 &t
   const float asked = std::hypot(rest.x, rest.y, rest.z);
   const float pull = back ? std::min(kCatchUp, kPull + asked * seconds) : kCatchUp;
   if (!std::isfinite(asked))
-    return it.at;
+    return false;
   const float share = asked > pull ? pull / asked : 1.f;
   way = {way.x + rest.x * share, way.y + rest.y * share, way.z + rest.z * share};
-  const auto after = [&] {
-    return proto::Vec3{it.at.x + way.x * seconds, it.at.y + way.y * seconds,
-                       it.at.z + way.z * seconds};
-  };
+  return true;
+}
+} // namespace
+
+bool Presses(const Body &it, const proto::Vec3 &said, const proto::Vec3 &their, const Body &ours,
+             float seconds) {
+  proto::Vec3 way{};
+  if (!(seconds > 0.f) || !Finite(it) || !Finite(ours) || !Way(it, said, their, true, seconds, way))
+    return false;
+  const auto is = beside::Between(Whole(ours, ours.at), Whole(it, it.at));
+  const float at = std::max(0.f, -(way.x * is.x + way.y * is.y));
+  const float parts = (way.x - ours.velocity.x) * is.x + (way.y - ours.velocity.y) * is.y;
+  return is.gap < kTight + kCarried * at && parts < kParts;
+}
+
+proto::Vec3 Toward(const Body &it, const proto::Vec3 &said, const proto::Vec3 &their,
+                   const Body *ours, bool back, float seconds) {
+  if (!(seconds > 0.f) || !Finite(it))
+    return it.at;
+  proto::Vec3 way{};
+  if (!Way(it, said, their, back, seconds, way))
+    return it.at;
   if (back && ours && Finite(*ours)) {
+    // As slow at our car as leaves it kSlow to stop; nearer than kOff it eases
+    // off. (Only its own way at us is cut: it does not run ahead of our car, which
+    // may hit it again.)
     const auto is = beside::Between(Whole(*ours, ours->at), Whole(it, it.at));
-    const proto::Vec3 goes{ours->at.x + ours->velocity.x * seconds,
-                           ours->at.y + ours->velocity.y * seconds, ours->at.z};
-    if (beside::Between(Whole(*ours, goes), Whole(it, after())).gap < kOff) {
-      const float toward = (ours->velocity.x - way.x) * is.x + (ours->velocity.y - way.y) * is.y;
-      const float most = is.gap > kOff ? (is.gap - kOff) / seconds : -kEase;
-      // (Its own way at us is cut, and it eases off: it does not run ahead of
-      // our car, which may hit it again.)
-      const float own = std::max(0.f, -(way.x * is.x + way.y * is.y));
-      if (const float cut = std::min(toward - most, own + kEase); cut > 0.f) {
-        way.x += is.x * cut;
-        way.y += is.y * cut;
-      }
+    const float toward = (ours->velocity.x - way.x) * is.x + (ours->velocity.y - way.y) * is.y;
+    const float most = is.gap > kOff ? (is.gap - kOff) / std::max(seconds, kSlow) : -kEase;
+    const float own = std::max(0.f, -(way.x * is.x + way.y * is.y));
+    if (const float cut = std::min(toward - most, own + kEase); cut > 0.f) {
+      way.x += is.x * cut;
+      way.y += is.y * cut;
     }
   }
-  return after();
+  return {it.at.x + way.x * seconds, it.at.y + way.y * seconds, it.at.z + way.z * seconds};
 }
 
 proto::Quat Turned(const proto::Quat &is, const proto::Quat &said, float seconds) {

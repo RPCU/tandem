@@ -19,6 +19,12 @@ struct Box {
   float halfLength{}, halfWidth{};
 };
 enum class Kind { Car, Bike, Foot };
+// As long as the bodies are, by where they touch in game: two cars nose to tail at
+// 5.6 to 5.8 m between their middles, 0.6 to 0.8 before two of traffic::kHalfLength
+// (pair-cars-ram, 2026-12-29). Not each vehicle's own size: the engine gives none
+// that we read; a truck's is longer still. (Ramming's boxes, when a hit comes, stay
+// the shorter ones it was proven with.)
+inline constexpr float kCarLonger = 0.4f, kBikeLonger = 0.1f;
 Box BoxOf(Kind kind, const proto::Vec3 &at, float yaw);
 
 // The gap between two boxes seen from above (below 0: that deep in one
@@ -38,11 +44,12 @@ proto::Vec3 Landing(const Box &ours, const Box &it);
 
 // Where it goes this step from `is`, its owner's word being `it`. Not within
 // kNear of us, now or then: there. Else at `told` m/s and kOver at most, and
-// no deeper than kPress: it touches, it does not come in. One that stands
+// not into us: up to contact (0.8 m in by the bodies, the engine parted the two at
+// 14 to 20 m/s). So a slow push is felt by the push its driver's game tells alone.
+// One that stands
 // is not moved by us, whoever drives into it.
 inline constexpr float kNear = 1.0f;
 inline constexpr float kOver = 2.0f;
-inline constexpr float kPress = 0.15f;
 proto::Vec3 Step(const Box &ours, const proto::Vec3 &is, const Box &it, float told, float seconds);
 
 // Before its place jumps, a copy leaves what it touches: a jump takes the
@@ -55,10 +62,9 @@ proto::Vec3 Step(const Box &ours, const proto::Vec3 &is, const Box &it, float to
 // then), it may jump. Else `at`, its next step
 // straight away from us, faster than we follow (`going`, m/s) and than it is
 // `told`, but no faster than that: moving off, it pushes nobody of ours.
-// The boxes are short of the bodies (a car's by 0.4 m at each end, a bike on its
-// side by more): 1.3 m clear by them, a bike's jump past us still gave 41 m/s
-// (wheels-copy-jumps, 2026-12-29).
-inline constexpr float kApart = 2.0f;
+// 0.8 m clear, a bike's jump past us (lying on its side, longer than its box) still
+// gave 41 m/s (wheels-copy-jumps, 2026-12-29).
+inline constexpr float kApart = 1.5f;
 inline constexpr float kLag = 0.1f;
 struct Leaving {
   bool apart{};

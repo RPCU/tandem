@@ -57,7 +57,7 @@ public abstract class VmStubsRamming {
   }
 
   // As core's (tests/ramming_test.cpp).
-  public static func TandemRamRules_Next(phase: Int32, rams: Bool, soon: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool) -> Int32 {
+  public static func TandemRamRules_Next(phase: Int32, rams: Bool, soon: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool, presses: Bool) -> Int32 {
     if phase == 0 {
       return rams ? 1 : 0;
     }
@@ -71,12 +71,16 @@ public abstract class VmStubsRamming {
       case 1:
         return touch >= 1.5 || soon || rams && touch > 0.0 ? 2 : (rams || since < 0.25 ? 1 : (gap <= 0.2 ? 0 : 3));
       case 2:
-        return touch > 0.0 || since < (hit ? 0.6 : 0.3) ? 2 : 3;
+        return touch > 0.0 || presses || since < (hit ? 0.6 : 0.3) ? 2 : 3;
     }
-    if touch > 0.0 || soon {
+    if touch > 0.0 || soon || presses {
       return 2;
     }
     return gap <= 0.2 ? 0 : (clear && since >= 15.0 ? 4 : 3);
+  }
+
+  public static func TandemRamRules_Presses(is: Vector4, yaw: Float, bike: Bool, said: Vector4, their: Vector4, ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, seconds: Float) -> Bool {
+    return TandemVmGetInt("vmPresses") == 1;
   }
 
   // A tenth of a metre a round toward its place.
@@ -172,8 +176,14 @@ public class TandemVmTestRamming {
     TandemVmTestRamming.Round(moves, 10.3);
     TandemVmEqualInt(moved.ram, 2, "touched by our car: free");
     TandemVmEqualInt(TandemVmGetInt("vmMoves"), 2, "its physics' own");
-    // 1.4 m on: led back from there, a step a frame.
+    // Against our car still, its driver's word in it: not led into it.
     TandemVmSetInt("vmRams", 0);
+    TandemVmSetInt("vmPresses", 1);
+    TandemVmTestRamming.Round(moves, 10.92);
+    TandemVmEqualInt(moved.ram, 2, "free until they part");
+    TandemVmEqualInt(TandemVmGetInt("vmMoves"), 2, "not moved");
+    TandemVmSetInt("vmPresses", 0);
+    // 1.4 m on: led back from there, a step a frame.
     TandemVmSetNative(car, "position", ToVariant(new Vector4(11.4, 5.0, 0.0, 1.0)));
     TandemVmSetNative(car, "velocity", ToVariant(new Vector4(0.0, 0.0, 0.0, 0.0)));
     TandemVmTestRamming.Round(moves, 10.95);

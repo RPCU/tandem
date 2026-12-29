@@ -23,9 +23,9 @@ float Speed(const proto::Vec3 &a, const proto::Vec3 &b, float seconds) {
 } // namespace
 
 TEST_CASE("beside: how far two boxes are apart") {
-  // Nose to tail: 2.5 m of ours, 1.15 m of the bike.
-  CHECK(beside::Between(kOurs, Bike(-911.5f + 4.f)).gap == doctest::Approx(0.35f).epsilon(0.01));
-  CHECK(beside::Between(kOurs, Bike(-911.5f + 4.f)).x == doctest::Approx(1.f));
+  // Nose to tail: 2.9 m of ours, 1.25 m of the bike.
+  CHECK(beside::Between(kOurs, Bike(-911.5f + 4.5f)).gap == doctest::Approx(0.35f).epsilon(0.01));
+  CHECK(beside::Between(kOurs, Bike(-911.5f + 4.5f)).x == doctest::Approx(1.f));
   CHECK(beside::Between(kOurs, Bike(-911.5f)).gap < -1.f);
   // On the bridge above: far.
   auto above = Bike(-911.5f);
@@ -54,16 +54,16 @@ TEST_CASE("beside: a copy comes at us no faster than its owner told") {
   // Behind its owner's word by 7.9 m (under the 8 m of a teleport), our car
   // between them: 237 m/s before.
   const auto word = Bike(-911.5f + 4.2f);
-  const proto::Vec3 is{-911.5f - 3.7f, 1900.3f, 63.1f};
+  const proto::Vec3 is{-911.5f - 4.2f, 1900.3f, 63.1f};
   CHECK(Speed(is, word.at, kFrame) > 230.f);
   const auto next = beside::Step(kOurs, is, word, 12.f, kFrame);
   CHECK(Speed(is, next, kFrame) <= 12.f + beside::kOver + 0.01f);
   auto there = word;
   there.at = next;
-  CHECK(beside::Between(kOurs, there).gap >= -beside::kPress - 0.01f);
+  CHECK(beside::Between(kOurs, there).gap >= -0.01f);
 
   // Ridden at us at 12 m/s, our car against a wall: it stops at our side,
-  // pressed in by kPress, however long its word goes on through us.
+  // not pressed in, however long its word goes on through us.
   proto::Vec3 at{-911.5f - 6.f, 1900.3f, 63.1f};
   float x = at.x;
   for (int i = 0; i < 20; ++i) {
@@ -74,25 +74,44 @@ TEST_CASE("beside: a copy comes at us no faster than its owner told") {
   }
   auto stopped = Bike(0.f);
   stopped.at = at;
-  CHECK(beside::Between(kOurs, stopped).gap == doctest::Approx(-beside::kPress).epsilon(0.05));
+  CHECK(std::abs(beside::Between(kOurs, stopped).gap) < 0.01f);
 
-  // Our car pushed away at 11 m/s: it follows, and pushes at its own speed.
+  // Our car pushed away at 11 m/s: it follows, against it.
   auto ours = kOurs;
-  at = {-911.5f - 3.6f, 1900.3f, 63.1f};
+  at = {-911.5f - 4.2f, 1900.3f, 63.1f};
   x = at.x;
   for (int i = 0; i < 20; ++i) {
     x += 12.f * kFrame;
     const auto to = beside::Step(ours, at, Bike(x), 12.f, kFrame);
     CHECK(Speed(at, to, kFrame) <= 14.01f);
-    if (i > 0) { // pressed to us by then, at our car's pace
+    if (i > 0) { // against us by then, at our car's pace
       auto there = Bike(0.f);
       there.at = to;
-      CHECK(beside::Between(ours, there).gap == doctest::Approx(-beside::kPress).epsilon(0.05));
+      CHECK(std::abs(beside::Between(ours, there).gap) < 0.01f);
       CHECK(Speed(at, to, kFrame) == doctest::Approx(11.f).epsilon(0.02));
     }
     at = to;
     ours.at.x += 11.f * kFrame;
   }
+}
+
+TEST_CASE("beside: a held copy is never put into our car by the bodies") {
+  // Two cars nose to tail touch at some 5.7 m between their middles. The word of one
+  // that pushes us, 0.8 m in: it stops at us, our car standing or rolling off.
+  for (const float goes : {0.f, 1.6f, 3.3f}) {
+    CAPTURE(goes);
+    float ours = 0.f;
+    proto::Vec3 at{-5.9f, 0.f, 0.f};
+    for (int i = 0; i < 40; ++i) {
+      const auto car = BoxOf(Kind::Car, {ours, 0.f, 0.f}, -90.f);
+      at = beside::Step(car, at, BoxOf(Kind::Car, {ours - 5.f, 0.f, 0.f}, -90.f), 2.5f, kFrame);
+      CHECK(ours - at.x > 5.75f);
+      ours += goes * kFrame;
+    }
+  }
+  // Put down by us, or before a jump: clear by the bodies too.
+  const auto car = BoxOf(Kind::Car, {0.f, 0.f, 0.f}, -90.f);
+  CHECK(beside::Landing(car, BoxOf(Kind::Car, {5.f, 0.f, 0.f}, -90.f)).x > 6.f);
 }
 
 TEST_CASE("beside: nothing else changes") {
@@ -201,7 +220,7 @@ TEST_CASE("beside: a copy whose place jumps leaves us first, and pushes nobody")
   // Pressed to our bonnet as in the recordings, our car following at 11 m/s:
   // it gets clear, no faster than 14 m/s, never nearer.
   auto ours = kOurs;
-  auto it = Bike(-911.5f + 3.5f); // 0.15 m in
+  auto it = Bike(-911.5f + 4.0f); // 0.15 m in
   float gap = beside::Between(ours, it).gap;
   CHECK(gap == doctest::Approx(-0.15f).epsilon(0.05));
   int frames = 0;

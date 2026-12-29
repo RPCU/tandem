@@ -246,10 +246,16 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   `Turned`): from where it is, 1.5 m/s and 1 for each metre it is off faster than
   its driver goes (4 at most, and while it is loose), upright at 2.5 rad/s, never the whole way in a frame (the
   engine reads that step as its speed). It never comes nearer to our
-  car than `kOff` by the bodies' length (`kLonger`: two cars touch at 5.8 m between
-  their middles, 0.8 m before their boxes do; led on from there it threw ours, 5.8 to
-  21.5 m/s in a frame, 2026-12-29): it slides along it, and is its physics' again at
-  any touch. Not there after 15 s, 1 s unseen, or over 12 m
+  car than `kOff` by the bodies' length (`beside::BoxOf`: two cars touch at 5.8 m between
+  their middles, 0.8 m before the hit's boxes do; led on from there it threw ours,
+  5.8 to 21.5 m/s in a frame), slides along it, and is its
+  physics' again at any touch, or while its driver's word leads into ours
+  (`Presses`): a body given a place each frame is carried on past it by a third of its
+  speed, and behind our rolling car it crept in and threw it (14.5 to 20.5 m/s in a
+  frame, 2026-12-29). A push below the 2.5 m/s is felt by the push told alone
+  (`BumpLedger`), not by the held copy, which stops at our car: weaker, a part of the
+  same limit. For 2 s after a hit the debug log has each copy within 7 m, its phase and
+  place (`near frame`). Not there after 15 s, 1 s unseen, or over 12 m
   off, it is put there by a teleport, which has no speed, once nothing stands there
   (`IsClear`). Over 60 m/s it is held again, a wall (`ram too fast`,
   degraded: a scenario fails on it). Only for the car our
