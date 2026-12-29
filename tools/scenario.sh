@@ -2975,6 +2975,22 @@ pcross() {
   done
   fail "no walk on the game's navmesh across the gate:$tried"
 }
+# car_comes query|pquery (take_car's `car`, `here`): where its car and V are. With
+# TAKE_CAR_FAR, once the car is that near V or 20 s are over: said parked at once, it
+# was still on its way, 35 to 44 m off, and V was put beside it there (2026-12-29).
+car_comes() {
+  local since_s=$SECONDS
+  while :; do
+    "$1" car summons ours
+    "$1" here position
+    [ -n "${TAKE_CAR_FAR:-}" ] && [ "$car" != none ] || return 0
+    ! awk -v c="$car" -v h="$here" -v far="$TAKE_CAR_FAR" 'BEGIN { split(c, p, " "); split(h, q, " "); exit !((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2 > far * far) }' || ((SECONDS - since_s >= 20)) || {
+      sleep 1 # settle: asked again, no line says it has come
+      continue
+    }
+    return 0
+  done
+}
 # take_car [partner]: our V (the partner's) at the wheel of its own car. The
 # pilot calls it (summon-car.pilot: V's active car, the save's first car
 # only when none is active; the test reset sent the last one away); once it is said parked, where it arrived or where it stuck on its
@@ -2991,9 +3007,8 @@ take_car() {
   $run pilot run tools/pilot/routines/summon-car.pilot >"$out/$log-summon.log" 2>&1 ||
     fail "$name did not call its car: $(tail -2 "$out/$log-summon.log" | tr '\n' ' ')"
   $report 60 'garage cars: ours [^ ]+ .* said parked' garage cars
-  $ask car summons ours
+  car_comes "$ask"
   [ "$car" != none ] || fail "$name's car is not in its world"
-  $ask here position
   # Left far off by an earlier drive (a car called while one is out stays where
   # that one is, against a wall 230 m away, 2026-12-26): another of ours is
   # called beside V. (TAKE_CAR_FAR: how far is far, 100 m.)
@@ -3004,9 +3019,8 @@ take_car() {
     $run pilot run tools/pilot/routines/summon-car.pilot >"$out/$log-summon.log" 2>&1 ||
       fail "$name did not call its other car: $(tail -2 "$out/$log-summon.log" | tr '\n' ' ')"
     $report 60 'garage cars: ours [^ ]+ .* said parked' garage cars
-    $ask car summons ours
+    car_comes "$ask"
     [ "$car" != none ] || fail "$name's other car is not in its world"
-    $ask here position
   fi
   read -r gap tx ty tz yaw < <(awk -v c="$car" -v h="$here" 'BEGIN {
     split(c, p, " "); split(h, q, " ")
