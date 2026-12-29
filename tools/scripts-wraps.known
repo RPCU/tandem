@@ -173,6 +173,7 @@ MinimapPOIMappinController.Update 2b41376be0f0 2.51
 MinimapPOIMappinController.UpdateIcon 85f27a59e444 2.51
 NPCPoiseListener.OnStatPoolMinValueReached 7da1597a30c6 2.51
 NPCPuppet.CompileScannerChunks 012ac202dd31 2.51
+NPCPuppet.HandleRagdollOnDeath af87554d23c7 ?
 NPCPuppet.Kill f0cd49dfcce7 2.51
 NPCPuppet.KillIfUnderwater 3c95c9e41f6f 2.51
 NPCPuppet.OnGameAttached 4bc6ccd3ac71 2.51
