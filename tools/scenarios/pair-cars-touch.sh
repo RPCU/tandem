@@ -8,7 +8,7 @@
 # To look at: pair-cars-4: the two cars nose to side, whole, on both screens.
 TOUCH_SPEED=${TOUCH_SPEED:-4} # pair-cars-ram: 9
 ensure host
-# Ours into its car first, then the guest 45 m up the road from it: placed from
+# Ours into its car first, then the guest up the road from it: placed from
 # the lane's fixture, the two cars stood 50 m apart the wrong way round, ours by
 # the parapet (2026-12-29).
 at jumps-street
@@ -18,10 +18,11 @@ partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 cmd police off
 pcmd police off
-pat "$(awk '{ printf "%.2f 1907.55 %.2f -90", $1 + 45, 62.84 + 0.022 * ($1 + 45 + 918.99) + 0.3 }' <<<"$from_at")"
-# (Its car was out already, 5 to 20 m from ours, and stays there when called: our car
-# drove by it, five runs, 2026-12-29. So another one, beside it.)
-TAKE_CAR_FAR=20 take_car partner
+# (A called car comes to a spot of the game's own, 35 to 45 m down the road from V,
+# or beside it: with V 45 m from our car it came beside ours, 5 to 19 m off, in most
+# tries. With V 85 m off either place will do; it takes the car where it stands.)
+pat "$(awk '{ printf "%.2f 1907.55 %.2f -90", $1 + 85, 62.84 + 0.022 * ($1 + 85 + 918.99) + 0.3 }' <<<"$from_at")"
+TAKE_CAR_FAR=60 take_car partner
 await_value driver '~' ' seat_front_left ' 30 mounted player "$pid"
 await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
 # car_health ours|partner: how whole that game says its own car is, 0 to 1.
