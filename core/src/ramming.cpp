@@ -168,27 +168,20 @@ proto::Vec3 Toward(const Body &it, const proto::Vec3 &said, const proto::Vec3 &t
   proto::Vec3 way{};
   if (!Way(it, said, their, back, seconds, way))
     return it.at;
-  const auto after = [&] {
-    return proto::Vec3{it.at.x + way.x * seconds, it.at.y + way.y * seconds,
-                       it.at.z + way.z * seconds};
-  };
   if (back && ours && Finite(*ours)) {
+    // As slow at our car as leaves it kSlow to stop; nearer than kOff it eases
+    // off. (Only its own way at us is cut: it does not run ahead of our car, which
+    // may hit it again.)
     const auto is = beside::Between(Whole(*ours, ours->at), Whole(it, it.at));
-    const proto::Vec3 goes{ours->at.x + ours->velocity.x * seconds,
-                           ours->at.y + ours->velocity.y * seconds, ours->at.z};
-    if (beside::Between(Whole(*ours, goes), Whole(it, after())).gap < kOff) {
-      const float toward = (ours->velocity.x - way.x) * is.x + (ours->velocity.y - way.y) * is.y;
-      const float most = is.gap > kOff ? (is.gap - kOff) / std::max(seconds, kSlow) : -kEase;
-      // (Its own way at us is cut, and it eases off: it does not run ahead of
-      // our car, which may hit it again.)
-      const float own = std::max(0.f, -(way.x * is.x + way.y * is.y));
-      if (const float cut = std::min(toward - most, own + kEase); cut > 0.f) {
-        way.x += is.x * cut;
-        way.y += is.y * cut;
-      }
+    const float toward = (ours->velocity.x - way.x) * is.x + (ours->velocity.y - way.y) * is.y;
+    const float most = is.gap > kOff ? (is.gap - kOff) / std::max(seconds, kSlow) : -kEase;
+    const float own = std::max(0.f, -(way.x * is.x + way.y * is.y));
+    if (const float cut = std::min(toward - most, own + kEase); cut > 0.f) {
+      way.x += is.x * cut;
+      way.y += is.y * cut;
     }
   }
-  return after();
+  return {it.at.x + way.x * seconds, it.at.y + way.y * seconds, it.at.z + way.z * seconds};
 }
 
 proto::Quat Turned(const proto::Quat &is, const proto::Quat &said, float seconds) {
