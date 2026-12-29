@@ -19,7 +19,9 @@ pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 cmd police off
 pcmd police off
 pat "$(awk '{ printf "%.2f 1907.55 %.2f -90", $1 + 45, 62.84 + 0.022 * ($1 + 45 + 918.99) + 0.3 }' <<<"$from_at")"
-take_car partner
+# (Its car was out already, 5 to 20 m from ours, and stays there when called: our car
+# drove by it, five runs, 2026-12-29. So another one, beside it.)
+TAKE_CAR_FAR=20 take_car partner
 await_value driver '~' ' seat_front_left ' 30 mounted player "$pid"
 await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
 # car_health ours|partner: how whole that game says its own car is, 0 to 1.
@@ -44,8 +46,7 @@ query stood car player "$pid"
 query from_at position
 gap=$(awk -v a="$from_at" -v b="$stood" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.0f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }')
 note "our car $gap m from the guest's"
-expect_value "$gap" '<=' 150
-expect_value "$gap" '>=' 25
+[ "$gap" -ge 25 ] && [ "$gap" -le 150 ] || fail "staging: the two cars stand $gap m apart, wanted 25 to 150"
 pquery stands0 position
 {
   echo 'limit 60'
