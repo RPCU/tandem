@@ -57,9 +57,9 @@ public abstract class VmStubsRamming {
   }
 
   // As core's (tests/ramming_test.cpp).
-  public static func TandemRamRules_Next(phase: Int32, rams: Bool, soon: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool, presses: Bool) -> Int32 {
+  public static func TandemRamRules_Next(phase: Int32, rams: Bool, soon: Bool, comes: Bool, hit: Bool, touch: Float, bike: Bool, since: Float, gap: Float, turned: Float, speed: Float, clear: Bool, seen: Bool, presses: Bool) -> Int32 {
     if phase == 0 {
-      return rams ? 1 : 0;
+      return rams || comes ? 1 : 0;
     }
     if speed > 60.0 {
       return 5;
@@ -69,7 +69,7 @@ public abstract class VmStubsRamming {
     }
     switch phase {
       case 1:
-        return touch >= 1.5 || soon || rams && touch > 0.0 ? 2 : (rams || since < 0.25 ? 1 : (gap <= 0.2 ? 0 : 3));
+        return touch >= 1.5 || soon || comes || rams && touch > 0.0 ? 2 : (rams || since < 0.25 ? 1 : (gap <= 0.2 ? 0 : 3));
       case 2:
         return touch > 0.0 || presses || since < (hit ? 0.6 : 0.3) ? 2 : 3;
     }
@@ -77,6 +77,10 @@ public abstract class VmStubsRamming {
       return 2;
     }
     return gap <= 0.2 ? 0 : (clear && since >= 15.0 ? 4 : 3);
+  }
+
+  public static func TandemRamRules_Comes(ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, theirs: Vector4, theirsVelocity: Vector4, theirsYaw: Float, bike: Bool) -> Bool {
+    return TandemVmGetInt("vmComes") == 1;
   }
 
   public static func TandemRamRules_Presses(is: Vector4, yaw: Float, bike: Bool, said: Vector4, their: Vector4, ours: Vector4, oursVelocity: Vector4, oursYaw: Float, ourBike: Bool, seconds: Float) -> Bool {
@@ -224,6 +228,17 @@ public class TandemVmTestRamming {
     TandemVmTestRamming.Round(moves, 10.1);
     TandemVmTestRamming.Round(moves, 10.2);
     TandemVmEqualInt(TandemVmGetInt("vmTaken"), 1, "taken into the physics");
+  }
+
+  // A slow one that comes at ours: its weight back, then left to itself, no ram told.
+  public static func TestASlowOneIsLetGoToo() -> Void {
+    let moves = TandemVmTestRamming.Moves();
+    TandemVmSetInt("vmComes", 1);
+    TandemVmAssert(TandemVmTestRamming.Round(moves, 10.0), "taken here");
+    TandemVmEqualInt(moves.m_movers[0].ram, 1, "its weight back");
+    TandemVmTestRamming.Round(moves, 10.03);
+    TandemVmEqualInt(moves.m_movers[0].ram, 2, "free before the touch");
+    TandemVmSetInt("vmComes", 0);
   }
 
   // The engine tells no touch: our car's own jolt says the hit; its brakes do not.

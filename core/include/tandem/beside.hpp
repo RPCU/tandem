@@ -50,6 +50,9 @@ proto::Vec3 Landing(const Box &ours, const Box &it);
 // is not moved by us, whoever drives into it.
 inline constexpr float kNear = 1.0f;
 inline constexpr float kOver = 2.0f;
+// ... but a graze of their sides is no contact: the boxes are this much too wide, or a
+// copy that goes by is stopped at our nose.
+inline constexpr float kAcross = 0.15f;
 proto::Vec3 Step(const Box &ours, const proto::Vec3 &is, const Box &it, float told, float seconds);
 
 // Before its place jumps, a copy leaves what it touches: a jump takes the

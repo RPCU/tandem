@@ -93,6 +93,19 @@ bool Soon(const Body &ours, const Body &theirs) {
          (Meets(ours, theirs, kSoon, closing, way, kGraze) && Along(closing, way) >= kRam);
 }
 
+bool Comes(const Body &ours, const Body &theirs) {
+  if (theirs.bike || !Finite(ours) || !Finite(theirs))
+    return false;
+  auto a = Whole(ours, ours.at), b = Whole(theirs, theirs.at);
+  a.halfWidth -= kGraze / 2.f;
+  b.halfWidth -= kGraze / 2.f;
+  const auto is = beside::Between(a, b);
+  const float own = -(theirs.velocity.x * is.x + theirs.velocity.y * is.y);
+  const float closing = own + ours.velocity.x * is.x + ours.velocity.y * is.y;
+  return own >= kComes && closing >= kComes && closing <= kComesMost &&
+         is.gap < kTight + kBefore * closing;
+}
+
 float Jolt(float before, float now, float seconds) {
   const float by = std::abs(before - now);
   return seconds > 0.f && by >= kJolt && by >= kNoBrakes * seconds ? by : 0.f;
@@ -100,7 +113,7 @@ float Jolt(float before, float now, float seconds) {
 
 Then Next(Phase phase, const Now &now) {
   if (phase == Phase::Held)
-    return now.rams ? Then::Loose : Then::Held;
+    return now.rams || now.comes ? Then::Loose : Then::Held;
   if (!(now.speed <= kTooFast))
     return Then::TooFast;
   if (!(now.gap <= kLost) && now.clear)
@@ -108,7 +121,7 @@ Then Next(Phase phase, const Now &now) {
   const bool there = now.gap <= kThere && now.turned <= kTurned;
   switch (phase) {
   case Phase::Loose:
-    if (now.touch >= kHit || now.soon || (now.rams && now.touch > 0.f))
+    if (now.touch >= kHit || now.soon || now.comes || (now.rams && now.touch > 0.f))
       return Then::Free;
     if (now.rams || now.since < kLooseFor)
       return Then::Loose;

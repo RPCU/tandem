@@ -960,14 +960,15 @@ public class TandemVehicleMoves {
         wheels.HitUntold(id, this.m_oursLast2);
       }
     }
-    if moved.ram == 0 && (!rams || this.InGround(moved, said, now)) {
+    let comes = moved.ram < 2 && IsDefined(ours) && TandemRamRules.Comes(at, going, yaw, ourBike, said, their, body.GetWorldYaw(), bike);
+    if moved.ram == 0 && (!rams && !comes || this.InGround(moved, said, now)) {
       return false;
     }
     let faces = body.GetWorldOrientation();
     let speed = moved.ram > 0 ? Vector4.Length(body.GetLinearVelocity()) : 0.0;
     let gap = Vector4.Distance(is, said - their * seconds);
     let soon = rams && TandemRamRules.Soon(at, going, yaw, ourBike, from, their, body.GetWorldYaw(), bike);
-    let next = TandemRamRules.Next(moved.ram, rams, soon, moved.ramHit, touch, bike, now - moved.ramAt, gap, TandemRamRules.Angle(faces, turn), speed, moved.ram < 2 || this.IsClear(moved.body, said, at), moved.ram < 3 || TandemSight.Seen(this.system.GetGameInstance(), body, 1.5, 2.5), moved.ram > 1 && IsDefined(ours) && TandemRamRules.Presses(is, body.GetWorldYaw(), bike, said, their, at, going, yaw, ourBike, seconds));
+    let next = TandemRamRules.Next(moved.ram, rams, soon, comes, moved.ramHit, touch, bike, now - moved.ramAt, gap, TandemRamRules.Angle(faces, turn), speed, moved.ram < 2 || this.IsClear(moved.body, said, at), moved.ram < 3 || TandemSight.Seen(this.system.GetGameInstance(), body, 1.5, 2.5), moved.ram > 1 && IsDefined(ours) && TandemRamRules.Presses(is, body.GetWorldYaw(), bike, said, their, at, going, yaw, ourBike, seconds));
     if next == 0 {
       return this.Unram(moved);
     }
@@ -1045,6 +1046,17 @@ public class TandemVehicleMoves {
     moved.ram = next;
   }
 
+  // (log) A copy by its id, and whether our V sees it.
+  private func NameOf(id: EntityID) -> String {
+    return this.WhoseCar(id, GameInstance.FindEntityByID(this.system.GetGameInstance(), id) as VehicleObject);
+  }
+
+  private func InSight(id: EntityID) -> Bool {
+    let game = this.system.GetGameInstance();
+    let body = GameInstance.FindEntityByID(game, id) as VehicleObject;
+    return IsDefined(body) && TandemSight.Seen(game, body, 1.5, 2.5);
+  }
+
   // A copy as the log names it.
   private func WhoseCar(id: EntityID, body: ref<VehicleObject>) -> String {
     let player = this.system.LastCarOwnerOf(id);
@@ -1081,7 +1093,7 @@ public class TandemVehicleMoves {
       TandemDegraded.Fallback("ram too fast", s"body \(EntityID.ToDebugStringDecimal(moved.body)) our car hit read \(speed) m/s, \(gap) m from its place: held again");
       TandemNative.Log(s"vehicles: the car we hit read \(speed) m/s: held again, a wall");
     } else {
-      TandemNative.LogDebug(s"vehicles: the car we hit is put back, \(gap) m off its driver's word");
+      TandemNative.LogDebug(s"vehicles: the car we hit is put back, \(gap) m off its driver's word (\(this.NameOf(moved.body)), \(this.InSight(moved.body) ? "in our sight" : "out of it"))");
     }
   }
 

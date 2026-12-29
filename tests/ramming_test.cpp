@@ -659,9 +659,7 @@ TEST_CASE("ramming: a bike that rides past our standing car keeps its way") {
 }
 
 TEST_CASE("ramming: a bike that grazes our standing car's box is not let go") {
-  // wheels-pass-by, 2026-12-29: 1.8 m beside our V, who sits 0.4 m off our car's
-  // middle, is 1.35 m beside that: let go there it hit us at 6.6 to 7.4 m/s, held
-  // it rode by. Our car, or the bike, a little askew too.
+  // 0.05 to 0.15 m of the boxes' widths. Our car a little askew too.
   for (const float x : {1.35f, 1.45f, -1.35f})
     for (const float yaw : {0.f, 3.f, -4.f}) {
       CAPTURE(x);
@@ -762,12 +760,28 @@ TEST_CASE("ramming: a slow car that comes at ours touches it with its weight, no
       const bool rams = ramming::Rams(ours, word);
       ramming::Now now{
           .rams = rams, .soon = rams && ramming::Soon(ours, word), .since = since, .seen = true};
+      now.comes = ramming::Comes(ours, word);
       const auto next = static_cast<Phase>(ramming::Next(phase, now));
       since = next == phase ? since + 1.f / 30.f : 0.f;
       phase = next;
     }
     CHECK(phase == Phase::Free);
   }
+}
+
+TEST_CASE("ramming: only one that comes at ours slowly is let go for it") {
+  const auto ours = Car(0, 0, 0);
+  // Standing against it, going by, going off, a bike (it would fall), a ram's speed.
+  CHECK_FALSE(ramming::Comes(ours, Car(0, -5.8f, 0)));
+  CHECK_FALSE(ramming::Comes(ours, Car(2.2f, -2, 4)));
+  CHECK_FALSE(ramming::Comes(ours, Car(1.8f, -6, 4)));
+  CHECK_FALSE(ramming::Comes(ours, Car(0, -5.8f, -2)));
+  CHECK_FALSE(ramming::Comes(Car(0, 0, -2), Car(0, -5.8f, 0)));
+  CHECK_FALSE(ramming::Comes(ours, Car(0, -6, 8)));
+  auto bike = Car(0, -4.2f, 2);
+  bike.bike = true;
+  CHECK_FALSE(ramming::Comes(ours, bike));
+  CHECK(ramming::Comes(ours, Car(0, -5.9f, 1)));
 }
 
 TEST_CASE("ramming: two cars that pass 0.2 m apart at 15 m/s each pass") {

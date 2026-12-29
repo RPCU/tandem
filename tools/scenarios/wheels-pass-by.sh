@@ -3,16 +3,20 @@
 # vehicle-combat.md, "Two players' cars". Taken for a car, the bike counted as
 # about to be hit, was let go, stopped, and was put on 12 m a second later
 # (wheels-copy-jumps, 13 passes of 13, 2026-12-28). The mock player's bike goes
-# back and forth 1.8 m beside our V along the road (--drive-beside): 1.35 m off our
-# car's middle, as V sits beside that; our car's side is 1.05 m off it, the bike's
-# 0.45: a graze by the boxes, none by the bodies. Let go there it fell into our car
-# on every pass (2026-12-29).
+# back and forth 1.8 m beside our V along the road (--drive-beside), clear of
+# our car as long as that stands along the road: across it by 33 to 47 degrees, as an
+# earlier scenario had left it, each pass was a real hit (every red run of 2026-12-29;
+# along it, the green ones).
 # To look at: wheels-pass-by: our car as it stood, the bike beside it or gone by.
 ensure host
 cmd god on
 cmd police off
 at jumps-street
-take_car
+# (Another one than the last scenario left, called: it comes along the road.)
+TAKE_CAR_FAR=0 take_car
+query placed position
+askew=$(awk '{ a = $4 + 90; a = a < 0 ? -a : a; while (a > 90) a = a > 180 ? a - 180 : 180 - a; printf "%.1f", a }' <<<"$placed")
+awk -v a="$askew" 'BEGIN { exit !(a <= 10) }' || fail "staging: our car stands $askew degrees off the road"
 mark
 # no ground: --drive-road is the road's height for the mock's bike, no spot of ours
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --drive-beside 1.8 --drive-road -918.99,62.84,0.022 --vehicle Vehicle.v_sportbike2_arch_player --drive-seconds 90 --body female

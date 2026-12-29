@@ -40,12 +40,20 @@ bool Rams(const Body &ours, const Body &theirs, float ahead = kAhead);
 // in each frame after the touch it was pressed into our car, which left at 14.7 m/s
 // from one that came at 9.4 (pair-cars-ram, 2026-12-29).
 // One that comes at ours, and only it: not for a graze. The two boxes overlap by
-// more than kGraze across its way, or it is let go by its touch alone: a bike that
-// rode by 1.35 m beside our car's middle, let go, fell into it on every pass
-// (wheels-pass-by, 2026-12-29).
+// more than kGraze across its way, or it is let go by its touch alone.
 inline constexpr float kSoon = 0.12f;
 inline constexpr float kGraze = 0.5f;
 bool Soon(const Body &ours, const Body &theirs);
+
+// One that comes at ours, a car, slower than kSoon is sure to see before the bodies
+// touch (kComesMost): let go for it kBefore ahead, by the bodies' length. Held, its
+// touch was a blow (6.1 m/s to our standing car from 4.4, pair-cars-touch,
+// 2026-12-29). A bike is not: nobody holds it up here. Nor one that stands, whoever
+// comes at it: it is its owner's.
+inline constexpr float kBefore = 0.15f;
+inline constexpr float kComes = 0.3f; // m/s
+inline constexpr float kComesMost = 4.5f;
+bool Comes(const Body &ours, const Body &theirs);
 
 enum class Phase : std::int32_t {
   Held = 0,  // where its driver says, no weight
@@ -95,6 +103,7 @@ inline constexpr float kTooFast = 60.0f;
 struct Now {
   bool rams{};   // our car is about to touch it
   bool soon{};   // ... within kSoon
+  bool comes{};  // it is about to touch ours, slowly (Comes)
   bool hit{};    // free: our car has touched it since
   float touch{}; // our car's touch since the last frame (0: none)
   bool bike{};

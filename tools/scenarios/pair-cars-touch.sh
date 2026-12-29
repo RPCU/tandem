@@ -85,6 +85,7 @@ if [ "$TOUCH_SPEED" -ge 7 ]; then
   copy=$(since | grep -aoE 'hit frame: physics state [0-9]+, it goes [0-9.]+' | grep -oE '[0-9.]+$' | most)
   got=$({
     psince | grep -aoE 'hit frame: .* ours [0-9.]+ ?' | grep -oE '[0-9.]+ ?$'
+    psince | grep -aoE 'near frame: .* ours [0-9.]+,' | grep -oE '[0-9.]+,$' | tr -d ,
     psince | grep -aE "after it touched player 1's" | grep -oE '[0-9.]+ m/s left' | grep -oE '^[0-9.]+'
   } | most)
   note "the hit: ours came at ${came:-?} m/s, the copy left at ${copy:-?}, the guest's own car at ${got:-?}; the guest's game: $(psince | grep -aoE "(our car was pushed: its speed changed by [0-9.]+|player 1's car pushed ours|our car hit player 1's car)" | head -4 | tr '\n' ';')"
@@ -92,14 +93,14 @@ if [ "$TOUCH_SPEED" -ge 7 ]; then
   expect_value "$got" '>=' 1
   expect_value "$got" '<=' "$came"
   expect_value "$got" '<=' "$(awk -v c="$copy" 'BEGIN { print c + 3 }')"
-  # Hit by our copy's own weight, or the push our game told: never both.
-  if psince | has "vehicles: our car hit player 1's car"; then
-    reject_partner "wheels: player 1's car pushed ours"
-  else
+  # Hit by our copy's own weight, by the push our game told, or by both within the
+  # bounds above (what is missing of a push is told: BumpLedger).
+  if ! psince | has "vehicles: our car hit player 1's car"; then
     expect_partner "wheels: player 1's car pushed ours" 1
   fi
   # Led there in our sight, no jump of it (4.0 and 2.6 m, 2026-12-29).
-  puts=$(since | grep -aoE 'the car we hit is put back, [0-9.]+' | grep -oE '[0-9.]+$' | most)
+  # (The guest's car: a street car we met on the way is its own game's to drive off.)
+  puts=$(since | grep -aE "the car we hit is put back, .*\(player $pid's" | grep -aoE 'put back, [0-9.]+' | grep -oE '[0-9.]+$' | most)
   expect_value "${puts:-0}" '<=' 1
   pquery stands1 position
   query seen_at car player "$pid"

@@ -252,9 +252,13 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   physics' again at any touch, or while its driver's word leads into ours
   (`Presses`): a body given a place each frame is carried on past it by a third of its
   speed, and behind our rolling car it crept in and threw it (14.5 to 20.5 m/s in a
-  frame, 2026-12-29). A push below the 2.5 m/s is felt by the push told alone
-  (`BumpLedger`), not by the held copy, which stops at our car: weaker, a part of the
-  same limit. For 2 s after a hit the debug log has each copy within 7 m, its phase and
+  frame, 2026-12-29). A car that comes at ours slower than a ram is let go
+  too, just before the bodies touch (`Comes`): held, its touch gave our standing car
+  6.1 m/s. It pushes with what it rolls on with, no engine behind it, and by the push
+  told (`BumpLedger`); a bike stays held (nobody holds it up here), and so does a copy
+  our own car comes at that slowly: the limit above. One whose driver's word is in our
+  ground stays held as well, and its touch can be a blow (10.2 m/s, 7.2 taken back,
+  a car called beside another player's, 2026-12-29). For 2 s after a hit the debug log has each copy within 7 m, its phase and
   place (`near frame`). Not there after 15 s, 1 s unseen, or over 12 m
   off, it is put there by a teleport, which has no speed, once nothing stands there
   (`IsClear`). Over 60 m/s it is held again, a wall (`ram too fast`,

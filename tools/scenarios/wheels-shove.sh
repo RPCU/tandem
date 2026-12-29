@@ -43,7 +43,15 @@ $game pilot stop >/dev/null 2>&1 || true # (it would push on)
 shot wheels-shove-hit
 # How far it went while free, by its own line: asked for at the touch it had
 # gone 0.06 m, and 1.03 m half a second later (2026-12-27).
-expect 'vehicles: the car we hit is (led|put) back, [0-9.]+ m off' 10
+# (It is not led into our car: with ours in its way it waits, right, 7.3 and 3.4 m off,
+# 2026-12-29. Then our V leaves its car, that car goes, and it is led back.)
+if ! await 'vehicles: the car we hit is (led|put) back, [0-9.]+ m off' 10 >/dev/null; then
+  note "our car stands in its way: taken away"
+  wait "$driver" || true
+  $game pilot run tools/pilot/routines/leave-car.pilot >"$out/pilot-leave.log" 2>&1 || true
+  cmd garage summon other
+  expect 'vehicles: the car we hit is (led|put) back, [0-9.]+ m off' 15
+fi
 went=$(since | grep -oE 'the car we hit is (led|put) back, [0-9.]+' | grep -oE '[0-9.]+$' | head -1)
 wait "$driver" || true
 pause 5 # settle: led back (at most 4 s once free for 0.6 s)

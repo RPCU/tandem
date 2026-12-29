@@ -66,6 +66,8 @@ proto::Vec3 Landing(const Box &ours, const Box &it) {
 }
 
 proto::Vec3 Step(const Box &ours, const proto::Vec3 &is, const Box &it, float told, float seconds) {
+  Box slim = ours;
+  slim.halfWidth -= kAcross;
   Box now = it;
   now.at = is;
   if (!Finite(is) || !Finite(it.at) || !std::isfinite(told) || !(seconds > 0.f))
@@ -81,7 +83,7 @@ proto::Vec3 Step(const Box &ours, const proto::Vec3 &is, const Box &it, float to
   }
   Box next = it;
   next.at = {is.x + by.x, is.y + by.y, is.z + by.z};
-  const auto apart = Between(ours, next);
+  const auto apart = Between(slim, next);
   // Only its own way toward us is cut short.
   const float toward = -(by.x * apart.x + by.y * apart.y);
   const float cut = std::min(-apart.gap, toward);
