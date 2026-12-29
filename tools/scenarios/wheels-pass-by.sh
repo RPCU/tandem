@@ -14,9 +14,6 @@ cmd police off
 at jumps-street
 # (Another one than the last scenario left, called: it comes along the road.)
 TAKE_CAR_FAR=0 take_car
-query placed position
-askew=$(awk '{ a = $4 + 90; a = a < 0 ? -a : a; while (a > 90) a = a > 180 ? a - 180 : 180 - a; printf "%.1f", a }' <<<"$placed")
-awk -v a="$askew" 'BEGIN { exit !(a <= 10) }' || fail "staging: our car stands $askew degrees off the road"
 mark
 # no ground: --drive-road is the road's height for the mock's bike, no spot of ours
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --drive-through --drive-beside 1.8 --drive-road -918.99,62.84,0.022 --vehicle Vehicle.v_sportbike2_arch_player --drive-seconds 90 --body female
@@ -24,6 +21,10 @@ expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect 'seated in seat_front_left' 40
 pause 10 # settle: its first turns: it aims at where it first heard our V, 67 m off, then at where V is, a jump of its word (2026-12-29)
+# (Our V's yaw is its car's once it sits: read as it got in, it faced the door.)
+query placed position
+askew=$(awk '{ a = $4 + 90; a = a < 0 ? -a : a; while (a > 90) a = a > 180 ? a - 180 : 180 - a; printf "%.1f", a }' <<<"$placed")
+awk -v a="$askew" 'BEGIN { exit !(a <= 10) }' || fail "staging: our car stands $askew degrees off the road"
 mark
 # The street drives into a car that stands in its lane (moved 2.1 and 5.4 m,
 # 2026-12-29): how far ours moved is judged over 10 s in which no car of the street

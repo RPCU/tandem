@@ -2983,7 +2983,7 @@ car_comes() {
   while :; do
     "$1" car summons ours
     "$1" here position
-    [ -n "${TAKE_CAR_FAR:-}" ] && [ "$car" != none ] || return 0
+    [ "${TAKE_CAR_FAR:-0}" != 0 ] && [ "$car" != none ] || return 0
     ! awk -v c="$car" -v h="$here" -v far="$TAKE_CAR_FAR" 'BEGIN { split(c, p, " "); split(h, q, " "); exit !((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2 > far * far) }' || ((SECONDS - since_s >= 20)) || {
       sleep 1 # settle: asked again, no line says it has come
       continue
@@ -3011,7 +3011,7 @@ take_car() {
   [ "$car" != none ] || fail "$name's car is not in its world"
   # Left far off by an earlier drive (a car called while one is out stays where
   # that one is, against a wall 230 m away, 2026-12-26): another of ours is
-  # called beside V. (TAKE_CAR_FAR: how far is far, 100 m.)
+  # called beside V. (TAKE_CAR_FAR: how far is far, 100 m; 0: always another.)
   if awk -v c="$car" -v h="$here" -v far="${TAKE_CAR_FAR:-100}" 'BEGIN { split(c, p, " "); split(h, q, " "); exit !((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2 > far * far) }'; then
     note "$name's car is over ${TAKE_CAR_FAR:-100} m off: another one called"
     if [ "$who" = partner ]; then pcmd garage summon other; else cmd garage summon other; fi
