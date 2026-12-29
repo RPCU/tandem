@@ -455,6 +455,24 @@ public class TandemVmTestPuppets {
     TandemVmSetInt("ragdoll", 0);
   }
 
+  // Dead to our game (a boss's finisher), which turns its ragdoll on and arms it: off
+  // again, none armed; an NPC's stays the game's.
+  public static func TestDeadToOurGameItNeverRagdolls() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let body = new VmDeadNpc();
+    TandemVmPlace(body, EntityID.FromHash(9101ul), new Vector4(0.0, 5.0, 0.0, 1.0), 0.0);
+    let puppet = system.VmTestPuppet(5u, body);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmSetInt("ragdoll", 2);
+    TandemPuppetDriving.KeepBody(system, puppet, entities, false);
+    TandemVmEqualInt(TandemVmGetInt("ragdoll"), 1, "off, dead or not");
+    TandemVmSetStr("logAll", "");
+    body.VmTestDies();
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "no ragdoll of the game's armed"), "none armed");
+    TandemVmSetInt("ragdoll", 0);
+  }
+
   // The idle one back on it at once after that: handed over no second time, a new
   // body, said.
   public static func TestTheIdleOneBackAgain() -> Void {
@@ -900,5 +918,15 @@ public final func SetDisableRagdoll(disableRagdoll: Bool, opt force: Bool, opt l
     wrappedMethod(disableRagdoll, force, leaveRagdollEnabled);
   } else {
     TandemVmSetInt("ragdoll", disableRagdoll ? 1 : 2);
+  }
+}
+
+public class VmDeadNpc extends VmNpc {
+  public const func IsDead() -> Bool {
+    return true;
+  }
+
+  public func VmTestDies() -> Void {
+    this.HandleRagdollOnDeath(true);
   }
 }

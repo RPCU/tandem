@@ -573,6 +573,9 @@ protected func PlayHitReactionAction(context: ScriptExecutionContext) -> Bool {
 protected cb func OnRagdollEnabledEvent(evt: ref<RagdollNotifyEnabledEvent>) -> Bool {
   TandemNative.HookRan(n"HitReactions.NPCPuppet.OnRagdollEnabledEvent");
   let result = wrappedMethod(evt);
+  if this.tandemPartner != 0u {
+    TandemNative.Log(s"player \(this.tandemPartner): its body starts to ragdoll (component on \(this.TandemRagdollOn()), dead to our game \(this.IsDead()))");
+  }
   // A body long at rest, its ragdoll started anew (Corpses.reds): no news.
   if this.tandemRagdollAgain {
     this.tandemRagdollAgain = false;

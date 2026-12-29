@@ -280,9 +280,15 @@ public abstract class TandemPuppetDriving {
   // ragdoll already is let end (WatchLost). Set for as long as it is a partner's body,
   // never set back: such a body is deleted as it stops being one (System.reds Leave).
   private static func NoRagdoll(puppet: ref<TandemPuppet>, body: ref<NPCPuppet>) -> Void {
-    if IsDefined(body) && body.TandemRagdollOn() && !body.IsRagdolling() && !body.IsDead() {
+    if !IsDefined(body) {
+      return;
+    }
+    body.tandemPartner = puppet.player;
+    // (One dead to our game too: a boss's finisher ends so, and its death turns the
+    // component on, boss-cerberus 2026-12-29.)
+    if body.TandemRagdollOn() && !body.IsRagdolling() {
       body.SetDisableRagdoll(true);
-      TandemNative.LogDebug(s"player \(puppet.player): its body's ragdoll off");
+      TandemNative.LogDebug(s"player \(puppet.player): its body's ragdoll off\(body.IsDead() ? " (dead to our game)" : "")");
     }
   }
 
@@ -475,4 +481,21 @@ public abstract class TandemPuppetDriving {
   public static func ArrivalFade() -> Float {
     return 0.8;
   }
+}
+
+// The player whose body this is (NoRagdoll; 0: an NPC's).
+@addField(NPCPuppet)
+public let tandemPartner: Uint32;
+
+// Vanilla's ragdoll of one dead or beaten: armed 0.2 s later, it starts at the next
+// thing the body meets or its next move. A partner's, downed by our boss's finisher,
+// lay by its player's poses until then: 5.7 and 12.5 s later, or 30.1 s, as its player
+// got up (2026-12-29). job thread safe: it only reads.
+@wrapMethod(NPCPuppet)
+protected final func HandleRagdollOnDeath(handleUncontrolledMovement: Bool) -> Void {
+  if this.tandemPartner != 0u {
+    TandemNative.Log(s"player \(this.tandemPartner): its body dead or beaten to our game (dead \(this.IsDead())): no ragdoll of the game's armed");
+    return;
+  }
+  wrappedMethod(handleUncontrolledMovement);
 }

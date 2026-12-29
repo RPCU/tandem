@@ -495,9 +495,14 @@ again`): out and in. The driver of the car our V rides in too: its empty
   **What took it was the engine's ragdoll** in both runs read for it (soak-host, traffic-hack
   2026-12-27: vanilla's ragdoll damage, its `StartRagdollDamageEvent` 0.30 s after an impact,
   followed the loss, by 0.33 to 0.53 s in most, our log's `another V's own hit … (type 0)`): on our
-  game alone, by a car it touches (deduced), and nothing gets it up with its brain
+  game alone, by a car it touches (`pair-car-partner`), and nothing gets it up with its brain
   off. So a partner's body has its ragdoll component off (`NoRagdoll`, looked at each
-  tick): its falls are its player's poses. Not yet run in game (`puppet-no-ragdoll`).
+  tick): its falls are its player's poses (`puppet-no-ragdoll`). One our boss's finisher
+  downs is dead to our game too (deduced), and vanilla's death turns the component on and arms
+  a ragdoll at the next collision (`HandleRagdollOnDeath`): it began 5.7, 12.5 or
+  30.1 s after the pair, as its player got up or its body moved, and was built again (boss-cerberus,
+  2026-12-29). None is armed on a partner's body, dead or not; `its body starts to
+  ragdoll` dates one that begins all the same. Not yet run in game.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck
