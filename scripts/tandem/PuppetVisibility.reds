@@ -534,7 +534,7 @@ public class TandemVisibility {
     let seated = TandemVisibility.Sits(npc);
     for part in back.wasOn {
       if IsDefined(part) && !TandemVisibility.PartIsOn(part) {
-        if seated && IsDefined(part as TargetingComponent) {
+        if seated && TandemVisibility.SeatsKeepOff(part) {
           kept = true;
         } else {
           off += " " + NameToString(part.GetName());
@@ -575,13 +575,19 @@ public class TandemVisibility {
   private func AfterItsSeat(back: ref<TandemAbsentBody>, npc: ref<NPCPuppet>, kept: Bool, now: Float) -> Void {
     if NotEquals(kept, back.seatKeeps) {
       back.seatKeeps = kept;
-      TandemNative.LogDebug(s"visibility: npc \(EntityID.ToDebugString(back.id)) \(TandemNames.Of(npc.GetRecordID())): its targeting parts are \(kept ? "off in its seat: the game's, looked at again once it is out" : "on again")");
+      TandemNative.LogDebug(s"visibility: npc \(EntityID.ToDebugString(back.id)) \(TandemNames.Of(npc.GetRecordID())): the parts a seat keeps off are \(kept ? "off in its seat: the game's, looked at again once it is out" : "on again")");
     }
     if kept {
       back.again = false;
       ArrayPush(this.m_back, back);
       ArrayPush(this.m_backAt, now + 1.0);
     }
+  }
+
+  // Off in a seat whatever we switch: its targeting parts, and its ragdoll (asked
+  // twice, off both times, a passenger of the street, pair-photo-mode 2026-12-29).
+  private static func SeatsKeepOff(part: ref<IComponent>) -> Bool {
+    return IsDefined(part as TargetingComponent) || Equals(part.GetName(), n"RagdollComponent");
   }
 
   private static func Sits(npc: ref<NPCPuppet>) -> Bool {

@@ -12,6 +12,8 @@ pause 5 # settle: the street's people come round the two Vs
 for who in host partner; do
   mark
   pmark
+  # The other V looks at the one who poses, for the picture.
+  if [ $who = host ]; then aim_at_partner partner; else aim_at_partner ours; fi
   # N opens photo mode, Esc closes it.
   if [ $who = host ]; then
     $game key 49 >/dev/null
