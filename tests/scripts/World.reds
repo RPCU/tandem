@@ -40,6 +40,7 @@ native func TandemVmAction(name: CName, type: gameinputActionType, value: Float)
 // The scene: its systems, then entities placed in it.
 public abstract class VmScene {
   public static func Reset() -> Void {
+    TandemVmSet("GetPhotoModeSystem", new VmPhotoMode());
     TandemVmSet("GetStatusEffectSystem", new VmStatusEffects());
     TandemVmSet("GetStatPoolsSystem", new VmStatPools());
     TandemVmSet("GetScriptableSystemsContainer", new VmSystems());

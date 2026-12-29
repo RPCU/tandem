@@ -2934,6 +2934,10 @@ public class TandemNpcs {
   // rider (1). One our V sees that is not placed in the world is announced
   // though covered (npcs::AdmitNew: a person one V sees exists for both).
   private func AdmitOf(npc: ref<NPCPuppet>, hides: Bool, carrier: ref<VehicleObject>) -> Int32 {
+    return this.PosesForPhoto(npc) ? 0 : this.VerdictOf(npc, hides, carrier);
+  }
+
+  private func VerdictOf(npc: ref<NPCPuppet>, hides: Bool, carrier: ref<VehicleObject>) -> Int32 {
     let ride = this.RideOf(npc, null, carrier);
     if ride == 1 || ride == 2 {
       return ride == 1 ? 1 : 0;
@@ -2951,6 +2955,17 @@ public class TandemNpcs {
     }
     let seen = covered && TandemSight.Seen(this.m_game, npc, 1.8, 0.5);
     return TandemNpcRules.AdmitNew(unplaced, this.m_assumeTogether, covered, covered && this.RidesUnshared(npc), TandemRegionRules.Engaged(this.m_game, npc), TandemVendors.IsBuried(npc), hides, false, seen, EntityID.IsDefined(placed));
+  }
+
+  // Photo mode's own people: the double of our V it poses, and whoever else comes
+  // while it is on (the characters it can add; our world stands still, nobody else
+  // is new). Neither announced nor held back. The double is a player to the engine:
+  // announced, its proxy attached as the partner's own V would, and as it went with
+  // the photo mode the partner's game took its V for gone, ended the session and
+  // froze (2 of 2, pair-photo, pair-review2, 2026-12-29).
+  private func PosesForPhoto(npc: ref<NPCPuppet>) -> Bool {
+    let photo = GameInstance.GetPhotoModeSystem(this.m_game);
+    return Equals(npc.GetRecordID(), t"Character.Player_Puppet_Photomode") || IsDefined(photo) && photo.IsPhotoModeActive();
   }
 
   // What the verdict does: held back, or announced (what we know of it now
