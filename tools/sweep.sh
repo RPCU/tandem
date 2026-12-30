@@ -155,6 +155,8 @@ order() {
     grep -qE '^[^#]*\$game stop' "$f" && stops=1
     # One that spends its game (restarted after it) as one that stops it.
     grep -q '^# spends the game' "$f" && stops=1
+    # One run without Load Begone (tools/scenario.sh, run): together too.
+    grep -qE '^ *(menu_up|loaded|new_game)( |$)' "$f" && stops=1
     group=$(sed -n 's/^ensure //p' "$f" | head -1)
     # (The saves it starts from, "# save:": those of a group together, so
     # that each is loaded once.)
