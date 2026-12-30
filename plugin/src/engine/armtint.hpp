@@ -32,7 +32,8 @@ void TestArmTint(bool on);
 // pictures are made: ask again. None: nothing to change (no plate in it, or in
 // them already). Game thread only.
 RED4ext::CName ArmTint(RED4ext::ent::IComponent *component, std::uint64_t colours);
-constexpr RED4ext::CName kArmTintWaits("tandem_tint_waits");
+// (const: the bench builds with GCC, where the SDK's constructor is no constant.)
+inline const RED4ext::CName kArmTintWaits("tandem_tint_waits");
 // The pairs worn by the partners here now: any other's pictures are
 // let go once unused for ten seconds, all at once when none is worn (the
 // session or the world ends); a look stays in its mesh as long as that is
