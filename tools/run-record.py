@@ -15,6 +15,15 @@ Usage:
                             NAME's last pass or failure; GAME: the games that
                             played it (their folders in sessions/)
   tools/run-record.py list [NAME]       what there is
+  tools/run-record.py case NAME[/fail] [--game GAME]
+                            what moved in each game of NAME's last run, over
+                            the scenario's own seconds
+  tools/run-record.py case NAME[/fail] THING OUT.ride [--game GAME] [--from S]
+                       [--to S] [--what TEXT]
+                            THING (player:1, npc:12, car:1, street:7) of that
+                            run as a test case (tests/data/rides), by
+                            tandem-peer run-case: the wire replayed through
+                            this build's core, that game's own frames
 """
 
 import argparse
@@ -28,6 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STORE = Path(os.environ.get("TANDEM_RUNS_DIR", Path.home() / ".cache/tandem/runs"))
+PEER = Path(os.environ.get("TANDEM_PEER", ROOT / "build/linux/peer/tandem-peer"))
 MOST_BYTES = 3 << 30  # the sessions' files; the oldest go
 
 
@@ -101,6 +111,42 @@ def show(args):
               f"  {info['commit'][:9]}  {' '.join(kept) or '(its sessions are gone)'}")
 
 
+def case(args):
+    name, _, verdict = args.name.partition("/")
+    record = STORE / name / (verdict or "pass") / "run.txt"
+    if not record.exists():
+        sys.exit(f"run-record: no {verdict or 'pass'} of {name} here (list)")
+    if not PEER.exists():
+        sys.exit(f"run-record: no {PEER} (task build:linux, or TANDEM_PEER=PATH)")
+    pairs = [line.split(" ", 1) for line in record.read_text(encoding="utf-8").splitlines()]
+    info = dict(pairs)
+    # sessions/GAME/TIME-ROLE
+    sessions = [value for key, value in pairs if key == "session"
+                and (not args.game or value.split("/")[1] == args.game)]
+    if not sessions:
+        sys.exit(f"run-record: no session of {args.game or 'any game'} in {record}")
+    if args.thing and not args.out:
+        sys.exit("run-record: case NAME THING OUT.ride")
+    status = 1
+    for session in sessions:
+        command = [str(PEER), "run-case", str(STORE / f"{session}.ttrace"),
+                   "--wall-from", info["start_ms"], "--wall-to", info["end_ms"]]
+        if args.thing:
+            command += ["--thing", args.thing, "--out", args.out,
+                        "--what", args.what or f"{args.thing} in {name}"]
+            for flag, value in (("--from", args.start), ("--to", args.to)):
+                if value is not None:
+                    command += [flag, str(value)]
+        else:
+            command.append("--list")
+        done = subprocess.run(command, check=False).returncode
+        if done == 0:
+            status = 0
+            if args.thing:
+                break
+    return status
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -115,9 +161,17 @@ def main():
     every = commands.add_parser("list")
     every.add_argument("name", nargs="?")
     every.set_defaults(run=show)
+    cut = commands.add_parser("case")
+    cut.add_argument("name")
+    cut.add_argument("thing", nargs="?")
+    cut.add_argument("out", nargs="?")
+    cut.add_argument("--game")
+    cut.add_argument("--from", dest="start", type=float)
+    cut.add_argument("--to", type=float)
+    cut.add_argument("--what", default="")
+    cut.set_defaults(run=case)
     args = parser.parse_args()
-    args.run(args)
-    return 0
+    return args.run(args) or 0
 
 
 if __name__ == "__main__":
