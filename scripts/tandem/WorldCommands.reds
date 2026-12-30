@@ -283,6 +283,9 @@ public abstract class TandemWorldCommands {
       if IsDefined(system.m_traffic) {
         system.m_traffic.LeaveUntracked();
       }
+    } else if StrBeginsWith(command, "street join ") {
+      // (test, JoinProbe.reds) a standing car sent into the traffic.
+      TandemJoinProbe.Command(system.GetGameInstance(), command);
     } else if Equals(command, "street lanes") {
       // (test) our driven traffic round our V, and what stopped for whom.
       if IsDefined(system.m_traffic) {
