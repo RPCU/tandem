@@ -1,0 +1,4 @@
+story = as field, a Quadra Type-66 owned
+place = none
+serves = pair-scan-bubble pair-scan-bubble-fast pair-scan-bubble-driver pair-guest-menus npc-absent-twin
+made = field, then tools/saves/make-rest.sh

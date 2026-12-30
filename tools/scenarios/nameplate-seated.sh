@@ -1,5 +1,6 @@
 # A seated partner's name: no nameplate of its own near or in the car our V rides in, where it floated down the road; the marker on the car's roof names them, seen from 8 m and from behind it
 # shellcheck shell=bash disable=SC2317,SC2154
+# save: field
 # Trailer takes ride-4 and gunfight (2026-12-23): 2 m above the seat, the name
 # stood a metre over the roof, at the road's vanishing point behind the chase
 # camera (#1070, core's SeatedPlateHidden).

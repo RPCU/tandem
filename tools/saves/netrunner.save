@@ -1,0 +1,4 @@
+story = as field, the game's build MaxStealthHacker
+place = none
+serves = comms-scan-npc pair-seat-hacks hacks-ultimate
+made = field, then tools/saves/make-rest.sh

@@ -1,5 +1,6 @@
 # As a host: our V's scanner looks at an NPC whose network it did not know; the linked partner (the mock guest) is told to pulse that network, from the NPC's access point
 # shellcheck shell=bash disable=SC2317
+# save: netrunner fresh
 # Where: COMMS_AT (a fixture or "X Y Z": NPCs on a network within 40 m, that
 # network not yet known to the save), else the places below in turn. A network
 # once pulsed is known until the save is loaded again.

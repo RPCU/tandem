@@ -66,6 +66,10 @@
 #   tools/game.sh peer [ARGS]  (re)start the mock player here, in the background
 #                              (default: join GAME_HOST, front mode, male body;
 #                              log in .cache/peer.log)
+#   tools/game.sh load-save    the save in the instance's folder now (tools/saves.sh)
+#                              loaded in the running game, no restart
+#   tools/game.sh saves-end    the instance's own saves back in their folder; a game
+#                              that still plays a library save is stopped
 #   tools/game.sh reload       hot-reload scripts and tweaks (RedHotTools)
 #   tools/game.sh fetch-play NAME  a gameplay recording made in game (cmd record
 #                              start NAME ... record stop) to recordings/play/NAME.tplay
@@ -397,6 +401,7 @@ start_once() {
   if [ "$instance" != main ]; then
     # Its own mouse and keys: a click on Continue, Space at the loading screen.
     tools/instance.sh load "$instance" || exit 1
+    note_save
     [ -z "${TANDEM_PARALLEL:-}" ] || flock -u 9
     echo "in game"
     return
@@ -1085,6 +1090,101 @@ dll_loaded() {
   return 1
 }
 
+# The save the game plays: the one in place at its load (tools/saves.sh now),
+# noted with the log it plays in, for tools/scenario.sh ("# save: NAME").
+note_save() {
+  [ "${TANDEM_USE_SAVES:-0}" = 1 ] && [ "$instance" != main ] || return 0
+  remote "cd '$dir'; now=\$(head -1 '$mark/run/save-now' 2>/dev/null || echo own); \
+    echo \"\$now \$(ls -t red4ext/logs/tandem-*.log | head -1)\" >'$mark/run/save-loaded'"
+}
+# saves_end: the instance's own saves in their folder again, and a game that
+# still plays one of the library's stopped: the next start plays its own V,
+# whoever makes it.
+saves_end() {
+  [ "$instance" != main ] || return 0
+  TANDEM_INSTANCE=$instance GAME_DIR=$dir tools/saves.sh back || return 1
+  local loaded log
+  read -r loaded log < <(remote "cat '$mark/run/save-loaded' 2>/dev/null; echo own -" | head -1) || true
+  [ "$loaded" != own ] && running && [ "$log" = "$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log | head -1")" ] || return 0
+  echo "saves: $instance still plays $loaded: stopped, its next start plays its own save"
+  stop || return 1
+  remote "echo own - >'$mark/run/save-loaded'"
+}
+# load_save: the save in place now, loaded in the running game: out to the main
+# menu and the game's own Continue (its newest), by commands (about 30 s; a
+# start is 105 s, median). Any step not done: status 1, the caller starts the
+# game anew.
+load_save() {
+  [ "$instance" != main ] || {
+    echo "load-save: never on the Steam game" >&2
+    return 1
+  }
+  healthy || return 1
+  local log from saves='' i one role
+  log=$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log | head -1")
+  lines() { remote "wc -l <'$dir/$log'"; }
+  # line PATTERN SECS: the last such line since $from, waited for.
+  line() {
+    remote "cd '$dir'; for i in \$(seq 1 $(($2 * 4))); do l=\$(tail -n +$((from + 1)) '$log' | grep -E '$1' | tail -1); \
+      [ -z \"\$l\" ] || { echo \"\$l\"; exit 0; }; sleep 0.25; done; exit 1"
+  }
+  from=$(lines)
+  cmd exit menu anyway >/dev/null || return 1
+  saves=$(line 'campaign: reading the metadata of [0-9]+ save' 40) || {
+    echo "load-save: no main menu" >&2
+    return 1
+  }
+  # 2.51 closes its first menu for the title screen, whose Space opens it again
+  # (tools/scenario.sh menu_up).
+  line 'coop: main menu closed' 10 >/dev/null || true
+  one=''
+  for i in 1 2 3 4 5 6; do
+    if echo 'coop status' | remote "$cmd_fn cd '$dir' && tandem_cmd 100"; then
+      one=1
+      break
+    fi
+    keys 57
+    sleep 3
+  done
+  [ -n "$one" ] || {
+    echo "load-save: the main menu took no command" >&2
+    return 1
+  }
+  # A library save is alone in its folder: any other count is a list the game
+  # read before it was put there.
+  saves=$(line 'campaign: reading the metadata of [0-9]+ save' 5) || true
+  if [ "$(remote "cat '$mark/run/save-now' 2>/dev/null | head -1")" != '' ] && [[ $saves != *' of 1 save'* ]]; then
+    echo "load-save: the game does not see the one save put there (${saves##*campaign: })" >&2
+    return 1
+  fi
+  from=$(lines)
+  cmd coop continue >/dev/null || return 1
+  line 'system attached' 20 >/dev/null || {
+    echo "load-save: Continue loaded nothing" >&2
+    return 1
+  }
+  i=0
+  until line 'script\] playing' 8 >/dev/null; do
+    keys 57
+    i=$((i + 1))
+    [ "$i" -le 20 ] || {
+      echo "load-save: the save did not finish loading" >&2
+      return 1
+    }
+  done
+  role=$(remote "sed -n 's/^role *= *//p' '$dir/red4ext/plugins/tandem/tandem.ini'")
+  case $role in
+  host | join)
+    line 'session: starting as' 30 >/dev/null || {
+      echo "load-save: no session started after it" >&2
+      return 1
+    }
+    ;;
+  esac
+  note_save
+  echo "save loaded in the running game: $(remote "cut -d' ' -f1 '$mark/run/save-loaded'")"
+}
+
 # why_start STARTED WANT PORT-CHANGED DLL: why ensure starts the game (a third
 # of the game time of 2026-12-24 to 26 was starts, and nothing said why); the
 # first reason that holds. A sweep counts them ("== starts").
@@ -1469,6 +1569,8 @@ REMOTE
 case ${1:-} in
 start) start ;;
 stop) stop ;;
+load-save) load_save ;;
+saves-end) saves_end ;;
 crash-evidence) evidence || exit $? ;;
 crash-dumps) crash_dumps "${2:-}" ;;
 launches) launches "${2:-5}" ;;

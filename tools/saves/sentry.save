@@ -1,0 +1,4 @@
+story = as field
+place = -216.88 -1476.41 10.43 0
+serves = pair-turret turret-guest turret-host
+made = field, then tools/saves/make-rest.sh
