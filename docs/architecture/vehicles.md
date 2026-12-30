@@ -505,7 +505,7 @@ again`): out and in. The driver of the car our V rides in too: its empty
   a ragdoll at the next collision (`HandleRagdollOnDeath`): it began 5.7, 12.5 or
   30.1 s after the pair, as its player got up or its body moved, and was built again (boss-cerberus,
   2026-12-29). None is armed on a partner's body, dead or not; `its body starts to
-  ragdoll` dates one that begins all the same. Not yet run in game.
+ragdoll` dates one that begins all the same. Not yet run in game.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck
@@ -524,7 +524,7 @@ again`): out and in. The driver of the car our V rides in too: its empty
   passed, so a step of the clock estimate or of the delay is spread
   over frames (at 20 m/s a 10 ms step was a 20 cm jolt under a passenger's
   camera); a gap over 250 ms is taken at once.
-- **A car's own delay** (`Runtime::VehicleOf`, `m_vehiclePace`; not yet
+- **A car's own delay** (`Runtime::VehicleOf`, `sync::RemoteCar`; not yet
   run in game): a `sync::Track` fed with the car's states (as a street
   car's, `TrafficOf`) measures its transit, their interval and jitter; the
   copy is drawn that far back (twice the jitter, an interval more on loss,
