@@ -378,6 +378,7 @@ found through this table, each number once.
 | 13.640 | One release too many, and how the allocator then fails (`0x140291c43`, `0x1406d407d`); every handle tandem's C++ holds, read | `re.md` |
 | 13.641 | The move component's lock: around a controller's Attach and Detach, not around its send (`0x14223A881`); two threads never detach one controller; a send meeting a detach of the game's not excluded, closed on our side | `puppets.md` |
 | 13.642 | An NPC our lists held past its world, and the release too many it makes: `gameComponent.persistentState` let go with no reference left, as the next world's systems are made; the lists weak now | `re.md` |
+| 13.650 | Rigs and clips from the archives (`tools/archive/anims.py`); the body rig's seat clips park WeaponRight 0.15 to 1.06 m off the hand (passenger `idle` 0.421 m), V's own keep it at 0.10 to 0.12 m | `animation.md` |
 
 ## Top traps (one line each)
 
