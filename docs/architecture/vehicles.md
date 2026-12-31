@@ -505,7 +505,7 @@ again`): out and in. The driver of the car our V rides in too: its empty
   a ragdoll at the next collision (`HandleRagdollOnDeath`): it began 5.7, 12.5 or
   30.1 s after the pair, as its player got up or its body moved, and was built again (boss-cerberus,
   2026-12-29). None is armed on a partner's body, dead or not; `its body starts to
-  ragdoll` dates one that begins all the same. Not yet run in game.
+ragdoll` dates one that begins all the same. Not yet run in game.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck
@@ -785,6 +785,15 @@ song's point still unread after 10 s: …`), else the moment a song
   and size (a bike, an AV, a two-seater, a car, a van), so the copy spawns
   and the ride works; a shared world vehicle (`TrafficSpawn`, no hint) is
   the default car. The player is told once per partner.
+
+## A car's back seats
+
+The game shuts every car's back doors to V, a taxi's aside, and shows no
+prompt at a seat someone holds. In a car a partner sits in, a front door whose
+seat is taken (by a player or an NPC) shows its prompt all the same and leads
+to a free seat: the back one on that side, the other back one, or from the
+driver's door the front passenger's (`TandemPillion.CarSeat`,
+`PillionSeat.reds`; standing under 1 m/s). Not run in game (2026-12-31).
 
 ## On the back of a bike
 

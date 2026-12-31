@@ -18,7 +18,7 @@ compatible with 0.3.x. 0.5.0 (protocol 57, not compatible with 0.4.0:
 [checklist](#cutting-a-release): number and notes are written, nothing is
 merged into `main`, tagged or published before the user's go; relay/ has
 not changed since 0.4.0, so the relay keeps its 0.4.0 pin (step 6
-skipped). 0.5.1 and 0.5.2 ([`0.5.1.md`](../release-notes/0.5.1.md), [`0.5.2.md`](../release-notes/0.5.2.md),
+skipped). 0.5.1 to 0.5.3 ([`0.5.1.md`](../release-notes/0.5.1.md), [`0.5.2.md`](../release-notes/0.5.2.md), [`0.5.3.md`](../release-notes/0.5.3.md),
 protocol 57, play with 0.5.0) are 0.5.0 with script fixes, tagged on their own
 branches and published before an in-game pass, at the user's word
 (2026-12-31). The compatibility checks below are built and tested offline; the

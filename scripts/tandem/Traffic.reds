@@ -151,6 +151,8 @@ public class TandemCar {
   public let lostAt: Float;
   public let lostExact: Double;
   public let sought: Bool;
+  // (ours) First shared (0: taken from another game).
+  public let sharedAt: Float;
   // (a proxy) how many times its body was spawned again in a row.
   public let goneTries: Int32;
   // (a proxy) when our body became its proxy (BecomeProxy; 0: never): the
@@ -2329,7 +2331,15 @@ public class TandemTraffic {
   // A vehicle we showed is ours to run from now on (handed over, or
   // inherited from an owner that is gone): the giver's state goes on our
   // body, which drives on. Same body: nothing pops.
-  private func OnTake(event: TandemStreetEvent) -> Void {
+  private func OnTake(told: TandemStreetEvent) -> Void {
+    let event = told;
+    let speed = TandemTraffic.StreetSpeed(Vector4(event.dx, event.dy, event.dz, 0.0), event.flags);
+    if speed.X != event.dx || speed.Y != event.dy {
+      TandemNative.Log(s"street: vehicle \(event.id) handed over at \(Vector4.Length(Vector4(event.dx, event.dy, event.dz, 0.0))) m/s, no speed of a street's: taken at \(Vector4.Length(speed)) m/s");
+      event.dx = speed.X;
+      event.dy = speed.Y;
+      event.dz = speed.Z;
+    }
     let car = this.Find(event.id);
     let body = IsDefined(car) ? TandemTraffic.Body(this.m_game, car.body) : null;
     let why = this.NotRunHere(car, body);
@@ -3110,8 +3120,9 @@ public class TandemTraffic {
       return 0;
     }
     let gone = TandemClock.Between(car.lostExact, this.m_exact);
+    let way = TandemTraffic.StreetSpeed(car.velocity, car.flags);
     let last = Vector4(car.x, car.y, car.z, 1.0);
-    let ahead = Vector4(car.x + car.velocity.X * gone, car.y + car.velocity.Y * gone, car.z + car.velocity.Z * gone, 1.0);
+    let ahead = Vector4(car.x + way.X * gone, car.y + way.Y * gone, car.z + way.Z * gone, 1.0);
     let bodies = this.KnownBodies();
     let best = 8.0;
     let found: ref<VehicleObject>;
@@ -3260,6 +3271,16 @@ public class TandemTraffic {
     return s"\(kind), \(view) \(this.m_now - car.viewAt) s before, our V \(away) m off, at \(Vector4.Length(car.velocity)) m/s";
   }
 
+  // One whose body left may go on in a partner's world: not one a player took,
+  // nor an AV, nor one shared a moment ago, of which nobody has a body yet: a
+  // taker refuses it (109 of 115 refusals came 0.1 to 0.3 s after its first
+  // sight, 2026-12-31; the host's own hand-overs wait for this,
+  // traffic::ShownLongEnough).
+  private func MayGoOn(car: ref<TandemCar>) -> Bool {
+    let fresh = car.sharedAt > 0.0 && this.m_now >= car.sharedAt && this.m_now - car.sharedAt < 1.5;
+    return !fresh && !car.path && !ArrayContains(this.m_taken, car.body);
+  }
+
   // One of ours whose body left our world by itself (streamed out, out of
   // our view; its entity another car's now), given as it last stood to the
   // partner whose V is nearest it (traffic::StreamedHeir): its proxy there
@@ -3273,7 +3294,7 @@ public class TandemTraffic {
       return false;
     }
     let system = TandemSystem.Of(this.m_game);
-    if !IsDefined(system) || ArrayContains(this.m_taken, car.body) || car.path {
+    if !IsDefined(system) || !this.MayGoOn(car) {
       return false;
     }
     let at = Vector4(car.x, car.y, car.z, 1.0);
@@ -3289,7 +3310,7 @@ public class TandemTraffic {
       return false;
     }
     let to = others[heir];
-    TandemStreet.Give(car.id, to, at, car.turn, car.velocity, car.health, TandemTraffic.LostFlags(car.lane && !car.crowdParked, car.flags));
+    TandemStreet.Give(car.id, to, at, car.turn, TandemTraffic.StreetSpeed(car.velocity, car.flags), car.health, TandemTraffic.LostFlags(car.lane && !car.crowdParked, car.flags));
     this.Unyield(car);
     car.mine = false;
     car.own = false;
@@ -3302,6 +3323,20 @@ public class TandemTraffic {
     this.m_given += 1;
     TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of ours left our world by itself (\(this.LastSeen(car))): handed to player \(to), its V \(distances[heir]) m off");
     return true;
+  }
+
+  // A street car's speed as it is handed over. The engine puts a lane car
+  // farther on in one frame, or parts two that stand in one another, and its
+  // body then says 40 m/s, once 38980 (2026-12-31): set on the taker's body it
+  // shot off and blew up what it met. Over 30 m/s (the police's: 70): its way,
+  // at 15; over 70: none, it starts from rest.
+  public static func StreetSpeed(velocity: Vector4, flags: Int32) -> Vector4 {
+    let speed = Vector4.Length(velocity);
+    if speed <= 30.0 || (flags & 2) != 0 && speed <= 70.0 {
+      return velocity;
+    }
+    let part = speed > 70.0 ? 0.0 : 15.0 / speed;
+    return Vector4(velocity.X * part, velocity.Y * part, velocity.Z * part, 0.0);
   }
 
   // How a car that left our world by itself is given: one of the traffic's
@@ -3549,6 +3584,7 @@ public class TandemTraffic {
     known.flags = this.FlagsOf(vehicle);
     known.health = 1.0;
     known.mine = true;
+    known.sharedAt = MaxF(this.m_now, 0.001);
     known.seen = true;
     known.x = at.X;
     known.y = at.Y;

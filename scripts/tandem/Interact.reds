@@ -252,7 +252,13 @@ public class TandemInteract {
       return; // waited too long for it: ours already
     }
     TandemNative.Log(s"interact: the host: \(ask.what) \(TandemInteract.Verdict(e.state))");
-    this.Settle(ask, e.state);
+    this.Settle(ask, TandemInteract.Heard(ask, e.state));
+  }
+
+  // A lift our V sent off has left with it whatever the host's answer (one of
+  // 0.5.2 or before says "too far"): ours, so the others' cabins follow.
+  private static func Heard(ask: ref<TandemAsk>, verdict: Int32) -> Int32 {
+    return verdict == 5 && Equals(ask.cls, n"LiftControllerPS") ? 3 : verdict;
   }
 
   // verdict 0: no answer in time (the host is gone, or its game silent).
@@ -279,6 +285,14 @@ public class TandemInteract {
     }
   }
 
+  // A lift stands where its shaft was placed, floors away from its cabin: how
+  // far it is says nothing of who is in it. V's megabuilding's, a quest's,
+  // answered "too far" to a guest inside, whose own cabin alone went down
+  // (2026-12-31).
+  private static func IsLift(object: ref<GameObject>) -> Bool {
+    return IsDefined(object as LiftDevice);
+  }
+
   // ---- host ----
 
   // A guest's question: judged by our game, done by our V or not, answered.
@@ -300,7 +314,7 @@ public class TandemInteract {
     }
     what = s"\(NameToString(e.choice)) on \(NameToString(object.GetClassName())) \(EntityID.ToDebugString(e.entity))";
     let at = object.GetWorldPosition();
-    if !TandemStory.InteractInReach(e.player, e.hash, at.X, at.Y, at.Z) {
+    if !TandemInteract.IsLift(object) && !TandemStory.InteractInReach(e.player, e.hash, at.X, at.Y, at.Z) {
       return 5;
     }
     let loot = (e.flags & 4) != 0;

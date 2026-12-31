@@ -219,6 +219,39 @@ public abstract class TandemPillion {
     return TandemBody.PillionOffer(true, partner, has, free, prompt ? 0.0 : Vector4.Length(vehicle.GetLinearVelocity()));
   }
 
+  // Our V at a front door of a car a partner sits in, that seat taken: the
+  // free seat to have instead (None: the game's own answer). The game keeps
+  // the back doors of every car but a taxi shut to V (InitializeDoor-
+  // InteractionState) and shows no prompt at a taken seat: a third player, or
+  // a second beside Jackie, could not get in with the back seats free (the
+  // user, 2026-12-31). Only reads, as Asks. `prompt`: whatever the speed.
+  // script logic: a walk over the car's seats, nearest door first.
+  public static func CarSeat(game: GameInstance, vehicle: ref<VehicleObject>, slot: CName, prompt: Bool) -> CName {
+    let player = GetPlayer(game);
+    let system = TandemSystem.Of(game);
+    let left = Equals(slot, n"seat_front_left");
+    if TandemNative.You() == 0u || !IsDefined(vehicle as CarObject) || !IsDefined(player) || !IsDefined(system) || !left && NotEquals(slot, n"seat_front_right") {
+      return n"None";
+    }
+    let me = player.GetEntityID();
+    if TandemVehicles.FreeFor(game, vehicle, slot, me) || !TandemSeats.PuppetIn(system, vehicle.GetEntityID()) {
+      return n"None";
+    }
+    if !prompt && Vector4.Length(vehicle.GetLinearVelocity()) > 1.0 {
+      return n"None";
+    }
+    let seats = left ? [n"seat_back_left", n"seat_back_right", n"seat_front_right"] : [n"seat_back_right", n"seat_back_left"];
+    for seat in seats {
+      if VehicleComponent.HasSlot(game, vehicle, seat) && TandemVehicles.FreeFor(game, vehicle, seat, me) {
+        let at = TandemVehicles.SeatInCar(vehicle, seat);
+        if at.W > 0.0 {
+          return seat;
+        }
+      }
+    }
+    return n"None";
+  }
+
   // The back seat from the rider's on this bike (W 0: none known).
   public static func OffsetOf(vehicle: wref<VehicleObject>) -> Vector4 {
     let family = n"None";
@@ -538,7 +571,7 @@ public class TandemPillionSaves extends ScriptableSystem {
 @wrapMethod(IsNpcMountedInSlotPrereq)
 public const cb func IsFulfilled(game: GameInstance, context: ref<IScriptable>) -> Bool {
   let vehicle = context as VehicleObject;
-  if IsDefined(vehicle) && TandemPillion.Asks(game, vehicle, this.slotName, true) == 1 {
+  if IsDefined(vehicle) && (TandemPillion.Asks(game, vehicle, this.slotName, true) == 1 || IsNameValid(TandemPillion.CarSeat(game, vehicle, this.slotName, true))) {
     return this.isCheckInverted;
   }
   return wrappedMethod(game, context);
@@ -563,6 +596,12 @@ protected final func MountEntityToSlot(parentID: EntityID, childId: EntityID, sl
   if answer == 1 {
     TandemNative.Log("pillion: our V gets on behind its partner");
     wrappedMethod(parentID, childId, TandemPillion.Slot(), MountType.Regular);
+    return;
+  }
+  let seat = TandemPillion.CarSeat(vehicle.GetGame(), vehicle, slot, false);
+  if IsNameValid(seat) {
+    TandemNative.Log(s"seats: \(NameToString(slot)) of a partner's car is taken: our V gets into \(NameToString(seat))");
+    wrappedMethod(parentID, childId, seat, MountType.Regular);
     return;
   }
   wrappedMethod(parentID, childId, slot, mountType);

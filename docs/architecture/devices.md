@@ -1027,6 +1027,10 @@ our V (WHY)` line names its way: gone from our world, turned, follows it
   host said "at the floor it left" while paused (the game's `IsMoving` is
   false then), a guest's cabin was teleported back there on arrival, and a
   guest's request started a ride on the lift the quest held.
+- **A quest's lift a guest sends off** (2026-12-31, not run in game): the
+  question about it (`Interact.reds`) has no reach check, its entity standing
+  where the shaft was placed; before, "too far" left the guest going down
+  alone while the others' cabins stayed.
 - **Automatic doors** (2026-12-20, not run in game: `pair-devices-autodoor`):
   a guest asks the host for an automatic door's opening only; its closing
   is each game's own (the game shuts it once nobody is in its doorway, and

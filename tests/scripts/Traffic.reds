@@ -1459,6 +1459,18 @@ public class TandemVmTestTraffic {
     TandemVmEqualInt(TandemVmTestTraffic.LostAs(true, false, 129), 129, "its driver got out");
   }
 
+  // A hand-over at a speed no street car has (38980 m/s once, 2026-12-31).
+  public static func TestAStreetCarsSpeed() -> Void {
+    let fine = TandemTraffic.StreetSpeed(new Vector4(12.0, 9.0, 0.0, 0.0), 32);
+    TandemVmAssert(AbsF(Vector4.Length(fine) - 15.0) < 0.01, "15 m/s: as it is");
+    let shot = TandemTraffic.StreetSpeed(new Vector4(0.0, 40.0, 0.0, 0.0), 32);
+    TandemVmAssert(AbsF(shot.Y - 15.0) < 0.01, "40 m/s: its way, at 15");
+    let chase = TandemTraffic.StreetSpeed(new Vector4(0.0, 50.0, 0.0, 0.0), 2);
+    TandemVmAssert(AbsF(chase.Y - 50.0) < 0.01, "the police's: as it is");
+    let absurd = TandemTraffic.StreetSpeed(new Vector4(38980.0, 0.0, 0.0, 0.0), 2);
+    TandemVmAssert(Vector4.Length(absurd) < 0.01, "38980 m/s: from rest");
+  }
+
   // The flags a car of ours is given with as its body left our world.
   private static func LostAs(lane: Bool, parked: Bool, flags: Int32) -> Int32 {
     VmScene.Reset();
