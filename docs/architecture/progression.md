@@ -704,7 +704,11 @@ and `VRecord.reds`:
    playthrough** (`HasLastCheckpoint`, the death menu's own test before
    the same `LoadLastCheckpoint(true)`; `progress::OwnSaveOnDisk`,
    `tests/saving_test.cpp`). A new V made for the join (Create a new V)
-   has none, and no save can be made of it while its story waits: no
+   is saved as its opening lets it go, before its quests are frozen
+   (`TandemNewVSave`, 2026-12-31, not run in game: until then it had none,
+   and `HasLastCheckpoint`, true with any other playthrough's save, sent it
+   home into another V). Unsaved after all (a lock for 3 minutes, no word in
+   30 s: `HostWorld-NewVUnsaved`), it counts as without a checkpoint: no
    overlay for that session (`host world`), it keeps its own world and the
    old steps below, in place and free to save; its next join, by Your V
    from last time, has the host's world. Before 2026-12-13 its leave

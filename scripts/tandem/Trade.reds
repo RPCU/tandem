@@ -286,6 +286,13 @@ public class TandemTradeTable {
     return !IsDefined(revive) || (!revive.IsDown() && !revive.Prompting());
   }
 
+  // Up and on its feet here. Not in a vehicle: the Trade on a rider took the
+  // key of its bike's own prompt, the seat behind it (2026-12-31).
+  private func OnFoot(puppet: ref<GameObject>, player: Uint32) -> Bool {
+    return IsDefined(puppet) && !TandemElsewhere.IsElsewhere(this.m_game, player) && TandemNative.RemoteLife(player) == 0
+      && !GameInstance.GetMountingFacility(this.m_game).IsMountedToAnything(puppet.GetEntityID());
+  }
+
   // Every player here who is up gets the game's own prompt on its body
   // (Prompts.reds: the game's range and look-at). Of those whose body does
   // not take it, the nearest within reach that our V faces (70 degrees each
@@ -302,8 +309,8 @@ public class TandemTradeTable {
     let text = TandemText.Get("Trade-Prompt");
     for other in this.m_system.PuppetPlayers() {
       let puppet = this.m_system.PuppetOf(other);
-      if !IsDefined(puppet) || TandemElsewhere.IsElsewhere(this.m_game, other) || TandemNative.RemoteLife(other) != 0 {
-        // Not here, or not up.
+      if !this.OnFoot(puppet, other) {
+        // Not here, not up, or in a seat.
       } else if IsDefined(prompts) && prompts.OfferOn(TandemPromptKind.Trade(), other, puppet, true, this.NameOf(other), text) {
         // The game's own interaction shows it.
       } else {

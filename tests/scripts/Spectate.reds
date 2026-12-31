@@ -42,6 +42,16 @@ public func VmTestAsked() -> String {
   return s"\(this.m_leaveAsked)";
 }
 
+@addMethod(TandemSpectate)
+public func VmTestAsk(player: ref<PlayerPuppet>, change: Int32, why: Int32, now: Float) -> Void {
+  this.Asks(player, change, why, now);
+}
+
+@addMethod(TandemSpectate)
+public func VmTestLooks() -> String {
+  return s"asking \(this.m_asking) watching \(this.m_watching)";
+}
+
 public class TandemVmTestSpectate {
   // Offered in a conversation we share, then the session ends (or the host
   // vanishes): the hint and the offer's key go with it (the phone key,
@@ -89,6 +99,27 @@ public class TandemVmTestSpectate {
     TandemVmEqualStr(spectate.VmTestAsked(), "false", "held: the phone");
     spectate.VmTestKey(n"PhoneInteract", gameinputActionType.BUTTON_RELEASED);
     TandemVmEqualStr(spectate.VmTestAsked(), "true", "a tap");
+  }
+
+  // A reason to watch is a question: our V plays on until the key.
+  public static func TestAReasonIsAsked() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let spectate = new TandemSpectate();
+    spectate.Start(GetGameInstance(), new TandemStorySystem());
+    spectate.VmTestAsk(player, 2, 6, 100.0);
+    TandemVmEqualStr(spectate.VmTestLooks(), "asking true watching false", "offered, not taken");
+    spectate.VmTestAsk(player, 3, 0, 101.0);
+    TandemVmEqualStr(spectate.VmTestLooks(), "asking false watching false", "its reason over: asked no more");
+    spectate.VmTestAsk(player, 2, 7, 102.0);
+    TandemVmEqualStr(spectate.VmTestLooks(), "asking false watching false", "the player's own choice: no question");
+    // Watched to its end, the next shot is watched on; later, asked again.
+    spectate.VmTestWatches();
+    spectate.VmTestAsk(player, 3, 0, 110.0);
+    spectate.VmTestAsk(player, 2, 1, 112.0);
+    TandemVmEqualStr(spectate.VmTestLooks(), "asking false watching true", "the next shot: no question");
+    spectate.VmTestAsk(player, 2, 1, 130.0);
+    TandemVmEqualStr(spectate.VmTestLooks(), "asking true watching true", "another scene: asked");
   }
 
   private static func Watching() -> ref<TandemSpectate> {

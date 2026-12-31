@@ -270,7 +270,9 @@ public class TandemVRecord {
     // same load): a new V made for the join has none, and keeps its own
     // world (progress::OwnSaveOnDisk).
     let handler = GameInstance.GetSystemRequestsHandler();
-    let checkpoint = IsDefined(handler) && handler.HasLastCheckpoint();
+    // (True with any other playthrough's save on disk: a new V's way home
+    // loaded the level 30 V of another one, and the new V was gone, 2026-12-31.)
+    let checkpoint = IsDefined(handler) && handler.HasLastCheckpoint() && !(IsDefined(story) && story.NewVUnsaved());
     let loadedForJoin = TandemWorldOverlay.TripHome() || TandemSaveRules.OwnSaveOnDisk(TandemWorldOverlay.SavesOn(), this.m_joinSaved, heldEarly, this.m_loadedInSession, checkpoint);
     // Settling after a load: our V as loaded, read once it plays and again
     // each second until core gives or holds the record (a V read on its

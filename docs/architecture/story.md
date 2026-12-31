@@ -618,6 +618,14 @@ lifted`); a camera that comes after that lift takes a second short black
       black; read offline). One notice per moment: none for (a) and (b), `Spectate-Taken`
       for (c), `Spectate-Watching` for (d) and (f), none for (g), `Spectate-Missing` for (e) (in
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
+    - _Asked, never taken_ (the user, 2026-12-31; not run in game): a reason
+      that begins shows "Watch through their eyes" on the offers' key and one
+      notice (`Spectate-Ask`), our V free and not parked, for as long as the
+      reason holds (`TandemSpectate.Asks`, `Asking`; the core's rule still
+      says "watching", `WatchesHost` who looks). "Stop watching" goes back to
+      the question. A reason within 15 s of one watched to its end is watched
+      on. The `spectate-*` scenarios press nothing yet: they wait for a watch
+      that no longer starts by itself.
     - _What watching does_: the host's view on a camera of the guest's own
       (the watch camera's: `simple_free_camera.ent`, drawn from the same
       `scene::CameraTrack`, any play; behind by what the line takes too, so that

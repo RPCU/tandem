@@ -271,6 +271,11 @@ public class TandemSystem extends ScriptableSystem {
   // not take it, how often a seat could not be taken back, and the last body
   // there that is no player's.
   public let m_pillionBikes: array<EntityID>;
+  // Cars whose back doors we opened to our V (TandemPillion.DriveDoors).
+  public let m_openDoors: array<EntityID>;
+  // The V's own intro before the join chosen for it (JoinCode.reds).
+  private let m_intro: ref<TandemIntro>;
+  public let m_doorTurn: Int32;
   public let m_pillionRefused: array<EntityID>;
   public let m_pillionTries: Int32;
   public let m_pillionStranger: EntityID;
@@ -715,7 +720,13 @@ public class TandemSystem extends ScriptableSystem {
     this.m_playing = false;
     this.m_attachedAt = this.WorldNow();
     TandemNative.RecorderStart(Equals(player.GetResolvedGenderName(), n"Male") ? 2 : 1);
-    if TandemNative.IsConfigured() {
+    if TandemIntro.Holds(this.GetGameInstance()) {
+      // A join chosen for a V whose intro is not over: solo until it is.
+      this.m_intro = new TandemIntro();
+      this.m_intro.Start(this);
+      this.m_tickGen += 1;
+      this.Schedule(0.25);
+    } else if TandemNative.IsConfigured() {
       this.BeginSession();
     } else {
       // No session: commands only (the co-op menu needs nothing), and the
@@ -1316,6 +1327,23 @@ public class TandemSystem extends ScriptableSystem {
       return false;
     }
     return this.JoinSave().SaveThenJoin(this, kind, target, this.Now());
+  }
+
+  // The intro is over and our V saved (TandemIntro): the join chosen in the
+  // main menu, as one from in game: our own world saved, then the host's.
+  public func JoinAfterIntro(saved: Bool) -> Void {
+    this.m_intro = null;
+    this.BeginSession();
+    let story = TandemStorySystem.Get(this.GetGameInstance());
+    let world = IsDefined(story) ? story.HostWorld() : null;
+    if IsDefined(world) {
+      world.Record().JoinSaved(saved);
+    }
+  }
+
+  // Our V is in this world, no session on.
+  public func AloneInWorld() -> Bool {
+    return this.m_attached && !this.m_inGame;
   }
 
   // The save before a join is written (or not): the join now. Without it
@@ -2184,6 +2212,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_bodies.Tick();
     }
     TandemPillion.DriveSeats(this);
+    TandemPillion.DriveDoors(this);
     TandemPillion.DriveOwn(this);
     TandemNative.PerfMark(8);
     this.HandleEvents();

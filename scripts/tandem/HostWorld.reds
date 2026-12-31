@@ -690,6 +690,103 @@ public class TandemHostWorld {
 // 2026-12-27). It waits, a bounded time, for those gains to be given and saved
 // and for a lock that passes (core: progress::JoinHoldOf). Asked again
 // meanwhile, the last join asked is the one made; a leave, or hosting, drops it.
+// A new V made for a join (Create a new V) saved as its opening lets it go,
+// before our quests are frozen and the session's story joined: its way home,
+// and what is left of it when the session is lost. The game's own quick save,
+// with the join's stamp as TandemJoinSave's. The player walks its own world
+// meanwhile; a scene or a fight that locks saving is waited out.
+public class TandemNewVSave {
+  private let m_game: GameInstance;
+  private let m_story: wref<TandemStorySystem>;
+  private let m_since: Float;
+  private let m_askedAt: Float;
+  private let m_result: Int32;
+  private let m_listening: Bool;
+  private let m_owedBefore: Uint64;
+  private let m_said: Bool;
+  // How long a lock is waited out.
+  private let m_patience: Float;
+
+  public func Begin(game: GameInstance, story: ref<TandemStorySystem>, now: Float, patience: Float) -> Void {
+    this.m_patience = patience;
+    this.m_game = game;
+    this.m_story = story;
+    this.m_since = now;
+    TandemNative.Log("new V: its own save before it joins");
+    TandemText.Notice(game, "HostWorld-NewVSaving");
+  }
+
+  // 0 not yet, 1 saved, -1 not to be (locked past `patience`, or no word in 30 s).
+  // script logic: engine glue, two waits of its own
+  public func Step(now: Float) -> Int32 {
+    if this.m_askedAt > 0.0 {
+      if this.m_result == 0 && now - this.m_askedAt < 30.0 {
+        return 0;
+      }
+      let saved = this.m_result > 0;
+      this.Answered(saved);
+      TandemNative.Log(saved ? "new V: saved: its way home" : "new V: its save failed, or the game never answered");
+      return saved ? 1 : -1;
+    }
+    let locks = this.Locks();
+    // (A record given to this V goes on for some rounds, then its own save.)
+    let home = TandemWorldOverlay.HomeStep();
+    let gives = home == 4 || home == 5 || home == 3 && TandemWorldOverlay.RecordPending();
+    if gives && now - this.m_since < 30.0 {
+      return 0;
+    }
+    if NotEquals(locks, "none") {
+      if !this.m_said {
+        this.m_said = true;
+        TandemNative.Log(s"new V: its save waits (\(locks))");
+      }
+      if now - this.m_since < this.m_patience {
+        return 0;
+      }
+      TandemNative.Log(s"new V: no save could be made in \(RoundF(this.m_patience)) s (\(locks)): it joins without one");
+      return -1;
+    }
+    this.m_askedAt = MaxF(now, 0.001);
+    this.m_owedBefore = this.m_story.RecordOwed();
+    this.m_story.RecordStamps(TandemWorldOverlay.JoinStamp(), this.m_story.RecordTook());
+    this.AskSave();
+    return 0;
+  }
+
+  protected func Locks() -> String {
+    let system = TandemSystem.Of(this.m_game);
+    return IsDefined(system) ? system.SaveLockNames() : "no system";
+  }
+
+  protected func AskSave() -> Void {
+    let handler = GameInstance.GetSystemRequestsHandler();
+    handler.RegisterToCallback(n"OnSavingComplete", this, n"OnNewVSaved");
+    this.m_listening = true;
+    handler.QuickSave();
+  }
+
+  // game thread only: as TandemJoinSave's; it only records.
+  protected cb func OnNewVSaved(success: Bool, locks: array<gameSaveLock>) -> Bool {
+    this.m_result = success ? 1 : -1;
+    return false;
+  }
+
+  private func Answered(saved: Bool) -> Void {
+    this.Stop();
+    if !saved {
+      this.m_story.RecordStamps(this.m_owedBefore, this.m_story.RecordTook());
+      TandemWorldOverlay.JoinStampDrop();
+    }
+  }
+
+  public func Stop() -> Void {
+    if this.m_listening {
+      GameInstance.GetSystemRequestsHandler().UnregisterFromCallback(n"OnSavingComplete", this, n"OnNewVSaved");
+      this.m_listening = false;
+    }
+  }
+}
+
 public class TandemJoinSave {
   private let m_game: GameInstance;
   // The join waiting for the save (kind 1 an address or code, 2 a host ID).

@@ -109,6 +109,9 @@ public class TandemStorySystem extends ScriptableSystem {
   // Our V arrived with its opening frozen under it: freed once
   // (FreeFromOpening).
   private let m_openingFrees: Bool;
+  // The save of a new V before it joins, and whether it has none.
+  private let m_newVSave: ref<TandemNewVSave>;
+  private let m_newVUnsaved: Bool;
   // Freed since (sim time; 0: no such V), and when last looked at.
   private let m_openingFreed: Float;
   private let m_openingLooked: Float;
@@ -275,6 +278,11 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   // (test reset) The car `garage armed` lent, locked again (Garage.reds).
+  public static func Watches(game: GameInstance) -> Bool {
+    let story = TandemStorySystem.Get(game);
+    return IsDefined(story) && story.WatchesHost();
+  }
+
   // We look through the host's eyes now (Spectate.reds).
   public func WatchesHost() -> Bool {
     return IsDefined(this.m_spectate) && this.m_spectate.Watching();
@@ -437,8 +445,7 @@ public class TandemStorySystem extends ScriptableSystem {
     // (HostStart: its journal is another one now) or joins it again
     // (GuestJoin), as at the session's start.
     // A join the co-op menu chose: our own story waits from the load.
-    let chosen = TandemNative.SessionStatus();
-    if TandemStory.HoldsEarly(this.m_you, chosen.role, TandemNative.Arriving()) {
+    if this.HeldFromLoad() {
       if TandemStorySystem.NewV(this.GetGameInstance()) {
         this.WatchOpening();
       } else {
@@ -484,6 +491,12 @@ public class TandemStorySystem extends ScriptableSystem {
       SaveLocksManager.RequestSaveLockRemove(this.GetGameInstance(), n"tandem");
     }
     TandemNative.Log(s"quest: the world before left its quest freeze on: ended, \(dropped) signal(s) dropped");
+  }
+
+  // Not while its V plays its own intro first (JoinCode.reds TandemIntro).
+  private func HeldFromLoad() -> Bool {
+    let chosen = TandemNative.SessionStatus();
+    return TandemStory.HoldsEarly(this.m_you, chosen.role, TandemNative.Arriving()) && !TandemIntro.Holds(this.GetGameInstance());
   }
 
   // From the load to the host's welcome (seconds, through a relay more),
@@ -537,6 +550,7 @@ public class TandemStorySystem extends ScriptableSystem {
   // restrictions: its events wait in the plugin's queue) and the arrival
   // (Travel.reds OpeningHolds) wait for it.
   private func WatchOpening() -> Void {
+    this.m_newVUnsaved = true;
     this.LockSaves();
     this.m_loadedForJoin = true;
     this.m_openingSince = MaxF(this.Now(), 0.001);
@@ -589,6 +603,11 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_openingFreeSince = step.freeSince;
     this.m_openingLong = step.longPast;
     let seconds = RoundF(now - this.m_openingSince);
+    // Its save first, in its own world still (NewVSave): nothing of the
+    // session is in it yet.
+    if (step.verdict == 1 || step.verdict == 2) && !this.NewVSaved(now) {
+      return true;
+    }
     if step.verdict == 1 {
       this.EndOpening(true, s"it let our V go in \(seconds) s");
       return false;
@@ -610,11 +629,49 @@ public class TandemStorySystem extends ScriptableSystem {
     return true;
   }
 
+  // The new V on disk before it joins (TandemNewVSave); saving, locked from
+  // the load, open for it (HoldOwn locks it again). True: saved, or not to be.
+  private func NewVSaved(now: Float) -> Bool {
+    if !TandemWorldOverlay.Enabled() || !TandemWorldOverlay.SavesOn() {
+      return true;
+    }
+    if !IsDefined(this.m_newVSave) {
+      this.m_newVSave = new TandemNewVSave();
+      if this.m_saveLocked && !this.m_frozen {
+        this.m_saveLocked = false;
+        SaveLocksManager.RequestSaveLockRemove(this.GetGameInstance(), n"tandem");
+      }
+      this.m_newVSave.Begin(this.GetGameInstance(), this, now, 180.0);
+      return false;
+    }
+    let done = this.m_newVSave.Step(now);
+    if done == 0 {
+      return false;
+    }
+    this.m_newVUnsaved = done < 0;
+    if IsDefined(this.m_hostWorld) {
+      this.m_hostWorld.Record().JoinSaved(done > 0);
+    }
+    if done < 0 {
+      this.Notice("HostWorld-NewVUnsaved");
+    }
+    return true;
+  }
+
+  // A new V made for the join with no save of its own: the game's last
+  // checkpoint is another V's then, never its way home (VRecord.reds).
+  public func NewVUnsaved() -> Bool {
+    return this.m_newVUnsaved;
+  }
+
   // The watch over: our story held and the session's joined (the events
   // waiting taken this tick, the arrival free to go), or our join over
   // (its events dropped but its end, saving unlocked: nothing was held).
   private func EndOpening(hold: Bool, why: String) -> Void {
     this.m_openingSince = 0.0;
+    if IsDefined(this.m_newVSave) {
+      this.m_newVSave.Stop();
+    }
     if hold {
       this.m_openingFrees = true;
       let held = (this.HoldOwn() || this.m_frozen) ? "frozen" : "not frozen: no freeze";
@@ -2391,8 +2448,12 @@ public class TandemStorySystem extends ScriptableSystem {
     // Spectate.reds just before).
     let records = [t"GameplayRestriction.NoCombat", t"BaseStatusEffect.Invulnerable", t"GameplayRestriction.NoMovement", t"GameplayRestriction.NoCameraControl"];
     let holds: array<TweakDBID>;
+    let asked = this.m_spectate.Asking();
     for hold in TandemStory.PostureHolds() {
-      ArrayPush(holds, records[hold]);
+      // (Only asked to watch: our V is not parked, the weapons' hold alone.)
+      if hold == 0 || !asked {
+        ArrayPush(holds, records[hold]);
+      }
     }
     this.m_restrictions.GuestTick(this.Now(), holds);
     // Far from a cinematic: offered to join (once per scene). Not while

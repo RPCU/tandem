@@ -642,6 +642,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Session-JoinedOf", "Joined {1}'s session");
     this.Text("Tandem-Session-JoinedApart", "Joined {1}'s session. To go to them: your phone, {1}, Join");
     this.Text("Tandem-Session-OpeningFirst", "Your V's opening plays first: you join {1} as soon as it lets you go");
+    this.Text("Tandem-Session-IntroFirst", "Your V plays its own intro first: you join your friend when it ends.");
     this.Text("Tandem-Session-OpeningGoesOn", "Your V's opening goes on: once it lets you go, Join {1} brings you there");
     this.Text("Tandem-Session-Joined", "Joined the co-op session");
     this.Text("Tandem-Session-YouLeft", "You left the co-op session");
@@ -763,6 +764,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Spectate-Leave", "Stop watching");
     this.Text("Tandem-Spectate-Mark", "Mark this for {1}");
     this.Text("Tandem-Spectate-Offer", "Watch through their eyes");
+    this.Text("Tandem-Seats-Full", "No free seat in this car.");
+    this.Text("Tandem-Spectate-Ask", "You can watch {1}'s scene through their eyes.");
     // Quest prefabs and story gates (StoryWorld.reds).
     this.Text("Tandem-Prefabs-Missing", "{1}'s quest is somewhere your game cannot load: follow them, or watch through their eyes when the story allows.");
     this.Text("Tandem-Gates-WatsonBehind", "{1}'s story has lifted the Watson lockdown, yours has not: you cannot leave Watson on foot. Ride in {1}'s car to go with them.");
@@ -1167,6 +1170,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Popup-AddressUnreachable", "No game answers at {1}: nobody hosts there now, or a firewall blocks the port");
     this.Text("Tandem-Popup-AddressChecking", "Still waiting for an answer from {1}: try again in a moment");
     this.Text("Tandem-HostWorld-JoinSaving", "Co-op: saving your own world before you join...");
+    this.Text("Tandem-HostWorld-NewVSaving", "Your new V is saved before it joins: play on, it can take a moment.");
+    this.Text("Tandem-HostWorld-NewVUnsaved", "Your new V could not be saved. Save it in your own world after the session.");
     this.Text("Tandem-HostWorld-In", "You are in {1}'s world. What your V earns and loots is yours and goes home with you; your own story waits there");
     this.Text("Tandem-HostWorld-Home", "Back in your own world. Your V keeps what it earned in co-op: saved");
     this.Text("Tandem-HostWorld-HomeFrom", "Back in your own world. Your V keeps what it earned in co-op: saved. To go back to {1}: pause menu, Co-op, Join a game");
@@ -1592,6 +1597,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Session-JoinedOf", "Vous avez rejoint la session de {1}");
     this.Text("Tandem-Session-JoinedApart", "Session de {1} rejointe. Pour aller à ses côtés : votre téléphone, {1}, Rejoindre");
     this.Text("Tandem-Session-OpeningFirst", "L'introduction de votre V se joue d'abord : vous rejoignez {1} dès que vous pouvez bouger librement");
+    this.Text("Tandem-Session-IntroFirst", "Votre V joue d'abord toute son intro : la partie de votre ami est rejointe à la fin.");
     this.Text("Tandem-Session-OpeningGoesOn", "L'introduction de votre V continue : une fois libre, Rejoindre {1} vous y amène");
     this.Text("Tandem-Session-Joined", "Vous avez rejoint la session coop");
     this.Text("Tandem-Session-YouLeft", "Vous avez quitté la session coop");
@@ -1707,6 +1713,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Spectate-Leave", "Arrêter de regarder");
     this.Text("Tandem-Spectate-Mark", "Signaler ceci à {1}");
     this.Text("Tandem-Spectate-Offer", "Regarder par ses yeux");
+    this.Text("Tandem-Seats-Full", "Plus de place dans cette voiture.");
+    this.Text("Tandem-Spectate-Ask", "Vous pouvez suivre la scène de {1} par ses yeux.");
     this.Text("Tandem-Prefabs-Missing", "La quête de {1} se passe dans un lieu que votre jeu ne peut pas charger : suivez {1}, ou regardez par ses yeux quand l'histoire le permet.");
     this.Text("Tandem-Gates-WatsonBehind", "L'histoire de {1} a levé le confinement de Watson, pas la vôtre : vous ne pouvez pas quitter Watson à pied. Montez dans la voiture de {1} pour l'accompagner.");
     this.Text("Tandem-Gates-WatsonBehindHost", "L'histoire de {1} en est encore au confinement de Watson : {1} ne peut pas quitter Watson à pied. Passez prendre {1} en voiture.");
@@ -2092,6 +2100,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Popup-AddressUnreachable", "Aucun jeu ne répond à {1} : personne n'y héberge en ce moment, ou un pare-feu bloque le port");
     this.Text("Tandem-Popup-AddressChecking", "Toujours en attente d'une réponse de {1} : réessayez dans un instant");
     this.Text("Tandem-HostWorld-JoinSaving", "Coop : sauvegarde de votre propre monde avant de rejoindre...");
+    this.Text("Tandem-HostWorld-NewVSaving", "Votre nouveau V est sauvegardé avant de rejoindre : continuez à jouer, cela peut prendre un moment.");
+    this.Text("Tandem-HostWorld-NewVUnsaved", "Votre nouveau V n'a pas pu être sauvegardé. Sauvegardez-le dans votre propre monde après la session.");
     this.Text("Tandem-HostWorld-In", "Vous êtes dans le monde de {1}. Ce que V gagne et ramasse est à vous et vous suit chez vous ; votre histoire vous y attend");
     this.Text("Tandem-HostWorld-Home", "De retour dans votre monde. Votre V garde ce qu'il a gagné en coop : sauvegardé");
     this.Text("Tandem-HostWorld-HomeFrom", "De retour dans votre monde. Votre V garde ce qu'il a gagné en coop : sauvegardé. Pour retrouver {1} : menu pause, Coop, Rejoindre une partie");

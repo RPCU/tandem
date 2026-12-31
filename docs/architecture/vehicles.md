@@ -788,8 +788,12 @@ song's point still unread after 10 s: …`), else the moment a song
 
 ## A car's back seats
 
-The game shuts every car's back doors to V, a taxi's aside, and shows no
-prompt at a seat someone holds. In a car a partner sits in, a front door whose
+The game shuts every car's back doors to V, a taxi's aside, though its record
+lists their entries; in a car a partner sits in they are open to our V
+(`TandemPillion.DriveDoors`: the door's own interaction state, put back once
+nobody of the session is in it), only at a seat its body has and nobody
+holds, looked at every tenth tick; a full car takes nobody (`Seats-Full`). The game shows no prompt at a seat someone
+holds either. In a car a partner sits in, a front door whose
 seat is taken (by a player or an NPC) shows its prompt all the same and leads
 to a free seat: the back one on that side, the other back one, or from the
 driver's door the front passenger's (`TandemPillion.CarSeat`,

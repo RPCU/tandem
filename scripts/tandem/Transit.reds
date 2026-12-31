@@ -452,7 +452,7 @@ public class TandemTransit {
     }
     // Watching the host's moment (Spectate.reds): our V is parked, its ride
     // is watched through the host's camera.
-    if VehicleComponent.IsMountedToVehicle(game, player) || player.IsInCombat() || down || TandemStory.SpectateWatching() {
+    if VehicleComponent.IsMountedToVehicle(game, player) || player.IsInCombat() || down || TandemStorySystem.Watches(game) {
       return;
     }
     for puppet in puppets {

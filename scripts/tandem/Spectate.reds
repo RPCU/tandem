@@ -98,6 +98,13 @@ public class TandemSpectate {
   // player pressed it (OnAction, acted on the next check: the posture keeps
   // the choice, reason g, until it presses again or the moment ends).
   private let m_offered: Bool;
+  // A reason to watch holds (m_why) and we do not: the player is asked, never
+  // taken out of its V (the user, 2026-12-31: thrown into the host's eyes in
+  // the middle of a quest, and back again elsewhere). The core's rule says
+  // "watching" meanwhile; ours says who looks (Watching).
+  private let m_asking: Bool;
+  // When a reason we watched for ended by itself (0: none).
+  private let m_watchedTo: Float;
   // The phone's own hold began on this press of the offer's key.
   private let m_offerHeld: Bool;
   private let m_chooseAsked: Bool;
@@ -292,7 +299,7 @@ public class TandemSpectate {
     // The player's own choice (g): offered in a conversation we share, kept
     // by the posture until it presses again or the moment ends.
     let moment = (flags & 16) != 0 && (flags & 8) == 0;
-    if this.m_chooseAsked {
+    if this.m_chooseAsked && !this.m_asking {
       this.m_chooseAsked = false;
       if this.m_offered && moment {
         TandemStory.PostureTaken(3);
@@ -313,9 +320,10 @@ public class TandemSpectate {
     // One offer on Choice1 at a time: ours (the host's eyes) only when the
     // posture says it is the one. Not on the check our watching stops
     // (Finish takes the hint and the listener down after this): the next.
-    this.Offer(player, TandemStory.PostureOffer() == 3 && !this.m_watching);
     let why = TandemStory.SpectateWhy();
-    if change == 2 {
+    this.Asks(player, change, why, now);
+    this.Offer(player, (this.m_asking || TandemStory.PostureOffer() == 3) && !this.m_watching && !this.m_finishing);
+    if change == 2 && !this.m_asking {
       this.m_why = why;
       this.Begin(player);
     } else if change == 3 {
@@ -340,6 +348,57 @@ public class TandemSpectate {
     } else if !this.m_finishing && (flags & 16) == 0 && !cannotLoad {
       this.m_told = false; // the next moment may say it again
     }
+  }
+
+  // The core's answer taken as a question: a reason that begins is offered on
+  // the key, for as long as it holds; the key looks; "Stop watching" is asked
+  // again. The player's own choice (g) is an answer already.
+  // One that follows within 15 s of one we watched to its end is watched on:
+  // the scene's next shot, asked for already.
+  // script logic: a fix released with 0.5.0's DLL; its place is core's
+  // Spectator, with the next build.
+  private func Asks(player: ref<PlayerPuppet>, change: Int32, why: Int32, now: Float) -> Void {
+    let goesOn = this.m_watchedTo > 0.0 && now >= this.m_watchedTo && now - this.m_watchedTo < 15.0;
+    if change == 3 {
+      this.m_asking = false;
+      this.m_watchedTo = this.m_watching ? now : 0.0;
+    } else if change == 2 && why != 7 && !goesOn {
+      this.m_asking = true;
+      this.m_why = why;
+      // (An arrival into this moment waits in the dark for the watch.)
+      let curtain = this.m_story.Curtain();
+      if IsDefined(curtain) && !this.m_finishing {
+        curtain.Open(0.3, 0.0);
+      }
+      if !this.m_told {
+        this.m_told = true;
+        this.m_story.Notice("Spectate-Ask", this.m_story.NameOf(this.m_story.HostPlayer()));
+      }
+      TandemNative.Log(s"spectate: the host's eyes offered, our V plays on: \(TandemSpectate.Why(why))");
+    }
+    if this.m_asking && this.m_chooseAsked && !this.m_finishing {
+      this.m_chooseAsked = false;
+      this.m_asking = false;
+      this.m_why = why;
+      TandemNative.Log("spectate: the player chooses to watch through the host's eyes");
+      this.Begin(player);
+    }
+  }
+
+  // Only asked: our V is not parked (Story.reds UpdateHolds).
+  public func Asking() -> Bool {
+    return this.m_asking;
+  }
+
+  // "Stop watching": the choice (g) undone in the core; any other reason goes
+  // back to a question while it holds. True: we were watching.
+  private func StopsWatching() -> Bool {
+    this.m_watchedTo = 0.0;
+    if this.m_why == 7 {
+      return TandemStory.SpectateLeave();
+    }
+    this.m_asking = TandemStory.SpectateWatching();
+    return true;
   }
 
   // The hint that offers the host's eyes: the game's own input hint, the
@@ -760,6 +819,7 @@ public class TandemSpectate {
   // The session is over or the host is gone: everything back, at once.
   public func Leave() -> Void {
     TandemStory.SpectateLift();
+    this.m_asking = false;
     let finishing = this.m_finishing;
     this.Finish(false);
     if this.m_finishing || finishing {
@@ -825,7 +885,7 @@ public class TandemSpectate {
     }
     if this.m_watching && this.m_leaveAsked {
       this.m_leaveAsked = false;
-      if TandemStory.SpectateLeave() {
+      if this.StopsWatching() {
         // (Its own choice is undone with it: offered again (g).)
         TandemNative.Log("spectate: the player stops watching");
         // Nor the scene's camera in its place (one press, our own eyes).
@@ -1248,6 +1308,7 @@ public class TandemSpectate {
         // (guest) watching allowed again, or not for the rest of the session.
         TandemStory.SpectateAllow(on);
         if !on && TandemStory.SpectateLeave() {
+          this.m_asking = false;
           this.Finish(false);
         }
         TandemNative.Log(s"spectate: watching \(on ? "allowed" : "off for this session")");

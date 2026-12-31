@@ -459,7 +459,7 @@ public abstract class TandemPuppetDriving {
     // phantom component, so no effect of its own), never a pop.
     let from = body.GetWorldPosition();
     let jump = Vector4.Distance(from, position);
-    if jump > TandemPuppetDriving.ArrivalJump() && !TandemStory.SpectateWatching() {
+    if jump > TandemPuppetDriving.ArrivalJump() && !TandemStorySystem.Watches(GetGameInstance()) {
       TandemVisibility.Hide(game, puppet.player, n"arrival", 0.0);
       puppet.arrivalAt = system.Now() + 0.4;
       TandemNative.Log(s"player \(puppet.player): arriving from \(Cast<Int32>(jump)) m away: hidden for the jump");

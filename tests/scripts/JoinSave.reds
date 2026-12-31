@@ -170,3 +170,70 @@ public abstract class TandemVmTestJoinSave {
     TandemVmEqualStr(system.vmJoined, "1 192.0.2.3 true;", "made");
   }
 }
+
+public class VmNewVSave extends TandemNewVSave {
+  public let vmAsked: Int32;
+  public let vmLocks: String;
+
+  protected func AskSave() -> Void {
+    this.vmAsked += 1;
+  }
+
+  protected func Locks() -> String {
+    return this.vmLocks;
+  }
+
+  public func VmWord(success: Bool) -> Void {
+    let locks: array<gameSaveLock>;
+    this.OnNewVSaved(success, locks);
+  }
+}
+
+// A new V made for the join: on disk before it joins (HostWorld.reds
+// TandemNewVSave). One had no save: its way home loaded another V (2026-12-31).
+public abstract class TandemVmTestNewVSave {
+  private static func Begin(locks: String) -> ref<VmNewVSave> {
+    VmScene.Reset();
+    TandemVmSetInt("homeStep", 0);
+    TandemVmSetInt("recordPending", 0);
+    let save = new VmNewVSave();
+    save.vmLocks = locks;
+    save.Begin(GetGameInstance(), new TandemStorySystem(), 100.0, 180.0);
+    return save;
+  }
+
+  public static func TestSavedBeforeItJoins() -> Void {
+    let save = TandemVmTestNewVSave.Begin("Tier");
+    TandemVmEqualInt(save.Step(101.0), 0, "a scene holds saving: waited out");
+    TandemVmEqualInt(save.vmAsked, 0, "no save under a lock");
+    save.vmLocks = "none";
+    TandemVmEqualInt(save.Step(120.0), 0, "asked");
+    TandemVmEqualInt(save.Step(121.0), 0, "no word yet");
+    save.VmWord(true);
+    TandemVmEqualInt(save.Step(122.0), 1, "saved");
+    TandemVmEqualInt(save.vmAsked, 1, "once");
+  }
+
+  public static func TestNeverHeldForGood() -> Void {
+    let locked = TandemVmTestNewVSave.Begin("Tier");
+    TandemVmEqualInt(locked.Step(279.0), 0, "under 3 minutes");
+    TandemVmEqualInt(locked.Step(281.0), -1, "3 minutes locked: it joins unsaved");
+    let silent = TandemVmTestNewVSave.Begin("none");
+    TandemVmEqualInt(silent.Step(101.0), 0, "asked");
+    TandemVmEqualInt(silent.Step(132.0), -1, "no word in 30 s");
+    let failed = TandemVmTestNewVSave.Begin("none");
+    failed.Step(101.0);
+    failed.VmWord(false);
+    TandemVmEqualInt(failed.Step(102.0), -1, "refused by the game");
+  }
+}
+
+// A V made for a join plays its intro first (JoinCode.reds TandemIntro).
+public abstract class TandemVmTestIntro {
+  public static func TestWhoseIntroIsNotOver() -> Void {
+    TandemVmAssert(TandemIntro.Plays(0, 0, 0), "a new game");
+    TandemVmAssert(!TandemIntro.Plays(1, 0, 0), "its lifepath over");
+    TandemVmAssert(!TandemIntro.Plays(0, 1, 0), "a save past The Rescue");
+    TandemVmAssert(!TandemIntro.Plays(0, 0, 1), "a start that skips the prologue");
+  }
+}

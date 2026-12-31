@@ -161,8 +161,10 @@ public abstract class TandemPillion {
   public static func TakeBack(system: ref<TandemSystem>, worldStays: Bool) -> Void {
     if !worldStays {
       ArrayClear(system.m_pillionBikes);
+      ArrayClear(system.m_openDoors);
       return;
     }
+    TandemPillion.ShutDoors(system);
     let game = system.GetGameInstance();
     let player = GetPlayer(game);
     if TandemPillion.Behind(game, player) {
@@ -219,6 +221,98 @@ public abstract class TandemPillion {
     return TandemBody.PillionOffer(true, partner, has, free, prompt ? 0.0 : Vector4.Length(vehicle.GetLinearVelocity()));
   }
 
+  // Each tick of a session: the cars partners sit in have their back doors
+  // open to our V, as the game's own taxis have (DelamainTaxiComponent.
+  // OnGameAttach): every car's record lists the entries there (VehicleMount on
+  // seat_back_left and _right: 1254 of 2.51's 1379 vehicles with a door), its
+  // doors alone are kept off (InitializeDoorInteractionState). Off again once
+  // nobody of the session is in it.
+  // script logic: a walk over the cars, no rule
+  public static func DriveDoors(system: ref<TandemSystem>) -> Void {
+    let game = system.GetGameInstance();
+    let puppets = system.m_puppets;
+    for puppet in puppets {
+      if EntityID.IsDefined(puppet.seatedIn) && !ArrayContains(system.m_openDoors, puppet.seatedIn) {
+        let car = GameInstance.FindEntityByID(game, puppet.seatedIn) as CarObject;
+        if IsDefined(car) {
+          ArrayPush(system.m_openDoors, puppet.seatedIn);
+          let doors = TandemPillion.BackDoors(car, true);
+          TandemNative.Log(s"seats: \(TandemNames.Of(car.GetRecordID())) of a partner: \(doors) back door(s) open to our V");
+        }
+      }
+    }
+    // (Who sits where changes: looked at every tenth tick.)
+    system.m_doorTurn = (system.m_doorTurn + 1) % 10;
+    if system.m_doorTurn != 0 {
+      return;
+    }
+    let i = ArraySize(system.m_openDoors) - 1;
+    while i >= 0 {
+      let id = system.m_openDoors[i];
+      let car = GameInstance.FindEntityByID(game, id) as CarObject;
+      if !IsDefined(car) {
+        ArrayErase(system.m_openDoors, i);
+      } else if !TandemSeats.PuppetIn(system, id) && !car.IsPlayerMounted() {
+        TandemPillion.BackDoors(car, false);
+        ArrayErase(system.m_openDoors, i);
+      } else {
+        TandemPillion.BackDoors(car, true);
+      }
+      i -= 1;
+    }
+  }
+
+  // A seat this car has, by its record and by its body (a two-seater's record
+  // may list back seats its body has no place for: a V mounted there sat at
+  // the car's origin, 2026-11-22), and nobody else holds.
+  private static func SeatFree(car: ref<VehicleObject>, seat: CName, me: EntityID) -> Bool {
+    let game = car.GetGame();
+    if !VehicleComponent.HasSlot(game, car, seat) || !TandemVehicles.FreeFor(game, car, seat, me) {
+      return false;
+    }
+    let at = TandemVehicles.SeatInCar(car, seat);
+    return at.W > 0.0;
+  }
+
+  // The session is over in a world that stays: the doors as the game has them.
+  private static func ShutDoors(system: ref<TandemSystem>) -> Void {
+    let doors = system.m_openDoors;
+    ArrayClear(system.m_openDoors);
+    for id in doors {
+      let car = GameInstance.FindEntityByID(system.GetGameInstance(), id) as CarObject;
+      if IsDefined(car) {
+        TandemPillion.BackDoors(car, false);
+      }
+    }
+  }
+
+  // The game's own event for it (VehicleComponentPS.ResetVehicle): the state,
+  // then the prompts looked at anew. One a quest or an entry holds is left.
+  // How many were changed.
+  private static func BackDoors(car: ref<VehicleObject>, open: Bool) -> Int32 {
+    let ps = car.GetVehiclePS();
+    let changed = 0;
+    if !IsDefined(ps) {
+      return 0;
+    }
+    let player = GetPlayer(car.GetGame());
+    let me = IsDefined(player) ? player.GetEntityID() : EntityID.FromHash(0ul);
+    for door in [EVehicleDoor.seat_back_left, EVehicleDoor.seat_back_right] {
+      let seat = Equals(door, EVehicleDoor.seat_back_left) ? n"seat_back_left" : n"seat_back_right";
+      // Open only to a seat that is there and free.
+      let free = open && TandemPillion.SeatFree(car, seat, me);
+      let from = free ? VehicleDoorInteractionState.Disabled : VehicleDoorInteractionState.Available;
+      let to = free ? VehicleDoorInteractionState.Available : VehicleDoorInteractionState.Disabled;
+      if Equals(ps.GetDoorInteractionState(door), from) {
+        let change = new VehicleDoorInteractionStateChange();
+        change.SetProperties(door, to, "tandem");
+        GameInstance.GetPersistencySystem(car.GetGame()).QueuePSEvent(ps.GetID(), car.GetPSClassName(), change);
+        changed += 1;
+      }
+    }
+    return changed;
+  }
+
   // Our V at a front door of a car a partner sits in, that seat taken: the
   // free seat to have instead (None: the game's own answer). The game keeps
   // the back doors of every car but a taxi shut to V (InitializeDoor-
@@ -229,8 +323,7 @@ public abstract class TandemPillion {
   public static func CarSeat(game: GameInstance, vehicle: ref<VehicleObject>, slot: CName, prompt: Bool) -> CName {
     let player = GetPlayer(game);
     let system = TandemSystem.Of(game);
-    let left = Equals(slot, n"seat_front_left");
-    if TandemNative.You() == 0u || !IsDefined(vehicle as CarObject) || !IsDefined(player) || !IsDefined(system) || !left && NotEquals(slot, n"seat_front_right") {
+    if TandemNative.You() == 0u || !IsDefined(vehicle as CarObject) || !IsDefined(player) || !IsDefined(system) {
       return n"None";
     }
     let me = player.GetEntityID();
@@ -240,16 +333,25 @@ public abstract class TandemPillion {
     if !prompt && Vector4.Length(vehicle.GetLinearVelocity()) > 1.0 {
       return n"None";
     }
-    let seats = left ? [n"seat_back_left", n"seat_back_right", n"seat_front_right"] : [n"seat_back_right", n"seat_back_left"];
+    // (The one on its side first; the wheel never.)
+    let left = Equals(slot, n"seat_front_left") || Equals(slot, n"seat_back_left");
+    let near = left ? n"seat_back_left" : n"seat_back_right";
+    let far = left ? n"seat_back_right" : n"seat_back_left";
+    let seats = [near, far, n"seat_front_right"];
     for seat in seats {
-      if VehicleComponent.HasSlot(game, vehicle, seat) && TandemVehicles.FreeFor(game, vehicle, seat, me) {
-        let at = TandemVehicles.SeatInCar(vehicle, seat);
-        if at.W > 0.0 {
-          return seat;
-        }
+      if TandemPillion.SeatFree(vehicle, seat, me) {
+        return seat;
       }
     }
     return n"None";
+  }
+
+  // Our V would get into a seat somebody holds, in a car a partner sits in:
+  // never (the game takes who sits there out of it).
+  public static func SeatTaken(game: GameInstance, vehicle: ref<VehicleObject>, slot: CName, me: EntityID) -> Bool {
+    let system = TandemSystem.Of(game);
+    return TandemNative.You() != 0u && IsDefined(vehicle as CarObject) && IsDefined(system)
+      && TandemSeats.PuppetIn(system, vehicle.GetEntityID()) && !TandemVehicles.FreeFor(game, vehicle, slot, me);
   }
 
   // The back seat from the rider's on this bike (W 0: none known).
@@ -602,6 +704,11 @@ protected final func MountEntityToSlot(parentID: EntityID, childId: EntityID, sl
   if IsNameValid(seat) {
     TandemNative.Log(s"seats: \(NameToString(slot)) of a partner's car is taken: our V gets into \(NameToString(seat))");
     wrappedMethod(parentID, childId, seat, MountType.Regular);
+    return;
+  }
+  if TandemPillion.SeatTaken(vehicle.GetGame(), vehicle, slot, childId) {
+    TandemNative.Log(s"seats: \(NameToString(slot)) of a partner's car is taken, no other to be had: our V stays on foot");
+    TandemText.Notice(vehicle.GetGame(), "Seats-Full");
     return;
   }
   wrappedMethod(parentID, childId, slot, mountType);

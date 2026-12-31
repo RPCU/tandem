@@ -121,6 +121,15 @@ yet run in game**).
   travel's loading screen** whatever the distance, no prompt, no fast
   travel point needed; within 60 m it stays. Then one notice, "Joined
   NAME's session".
+- **Its own intro first** (the user, 2026-12-31; not run in game): "Create a
+  new V" leaves the join chosen but not begun
+  (`TandemIntro`, `JoinCode.reds`): the V plays alone until the fact
+  `q000_done` (the lifepaths' end, before The Rescue), is saved once free
+  (`TandemNewVSave`, half an hour's patience), then joins as from in game.
+  A save loaded in the middle of the intro for a join waits the same way; one
+  past `q001_done` or `q101_done` never. What follows was
+  the way before, joined in the middle of the intro; no menu leads there now,
+  and `coop-new-guest` still expects it.
 - **A fresh guest's prologue** (the guest's own story, `story.md`): a join
   the menu chose holds the guest's own quests **from the load**
   (`TandemStorySystem.HoldEarly`: the quest freeze and the save lock), a

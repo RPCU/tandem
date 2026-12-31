@@ -710,7 +710,7 @@ public class TandemDialogue {
     // On the host's call, the host's V's own lines are part of it too.
     let distance = this.m_story.DistanceToHost();
     // Watching the host's moment, we are where its camera is (Spectate.reds).
-    let onCall = this.m_story.InHostCall() || TandemStory.SpectateWatching();
+    let onCall = this.m_story.InHostCall() || this.m_story.WatchesHost();
     if event.index != 2 && !onCall && (distance < 0.0 || distance > 25.0) {
       return;
     }
@@ -885,7 +885,7 @@ public class TandemDialogue {
   // A call's hub (the game's phone lock, or a hub while we present the
   // host's call) is everyone's on the call; the rest, within earshot.
   private func HubOfACall() -> Bool {
-    return (this.m_pendingFlags & 1) != 0 || this.m_story.InHostCall() || TandemStory.SpectateWatching();
+    return (this.m_pendingFlags & 1) != 0 || this.m_story.InHostCall() || this.m_story.WatchesHost();
   }
 
   // The host's open hub is ours to see where our V stands now: within 25 m of
