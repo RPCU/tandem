@@ -191,12 +191,17 @@ public class TandemFppPoses {
       TandemNative.Log(s"poses: player \(body.player): \(TandemFppPoses.Describe(bits))\(workspot != 0ul ? s" (workspot \(workspot))" : "")\(tier == 4 ? s" (a first-person cinematic, scene \(body.scene))" : "")");
     }
     body.bits = bits;
-    let idle = (bits & 3) == 3;
+    // A pose only its first-person body has: out of sight only while we look
+    // through its eyes. Else its idle, standing where it is: a guest that had
+    // stopped watching saw Jackie talk to nobody (2026-12-31).
+    let through = isHost && IsDefined(story) && story.WatchesHost();
+    let unseen = (bits & 3) == 2;
+    let idle = (bits & 3) == 3 || unseen && !through;
     if idle && !body.idle || !idle && body.idle {
       body.idle = idle;
       TandemStory.PausePose(body.player, idle);
     }
-    let hide = (bits & 3) == 2;
+    let hide = unseen && through;
     if hide && !body.hidden || !hide && body.hidden {
       body.hidden = hide;
       if hide {

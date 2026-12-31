@@ -75,6 +75,8 @@ public class TandemSpectate {
   private let m_cameraLogged: Bool;
   private let m_madeInvisible: Bool;
   private let m_bodyHidden: Bool;
+  // When our V is shown a second time (ShowOwnAgain; 0: not).
+  private let m_ownBackAt: Float;
   private let m_headHidden: Bool;
   // Guest: our V carried with the host's (Follow): the copy of the host's
   // vehicle it rides, how (core story::CarryWay: 0 its trunk body slot, 1
@@ -250,6 +252,7 @@ public class TandemSpectate {
   // Four times a second (Story.reds GuestTick): watch the host's moment, or
   // stop.
   public func GuestTick(now: Float) -> Void {
+    this.ShowOwnAgain(now);
     if now - this.m_lastCheck < 0.25 {
       return;
     }
@@ -459,6 +462,52 @@ public class TandemSpectate {
     if !this.m_bodyHidden {
       TandemVisibility.Fade(this.m_game, player, false, 0.3);
       this.m_bodyHidden = true;
+    }
+    // Its meshes too, each check: from the host's eyes our V stood there
+    // without a head (its first-person body has none; 2026-12-31).
+    this.OwnMeshes(player, true);
+  }
+
+  // Every mesh of our own V and of what it wears and holds, out of the
+  // picture or back in it.
+  private func OwnMeshes(player: ref<PlayerPuppet>, hidden: Bool) -> Void {
+    this.Meshes(player, hidden);
+    let transactions = GameInstance.GetTransactionSystem(this.m_game);
+    let slots = TandemOutfit.Slots();
+    for more in [t"AttachmentSlots.WeaponRight", t"AttachmentSlots.WeaponLeft", t"AttachmentSlots.Head", t"AttachmentSlots.Eyes", t"AttachmentSlots.Face", t"AttachmentSlots.RightArm"] {
+      if !ArrayContains(slots, more) {
+        ArrayPush(slots, more);
+      }
+    }
+    for slot in slots {
+      this.Meshes(transactions.GetItemInSlot(player, slot), hidden);
+    }
+  }
+
+  private func Meshes(body: ref<GameObject>, hidden: Bool) -> Void {
+    if !IsDefined(body) {
+      return;
+    }
+    for component in body.GetComponents() {
+      let visual = component as IVisualComponent;
+      if IsDefined(visual) {
+        visual.TemporaryHide(hidden);
+      }
+    }
+  }
+
+  // Our V shown again a second time once the cut is over: a fade in that met
+  // the one before it left V without arms (the user, 2026-12-31: likely, not
+  // seen in a log).
+  private func ShowOwnAgain(now: Float) -> Void {
+    if this.m_ownBackAt <= 0.0 || now < this.m_ownBackAt {
+      return;
+    }
+    this.m_ownBackAt = 0.0;
+    let player = GetPlayer(this.m_game);
+    if IsDefined(player) && !this.m_bodyHidden {
+      TandemVisibility.Fade(this.m_game, player, true, 0.0);
+      this.OwnMeshes(player, false);
     }
   }
 
@@ -686,6 +735,8 @@ public class TandemSpectate {
       }
       if this.m_bodyHidden {
         TandemVisibility.Fade(this.m_game, player, true, 0.3);
+        this.OwnMeshes(player, false);
+        this.m_ownBackAt = TandemStorySystem.NowOf(this.m_game) + 1.0;
       }
     }
     this.m_madeInvisible = false;

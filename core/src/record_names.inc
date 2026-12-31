@@ -175,6 +175,7 @@
 {0x17e8dbf7cfull, "Condition.NotIsFollower"},
 {0x17f41d26eaull, "Items.Pants_02_basic_01"},
 {0x17f90356adull, "Items.Pants_04_basic_01"},
+{0x182fc7b68cull, "AttachmentSlots.RightArm"},
 {0x183366929full, "Items.Preset_Nue_Default"},
 {0x183415c21cull, "Districts.RanchoCoronado"},
 {0x18357f4963ull, "Mappins.TandemPingMappin"},

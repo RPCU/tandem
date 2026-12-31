@@ -147,6 +147,10 @@ public class TandemCar {
   public let stoodAt: Float;
   // Proxies, the consistency checks: since when its body is missing (0: not so).
   public let goneSince: Float;
+  // (ours) Its body gone since, looked for on another one (ComesBack).
+  public let lostAt: Float;
+  public let lostExact: Double;
+  public let sought: Bool;
   // (a proxy) how many times its body was spawned again in a row.
   public let goneTries: Int32;
   // (a proxy) when our body became its proxy (BecomeProxy; 0: never): the
@@ -3065,14 +3069,80 @@ public class TandemTraffic {
     return TandemTraffic.Body(this.m_game, car.body);
   }
 
+  // Ours whose body went, on their new one or looked for (ComesBack), first
+  // in a round.
+  private func FindBack() -> Void {
+    for car in this.m_cars {
+      car.sought = this.ComesBack(car, this.OursBody(car)) == 2;
+      if car.sought {
+        car.seen = true;
+      }
+    }
+  }
+
+  private func RunsNow(car: ref<TandemCar>) -> Bool {
+    return car.mine && !car.sought;
+  }
+
+  // (ours) A lane car whose body went is mostly back at once under another
+  // entity: the engine's traffic makes it again where it was, 0.3 to 0.6 s
+  // later. Given away as gone and shared again as a new one, two bodies of it
+  // stood in one place on the partner's screen and flew apart (178 of 1099
+  // cars in 17 minutes, a V killed: 2026-12-31). 0: its body is here, or it
+  // went; 1: found again, the same car on its new body; 2: looked for, for
+  // 0.8 s (its proxies drive on meanwhile).
+  // script logic: a search of our world's bodies; what is one car is a
+  // record, a look and 8 m.
+  private func ComesBack(car: ref<TandemCar>, body: ref<VehicleObject>) -> Int32 {
+    if !car.mine || IsDefined(body) && body.GetRecordID() == car.record {
+      car.lostAt = 0.0;
+      return 0;
+    }
+    if !car.lane || (car.flags & 132) != 0 || ArrayContains(this.m_taken, car.body) {
+      return 0;
+    }
+    if car.lostAt <= 0.0 || this.m_now < car.lostAt {
+      car.lostAt = MaxF(this.m_now, 0.001);
+      car.lostExact = this.m_exact;
+    }
+    let since = this.m_now - car.lostAt;
+    if since > 0.8 {
+      return 0;
+    }
+    let gone = TandemClock.Between(car.lostExact, this.m_exact);
+    let last = Vector4(car.x, car.y, car.z, 1.0);
+    let ahead = Vector4(car.x + car.velocity.X * gone, car.y + car.velocity.Y * gone, car.z + car.velocity.Z * gone, 1.0);
+    let bodies = this.KnownBodies();
+    let best = 8.0;
+    let found: ref<VehicleObject>;
+    for vehicle in this.m_live {
+      if IsDefined(vehicle) && vehicle.GetRecordID() == car.record && !ArrayContains(bodies, vehicle.GetEntityID()) {
+        let at = vehicle.GetWorldPosition();
+        let near = MinF(Vector4.Distance(at, last), Vector4.Distance(at, ahead));
+        if near < best && Equals(TandemCarLooks.Drawn(vehicle), car.appearance) {
+          best = near;
+          found = vehicle;
+        }
+      }
+    }
+    if !IsDefined(found) {
+      return 2;
+    }
+    car.body = found.GetEntityID();
+    car.lostAt = 0.0;
+    TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of ours is back on another body after \(since) s, \(best) m off: the same car still");
+    return 1;
+  }
+
   // The ones we run (Share), wherever their body is (a proxy we woke up
   // included): kept while near enough a V.
   private func ShareOurs(owns: Bool, away: Bool, entities: ref<DynamicEntitySystem>, pools: ref<StatPoolsSystem>, viewers: array<Vector4>, afoot: array<Vector4>) -> Void {
     let racing = TandemRaces.AnyRacers(this.m_game);
     this.NoteTheirs();
+    this.FindBack();
     for car in this.m_cars {
       let body = this.OursBody(car);
-      if car.mine && !this.HandsLost(car, body) {
+      if this.RunsNow(car) && !this.HandsLost(car, body) {
         car.seen = false;
         let range = TandemTrafficRules.KeepReach(TandemRaces.RacerOf(racing, this.m_game, body));
         // The crowd reuses a vehicle entity for another car (its record

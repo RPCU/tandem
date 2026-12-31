@@ -77,6 +77,10 @@ The user, 2026-11-28, for conversations: "free, V shown idle".
   home, a guest far away, `spectate = off`, "Stop watching"), the puppet is
   only hidden: the guest plays on. A guest's own V in such a pose is hidden
   on the host's screen the same way (nobody watches a guest).
+- **Hidden only while watched** (the user, 2026-12-31; not run in game):
+  whoever does not look through its eyes ("Stop watching", far away, a
+  guest's own pose) sees the puppet stand idle at its place instead of
+  nobody. The table's "hidden" and the line above read so.
 - **Conversations stay free**: a tier 2 to 4 scene never takes the guest's
   V; the host's body is shown in a natural third-person idle, never posed
   by the first-person animation, never hidden. Watching is the player's

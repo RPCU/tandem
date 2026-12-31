@@ -386,7 +386,12 @@ public class TandemVisibility {
     if absent.shown && holdsUs {
       return true;
     }
-    return (holdsUs || now - absent.since >= 5.0) && !TandemNpcs.StoodInFor(this.m_game, npc);
+    return (holdsUs || now - absent.since >= 5.0) && !this.SeenAsAnother(npc);
+  }
+
+  // A partner's copy of it is seen: where ours is, or wherever it walked.
+  private func SeenAsAnother(npc: ref<NPCPuppet>) -> Bool {
+    return TandemNpcs.StoodInFor(this.m_game, npc) || TandemNpcs.ShownElsewhere(this.m_game, npc);
   }
 
   // One seen for its part died: its body stays, to be looted.

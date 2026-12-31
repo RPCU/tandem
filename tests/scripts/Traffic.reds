@@ -1478,6 +1478,8 @@ public class TandemVmTestTraffic {
     car.crowdParked = parked;
     car.flags = flags;
     traffic.VmTestAdd(car);
+    // Looked for on another body for 0.8 s before (ComesBack).
+    car.lostAt = 1.0;
     TandemVmSetInt("givenFlags", -1);
     traffic.VmTestShare(system);
     return TandemVmGetInt("givenFlags");

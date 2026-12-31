@@ -172,12 +172,12 @@ public class TandemVmTestPoses {
 
     TandemVmSetInt("bits:2", 2);
     poses.Tick(1.6, 1u);
-    TandemVmEqualStr(system.vmVisibility.vmLog[0], "+2 pose", "hidden, for its pose");
-    TandemVmAssert(!poses.Plays(2u, 777ul), "hidden: not played");
+    TandemVmAssert(!IsDefined(system.vmVisibility), "nobody looks through its eyes: never hidden");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 true", "idle, not its workspot");
+    TandemVmAssert(!poses.Plays(2u, 777ul), "not played");
     TandemVmSetInt("bits:2", 0);
     poses.Tick(1.9, 1u);
-    TandemVmEqualStr(system.vmVisibility.vmLog[1], "-2 pose", "shown again");
-    TandemVmEqualInt(ArraySize(system.vmVisibility.vmLog), 2, "once each");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 false", "its own body again");
   }
 
   // A boss's grab of that V (its Activity's flag 8): the rule asked with the
@@ -215,7 +215,7 @@ public class TandemVmTestPoses {
     TandemVmEqualInt(TandemVmGetInt("pauses"), 1, "once");
     TandemVmSetInt("bits:2", 2 | 32);
     poses.Tick(1.6, 1u);
-    TandemVmEqualStr(TandemVmGetStr("pause"), "2 false", "no longer idle: resumed");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 true", "nobody looks through its eyes: idle still");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "pose data unread: player 2: workspot 778 or its puppet's rig not read: hidden", "registered");
     poses.Tick(1.9, 1u);
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "once for that workspot");

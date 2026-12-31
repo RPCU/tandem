@@ -1995,6 +1995,37 @@ public class TandemNpcs {
     return IsDefined(npcs) && npcs.StandInNpc(body) != 0u;
   }
 
+  // A character with a name of its own is already seen near ours, alive, as a
+  // partner's game has it: that one is it, wherever it walked (Viktor at V's
+  // chair, ours still at his desk 5 m away: two of him, 2026-12-31). Gangers
+  // and police share their names.
+  public static func ShownElsewhere(game: GameInstance, body: ref<ScriptedPuppet>) -> Bool {
+    let system = TandemSystem.Of(game);
+    let npcs = IsDefined(system) ? system.Npcs() : null;
+    if !IsDefined(npcs) || body.IsCharacterGanger() || body.IsCharacterPolice() {
+      return false;
+    }
+    return npcs.SameNamedNear(body, 40.0);
+  }
+
+  private func SameNamedNear(body: ref<ScriptedPuppet>, reach: Float) -> Bool {
+    let named = TweakDBInterface.GetCharacterRecord(body.GetRecordID());
+    if !IsDefined(named) || !IsNameValid(named.DisplayName()) {
+      return false;
+    }
+    let at = body.GetWorldPosition();
+    for proxy in this.m_proxies {
+      let shown = proxy.native || proxy.dead ? null : this.ProxyBody(proxy.id) as GameObject;
+      if IsDefined(shown) && Vector4.Distance(shown.GetWorldPosition(), at) < reach {
+        let other = TweakDBInterface.GetCharacterRecord(proxy.record);
+        if IsDefined(other) && Equals(other.DisplayName(), named.DisplayName()) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   // The NPC of the proxy that stands in for one of ours (0: none).
   private func StandInNpc(body: ref<ScriptedPuppet>) -> Uint32 {
     let proxy = IsDefined(body) ? this.StandIn(body) : null;

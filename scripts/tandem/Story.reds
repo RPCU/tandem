@@ -275,6 +275,11 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   // (test reset) The car `garage armed` lent, locked again (Garage.reds).
+  // We look through the host's eyes now (Spectate.reds).
+  public func WatchesHost() -> Bool {
+    return IsDefined(this.m_spectate) && this.m_spectate.Watching();
+  }
+
   public func ReturnLentCar() -> Void {
     if IsDefined(this.m_garage) {
       this.m_garage.ReturnLent();
@@ -747,6 +752,10 @@ public class TandemStorySystem extends ScriptableSystem {
     tick.system = this;
     tick.gen = this.m_tickGen;
     GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(tick, 0.1, false);
+  }
+
+  public static func NowOf(game: GameInstance) -> Float {
+    return EngineTime.ToFloat(GameInstance.GetSimTime(game));
   }
 
   private func Now() -> Float {
