@@ -27,7 +27,7 @@
 //     invulnerable), its body out of the picture, hidden from the others
 //     (kStorySpectating), and carried along with the host's V (Follow), so
 //     the world streams, the NPC links and the sound come with the picture.
-//     "Stop watching" (Choice1) leaves; the reason's end (even with the
+//     "Stop watching" (TandemLeaveKey) leaves; the reason's end (even with the
 //     moment going on), the host vanishing or the session ending release
 //     it, the V where it was carried to.
 // Names checked against the 2.50 scripts (final.reds lines in the comments).
@@ -50,6 +50,8 @@ public class TandemSpectate {
   // "Stop watching": its key pressed since the hint came up (a release
   // alone is not a press of it).
   private let m_leaveArmed: Bool;
+  private let m_leaveHeld: Bool;
+  private let m_leaveSince: Float;
   // The chain of frames running (each frame schedules the next), and when
   // its last frame came (real time): one dropped is started anew
   // (StartFrames), as the curtain's (Curtain.reds Run).
@@ -114,6 +116,9 @@ public class TandemSpectate {
     this.m_game = game;
     this.m_story = story;
     this.m_ping = TandemWatchPing.New(game);
+    // A choice of another session's moment is over with it (the plugin keeps it: a
+    // guest that rejoined was in the host's eyes again at once, 2026-12-31).
+    TandemStory.SpectateLift();
   }
 
   // ---- which effects ----
@@ -342,8 +347,7 @@ public class TandemSpectate {
     if on && !this.m_offered {
       this.m_offered = true;
       this.m_offerHeld = false;
-      // The offers' key (TandemOfferKey: the phone key); "Stop watching"
-      // keeps Choice1, its own hint and listener (Begin, Finish).
+      // The offers' key (TandemOfferKey: the phone key).
       TandemText.Hint(this.m_game, n"TandemSpectateOffer", TandemOfferKey.Name(), true, TandemText.Get("Spectate-Offer"), inkInputHintHoldIndicationType.Press);
       player.RegisterInputListener(this, TandemOfferKey.Name());
       TandemNative.Log("spectate: watch offer shown (the host's eyes)");
@@ -427,11 +431,15 @@ public class TandemSpectate {
       this.m_told = true;
       this.m_story.Notice(this.m_why == 3 ? "Spectate-Taken" : this.m_why == 5 ? "Spectate-Missing" : "Spectate-Watching", name);
     }
-    TandemText.Hint(this.m_game, n"TandemSpectate", n"Choice1", true, TandemText.Get("Spectate-Leave"), inkInputHintHoldIndicationType.Press);
+    TandemText.Hint(this.m_game, n"TandemSpectate", TandemOfferKey.Name(), true, TandemText.Get("Spectate-Leave"), inkInputHintHoldIndicationType.Press);
     if !this.m_listening {
       this.m_listening = true;
       this.m_leaveArmed = false;
-      player.RegisterInputListener(this, n"Choice1");
+      this.m_leaveHeld = false;
+      this.m_leaveSince = TandemClock.Real(this.m_game);
+      // (Its key is the offer's: that one closed first.)
+      this.Offer(player, false);
+      TandemLeaveKey.Listen(player, this, true);
     }
     this.Park(player);
     this.StartFrames();
@@ -648,10 +656,10 @@ public class TandemSpectate {
     this.m_watching = false;
     let player = GetPlayer(this.m_game);
     if IsDefined(player) && this.m_listening {
-      player.UnregisterInputListener(this, n"Choice1");
+      TandemLeaveKey.Listen(player, this, false);
     }
     this.m_listening = false;
-    TandemText.Hint(this.m_game, n"TandemSpectate", n"Choice1", false, "", inkInputHintHoldIndicationType.Press);
+    TandemText.Hint(this.m_game, n"TandemSpectate", TandemOfferKey.Name(), false, "", inkInputHintHoldIndicationType.Press);
     let curtain = this.m_story.Curtain();
     if this.m_cameraLive && IsDefined(curtain) {
       this.m_finishing = true;
@@ -1067,15 +1075,15 @@ public class TandemSpectate {
   // "Stop watching": only noted here, done on the next frame.
   // job thread safe: sets a field of its own; Frame acts on it.
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
-    // A release whose press came before the hint (the same key picked a
-    // dialogue option, ChoiceApply, as the cutscene began) is no choice of
-    // leaving: only a press seen while watching arms the release.
-    if this.m_watching && Equals(ListenerAction.GetName(action), n"Choice1") {
-      if ListenerAction.IsButtonJustPressed(action) {
+    if this.m_watching {
+      let step = TandemLeaveKey.Step(this.m_game, action, this.m_leaveArmed, this.m_leaveHeld, this.m_leaveSince);
+      if step == 1 {
         this.m_leaveArmed = true;
-      } else if this.m_leaveArmed && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
+      } else if step == 2 {
         this.m_leaveArmed = false;
         this.m_leaveAsked = true;
+      } else if step > 2 {
+        this.m_leaveHeld = step == 3;
       }
     } else if this.m_offered {
       let step = TandemOfferKey.Step(this.m_game, action, this.m_offerHeld);

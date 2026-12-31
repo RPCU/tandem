@@ -587,10 +587,10 @@ story restrict` (report), `story restrict on|off REC` (a test
       start logs its letter and why
       (`spectate: watching … our V parked: (a) a cutscene…`), a change of
       reason `spectate: still watching, now …`, the end `our own V again
-(the reason is over): …`. "Stop watching" (`Choice1`, a press seen
-      while watching, then its release: a release alone, the same key's
-      dialogue pick as the cutscene began, stopped the watch at once before
-      2026-12-15) declines until
+(the reason is over): …`. "Stop watching" (`TandemLeaveKey`: a tap of the phone key, or `Choice1`'s
+      release, not in the first 0.6 s, the same key's dialogue pick as the cutscene
+      began; until 2026-12-31 a press of `Choice1` had to be seen first, and a
+      guest could not leave) declines until
       that reason ends, and the scene's camera for that play
       (`TandemScenes.KeepOwnEyes`: in a cutscene the host's view came back
       at once on it, a second press to leave; read offline 2026-12-14, not

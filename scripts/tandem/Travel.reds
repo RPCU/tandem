@@ -702,6 +702,10 @@ public class TandemTravel {
     } else {
       TandemNative.Log(s"travel: arrived next to \(this.NameOf(host)) (the arrival)");
     }
+    let own = TandemStorySystem.Get(this.m_game);
+    if IsDefined(own) {
+      own.FreeFromOpening();
+    }
     // (A regroup's far hop said so too, in a session joined long before.)
     if !this.m_regrouping {
       TandemText.Notice(this.m_game, "Session-JoinedOf", this.NameOf(host));
@@ -2019,8 +2023,7 @@ public final const func TandemLocks() -> String {
 // hold, as the regroup offer above and the ride's (Transit.reds). They were
 // on Choice1, the game's interaction key: a guest that looted, opened a door
 // or talked while one was up took it, sent across the map or its picture
-// taken (2026-12-13, read offline). What ends a watch stays on Choice1: our
-// V is parked or looks through a camera then, with nothing to interact with.
+// taken (2026-12-13, read offline). What ends a watch: TandemLeaveKey.
 public abstract class TandemOfferKey {
   public static func Name() -> CName {
     return n"PhoneInteract";
@@ -2046,5 +2049,47 @@ public abstract class TandemOfferKey {
     }
     let travel = TandemTravel.Of(game);
     return IsDefined(travel) && travel.KeyTaken() ? 0 : 3;
+  }
+}
+
+// What ends a view that is not our V's own (the host's moment, a partner's
+// optics, a scene's camera): the offers' key above, whose tap reaches us there
+// (the one that starts the watch), and the interaction key. A guest was held in
+// the host's eyes, its F doing nothing (2026-12-31): a release of F counted only
+// after a press seen, and the game's own list of the events of `Choice1` holds
+// its release alone (r6/config/inputContexts.xml, acceptedEvents). So either
+// counts. One begun before the view (it picked a dialogue option as a cutscene
+// began) does not: a release in its first kLeaveAfter, with no press seen.
+public abstract class TandemLeaveKey {
+  public static func After() -> Float {
+    return 0.6;
+  }
+
+  // What a key event is to a view up since `since` (real time): 0 nothing,
+  // 1 a press seen, 2 leave, 3 the phone's hold begins, 4 its release.
+  // `armed`: a press was seen; `held`: the phone's hold is on. Reads only.
+  public static func Step(game: GameInstance, action: ListenerAction, armed: Bool, held: Bool, since: Float) -> Int32 {
+    let late = armed || TandemClock.Real(game) - since >= TandemLeaveKey.After();
+    if Equals(ListenerAction.GetName(action), n"Choice1") {
+      if ListenerAction.IsButtonJustPressed(action) {
+        return 1;
+      }
+      return late && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) ? 2 : 0;
+    }
+    let phone = TandemOfferKey.Step(game, action, held);
+    if phone == 3 {
+      return late ? 2 : 0;
+    }
+    return phone == 0 ? 0 : phone + 2;
+  }
+
+  public static func Listen(player: ref<PlayerPuppet>, listener: ref<IScriptable>, on: Bool) -> Void {
+    for key in [n"Choice1", TandemOfferKey.Name()] {
+      if on {
+        player.RegisterInputListener(listener, key);
+      } else {
+        player.UnregisterInputListener(listener, key);
+      }
+    }
   }
 }

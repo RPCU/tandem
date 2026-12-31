@@ -146,8 +146,8 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
   drawn that are neither hidden nor the body's by name. The
   camera axes turn our gaze off theirs as the takeover turns a camera (0.1
   degree a mouse unit, 3.5 a stick's, by the zoom; 70 degrees aside, 45 up
-  or down, never past 85: `optics::Turned`, `EyeOf`, no roll). Choice1
-  leaves ("Back to your own eyes").
+  or down, never past 85: `optics::Turned`, `EyeOf`, no roll). A tap of the phone key, or
+  F's release, leaves (`TandemLeaveKey`; "Back to your own eyes").
 - **The view**: the watched game sends `OpticsView` (protocol 56: the
   active camera as `SceneCamera`, at most 44 bytes, State channel) only while a
   linked player's Activity looks through it: its script offers the active

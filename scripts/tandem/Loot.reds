@@ -200,6 +200,9 @@ public class TandemLoot extends ScriptableSystem {
   }
 
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
+    if TandemSystem.LentBodyWent(this.GetGameInstance(), request) {
+      return;
+    }
     this.m_inGame = false;
     this.m_chain += 1;
     ArrayClear(this.m_items);

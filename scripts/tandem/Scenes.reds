@@ -145,6 +145,8 @@ public class TandemScenes {
   private let m_frameOn: Bool;
   // "Leave the camera": its key pressed since the camera went live.
   private let m_cameraOffArmed: Bool;
+  private let m_cameraHeld: Bool;
+  private let m_cameraSince: Float;
   // The chain of frames running (each frame schedules the next), and when
   // its last frame came (real time): one dropped is started anew
   // (StartFrames), as the curtain's (Curtain.reds Run).
@@ -1227,7 +1229,7 @@ public class TandemScenes {
       this.m_story.Notice("Scene-InScene", host);
       this.m_watchHeld = false;
       // The hint bar draws the player's own binding for the offers' key
-      // (TandemOfferKey: the phone key; "Leave the camera" keeps Choice1).
+      // (TandemOfferKey: the phone key; "Leave the camera": TandemLeaveKey).
       TandemText.Hint(this.m_game, n"TandemWatch", TandemOfferKey.Name(), true, TandemText.Get("Scene-Watch"), inkInputHintHoldIndicationType.Press);
       player.RegisterInputListener(this, TandemOfferKey.Name());
       TandemNative.Log("scene: watch offer shown");
@@ -1272,7 +1274,7 @@ public class TandemScenes {
       this.m_watchOpen = false;
       TandemText.Hint(this.m_game, n"TandemWatch", TandemOfferKey.Name(), false, "", inkInputHintHoldIndicationType.Press);
       let player = GetPlayer(this.m_game);
-      if IsDefined(player) {
+      if IsDefined(player) && !this.m_cameraLive {
         player.UnregisterInputListener(this, TandemOfferKey.Name());
       }
     }
@@ -1281,18 +1283,18 @@ public class TandemScenes {
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
     TandemNative.HookRan(n"Scenes.TandemScenes.OnAction");
     // Watching through the host's camera: the key leaves it.
-    // Only a press seen while the camera is live arms its release: one
-    // begun before (the same key picked a dialogue option as the cutscene
-    // began) left the camera at once.
-    if this.m_cameraLive && Equals(ListenerAction.GetName(action), n"Choice1") {
-      if ListenerAction.IsButtonJustPressed(action) {
+    if this.m_cameraLive {
+      let leave = TandemLeaveKey.Step(this.m_game, action, this.m_cameraOffArmed, this.m_cameraHeld, this.m_cameraSince);
+      if leave == 1 {
         this.m_cameraOffArmed = true;
-      } else if this.m_cameraOffArmed && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
+      } else if leave == 2 {
         this.m_cameraOffArmed = false;
         this.m_cameraOff = true;
         TandemNative.Log("scene: the player leaves the host's camera");
-        return true;
+      } else if leave > 2 {
+        this.m_cameraHeld = leave == 3;
       }
+      return leave == 2;
     }
     if this.m_watchOpen {
       let step = TandemOfferKey.Step(this.m_game, action, this.m_watchHeld);
@@ -1522,9 +1524,13 @@ public class TandemScenes {
       lens.Activate(0.4, false);
       let player = GetPlayer(this.m_game);
       if IsDefined(player) {
-        TandemText.Hint(this.m_game, n"TandemCamera", n"Choice1", true, TandemText.Get("Scene-LeaveCamera"), inkInputHintHoldIndicationType.Press);
+        TandemText.Hint(this.m_game, n"TandemCamera", TandemOfferKey.Name(), true, TandemText.Get("Scene-LeaveCamera"), inkInputHintHoldIndicationType.Press);
         this.m_cameraOffArmed = false;
-        player.RegisterInputListener(this, n"Choice1");
+        this.m_cameraHeld = false;
+        this.m_cameraSince = TandemClock.Real(this.m_game);
+        // (Its key is the offer's: that one closed first.)
+        this.CloseWatch();
+        TandemLeaveKey.Listen(player, this, true);
       }
       TandemNative.Log(s"scene: watching through the host's camera (fov \(view.fov))");
     }
@@ -1549,10 +1555,10 @@ public class TandemScenes {
       if IsDefined(lens) {
         lens.Deactivate(0.4, false);
       }
-      TandemText.Hint(this.m_game, n"TandemCamera", n"Choice1", false, "", inkInputHintHoldIndicationType.Press);
+      TandemText.Hint(this.m_game, n"TandemCamera", TandemOfferKey.Name(), false, "", inkInputHintHoldIndicationType.Press);
       let player = GetPlayer(this.m_game);
       if IsDefined(player) {
-        player.UnregisterInputListener(this, n"Choice1");
+        TandemLeaveKey.Listen(player, this, false);
       }
       TandemNative.Log("scene: our own camera again");
     }

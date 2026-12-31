@@ -50,6 +50,9 @@
     away, the end of the session clears everyone's, a new game starts in
     its body, and the host's players digest covers everyone's place
     (`consistency.md`).
+  - The lent body's detach asks every scriptable system as V's own does: it
+    is told apart by its id (`TandemSystem.LentBodyWent`; a host leaving the
+    training simulation ended the session, 2026-12-31). Not yet run in game.
   - Not yet verified in game: scenarios `story-worlds` (a scripted host's
     dives, as a guest), `elsewhere-dive` (our V's, as host, with
     `tools/game.sh cmd elsewhere test PLACE|off` and a teleport). The

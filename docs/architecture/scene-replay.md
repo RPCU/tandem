@@ -426,8 +426,8 @@ and invulnerable near a tier 4+ one, as before (`Story.reds`,
   blend. It is released, with the same blend, when the views stop for 1 s
   (the cutscene or the scene is over, the host is gone), when our V leaves
   the moment, or when the player presses the "Leave the camera" hint
-  (`Choice1`, a press seen while the camera is live: a release alone, the
-  same key's dialogue pick as the cutscene began, left it at once; not
+  (`TandemLeaveKey`, not in the camera's first 0.6 s: the same key's dialogue
+  pick as the cutscene began left it at once; not
   offered again in that scene); its body is deleted once that blend is
   over (0.5 s), not under it (2026-12-15, read offline); one still
   blending when the next is let go is deleted then (it leaked before

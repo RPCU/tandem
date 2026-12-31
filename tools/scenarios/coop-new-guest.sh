@@ -51,6 +51,7 @@ expect 'story: joining the host.s story' 10
 answer_choices 'arrival: joining tandem-peer behind the fast travel.s loading screen|arrival: beside tandem-peer already|arrival: given up' 150
 reject 'arrival: given up'
 expect 'coop notice: Joined tandem-peer.s session \[Session-JoinedOf\]' 90
+expect 'story: our V freed from its frozen opening' 10
 # The new V is the one this host is joined with next time.
 expect 'campaign: our V noted for [0-9.]+:[0-9]+' 10
 shot coop-new-guest

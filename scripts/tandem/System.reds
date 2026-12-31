@@ -845,7 +845,21 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.Log("session: our systems begun");
   }
 
+  // A body the story lent our V went (the training simulation's, Johnny's:
+  // a replacer) while V's own stays: the world stays, and the session with
+  // it. Its detach asks the systems the same as V's own, and a host leaving
+  // the tutorial ended everyone's session (2026-12-31). Vanilla tells them
+  // apart the same way (PlayerDevelopmentSystem.OnPlayerDetach).
+  public static func LentBodyWent(game: GameInstance, request: ref<PlayerDetachRequest>) -> Bool {
+    let main = GameInstance.GetPlayerSystem(game).GetLocalPlayerMainGameObject();
+    return IsDefined(main) && EntityID.IsDefined(request.ownerID) && NotEquals(request.ownerID, main.GetEntityID());
+  }
+
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
+    if TandemSystem.LentBodyWent(this.GetGameInstance(), request) {
+      TandemNative.Log("a body the story lent our V went, V's own stays: the session goes on");
+      return;
+    }
     this.m_attached = false;
     // The world goes, and Codeware's bodies with it.
     ArrayClear(this.m_deleting);

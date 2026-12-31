@@ -157,7 +157,11 @@ yet run in game**).
   - the arrival takes every gameplay restriction off our V, as vanilla's
     fast travel does (no weapons, no sprint, forced walk of the opening are
     the frozen prologue's, never lifted otherwise while frozen); the host's
-    own moments put theirs on again (`Restrictions.reds`);
+    own moments put theirs on again (`Restrictions.reds`). The opening's
+    scene plays on under the freeze and put NoCombat and tier 2 back
+    (2026-12-31): once arrived, `FreeFromOpening` lifts both again (its tier
+    1 through the state machine's `SceneTier` parameter: not yet run), and `KeepFreed` lifts what comes back
+    (NoCombat all session long);
   - the new V has what its lifepath gave it by then (maybe no weapon, no
     money, no cyberdeck); the prologue's later gifts wait in its own story;
   - the new V's world is in the Watson lockdown (§13.112): the arrival

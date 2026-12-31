@@ -14,7 +14,7 @@
 //   takeover turns a camera. Our Activity says it (RemoteView.reds sort 5):
 //   the host links us where the view is (regions.md), the time bubble
 //   centres there (Time.reds), the partners' party HUD says it. The look
-//   ends with its key (Choice1), a rule's no (the link, the distance, our V
+//   ends with its key (TandemLeaveKey), a rule's no (the link, the distance, our V
 //   down, in a car or a scene, the partner elsewhere or silent), the
 //   session.
 // - Watched: while someone looks through ours (their activities), our game
@@ -60,6 +60,7 @@ public class TandemOptics {
   // The leave key: pressed while looking, released (OnAction notes it, the
   // tick acts).
   private let m_leaveArmed: Bool;
+  private let m_leaveHeld: Bool;
   // The scanner or the quickhack panel is up, as of the last frame: the leave
   // key is theirs (F opens the panel and runs the hack, a pad's X too).
   private let m_keyTheirs: Bool;
@@ -228,6 +229,7 @@ public class TandemOptics {
     this.m_seenAt = 0.0;
     this.m_leaveAsked = false;
     this.m_leaveArmed = false;
+    this.m_leaveHeld = false;
     this.m_place = TandemMarkers.PlaceOf(this.m_game, player);
     // As the takeover holds V (TakeOverControlSystem.RegisterSystemOnInput,
     // EnablePlayerTPPRepresenation; §13.414): still, its camera not its own,
@@ -239,13 +241,13 @@ public class TandemOptics {
     this.m_held = true;
     if !this.m_listening {
       this.m_listening = true;
-      v.RegisterInputListener(this, n"Choice1");
+      TandemLeaveKey.Listen(v, this, true);
       v.RegisterInputListener(this, n"CameraX");
       v.RegisterInputListener(this, n"CameraY");
       v.RegisterInputListener(this, n"CameraMouseX");
       v.RegisterInputListener(this, n"CameraMouseY");
     }
-    TandemText.Hint(this.m_game, n"TandemOptics", n"Choice1", true, TandemText.Get("Optics-Leave"), inkInputHintHoldIndicationType.Press);
+    TandemText.Hint(this.m_game, n"TandemOptics", TandemOfferKey.Name(), true, TandemText.Get("Optics-Leave"), inkInputHintHoldIndicationType.Press);
     TandemText.Notice(this.m_game, "Optics-Looking", this.NameOf(player));
     TandemNative.Log(s"optics: looking through \(this.NameOf(player))'s optics (player \(player)), our V held where it stands");
     return true;
@@ -266,14 +268,14 @@ public class TandemOptics {
     this.ShowHead(target);
     let v = GetPlayer(this.m_game);
     if IsDefined(v) && this.m_listening {
-      v.UnregisterInputListener(this, n"Choice1");
+      TandemLeaveKey.Listen(v, this, false);
       v.UnregisterInputListener(this, n"CameraX");
       v.UnregisterInputListener(this, n"CameraY");
       v.UnregisterInputListener(this, n"CameraMouseX");
       v.UnregisterInputListener(this, n"CameraMouseY");
     }
     this.m_listening = false;
-    TandemText.Hint(this.m_game, n"TandemOptics", n"Choice1", false, "", inkInputHintHoldIndicationType.Press);
+    TandemText.Hint(this.m_game, n"TandemOptics", TandemOfferKey.Name(), false, "", inkInputHintHoldIndicationType.Press);
     if IsDefined(v) && this.m_held {
       StatusEffectHelper.RemoveStatusEffect(v, t"GameplayRestriction.NoMovement");
       StatusEffectHelper.RemoveStatusEffect(v, t"GameplayRestriction.NoCameraControl");
@@ -294,6 +296,7 @@ public class TandemOptics {
   }
 
   // The leave key, the camera's axes: only noted here, done on the tick.
+  // script logic: which of three listeners an input is for; the rules are TandemLeaveKey's and core's.
   // job thread safe: writes fields of its own (the gaze through a pure
   // native); Tick acts on them.
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
@@ -301,12 +304,17 @@ public class TandemOptics {
       return false;
     }
     let name = ListenerAction.GetName(action);
-    if Equals(name, n"Choice1") {
-      if ListenerAction.IsButtonJustPressed(action) {
-        this.m_leaveArmed = !this.m_keyTheirs;
-      } else if this.m_leaveArmed && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
+    if Equals(name, n"Choice1") || Equals(name, TandemOfferKey.Name()) {
+      let step = TandemLeaveKey.Step(this.m_game, action, this.m_leaveArmed, this.m_leaveHeld, this.m_since);
+      // (F is the scanned device's while its prompt is up: the phone key is not.)
+      let theirs = this.m_keyTheirs && Equals(name, n"Choice1");
+      if step == 1 {
+        this.m_leaveArmed = !theirs;
+      } else if step == 2 && !theirs {
         this.m_leaveArmed = false;
         this.m_leaveAsked = true;
+      } else if step > 2 {
+        this.m_leaveHeld = step == 3;
       }
       return false;
     }

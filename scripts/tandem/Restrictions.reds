@@ -288,6 +288,23 @@ public class TandemRestrictions {
     return true;
   }
 
+  // The restrictions our own game left on our V, off; the host's moment's
+  // stay. `weapons`: NoCombat alone. How many went.
+  public func LiftOwn(player: ref<PlayerPuppet>, weapons: Bool) -> Int32 {
+    let effects: array<ref<StatusEffect>>;
+    GameInstance.GetStatusEffectSystem(this.m_game).GetAppliedEffects(player.GetEntityID(), effects);
+    let lifted = 0;
+    for effect in effects {
+      let record = effect.GetRecord();
+      if TandemRestrictions.IsRestriction(record) && !TandemStory.RestrictOurs(record.GetID()) && (!weapons || record.GetID() == t"GameplayRestriction.NoCombat") {
+        StatusEffectHelper.RemoveStatusEffect(player, record.GetID());
+        TandemNative.Log(s"story: \(TandemNames.Of(record.GetID())) off, our own opening's");
+        lifted += 1;
+      }
+    }
+    return lifted;
+  }
+
   // What we put on and no longer want: one stack off (the game's own
   // counted removals do the same, final.reds:282700), so a stack our game
   // added meanwhile stays.

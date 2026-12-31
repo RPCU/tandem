@@ -106,6 +106,12 @@ public class TandemStorySystem extends ScriptableSystem {
   // events of a join over before it ended dropped (EndOpening).
   private let m_openingSince: Float;
   private let m_openingHeld: Bool;
+  // Our V arrived with its opening frozen under it: freed once
+  // (FreeFromOpening).
+  private let m_openingFrees: Bool;
+  // Freed since (sim time; 0: no such V), and when last looked at.
+  private let m_openingFreed: Float;
+  private let m_openingLooked: Float;
   private let m_openingFreeSince: Float;
   private let m_openingLong: Bool;
   private let m_openingTold: Bool;
@@ -605,6 +611,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private func EndOpening(hold: Bool, why: String) -> Void {
     this.m_openingSince = 0.0;
     if hold {
+      this.m_openingFrees = true;
       let held = (this.HoldOwn() || this.m_frozen) ? "frozen" : "not frozen: no freeze";
       TandemNative.Log(s"quest: the new V's opening: \(why): own quests held (\(held)), the session's story joined");
       return;
@@ -615,6 +622,53 @@ public class TandemStorySystem extends ScriptableSystem {
       SaveLocksManager.RequestSaveLockRemove(this.GetGameInstance(), n"tandem");
     }
     TandemNative.Log(s"quest: the new V's opening watched no more: \(why), its own story untouched");
+  }
+
+  // A new V beside the host (Travel.reds Arrived): what its frozen opening
+  // still holds it with goes, for nothing of that opening would lift it. The
+  // trip took its restrictions off as it began, but the opening's scene plays
+  // on under the freeze: NoCombat was back 23 s later and V stood at tier 2
+  // (walk, empty hands) for the rest of the session (2026-12-31). The host's
+  // moment's own effects stay (Restrictions.reds' ledger).
+  public func FreeFromOpening() -> Void {
+    if !this.m_openingFrees {
+      return;
+    }
+    this.m_openingFrees = false;
+    let player = GetPlayer(this.GetGameInstance());
+    if !IsDefined(player) || !this.m_frozen {
+      return;
+    }
+    this.m_openingFreed = MaxF(this.Now(), 0.001);
+    this.m_openingLooked = this.Now();
+    let lifted = this.m_restrictions.LiftOwn(player, false);
+    let tier = PlayerPuppet.GetSceneTier(player);
+    if tier == 2 {
+      // As a scene gives V its tier: the state machine's lasting parameter.
+      let free = new SceneTier();
+      free.SetTierData(new SceneTier1Data());
+      let event = new PSMPostponedParameterScriptable();
+      event.id = n"SceneTier";
+      event.value = free;
+      event.aspect = gamestateMachineParameterAspect.Permanent;
+      player.QueueEvent(event);
+    }
+    TandemNative.Log(s"story: our V freed from its frozen opening (\(lifted) restriction(s) off, scene tier \(tier))");
+  }
+
+  // Kept so once a second: what comes back in the first half minute (the
+  // arrival's own loading), and NoCombat for as long as its quests wait: a
+  // new V could take no weapon out 5 min after it arrived (2026-12-31), and
+  // a frozen story never lifts it.
+  private func KeepFreed(now: Float) -> Void {
+    if this.m_openingFreed <= 0.0 || !this.m_frozen || now - this.m_openingLooked < 1.0 {
+      return;
+    }
+    this.m_openingLooked = now;
+    let player = GetPlayer(this.GetGameInstance());
+    if IsDefined(player) {
+      this.m_restrictions.LiftOwn(player, now - this.m_openingFreed > 30.0);
+    }
   }
 
   private func ReleaseEarly() -> Void {
@@ -645,6 +699,9 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
+    if TandemSystem.LentBodyWent(this.GetGameInstance(), request) {
+      return;
+    }
     this.End();
   }
 
@@ -1643,6 +1700,7 @@ public class TandemStorySystem extends ScriptableSystem {
     // Whether we watch the host's moment first: the holds follow it.
     this.m_spectate.GuestTick(this.Now());
     this.UpdateHolds();
+    this.KeepFreed(this.Now());
     this.m_scenes.GuestTick(this.Now());
     this.m_phone.GuestTick();
   }
@@ -2183,6 +2241,7 @@ public class TandemStorySystem extends ScriptableSystem {
   // Leaving (we quit, or the host is gone): close what the mirrors opened,
   // put the journal back, resume our own quests, unlock saving.
   private func GuestLeave() -> Void {
+    this.m_openingFreed = 0.0;
     TandemNative.Log("story: leaving the host's story");
     // The host's quest props first: our own quests test our inventory.
     this.RemoveSessionItems();
