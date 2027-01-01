@@ -73,27 +73,18 @@ workspot`). Teleported from the seat, V landed still in its workspot
 - **A hidden travel of 120 m or less** (`LoadedMetres`) goes behind our own
   black (`MoveInTheDark`, 0.5.7, not run in game): a guest's Join 49 m off got
   no loading screen and the fast travel's black stayed (2027-01-01).
-- **A join of the player's own choice** (`TandemTravel.ChooseJoin`; the user,
-  2026-12-26: it was a free way into any fight and past any guard; the rule is
-  core's `travel::HowToJoin`, `jump.hpp`; not run in game; scenario
-  `pair-join-limits`): the phone's row, the map's marker, "NAME asks you to
-  join them" (reason 1) accepted. Held, and said why, an offer staying up:
-  while they are **in a fight** (their presence's combat flag) or **hunted**
-  (their stars); **within 3 minutes** of our last (`JoinAgainIn`; forgotten at
-  each welcome, a load and a respawn). **Past guards** (`kPresenceGuarded`:
-  their own game's zone is restricted or hostile) it goes to our fast travel
-  point nearest to them, "NAME is in a guarded place: you arrive nearby", with
-  no last metres and no offer to the others (`JoinNear`); no point within 1 km
-  of them that brings us 100 m nearer: "go to them yourself". Where a quest
-  holds the host in its area (`kStoryNoFastTravel`) nobody can walk in after
-  it: beside it, guarded or not, once the fight is over. The same where the
-  host's story locked a door within 60 m of our V that our own save leaves
-  unlocked (`TandemDevices.ShutIn`; 0.5.6, not run in game): it may have shut
-  us in; no 3 minutes either, and once the host is 15 m off its Join is offered
-  on the key (`WatchDoors`, reason 4, ours alone; 0.5.7). Never limited, for
-  nobody chose them or they are needed (`RegroupTo`, reasons 0, 2 and 3): a
-  session's arrival, the story's offers and what it takes along, a watch that
-  ended far off, a fast travel's offer, a respawn.
+- **A join has no limits** (the user, 2027-01-01: "too useful"; those of
+  2026-12-26, a fight, guards, the police, 3 minutes, are gone; core's
+  `travel::HowToJoin` is asked no more; not run in game; scenario
+  `pair-join-limits`): the phone's row, the map's marker, an offer accepted go
+  to them at once, whatever either V is in. Two things wait, being our V's body:
+  a vehicle and a seat (it goes once out of it, 2 minutes at most), and a screen
+  over our world. Under a lock of the game's fast travel the join goes by our own
+  hidden travel, never by `PerformFastTravelRequest`.
+- **A door the host's story shuts by us** (`TandemDevices.ShutIn`: locked by its
+  word within 40 m, unlocked in our own save), the host 15 m off: its Join is
+  offered on the key, once a lock (`WatchDoors`, reason 4, ours alone; 0.5.7,
+  not run in game).
 - **Taken somewhere else** (`Travel.reds` `WatchJump`, 2026-11-21, not yet
   run in game; scenario `regroup-jump`): the host's V moved more than 50 m
   in a moment (beyond 100 m a second of the world's time) with nothing to

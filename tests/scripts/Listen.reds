@@ -164,11 +164,11 @@ public class TandemVmTestListen {
     TandemVmEqualStr(story.vmDialogue.vmShown[0], "97 V: A beer. (type 1)", "the owner's text");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "): voiced, subtitle shown"), "said");
 
-    // 30 m: heard, not read.
-    TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 30.0, 0.0, 1.0), 0.0);
+    // 18 m: heard, not read.
+    TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 18.0, 0.0, 1.0), 0.0);
     listen.OnEvent(TandemVmTestListen.Event(75, 8, 98ul, 0.0, "Thanks."));
-    TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "voiced at 30 m");
-    TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 1, "no subtitle at 30 m");
+    TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "voiced at 18 m");
+    TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 1, "no subtitle at 18 m");
     // 60 m: nothing.
     TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 60.0, 0.0, 1.0), 0.0);
     listen.OnEvent(TandemVmTestListen.Event(75, 8, 99ul, 0.0, "Bye."));

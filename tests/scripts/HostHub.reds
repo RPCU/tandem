@@ -82,13 +82,13 @@ public class TandemVmTestHostHub {
     story.vmMetres = 10.0;
     dialogue.Tick(1.0);
     TandemVmAssert(dialogue.HostHubShown(), "there: the choice is up");
-    story.vmMetres = 28.0;
+    story.vmMetres = 18.0;
     dialogue.Tick(2.0);
     TandemVmAssert(dialogue.HostHubShown(), "a step back changes nothing");
     story.vmMetres = -1.0;
     dialogue.Tick(3.0);
     TandemVmAssert(dialogue.HostHubShown(), "nor the host's body gone for a moment");
-    story.vmMetres = 31.0;
+    story.vmMetres = 21.0;
     dialogue.Tick(4.0);
     TandemVmAssert(!dialogue.HostHubShown(), "walked off");
     story.vmMetres = 5.0;

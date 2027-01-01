@@ -542,9 +542,6 @@ public class TandemTestReset {
     }
     if IsDefined(this.m_system) {
       this.m_system.ClearTestState();
-      if IsDefined(this.m_system.Travel()) {
-        this.m_system.Travel().ForgetChosen();
-      }
       if IsDefined(this.m_system.Presence()) {
         this.m_system.Presence().Pretend(-1);
       }

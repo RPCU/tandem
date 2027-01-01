@@ -103,6 +103,8 @@ public class TandemSpectate {
   // the middle of a quest, and back again elsewhere). The core's rule says
   // "watching" meanwhile; ours says who looks (Watching).
   private let m_asking: Bool;
+  // "Stop watching" in this moment of the host's: asked, not taken, until it ends.
+  private let m_left: Bool;
   // When a reason we watched for ended by itself (0: none).
   private let m_watchedTo: Float;
   // The phone's own hold began on this press of the offer's key.
@@ -322,6 +324,7 @@ public class TandemSpectate {
     // (Finish takes the hint and the listener down after this): the next.
     let why = TandemStory.SpectateWhy();
     this.Asks(player, change, why, now);
+    this.TakeTalk(moment, tier);
     this.Offer(player, (this.m_asking || TandemStory.PostureOffer() == 3) && !this.m_watching && !this.m_finishing);
     if change == 2 && !this.m_asking {
       this.m_why = why;
@@ -350,15 +353,17 @@ public class TandemSpectate {
     }
   }
 
-  // The core's answer taken as a question: a reason that begins is offered on
-  // the key, for as long as it holds; the key looks; "Stop watching" is asked
-  // again. The player's own choice (g) is an answer already.
+  // A story moment is watched through the host's eyes at once, asked nothing (the
+  // user, 2027-01-01: "enforce", against the bugs of a guest's V in a scene made
+  // for one; asked of them before, 2026-12-31). Left ("Stop watching"), the core's
+  // answer is a question until that moment ends: a reason that begins is offered
+  // on the key, for as long as it holds; the key looks.
   // One that follows within 15 s of one we watched to its end is watched on:
   // the scene's next shot, asked for already.
   // script logic: a fix released with 0.5.0's DLL; its place is core's
   // Spectator, with the next build.
   private func Asks(player: ref<PlayerPuppet>, change: Int32, why: Int32, now: Float) -> Void {
-    let goesOn = this.m_watchedTo > 0.0 && now >= this.m_watchedTo && now - this.m_watchedTo < 15.0;
+    let goesOn = !this.m_left || (this.m_watchedTo > 0.0 && now >= this.m_watchedTo && now - this.m_watchedTo < 15.0);
     if change == 3 {
       this.m_asking = false;
       this.m_watchedTo = this.m_watching ? now : 0.0;
@@ -385,6 +390,19 @@ public class TandemSpectate {
     }
   }
 
+  // The host's conversation that holds its V in place (tier 3, 4: the posture
+  // offers its eyes) taken for the player, as (a) to (f) are; a walk and talk
+  // (tier 2) stays an offer: our V walks along.
+  // script logic: a fix released with 0.5.0's DLL; its place is core's Posture.
+  private func TakeTalk(moment: Bool, tier: Int32) -> Void {
+    if !moment {
+      this.m_left = false;
+    } else if tier >= 3 && !this.m_left && !this.m_watching && !this.m_asking && !this.m_finishing && TandemStory.PostureOffer() == 3 {
+      TandemStory.PostureTaken(3);
+      TandemNative.Log("spectate: the host's conversation holds it in place: its eyes");
+    }
+  }
+
   // Only asked: our V is not parked (Story.reds UpdateHolds).
   public func Asking() -> Bool {
     return this.m_asking;
@@ -394,6 +412,7 @@ public class TandemSpectate {
   // back to a question while it holds. True: we were watching.
   private func StopsWatching() -> Bool {
     this.m_watchedTo = 0.0;
+    this.m_left = true;
     if this.m_why == 7 {
       return TandemStory.SpectateLeave();
     }

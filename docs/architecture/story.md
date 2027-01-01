@@ -292,11 +292,15 @@ signals dropped`: more than 4096 held, or a give-back that could not
     that guest), and a refused answer, which its endpoint had already
     marked, rings on every phone again (`TandemRing`).
   - _Dialogue_ (`Dialogue.reds`): the host's subtitles and its active choice
-    hub reach guests within 25 m (holocall lines and phone hubs: everyone),
+    hub reach guests within 15 m, as a talk does alone (the user, 2027-01-01: 25 m
+    before, and everywhere while the host was on a call); walked 20 m off, its
+    line goes. The host's story calls (ring, lines, voice, hub) only to a guest that
+    asked for them on its phone, NAME, "Listen to NAME's calls", for the session
+    (`TandemPhone.Listens`; 0.5.7, not run in game),
     drawn by the guest's own subtitle and hub widgets (a stand-in hub). A
     guest moves its own cursor and can suggest; the host's pick closes
     every hub. An open hub follows the guest (`FollowHub`, ten times a
-    second): shown once it comes within 25 m, closed as it leaves (30 m).
+    second): shown once it comes within 15 m, closed as it leaves (20 m).
     Asked only as the hub opened until 2026-12-26, a guest on its way to a
     host that waited at a choice, or one that had just joined, never saw it
     (`pair-choice-late`). The story's voices: scene replay. A minor conversation's
@@ -618,6 +622,11 @@ lifted`); a camera that comes after that lift takes a second short black
       black; read offline). One notice per moment: none for (a) and (b), `Spectate-Taken`
       for (c), `Spectate-Watching` for (d) and (f), none for (g), `Spectate-Missing` for (e) (in
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
+    - **Taken, not asked** (the user, 2027-01-01, against the question of
+      2026-12-31 below; 0.5.7, not run in game): (a) to (f) put the guest in the
+      host's eyes at once, and so does a conversation of tier 3 or 4 it shares
+      (`TakeTalk`); a walk and talk (tier 2) is offered. "Stop watching" leaves, and
+      from then on the key asks until that moment ends (`m_left`).
     - _Asked, never taken_ (the user, 2026-12-31; not run in game): a reason
       that begins shows "Watch through their eyes" on the offers' key and one
       notice (`Spectate-Ask`), our V free and not parked, for as long as the

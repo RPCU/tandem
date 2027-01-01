@@ -52,6 +52,11 @@ public func VmTestLooks() -> String {
   return s"asking \(this.m_asking) watching \(this.m_watching)";
 }
 
+@addMethod(TandemSpectate)
+public func VmTestLeft() -> Void {
+  this.m_left = true;
+}
+
 public class TandemVmTestSpectate {
   // Offered in a conversation we share, then the session ends (or the host
   // vanishes): the hint and the offer's key go with it (the phone key,
@@ -101,12 +106,16 @@ public class TandemVmTestSpectate {
     TandemVmEqualStr(spectate.VmTestAsked(), "true", "a tap");
   }
 
-  // A reason to watch is a question: our V plays on until the key.
+  // A story moment is watched at once; once left, a reason is a question until it
+  // ends: our V plays on until the key.
   public static func TestAReasonIsAsked() -> Void {
     VmScene.Reset();
     let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let spectate = new TandemSpectate();
     spectate.Start(GetGameInstance(), new TandemStorySystem());
+    spectate.VmTestAsk(player, 2, 6, 99.0);
+    TandemVmEqualStr(spectate.VmTestLooks(), "asking false watching false", "taken: no question");
+    spectate.VmTestLeft();
     spectate.VmTestAsk(player, 2, 6, 100.0);
     TandemVmEqualStr(spectate.VmTestLooks(), "asking true watching false", "offered, not taken");
     spectate.VmTestAsk(player, 3, 0, 101.0);

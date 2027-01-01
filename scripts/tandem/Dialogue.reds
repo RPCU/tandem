@@ -449,6 +449,7 @@ public class TandemDialogue {
   // widgets (a hub redrawn spawns new option widgets, without ours).
   public func Tick(now: Float) -> Void {
     this.m_now = now;
+    this.LeaveLines();
     this.FollowHub();
     this.ApplyHold();
     if ArraySize(this.m_markPlayers) > 0 || StrLen(this.m_marksKey) > 0 {
@@ -702,16 +703,13 @@ public class TandemDialogue {
       TandemNative.Log("subtitle: not shown twice (the game shows it itself)");
       return;
     }
-    // Holocall lines: everyone on the call. The rest: within earshot, and
-    // never from the host's private scene.
+    // A call's lines: to who listens to the host's calls (Phone.reds Listens),
+    // or beside it. The rest as alone: whoever stands by, whatever the host is
+    // on (the user, 2027-01-01), never from the host's private scene.
     if event.index != 2 && this.m_story.HostBusy() {
       return;
     }
-    // On the host's call, the host's V's own lines are part of it too.
-    let distance = this.m_story.DistanceToHost();
-    // Watching the host's moment, we are where its camera is (Spectate.reds).
-    let onCall = this.m_story.InHostCall() || this.m_story.WatchesHost();
-    if event.index != 2 && !onCall && (distance < 0.0 || distance > 25.0) {
+    if !this.Heard(event.index == 2, event.player != 0u) {
       return;
     }
     let line: scnDialogLineData;
@@ -741,6 +739,36 @@ public class TandemDialogue {
       ArrayErase(this.m_lines, 0);
     }
     TandemNative.Log("subtitle: shown");
+  }
+
+  // Whether a line of the host's story is for us. Watching the host's moment, we
+  // are where its camera is. On a call we listen to, the host's V's own lines are
+  // part of it; on one we do not, what a V says in it is heard beside that V.
+  private func Heard(ofCall: Bool, ofV: Bool) -> Bool {
+    if this.m_story.WatchesHost() || (ofCall || ofV) && this.m_story.InHostCall() {
+      return true;
+    }
+    let metres = this.m_story.DistanceToHost();
+    return (!ofCall || ofV) && metres >= 0.0 && metres <= TandemDialogue.HeardMetres();
+  }
+
+  // How far a talk is read and heard, from who speaks: a room's length.
+  public static func HeardMetres() -> Float {
+    return 15.0;
+  }
+
+  // Walked off in the middle of a line: it goes, as the talk does.
+  private func LeaveLines() -> Void {
+    if ArraySize(this.m_lines) == 0 || !IsDefined(this.m_story) || this.m_story.InHostCall() || this.m_story.WatchesHost() || this.m_story.DistanceToHost() <= TandemDialogue.HeardMetres() + 5.0 {
+      return;
+    }
+    let ids: array<CRUID>;
+    for line in this.m_lines {
+      ArrayPush(ids, TandemStory.LineId(TandemStory.StandInLine(line)));
+    }
+    ArrayClear(this.m_lines);
+    this.Board(true).SetVariant(GetAllBlackboardDefs().UIGameData.HideDialogLine, ToVariant(ids), true);
+    TandemNative.Log("subtitle: we walked off: gone");
   }
 
   // A stand-in id of ours (a line another game sent us).
@@ -882,27 +910,27 @@ public class TandemDialogue {
     return 7700000 + (hub % 100000);
   }
 
-  // A call's hub (the game's phone lock, or a hub while we present the
-  // host's call) is everyone's on the call; the rest, within earshot.
+  // A call's hub (the game's phone lock) is for who listens to the host's calls;
+  // the rest, within earshot.
   private func HubOfACall() -> Bool {
-    return (this.m_pendingFlags & 1) != 0 || this.m_story.InHostCall() || this.m_story.WatchesHost();
+    return this.m_story.InHostCall() || this.m_story.WatchesHost();
   }
 
-  // The host's open hub is ours to see where our V stands now: within 25 m of
-  // the host (30 to leave; its body gone for a moment changes nothing), and
+  // The host's open hub is ours to see where our V stands now: within 15 m of
+  // the host (20 to leave; its body gone for a moment changes nothing), and
   // no private scene of its.
   private func HubHere() -> Bool {
     if this.HubOfACall() {
       return true;
     }
-    if this.m_story.HostBusy() {
+    if this.m_story.HostBusy() || (this.m_pendingFlags & 1) != 0 {
       return false;
     }
     let distance = this.m_story.DistanceToHost();
     if distance < 0.0 {
       return this.m_shown;
     }
-    return distance <= (this.m_shown ? 30.0 : 25.0);
+    return distance <= TandemDialogue.HeardMetres() + (this.m_shown ? 5.0 : 0.0);
   }
 
   // What the host's open hub waits for as our V moves (ten times a second):

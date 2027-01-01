@@ -492,6 +492,10 @@ in either: `TandemText.Said`, above.
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `Phone-Declined` | {1} declined the call | {1} a refusé l'appel | Phone.reds |
+| `Phone-CallsOn` | Listen to {1}'s calls | Écouter les appels de {1} | PhoneContacts.reds |
+| `Phone-CallsOff` | Stop listening to {1}'s calls | Ne plus écouter les appels de {1} | PhoneContacts.reds |
+| `Phone-CallsAbout` | Hear and read the story's calls, and answer them | Entendre et lire les appels de l'histoire, et y répondre | PhoneContacts.reds |
+| `Phone-HostOnCall` | {1} is on a call. To listen in: your phone, {1} | {1} est en appel. Pour écouter : votre téléphone, {1} | Phone.reds |
 | `Phone-Answered` | {1} answered the call | {1} a répondu à l'appel | Phone.reds |
 
 ### Dialogue
@@ -768,15 +772,7 @@ in either: `TandemText.Said`, above.
 | `Trade-NotNow` | You can't trade right now | Échange impossible pour l'instant | Trade.reds |
 | `Story-RestrictHolstered` | {1}'s scene: weapons away. | Scène de {1} : armes rangées. | Restrictions.reds |
 | `Story-RestrictSlow` | {1}'s scene: take it slow. | Scène de {1} : doucement. | Restrictions.reds |
-| `Travel-Blocked` | You can't fast travel right now | Voyage rapide impossible pour l'instant | Text.reds, Travel.reds |
-| `Travel-InFight` | You're in a fight: once it's over, join {1} from your phone | Combat en cours : une fois terminé, rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
 | `Travel-InVehicle` | Get out of the vehicle first, then join {1} | Descendez d'abord du véhicule, puis rejoignez {1} | Text.reds, Travel.reds |
-| `Travel-Hunted` | The police are after you: lose them, then join {1} from your phone | La police vous recherche : semez-la, puis rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
-| `Travel-TheyFight` | {1} is in a fight: join them once it's over | Combat en cours pour {1} : vous pourrez y aller une fois terminé | Text.reds, Travel.reds |
-| `Travel-TheyHunted` | The police are after {1}: join them once they are safe | La police recherche {1} : vous pourrez y aller une fois l'alerte passée | Text.reds, Travel.reds |
-| `Travel-Again` | You joined someone a moment ago. You can again in {1} s | Vous venez de rejoindre quelqu'un. De nouveau possible dans {1} s | Text.reds, Travel.reds |
-| `Travel-Nearby` | {1} is in a guarded place: you arrive nearby | {1} se trouve dans un lieu gardé : vous arrivez à proximité | Text.reds, Travel.reds |
-| `Travel-OnFoot` | {1} is in a guarded place: go to them yourself | {1} se trouve dans un lieu gardé : allez-y par vous-même | Text.reds, Travel.reds |
 | `Travel-WaitVehicle` | In {1}'s session: get out of the vehicle to go to them | Dans la session de {1} : descendez du véhicule pour aller à ses côtés | Text.reds, Travel.reds |
 | `Travel-WaitScene` | In {1}'s session: you go to them once this scene lets you go | Dans la session de {1} : vous irez à ses côtés dès la fin de cette scène | Text.reds, Travel.reds |
 | `Travel-WaitedOut` | You're no longer joining {1}: two minutes went by. Join them from your phone | Vous n'allez plus rejoindre {1} : deux minutes ont passé. Rejoignez {1} depuis votre téléphone | Travel.reds |

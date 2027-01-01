@@ -10,6 +10,7 @@
 // - Join NAME: fast travel to them (Travel.reds RegroupTo, the world map's
 //   regroup action).
 // - Ask NAME to join you: a regroup offer to them (Travel.reds Offer).
+// - Listen to NAME's calls (a guest, its host): on or off (Phone.reds Listen).
 // - See through NAME's optics: their eyes, our scanner (Optics.reds Look).
 //
 // The rows are the phone's own ContactData, marked by an id of ours
@@ -109,9 +110,23 @@ public class TandemPhoneContacts {
     return rows;
   }
 
+  // The host's calls: null but for a guest's own host.
+  private func CallsOf(player: Uint32) -> ref<TandemPhone> {
+    let story = TandemStorySystem.Get(this.m_game);
+    return IsDefined(story) && story.IsGuest() && story.HostPlayer() == player ? story.PhoneOf() : null;
+  }
+
+  private func Listens(player: Uint32) -> Bool {
+    let calls = this.CallsOf(player);
+    return IsDefined(calls) && calls.Listens();
+  }
+
   public func ActionRows(player: Uint32) -> array<ref<IScriptable>> {
     let rows: array<ref<IScriptable>>;
     let actions = this.Actions();
+    if IsDefined(this.CallsOf(player)) {
+      ArrayPush(actions, 6);
+    }
     for action in actions {
       ArrayPush(rows, this.Row(player, action, this.Label(player, action, false), this.About(player, action, false)));
     }
@@ -194,6 +209,9 @@ public class TandemPhoneContacts {
     if action == 5 {
       return TandemText.FE(english, "Phone-Optics", name);
     }
+    if action == 6 {
+      return TandemText.FE(english, this.Listens(player) ? "Phone-CallsOff" : "Phone-CallsOn", name);
+    }
     return TandemText.FE(english, "Phone-Invite", name);
   }
 
@@ -210,6 +228,9 @@ public class TandemPhoneContacts {
     }
     if action == 5 {
       return TandemText.T(english, "Phone-OpticsAbout");
+    }
+    if action == 6 {
+      return TandemText.T(english, "Phone-CallsAbout");
     }
     return TandemText.FE(english, "Phone-InviteAbout", name);
   }
@@ -319,11 +340,18 @@ public class TandemPhoneContacts {
     return done;
   }
 
-  // Ask them here (4), see through their optics (5).
+  // Ask them here (4), see through their optics (5), listen to their calls (6).
   private func DoMore(player: Uint32, action: Int32, name: String) -> Bool {
     if action == 5 {
       let optics = this.m_system.Optics();
       return IsDefined(optics) && optics.Look(player);
+    }
+    if action == 6 {
+      let calls = this.CallsOf(player);
+      if IsDefined(calls) {
+        calls.Listen(!calls.Listens());
+      }
+      return IsDefined(calls);
     }
     let done = TandemTravel.OfferRegroup(this.m_game, player, 1, "") != 0u;
     if done {
@@ -368,6 +396,9 @@ public class TandemPhoneContacts {
     }
     if action == 5 {
       return "look through";
+    }
+    if action == 6 {
+      return "calls of";
     }
     return "invite";
   }

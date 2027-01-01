@@ -173,6 +173,8 @@ public class TandemNpcProxy {
   public let seatTries: Int32;
   // Seated again, it slips out each time: not before then, and the wait now.
   public let seatAgainAt: Float;
+  // Where its owner stood, in height, as it took its workspot (CheckLift).
+  public let spotZ: Float;
   public let seatAgainWait: Float;
   // Said to sit and not seated yet, or not sitting yet in its seat: out of
   // sight (WaitUnseen), since when; whether it waited too long (SeatLate: said,
@@ -5639,15 +5641,21 @@ public class TandemNpcs {
   // lift (Jackie, All Foods, 2027-01-01: the copy stayed on the floor it left,
   // its owner's word "in a workspot" kept it from being put back). Out of it,
   // moved by its owner's stream until the lift stands.
-  private func CheckLift(npc: TandemSyncNpc, body: ref<GameObject>, told: Vector4, now: Float) -> Void {
+  private func CheckLift(npc: TandemSyncNpc, proxy: ref<TandemNpcProxy>, body: ref<GameObject>, told: Vector4, now: Float) -> Void {
     let puppet = body as ScriptedPuppet;
     let at = body.GetWorldPosition();
-    if !IsDefined(puppet) || AbsF(told.Z - at.Z) < 0.6 || Vector4.Distance2D(told, at) > 3.0 || !this.m_anims.OwnerInWorkspot(npc.npc) {
+    // (A seat's own height off its copy's, always the same, is no lift: a seated one
+    // was taken out every 9 s, 2027-01-01.)
+    let spots = GameInstance.GetWorkspotSystem(this.m_game);
+    let inSpot = IsDefined(puppet) && spots.IsActorInWorkspot(puppet);
+    if !inSpot || proxy.spotZ == 0.0 {
+      proxy.spotZ = told.Z;
+    }
+    if !IsDefined(puppet) || AbsF(told.Z - proxy.spotZ) < 0.6 || AbsF(told.Z - at.Z) < 0.6 || Vector4.Distance2D(told, at) > 3.0 || !this.m_anims.OwnerInWorkspot(npc.npc) {
       return;
     }
     this.m_anims.Rides(npc.npc, now);
-    let spots = GameInstance.GetWorkspotSystem(this.m_game);
-    if !spots.IsActorInWorkspot(puppet) {
+    if !inSpot {
       return;
     }
     spots.StopNpcInWorkspot(puppet);
@@ -5666,7 +5674,7 @@ public class TandemNpcs {
   // PutBack.
   private func CheckStray(npc: TandemSyncNpc, far: ref<TandemNpcProxy>, farBody: ref<GameObject>, now: Float) -> Void {
     let told = Vector4(npc.x, npc.y, npc.z, 1.0);
-    this.CheckLift(npc, farBody, told, now);
+    this.CheckLift(npc, far, farBody, told, now);
     let off = Vector4.Distance(farBody.GetWorldPosition(), told);
     // (Near its place it strays for nobody, whatever holds it: nothing more
     // is asked of the engine, nor its owner's workspot looked up.)

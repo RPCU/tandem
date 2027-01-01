@@ -4,16 +4,6 @@
 
 public abstract class VmStubsJoinHeld {
   // story::JoinHeldBy with our story frozen: a moment's locks alone.
-  // travel::HowToJoin, as the test says it ("how"); what it was asked.
-  public static func TandemNative_HowToJoin(fights: Bool, hunted: Bool, guarded: Bool, lockedIn: Bool, since: Float, pointToThem: Float, usToThem: Float) -> Int32 {
-    TandemVmSetStr("howAsked", s"\(fights) \(hunted) \(guarded) \(lockedIn) \(RoundF(since)) \(RoundF(pointToThem))");
-    return TandemVmGetInt("how");
-  }
-
-  public static func TandemNative_JoinAgainIn(since: Float) -> Int32 {
-    return RoundF(180.0 - since);
-  }
-
   public static func TandemStory_JoinHeldBy(reason: String, frozen: Bool) -> Bool {
     return Equals(reason, "InCombat") || Equals(reason, "InVehicle") || Equals(reason, "PreventionSystem") || Equals(reason, "PhoneCall_Restriction");
   }
@@ -43,16 +33,6 @@ public func VmLock(reason: CName) -> Void {
 @addMethod(TandemTravel)
 public func VmReason(reason: Int32) -> Void {
   this.m_offer.reason = reason;
-}
-
-@addMethod(TandemTravel)
-public func VmChosenAt(at: Float) -> Void {
-  this.m_chosenAt = at;
-}
-
-@addMethod(TandemTravel)
-public func VmHeld(chosen: Bool) -> Bool {
-  return this.JoinHeld(5u, chosen);
 }
 
 @addMethod(TandemTravel)
@@ -131,11 +111,11 @@ public func VmOfferAge() -> Float {
 
 // A join of player 5's accepted under a screen of ours; the ticks after it.
 @addMethod(TandemTravel)
-public func VmWaits(now: Float, along: Bool, opt chosen: Bool) -> Void {
+public func VmWaits(now: Float, along: Bool) -> Void {
   this.m_game = GetGameInstance();
   this.m_now = now;
   this.m_you = 2u;
-  this.WaitToJoin(5u, 7u, new Vector4(900.0, 0.0, 0.0, 1.0), 0.0, TDBID.None(), 0ul, along, chosen);
+  this.WaitToJoin(5u, 7u, new Vector4(900.0, 0.0, 0.0, 1.0), 0.0, TDBID.None(), 0ul, along);
 }
 
 @addMethod(TandemTravel)
@@ -145,20 +125,9 @@ public func VmStillWaits(now: Float) -> Bool {
   return IsDefined(this.m_waitingJoin);
 }
 
-// Our yes to their offer 4 waits for our screen to close; then it closes.
-@addMethod(TandemTravel)
-public func VmWaitThenFree(now: Float) -> Bool {
-  this.m_game = GetGameInstance();
-  this.m_now = now;
-  this.m_you = 2u;
-  this.WaitToJoin(5u, 4u, new Vector4(900.0, 0.0, 0.0, 1.0), 0.0, TDBID.None(), 0ul, false, false);
-  this.JoinWhenFree();
-  return IsDefined(this.m_waitingJoin);
-}
-
 @addMethod(TandemTravel)
 public func VmUnderWay() -> Bool {
-  return this.m_trip || this.m_arriving || this.m_chosenAt > 0.0;
+  return this.m_trip || this.m_arriving;
 }
 
 public class TandemVmTestJoinHeld {
@@ -173,70 +142,20 @@ public class TandemVmTestJoinHeld {
     return new TandemTravel();
   }
 
-  private static func Press(lock: CName) -> String {
-    let travel = TandemVmTestJoinHeld.Scene();
-    (TandemVmGet("system:FastTravelSystem") as VmFastTravel).VmLock(lock);
-    travel.VmOffered(100.0);
-    TandemVmAssert(!travel.Accept(), "not now");
-    TandemVmAssert(travel.Showing(), "the offer stays for the rest of its time");
-    TandemVmEqualInt(TandemVmGetInt("answered"), 0, "their screen does not say that we stay");
-    return TandemVmGetStr("notice");
-  }
-
-  public static func TestAPressSaysWhatHoldsUs() -> Void {
-    TandemVmEqualStr(TandemVmTestJoinHeld.Press(n"InVehicle"), "Travel-InVehicle: Get out of the vehicle first, then join Rook", "a vehicle");
-    TandemVmEqualStr(TandemVmTestJoinHeld.Press(n"InCombat"), "Travel-InFight: You're in a fight: once it's over, join Rook from your phone", "a fight");
-    TandemVmEqualStr(TandemVmTestJoinHeld.Press(n"PreventionSystem"), "Travel-Hunted: The police are after you: lose them, then join Rook from your phone", "the police");
-    TandemVmEqualStr(TandemVmTestJoinHeld.Press(n"PhoneCall_Restriction"), "Travel-Blocked: You can't fast travel right now", "any other");
-  }
-
-  private static func Chosen(how: Int32) -> String {
-    let travel = TandemVmTestJoinHeld.Scene();
-    VmSession.At(5u, new Vector4(900.0, 0.0, 0.0, 1.0));
-    TandemVmSetInt("how", how);
-    TandemVmSetInt("loading", 4 + 32);
-    travel.VmOffered(200.0);
-    travel.VmReason(1);
-    travel.VmChosenAt(150.0);
-    TandemVmAssert(!travel.Accept(), "held");
-    TandemVmAssert(travel.Showing(), "the offer stays");
-    TandemVmEqualInt(TandemVmGetInt("answered"), 0, "no word of it to them");
-    return TandemVmGetStr("notice");
-  }
-
-  public static func TestAChosenJoinHasItsLimits() -> Void {
-    TandemVmEqualStr(TandemVmTestJoinHeld.Chosen(1), "Travel-TheyFight: Rook is in a fight: join them once it's over", "they fight");
-    TandemVmEqualStr(TandemVmGetStr("howAsked"), "true false true false 50 -1", "what their game says of them, our last join, no point of ours");
-    TandemVmEqualStr(TandemVmTestJoinHeld.Chosen(2), "Travel-TheyHunted: The police are after Rook: join them once they are safe", "hunted");
-    TandemVmEqualStr(TandemVmTestJoinHeld.Chosen(3), "Travel-Again: You joined someone a moment ago. You can again in 130 s", "again");
-    TandemVmEqualStr(TandemVmTestJoinHeld.Chosen(5), "Travel-OnFoot: Rook is in a guarded place: go to them yourself", "past guards, no point near");
-  }
-
-  // Being noticed (16) is no guarded place (32): the two once shared a bit.
-  public static func TestNoticedIsNotGuarded() -> Void {
-    let travel = TandemVmTestJoinHeld.Scene();
-    travel.VmOffered(200.0);
-    TandemVmSetInt("how", 1);
-    TandemVmSetInt("loading", 16);
-    travel.VmHeld(true);
-    TandemVmAssert(StrBeginsWith(TandemVmGetStr("howAsked"), "false false false false "), "noticed alone: " + TandemVmGetStr("howAsked"));
-    TandemVmSetInt("loading", 32);
-    travel.VmHeld(true);
-    TandemVmAssert(StrBeginsWith(TandemVmGetStr("howAsked"), "false false true false "), "guarded: " + TandemVmGetStr("howAsked"));
-  }
-
-  // The story's, a fast travel's offer: never asked.
-  public static func TestAJoinNobodyChoseHasNone() -> Void {
-    let travel = TandemVmTestJoinHeld.Scene();
-    travel.VmOffered(200.0);
-    TandemVmSetInt("how", 1);
-    TandemVmSetStr("howAsked", "");
-    TandemVmAssert(!travel.VmHeld(false), "goes");
-    TandemVmEqualStr(TandemVmGetStr("howAsked"), "", "not asked");
-    TandemVmAssert(travel.VmHeld(true), "chosen: held");
-    travel.ForgetChosen();
-    travel.VmHeld(true);
-    TandemVmAssert(StrContains(TandemVmGetStr("howAsked"), " -1 -1"), "a respawn, a session anew: no wait " + TandemVmGetStr("howAsked"));
+  // No limits (the user, 2027-01-01): a fight of ours, the police, a call.
+  public static func TestNothingHoldsAJoin() -> Void {
+    for lock in [n"InCombat", n"PreventionSystem", n"PhoneCall_Restriction"] {
+      let travel = TandemVmTestJoinHeld.Scene();
+      TandemVmSetInt("note joins", 1);
+      TandemVmSetInt("joins", 0);
+      VmSession.At(5u, new Vector4(90.0, 0.0, 0.0, 1.0));
+      (TandemVmGet("system:FastTravelSystem") as VmFastTravel).VmLock(lock);
+      travel.VmOffered(100.0);
+      TandemVmAssert(travel.Accept(), "goes: " + NameToString(lock));
+      TandemVmEqualInt(TandemVmGetInt("joins"), 1, "our own way, not the game's locked one");
+      TandemVmEqualStr(TandemVmGetStr("answer"), "5 4 true", "they are told");
+      TandemVmSetInt("note joins", 0);
+    }
   }
 
   public static func TestTheArrivalSaysWhatItWaitsFor() -> Void {
@@ -301,17 +220,6 @@ public class TandemVmTestJoinHeld {
     TandemVmEqualInt(RoundF(travel.VmOfferAge() * 100.0), 50, "and it runs again");
   }
 
-  // We said yes under a shop's screen, and a fight held us as it closed: they
-  // waited for a V that never came.
-  public static func TestAYesThatIsHeldIsTakenBack() -> Void {
-    let travel = TandemVmTestJoinHeld.Scene();
-    VmSession.At(5u, new Vector4(900.0, 0.0, 0.0, 1.0));
-    (TandemVmGet("system:FastTravelSystem") as VmFastTravel).VmLock(n"InCombat");
-    TandemVmAssert(!travel.VmWaitThenFree(100.0), "waits no more");
-    TandemVmEqualInt(TandemVmGetInt("answered"), 2, "yes, then no");
-    TandemVmEqualStr(TandemVmGetStr("answer"), "5 4 false", "to them, of that offer");
-  }
-
   public static func TestNoAnswerIsSaid() -> Void {
     let travel = TandemVmTestJoinHeld.Scene();
     travel.VmAsked(5u, 100.0);
@@ -363,25 +271,6 @@ public class TandemVmTestJoinHeld {
     TandemVmAssert(!travel.Showing(), "gone from the screen");
   }
 
-  // A choice waited for our screen: what holds one is asked anew as it goes, and
-  // the story's is not. Held: said, and over (it says when to join again).
-  public static func TestAWaitingChoiceIsHeldAnew() -> Void {
-    let keys = ["", "Travel-TheyFight: ", "Travel-TheyHunted: ", "", "", "Travel-OnFoot: "];
-    for how in [1, 2, 5] {
-      let travel = TandemVmTestJoinHeld.Scene();
-      VmSession.At(5u, new Vector4(900.0, 0.0, 0.0, 1.0));
-      TandemVmTestJoinHeld.Screen(true);
-      TandemVmSetInt("how", 0);
-      travel.VmWaits(100.0, false, true);
-      TandemVmAssert(travel.VmStillWaits(110.0), "under our screen");
-      TandemVmSetInt("how", how);
-      TandemVmTestJoinHeld.Screen(false);
-      TandemVmAssert(!travel.VmStillWaits(120.0), "over");
-      TandemVmAssert(!travel.VmUnderWay(), s"held (\(how)): our V stays");
-      TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), keys[how]), "said: " + TandemVmGetStr("notice"));
-    }
-  }
-
   // Put back where we joined from (a gate our story keeps shut), V faces the way
   // it faced: its yaw, in degrees, was turned into degrees again.
   public static func TestBackTheWayWeFaced() -> Void {
@@ -428,6 +317,15 @@ public func VmScreenOver() -> Bool {
 public func VmGo(spot: Vector4) -> Void {
   this.m_game = GetGameInstance();
   this.TeleportHidden(GetPlayer(this.m_game), spot, 0.0, 0u);
+}
+
+@wrapMethod(TandemTravel)
+private func HiddenJoin(local: ref<PlayerPuppet>, player: Uint32, at: Vector4, yaw: Float) -> Void {
+  if TandemVmGetInt("note joins") == 0 {
+    wrappedMethod(local, player, at, yaw);
+    return;
+  }
+  TandemVmSetInt("joins", TandemVmGetInt("joins") + 1);
 }
 
 public class VmNear extends TandemTravel {

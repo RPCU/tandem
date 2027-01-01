@@ -3526,9 +3526,6 @@ public class TandemSystem extends ScriptableSystem {
         case 4:
           this.m_you = event.player;
           TandemSessionRules.NoteEnd("");
-          if IsDefined(this.m_travel) {
-            this.m_travel.ForgetChosen();
-          }
           if IsDefined(this.m_revive) {
             this.m_revive.InSession();
           }

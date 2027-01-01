@@ -1124,6 +1124,10 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // We present the host's call (ringing or talking): its lines and hubs
   // are everyone's on the call, wherever they stand (design §2.2, §2.4).
+  public func PhoneOf() -> ref<TandemPhone> {
+    return this.m_phone;
+  }
+
   public func InHostCall() -> Bool {
     return IsDefined(this.m_phone) && this.m_phone.Presenting();
   }

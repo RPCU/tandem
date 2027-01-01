@@ -17,6 +17,34 @@ public class TandemPhone {
   private let m_pending: TandemStoryEvent;
   private let m_havePending: Bool;
 
+  // Guest: the host's calls are heard and shown here only when asked for, for the
+  // session (the phone's row of the host, PhoneContacts.reds; the user,
+  // 2027-01-01); the host's call as last told; said once that one is on.
+  private let m_listens: Bool;
+  private let m_told: TandemStoryEvent;
+  private let m_said: Bool;
+
+  public func Listens() -> Bool {
+    return this.m_listens;
+  }
+
+  public func Listen(on: Bool) -> Void {
+    if Equals(on, this.m_listens) {
+      return;
+    }
+    TandemNative.Log(s"phone: the host's calls \(on ? "listened to" : "left to the host")");
+    if !on {
+      this.Close();
+      this.m_listens = false;
+      return;
+    }
+    this.m_listens = true;
+    this.m_said = true;
+    if this.m_told.state == 1 || this.m_told.state == 2 {
+      this.OnHostCall(this.m_told);
+    }
+  }
+
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
     this.m_story = story;
@@ -24,6 +52,7 @@ public class TandemPhone {
 
   public func Stop() -> Void {
     this.m_phase = 0;
+    this.m_told.state = 0;
   }
 
   // Host: our world anew (Story.reds HostTick): a call the world before had
@@ -63,6 +92,14 @@ public class TandemPhone {
     }
     let phone = TandemPhone.Phone(this.m_game);
     if !IsDefined(phone) {
+      return;
+    }
+    this.m_told = event;
+    if !this.m_listens {
+      if event.state == 2 && !this.m_said {
+        this.m_said = true;
+        this.m_story.Notice("Phone-HostOnCall", this.m_story.NameOf(this.m_story.HostPlayer()));
+      }
       return;
     }
     // Our own call is up (our own fixer, while we run our own world apart:

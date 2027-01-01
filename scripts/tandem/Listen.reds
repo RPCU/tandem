@@ -599,6 +599,12 @@ public class TandemListen {
     return (event.flags & 8) != 0 ? this.m_story.PuppetOf(event.player) : null;
   }
 
+  // As core's ListenHears (1 its voice, 2 its subtitle), within a room's length
+  // alone, as the host's story lines (Dialogue.reds HeardMetres).
+  private static func Hears(metres: Float) -> Int32 {
+    return metres <= TandemDialogue.HeardMetres() + 5.0 ? TandemStory.ListenHears(metres <= TandemDialogue.HeardMetres() ? metres : 30.0) : 0;
+  }
+
   private func OnVoice(event: TandemStoryEvent) -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
@@ -610,7 +616,7 @@ public class TandemListen {
     // How far: from its speaker's body, else from its owner's V.
     let from = IsDefined(speaker) ? speaker : this.m_story.PuppetOf(event.player);
     let metres = IsDefined(from) ? Vector4.Distance(from.GetWorldPosition(), player.GetWorldPosition()) : -1.0;
-    let heard = TandemStory.ListenHears(metres);
+    let heard = TandemListen.Hears(metres);
     // Once a line (its NPC's owner may say it too: NpcVoices.reds).
     let voiced = (heard & 1) != 0 && IsDefined(speaker) && !picked && TandemPresence.FirstVoicing(event.line);
     if voiced {

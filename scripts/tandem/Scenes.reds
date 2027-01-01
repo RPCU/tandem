@@ -1100,10 +1100,15 @@ public class TandemScenes {
       TandemNative.Log(s"scene: line not voiced (its speaker is not here: npc \(event.npc), player \(event.player))");
       return;
     }
+    // A call of the host's we do not listen to (Phone.reds Listens).
+    if holocall && !this.m_story.InHostCall() && !TandemStorySystem.Watches(this.m_game) {
+      TandemNative.Log("scene: line not voiced (the host's call, not ours)");
+      return;
+    }
     // Out of earshot: the voice would be silent anyway, and its subtitle is
     // not shown either (Dialogue.reds).
     // A spectator hears from the host's camera, wherever the moment went.
-    if !holocall && !TandemStorySystem.Watches(this.m_game) && Vector4.Distance(speaker.GetWorldPosition(), player.GetWorldPosition()) > 40.0 {
+    if !holocall && !TandemStorySystem.Watches(this.m_game) && Vector4.Distance(speaker.GetWorldPosition(), player.GetWorldPosition()) > TandemDialogue.HeardMetres() + 5.0 {
       TandemNative.Log("scene: line not voiced (out of earshot)");
       return;
     }

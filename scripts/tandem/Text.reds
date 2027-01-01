@@ -250,9 +250,9 @@ public class TandemText {
     let asks = [
       "", "Session-Ended", "Story-NotRestored", "Story-SceneStarted", "Scene-InScene", "Transit-Leaving",
       "Travel-FastTravelledTo", "Travel-FastTravelled", "Travel-Labelled", "Travel-Scene",
-      "Travel-InFight", "Travel-InVehicle", "Travel-Hunted", "Travel-TheyFight", "Travel-TheyHunted",
-      "Travel-Again", "Travel-Nearby", "Travel-OnFoot", "Travel-WaitVehicle", "Travel-WaitScene",
-      "Travel-Taken", "Travel-Asks", "Travel-Blocked", "Travel-GetUp", "Travel-WaitedOut", "Revive-Down", "Revive-DownAlone",
+      "Travel-InVehicle", "Travel-TheyHunted",
+      "Travel-WaitVehicle", "Travel-WaitScene",
+      "Travel-Taken", "Travel-Asks", "Travel-GetUp", "Travel-WaitedOut", "Revive-Down", "Revive-DownAlone",
       "Revive-Out", "Revive-OutAgain", "Revive-AllDown", "Revive-WaitHost", "Activities-AsksSleep", "Activities-AsksWait",
       "Activities-CannotSkip", "Trade-Asks", "Comms-LinkAsked", "Comms-LinkBusy", "Saves-Failed", "Saves-WhenYouCan",
       "Saves-NotRestored", "Mods-Replaced-Item", "Trade-Unknown", "Trade-NoLonger", "Exit-Saving", "Exit-NotSaved",
@@ -1096,6 +1096,10 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     // Through a partner's optics (Optics.reds).
     this.Text("Tandem-Phone-Optics", "See through {1}'s optics");
     this.Text("Tandem-Phone-OpticsAbout", "Look and scan through their eyes, quickhack what they see");
+    this.Text("Tandem-Phone-CallsOn", "Listen to {1}'s calls");
+    this.Text("Tandem-Phone-CallsOff", "Stop listening to {1}'s calls");
+    this.Text("Tandem-Phone-CallsAbout", "Hear and read the story's calls, and answer them");
+    this.Text("Tandem-Phone-HostOnCall", "{1} is on a call. To listen in: your phone, {1}");
     // The quickhack panel's titles (PartnerPanel.reds): 26 letters at most, the
     // partner's name stands over them.
     this.Text("Tandem-Panel-Join", "Join them");
@@ -1124,18 +1128,9 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Time-SlowedOther", "{1}'s slow motion reaches you.");
     // A partner's status effect this game has no record of (StatusVisuals.reds).
     this.Text("Tandem-Status-Unknown", "{1} shows an effect this game doesn't know (a mod?): not shown.");
-    this.Text("Tandem-Travel-Blocked", "You can't fast travel right now");
-    // What holds a join back (Travel.reds HeldKey), and what a join from the
+    // What holds a join back (Travel.reds Join), and what a join from the
     // co-op menu waits for (ArrivalWaitKey).
-    this.Text("Tandem-Travel-InFight", "You're in a fight: once it's over, join {1} from your phone");
     this.Text("Tandem-Travel-InVehicle", "Get out of the vehicle first, then join {1}");
-    this.Text("Tandem-Travel-Hunted", "The police are after you: lose them, then join {1} from your phone");
-    // What holds a join of one's own choice (Travel.reds ChoiceHeld).
-    this.Text("Tandem-Travel-TheyFight", "{1} is in a fight: join them once it's over");
-    this.Text("Tandem-Travel-TheyHunted", "The police are after {1}: join them once they are safe");
-    this.Text("Tandem-Travel-Again", "You joined someone a moment ago. You can again in {1} s");
-    this.Text("Tandem-Travel-Nearby", "{1} is in a guarded place: you arrive nearby");
-    this.Text("Tandem-Travel-OnFoot", "{1} is in a guarded place: go to them yourself");
     this.Text("Tandem-Travel-WaitVehicle", "In {1}'s session: get out of the vehicle to go to them");
     this.Text("Tandem-Travel-WaitScene", "In {1}'s session: you go to them once this scene lets you go");
     // A join accepted while our V sits (Travel.reds Seated).
@@ -2039,6 +2034,10 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Phone-Unreachable", "{1} est injoignable pour l'instant");
     this.Text("Tandem-Phone-Optics", "Voir à travers les optiques de {1}");
     this.Text("Tandem-Phone-OpticsAbout", "Regarder et scanner par ses yeux, pirater ce qu'il voit");
+    this.Text("Tandem-Phone-CallsOn", "Écouter les appels de {1}");
+    this.Text("Tandem-Phone-CallsOff", "Ne plus écouter les appels de {1}");
+    this.Text("Tandem-Phone-CallsAbout", "Entendre et lire les appels de l'histoire, et y répondre");
+    this.Text("Tandem-Phone-HostOnCall", "{1} est en appel. Pour écouter : votre téléphone, {1}");
     this.Text("Tandem-Panel-Join", "Rejoindre");
     this.Text("Tandem-Panel-Invite", "Faire venir");
     this.Text("Tandem-Panel-Optics", "Voir par ses yeux");
@@ -2062,15 +2061,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Time-SlowedSandevistan", "Le Sandevistan de {1} vous ralentit.");
     this.Text("Tandem-Time-SlowedOther", "Le ralenti de {1} vous atteint.");
     this.Text("Tandem-Status-Unknown", "{1} porte un effet que ce jeu ne connaît pas (un mod ?) : non affiché.");
-    this.Text("Tandem-Travel-Blocked", "Voyage rapide impossible pour l'instant");
-    this.Text("Tandem-Travel-InFight", "Combat en cours : une fois terminé, rejoignez {1} depuis votre téléphone");
     this.Text("Tandem-Travel-InVehicle", "Descendez d'abord du véhicule, puis rejoignez {1}");
-    this.Text("Tandem-Travel-Hunted", "La police vous recherche : semez-la, puis rejoignez {1} depuis votre téléphone");
-    this.Text("Tandem-Travel-TheyFight", "Combat en cours pour {1} : vous pourrez y aller une fois terminé");
-    this.Text("Tandem-Travel-TheyHunted", "La police recherche {1} : vous pourrez y aller une fois l'alerte passée");
-    this.Text("Tandem-Travel-Again", "Vous venez de rejoindre quelqu'un. De nouveau possible dans {1} s");
-    this.Text("Tandem-Travel-Nearby", "{1} se trouve dans un lieu gardé : vous arrivez à proximité");
-    this.Text("Tandem-Travel-OnFoot", "{1} se trouve dans un lieu gardé : allez-y par vous-même");
     this.Text("Tandem-Travel-WaitVehicle", "Dans la session de {1} : descendez du véhicule pour aller à ses côtés");
     this.Text("Tandem-Travel-WaitScene", "Dans la session de {1} : vous irez à ses côtés dès la fin de cette scène");
     this.Text("Tandem-Travel-GetUp", "Levez-vous d'abord : vous rejoindrez {1} une fois debout");

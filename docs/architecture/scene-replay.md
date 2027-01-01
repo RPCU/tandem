@@ -293,8 +293,9 @@ without the game); the script applies them (`Scenes.reds`):
   (the network's delay is not worth a seek). Less than 0.35 s left: not
   played.
 - **One voice per speaker**: a speaker's new line stops its earlier one.
-- **Out of earshot** (40 m from the speaker; holocalls excepted): not
-  played, as its subtitle is not shown (25 m from the host).
+- **Out of earshot** (20 m from the speaker, 40 m until 2027-01-01; a holocall:
+  who listens to the host's calls): not played, as its subtitle is not shown
+  (15 m from the host, 25 m before).
 - **No double subtitles.** Today's subtitle is the host's text, written on
   the guest's subtitle board. If the voice event makes the guest's game
   show the line itself (unknown until tested), there would be two. So the
