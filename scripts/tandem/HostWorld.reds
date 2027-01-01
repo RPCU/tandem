@@ -61,6 +61,16 @@ public class TandemHostWorld {
   private let m_nodeRefusedSaid: Bool;
   private let m_passSaid: Bool;
   private let m_oursOnlySaid: Bool;
+  // Variants our own save's story had set and the host's never did
+  // (Leftover): those looked at once this session, those put back to the
+  // world data's own state, the data's shown and unknown ones (read at the
+  // first use), and a pass that our pace cut short.
+  private let m_settled: array<Int32>;
+  private let m_restored: Int32;
+  private let m_defaultsRead: Bool;
+  private let m_shownByDefault: array<CName>;
+  private let m_noDefault: array<CName>;
+  private let m_passCut: Bool;
   // The second way home chosen (tandem.ini host_world = off), registered.
   private let m_offChosen: Bool;
 
@@ -115,6 +125,8 @@ public class TandemHostWorld {
         this.m_passSaid = false;
         this.m_oursOnlySaid = false;
         this.m_nodesLine = "";
+        this.m_restored = 0;
+        ArrayClear(this.m_settled);
         ArrayClear(this.m_refused);
         ArrayClear(this.m_refusedAt);
         ArrayClear(this.m_refusedSaid);
@@ -279,12 +291,20 @@ public class TandemHostWorld {
   // WantVariant; the rest guards the engine call: our pace, a ref that names
   // nothing here, the world using it near us).
   private func ApplyNode(world: ref<WorldStateSystem>, index: Int32, nodes: Int32) -> Void {
-    if ArrayContains(this.m_nodeRefused, index) || this.m_now < this.m_nextNode {
+    if this.m_now < this.m_nextNode {
+      this.m_passCut = true;
+      return;
+    }
+    if ArrayContains(this.m_nodeRefused, index) {
       return;
     }
     let isNode = index < nodes;
     let i = isNode ? index : index - nodes;
     let want = isNode ? TandemWorldOverlay.WantNode(i, TandemWorldOverlay.NodeNow(i)) : TandemWorldOverlay.WantVariant(i, TandemWorldOverlay.VariantNow(i));
+    let leftover = want < 0 && !isNode;
+    if leftover {
+      want = this.Leftover(i);
+    }
     if want < 0 {
       return;
     }
@@ -322,8 +342,53 @@ public class TandemHostWorld {
     this.Switch(world, isNode, ref, TandemWorldOverlay.VariantName(i), want == 1);
     TandemWorldOverlay.TogglePass(false);
     this.m_nextNode = this.m_now + 0.1;
+    if leftover {
+      ArrayPush(this.m_settled, i);
+      this.m_restored += 1;
+      TandemNative.LogDebug(s"host world: variant \(what) \(want == 1 ? "shown" : "hidden") as the world has it: our own story had set it, the host's never did");
+      return;
+    }
     this.m_nodesSwitched += 1;
     TandemNative.LogDebug(s"host world: \(isNode ? "node" : "variant") \(what) \(want == 1 ? "shown" : "hidden")");
+  }
+
+  // A variant the host's story never set is as the world data has it in the
+  // host's world. Our own save may have set it (Konpeki Plaza after The
+  // Heist: every floor's normal lights hidden, so a guest stood in the
+  // dark, 2027-01-01): that state to put back (1 shown, 0 hidden), or -1,
+  // nothing to do. Looked at once a session: what a gig of our own sets
+  // later stays.
+  // script logic: a table's answer (HostWorldDefaults.reds), asked once
+  private func Leftover(variant: Int32) -> Int32 {
+    if ArrayContains(this.m_settled, variant) {
+      return -1;
+    }
+    let now = TandemWorldOverlay.VariantNow(variant);
+    let wanted = -1;
+    // (Nothing asked with the other state either: the host never set it.)
+    if now >= 0 && TandemWorldOverlay.WantVariant(variant, 1 - now) < 0 {
+      wanted = this.DefaultOf(TandemWorldOverlay.PrefabRef(TandemWorldOverlay.VariantPrefab(variant)), TandemWorldOverlay.VariantName(variant));
+    }
+    if wanted == now || wanted < 0 {
+      ArrayPush(this.m_settled, variant);
+      return -1;
+    }
+    return wanted;
+  }
+
+  // The world data's own state of a catalogue variant: 1 shown, 0 hidden,
+  // -1 not known (the data has no node of it, or another catalogue).
+  private func DefaultOf(ref: String, name: String) -> Int32 {
+    if !this.m_defaultsRead {
+      this.m_defaultsRead = true;
+      TandemWorldDefaults.Shown(this.m_shownByDefault);
+      TandemWorldDefaults.Unknown(this.m_noDefault);
+    }
+    let key = StringToName(s"\(ref) \(name)");
+    if ArrayContains(this.m_shownByDefault, key) {
+      return 1;
+    }
+    return TandemWorldOverlay.VariantCount() != TandemWorldDefaults.Count() || ArrayContains(this.m_noDefault, key) ? -1 : 0;
   }
 
   // Codeware's: each executes the quest node a quest would (let through our
@@ -341,13 +406,17 @@ public class TandemHostWorld {
   private func NodesPassDone() -> Void {
     this.m_nodesNear = this.m_passNear;
     this.m_passNear = 0;
-    let oursOnly = TandemWorldOverlay.OursOnly();
-    let line = s"host world: the host's world nodes and variants here: \(this.m_nodesSwitched) switched, \(this.m_nodesNear) waiting near us, \(ArraySize(this.m_nodeRefused)) not in our world, \(oursOnly) our own story's alone";
+    // (The host's word on one put back: none still, so core counts it ours.)
+    let oursOnly = Max(TandemWorldOverlay.OursOnly() - this.m_restored, 0);
+    let cut = this.m_passCut;
+    this.m_passCut = false;
+    let line = s"host world: the host's world nodes and variants here: \(this.m_nodesSwitched) switched, \(this.m_nodesNear) waiting near us, \(ArraySize(this.m_nodeRefused)) not in our world, \(this.m_restored) of our own story's put back as the world has them, \(oursOnly) our own story's alone";
     if !Equals(line, this.m_nodesLine) {
       this.m_nodesLine = line;
       TandemNative.Log(line);
     }
-    if oursOnly > 0 && !this.m_oursOnlySaid {
+    // (Said once the ones we can put back are.)
+    if oursOnly > 0 && !cut && !this.m_oursOnlySaid {
       this.m_oursOnlySaid = true;
       TandemDegraded.Fallback("host world node", s"\(oursOnly) world nodes or prefab variants our own story set and the host's never did: left as ours");
     }

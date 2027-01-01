@@ -247,7 +247,11 @@ public static func TandemWorldOverlay_Overlay() -> Bool {
   }
 
   // The variant: hidden by the host, once node 0 is switched.
+  // ("hostUnset": the host's story never set it.)
   public static func TandemWorldOverlay_WantVariant(index: Int32, ours: Int32) -> Int32 {
+    if TandemVmGetInt("hostUnset") != 0 {
+      return -1;
+    }
     return StrLen(TandemVmGetStr("switched")) > 0 && !StrContains(TandemVmGetStr("switched"), "vm_var") ? 0 : -1;
   }
 
@@ -274,6 +278,13 @@ private func GlobalHash(ref: String) -> Uint64 {
 @replaceMethod(TandemHostWorld)
 private func NodeNear(ref: String) -> Bool {
   return TandemVmGetInt("near") != 0;
+}
+
+// The world data's state of the VM's variant ("default": that plus 2; 0: not
+// known).
+@replaceMethod(TandemHostWorld)
+private func DefaultOf(ref: String, name: String) -> Int32 {
+  return Max(TandemVmGetInt("default") - 2, -1);
 }
 
 @replaceMethod(TandemHostWorld)
@@ -406,6 +417,47 @@ public class TandemVmTestHostWorld {
     TandemVmEqualStr(TandemVmGetStr("switched"), "#vm_node_0 true pass:1; ", "nothing within 0.1 s");
     world.Tick(10.2, false, true, true);
     TandemVmEqualStr(TandemVmGetStr("switched"), "#vm_node_0 true pass:1; #vm_prefab vm_var false pass:1; ", "then the variant hidden");
+  }
+
+  // A variant our own save's story had set and the host's never did: back to
+  // the world data's state, once; one already so, or not known, is left.
+  public static func TestGuestPutsItsOwnStorysBack() -> Void {
+    TandemVmSetInt("hwOverlay", 1);
+    TandemVmSetInt("wsReady", 1);
+    TandemVmSetInt("nodesUsable", 1);
+    TandemVmSetInt("hostUnset", 1);
+    TandemVmSetInt("oursOnly", 1);
+    TandemVmSetStr("switched", "- ");
+    TandemVmSetInt("default", 2);
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Tick(10.0, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("switched"), "- #vm_prefab vm_var false pass:1; ", "hidden, as the world has it");
+    world.Tick(10.2, false, true, true);
+    world.Tick(20.0, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("switched"), "- #vm_prefab vm_var false pass:1; ", "once: what our own gig sets later stays");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing of our story left");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "1 of our own story's put back"), TandemVmGetStr("log"));
+    for known in [3, 0] {
+      TandemVmSetStr("switched", "- ");
+      TandemVmSetInt("default", known);
+      let other = new TandemHostWorld();
+      other.VmTestStart();
+      other.Tick(10.0, false, true, true);
+      TandemVmEqualStr(TandemVmGetStr("switched"), "- ", known == 3 ? "already as the world has it" : "not known: left");
+    }
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 2, "left as ours: said");
+  }
+
+  // The table: Konpeki Plaza's lights, normal before The Heist's lockdown.
+  public static func TestTheWorldsOwnVariants() -> Void {
+    let shown: array<CName>;
+    let unknown: array<CName>;
+    TandemWorldDefaults.Shown(shown);
+    TandemWorldDefaults.Unknown(unknown);
+    TandemVmAssert(ArrayContains(shown, StringToName("#arasaka_hotel_floor_lobby floor_lobby_normal")), "normal lights shown");
+    TandemVmAssert(!ArrayContains(shown, n"#arasaka_hotel_floor_lobby floor_lobby_lockdown"), "the lockdown's not shown");
+    TandemVmAssert(!ArrayContains(unknown, n"#arasaka_hotel_floor_lobby floor_lobby_lockdown"), "but known: hidden");
   }
 
   // Near our V: it waits, said once (the fallback), and is switched once we
