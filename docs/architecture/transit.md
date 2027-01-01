@@ -1,5 +1,9 @@
 # Scripted transit and quest vehicles
 
+The wheel of the host's scene ride, or of its car while its story moment lasts, is
+no guest's: getting in there gives the passenger's seat, or a back one
+(`TandemPillion.StoryWheel`; 0.5.7, not run in game).
+
 ## Inside the plugin
 
 - **Scripted transit and quest vehicles** (`scripts/tandem/Transit.reds`,

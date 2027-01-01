@@ -354,6 +354,41 @@ public abstract class TandemPillion {
       && TandemSeats.PuppetIn(system, vehicle.GetEntityID()) && !TandemVehicles.FreeFor(game, vehicle, slot, me);
   }
 
+  // The wheel of a car the host's story moves or is about to (its scene's ride, or
+  // its V in a moment of it): nobody's but the story's. A guest drove the host's
+  // Delamain off in the flight from Konpeki (2027-01-01). Only reads.
+  public static func StoryWheel(game: GameInstance, vehicle: ref<VehicleObject>, slot: CName) -> Bool {
+    let system = TandemSystem.Of(game);
+    let owner = TandemNative.You() != 0u && Equals(slot, n"seat_front_left") && IsDefined(vehicle) && IsDefined(system) ? system.CopyOwner(vehicle.GetEntityID()) : 0u;
+    if owner == 0u || owner == TandemNative.You() {
+      return false;
+    }
+    let story = TandemStorySystem.Get(game);
+    return TandemNative.RemoteTransitKind(owner) == 3 || (IsDefined(story) && story.HostPlayer() == owner && (story.StoryFlagsOf(owner) & 16) != 0);
+  }
+
+  // Our V at such a wheel: the passenger's seat, or a back one (None: none).
+  private static func RidesAt(vehicle: ref<VehicleObject>, me: EntityID) -> CName {
+    for seat in [n"seat_front_right", n"seat_back_left", n"seat_back_right"] {
+      if TandemPillion.SeatFree(vehicle, seat, me) {
+        return seat;
+      }
+    }
+    return n"None";
+  }
+
+  // True: that wheel is not ours; into the seat we may have (None: on foot).
+  public static func NotThatWheel(vehicle: ref<VehicleObject>, me: EntityID, slot: CName, out seat: CName) -> Bool {
+    seat = n"None";
+    if !TandemPillion.StoryWheel(vehicle.GetGame(), vehicle, slot) {
+      return false;
+    }
+    seat = TandemPillion.RidesAt(vehicle, me);
+    TandemText.Notice(vehicle.GetGame(), "Seats-StoryDrives");
+    TandemNative.Log(s"seats: the host's story has that wheel: our V \(IsNameValid(seat) ? "gets into " + NameToString(seat) : "stays as it is")");
+    return true;
+  }
+
   // The back seat from the rider's on this bike (W 0: none known).
   public static func OffsetOf(vehicle: wref<VehicleObject>) -> Vector4 {
     let family = n"None";
@@ -698,6 +733,13 @@ protected final func MountEntityToSlot(parentID: EntityID, childId: EntityID, sl
   if answer == 1 {
     TandemNative.Log("pillion: our V gets on behind its partner");
     wrappedMethod(parentID, childId, TandemPillion.Slot(), MountType.Regular);
+    return;
+  }
+  let other = n"None";
+  if TandemPillion.NotThatWheel(vehicle, childId, slot, other) {
+    if IsNameValid(other) {
+      wrappedMethod(parentID, childId, other, MountType.Regular);
+    }
     return;
   }
   let seat = TandemPillion.CarSeat(vehicle.GetGame(), vehicle, slot, false);

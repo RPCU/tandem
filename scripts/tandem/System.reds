@@ -3155,13 +3155,14 @@ public class TandemSystem extends ScriptableSystem {
     let aboard = TandemRemoteView.Seated(owner) && TandemNative.RemoteSeatOwner(owner) == owner;
     let present = this.HasPuppet(owner);
     let lend = TandemProgress.CarLendOf(owner);
-    if !TandemProgress.MayDrive(lend, aboard, present) {
+    let storys = TandemPillion.StoryWheel(game, car, n"seat_front_left");
+    if storys || !TandemProgress.MayDrive(lend, aboard, present) {
       this.m_wheelRefused = at;
       let slot = n"None";
       VehicleComponent.GetMountedSlotName(game, player, slot);
       TandemVehicles.Unseat(game, player, at, slot);
-      TandemCoop.Notice(game, !present ? "Garage-LendLeft" : lend == 1 ? "Garage-LendAboard" : "Garage-LendKept", name);
-      TandemNative.Log(s"garage: \(name)'s car refused (lend \(lend), owner aboard \(aboard), in the session \(present)): our V out of the seat");
+      TandemCoop.Notice(game, storys ? "Seats-StoryDrives" : !present ? "Garage-LendLeft" : lend == 1 ? "Garage-LendAboard" : "Garage-LendKept", name);
+      TandemNative.Log(s"garage: \(name)'s car refused (the story's \(storys), lend \(lend), owner aboard \(aboard), in the session \(present)): our V out of the seat");
       return;
     }
     this.m_wheel = at;
