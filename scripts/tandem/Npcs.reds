@@ -171,6 +171,9 @@ public class TandemNpcProxy {
   public let seatCheckAt: Float;
   public let seatLostAt: Float;
   public let seatTries: Int32;
+  // Seated again, it slips out each time: not before then, and the wait now.
+  public let seatAgainAt: Float;
+  public let seatAgainWait: Float;
   // Said to sit and not seated yet, or not sitting yet in its seat: out of
   // sight (WaitUnseen), since when; whether it waited too long (SeatLate: said,
   // a player's passenger seen all the same), until its seat is said again; when its body was last told to
@@ -4738,14 +4741,19 @@ public class TandemNpcs {
     let lost = TandemNpcRules.SeatLost(!proxy.dead && !proxy.down, inSeat, proxy.seatTries, proxy.seatLostAt, now);
     proxy.seatLostAt = lost.since;
     this.HideSlipped(proxy, now);
-    if lost.due {
+    if lost.due && now >= proxy.seatAgainAt {
       this.SitAgain(proxy, now, gone);
     }
   }
 
   // Its seat asked for again, as one its owner just said. Its wait starts now:
   // counted from its first, it was said never seated ("35 s") as its second began.
+  // One that slips out every time was mounted and unmounted every 2 s for as long
+  // as its car was here (2027-01-01, 25 a minute in all, the game down in the last):
+  // 6, 18, then 30 s between two, out of sight meanwhile.
   private func SitAgain(proxy: ref<TandemNpcProxy>, now: Float, why: String) -> Void {
+    proxy.seatAgainWait = now > proxy.seatAgainAt + 30.0 ? 2.0 : MinF(proxy.seatAgainWait * 3.0, 30.0);
+    proxy.seatAgainAt = now + proxy.seatAgainWait;
     proxy.seatLostAt = 0.0;
     proxy.seatTries += 1;
     proxy.seatChanged = true;
