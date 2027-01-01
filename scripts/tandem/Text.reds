@@ -895,6 +895,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Labelled", "{1}: {2}");
     this.Text("Tandem-Travel-Scene", "{1} is starting a scene");
     this.Text("Tandem-Travel-Taken", "{1} was taken somewhere else");
+    this.Text("Tandem-Travel-ShutIn", "The story shut a door behind {1}. Join {1}?");
     this.Text("Tandem-Travel-Along", "The story took {1} elsewhere, and you with them");
     this.Text("Tandem-Travel-Asks", "{1} asks you to join them");
     this.Text("Tandem-Travel-Join", "Join {1}");
@@ -1839,6 +1840,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Labelled", "{1} : {2}");
     this.Text("Tandem-Travel-Scene", "{1} lance une scène");
     this.Text("Tandem-Travel-Taken", "On a emmené {1} ailleurs");
+    this.Text("Tandem-Travel-ShutIn", "L'histoire a fermé une porte derrière {1}. Rejoindre {1} ?");
     this.Text("Tandem-Travel-Along", "L'histoire a mené {1} ailleurs, et vous avec");
     this.Text("Tandem-Travel-Asks", "{1} vous demande de venir");
     this.Text("Tandem-Travel-Join", "Rejoindre {1}");

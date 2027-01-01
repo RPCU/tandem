@@ -405,6 +405,35 @@ public class TandemVmTestJoinHeld {
     TandemVmEqualInt(travel.vmHidden, 0, "near: no loading screen");
     TandemVmAssert(player.GetWorldPosition().X == 12.0, "moved there");
   }
+
+  // A join 49 m off went under the fast travel's loading screen; none came, and
+  // the guest's screen stayed black (2027-01-01).
+  public static func TestANearTravelWaitsForNoLoadingScreen() -> Void {
+    TandemVmTestJoinHeld.Scene();
+    let player = GetPlayer(GetGameInstance());
+    TandemVmPlace(player, player.GetEntityID(), new Vector4(0.0, 0.0, 0.0, 1.0), 90.0);
+    let travel = new VmNear();
+    travel.VmGo(new Vector4(49.0, 0.0, 0.0, 1.0));
+    TandemVmAssert(player.GetWorldPosition().X == 49.0, "moved there");
+    TandemVmAssert(travel.VmScreenOver(), "no loading screen waited for");
+  }
+}
+
+@addMethod(TandemTravel)
+public func VmScreenOver() -> Bool {
+  return this.m_loadingEnded && this.m_landedAt > 0.0;
+}
+
+@addMethod(TandemTravel)
+public func VmGo(spot: Vector4) -> Void {
+  this.m_game = GetGameInstance();
+  this.TeleportHidden(GetPlayer(this.m_game), spot, 0.0, 0u);
+}
+
+public class VmNear extends TandemTravel {
+  private func FastTravelLoadingScreen() -> Void {
+    TandemVmAssert(false, "a loading screen was asked for");
+  }
 }
 
 // (The hidden teleport's facing, in radians as every caller gives it.)

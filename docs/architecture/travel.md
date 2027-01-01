@@ -70,6 +70,9 @@ workspot`). Teleported from the seat, V landed still in its workspot
   work; the black screen above is fixed in the scripts, to run again
   (scenarios `travel`, `regroup`; `tools/game.sh cmd travel`,
   `regroup [PLAYER]`, `regroup accept|decline|offer`).
+- **A hidden travel of 120 m or less** (`LoadedMetres`) goes behind our own
+  black (`MoveInTheDark`, 0.5.7, not run in game): a guest's Join 49 m off got
+  no loading screen and the fast travel's black stayed (2027-01-01).
 - **A join of the player's own choice** (`TandemTravel.ChooseJoin`; the user,
   2026-12-26: it was a free way into any fight and past any guard; the rule is
   core's `travel::HowToJoin`, `jump.hpp`; not run in game; scenario
@@ -86,7 +89,8 @@ workspot`). Teleported from the seat, V landed still in its workspot
   it: beside it, guarded or not, once the fight is over. The same where the
   host's story locked a door within 60 m of our V that our own save leaves
   unlocked (`TandemDevices.ShutIn`; 0.5.6, not run in game): it may have shut
-  us in. Never limited, for
+  us in; no 3 minutes either, and once the host is 15 m off its Join is offered
+  on the key (`WatchDoors`, reason 4, ours alone; 0.5.7). Never limited, for
   nobody chose them or they are needed (`RegroupTo`, reasons 0, 2 and 3): a
   session's arrival, the story's offers and what it takes along, a watch that
   ended far off, a fast travel's offer, a respawn.

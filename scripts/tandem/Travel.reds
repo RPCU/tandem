@@ -81,6 +81,13 @@ public class TandemTravel {
     return 40.0;
   }
 
+  // Within this the world is taken as loaded: no loading screen may come, and
+  // the fast travel's black then stays until the game is restarted (0 m
+  // 2026-12-26; 49 m, a guest's Join at Lizzie's, 2027-01-01; 95 m had one).
+  public static func LoadedMetres() -> Float {
+    return 120.0;
+  }
+
   // How far our V may be taken in a moment, with nothing to explain it,
   // before the others are offered to join it (WatchJump).
   public static func JumpMetres() -> Float {
@@ -151,6 +158,11 @@ public class TandemTravel {
   // listener, and whether it has ended since our trip began, and when.
   private let m_loadingListener: ref<CallbackHandle>;
   private let m_loadingEnded: Bool;
+  // The host's story keeps a door by us locked (WatchDoors), a way out owed
+  // until then.
+  private let m_shut: Bool;
+  private let m_shutUntil: Float;
+  private let m_doorsAt: Float;
   private let m_loadingEndedAt: Float;
   // The arrival (ArriveBeside): the host to go to (0: none), since when
   // (real time; 0: not ticked yet), and whether the trip under way is it.
@@ -421,6 +433,7 @@ public class TandemTravel {
     this.FollowTrip();
     this.SayAlongAfter();
     this.WatchJump();
+    this.WatchDoors();
   }
 
   // The recorder, solo (System.reds RecordFull, recorder_full): our own
@@ -1103,6 +1116,46 @@ public class TandemTravel {
     this.Show(offer);
   }
 
+  // Once a second: the host's story has locked a door by us (ShutIn) and the
+  // host goes on without us: its Join offered at once, on the key (a guest shut
+  // in at All Foods, then at Lizzie's, and no word of a way out, 2027-01-01).
+  // Once a lock, within a minute of it.
+  private func WatchDoors() -> Void {
+    if this.m_now - this.m_doorsAt < 1.0 && this.m_now >= this.m_doorsAt {
+      return;
+    }
+    this.m_doorsAt = this.m_now;
+    let devices = TandemDevices.Get(this.m_game);
+    let shut = IsDefined(devices) && devices.ShutIn(40.0);
+    if NotEquals(shut, this.m_shut) {
+      this.m_shut = shut;
+      this.m_shutUntil = shut ? this.m_now + 60.0 : 0.0;
+    }
+    if this.m_shutUntil <= this.m_now || this.m_trip || IsDefined(this.m_offer) || TandemScreens.Up(this.m_game) {
+      return;
+    }
+    this.OfferWayOut();
+  }
+
+  private func OfferWayOut() -> Void {
+    let story = TandemStorySystem.Get(this.m_game);
+    let host = IsDefined(story) ? story.HostPlayer() : 0u;
+    let local = GetPlayer(this.m_game);
+    let at = TandemNative.RemotePosition(host);
+    if host == 0u || host == this.m_you || !IsDefined(local) || at.W == 0.0 || Vector4.Distance(local.GetWorldPosition(), at) < 15.0 {
+      return;
+    }
+    this.m_shutUntil = 0.0;
+    let offer = new TandemTravelOffer();
+    offer.player = host;
+    offer.reason = 4;
+    offer.position = at;
+    offer.yaw = TandemNative.RemoteYaw(host);
+    offer.shownAt = this.m_now;
+    TandemNative.Log("travel: the host's story locked a door by us, the host beyond: its Join offered");
+    this.Show(offer);
+  }
+
   // How long an offer under a screen of ours is worth showing.
   public static func OfferKeptSeconds() -> Float {
     return 120.0;
@@ -1232,6 +1285,9 @@ public class TandemTravel {
       case 3:
         key = "Travel-Taken";
         break;
+      case 4:
+        key = "Travel-ShutIn";
+        break;
       default:
         key = "Travel-Asks";
         break;
@@ -1299,7 +1355,7 @@ public class TandemTravel {
     // here, their screen said that we stay where we are.
     // Asked to come (reason 1), we choose to: a choice's limits. A fast travel
     // to a point, the story's: as they come.
-    let chosen = offer.reason == 1;
+    let chosen = offer.reason == 1 || offer.reason == 4;
     if this.JoinHeld(offer.player, chosen) {
       return false;
     }
@@ -1375,12 +1431,13 @@ public class TandemTravel {
     // A door the host's story shut behind it with our V left inside: to them,
     // guarded or not ("go to them yourself" had no way out, 2027-01-01).
     let devices = TandemDevices.Get(this.m_game);
-    lockedIn = lockedIn || (IsDefined(devices) && devices.ShutIn(60.0));
+    let shut = IsDefined(devices) && devices.ShutIn(60.0);
+    lockedIn = lockedIn || shut;
     let at = TandemNative.RemotePosition(player);
     let point = this.PointNear(at);
     let local = GetPlayer(this.m_game);
     let away = IsDefined(local) ? Vector4.Distance(local.GetWorldPosition(), at) : 0.0;
-    return TandemNative.HowToJoin((flags & 4) != 0, TandemStreet.HeatStage(player) > 0, (flags & 32) != 0, lockedIn, this.SinceChosen(), IsDefined(point) ? point.away : -1.0, away);
+    return TandemNative.HowToJoin((flags & 4) != 0, TandemStreet.HeatStage(player) > 0, (flags & 32) != 0, lockedIn, shut ? -1.0 : this.SinceChosen(), IsDefined(point) ? point.away : -1.0, away);
   }
 
   // Our own fast travel point nearest to `at` (null: none).
@@ -1663,7 +1720,7 @@ public class TandemTravel {
     }
     let how = hidden ? ", behind the fast travel's loading screen" : "";
     TandemNative.Log(s"travel: arrived next to \(this.NameOf(player)) (\(gap) m hop\(how))");
-    return hidden;
+    return hidden && gap > TandemTravel.LoadedMetres();
   }
 
   // Two metres behind a player at `at` facing `yaw`. The game's forward is
@@ -1679,6 +1736,10 @@ public class TandemTravel {
   // `partner` (0: a place of our own, on the ground), the landing held
   // with it (Landing.reds).
   private func TeleportHidden(local: ref<PlayerPuppet>, spot: Vector4, yaw: Float, partner: Uint32) -> Void {
+    if Vector4.Distance(local.GetWorldPosition(), spot) <= TandemTravel.LoadedMetres() {
+      this.MoveInTheDark(local, spot, yaw, partner);
+      return;
+    }
     PlayerGameplayRestrictions.RemoveAllGameplayRestrictions(local);
     local.GetFPPCameraComponent().ResetPitch();
     TandemSync.WorldRebuilt(2);
@@ -1692,6 +1753,27 @@ public class TandemTravel {
     TandemLanding.Guard(this.m_game, spot, "a hidden travel", partner == 0u || TandemLanding.Stands(partner), partner);
     this.FastTravelLoadingScreen();
     GameInstance.GetUISystem(this.m_game).NotifyFastTravelStart();
+  }
+
+  // The same within the loaded world: behind our own black, which lifts by
+  // itself; the trip goes on as after a loading screen that ended now.
+  private func MoveInTheDark(local: ref<PlayerPuppet>, spot: Vector4, yaw: Float, partner: Uint32) -> Void {
+    let story = TandemStorySystem.Get(this.m_game);
+    let curtain = IsDefined(story) ? story.Curtain() : null;
+    if IsDefined(curtain) {
+      curtain.Close(0.05);
+      curtain.Open(0.5, 1.0);
+    }
+    if TandemNative.IsStarted() {
+      TandemAway.Arriving(spot);
+    }
+    this.Expect();
+    GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(Rad2Deg(yaw)));
+    TandemLanding.Guard(this.m_game, spot, "a near travel", partner == 0u || TandemLanding.Stands(partner), partner);
+    this.m_landedAt = MaxF(this.m_world, 0.001);
+    this.m_loadingEnded = true;
+    this.m_loadingEndedAt = this.m_world;
+    TandemNative.Log("travel: near, the world there is loaded: behind our own black, no loading screen");
   }
 
   // ---- back from where our own story has nothing (StoryWorld.StrandTick) ----
