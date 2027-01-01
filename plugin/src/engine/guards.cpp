@@ -34,6 +34,10 @@
 // thread; a spawn that ran first read through null. The guard keeps that
 // call until the attach has run, then makes it.
 
+// A sixth, on every platform (vehicles.md §13.651): an attached entity whose
+// root component has no owner, seen as a vehicle's part came off: marking its
+// transform changed read through null. The guard skips exactly that mark.
+
 // Beside them, on every platform (stealth.md §13.527): V's count of those who
 // hunt it, which the engine drops for good at V's death, kept in a session,
 // where a V that lies down gets up again.
@@ -401,6 +405,68 @@ void CameraPlaceDetour(void *camera) {
   g_cameraOriginal(camera);
 }
 
+// An entity's transform marked changed (vehicles.md §13.651; 0x1417A7610 on
+// 2.51): for an attached entity (+0x156 is 4) it goes up to the entity its
+// root component (+0xB0) hangs from, then reads that one's group (+0x15A)
+// through its root's owner (+0x50), unchecked. A root with no owner and
+// nothing attached (+0x80) has nowhere to go up to: the call faults, or does
+// nothing when the mark is there already. Why a root has no owner is not
+// known; what is logged of it is for that.
+constexpr std::uint32_t kMarkTransform = 2122649714;
+constexpr std::size_t kEntityId = 0x48;
+constexpr std::size_t kEntityStatus = 0x156;
+constexpr std::uint8_t kAttached = 4;
+constexpr std::size_t kEntityRoot = 0xB0;
+constexpr std::size_t kEntityComponents = 0xAC;
+constexpr std::size_t kComponentOwner = 0x50;
+constexpr std::size_t kComponentAttachments = 0x80;
+constexpr std::array<std::uint8_t, 0x2B> kMarkStart{
+    0x40, 0x56,                                     // push rsi
+    0x48, 0x83, 0xEC, 0x60,                         // sub rsp, 0x60
+    0x80, 0xB9, 0x56, 0x01, 0x00, 0x00, 0x04,       // cmp byte [rcx+0x156], 4
+    0x48, 0x8B, 0xF1,                               // mov rsi, rcx
+    0x0F, 0x85, 0x33, 0x02, 0x00, 0x00,             // jne (the end)
+    0x48, 0x89, 0x9C, 0x24, 0x80, 0x00, 0x00, 0x00, // mov [rsp+0x80], rbx
+    0x66, 0x90,                                     // nop
+    0x48, 0x8B, 0x8E, 0xB0, 0x00, 0x00, 0x00,       // mov rcx, [rsi+0xB0]
+    0x48, 0x8D,                                     // lea rdx, [rsp+0x20]
+};
+// The read that faults: the root, its owner, the owner's +0x15A.
+constexpr std::size_t kMarkRootAt = 0x16D;
+constexpr std::array<std::uint8_t, 7> kMarkRoot{0x48, 0x8B, 0xB6, 0xB0, 0x00, 0x00, 0x00};
+constexpr std::size_t kMarkOwnerAt = 0x17E;
+constexpr std::array<std::uint8_t, 11> kMarkOwner{0x48, 0x8B, 0x46, 0x50, 0x0F, 0xB6,
+                                                  0xB8, 0x5A, 0x01, 0x00, 0x00};
+using MarkTransform = void (*)(void *);
+MarkTransform g_markOriginal = nullptr;
+void *g_markTarget = nullptr;
+std::atomic<std::uint64_t> g_marksSkipped{0};
+// The last one skipped: its id, its components, its root's class (the vtable).
+std::atomic<std::uint64_t> g_markEntity{0};
+std::atomic<std::uint32_t> g_markComponents{0};
+std::atomic<std::uintptr_t> g_markRootClass{0};
+// Any thread the game calls it on, for every entity that moves: four reads.
+// alone: guards: the read of a null owner at exe+0x17A7792, seen once as a
+// vehicle's part came off.
+void MarkTransformDetour(void *entity) {
+  const auto *bytes = static_cast<const std::uint8_t *>(entity);
+  if (bytes[kEntityStatus] == kAttached) {
+    const auto *root = *reinterpret_cast<const std::uint8_t *const *>(bytes + kEntityRoot);
+    if (root && !*reinterpret_cast<void *const *>(root + kComponentOwner) &&
+        *reinterpret_cast<const std::uint16_t *>(root + kComponentAttachments) == 0) {
+      g_markEntity.store(*reinterpret_cast<const std::uint64_t *>(bytes + kEntityId),
+                         std::memory_order_relaxed);
+      g_markComponents.store(*reinterpret_cast<const std::uint32_t *>(bytes + kEntityComponents),
+                             std::memory_order_relaxed);
+      g_markRootClass.store(*reinterpret_cast<const std::uintptr_t *>(root),
+                            std::memory_order_relaxed);
+      g_marksSkipped.fetch_add(1, std::memory_order_relaxed);
+      return;
+    }
+  }
+  g_markOriginal(entity);
+}
+
 // gametargetingTargetingSystem (re.md §13.244): its slot +0x1C0 (0x141FEB130
 // on 2.51, 0x14091527C on 2.50), "the player took control of this entity",
 // called by the player system's set control (§13.121) from V's spawn on a job
@@ -563,9 +629,7 @@ constexpr std::array<std::uint8_t, 10> kScenePhase{0x8B, 0x85, 0x5C, 0x9F, 0x22,
                                                    0x00, 0x85, 0xC0, 0x74, 0x11};
 constexpr std::size_t kScenePhaseFlag = 0x229F5C;
 constexpr std::size_t kEntitySceneRef = 0xB8;
-constexpr std::size_t kEntityStatus = 0x156;
 constexpr std::size_t kEntityRequest = 0x68;
-constexpr std::uint8_t kAttached = 4;
 std::atomic_bool g_gateOn{false};
 std::atomic<std::uint64_t> g_gateWaited{0};
 
@@ -582,7 +646,6 @@ constexpr std::size_t kFindStubSlot = 0x1D0;
 constexpr std::uint32_t kFindStub = 2978355632;
 constexpr std::size_t kRemoveEntitySlot = 0x1F8;
 constexpr std::uint32_t kRemoveEntity = 46405381;
-constexpr std::size_t kEntityId = 0x48;
 // A stub's state (+0x30) and its class there (+0xB8): `<PARKED_CROWD>` for
 // a car the crowd parked, as IsVehicleParked reads it (0x14261E170 on 2.51,
 // checked by `crowd agents`, crowd.cpp); a crowd manager writes its own name
@@ -1004,6 +1067,30 @@ std::string InstallVehicleCameraGuard(const RED4ext::v1::Sdk *sdk,
   return "on";
 }
 
+std::string InstallRootOwnerGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  const auto f = feature::kRootOwnerGuard;
+  const auto mark = Follow(FindAddress(f, "an entity's transform mark", kMarkTransform));
+  if (!mark)
+    return "off (not found)";
+  constexpr const char *guard = "root owner guard";
+  bool ok = Matches(guard, "the mark's start", mark, kMarkStart);
+  ok = Matches(guard, "the mark's read of the root", mark + kMarkRootAt, kMarkRoot) && ok;
+  ok = Matches(guard, "the mark's read of its owner", mark + kMarkOwnerAt, kMarkOwner) && ok;
+  if (!ok) {
+    FeatureOff(f, "an entity's transform mark differs from 2.51");
+    return "off (code differs from 2.51)";
+  }
+  g_markTarget = reinterpret_cast<void *>(mark);
+  if (!sdk->hooking->Attach(handle, g_markTarget, reinterpret_cast<void *>(&MarkTransformDetour),
+                            reinterpret_cast<void **>(&g_markOriginal))) {
+    FeatureOff(f, "could not hook an entity's transform mark");
+    g_markTarget = nullptr;
+    return "off (hook refused)";
+  }
+  FeatureOn(f);
+  return "on";
+}
+
 std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
   const auto f = feature::kTargetingGuard;
   const auto control =
@@ -1294,6 +1381,19 @@ void ReportCrashGuards() {
         "its camera left as it is",
         cameras);
   }
+  // (Said at the first, then as the count doubles: one entity may be marked
+  // every frame.)
+  static std::uint64_t s_marksSaid = 0;
+  if (const auto marks = g_marksSkipped.load(std::memory_order_relaxed);
+      marks && marks >= s_marksSaid * 2) {
+    s_marksSaid = marks;
+    log::Warn("root owner guard: {} transform marks of an entity whose root has no owner skipped "
+              "so far; the last: entity {:#x}, {} components, its root's class at exe+{:#x}",
+              marks, g_markEntity.load(std::memory_order_relaxed),
+              g_markComponents.load(std::memory_order_relaxed),
+              g_markRootClass.load(std::memory_order_relaxed) -
+                  reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)));
+  }
   static std::uint64_t s_countSaid = 0;
   if (const auto counts = g_countsKept.load(std::memory_order_relaxed); counts != s_countSaid) {
     s_countSaid = counts;
@@ -1342,6 +1442,10 @@ void RemoveCrashGuards(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle ha
   if (g_ignoreFriendTarget) {
     sdk->hooking->Detach(handle, g_ignoreFriendTarget);
     g_ignoreFriendTarget = nullptr;
+  }
+  if (g_markTarget) {
+    sdk->hooking->Detach(handle, g_markTarget);
+    g_markTarget = nullptr;
   }
   if (g_cameraTarget) {
     sdk->hooking->Detach(handle, g_cameraTarget);
