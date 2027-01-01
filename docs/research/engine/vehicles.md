@@ -2176,3 +2176,43 @@ false)` answered V's own car at 0.52 m, and with line of sight and
   against a car of our own game from 9.6 to 5.1. [2.51-tested]
 - **tandem since**: a copy given its weight is taken into the physics by the
   same setter (`engine::TakeIntoPhysics`), with ground under it. [2.51-untested]
+
+### 13.651 A crash as a vehicle's part came off: an attached entity whose root has no owner (2027-01-01, a guest's game 2.51, its backtrace; the exe read and one function emulated)
+
+- **The crash**: `+0x17A7792`, called from `+0x2705B99`, called from
+  `+0x1768C6F`, on a street at night; no registers, no stack kept. One crash.
+  [2.51-tested]
+- **The path**: a part coming off a vehicle (`0x142704500`, by part name from
+  `DetachPart`'s event `0x142639A20` or from the vehicle's own damage) asks the
+  entity scene to move the part's components from the vehicle to an entity
+  spawned for it. The job `0x1417688D0` takes them off the vehicle
+  (`0x1417AE920`), gives each its new owner (component +0x50), picks the new
+  entity's root again (`0x1417ACC70`, into entity +0xB0), then calls the part's
+  callback `0x142704AC0`. That one goes on in `0x142705020`, for each
+  `entPhysicalMeshComponent`: its place (`0x14180F7B0`), which marks its
+  owner's transform changed (`0x1417A7610`, hash 2122649714). [2.51-offline]
+- **The read**: the mark acts on an attached entity only (status +0x156 is 4),
+  goes up to the entity its root hangs from, and reads
+  `[[entity+0xB0]+0x50]+0x15A`. Emulated on a root with no owner it faults at
+  `0x1417A7792`, the crash's address; with no root it faults earlier
+  (`0x1417326CC`). So the entity was attached and its root there, its owner
+  null or freed. [2.51-offline]
+- **A way the engine makes one**: `0x1417ACC70` takes the entity's placeholder,
+  else its only placed component that hangs from nothing; with none, or with
+  two before any placeholder, it makes a new `entPlaceholderComponent` and does
+  not set its owner. An entity's start sets every owner after that
+  (`0x1417B0960`); the part's job set them before and does not again.
+  [2.51-offline] But a part's entity starts empty, so with a placeholder of
+  its own, which is then taken: that this is what happened is not shown.
+  [unverified]
+- **Not it**: an entity being uninitialized (`0x1417AC000`) loses its owners
+  too, but with status 6, and its root with them. [2.51-offline]
+- **tandem's part in it is not known.** It calls `DetachPart` for the parts a
+  partner's car lost; the last loss it heard of was 138 s before.
+  Riders mounted again and again are on no step of this path.
+- **The guard** (`root owner guard`, `engine/guards.cpp`): the mark is skipped
+  for an attached entity whose root has no owner and no attachment: a call
+  that faults, or that does nothing when the mark is there already. It logs
+  the entity, how many components it has and its root's class: a placeholder
+  would confirm the way above. A root whose owner was freed, or one further
+  up, is not guarded. [2.51-untested]

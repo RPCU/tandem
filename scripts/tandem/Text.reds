@@ -480,6 +480,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-slide-guard", "the guard against an engine crash when an NPC is seated in a car");
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "the guard against an engine crash when a car is moved as it appears or goes");
     this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "the guard against an engine crash when the car you sit in is gone");
+    this.Text("Tandem-Degraded-Id-root-owner-guard", "the guard against an engine crash when a part comes off a car");
     this.Text("Tandem-Degraded-Id-seat-lost", "getting out of a car that is gone");
     this.Text("Tandem-Degraded-Id-parts-guard", "the guard against an engine crash on a body wearing too many parts");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "the guard against a physics crash on a held car or prop");
@@ -1435,6 +1436,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-slide-guard", "la protection contre un plantage du moteur quand un PNJ est assis dans une voiture");
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "la protection contre un plantage du moteur quand une voiture est déplacée au moment où elle apparaît ou disparaît");
     this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "la protection contre un plantage du moteur quand la voiture où vous êtes disparaît");
+    this.Text("Tandem-Degraded-Id-root-owner-guard", "la protection contre un plantage du moteur quand une pièce se détache d'une voiture");
     this.Text("Tandem-Degraded-Id-seat-lost", "sortir d'une voiture qui a disparu");
     this.Text("Tandem-Degraded-Id-parts-guard", "la protection contre un plantage du moteur sur un corps qui porte trop de pièces");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "la protection contre un plantage de la physique sur une voiture ou un objet tenu");

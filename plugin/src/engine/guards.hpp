@@ -43,6 +43,10 @@ void CheckVehicleTeleportGuard();
 // startup line: "on" or "off (why)".
 std::string InstallVehicleCameraGuard(const RED4ext::v1::Sdk *sdk,
                                       RED4ext::v1::PluginHandle handle);
+// At plugin load, on every platform: the guard of an attached entity's
+// transform marked changed while its root component has no owner
+// (vehicles.md §13.651). On at once. For the startup line: "on" or "off (why)".
+std::string InstallRootOwnerGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // At plugin load, on every platform: the guard of the player's control
 // reaching the targeting system before its world attach made the helper it
 // hands the player to (re.md §13.244): kept, then made after the attach.
