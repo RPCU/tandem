@@ -24,6 +24,7 @@ public abstract class VmStubsUsedForGood {
 
   public static func StatsSystem_RemoveAllModifiers(objID: StatsObjectID, statType: gamedataStatType, opt removeSavedModifiers: Bool) -> Bool {
     TandemVmSetStr("saved", TandemVmGetStr("saved") + s"\(EnumInt(statType)) cleared; ");
+    TandemVmSetInt("power", 0); // (VRecord.reds: the gun's PowerLevel)
     return true;
   }
 

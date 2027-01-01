@@ -759,8 +759,12 @@ and `VRecord.reds`:
    arms' at each draw (3 at home, 4 at the leave, hostworld-leave
    2026-12-23; research `progression.md` §13.448), so nothing is lost; why
    hostworld-leave passed before (t3-reg2) is not known, perhaps no arms
-   drawn there; its parts,
-   `InstallItemPart`/`RemoveItemPart` of the item modification system), the
+   drawn there; one that counts a share of what it is given, a `LootLevel`
+   times its item's own roll, gets the step that makes up for it, and a
+   `PowerLevel` of 0 its modifiers taken off, as the game does; its parts,
+   `InstallItemPart`/`RemoveItemPart` of the item modification system, but
+   not a factory part (its record's `slotPartListPreset`) the slot has
+   already under another seed: `FindBuilt`), the
    loadout (`EquipRequest`/`UnequipRequest` per slot of the areas a player
    fills), the crafting specs (`AddRecipeRequest`), the garage's vehicles
    (`EnablePlayerVehicleID`) and, last, the V's own boosted stats

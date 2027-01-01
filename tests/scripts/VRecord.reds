@@ -74,7 +74,11 @@ public abstract class VmStubsVRecord {
       value = 3.0;
     }
     if TandemVmGetInt("probing") == 1 && TandemVmGetInt("probeStat") == EnumInt(type) && TandemVmGetInt("refuse") != EnumInt(type) + 1 {
-      value += Cast<Float>(TandemVmGetInt("probeValue"));
+      // ("share": the item counts only half of what it is given, as a LootLevel.)
+      value += Cast<Float>(TandemVmGetInt("probeValue")) * (TandemVmGetInt("share") == 1 ? 0.5 : 1.0);
+    }
+    if Equals(type, gamedataStatType.PowerLevel) && TandemVmGetInt("power") == 1 {
+      return 1.0;
     }
     return value;
   }
@@ -115,7 +119,8 @@ public abstract class VmStubsVRecord {
   public static func gameItemData_GetItemPart(out part: InnerItemData, slotId: TweakDBID) -> Void {}
 
   public static func InnerItemData_GetItemID(itemData: InnerItemData) -> ItemID {
-    return ItemID.CreateFromSeedWithOffset(t"Items.VmOldScope", 5u, 0);
+    // ("built": the scope wanted, as the game built the gun with it.)
+    return ItemID.CreateFromSeedWithOffset(TandemVmGetInt("built") > 0 ? t"Items.VmScope" : t"Items.VmOldScope", 5u, 0);
   }
 
   public static func TandemWorldOverlay_HomeLoaded(now: Float, loaded: Bool) -> Void {
@@ -189,11 +194,12 @@ public abstract class VmStubsVRecord {
   }
 
   public static func TandemWorldOverlay_FixItemRecord(index: Int32) -> TweakDBID {
-    return index == 0 ? t"Items.VmRifle" : t"Items.VmJunk";
+    // ("built": the scope to install is the one given.)
+    return index == 0 ? (TandemVmGetInt("built") > 0 ? t"Items.VmScope" : t"Items.VmRifle") : t"Items.VmJunk";
   }
 
   public static func TandemWorldOverlay_FixItemSeed(index: Int32) -> Uint32 {
-    return index == 0 ? 42u : 2u;
+    return index == 0 ? (TandemVmGetInt("built") > 0 ? 3u : 42u) : 2u;
   }
 
   public static func TandemWorldOverlay_FixItemQuantity(index: Int32) -> Int32 {
@@ -242,6 +248,9 @@ public abstract class VmStubsVRecord {
 
   public static func TandemWorldOverlay_FixStatType(index: Int32) -> Int32 {
     if index == 0 {
+      if TandemVmGetInt("powerWanted") == 1 {
+        return EnumInt(gamedataStatType.PowerLevel);
+      }
       return EnumInt(gamedataStatType.WasItemUpgraded);
     }
     return index == 1 ? EnumInt(gamedataStatType.Quality) : EnumInt(gamedataStatType.WasItemUpgraded);
@@ -249,7 +258,7 @@ public abstract class VmStubsVRecord {
 
   public static func TandemWorldOverlay_FixStatValue(index: Int32) -> Float {
     if index == 0 {
-      return 2.0;
+      return TandemVmGetInt("powerWanted") == 1 ? 0.0 : 2.0;
     }
     return index == 1 ? 4.0 : 1.0;
   }
@@ -349,6 +358,12 @@ private func Queue(system: ref<ScriptableSystem>, request: ref<ScriptableSystemR
   }
   TandemVmSetStr("queued", TandemVmGetStr("queued") + said + "; ");
   wrappedMethod(system, request);
+}
+
+// What the game builds the gun with (TweakDB is not the VM's): the scope.
+@wrapMethod(TandemVRecord)
+public static func BuiltWith(item: TweakDBID, slot: TweakDBID, part: TweakDBID) -> Bool {
+  return TandemVmGetInt("built") == 1 && item == t"Items.VmGun" && slot == t"AttachmentSlots.Scope" && part == t"Items.VmScope";
 }
 
 // The garage's unlock is Codeware's (its TweakDB reads are not the VM's).
@@ -623,6 +638,57 @@ public class TandemVmTestVRecord {
     TandemVmSetInt("left", 1);
     upgrades.VmTestRound(11.0);
     TandemVmAssert(!upgrades.VmTestGiven(), "a Gen_Misc item's refused upgrades stay left");
+  }
+
+  // A weapon given back comes with its factory parts, their seeds its own: the
+  // session's is neither given, fitted nor counted as lost (a Lexington's
+  // receiver and magazine, a katana's grip, 2027-01-01). One that is no factory
+  // part is fitted as ever.
+  public static func TestAFactoryPartIsNotLost() -> Void {
+    let player = TandemVmTestVRecord.Scene();
+    TandemVmSetInt("built", 1);
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    record.VmTestRound(10.0);
+    TandemVmAssert(!StrContains(TandemVmGetStr("queued"), "install"), "left as built");
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmScope", 3u), 1, "no second scope in the pack");
+    // Left: the part and its quantity.
+    TandemVmSetInt("left", 2);
+    record.VmTestRound(11.0);
+    TandemVmAssert(record.VmTestGiven(), "nothing lost");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
+    TandemVmTestVRecord.Scene();
+    TandemVmSetInt("built", 2);
+    let other = new TandemVRecord();
+    other.VmTestStart();
+    other.VmTestRound(10.0);
+    TandemVmAssert(StrContains(TandemVmGetStr("queued"), "install Items.VmGun AttachmentSlots.Scope Items.VmScope 3; "), "a mod of the same record, another seed: fitted");
+    TandemVmSetInt("left", 2);
+    other.VmTestRound(11.0);
+    TandemVmAssert(!other.VmTestGiven(), "and counted until it is");
+  }
+
+  // A stat that counts a share of what it is given (a katana's LootLevel: 11.9633
+  // more moved it 4.6168, 2027-01-01) gets what makes it read as it did.
+  public static func TestAStatThatCountsAShareIsReached() -> Void {
+    TandemVmTestVRecord.Scene();
+    TandemVmSetInt("share", 1);
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    record.VmTestRound(10.0);
+    TandemVmAssert(StrContains(TandemVmGetStr("saved"), s"\(EnumInt(gamedataStatType.WasItemUpgraded)) +2; "), TandemVmGetStr("saved"));
+    TandemVmEqualInt(TandemVmGetInt("probing"), 0, "no probe left on");
+  }
+
+  // A PowerLevel of 0: its modifiers off, as the game does; none saved.
+  public static func TestNoPowerLevelIsNoModifier() -> Void {
+    TandemVmTestVRecord.Scene();
+    TandemVmSetInt("power", 1);
+    TandemVmSetInt("powerWanted", 1);
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    record.VmTestRound(10.0);
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("saved"), s"\(EnumInt(gamedataStatType.PowerLevel)) cleared; \(EnumInt(gamedataStatType.Quality)) +1; "), TandemVmGetStr("saved"));
   }
 
   // An iconic that went out of the pack and came back in the session (a

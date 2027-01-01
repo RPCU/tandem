@@ -33,6 +33,9 @@ public class TandemVRecord {
   // Item stats this restore set aside (Kept): "record seed stat" each,
   // and how many of the steps left they are.
   private let m_kept: array<String>;
+  // FixTake's part steps (their places) that ask for what the item's own build
+  // has there already (FindBuilt).
+  private let m_built: array<Int32>;
   // The V now's unique items, their own state read a few a tick.
   private let m_dataItems: array<wref<gameItemData>>;
   private let m_dataNext: Int32;
@@ -756,7 +759,9 @@ public class TandemVRecord {
       return;
     }
     this.Snapshot(3);
-    let left = TandemWorldOverlay.FixTake(this.m_fixRound == 1) - this.KeptLeft();
+    let steps = TandemWorldOverlay.FixTake(this.m_fixRound == 1);
+    this.FindBuilt(player);
+    let left = steps - this.KeptLeft() - this.BuiltLeft();
     if this.m_fixRound == 1 {
       this.m_newItems = TandemEvening.NewItems();
     }
@@ -780,7 +785,7 @@ public class TandemVRecord {
     while i < count {
       let record = TandemWorldOverlay.FixItemRecord(i);
       let seed = TandemWorldOverlay.FixItemSeed(i);
-      let quantity = TandemWorldOverlay.FixItemQuantity(i);
+      let quantity = TandemWorldOverlay.FixItemQuantity(i) - this.BuiltGives(i);
       if quantity > 0 {
         TandemVRecord.GiveItems(player, record, seed, quantity);
       } else {
@@ -799,7 +804,7 @@ public class TandemVRecord {
     while i < count {
       let base = this.Find(items, TandemWorldOverlay.FixPartItem(i), TandemWorldOverlay.FixPartItemSeed(i));
       let partRecord = TandemWorldOverlay.FixPartRecord(i);
-      if IsDefined(base) {
+      if IsDefined(base) && !ArrayContains(this.m_built, i) {
         if TDBID.IsValid(partRecord) {
           let part = this.Find(items, partRecord, TandemWorldOverlay.FixPartSeed(i));
           if IsDefined(part) {
@@ -983,7 +988,10 @@ public class TandemVRecord {
     let id = item.GetStatsObjectID();
     let moved = this.Probe(statsSystem, item, stat, delta);
     let record = ItemID.GetTDBID(item.GetID());
-    let step = TandemVRecord.Took(moved, delta) ? delta : this.StepPast(statsSystem, item, stat, delta);
+    let step = this.StepFor(statsSystem, item, stat, delta, moved);
+    if step == 0.0 && this.Cleared(statsSystem, item, stat, wanted) {
+      return;
+    }
     if step != 0.0 {
       statsSystem.AddSavedModifier(id, RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, step));
       TandemNative.LogDebug(s"home: round \(this.m_fixRound): item \(TandemNames.Of(record)) stat \(statNumber): \(FloatToStringPrec(before, 4)) to \(FloatToStringPrec(item.GetStatValueByType(stat), 4)) (wants \(FloatToStringPrec(wanted, 4)))");
@@ -1007,6 +1015,115 @@ public class TandemVRecord {
     let moved = item.GetStatValueByType(stat) - before;
     statsSystem.RemoveModifier(id, probe);
     return moved;
+  }
+
+  // The modifier with which the read moves by `delta`, `moved` being what one of
+  // `delta` itself does. An item's LootLevel is its level times a share of its
+  // own (NPCWeaponDropRandomizer, an AdditiveMultiplier: PlayerPuppet, final.reds):
+  // 11.9633 more moved a katana's by 4.6168, and it takes 31, the level it was
+  // found at (2027-01-01). 0.0: none.
+  private func StepFor(statsSystem: ref<StatsSystem>, item: wref<gameItemData>, stat: gamedataStatType, delta: Float, moved: Float) -> Float {
+    let share = moved / delta;
+    if NotEquals(stat, gamedataStatType.Quality) && share > 0.05 && AbsF(moved - delta) > 0.0001 {
+      let step = delta / share;
+      if AbsF(this.Probe(statsSystem, item, stat, step) - delta) <= AbsF(delta) * 0.001 {
+        return step;
+      }
+    }
+    return TandemVRecord.Took(moved, delta) ? delta : this.StepPast(statsSystem, item, stat, delta);
+  }
+
+  // A PowerLevel of 0 is one with no modifier at all: the game takes them off an
+  // item it scales to its V (TryScaleItemToPlayer, final.reds), a given one comes
+  // with 1, and no modifier moves that lower. Off, then, as the game does.
+  private func Cleared(statsSystem: ref<StatsSystem>, item: wref<gameItemData>, stat: gamedataStatType, wanted: Float) -> Bool {
+    if NotEquals(stat, gamedataStatType.PowerLevel) || wanted != 0.0 {
+      return false;
+    }
+    statsSystem.RemoveAllModifiers(item.GetStatsObjectID(), stat, true);
+    return AbsF(item.GetStatValueByType(stat)) <= 0.0001;
+  }
+
+  // ---- parts an item is built with ----
+  // A weapon the game makes comes with its factory parts (its record's
+  // slotPartListPreset: a receiver, a grip, a magazine), their seeds its own.
+  // The session's weapon had the same with other seeds: nothing is lost, and the
+  // swap is refused (a receiver, a grip) or leaves the slot empty (a magazine).
+  // Neither given, fitted nor counted.
+
+  // The part steps of FixTake's answer that are such.
+  private func FindBuilt(player: ref<GameObject>) -> Void {
+    ArrayClear(this.m_built);
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(this.m_game).GetItemList(player, items);
+    let i = 0;
+    let count = TandemWorldOverlay.FixPartCount();
+    while i < count {
+      let item = this.Find(items, TandemWorldOverlay.FixPartItem(i), TandemWorldOverlay.FixPartItemSeed(i));
+      let part = TandemWorldOverlay.FixPartRecord(i);
+      let slot = TandemWorldOverlay.FixPartSlot(i);
+      if IsDefined(item) && TDBID.IsValid(part) && TandemVRecord.PartIn(item, slot) == part && TandemVRecord.BuiltWith(TandemWorldOverlay.FixPartItem(i), slot, part) {
+        ArrayPush(this.m_built, i);
+      }
+      i += 1;
+    }
+  }
+
+  // The record of the part in an item's slot (none: empty).
+  public static func PartIn(item: wref<gameItemData>, slot: TweakDBID) -> TweakDBID {
+    if !item.HasPartInSlot(slot) {
+      return TDBID.None();
+    }
+    let part: InnerItemData; // assigned on every path
+    item.GetItemPart(part, slot);
+    return ItemID.GetTDBID(InnerItemData.GetItemID(part));
+  }
+
+  // Whether the game builds `item` with `part` in `slot`.
+  public static func BuiltWith(item: TweakDBID, slot: TweakDBID, part: TweakDBID) -> Bool {
+    let record = TweakDBInterface.GetItemRecord(item);
+    if !IsDefined(record) {
+      return false;
+    }
+    let presets: array<wref<SlotItemPartPreset_Record>>;
+    record.SlotPartListPreset(presets);
+    for preset in presets {
+      let place = preset.Slot();
+      let own = preset.ItemPartPreset();
+      if IsDefined(place) && IsDefined(own) && place.GetID() == slot && own.GetID() == part {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // How many of the quantity step `i` core asks for such parts alone.
+  private func BuiltGives(i: Int32) -> Int32 {
+    let gives = 0;
+    for at in this.m_built {
+      if TandemWorldOverlay.FixPartRecord(at) == TandemWorldOverlay.FixItemRecord(i) && TandemWorldOverlay.FixPartSeed(at) == TandemWorldOverlay.FixItemSeed(i) {
+        gives += 1;
+      }
+    }
+    return Max(Min(gives, TandemWorldOverlay.FixItemQuantity(i)), 0);
+  }
+
+  // How many of FixTake's steps are such parts, and quantities of nothing else.
+  private func BuiltLeft() -> Int32 {
+    return ArraySize(this.m_built) + this.BuiltGiven();
+  }
+
+  private func BuiltGiven() -> Int32 {
+    let steps = 0;
+    let i = 0;
+    let count = ArraySize(this.m_built) > 0 ? TandemWorldOverlay.FixItemCount() : 0;
+    while i < count {
+      if this.BuiltGives(i) != 0 && this.BuiltGives(i) == TandemWorldOverlay.FixItemQuantity(i) {
+        steps += 1;
+      }
+      i += 1;
+    }
+    return steps;
   }
 
   // A Quality the game's own sum holds past what it lets show, by some tiers
@@ -1092,18 +1209,32 @@ public class TandemVRecord {
     }
   }
 
+  // What the item of part step `i` has in that slot now.
+  private func HasThere(i: Int32) -> String {
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(this.m_game).GetItemList(GetPlayer(this.m_game), items);
+    let item = this.Find(items, TandemWorldOverlay.FixPartItem(i), TandemWorldOverlay.FixPartItemSeed(i));
+    let part = IsDefined(item) ? TandemVRecord.PartIn(item, TandemWorldOverlay.FixPartSlot(i)) : TDBID.None();
+    return TDBID.IsValid(part) ? s"has \(TandemNames.Of(part))" : "has none";
+  }
+
   // The items not as the record wants them, by name: each is on its own, the
   // others and the boosts are given all the same.
   // script logic: engine glue: a line per step core still has.
   private func SayItemsLeft() -> Void {
     let i = 0;
     while i < TandemWorldOverlay.FixItemCount() {
-      TandemNative.Log(s"home: left: \(TandemNames.Of(TandemWorldOverlay.FixItemRecord(i))) seed \(TandemWorldOverlay.FixItemSeed(i)): \(TandemWorldOverlay.FixItemQuantity(i)) more or less");
+      let more = TandemWorldOverlay.FixItemQuantity(i) - this.BuiltGives(i);
+      if more != 0 {
+        TandemNative.Log(s"home: left: \(TandemNames.Of(TandemWorldOverlay.FixItemRecord(i))) seed \(TandemWorldOverlay.FixItemSeed(i)): \(more) more or less");
+      }
       i += 1;
     }
     i = 0;
     while i < TandemWorldOverlay.FixPartCount() {
-      TandemNative.Log(s"home: left: \(TandemNames.Of(TandemWorldOverlay.FixPartItem(i))) seed \(TandemWorldOverlay.FixPartItemSeed(i)): its part \(TandemNames.Of(TandemWorldOverlay.FixPartRecord(i))) in \(TandemNames.Of(TandemWorldOverlay.FixPartSlot(i)))");
+      if !ArrayContains(this.m_built, i) {
+        TandemNative.Log(s"home: left: \(TandemNames.Of(TandemWorldOverlay.FixPartItem(i))) seed \(TandemWorldOverlay.FixPartItemSeed(i)): its part \(TandemNames.Of(TandemWorldOverlay.FixPartRecord(i))) in \(TandemNames.Of(TandemWorldOverlay.FixPartSlot(i))); \(this.HasThere(i))");
+      }
       i += 1;
     }
     i = 0;
@@ -1165,7 +1296,8 @@ public class TandemVRecord {
 
   // The items' restore is over: `left` steps not made (-1: no V).
   private func FixDone(now: Float, left: Int32) -> Void {
-    let again = TandemWorldOverlay.FixAgain();
+    // (Core counts a built-in part of ours as given: BuiltGives.)
+    let again = TandemWorldOverlay.FixAgain() - (ArraySize(this.m_built) - this.BuiltGiven());
     if again > 0 {
       TandemNative.Log(s"home: \(again) item(s) of the record given once and gone from the pack since: not given again");
     }
