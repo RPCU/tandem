@@ -655,6 +655,7 @@ public class TandemListen {
       TandemStory.VoiceGender(voice, this.VoiceKind(event.player));
     }
     speaker.QueueEvent(voice);
+    TandemSoundMix.Spoke(this.m_game, speaker);
     // Its mouth: the line's own clip (else plainly moved: the plugin's).
     if byOwner {
       TandemStory.LipsyncSpeak(speaker, event.line, event.player, true, true, this.VoiceKind(event.player), event.duration, Cast<Float>(event.index) / 1000.0, TandemVoiceLanguage(this.m_game));

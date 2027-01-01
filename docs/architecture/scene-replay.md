@@ -296,6 +296,14 @@ without the game); the script applies them (`Scenes.reds`):
 - **Out of earshot** (20 m from the speaker, 40 m until 2027-01-01; a holocall:
   who listens to the host's calls): not played, as its subtitle is not shown
   (15 m from the host, 25 m before).
+- **Mutes let go** (`SoundMix.reds`, research presence.md §13.643): the sound
+  bank silences every voice and effect under a loading screen. The engine's
+  own release is posted again after a travel of ours, as the host's camera is
+  taken and with a line at most once a minute, never under a menu or a travel
+  of ours [unverified: a guest heard neither, 2027-01-01]. Each line logs
+  `sound: the line's speaker is …` (its distance from our V and from the
+  view) and, at its end, `sound: the sound engine ended the line after N s`:
+  played, heard or not.
 - **No double subtitles.** Today's subtitle is the host's text, written on
   the guest's subtitle board. If the voice event makes the guest's game
   show the line itself (unknown until tested), there would be two. So the

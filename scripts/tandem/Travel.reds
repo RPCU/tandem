@@ -1015,6 +1015,7 @@ public class TandemTravel {
       TandemNative.Log("travel: still black? no end of the fast travel's loading screen in 30 s since the jump");
     }
     this.m_trip = false;
+    TandemSoundMix.Release(this.m_game, "after our travel");
     let at = local.GetWorldPosition();
     if TDBID.IsValid(this.m_tripPoint) {
       this.m_lastPoint = this.m_tripPoint;

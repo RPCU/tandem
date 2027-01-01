@@ -129,6 +129,8 @@ public class TandemScenes {
   private let m_tier: Int32;
   private let m_flags: Int32;
   private let m_actors: array<ref<TandemSceneActor>>;
+  // When the sound's mutes were last let go (SoundMix.reds).
+  private let m_mixAt: Float;
   private let m_voices: array<ref<TandemSceneVoice>>;
   private let m_held: array<ref<TandemSceneHeld>>;
   private let m_placed: array<ref<TandemScenePlaced>>;
@@ -1134,7 +1136,13 @@ public class TandemScenes {
     voice.data = data;
     // A V's line in the recording of that V's voice tone, not of ours.
     let gendered = data.isPlayer && TandemStory.VoiceGender(voice, this.VoiceOf(event.player));
+    // Once a minute of lines: a mute left on from any way in is let go.
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
+    if (this.m_mixAt <= 0.0 || AbsF(now - this.m_mixAt) > 60.0) && TandemSoundMix.Release(this.m_game, "a line of the scene") {
+      this.m_mixAt = now;
+    }
     speaker.QueueEvent(voice);
+    TandemSoundMix.Spoke(this.m_game, speaker);
     if data.isPlayer {
       // A V's mouth: the line's own clip on its puppet's face, as its scene
       // plays it (docs/architecture/fpp-poses.md, "V's face"); a bark, or a

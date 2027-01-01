@@ -688,3 +688,34 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   says so. [unverified]
 - Scenes end it with `Break` (it fades) or `Kill` (at once). [2.51-offline]
 - No workspot or animation about phones or netrunners names one. [2.51-offline]
+
+### 13.643 What silences every voice and effect at once, and how a queued line plays (2027-01-01, the 2.51 exe read with Ghidra, `init.bnk` of `audio_2_soundbanks.archive` parsed; not heard)
+
+- **The sound bank's mutes.** Wwise's buses `vo` and `sfx` (the ambience,
+  the vehicles and the UI under `sfx`) both go to -108 dB in the states
+  `st_loading_screen` = `st_loading_screen_on`, `st_bink`'s (a full-screen
+  video) and one group's whose name is not known (3681847189). Music is not
+  under them. `st_pause` = `st_pause_game_paused` takes `sfx` to -30 dB,
+  `st_menu` = `st_menu_on` both to about -20. [2.51-offline]
+- **Who sets them.** The event `ST_Loading_Screen_On_Set_State` as a loading
+  screen starts (`0x1436ecedc`); `ST_Loading_Screen_Off_Set_State` when the
+  loading state asks its screen to go (`0x1436edb50`), **not when the screen
+  is already gone by then**, and when the last of the audio's pause sources
+  (`SystemMenuPause`, `GameSession`, `UI_System_Pause_Callback`) lets go
+  (`0x1409f79e0`, with `ui_menu_unmute`, `sys_sfx_and_vo_unpause`,
+  `st_pause`, `st_menu`). That a hidden travel of ours leaves it on is
+  [unverified]. [2.51-offline]
+- **`CameraComponent.Activate(_, true)`** (`0x141c24590`) moves the listener to
+  the active camera (the audio system's vtable +0x1d0) and sets
+  `ST_Camera_View` = `Active`, a surveillance feed's mix: on the buses a
+  low-pass of 47 on the ambience alone. `SetBDCameraListenerOverride` moves
+  the listener the same way without that state. `AudioSystem.State` sets a
+  state by name (`0x141def510`). [2.51-offline]
+- **A line queued on a body**: its `gameaudioSoundComponent` takes the event
+  (`0x1420da370`), looks the recording up by string id and gender
+  (`0x1409d3a10`: 1 the first, any other value the second, so an NPC's line
+  left at 0 plays: its two paths are one file) and posts `vo_matrix`, in the
+  world, or `vo_2d_V`, in the head, for `isPlayer`. The playback speed is
+  not read there. V's third-person templates have the component. The end of
+  the sound sends the body `gameaudioeventsDialogLineEnd` (`0x1420d9beb`).
+  [2.51-offline]

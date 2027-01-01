@@ -1022,6 +1022,8 @@ public class TandemSpectate {
       // 106188, as vanilla's camera takeover does, :102051): without it the
       // listener stays our V's.
       lens.Activate(0.0, true);
+      TandemSoundMix.OwnEars(GameInstance.GetAudioSystem(this.m_game));
+      TandemSoundMix.Release(this.m_game, "watching through the host's camera");
       if IsDefined(curtain) {
         curtain.Open(0.35, 0.15);
       }

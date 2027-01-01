@@ -493,6 +493,7 @@ public class TandemOptics {
       this.m_cameraLive = true;
       // (shouldOverrideAudioListeners: the listener follows, as Spectate's.)
       lens.Activate(0.0, true);
+      TandemSoundMix.OwnEars(GameInstance.GetAudioSystem(this.m_game));
       TandemNative.Log(s"optics: watching through the partner's camera (fov \(view.fov))");
     }
     if !this.m_headHidden && IsDefined(this.m_system) {
