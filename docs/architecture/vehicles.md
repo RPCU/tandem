@@ -786,6 +786,23 @@ song's point still unread after 10 s: …`), else the moment a song
   and the ride works; a shared world vehicle (`TrafficSpawn`, no hint) is
   the default car. The player is told once per partner.
 
+## What a car shows
+
+Its trunk and hood, on any car, are whoever's opened them; the headlights,
+siren and horn of a car a player drives are its driver's (a street car's are
+its owner's stream, `traffic.md`). One word a car (`CarShown.reds`,
+`TandemCarShown`: 1 trunk, 2 hood, 4 headlights, 8 high beams, 16 siren's
+lights, 32 its sound, 64 horn, 128 to 1024 its windows down, 2048 its crystal dome: a seat's window
+is its V's, the dome the driver's), kept by the host in the devices' record: the
+device is `0x7A00…` with the vehicle's name (`TandemWheelsSync.RefOf`) in its
+low half, its class `TandemCarShown`, its value the word, so late joiners and
+the digest have it (protocol 57, no new message; a release before 0.5.5 finds no such device). Looked at four times a second,
+the cars within 8 m and the one our V drives; a body that streams in later
+gets the word then. The entry's doors are not in it: every game opens them
+for the body it sees get in. Who lies in the trunk is told beside it (class
+`TandemCarTrunk`, the NPC): out of sight on the other games until it is taken
+out. Not run in game (2027-01-01).
+
 ## A car's back seats
 
 The game shuts every car's back doors to V, a taxi's aside, though its record

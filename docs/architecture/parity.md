@@ -53,6 +53,10 @@ minute; last: only side by side).
 | 29 | Apartments: decorations, the gun wall | different (by design) | each player's own, from its own save (`activities.md`, V's homes) | a guest in the host's flat sees its own posters | not compared |
 | 30 | Fans, signs, idle animations, steam | different | each game's loops (animated meshes, effects, workspot idles: the engine's, no shared clock) | nothing (a loop's phase) | not readable |
 
+| 31 | A car's trunk and hood; a player's car's headlights, siren, horn | same (built 2027-01-01, not run in game) | the last who changed it, by the host's record (`vehicles.md`, "What a car shows"); a car's storage in use holds its trunk up | a horn starts up to 0.3 s late | not compared |
+| 32 | A car's windows rolled down, a crystal dome | same (built 2027-01-01, not run in game) | each seat's window its V's, the dome the driver's, the same word as row 31 | — | not compared |
+| 33 | A body put in a car's trunk | partly (built 2027-01-01, not run in game) | who lies there is told (`TandemCarTrunk`), out of sight on the other games | the trunk opened by a partner looks empty, and only the game that put the body in may take it out | not compared |
+
 What is left out on purpose: each V's own HUD and menus, the scanner's
 view, time bubbles (`time.md`), a V's own body (`players.md`).
 

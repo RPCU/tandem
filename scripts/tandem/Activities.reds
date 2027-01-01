@@ -245,6 +245,10 @@ public class TandemActivities {
   // ---- ours ----
 
   // A menu scenario began (0 kind: one that ended).
+  public func MenuName() -> CName {
+    return this.m_menuName;
+  }
+
   public func Menu(kind: Int32, name: CName, look: Bool) -> Void {
     if kind == 0 {
       if this.m_menu != 0 {
@@ -1251,6 +1255,12 @@ protected cb func OnUninitialize() -> Bool {
 // Kinds as proto::ActivityKind: 4 a minigame, 5 a shop, 6 a menu.
 
 public abstract class TandemMenus {
+  // Our V uses a storage (its stash, a car's trunk).
+  public static func StashOpen(game: GameInstance) -> Bool {
+    let activities = TandemActivities.Of(game);
+    return IsDefined(activities) && Equals(activities.MenuName(), n"stash");
+  }
+
   public static func Entered(kind: Int32, name: CName, look: Bool) -> Void {
     let activities = TandemActivities.Of(GetGameInstance());
     if IsDefined(activities) {

@@ -727,6 +727,16 @@ public class TandemTraffic {
   }
 
   // The shared vehicle a body is (0: none), whoever runs it.
+  // The shared vehicles' bodies within `reach` of `at`, added to `bodies`.
+  public func BodiesNear(at: Vector4, reach: Float, out bodies: array<ref<VehicleObject>>) -> Void {
+    for car in this.m_cars {
+      let body = TandemTraffic.Body(this.m_game, car.body);
+      if IsDefined(body) && Vector4.Distance(body.GetWorldPosition(), at) < reach {
+        ArrayPush(bodies, body);
+      }
+    }
+  }
+
   public func IdOfBody(body: EntityID) -> Uint32 {
     for car in this.m_cars {
       if car.body == body {
@@ -4125,6 +4135,20 @@ public class TandemTraffic {
   private static func ControllerOf(vehicle: ref<VehicleObject>) -> ref<vehicleControllerPS> {
     let id = CreatePersistentID(vehicle.GetEntityID(), n"VehicleController");
     return GameInstance.GetPersistencySystem(vehicle.GetGame()).GetConstAccessToPSObject(id, n"gamevehicleControllerPS") as vehicleControllerPS;
+  }
+
+  // Its headlights: 0 off, 1 on, 2 high beams (CarShown.reds).
+  public static func LightMode(vehicle: ref<VehicleObject>) -> Int32 {
+    let state = TandemTraffic.ControllerOf(vehicle);
+    return IsDefined(state) && Equals(state.GetState(), vehicleEState.On) ? EnumInt(state.GetHeadLightMode()) : 0;
+  }
+
+  public static func PutLights(vehicle: ref<VehicleObject>, mode: Int32) -> Void {
+    TandemTraffic.SetHeadlights(vehicle, mode > 0);
+    let state = TandemTraffic.ControllerOf(vehicle);
+    if mode > 1 && IsDefined(state) {
+      state.SetHeadLightMode(vehicleELightMode.HighBeams);
+    }
   }
 
   // The owner's headlights on our body: the controller's mode, and its lamps

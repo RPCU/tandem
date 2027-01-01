@@ -84,6 +84,7 @@ public class TandemWheelsSync {
   private let m_leanSpeed: Float;
   private let m_leanLeft: Float;
   private let m_ownRef: Uint32;
+  private let m_shown: ref<TandemCarShown>;
   private let m_sentHealth: Float;
   private let m_sentFlags: Int32;
   private let m_sentTyres: Int32;
@@ -352,6 +353,7 @@ public class TandemWheelsSync {
       this.SampleCombat(system);
       this.DrawSaid();
     }
+    this.Shown().Tick(now, TandemNative.IsHost(), system);
     this.PutBack(system);
     this.Roll(system);
     this.FollowRollers(system);
@@ -366,6 +368,10 @@ public class TandemWheelsSync {
 
   // The session is over: copies stay as they are (they are parked cars now).
   public func End() -> Void {
+    if IsDefined(this.m_shown) {
+      this.m_shown.End();
+      this.m_shown = null;
+    }
     ArrayClear(this.m_copies);
     ArrayClear(this.m_rollers);
     let slot = 0;
@@ -524,6 +530,14 @@ public class TandemWheelsSync {
   }
 
   // ---- our car ----
+
+  // What cars show that anyone may change (CarShown.reds).
+  public func Shown() -> ref<TandemCarShown> {
+    if !IsDefined(this.m_shown) {
+      this.m_shown = TandemCarShown.New(this.m_game);
+    }
+    return this.m_shown;
+  }
 
   // The last vehicle of its own our V drove (null: none, or out of our world).
   public func OurLast() -> ref<VehicleObject> {

@@ -179,6 +179,7 @@ public class TandemPresenceSync {
   private let m_callAt: Float;
   // It is sent with its hand at its ear (TandemEyes.HoldCall).
   private let m_callHeld: Bool;
+  private let m_callOffAt: Float;
   // (test) `presence call S`: on a call until then.
   private let m_callTest: Float;
   private let m_hitsTaken: ref<TandemHitsTaken>;
@@ -457,6 +458,19 @@ public class TandemPresenceSync {
     return noticed;
   }
 
+  // Our V's hand at its ear on a call, for the others. Down for a run, it stays
+  // down 1.5 s: walking about the limit, it went up and down twice a second
+  // (2026-12-31).
+  private func HoldTheCall(player: ref<PlayerPuppet>) -> Void {
+    let was = this.m_callHeld;
+    let now = TandemClock.Real(this.m_game);
+    let rests = !was && this.m_callOffAt > 0.0 && now - this.m_callOffAt < 1.5;
+    this.m_callHeld = TandemEyes.HoldCall(this.m_game, player, this.m_call != 0 && !rests, was);
+    if was && !this.m_callHeld {
+      this.m_callOffAt = now;
+    }
+  }
+
   // proto::kPresence*: 1 in a menu (or reading a tutorial popup that stops
   // the game: TandemSystem.PopupPauses), 2 in photo mode, 4 in combat, 16 an
   // enemy is noticing our V, 32 in a restricted or hostile area (the zone our
@@ -492,7 +506,7 @@ public class TandemPresenceSync {
     }
     flags += this.CallNow();
     if IsDefined(player) {
-      this.m_callHeld = TandemEyes.HoldCall(this.m_game, player, this.m_call != 0, this.m_callHeld);
+      this.HoldTheCall(player);
     }
     if TandemPresence.Send(this.m_health, flags) {
       this.Once(n"sent", s"presence: our V's health \(Cast<Int32>(this.m_health * 100.0)) % and flags \(flags) sent (then on change)");
