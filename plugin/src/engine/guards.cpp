@@ -420,7 +420,7 @@ constexpr std::size_t kEntityRoot = 0xB0;
 constexpr std::size_t kEntityComponents = 0xAC;
 constexpr std::size_t kComponentOwner = 0x50;
 constexpr std::size_t kComponentAttachments = 0x80;
-constexpr std::array<std::uint8_t, 0x2B> kMarkStart{
+constexpr std::array<std::uint8_t, 0x29> kMarkStart{
     0x40, 0x56,                                     // push rsi
     0x48, 0x83, 0xEC, 0x60,                         // sub rsp, 0x60
     0x80, 0xB9, 0x56, 0x01, 0x00, 0x00, 0x04,       // cmp byte [rcx+0x156], 4
