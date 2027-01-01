@@ -278,6 +278,8 @@ public class TandemNpcAnimSent {
 // A guest's view of one proxy: the host's latest state, and what of it is
 // applied.
 public class TandemNpcAnimProxy {
+  // Out of its workspot until then (Rides).
+  public let ridesTo: Float;
   public let npc: Uint32;
   // Its place among the proxies as last found (TandemNpcs.ProxyPlace).
   public let place: Int32;
@@ -1107,6 +1109,15 @@ public class TandemNpcAnims {
 
   // A proxy taken out of its workspot by hand (Npcs.reds, a copy far from
   // its owner): its spot starts over, entered again only at the owner's next.
+  // Its owner's NPC is carried up or down in its workspot (a lift): out of it
+  // here until 3 s after the last of it.
+  public func Rides(id: Uint32, now: Float) -> Void {
+    let proxy = this.FindProxy(id);
+    if IsDefined(proxy) {
+      proxy.ridesTo = now + 3.0;
+    }
+  }
+
   // Its owner's NPC is in a workspot, by the owner's last word.
   public func OwnerInWorkspot(id: Uint32) -> Bool {
     for proxy in this.m_proxies {
@@ -1429,7 +1440,9 @@ public class TandemNpcAnims {
   // new entry, its keep-alive jump or its twice-a-second check.
   private func SpotDue(proxy: ref<TandemNpcAnimProxy>, now: Float) -> Bool {
     let spot = proxy.spot;
-    let want = (proxy.anim.flags & 2) != 0 ? proxy.anim.workspot : 0ul;
+    // (On a lift with its owner, Rides: played where the lift stood, its
+    // workspot kept it on the floor it left.)
+    let want = (proxy.anim.flags & 2) != 0 && this.m_now >= proxy.ridesTo ? proxy.anim.workspot : 0ul;
     if !IsDefined(spot) {
       return want != 0ul;
     }
@@ -1610,7 +1623,9 @@ public class TandemNpcAnims {
       }
       return;
     }
-    let want = (proxy.anim.flags & 2) != 0 ? proxy.anim.workspot : 0ul;
+    // (On a lift with its owner, Rides: played where the lift stood, its
+    // workspot kept it on the floor it left.)
+    let want = (proxy.anim.flags & 2) != 0 && this.m_now >= proxy.ridesTo ? proxy.anim.workspot : 0ul;
     proxy.spot.Step(this.m_game, body, TandemNative.NpcPuppetId(proxy.npc), want, proxy.anim.workspotEntry, now, s"npc anims: proxy \(proxy.npc)");
   }
 

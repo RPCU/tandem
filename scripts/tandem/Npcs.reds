@@ -2981,11 +2981,30 @@ public class TandemNpcs {
       // Its first second in our world runs from here (SuppressSoon), so that
       // it goes as its stand-in is seen.
       this.NoteFresh(npc.GetEntityID());
-      let stands = this.m_stands.For(npc, placed);
-      return TandemNpcRules.AdmitPlaced(stands, unplaced, this.m_assumeTogether, covered, this.TheirWorldEmpty(npc, stands), covered && this.RidesUnshared(npc), TandemRegionRules.Engaged(this.m_game, npc), TandemVendors.IsBuried(npc), this.m_stands.Alone(npc, placed, stands));
+      return this.PlacedVerdict(npc, placed, unplaced, covered);
     }
     let seen = covered && TandemSight.Seen(this.m_game, npc, 1.8, 0.5);
     return TandemNpcRules.AdmitNew(unplaced, this.m_assumeTogether, covered, covered && this.RidesUnshared(npc), TandemRegionRules.Engaged(this.m_game, npc), TandemVendors.IsBuried(npc), hides, false, seen, EntityID.IsDefined(placed));
+  }
+
+  // One placed in the world: who stands in for it (npcs::AdmitPlaced).
+  private func PlacedVerdict(npc: ref<NPCPuppet>, placed: EntityID, unplaced: Bool, covered: Bool) -> Int32 {
+    let stands = this.m_stands.For(npc, placed);
+    if this.OurStorysAlone(npc, placed, stands) {
+      if !ArrayContains(this.m_fadedIds, npc.GetEntityID()) {
+        this.Suppress(npc);
+      }
+      return 3;
+    }
+    return TandemNpcRules.AdmitPlaced(stands, unplaced, this.m_assumeTogether, covered, this.TheirWorldEmpty(npc, stands), covered && this.RidesUnshared(npc), TandemRegionRules.Engaged(this.m_game, npc), TandemVendors.IsBuried(npc), this.m_stands.Alone(npc, placed, stands));
+  }
+
+  // One our own story put where the host's world has nobody, in a fight or
+  // not: the Maelstrom of a deal our V fought its way out of long ago, hostile
+  // to it since, opened fire in the middle of the host's own deal (All Foods,
+  // 2027-01-01). Out of the way at once, in sight too: never the host's fight.
+  private func OurStorysAlone(npc: ref<NPCPuppet>, placed: EntityID, stands: Int32) -> Bool {
+    return stands == 0 && !TandemNative.IsHost() && TandemLedger.QuestNpc(npc) && this.m_stands.Alone(npc, placed, stands) >= 1.5 && this.TheirWorldEmpty(npc, stands);
   }
 
   // Photo mode's own people: the double of our V it poses, and whoever else comes
@@ -4616,6 +4635,17 @@ public class TandemNpcs {
   // controller on: mounting takes it off, getting out puts it back) or not
   // yet (Attach leaves ours off a seated body; out of its seat, ours goes on
   // once it is ready).
+  // A quest mounts its people where no seat is (Jackie by his bike,
+  // "q003_jackie_outside_maelstrom"): no copy of the vehicle has such a place,
+  // and it waited for it out of sight, the host talking to nobody (2027-01-01).
+  // On foot, then: where its owner's stands, its pose the scene's.
+  private func OnlySeats(proxy: ref<TandemNpcProxy>) -> Void {
+    if proxy.seatOwner != 0u && !StrBeginsWith(NameToString(proxy.seatSlot), "seat_") {
+      TandemNative.Log(s"npcs: proxy \(proxy.npc) is mounted at \(NameToString(proxy.seatSlot)), no seat: shown where its owner's is");
+      proxy.seatOwner = 0u;
+    }
+  }
+
   private func FollowSeat(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
     let game = this.m_game;
     if proxy.ready && TandemNpcRules.ReattachDue(proxy.reattachAt, now) && !GameInstance.GetMountingFacility(game).IsMountedToAnything(proxy.id) {
@@ -4625,6 +4655,7 @@ public class TandemNpcs {
       }
       proxy.reattachAt = 0.0;
     }
+    this.OnlySeats(proxy);
     this.CheckSeated(proxy, now);
     this.ShowSitting(proxy, now);
     this.WatchSitting(proxy, now);
@@ -5588,6 +5619,29 @@ public class TandemNpcs {
     }
   }
 
+  // A copy in its workspot whose owner goes up or down in the same one: on a
+  // lift (Jackie, All Foods, 2027-01-01: the copy stayed on the floor it left,
+  // its owner's word "in a workspot" kept it from being put back). Out of it,
+  // moved by its owner's stream until the lift stands.
+  private func CheckLift(npc: TandemSyncNpc, body: ref<GameObject>, told: Vector4, now: Float) -> Void {
+    let puppet = body as ScriptedPuppet;
+    let at = body.GetWorldPosition();
+    if !IsDefined(puppet) || AbsF(told.Z - at.Z) < 0.6 || Vector4.Distance2D(told, at) > 3.0 || !this.m_anims.OwnerInWorkspot(npc.npc) {
+      return;
+    }
+    this.m_anims.Rides(npc.npc, now);
+    let spots = GameInstance.GetWorkspotSystem(this.m_game);
+    if !spots.IsActorInWorkspot(puppet) {
+      return;
+    }
+    spots.StopNpcInWorkspot(puppet);
+    TandemNative.HoldPuppet(TandemNative.NpcPuppetId(npc.npc), false);
+    TandemNative.AttachController(TandemNative.NpcPuppetId(npc.npc), body);
+    this.m_anims.Released(npc.npc);
+    GameInstance.GetTeleportationFacility(this.m_game).Teleport(body, told, TandemYawAngles(Rad2Deg(npc.yaw)));
+    TandemNative.Log(s"npcs: proxy \(npc.npc) goes with its owner's lift (\(told.Z - at.Z) m): out of its workspot until it stands");
+  }
+
   // A proxy far from where its owner says: over 20 m at once; over 3 m when
   // it stays so for 2 s and its owner sits in no workspot: a copy left
   // standing where its owner got up (17 m off, kabuki-market 2026-11-28).
@@ -5596,6 +5650,7 @@ public class TandemNpcs {
   // PutBack.
   private func CheckStray(npc: TandemSyncNpc, far: ref<TandemNpcProxy>, farBody: ref<GameObject>, now: Float) -> Void {
     let told = Vector4(npc.x, npc.y, npc.z, 1.0);
+    this.CheckLift(npc, farBody, told, now);
     let off = Vector4.Distance(farBody.GetWorldPosition(), told);
     // (Near its place it strays for nobody, whatever holds it: nothing more
     // is asked of the engine, nor its owner's workspot looked up.)

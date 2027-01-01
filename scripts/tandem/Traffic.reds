@@ -308,6 +308,8 @@ public class TandemTraffic {
   // (overlap_despawn).
   private let m_heldBack: Int32;
   private let m_heldBodies: array<EntityID>;
+  // Those of them made kinematic (NoteHeld).
+  private let m_stilled: array<EntityID>;
   // Those of them standing in our V's sight (FadesOut).
   private let m_fades: array<ref<TandemFade>>;
   private let m_despawnAsked: array<EntityID>;
@@ -651,6 +653,7 @@ public class TandemTraffic {
     ArrayClear(this.m_despawnAsked);
     ArrayClear(this.m_leaving);
     ArrayClear(this.m_heldBodies);
+    this.LetStilledGo();
     this.m_heldBack = 0;
     this.m_swapped = 0;
     this.m_removed = 0;
@@ -3455,7 +3458,7 @@ public class TandemTraffic {
         if !removed {
           ArrayPush(live, vehicle);
         }
-        this.NoteHeld(body, held, removed);
+        this.NoteHeld(vehicle, body, held, removed);
         // A racer of our street race is ours to share wherever it drives; so
         // is a car our V drives remotely (remote-views.md).
         let racer = TandemTrafficRules.RacerOurs(held, away, TandemRaces.RacerOf(racing, this.m_game, vehicle), remote);
@@ -3481,10 +3484,46 @@ public class TandemTraffic {
   }
 
   // One held back and still in our world (HoldsBack).
-  private func NoteHeld(body: EntityID, held: Bool, removed: Bool) -> Void {
+  // It stands still and kinematic meanwhile: the others' cars come in where it
+  // drove (an arrival: ten of ours gone in 12 s, two a second at most), and two
+  // bodies of which one has its physics threw each other into the air
+  // (2027-01-01). Given its physics back once it is ours again.
+  private func NoteHeld(vehicle: ref<VehicleObject>, body: EntityID, held: Bool, removed: Bool) -> Void {
+    let i = ArrayFindFirst(this.m_stilled, body);
     if held && !removed {
       ArrayPush(this.m_heldBodies, body);
+      if i < 0 && !vehicle.IsPlayerMounted() && TandemWheels.CanHold() {
+        vehicle.TandemHold(true);
+        if TandemWheels.Hold(vehicle, true) {
+          ArrayPush(this.m_stilled, body);
+        }
+      }
+    } else if i >= 0 {
+      ArrayErase(this.m_stilled, i);
+      if !removed {
+        TandemWheels.Hold(vehicle, false);
+        vehicle.TandemHold(false);
+      }
     }
+  }
+
+  // One of them goes: as the engine knows it.
+  private func PhysicsBack(vehicle: ref<VehicleObject>, body: EntityID) -> Void {
+    if ArrayContains(this.m_stilled, body) {
+      TandemWheels.Hold(vehicle, false);
+    }
+  }
+
+  // The session is over in a world that stays: they drive on.
+  private func LetStilledGo() -> Void {
+    for body in this.m_stilled {
+      let vehicle = TandemTraffic.Body(this.m_game, body);
+      if IsDefined(vehicle) {
+        TandemWheels.Hold(vehicle, false);
+        vehicle.TandemHold(false);
+      }
+    }
+    ArrayClear(this.m_stilled);
   }
 
   // One of our list's (KnownBodies): already, or our own copy of one, from
@@ -3913,6 +3952,7 @@ public class TandemTraffic {
     }
     this.m_removedAt = this.m_now;
     this.m_removedNow += 1;
+    this.PhysicsBack(vehicle, body);
     let mounting = GameInstance.GetMountingFacility(this.m_game);
     let seats: array<wref<VehicleSeat_Record>>;
     VehicleComponent.GetSeats(this.m_game, vehicle, seats);

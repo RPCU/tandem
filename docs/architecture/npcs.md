@@ -999,6 +999,18 @@ and frame. Same message and wire form; the receiving side is unchanged.
   thread the three wraps run on, and whether native code sets a state past
   them (the missed line says).
 
+## Where a copy is shown against its owner
+
+From a session of 2027-01-01 (0.5.6, scripts tested, not yet run in game):
+
+- **On a lift**: a copy in its workspot whose owner, in the same one, is 0.6 m or more above or below
+  it (under 3 m flat) leaves the workspot and follows its owner's stream until 3 s after the last
+  such gap (`CheckLift`, `TandemNpcAnims.Rides`).
+- **Mounted where no seat is** (`q003_jackie_outside_maelstrom`: a slot not named `seat_…`): shown on
+  foot where its owner's stands (`OnlySeats`), never kept out of sight waiting for that seat.
+- **A guest's own story's people** where the host's world has nobody: out at once after 1.5 s,
+  hostile, fighting or in sight too (`OurStorysAlone`).
+
 ## Bodies taken away
 
 A character's body of ours (a proxy, a player's puppet, the death ledger's,

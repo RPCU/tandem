@@ -339,6 +339,9 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   stop its traffic (`npcs: guest, own crowd off` at the start of the
   ride). It drove beside the host's traffic and ran into the copies,
   which then burnt out on the guest only.
+  Since 0.5.6 each held-back car is kinematic until it is removed or ours
+  again (`NoteHeld`, `LetStilledGo`): it pushes nobody and cannot burn
+  (not yet run in game).
 - **One street, one game's vehicles** (`overlap_despawn = remove`, the
   default): where another game runs the street (our V inside a
   higher-ranked player's region, or that game running our area), our own

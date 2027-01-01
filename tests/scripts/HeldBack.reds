@@ -148,6 +148,9 @@ private func Suppress(npc: ref<ScriptedPuppet>) -> Void {
     return;
   }
   let id = npc.GetEntityID();
+  if ArrayContains(this.m_hiddenIds, id) {
+    return;
+  }
   ArrayPush(this.m_hiddenIds, id);
 }
 
@@ -335,7 +338,7 @@ public class TandemVmTestHeldBack {
     own.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
     npcs.VmTestShare(1.0);
     npcs.VmTestShare(2.6);
-    npcs.VmTestFaded(own.GetEntityID());
+    // (Held back at once, a story's: in sight or in a fight too.)
     npcs.VmTestRelease(4.0);
     npcs.VmTestRelease(9.0);
     npcs.VmTestShare(9.1);
