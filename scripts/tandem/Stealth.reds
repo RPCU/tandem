@@ -228,6 +228,8 @@ public class TandemStealth {
   // and the bodies found switched the wrong way (said once each).
   private let m_lastKeep: Float;
   private let m_keptBodies: array<EntityID>;
+  // Host: the guests our NPCs do not see, out of our story's moment.
+  private let m_outOfStory: array<Uint32>;
   // The bodies whose visible object was lifted (Lift; said once each).
   private let m_liftedBodies: array<EntityID>;
   // The session's stealth scaling on the Vs our NPCs see.
@@ -521,7 +523,7 @@ public class TandemStealth {
     for p in system.PuppetPlayers() {
       let puppet = p == this.m_you ? null : system.PuppetOf(p);
       if IsDefined(puppet) {
-        let spectating = IsDefined(spectate) && spectate.IsSpectator(p);
+        let spectating = IsDefined(spectate) && (spectate.IsSpectator(p) || this.OutOfOurStory(p, puppet, spectate));
         let wanted = TandemCombatRules.PuppetSeen(TandemNative.RemoteStealthFlags(p), spectating);
         for component in puppet.GetComponents() {
           if Equals(component.GetClassName(), n"senseVisibleObjectComponent") && NotEquals(component.IsEnabled(), wanted) {
@@ -537,6 +539,45 @@ public class TandemStealth {
         TandemThreats.KeepPlayerMark(system, p, puppet);
       }
     }
+  }
+
+  // Host: a guest beside our V in a story moment with no fight of ours is not
+  // there for our NPCs, and those after it lose it as that begins.
+  private func OutOfOurStory(p: Uint32, puppet: ref<GameObject>, spectate: ref<TandemSpectate>) -> Bool {
+    let local = GetPlayer(this.m_game);
+    let out = TandemNative.IsHost() && IsDefined(local) && spectate.Quiet() && Vector4.Distance(local.GetWorldPosition(), puppet.GetWorldPosition()) <= TandemSpectate.QuietMetres();
+    if out && !ArrayContains(this.m_outOfStory, p) {
+      ArrayPush(this.m_outOfStory, p);
+      TandemNative.Log(s"stealth: player \(p) is out of our story's moment: \(this.Lose(puppet, local)) NPC(s) lost them");
+    } else if !out && ArrayContains(this.m_outOfStory, p) {
+      ArrayRemove(this.m_outOfStory, p);
+      TandemNative.Log(s"stealth: player \(p) is there for our NPCs again");
+    }
+    return out;
+  }
+
+  // The NPCs that hunt `puppet` lose it. How many.
+  private func Lose(puppet: ref<GameObject>, player: ref<PlayerPuppet>) -> Int32 {
+    let dropped = 0;
+    let around = player.GetNPCsAroundObject(TandemNpcs.Range());
+    for near in puppet.GetNPCsAroundObject(TandemNpcs.Range()) {
+      if !ArrayContains(around, near) {
+        ArrayPush(around, near);
+      }
+    }
+    for npc in around {
+      let tracker = npc.GetTargetTrackerComponent();
+      let threat: TrackedLocation;
+      if IsDefined(tracker) && tracker.ThreatFromEntity(puppet, threat) {
+        tracker.DeactivateThreat(puppet);
+        let senses = npc.GetSensesComponent();
+        if IsDefined(senses) {
+          senses.ResetDetection(puppet.GetEntityID());
+        }
+        dropped += 1;
+      }
+    }
+    return dropped;
   }
 
   // A remote V's puppet's visible object at the height our NPCs' senses
@@ -604,7 +645,7 @@ public class TandemStealth {
     // NPC senses see the puppet through its (grafted) visible object: off
     // only for a fully blocking camo, as vanilla's V's (combat::PuppetSeen);
     // a plain camo hides it by its effect's vision blocker and Visibility.
-    let seen = TandemCombatRules.PuppetSeen(flags, false);
+    let seen = TandemCombatRules.PuppetSeen(flags, ArrayContains(this.m_outOfStory, p));
     for component in puppet.GetComponents() {
       if Equals(component.GetClassName(), n"senseVisibleObjectComponent") {
         component.Toggle(seen);
@@ -635,26 +676,7 @@ public class TandemStealth {
     // follows in vanilla would free every V, so it is left out. The NPCs our
     // game runs around our V (those we share) and around theirs.
     if (flags & 2) != 0 && (state.flags & 2) == 0 {
-      let dropped = 0;
-      let around = player.GetNPCsAroundObject(TandemNpcs.Range());
-      for near in puppet.GetNPCsAroundObject(TandemNpcs.Range()) {
-        if !ArrayContains(around, near) {
-          ArrayPush(around, near);
-        }
-      }
-      for npc in around {
-        let tracker = npc.GetTargetTrackerComponent();
-        let threat: TrackedLocation;
-        if IsDefined(tracker) && tracker.ThreatFromEntity(puppet, threat) {
-          tracker.DeactivateThreat(puppet);
-          let senses = npc.GetSensesComponent();
-          if IsDefined(senses) {
-            senses.ResetDetection(puppet.GetEntityID());
-          }
-          dropped += 1;
-        }
-      }
-      TandemNative.Log(s"stealth: player \(p)'s camo blocks: \(dropped) NPC(s) lost them");
+      TandemNative.Log(s"stealth: player \(p)'s camo blocks: \(this.Lose(puppet, player)) NPC(s) lost them");
     }
     if NotEquals(camoOn, wasOn) {
       TandemNative.Log(s"stealth: player \(p) camo \(camoOn ? "on" : "off") (\(TandemNames.Of(camo)))");

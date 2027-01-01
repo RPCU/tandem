@@ -383,6 +383,8 @@ public class TandemNpcs {
   private let m_riders: Int32;
   private let m_hidden: Int32;
   private let m_hiddenIds: array<EntityID>;
+  // Our own story's people out of the host's (OwnStorysGone).
+  private let m_storyGone: array<EntityID>;
   // The share round's lookup (LookUp), one entry per NPC of Around's list,
   // in its order: the NPC we run with that entity (Find), whether it is a
   // remote V's puppet (IsPuppet), a proxy (IsProxyEntity), one we hold back
@@ -1131,6 +1133,7 @@ public class TandemNpcs {
     this.m_levels.End();
     this.m_scaling.End();
     ArrayClear(this.m_hiddenIds);
+    ArrayClear(this.m_storyGone);
     ArrayClear(this.m_fadedIds);
     ArrayClear(this.m_heldActs);
     ArrayClear(this.m_lendable);
@@ -2896,12 +2899,58 @@ public class TandemNpcs {
       }
     }
     this.m_attachedIds = kept;
+    this.OwnStorysRound(here, knownIds, proxyIds);
     this.SharePart(36);
     let unlisted = ArraySize(this.m_unlisted);
     if unlisted != this.m_unlistedLogged {
       this.m_unlistedLogged = unlisted;
       TandemNative.LogDebug(s"npcs: \(unlisted) NPC(s) near us the targeting system does not list, looked at all the same");
     }
+  }
+
+  // A guest beside the host's story: a quest's person of our own world that lies
+  // dead there, or stands in for one the host has here alive (our save has
+  // finished the quest: Saburo lay dead by the living one, Konpeki, 2027-01-01).
+  // Out of sight; ours to have again once home (our own save is loaded then).
+  private func OwnStorysRound(here: Vector4, knownIds: array<EntityID>, proxyIds: array<EntityID>) -> Void {
+    if TandemNative.IsHost() || !this.ByTheHostsStory() {
+      return;
+    }
+    for id in this.m_attachedIds {
+      let ours = ArrayContains(knownIds, id) || ArrayContains(proxyIds, id) || ArrayContains(this.m_storyGone, id);
+      let npc = ours ? null : GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
+      if IsDefined(npc) && Vector4.Distance(npc.GetWorldPosition(), here) < 80.0 {
+        this.OwnStorysGone(npc, id);
+      }
+    }
+  }
+
+  private func OwnStorysGone(npc: ref<NPCPuppet>, id: EntityID) -> Void {
+    if this.IsPuppet(id) || TandemLedger.IsBody(id) || !TandemLedger.QuestNpc(npc) {
+      return;
+    }
+    let twin = !ArrayContains(this.m_lentIds, id) && !ArrayContains(this.m_hiddenIds, id) && this.HasProxyOf(npc.GetRecordID());
+    if !npc.IsDead() && !(twin && !TandemVisibility.PlaysNow(npc)) {
+      return;
+    }
+    ArrayPush(this.m_storyGone, id);
+    TandemVisibility.Absent(this.m_game, npc, true);
+    TandemNative.Log(s"npcs: our own story's \(TandemNames.Of(npc.GetRecordID())) (\(npc.IsDead() ? "dead" : "the host's is here")) out of the host's: unseen");
+  }
+
+  private func ByTheHostsStory() -> Bool {
+    let story = TandemStorySystem.Get(this.m_game);
+    return IsDefined(story) && story.IsGuest() && story.HostSceneNear();
+  }
+
+  private func HasProxyOf(record: TweakDBID) -> Bool {
+    for proxy in this.m_proxies {
+      let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
+      if IsDefined(body) && body.GetRecordID() == record {
+        return true;
+      }
+    }
+    return false;
   }
 
   private func RefreshSeated(here: Vector4, found: array<ref<NPCPuppet>>) -> Void {

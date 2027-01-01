@@ -76,6 +76,8 @@ public class TandemSpectate {
   private let m_madeInvisible: Bool;
   // Our V unseen in the host's peaceful moment (Truce): we did it.
   private let m_truce: Bool;
+  // Host: our V's scene tier, as last looked at (Quiet).
+  private let m_tier: Int32;
   // What we took out of the picture with our V (its weapon, its clothes): given
   // back though it left its slot meanwhile; the weapons in hand looked at until.
   private let m_hid: array<wref<GameObject>>;
@@ -182,6 +184,7 @@ public class TandemSpectate {
       return;
     }
     this.m_lastScan = now;
+    this.m_tier = tier;
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return;
@@ -332,7 +335,7 @@ public class TandemSpectate {
     this.Asks(player, change, why, now);
     this.TakeTalk(moment, tier);
     this.ShowHands(player, now);
-    this.Truce(player, moment && this.Peaceful(player, host));
+    this.Truce(player, moment && this.Peaceful(host));
     this.Offer(player, (this.m_asking || TandemStory.PostureOffer() == 3) && !this.m_watching && !this.m_finishing);
     if change == 2 && !this.m_asking {
       this.m_why = why;
@@ -535,16 +538,31 @@ public class TandemSpectate {
     TandemNative.Log(s"spectate: watching \(name)'s moment through their camera, our V parked: \(TandemSpectate.Why(this.m_why))");
   }
 
-  // The host's story moment, nobody fighting: its V and ours.
-  private func Peaceful(player: ref<PlayerPuppet>, host: Uint32) -> Bool {
+  // The host's story moment, its V not fighting: a scene that holds it (tier 3 on)
+  // is no fight, whatever hunts a V meanwhile.
+  private func Peaceful(host: Uint32) -> Bool {
     let metres = this.m_story.DistanceToHost();
-    return (TandemPresence.Flags(host) & 4) == 0 && !player.IsInCombat() && metres >= 0.0 && metres <= 120.0;
+    let quiet = (TandemPresence.Flags(host) & 4) == 0 || this.m_story.TierOf(host) >= 3;
+    return quiet && metres >= 0.0 && metres <= TandemSpectate.QuietMetres();
+  }
+
+  // How far from the host's V a guest's is out of its story.
+  public static func QuietMetres() -> Float {
+    return 60.0;
+  }
+
+  // Host: our own V in such a moment: the guests by it are not there for the
+  // people of our world (Stealth.reds). Adam Smasher found one in the room where
+  // our V hid (2027-01-01).
+  public func Quiet() -> Bool {
+    let player = GetPlayer(this.m_game);
+    return this.m_moment && IsDefined(player) && (this.m_tier >= 3 || !player.IsInCombat());
   }
 
   // Unseen by our world's cameras, turrets and people as long as it lasts: our own
   // story never let our V in here, and at Konpeki's reception our copy of a camera
   // had it, our security put the turrets on and the host was told of both
-  // (2027-01-01). A fight, whoever's, ends it at once.
+  // (2027-01-01). The host's fight ends it at once.
   private func Truce(player: ref<PlayerPuppet>, on: Bool) -> Void {
     if on && !this.m_truce && !player.IsInvisible() {
       player.SetInvisible(true);
