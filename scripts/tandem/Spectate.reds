@@ -76,6 +76,10 @@ public class TandemSpectate {
   private let m_madeInvisible: Bool;
   // Our V unseen in the host's peaceful moment (Truce): we did it.
   private let m_truce: Bool;
+  // What we took out of the picture with our V (its weapon, its clothes): given
+  // back though it left its slot meanwhile; the weapons in hand looked at until.
+  private let m_hid: array<wref<GameObject>>;
+  private let m_handsUntil: Float;
   private let m_bodyHidden: Bool;
   // When our V is shown a second time (ShowOwnAgain; 0: not).
   private let m_ownBackAt: Float;
@@ -327,6 +331,7 @@ public class TandemSpectate {
     let why = TandemStory.SpectateWhy();
     this.Asks(player, change, why, now);
     this.TakeTalk(moment, tier);
+    this.ShowHands(player, now);
     this.Truce(player, moment && this.Peaceful(player, host));
     this.Offer(player, (this.m_asking || TandemStory.PostureOffer() == 3) && !this.m_watching && !this.m_finishing);
     if change == 2 && !this.m_asking {
@@ -587,7 +592,37 @@ public class TandemSpectate {
       }
     }
     for slot in slots {
-      this.Meshes(transactions.GetItemInSlot(player, slot), hidden);
+      let item = transactions.GetItemInSlot(player, slot);
+      this.Meshes(item, hidden);
+      if hidden && IsDefined(item) && !ArrayContains(this.m_hid, item) {
+        ArrayPush(this.m_hid, item);
+      }
+    }
+    if !hidden {
+      this.GiveBack();
+    }
+  }
+
+  // A weapon put away while we watched was drawn again after it, its meshes
+  // hidden still: a guest's invisible gun (2027-01-01).
+  private func GiveBack() -> Void {
+    for item in this.m_hid {
+      this.Meshes(item, false);
+    }
+    ArrayClear(this.m_hid);
+    this.m_handsUntil = TandemStorySystem.NowOf(this.m_game) + 30.0;
+  }
+
+  // The weapons drawn in the half minute after, too.
+  private func ShowHands(player: ref<PlayerPuppet>, now: Float) -> Void {
+    if this.m_handsUntil <= 0.0 || this.m_bodyHidden {
+      return;
+    }
+    let transactions = GameInstance.GetTransactionSystem(this.m_game);
+    this.Meshes(transactions.GetItemInSlot(player, t"AttachmentSlots.WeaponRight"), false);
+    this.Meshes(transactions.GetItemInSlot(player, t"AttachmentSlots.WeaponLeft"), false);
+    if now > this.m_handsUntil {
+      this.m_handsUntil = 0.0;
     }
   }
 

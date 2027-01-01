@@ -177,11 +177,11 @@ public class TandemVmTestListen {
 
     // Its silent pick, 10 m off: read under its name, never voiced.
     TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 10.0, 0.0, 1.0), 0.0);
-    listen.OnEvent(TandemVmTestListen.Event(75, 8 | 16, 100ul, 0.0, "[Leave]"));
+    listen.OnEvent(TandemVmTestListen.Event(75, 8 | 16, 100ul, 0.0, "Leave it."));
     TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "a pick is not voiced");
     TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 2, "a pick is read");
-    TandemVmEqualStr(story.vmDialogue.vmShown[1], "100 Rook: [Leave] (type 1)", "under its picker's name");
-    TandemVmAssert(StrContains(TandemVmGetStr("log"), "listen: Rook picked \"[Leave]\""), "said");
+    TandemVmEqualStr(story.vmDialogue.vmShown[1], "100 Rook: Leave it. (type 1)", "under its picker's name");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "listen: Rook picked \"Leave it.\""), "said");
 
     // Its hub holds it: read, not chosen here; said once, after 2 s without
     // the host's hub shown here (HubTick, on the story's tick, at any

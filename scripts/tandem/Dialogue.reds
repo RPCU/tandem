@@ -75,6 +75,10 @@ public class TandemDialogue {
   private let m_shownHub: Int32;
   private let m_cursor: Int32;
   private let m_lines: array<Uint64>;
+  // When each goes by itself: the subtitle widget waits for a line's end, and a
+  // silent pick has none ("[Sourire.]" stayed for good, 2027-01-01).
+  private let m_endIds: array<Uint64>;
+  private let m_endAt: array<Float>;
   // Guest: our own subtitle board, to never show a line twice (the game may
   // show a line itself when its voice plays here: scene replay), and the
   // lines it showed.
@@ -450,6 +454,7 @@ public class TandemDialogue {
   public func Tick(now: Float) -> Void {
     this.m_now = now;
     this.LeaveLines();
+    this.EndLines();
     this.FollowHub();
     this.ApplyHold();
     if ArraySize(this.m_markPlayers) > 0 || StrLen(this.m_marksKey) > 0 {
@@ -735,6 +740,9 @@ public class TandemDialogue {
     ArrayPush(lines, line);
     board.SetVariant(GetAllBlackboardDefs().UIGameData.ShowDialogLine, ToVariant(lines), true);
     ArrayPush(this.m_lines, event.line);
+    if !line.isPersistent {
+      this.EndsIn(event.line, event.duration > 0.0 ? event.duration + 3.0 : 12.0);
+    }
     if ArraySize(this.m_lines) > 64 {
       ArrayErase(this.m_lines, 0);
     }
@@ -755,6 +763,25 @@ public class TandemDialogue {
   // How far a talk is read and heard, from who speaks: a room's length.
   public static func HeardMetres() -> Float {
     return 15.0;
+  }
+
+  private func EndsIn(line: Uint64, seconds: Float) -> Void {
+    ArrayPush(this.m_endIds, line);
+    ArrayPush(this.m_endAt, this.m_now + seconds);
+  }
+
+  // Lines whose end never came. (Ended already: HideListened does nothing.)
+  private func EndLines() -> Void {
+    let i = ArraySize(this.m_endIds) - 1;
+    while i >= 0 {
+      if this.m_now >= this.m_endAt[i] {
+        let line = this.m_endIds[i];
+        ArrayErase(this.m_endIds, i);
+        ArrayErase(this.m_endAt, i);
+        this.HideListened(line);
+      }
+      i -= 1;
+    }
   }
 
   // Walked off in the middle of a line: it goes, as the talk does.
@@ -806,6 +833,7 @@ public class TandemDialogue {
       ArrayErase(this.m_standIns, 0);
     }
     ArrayPush(this.m_lines, line);
+    this.EndsIn(line, MaxF(length, 2.0) + 1.0);
     if ArraySize(this.m_lines) > 64 {
       ArrayErase(this.m_lines, 0);
     }
@@ -923,7 +951,7 @@ public class TandemDialogue {
     if this.HubOfACall() {
       return true;
     }
-    if this.m_story.HostBusy() || (this.m_pendingFlags & 1) != 0 {
+    if this.m_story.HostBusy() || (this.m_pendingFlags & 1) != 0 || this.OfAnObject() {
       return false;
     }
     let distance = this.m_story.DistanceToHost();
@@ -946,6 +974,22 @@ public class TandemDialogue {
       return 0;
     }
     return here ? 1 : 2;
+  }
+
+  // A mirror's, a shower's: every option an act in brackets, nobody to talk to.
+  // The host's own business, as what it picks there (the user, 2027-01-01).
+  private func OfAnObject() -> Bool {
+    for text in this.m_pendingTexts {
+      if !TandemDialogue.IsAct(text) {
+        return false;
+      }
+    }
+    return ArraySize(this.m_pendingTexts) > 0;
+  }
+
+  // "[Smile.]": something done, not said.
+  public static func IsAct(text: String) -> Bool {
+    return StrBeginsWith(text, "[") && StrEndsWith(text, "]");
   }
 
   private func FollowHub() -> Void {

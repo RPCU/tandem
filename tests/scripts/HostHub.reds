@@ -47,6 +47,11 @@ public func VmTestGuest(story: ref<TandemStorySystem>) -> Void {
   this.m_ownListening = true;
 }
 
+@addMethod(TandemDialogue)
+public func VmShows(line: Uint64) -> Bool {
+  return ArrayContains(this.m_lines, line);
+}
+
 public class TandemVmTestHostHub {
   private static func Event(kind: Int32, index: Int32, state: Int32) -> TandemStoryEvent {
     let event: TandemStoryEvent;
@@ -96,6 +101,34 @@ public class TandemVmTestHostHub {
     TandemVmAssert(dialogue.HostHubShown(), "and back");
   }
 
+  // A silent pick has no end of its own: it goes by itself.
+  public static func TestASilentPickGoes() -> Void {
+    let story = new VmHubStory();
+    let dialogue = TandemVmTestHostHub.Open(story, 5.0);
+    dialogue.Tick(10.0);
+    dialogue.ShowListened(501ul, 1, 2.5, "V", "[Smile.]", null);
+    TandemVmAssert(dialogue.VmShows(501ul), "read");
+    dialogue.Tick(12.0);
+    TandemVmAssert(dialogue.VmShows(501ul), "its time");
+    dialogue.Tick(13.6);
+    TandemVmAssert(!dialogue.VmShows(501ul), "gone");
+  }
+
+  // The host at a mirror: its own business.
+  public static func TestAMirrorIsTheHosts() -> Void {
+    let story = new VmHubStory();
+    let dialogue = TandemVmTestHostHub.Open(story, 200.0);
+    let event = TandemVmTestHostHub.Event(32, 1, 0);
+    dialogue.OnEvent(TandemVmTestHostHub.Event(31, 2, 0));
+    event.text = "[Smile.]";
+    dialogue.OnEvent(event);
+    event.text = "[Stop looking.]";
+    dialogue.OnEvent(event);
+    story.vmMetres = 3.0;
+    dialogue.Tick(1.0);
+    TandemVmAssert(!dialogue.HostHubShown(), "not ours");
+  }
+
   // Picked, or closed: it never comes back.
   public static func TestAPickedOneIsOver() -> Void {
     let story = new VmHubStory();
@@ -127,6 +160,10 @@ public class TandemVmTestHostHub {
 }
 
 public abstract class VmStubsHostHub {
+  public static func TandemStory_StandInLine(line: Uint64) -> Uint64 {
+    return line + 1000ul;
+  }
+
   public static func TandemStory_SpectateWatching() -> Bool {
     return false;
   }

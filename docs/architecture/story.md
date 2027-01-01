@@ -296,7 +296,9 @@ signals dropped`: more than 4096 held, or a give-back that could not
     before, and everywhere while the host was on a call); walked 20 m off, its
     line goes. The host's story calls (ring, lines, voice, hub) only to a guest that
     asked for them on its phone, NAME, "Listen to NAME's calls", for the session
-    (`TandemPhone.Listens`; 0.5.7, not run in game),
+    (`TandemPhone.Listens`; 0.5.7, not run in game). A hub whose options are all
+    acts in brackets (a mirror's) is the host's own, and such a pick is not read;
+    a line whose end never comes goes by itself (`EndLines`). Each is
     drawn by the guest's own subtitle and hub widgets (a stand-in hub). A
     guest moves its own cursor and can suggest; the host's pick closes
     every hub. An open hub follows the guest (`FollowHub`, ten times a

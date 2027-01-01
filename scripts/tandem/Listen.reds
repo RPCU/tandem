@@ -605,6 +605,11 @@ public class TandemListen {
     return metres <= TandemDialogue.HeardMetres() + 5.0 ? TandemStory.ListenHears(metres <= TandemDialogue.HeardMetres() ? metres : 30.0) : 0;
   }
 
+  // An act it picked, "[Smile.]": seen, not read.
+  private static func Act(picked: Bool, text: String) -> Bool {
+    return picked && TandemDialogue.IsAct(text);
+  }
+
   private func OnVoice(event: TandemStoryEvent) -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
@@ -622,7 +627,7 @@ public class TandemListen {
     if voiced {
       this.Voice(event, speaker);
     }
-    let shown = (heard & 2) != 0;
+    let shown = (heard & 2) != 0 && !TandemListen.Act(picked, event.text);
     if shown {
       // A pick under its picker's name, as the game names a V's line.
       let shownName = picked ? this.m_story.NameOf(event.player) : event.name;
