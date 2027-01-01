@@ -40,7 +40,9 @@ the object's `EntityID` hash in `device`, where the view is in `anchor`
 `traffic`. The host stamps, keeps it for late joiners and relays it, as
 any activity (players domain of the digests). It holds no body: the V
 stands where its `PlayerState` says, in the game's own pose (the takeover
-shows its third-person body).
+shows its third-person body). On the others' games its puppet idles meanwhile
+(`Poses.reds`, 0.5.7, not run in game): by the pose stream it was gone from
+sight (2027-01-01, the cause likely, not measured).
 
 - **Time** ([`time.md`](time.md)): a V's time bubble (the scanner's
   through a camera, a Sandevistan's) is centred on its remote view while

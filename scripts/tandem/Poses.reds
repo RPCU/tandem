@@ -149,8 +149,10 @@ public class TandemFppPoses {
     // poses stop).
     let workspot = 0ul;
     let paired = false;
+    let remote = false;
     for state in states {
       if state.player == body.player {
+        remote = state.kind == 9;
         workspot = TandemActivity.ShownWorkspot(state.kind, state.flags, state.workspot);
         // Its half of a pair with an NPC (a boss's grab of it): the pose
         // stream shows it (kActivityPaired, activity::Paired on its game).
@@ -197,7 +199,10 @@ public class TandemFppPoses {
     // chair; 2026-12-31: hidden, Jackie talked to nobody).
     let through = isHost && IsDefined(story) && story.WatchesHost();
     let unseen = (bits & 3) == 2;
-    let idle = (bits & 3) == 3;
+    // In a camera, a turret or a robot (its remote view): its game shows V's other
+    // body meanwhile and the pose it sends is none (a host at Konpeki's Flathead was
+    // gone from a guest's sight, 2027-01-01: likely why, not measured): its idle.
+    let idle = (bits & 3) == 3 || remote;
     if idle && !body.idle || !idle && body.idle {
       body.idle = idle;
       TandemStory.PausePose(body.player, idle);
