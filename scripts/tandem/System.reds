@@ -4647,12 +4647,19 @@ public class TandemSystem extends ScriptableSystem {
       // No keys, or they failed: never their clothes on no body.
       this.StandIn(puppet, entity, "their look has no body");
     }
-    if !TandemOutfit.Same(items, puppet.worn) {
+    if !TandemOutfit.Same(items, puppet.worn) && !this.LeftDressed(puppet, items) {
       TandemOutfit.Change(entity, puppet.worn, items);
       puppet.worn = items;
     }
     TandemDressing.Begin(this, puppet, had);
     TandemNative.Log(s"player \(puppet.player): their look (\(keys) keys scheduled, \(ArraySize(items)) clothes)");
+  }
+
+  // Their V is someone else for now (a braindance, Johnny): what it wears there
+  // is not for the body it left here, which was undressed in its chair (Judy's,
+  // 2027-01-01). Their own clothes are told again as it comes back.
+  private func LeftDressed(puppet: ref<TandemPuppet>, items: array<TweakDBID>) -> Bool {
+    return ArraySize(items) == 0 && ArraySize(puppet.worn) > 0 && TandemElsewhere.IsElsewhere(this.GetGameInstance(), puppet.player);
   }
 
   // The remote player's stance on the NPC body, through the NPC state machine

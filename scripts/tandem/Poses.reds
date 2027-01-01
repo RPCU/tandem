@@ -192,11 +192,12 @@ public class TandemFppPoses {
     }
     body.bits = bits;
     // A pose only its first-person body has: out of sight only while we look
-    // through its eyes. Else its idle, standing where it is: a guest that had
-    // stopped watching saw Jackie talk to nobody (2026-12-31).
+    // through its eyes. Else its V's own body by the pose stream, lying or
+    // sitting as it does (2027-01-01: idle, the host stood up through Judy's
+    // chair; 2026-12-31: hidden, Jackie talked to nobody).
     let through = isHost && IsDefined(story) && story.WatchesHost();
     let unseen = (bits & 3) == 2;
-    let idle = (bits & 3) == 3 || unseen && !through;
+    let idle = (bits & 3) == 3;
     if idle && !body.idle || !idle && body.idle {
       body.idle = idle;
       TandemStory.PausePose(body.player, idle);

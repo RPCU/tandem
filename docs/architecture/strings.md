@@ -712,6 +712,7 @@ in either: `TandemText.Said`, above.
 | `Comms-Target` | Target | Cible | Comms.reds |
 | `Comms-Here` | Here | Ici | Comms.reds |
 | `Tip-Ping` | Mark what you look at for your partners | Signaler à vos partenaires ce que vous regardez | Tips.reds, DownPing.reds |
+| `Tip-PingPad` | In the scanner: mark what you look at for your partners | Dans le scanner : signaler à vos partenaires ce que vous regardez | Tips.reds |
 | `Seat-Scan` | Scan and quickhack | Scanner et pirater | SeatHacks.reds |
 | `Comms-PingOf` | {1}: {2} | {1} : {2} | Comms.reds |
 | `Comms-Answered` | {1} ({2} is on it) | {1} ({2} s'en occupe) | Comms.reds |

@@ -1,5 +1,9 @@
 # Other worlds
 
+- Since 0.5.7 (not run in game): a talk in a braindance stays a moment to watch
+  (`Story.reds` `HostTick`: counted as listened in, it ended the guest's watch
+  6 s in), and the body left here keeps its clothes (`LeftDressed`).
+
 ## Inside the plugin
 
 - **Other worlds** (`scripts/tandem/Elsewhere.reds`, `core/src/elsewhere.cpp`,

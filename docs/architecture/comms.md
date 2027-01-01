@@ -34,6 +34,10 @@ recommendation below as built, and no text chat (6).
    native replicated system. To check in game: that `TagButton` reaches a
    listener outside focus mode on keyboard and pad, and what else the pad's
    binding does there (§13.39).
+   **On a pad** the same stick crouches: a press on foot pinged and crouched
+   (the user, 2027-01-01). There the key marks from the scanner, what the game
+   does not tag itself; seated or watching, as on a keyboard (`PadCrouches`,
+   0.5.7, not run in game).
    **Its hint, once** (2026-12-24, not run in game; scenario `ping-tip`): the
    key does nothing in single player, so nobody finds it alone. The first
    quiet moment beside a partner (3 s with no fight, scene, screen or call,

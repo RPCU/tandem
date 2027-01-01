@@ -71,7 +71,9 @@ public class TandemPingTip {
 
   private func Show(show: Bool) -> Void {
     this.m_shown = show;
-    TandemText.Hint(this.m_game, n"TandemPingTip", n"TagButton", show, show ? TandemText.Get("Tip-Ping") : "", inkInputHintHoldIndicationType.Press);
+    let player = GetPlayer(this.m_game);
+    let pad = IsDefined(player) && player.PlayerLastUsedPad();
+    TandemText.Hint(this.m_game, n"TandemPingTip", n"TagButton", show, show ? TandemText.Get(pad ? "Tip-PingPad" : "Tip-Ping") : "", inkInputHintHoldIndicationType.Press);
     TandemNative.Log(show ? "tips: the ping key's hint shown" : "tips: the ping key's hint gone");
   }
 

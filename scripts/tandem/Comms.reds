@@ -531,7 +531,7 @@ public class TandemComms {
       return false;
     }
     // In the scanner the key tags (shared through the tagging system).
-    if this.InScanner() {
+    if this.InScanner() ? !this.PadMarksHere() : this.PadCrouches() {
       return false;
     }
     this.PingLookAt();
@@ -539,6 +539,24 @@ public class TandemComms {
       this.m_tip.Pressed();
     }
     return false;
+  }
+
+  // On a pad the tag's stick crouches too, outside the scanner: a ping came
+  // with each crouch (the user, 2027-01-01). On foot it marks from the scanner
+  // alone; seated, or watching the host's picture, nothing else is on it.
+  private func PadCrouches() -> Bool {
+    let player = GetPlayer(this.m_game);
+    return IsDefined(player) && player.PlayerLastUsedPad() && this.PingFrom() == 0 && !VehicleComponent.IsMountedToVehicle(this.m_game, player);
+  }
+
+  // ...and there only what the game itself does not tag: a place, a wall.
+  private func PadMarksHere() -> Bool {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) || !player.PlayerLastUsedPad() {
+      return false;
+    }
+    let target = GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(player, true, true);
+    return !IsDefined(target) || !IsDefined(target as ScriptedPuppet) && !IsDefined(target as Device) && !IsDefined(target as VehicleObject);
   }
 
   private func InScanner() -> Bool {

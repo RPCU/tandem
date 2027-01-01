@@ -2,6 +2,10 @@
 // in a quiet moment beside a partner (core/src/comms_rules.cpp TipStep).
 
 public abstract class VmStubsTips {
+  public static func GameObject_PlayerLastUsedPad() -> Bool {
+    return TandemVmGetInt("pad") == 1;
+  }
+
   // As comms::TipStep: 3 s of calm, 12 s on screen.
   public static func TandemCommsRules_TipStep(owed: Bool, shown: Bool, calm: Bool, pressed: Bool, now: Float, since: Float) -> Int32 {
     if !owed {
