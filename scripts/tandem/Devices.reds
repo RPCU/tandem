@@ -1078,6 +1078,8 @@ public class TandemDevices extends ScriptableSystem {
       }
       return;
     }
+    let last = device.flags;
+    let lockOnly = !this.m_host && this.LockOnly(device, ps, status, flags, value);
     device.status = status;
     device.flags = flags;
     device.value = value;
@@ -1127,18 +1129,57 @@ public class TandemDevices extends ScriptableSystem {
       device.heldChanged = true;
       return;
     }
+    // A lift's door locked or unlocked by our own lift: the host's lift does its
+    // own; ours goes back to the host's word if it differs still in 2 s.
+    if lockOnly {
+      device.nextTry = now + 2.0;
+      if !device.known {
+        // (Answered only when the host's differs.)
+        TandemNative.AskDevice(device.entity, device.cls, status, flags, value);
+      }
+      return;
+    }
     // Our V's doing (or our game's own: a door closing itself): the host
     // hears what it is here now, and answers for everyone.
     device.hackedBy = this.m_you;
     // Not the glitch of a hack our copy played that just ended (core
     // devices::ToldFlags): told, the host's copy glitched again for good.
     let ended = device.hackUntil > 0.0 ? now - device.hackUntil : -1.0;
-    TandemNative.UseDevice(device.entity, device.cls, status, TandemDeviceNative.ToldFlags(flags, ended), value);
+    TandemNative.UseDevice(device.entity, device.cls, status, TandemDeviceNative.ToldFlags(TandemDevices.LiftDoorTold(ps, flags, device.known ? device.wantFlags : last), ended), value);
     // The host's answer first (0.25 s, 1.5 s for a blast): our copy is not
     // put back to its last word meanwhile (a guest's own screen glitch was,
     // at the next look: pair-device-glitch, pair-device-steam, b32).
     device.nextTry = now + 2.0;
     this.LogSome(s"devices: \(TandemDevices.Name(device)) changed here (\(TandemDevices.Describe(status, flags, value))): asked of the host");
+  }
+
+  // A lift's doors lock as it leaves a floor and unlock as it comes, by each
+  // game's own lift (ElevatorFloorTerminalControllerPS, LockConnectedDoors), and
+  // at times blink locked with no ride (why is not known): the floor is synced,
+  // the doors follow. Told as our V's doing, a blink of ours locked the host's
+  // door, its word locked ours, and the next change unlocked both: for minutes
+  // (510e7c19b8d96c88, 2027-01-01).
+  // What the host is told of such a door: its lock as the host's word has it.
+  public static func LiftDoorTold(ps: ref<ScriptableDeviceComponentPS>, flags: Int32, word: Int32) -> Int32 {
+    let door = ps as DoorControllerPS;
+    if !IsDefined(door) || !door.IsLiftDoor() {
+      return flags;
+    }
+    let locked = TandemDevices.BitLocked();
+    return TandemDevices.Has(word, locked) ? TandemDevices.With(flags, locked) : TandemDevices.Without(flags, locked);
+  }
+
+  // Guest: a lift's door changed (its last look still in `device`) in its lock
+  // and nothing else.
+  private func LockOnly(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>, status: Int32, flags: Int32, value: Int32) -> Bool {
+    let door = ps as DoorControllerPS;
+    if !IsDefined(door) || !door.IsLiftDoor() {
+      return false;
+    }
+    if device.known {
+      return this.IsWanted(device, status, TandemDevices.LiftDoorTold(ps, flags, device.wantFlags), value);
+    }
+    return status == device.status && value == device.value && TandemDevices.LiftDoorTold(ps, flags, device.flags) == device.flags;
   }
 
   // A line per change is too many in a firefight: a hundred a minute (a

@@ -56,6 +56,85 @@ public abstract class VmStubsDevices {
     }
     return playingLeft > 0.0 ? 2 : 0;
   }
+
+  // As core devices::Matches (nothing exposed or paused here), ClosesItself,
+  // OwnFlags, ToldFlags (no hack here).
+  public static func TandemDeviceNative_Matches(flags: Int32, wanted: Int32, exposedByDefault: Bool, canPause: Bool) -> Bool {
+    return flags == wanted;
+  }
+
+  public static func TandemDeviceNative_ClosesItself(automaticDoor: Bool, flags: Int32, wanted: Int32) -> Bool {
+    return automaticDoor && (flags & 1) == 0 && (wanted & 1) != 0 && (flags | 1) == wanted;
+  }
+
+  public static func TandemDeviceNative_OwnFlags(automaticDoor: Bool, flags: Int32) -> Int32 {
+    return automaticDoor ? flags - (flags & 1) : flags;
+  }
+
+  public static func TandemDeviceNative_ToldFlags(flags: Int32, ended: Float) -> Int32 {
+    return flags;
+  }
+
+  public static func TandemNative_UseDevice(entity: EntityID, cls: CName, status: Int32, flags: Int32, value: Int32) -> Void {
+    TandemVmSetStr("device", TandemVmGetStr("device") + s"use \(flags); ");
+  }
+
+  public static func TandemNative_AskDevice(entity: EntityID, cls: CName, status: Int32, flags: Int32, value: Int32) -> Void {
+    TandemVmSetStr("device", TandemVmGetStr("device") + s"ask \(flags); ");
+  }
+}
+
+// The states a test put here, in place of the persistency system's.
+@wrapMethod(TandemDevices)
+private func StateOf(device: ref<TandemDevice>) -> ref<ScriptableDeviceComponentPS> {
+  let door = TandemVmGet("door") as DoorControllerPS;
+  return IsDefined(door) ? door : wrappedMethod(device);
+}
+
+// (Its blackboard is not the VM's.)
+@wrapMethod(NetworkSystem)
+public final static func QuickHacksExposedByDefault(gameInstance: GameInstance) -> Bool {
+  return false;
+}
+
+// Its bits that are a door's own (the rest asks its network).
+@wrapMethod(TandemDevices)
+private static func FlagsOf(ps: ref<ScriptableDeviceComponentPS>) -> Int32 {
+  let door = TandemVmGet("door") as DoorControllerPS;
+  if IsDefined(door) {
+    return (door.IsOpen() ? 1 : 0) + (door.IsLocked() ? 2 : 0);
+  }
+  return wrappedMethod(ps);
+}
+
+// What our copy is made, in place of its quest actions.
+@wrapMethod(TandemDevices)
+private func Apply(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>, status: Int32, flags: Int32, value: Int32, quiet: Bool, by: Uint32) -> Void {
+  let door = TandemVmGet("door") as DoorControllerPS;
+  if IsDefined(door) {
+    TandemVmSetStr("device", TandemVmGetStr("device") + s"made \(flags); ");
+    door.SetIsLocked((flags & 2) != 0);
+    return;
+  }
+  wrappedMethod(device, ps, status, flags, value, quiet, by);
+}
+
+@addMethod(DoorControllerPS)
+public func VmDoor(lift: Bool, open: Bool, locked: Bool) -> Void {
+  this.m_isLiftDoor = lift;
+  this.m_isOpened = open;
+  this.m_isLocked = locked;
+}
+
+// A look at the test's door; `word`: the host's word on it (-1: none).
+@addMethod(TandemDevices)
+public func VmTestLook(now: Float, word: Int32) -> Void {
+  let device = this.Track(EntityID.FromHash(7601ul), n"DoorControllerPS");
+  device.known = word >= 0;
+  device.wantStatus = TandemDevices.StatusOf(TandemVmGet("door") as DoorControllerPS);
+  device.wantFlags = Max(word, 0);
+  device.wantValue = -1;
+  this.Look(device, now, false);
 }
 
 public class VmDeviceHacks {
@@ -204,5 +283,64 @@ public class TandemVmTestDevices {
     // The vanilla flag cleared (its security system on again): not turned.
     camera.SetIsAttitudeChanged(false);
     TandemVmAssert(!TandemDevices.Turned(camera), "the flag cleared");
+  }
+
+  // A lift's door our own lift locks is not our V's doing: the host is not told,
+  // and ours goes back to its word if it stays so. What our V does to it is,
+  // the lock as the host's. Any other door's lock is told as ever.
+  public static func TestALiftsDoorIsItsOwnLiftsToLock() -> Void {
+    VmScene.Reset();
+    let door = new DoorControllerPS();
+    TandemVmSet("door", door);
+    let devices = new TandemDevices();
+    devices.VmTestSession(2u, false);
+    door.VmDoor(true, false, false);
+    devices.VmTestLook(10.0, 0);
+    TandemVmSetStr("device", "");
+    door.VmDoor(true, false, true);
+    devices.VmTestLook(20.0, 0);
+    TandemVmEqualStr(TandemVmGetStr("device"), "", "locked by our lift: not told");
+    devices.VmTestLook(21.0, 0);
+    TandemVmEqualStr(TandemVmGetStr("device"), "", "not put back at once: our lift may be first");
+    devices.VmTestLook(22.5, 0);
+    TandemVmEqualStr(TandemVmGetStr("device"), "made 0; ", "still so: the host's word");
+    devices.VmTestLook(30.0, 0);
+    TandemVmEqualStr(TandemVmGetStr("device"), "made 0; ", "as the host's: no more");
+    // Our V opens it, the host's locked.
+    TandemVmSetStr("device", "");
+    door.VmDoor(true, false, true);
+    devices.VmTestLook(40.0, 2);
+    door.VmDoor(true, true, false);
+    devices.VmTestLook(41.0, 2);
+    TandemVmEqualStr(TandemVmGetStr("device"), "use 3; ", "opened: told, its lock the host's");
+  }
+
+  // No word of the host's yet: it is asked, and answers when its own differs.
+  public static func TestALiftsDoorWithNoWordIsAskedAbout() -> Void {
+    VmScene.Reset();
+    let door = new DoorControllerPS();
+    TandemVmSet("door", door);
+    let devices = new TandemDevices();
+    devices.VmTestSession(2u, false);
+    door.VmDoor(true, false, false);
+    devices.VmTestLook(10.0, -1);
+    TandemVmSetStr("device", "");
+    door.VmDoor(true, false, true);
+    devices.VmTestLook(20.0, -1);
+    TandemVmEqualStr(TandemVmGetStr("device"), "ask 2; ", "asked, not made so");
+  }
+
+  public static func TestAnotherDoorsLockIsTold() -> Void {
+    VmScene.Reset();
+    let door = new DoorControllerPS();
+    TandemVmSet("door", door);
+    let devices = new TandemDevices();
+    devices.VmTestSession(2u, false);
+    door.VmDoor(false, false, true);
+    devices.VmTestLook(10.0, 2);
+    TandemVmSetStr("device", "");
+    door.VmDoor(false, false, false);
+    devices.VmTestLook(20.0, 2);
+    TandemVmEqualStr(TandemVmGetStr("device"), "use 0; ", "our V unlocked it");
   }
 }
