@@ -4774,7 +4774,7 @@ public class TandemNpcs {
   private func CarNow(car: ref<VehicleObject>) -> String {
     let local = GetPlayer(this.m_game);
     let far = IsDefined(local) ? Vector4.Distance(local.GetWorldPosition(), car.GetWorldPosition()) : 0.0;
-    return s"its car \(RoundF(far)) m from our V, \(RoundF(AbsF(car.GetCurrentSpeed()))) m/s";
+    return s"its car \(RoundF(far)) m from our V";
   }
 
   // Out of its seat here with no word of its owner's: out of sight at once, not
