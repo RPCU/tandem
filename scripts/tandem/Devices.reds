@@ -178,6 +178,26 @@ public class TandemDevices extends ScriptableSystem {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemDevices") as TandemDevices;
   }
 
+  // Guest: the host's story holds a door locked within `radius` of our V that
+  // our own save leaves open (shut behind the host's V once through: the way
+  // out of All Foods, 2027-01-01): it may have left ours inside.
+  public func ShutIn(radius: Float) -> Bool {
+    let local = GetPlayer(this.GetGameInstance());
+    if this.m_host || !IsDefined(local) {
+      return false;
+    }
+    let places = [local.GetWorldPosition()];
+    for device in this.m_devices {
+      if device.attached && device.known && device.seen && TandemDevices.Has(device.wantFlags, TandemDevices.BitLocked()) && !TandemDevices.Has(device.ownFlags, TandemDevices.BitLocked()) {
+        let body = GameInstance.FindEntityByID(this.GetGameInstance(), device.entity) as Door;
+        if IsDefined(body) && TandemDevices.Within(body.GetWorldPosition(), places, radius) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   // The attitude groups of the cameras and turrets in our world within
   // `radius` of these places, and of their security systems: V's relations
   // to them must reach the puppets though no NPC of theirs is near

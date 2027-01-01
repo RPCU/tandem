@@ -1372,6 +1372,10 @@ public class TandemTravel {
     let flags = TandemPresence.Flags(player);
     let story = TandemStorySystem.Get(this.m_game);
     let lockedIn = IsDefined(story) && (story.StoryFlagsOf(player) & 128) != 0;
+    // A door the host's story shut behind it with our V left inside: to them,
+    // guarded or not ("go to them yourself" had no way out, 2027-01-01).
+    let devices = TandemDevices.Get(this.m_game);
+    lockedIn = lockedIn || (IsDefined(devices) && devices.ShutIn(60.0));
     let at = TandemNative.RemotePosition(player);
     let point = this.PointNear(at);
     let local = GetPlayer(this.m_game);

@@ -83,7 +83,10 @@ workspot`). Teleported from the seat, V landed still in its workspot
   no last metres and no offer to the others (`JoinNear`); no point within 1 km
   of them that brings us 100 m nearer: "go to them yourself". Where a quest
   holds the host in its area (`kStoryNoFastTravel`) nobody can walk in after
-  it: beside it, guarded or not, once the fight is over. Never limited, for
+  it: beside it, guarded or not, once the fight is over. The same where the
+  host's story locked a door within 60 m of our V that our own save leaves
+  unlocked (`TandemDevices.ShutIn`; 0.5.6, not run in game): it may have shut
+  us in. Never limited, for
   nobody chose them or they are needed (`RegroupTo`, reasons 0, 2 and 3): a
   session's arrival, the story's offers and what it takes along, a watch that
   ended far off, a fast travel's offer, a respawn.
