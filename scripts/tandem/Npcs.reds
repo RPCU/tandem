@@ -4766,7 +4766,15 @@ public class TandemNpcs {
       return "its body there replaced";
     }
     let body = this.ProxyBody(proxy.id) as GameObject;
-    return IsDefined(body) && Vector4.Distance(body.GetWorldPosition(), car.GetWorldPosition()) > 12.0 ? "mounted, its body not there" : "";
+    let off = IsDefined(body) ? Vector4.Distance(body.GetWorldPosition(), car.GetWorldPosition()) : 0.0;
+    return off > 12.0 ? s"mounted, its body not there: \(RoundF(off)) m off; \(this.CarNow(car))" : "";
+  }
+
+  // (For the log: the cause of a mounted rider left behind is not known.)
+  private func CarNow(car: ref<VehicleObject>) -> String {
+    let local = GetPlayer(this.m_game);
+    let far = IsDefined(local) ? Vector4.Distance(local.GetWorldPosition(), car.GetWorldPosition()) : 0.0;
+    return s"its car \(RoundF(far)) m from our V, \(RoundF(AbsF(car.GetCurrentSpeed()))) m/s";
   }
 
   // Out of its seat here with no word of its owner's: out of sight at once, not

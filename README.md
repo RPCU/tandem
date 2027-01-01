@@ -8,15 +8,15 @@ one shared Night City — same story, same enemies, each with their own V.
 Every player needs Cyberpunk 2077 on PC at patch 2.51, the Phantom Liberty
 expansion, and the same tandem release.
 
-1. [Download tandem 0.5.5](https://github.com/RPCU/tandem/releases/tag/0.5.5):
-   the file `tandem-0.5.5+….zip`, not the `symbols` one nor "Source code".
+1. [Download tandem 0.5.6](https://github.com/RPCU/tandem/releases/tag/0.5.6):
+   the file `tandem-0.5.6+….zip`, not the `symbols` one nor "Source code".
 2. Extract it into the game's folder. The mods it needs are in it.
 3. Start the game and open **Co-op** in the main menu. One player hosts and
    sends the others the code on their screen; the others join with it.
 
 The guide, step by step, with help when something goes wrong:
 [INSTALL.md](docs/INSTALL.md), [en français](docs/INSTALL.fr.md). What is
-new: [the notes of 0.5.5](docs/release-notes/0.5.5.md), [0.5.4](docs/release-notes/0.5.4.md), [0.5.3](docs/release-notes/0.5.3.md), [0.5.2](docs/release-notes/0.5.2.md), [0.5.1](docs/release-notes/0.5.1.md) and [of 0.5.0](docs/release-notes/0.5.0.md). tandem is young: keep
+new: [the notes of 0.5.6](docs/release-notes/0.5.6.md), [0.5.5](docs/release-notes/0.5.5.md), [0.5.4](docs/release-notes/0.5.4.md), [0.5.3](docs/release-notes/0.5.3.md), [0.5.2](docs/release-notes/0.5.2.md), [0.5.1](docs/release-notes/0.5.1.md) and [of 0.5.0](docs/release-notes/0.5.0.md). tandem is young: keep
 a copy of your saves.
 
 This is an unofficial fan work and is not approved/endorsed by CD PROJEKT
