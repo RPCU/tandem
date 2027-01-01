@@ -622,6 +622,11 @@ lifted`); a camera that comes after that lift takes a second short black
       black; read offline). One notice per moment: none for (a) and (b), `Spectate-Taken`
       for (c), `Spectate-Watching` for (d) and (f), none for (g), `Spectate-Missing` for (e) (in
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
+    - **Unseen in a peaceful moment** (`Truce`, 0.5.7, not run in game): while the
+      host's moment lasts, neither V fighting, the guest's V within 120 m is
+      invisible to its own world's cameras, turrets and NPCs: its own story never let
+      it into Konpeki, whose cameras raised the alarm in the host's quest
+      (2027-01-01). The host's own NPCs see its puppet as before.
     - **Taken, not asked** (the user, 2027-01-01, against the question of
       2026-12-31 below; 0.5.7, not run in game): (a) to (f) put the guest in the
       host's eyes at once, and so does a conversation of tier 3 or 4 it shares
