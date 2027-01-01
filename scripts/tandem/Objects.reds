@@ -35,6 +35,15 @@ public class TandemObjectSync extends ScriptableSystem {
   // in: a break from before we came, or one far away): replayed when it is.
   private let m_waiting: array<TandemObjectEvent>;
   private let m_waitedAt: Float;
+  // The effects the host's story plays (StoryEffects.reds: on our queue).
+  private let m_effects: ref<TandemStoryEffects>;
+
+  public func Effects() -> ref<TandemStoryEffects> {
+    if !IsDefined(this.m_effects) {
+      this.m_effects = TandemStoryEffects.New(this.GetGameInstance());
+    }
+    return this.m_effects;
+  }
 
   public static func Get(game: GameInstance) -> ref<TandemObjectSync> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemObjectSync") as TandemObjectSync;
@@ -67,14 +76,22 @@ public class TandemObjectSync extends ScriptableSystem {
     if IsDefined(turrets) {
       turrets.Update(you, now);
     }
+    let effects = this.Effects();
+    effects.Session(you);
     if you == 0u {
       // Physics props (Props.reds): their touches' queue taken, nothing kept.
       TandemPropSync.Tick(game, 0u, now);
       return;
     }
+    let host = TandemNative.IsHost();
     for point in broken {
-      this.Ours(point);
+      if point.other == TandemStoryEffects.Mark() {
+        effects.Seen(point.entity, point.name, point.value, host, now);
+      } else {
+        this.Ours(point);
+      }
     }
+    effects.Tick(now);
     for event in TandemObjects.TakeEvents() {
       if event.kind == 1 {
         if !this.Break(event, false) {

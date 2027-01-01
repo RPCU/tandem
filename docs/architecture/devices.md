@@ -849,6 +849,30 @@ file. Code: `scripts/tandem/Objects.reds` (`TandemObjectSync`),
   through eight headings with `glass break` at what it looked at, and
   nothing broke, 2026-12-05).
 
+## The story's effects
+
+Scripts only, 2027-01-01, not run in game; engine facts §13.650. Code:
+`scripts/tandem/StoryEffects.reds` (`TandemStoryEffects`). Both the host and
+the guest need it.
+
+- **Why.** An alarm's lights, smoke, sparks, a call in an NPC's eyes: a
+  quest's Play FX node or a scene's event plays them by name on an entity.
+  A guest's story is frozen, so it saw none.
+- **What is told.** The host hears the three effect events of an object
+  (spawn, loop broken, killed) and tells those of a placed one (no vehicle,
+  item or loot container) and, on a shared NPC, its eyes' glow and its
+  smoke (`OnNpc`). Every other game plays the same on its copy 0.25 s later,
+  unless its copy played it of itself within 3 s (a device's own look).
+- **How.** As a `DeviceState`: the entity (an NPC: its session id over a
+  base of its own), the effect's name as the class, status 1 played, 0 loop
+  broken, -1 killed, and a value only effects have (`ValueMark` and a
+  count). 1024 (entity, effect) pairs a session at most; the same one at
+  most every 0.25 s, an end always.
+- **Not covered.** One begun before a guest joined or its copy streamed in
+  (the record does not say whether it loops: never played late); an effect
+  on a V; a scene's effects with no name, screen effects, cyberspace's look
+  and a quest's own environment area (they need the DLL).
+
 ## Persistence: whose world it is afterwards
 
 Device state lives in each game's own save. In a session the **host's world

@@ -1917,3 +1917,24 @@ test field (-899, 1848, 37); the same reason failed `ride-traffic`,
   the props report's `from another instance of their node`. No such
   instance: still held colliding with its reason. To see in game: the
   scenarios above with no `prop held colliding`. [2.51-offline]
+
+### 13.650 A quest's Play FX node and a scene's named effects reach the entity as events (2027-01-01, 2.50's exe read, the 2.51 data counted)
+
+- `questPlayFX_NodeType`'s execute (its vtable's slot 33, `0x140c10ab4`)
+  makes an `entSpawnEffectEvent` (`0x1409e9be4`) for the entity of each
+  param, or an `entBreakEffectLoopEvent` (`0x140c1206c`), by `effectName`.
+  [2.5-static] A script's `GameObjectEffectHelper.StartEffectEvent` is the
+  script's way to the same component. Whether a `cb func` added to
+  `GameObject` hears the event beside the effect component was not tried in
+  game: other events (`MountingEvent`, `entPostInitializeEvent`) have
+  handlers on both in the game's scripts. [inferred]
+- Counted in the cached quest phases and scenes: Play FX on a placed node
+  1,454 (and 536 stops), on a spawned NPC or car 807, on V 997; scenes'
+  `scneventsVFXEvent` with a name on a placed node 2,279, on a performer
+  11,082, and 1,648 with an effect of the scene's own instead of a name.
+  The Heist's: `#q005_security_lights` `alarm`, `#q005_light_from_av`
+  `light_off`, smoke and dust. [2.51-offline]
+- Light changes by a quest's event node: cars' lamps
+  (`VehicleLightQuestToggleEvent`, 708) and none by `ToggleLightEvent` or
+  `ChangeLightEvent`; an interior's lights are prefab variants
+  (`#loc_q004_q005_arasaka_hotel_lighting`: §13.193). [2.51-offline]

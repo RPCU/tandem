@@ -280,6 +280,7 @@ found through this table, each number once.
 | 13.540 | A record player's music in V's homes: a signpost, one music event, an emitter of the world beside it; the fact while it plays; where the three stand | `apartments.md` |
 | 13.393 | Blackwall, Songbird's cyberspace and Mikoshi: no generic signal marks them as another world (the `Cyberspace`-tagged restriction and the cyberspace districts are the base game's q101, q110, q201 alone; Mikoshi swaps V for Johnny, a replacer); each plays as a scene the moment rule reads | `story.md` |
 | 13.394 | An ad screen's pick and loop are native: a world node or a device's `AdvertisementWidgetComponent` names a group, the chosen ad and loop phase are not exposed | `devices.md` |
+| 13.650 | A quest's Play FX node and a scene's named effects reach the entity as events: which, how many, on what; no light events | `devices.md` |
 | 13.395 | A gig's graph position at home: no setter; the freeze's node refusal and `ExecutePath` would stand in, the success socket unmeasured (none needed: §13.420) | `story.md` |
 | 13.396 | A quest's "unseen" condition reads a combat state (the host's V by default, or a named NPC), never detection; a guest's detection counts through the NPC it puts in combat | `story.md` |
 | 13.397 | A quest phase's class from its node classes: no signature holds (22 unlisted phases share a world phase's exact class set) | `story.md` |

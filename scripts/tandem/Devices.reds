@@ -1938,10 +1938,13 @@ public class TandemDevices extends ScriptableSystem {
     return action;
   }
 
+  // script logic: each event to the one that takes it, no rule
   private func HandleEvents(now: Float) -> Void {
     for event in TandemNative.TakeDeviceEvents() {
       if TandemCarShown.Takes(this.GetGameInstance(), event, this.m_host) {
         // A car's trunk, its lights... (CarShown.reds)
+      } else if TandemStoryEffects.Takes(this.GetGameInstance(), event, this.m_host) {
+        // An effect of the host's story (StoryEffects.reds)
       } else if event.kind == 4 {
         // The host's record, again: whatever it names next is the session's.
         for known in this.m_devices {
