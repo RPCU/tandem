@@ -569,7 +569,9 @@ public class TandemOwnContent {
   // `story own people`: whether each piece reads as done here, and how the
   // people of the activities that stand here are.
   // `story own soak N PEOPLE` (a test game): PEOPLE switched on and off N
-  // times where our V stands (People.reds).
+  // times where our V stands (People.reds). `story own on PHASE PEOPLE`, `story
+  // own off PEOPLE` (a test game): switched once; `story own look PEOPLE`: how
+  // they stand in our world.
   // script logic: a test command's dispatch, no rule.
   public func Command(what: String) -> Void {
     if Equals(what, " apart all") {
@@ -593,6 +595,15 @@ public class TandemOwnContent {
       let times = StrAfterFirst(what, " soak ");
       this.m_soak = new TandemPeopleSoak();
       this.m_soak.Begin(StringToInt(StrBeforeFirst(times, " ")), StrAfterFirst(times, " "));
+    } else if StrBeginsWith(what, " look ") {
+      let people = StrAfterFirst(what, " look ");
+      TandemNative.Log(s"own: \(people): \(TandemPeople.Look(this.m_game, people).Words())");
+    } else if (StrBeginsWith(what, " on ") || StrBeginsWith(what, " off ")) && Equals(TandemNative.Setting("test"), "on") {
+      let on = StrBeginsWith(what, " on ");
+      let words = StrAfterFirst(what, on ? " on " : " off ");
+      let people = on ? StrAfterFirst(words, " ") : words;
+      let asked = TandemPeople.Switch(people, on, on ? StringToName(StrBeforeFirst(words, " ")) : n"None");
+      TandemNative.Log(s"own: test: \(people) switched \(on ? "on" : "off"): \(asked ? "asked" : "not asked")");
     } else if Equals(what, " people") {
       this.SayPeople();
     } else if Equals(what, " reward") {

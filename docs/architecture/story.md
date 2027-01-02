@@ -943,7 +943,7 @@ test watch|play|off`.
       messages over loopback), `tests/protocol_test.cpp`,
       `tests/referee_test.cpp` (the host's world only); mock player
       `--prefabs REF[,REF]` and the story verb `prefabs`; scenarios
-      `prefabs-guest`, `prefabs-host`; `tools/game.sh cmd story prefabs`.
+      `prefabs-guest`, `prefabs-many` (600 at once; not run), `prefabs-host`; `tools/game.sh cmd story prefabs`.
   - _Story gates_ (`StoryWorld.reds`, `core/include/tandem/prefabs.hpp`
     `gates::`; engine facts §13.112; built 2026-11-21; `gates-guest` passes
     against the mock player, two games not run). A
@@ -1488,8 +1488,9 @@ the join; `hostworld-save` the same after the player's save.
   partner's own world, there once it has joined, gone and back before its V's
   eyes, absent again at home; fails
   when nothing was switched).
-  Not checked by a scenario yet: a story NPC's place (no catalogue entry
-  is known to differ between two test saves).
+  `pair-hostworld-people` (two games, not run: a doorman of the guest's own
+  story at Lizzie's Bar, put on in its world alone before it joins, gone from
+  it once it stands there beside the host).
 
 ## Open problems
 
