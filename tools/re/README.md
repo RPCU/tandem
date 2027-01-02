@@ -53,14 +53,14 @@ nixpkgs (`default.nix`: `oodleLoader`, mingw-w64, static; `wine`,
 on its first call only: neither the devenv shell nor CI has Wine. Nothing
 downloaded but nixpkgs' cache, nothing of Oodle in the repository.
 
-| Task                                 | What                                                                   |
-| ------------------------------------ | ---------------------------------------------------------------------- |
-| `task re:sectors -- nodes …`         | a sector's placed nodes: class (an entity's, from its template), place |
-| `task re:sectors -- stand …`         | for each: an AI spot node MIN to MAX m away, at its height (a stand)   |
-| `task re:sectors -- props …`         | each world node prop's body: ID/PART (its name in every game), place   |
-| `task re:archive -- tools/archive/S` | any `tools/archive` script with Kraken (`scan.py`, `worldstate.py`…)   |
-| `… carlooks.py`                      | writes `scripts/tandem/CarLookTable.reds`: the cars' looks by family   |
-| `… variantdefaults.py`               | writes `scripts/tandem/HostWorldDefaults.reds`: the variants' defaults |
+| Task                                 | What                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------ |
+| `task re:sectors -- nodes …`         | a sector's placed nodes: class (an entity's, from its template), place   |
+| `task re:sectors -- stand …`         | for each: an AI spot node MIN to MAX m away, at its height (a stand)     |
+| `task re:sectors -- props …`         | each world node prop's body: ID/PART (its name in every game), place     |
+| `task re:archive -- tools/archive/S` | any `tools/archive` script with Kraken (`scan.py`, `worldstate.py`…)     |
+| `… carlooks.py`                      | writes `scripts/tandem/CarLookTable.reds`: the cars' looks by family     |
+| `… worlddefaults.py`                 | writes `core/src/host_world_defaults.inc`: nodes' and variants' defaults |
 
     task re:sectors -- nodes --near -2100 -2450 900 --block ep1 --class ExplosiveTriggerDevice
     task re:sectors -- stand --near -2100 -2450 900 --block ep1 --class SniperNest --range 0 60

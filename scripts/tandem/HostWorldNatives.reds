@@ -32,6 +32,10 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func WantFact(index: Int32, ours: Int32) -> Int32
   // 0 nothing, 1 activate, 2 deactivate; the phase to set ("": none).
   public static native func WantEntry(index: Int32, ours: Bool) -> Int32
+  // Whether one to switch off goes now, its people here as they stand.
+  public static native func EntryGoes(index: Int32, bodies: Int32, nearest: Float, seen: Bool) -> Bool
+  // A population spawner (one NPC or car), no community's entry.
+  public static native func EntrySpawner(index: Int32) -> Bool
   public static native func WantPhase(index: Int32) -> String
   // Our own world at its first read: a fact (-2147483648 never read), an
   // entry (-1 never read, 0 off, 1 on).
@@ -53,6 +57,10 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func VariantName(index: Int32) -> String
   public static native func NodeKey(index: Int32, hash: Uint64) -> Void
   public static native func PrefabKey(index: Int32, hash: Uint64) -> Void
+  // The quest prefabs only story phases stream in, resolved the same way.
+  public static native func StoryPrefabCount() -> Int32
+  public static native func StoryPrefabRef(index: Int32) -> String
+  public static native func StoryPrefabKey(index: Int32, hash: Uint64) -> Void
   public static native func KeysResolved() -> Int32
   public static native func NodeResolved(index: Int32) -> Bool
   public static native func VariantResolved(index: Int32) -> Bool
@@ -70,6 +78,8 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func WantNode(index: Int32, ours: Int32) -> Int32
   public static native func WantVariant(index: Int32, ours: Int32) -> Int32
   public static native func OursOnly() -> Int32
+  // Those put back to the world data's own state.
+  public static native func NodesPutBack() -> Int32
   // Around Codeware's ToggleNode / ToggleVariant: their quest node runs
   // through our quest freeze (false: its node types are not known).
   public static native func TogglePass(on: Bool) -> Bool

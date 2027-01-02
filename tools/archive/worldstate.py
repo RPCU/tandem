@@ -139,12 +139,18 @@ def scan(depot):
             "communities": set(),
             "nodes": set(),
             "variants": set(),
+            "prefabs": set(),
+            "spawners": set(),
         }
         for imp in file.imports:
             if imp.path.lower().endswith(".questphase"):
                 info["includes"].add(imp.path.lower())
         for e in file.exports:
             p = e.props
+            for listed in ("phasePrefabs", "phaseInstancePrefabs"):
+                for item in p.get(listed) or []:
+                    if isinstance(item, dict) and isinstance(item.get("prefabNodeRef"), str):
+                        info["prefabs"].add(item["prefabNodeRef"])
             if e.cls == "questVarComparison_ConditionType":
                 if isinstance(p.get("factName"), str) and p["factName"]:
                     info["reads"].add(p["factName"])
@@ -166,6 +172,9 @@ def scan(depot):
                             str(p.get("action", "Undefined")),
                         )
                     )
+            elif e.cls == "questSpawner_NodeType":
+                if isinstance(p.get("spawnerReference"), str) and p["spawnerReference"]:
+                    info["spawners"].add(p["spawnerReference"])
             elif e.cls == "questShowWorldNode_NodeType":
                 ref = p.get("objectRef")
                 if isinstance(ref, str) and ref and not p.get("isPlayer"):
@@ -235,6 +244,8 @@ def classify(phases):
     comm = defaultdict(lambda: {"story": set(), "running": set(), "phases": set()})
     nodes = defaultdict(set)
     variants = defaultdict(set)
+    prefabs = defaultdict(set)
+    spawners = defaultdict(set)
     for path, info in phases.items():
         side = "running" if path in running else "story"
         (read_running if side == "running" else read_story).update(info["reads"])
@@ -247,6 +258,10 @@ def classify(phases):
             nodes[ref].add(side)
         for key in info["variants"]:
             variants[key].add(side)
+        for ref in info["prefabs"]:
+            prefabs[ref].add(side)
+        for ref in info["spawners"]:
+            spawners[ref].add(side)
     # The world-visible facts: the host's story writes them and the open
     # world a frozen guest keeps running reads them (the gates, the city's
     # communities, the vendors, the street stories' unlocks): set on the
@@ -293,6 +308,8 @@ def classify(phases):
         },
         "nodes": {ref: sorted(s) for ref, s in nodes.items()},
         "variants": {f"{r}#{n}": sorted(s) for (r, n), s in variants.items()},
+        "spawners": {ref: sorted(s) for ref, s in spawners.items()},
+        "prefabs": {ref: sorted(s) for ref, s in prefabs.items()},
     }
 
 
@@ -307,6 +324,17 @@ def story_entries(result):
     return out
 
 
+def story_spawners(result):
+    """The population spawners only story phases switch (one NPC or car each),
+    but those a community node names too (story_entries has them)."""
+    communities = {key.rsplit("#", 1)[0] for key in result["communities"]}
+    return sorted(
+        r
+        for r, s in result.get("spawners", {}).items()
+        if s == ["story"] and not r.startswith("~") and r not in communities
+    )
+
+
 def story_nodes(result):
     """The world nodes only story phases show or hide, and the (prefab,
     variant) pairs only they toggle. A relative ref (`~/`) names a node
@@ -317,6 +345,11 @@ def story_nodes(result):
         tuple(k.rsplit("#", 1)) for k, s in result["variants"].items() if s == ["story"] and not k.startswith("~")
     )
     return nodes, variants
+
+
+def story_prefabs(result):
+    """The quest prefabs only story phases stream in (phasePrefabs)."""
+    return sorted(r for r, s in result.get("prefabs", {}).items() if s == ["story"] and not r.startswith("~"))
 
 
 def table(result) -> str:
@@ -336,6 +369,9 @@ def table(result) -> str:
     for ref, entry, phases in story_entries(result):
         names = "|".join(phases)
         out.append(f'TANDEM_WORLD_ENTRY("{ref}", "{entry}", "{names}")')
+    out.append("// Population spawners only story phases switch: {node ref}.")
+    for ref in story_spawners(result):
+        out.append(f'TANDEM_WORLD_SPAWNER("{ref}")')
     nodes, variants = story_nodes(result)
     out.append("// World nodes only story phases show or hide: {node ref}.")
     for ref in nodes:
@@ -343,6 +379,9 @@ def table(result) -> str:
     out.append("// Prefab variants only story phases toggle: {prefab ref, variant}.")
     for ref, name in variants:
         out.append(f'TANDEM_WORLD_VARIANT("{ref}", "{name}")')
+    out.append("// Quest prefabs only story phases stream in: {prefab ref}.")
+    for ref in story_prefabs(result):
+        out.append(f'TANDEM_WORLD_QUEST_PREFAB("{ref}")')
     return "\n".join(out) + "\n"
 
 
@@ -367,7 +406,9 @@ def main():
         f" {sum(1 for v in c.values() if v['story'] and v['running'])} both,"
         f" {sum(1 for v in c.values() if not v['story'])} running-only;"
         f" nodes: {sum(1 for s in result['nodes'].values() if s == ['story'])} story-only of {len(result['nodes'])};"
-        f" variants: {sum(1 for s in result['variants'].values() if s == ['story'])} story-only of {len(result['variants'])}"
+        f" variants: {sum(1 for s in result['variants'].values() if s == ['story'])} story-only of {len(result['variants'])};"
+        f" spawners: {len(story_spawners(result))} story-only of {len(result.get('spawners', {}))};"
+        f" quest prefabs: {len(story_prefabs(result))} story-only of {len(result.get('prefabs', {}))}"
     )
     if args.table:
         Path(args.table).write_text(table(result))

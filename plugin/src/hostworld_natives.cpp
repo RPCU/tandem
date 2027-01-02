@@ -205,6 +205,16 @@ struct TandemWorldOverlay : Red::IScriptable {
     return static_cast<std::int32_t>(
         Story::Get().HostOverlay().WantEntry(static_cast<std::uint16_t>(index), ours));
   }
+  // One to switch off goes now (`bodies` of its people here, the nearest's
+  // distance, one in the picture), or waits.
+  static bool EntryGoes(std::int32_t index, std::int32_t bodies, float nearest, bool seen) {
+    return InRange(index, hostworld::Entries().size()) &&
+           Story::Get().HostOverlay().GoesNow(static_cast<std::uint16_t>(index), bodies, nearest,
+                                              seen);
+  }
+  static bool EntrySpawner(std::int32_t index) {
+    return InRange(index, hostworld::Entries().size()) && hostworld::Entries()[index].spawner;
+  }
   static Red::CString WantPhase(std::int32_t index) {
     if (!InRange(index, hostworld::Entries().size()))
       return Text("");
@@ -272,6 +282,18 @@ struct TandemWorldOverlay : Red::IScriptable {
     if (InRange(index, hostworld::Prefabs().size()))
       Story::Get().WorldKeys().Prefab(static_cast<std::uint16_t>(index), hash);
   }
+  // The quest prefabs only story phases stream in, and each as it is here.
+  static std::int32_t StoryPrefabCount() {
+    return static_cast<std::int32_t>(hostworld::StoryPrefabs().size());
+  }
+  static Red::CString StoryPrefabRef(std::int32_t index) {
+    return InRange(index, hostworld::StoryPrefabs().size()) ? Text(hostworld::StoryPrefabs()[index])
+                                                            : Text("");
+  }
+  static void StoryPrefabKey(std::int32_t index, std::uint64_t hash) {
+    if (InRange(index, hostworld::StoryPrefabs().size()))
+      Story::Get().WorldKeys().StoryPrefab(static_cast<std::uint16_t>(index), hash);
+  }
   static std::int32_t KeysResolved() {
     return static_cast<std::int32_t>(Story::Get().WorldKeys().Resolved());
   }
@@ -332,7 +354,11 @@ struct TandemWorldOverlay : Red::IScriptable {
     return WantOf(
         Story::Get().HostOverlay().WantVariant(static_cast<std::uint16_t>(index), ShownFrom(ours)));
   }
-  // Nodes and variants our story set that the host's never did.
+  // Nodes and variants our story set that the host's never did: put back to
+  // the world data's own state; left as ours, that state not known.
+  static std::int32_t NodesPutBack() {
+    return static_cast<std::int32_t>(Story::Get().HostOverlay().PutBack());
+  }
   static std::int32_t OursOnly() {
     return static_cast<std::int32_t>(Story::Get().HostOverlay().OursOnly());
   }
@@ -1060,6 +1086,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(Usable);
   RTTI_METHOD(WantFact);
   RTTI_METHOD(WantEntry);
+  RTTI_METHOD(EntryGoes);
+  RTTI_METHOD(EntrySpawner);
   RTTI_METHOD(WantPhase);
   RTTI_METHOD(BeforeFact);
   RTTI_METHOD(BeforeEntry);
@@ -1075,6 +1103,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(VariantName);
   RTTI_METHOD(NodeKey);
   RTTI_METHOD(PrefabKey);
+  RTTI_METHOD(StoryPrefabCount);
+  RTTI_METHOD(StoryPrefabRef);
+  RTTI_METHOD(StoryPrefabKey);
   RTTI_METHOD(KeysResolved);
   RTTI_METHOD(NodeResolved);
   RTTI_METHOD(VariantResolved);
@@ -1086,6 +1117,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(WantNode);
   RTTI_METHOD(WantVariant);
   RTTI_METHOD(OursOnly);
+  RTTI_METHOD(NodesPutBack);
   RTTI_METHOD(TogglePass);
   RTTI_METHOD(TogglesPassed);
   RTTI_METHOD(StateReport);

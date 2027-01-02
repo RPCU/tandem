@@ -257,6 +257,9 @@ constexpr Info kCatalogue[] = {
      "people whom the story has moved on are not switched on or off: an activity our own game "
      "finished in a session stands there again at home, and a guest's own story people stay in "
      "the host's world"},
+    {"host prefabs cut", Degraded, Fallback,
+     "the host's quests have more interiors and props loaded than one message holds: a guest "
+     "lacks some of them"},
     {"host world node", Degraded, Fallback,
      "one of the host's story world nodes or prefab variants is not set in a guest's world: it "
      "stands as the guest's own story has it, for now or for good"},

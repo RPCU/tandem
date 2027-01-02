@@ -910,8 +910,13 @@ the guest need it.
   broken, -1 killed, and a value only effects have (`ValueMark` and a
   count). 1024 (entity, effect) pairs a session at most; the same one at
   most every 0.25 s, an end always.
-- **Not covered.** One begun before a guest joined or its copy streamed in
-  (the record does not say whether it loops: never played late); an effect
+- **Loops kept on** (2027-01-02, not run in game): of the host's record (a
+  join, a resync) and where a guest's copy comes into its world later, the
+  effects that last until the story ends them (`TandemStoryEffects.Lasting`:
+  67 names of the 416 that 2.51's quests and scenes stop or break) are played on
+  the copy within a second of its coming, again when it comes back, once each.
+- **Not covered.** Any other effect begun before a guest joined or its copy
+  streamed in (over since, or not known to loop: never played late); an effect
   on a V; a scene's effects with no name, screen effects, cyberspace's look
   and a quest's own environment area (they need the DLL).
 

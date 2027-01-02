@@ -5,10 +5,20 @@
 #include <algorithm>
 
 namespace tandem::prefabs {
-std::vector<Step> Mirror::Update(bool grouped, const Query &local) {
-  if (!grouped)
-    return Release(false, local);
-  std::vector<Step> steps = Release(true, local);
+std::vector<Step> Mirror::Update(bool shown, const Query &local,
+                                 const std::vector<std::uint64_t> &own) {
+  std::vector<Step> steps = Release(shown, local);
+  PutBack(steps, shown, local);
+  if (!shown)
+    return steps;
+  // A set at the bound may be cut: what it lacks says nothing.
+  if (m_heard && m_host.size() < proto::kMaxWorldPrefabs)
+    for (const auto prefab : own)
+      if (!std::ranges::binary_search(m_host, prefab) && !m_ours.contains(prefab) &&
+          local(prefab).on) {
+        m_put.insert(prefab);
+        steps.push_back({prefab, false});
+      }
   for (const auto prefab : m_host) {
     const auto here = local(prefab);
     if (m_ours.contains(prefab)) {
@@ -32,8 +42,25 @@ std::vector<Step> Mirror::Update(bool grouped, const Query &local) {
 
 std::vector<Step> Mirror::Lift(const Query &local) {
   auto steps = Release(false, local);
+  PutBack(steps, false, local);
   m_host.clear();
+  m_heard = false;
   return steps;
+}
+
+// Our own story's that we turned off: on again when the host's set has one
+// (`wantedOnly`) or the host's world is no more here; forgotten when our own
+// quest let go of it.
+void Mirror::PutBack(std::vector<Step> &steps, bool wantedOnly, const Query &local) {
+  std::erase_if(m_put, [&](std::uint64_t prefab) {
+    const auto here = local(prefab);
+    if (!here.held || here.on)
+      return true;
+    if (wantedOnly && !std::ranges::binary_search(m_host, prefab))
+      return false;
+    steps.push_back({prefab, true});
+    return true;
+  });
 }
 
 std::vector<Step> Mirror::Release(bool keepWanted, const Query &local) {

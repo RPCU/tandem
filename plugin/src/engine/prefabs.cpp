@@ -307,10 +307,10 @@ bool QuestPrefabsOn(std::vector<std::uint64_t> &out) {
   return true;
 }
 
-std::optional<QuestPrefabHere> QuestPrefabState(std::uint64_t prefab) {
+QuestPrefabsNow::QuestPrefabsNow() {
   auto *handler = Handler();
   if (!handler)
-    return std::nullopt;
+    return;
   std::vector<ModeEntry> modes;
   std::vector<std::uint64_t> held;
   auto *lock = LockOf(handler);
@@ -318,13 +318,18 @@ std::optional<QuestPrefabHere> QuestPrefabState(std::uint64_t prefab) {
   const bool read = ReadModes(handler, modes) && ReadHeld(handler, held);
   lock->Unlock();
   if (!read)
-    return std::nullopt;
-  QuestPrefabHere here;
+    return;
   for (const auto &entry : modes)
-    if (entry.prefab == prefab)
-      here.on = entry.mode == kForceLoad;
-  here.held = std::ranges::find(held, prefab) != held.end();
-  return here;
+    if (entry.mode == kForceLoad && entry.prefab != 0)
+      m_on.push_back(entry.prefab);
+  std::ranges::sort(m_on);
+  m_held = std::move(held);
+  std::ranges::sort(m_held);
+}
+
+QuestPrefabHere QuestPrefabsNow::operator()(std::uint64_t prefab) const {
+  return {.on = std::ranges::binary_search(m_on, prefab),
+          .held = std::ranges::binary_search(m_held, prefab)};
 }
 
 bool SetQuestPrefab(std::uint64_t prefab, bool on) {
