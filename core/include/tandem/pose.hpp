@@ -203,6 +203,18 @@ struct CallBody {
 };
 inline constexpr float kCallWalk = 2.3f, kCallWalkUntil = 2.8f;
 bool HoldsCall(const CallBody &body);
+// Free for it this long before the hand goes up, down at once: a V that walked
+// and ran by turns behind its partner raised a hand halfway and dropped it every
+// 2 s (292 times in a session, 2027-01-01).
+inline constexpr double kCallSettle = 1.2;
+class CallTurn {
+public:
+  // `was`: it is in the pose; `free`: HoldsCall; `now`: seconds, any clock.
+  bool Next(bool was, bool free, double now);
+
+private:
+  double m_since{-1.0}; // free since (negative: it is not)
+};
 // How far into it, `seconds` later: in across kCallIn, out across kCallOut.
 inline constexpr float kCallIn = 0.6f, kCallOut = 0.2f;
 float CallWeight(float weight, bool holds, float seconds);

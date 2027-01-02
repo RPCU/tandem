@@ -586,6 +586,16 @@ bool HoldsCall(const CallBody &body) {
          body.speed <= (body.was ? kCallWalkUntil : kCallWalk);
 }
 
+bool CallTurn::Next(bool was, bool free, double now) {
+  if (!free) {
+    m_since = -1.0;
+    return false;
+  }
+  if (m_since < 0.0)
+    m_since = now;
+  return was || now - m_since >= kCallSettle;
+}
+
 float CallWeight(float weight, bool holds, float seconds) {
   const float step = std::max(seconds, 0.f) / (holds ? kCallIn : kCallOut);
   return std::clamp(weight + (holds ? step : -step), 0.f, 1.f);
