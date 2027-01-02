@@ -488,6 +488,7 @@ public class TandemTradeTable {
   private func HideAsk() -> Void {
     if this.m_askedBy != 0u {
       this.Hint(false, "");
+      TandemNoticeLine.End("trade");
     }
     this.m_askedBy = 0u;
     this.m_held = false;

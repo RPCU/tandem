@@ -1248,7 +1248,7 @@ public class TandemStorySystem extends ScriptableSystem {
     return IsDefined(system) ? system.PuppetOf(player) : null;
   }
 
-  // The HUD's warning line (Text.reds).
+  // A short message (Text.reds).
   public func Notice(key: String, opt a: String, opt b: String) -> Void {
     TandemText.Notice(this.GetGameInstance(), key, a, b);
   }
@@ -1415,7 +1415,7 @@ public class TandemStorySystem extends ScriptableSystem {
           break;
         case 48:
           // The host passed a point of no return: said once a session (GuestJoin), in the
-          // warning line (story-coop.md, decision 5).
+          // short message (story-coop.md, decision 5).
           if !this.m_isHost && !this.m_noReturnTold {
             this.m_noReturnTold = true;
             TandemNative.Log("story: the host passed a point of no return: the ending follows, its credits send us home");

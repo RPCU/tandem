@@ -260,7 +260,7 @@ public class VmVisibility extends TandemVisibility {
 
 // A notice is recorded (its key, its English with {1} {2} filled), not shown.
 @replaceMethod(TandemText)
-public static func Say(game: GameInstance, kind: SimpleMessageType, seconds: Float, key: String, text: String, english: String) -> Void {
+public static func Say(game: GameInstance, kind: SimpleMessageType, seconds: Float, key: String, text: String, english: String, opt about: String) -> Void {
   TandemVmSetInt("notices", TandemVmGetInt("notices") + 1);
   TandemVmSetStr("notice", s"\(key): \(english)");
   TandemVmSetInt("noticeKind", EnumInt(kind));

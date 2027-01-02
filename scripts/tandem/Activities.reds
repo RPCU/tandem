@@ -842,6 +842,7 @@ public class TandemActivities {
   private func HidePrompt() -> Void {
     if IsDefined(this.m_prompt) && this.m_prompt.shown {
       this.Hint(false, "");
+      TandemNoticeLine.End("skip");
     }
     this.m_prompt = null;
     if this.m_listening {

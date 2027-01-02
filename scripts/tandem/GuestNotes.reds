@@ -96,7 +96,6 @@ public class TandemGuestNotes {
     this.m_saidPicks = false;
   }
 
-  // 8 s: the HUD's warning line, not the side toast (a line of 30 letters).
   private func Say(key: String) -> Void {
     TandemText.NoticeAs(this.m_story.GetGameInstance(), SimpleMessageType.Neutral, 8.0, key, this.m_story.NameOf(this.m_story.HostPlayer()));
   }

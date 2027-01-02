@@ -97,13 +97,14 @@ public abstract class TandemServiceCommands {
       TandemDegraded.LogRegistry();
       return true;
     }
-    // (test) Three warnings said at once: the line shows one message, so
-    // each gets its turn (TandemNoticeLine; scenario notices-line).
+    // (test) Three said at once that must be read: each gets its turn
+    // (TandemNoticeLine; scenario notices-line), a technical one none.
     if Equals(command, "notices line") {
       TandemNoticeLine.Clear();
       TandemCoop.Notice(system.GetGameInstance(), "Saves-Failed");
-      TandemCoop.Notice(system.GetGameInstance(), "Saves-WhenYouCan");
-      TandemCoop.Notice(system.GetGameInstance(), "Exit-NotSaved");
+      TandemCoop.Notice(system.GetGameInstance(), "Story-NotRestored");
+      TandemCoop.Notice(system.GetGameInstance(), "HostWorld-Held");
+      TandemCoop.Notice(system.GetGameInstance(), "Scaling-On");
       return true;
     }
     if Equals(command, "degraded reset") {

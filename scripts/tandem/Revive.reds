@@ -2675,7 +2675,7 @@ public class TandemRevive {
     return StrLen(name) > 0 ? name : s"player \(p)";
   }
 
-  // The HUD's warning line (Text.reds).
+  // (Text.reds: which of these show, and when.)
   private func Notice(kind: SimpleMessageType, key: String, opt a: String) -> Void {
     TandemText.NoticeAs(this.m_game, kind, 5.0, key, a);
   }

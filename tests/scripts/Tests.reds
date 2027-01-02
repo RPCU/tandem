@@ -40,12 +40,33 @@ public class VmStubs {
     return Cast<Float>(us);
   }
 
-  // The warning line is free in every test: a notice is written at once.
-  public static func TandemNoticeLine_Push(key: String, text: String, kind: Int32, seconds: Float, importance: Int32) -> Bool {
+  // Every notice waits for the line, which hands out none: the tests read the log.
+  public static func TandemNoticeLine_Push(key: String, text: String, about: String, seconds: Float, level: Int32) -> Int32 {
+    return 3;
+  }
+
+  public static func TandemNoticeLine_Idle() -> Bool {
     return true;
   }
 
-  public static func TandemNoticeLine_Next() -> TandemNoticeNext {
+  public static func TandemNoticeLine_End(family: String) -> Void {}
+
+  // The signs at the top, as steady as what they are asked.
+  public static func TandemNoticeLine_UnseenSign(on: Bool) -> Bool {
+    return on;
+  }
+
+  public static func TandemNoticeLine_WatchedSign(on: Bool) -> Bool {
+    return on;
+  }
+
+  public static func TandemNoticeLine_CardDue(key: String) -> Bool {
+    return true;
+  }
+
+  public static func TandemNoticeLine_EndSigns() -> Void {}
+
+  public static func TandemNoticeLine_Next(holds: Int32) -> TandemNoticeNext {
     let none: TandemNoticeNext;
     return none;
   }
