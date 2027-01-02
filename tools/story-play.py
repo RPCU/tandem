@@ -19,6 +19,7 @@ screenshots), and the whole run is a timeline of what each showed.
   tools/story-play.py stage NAME    the host's one save is that stage's
   tools/story-play.py both TEXT     a command to both; host|guest TEXT: to one
   tools/story-play.py look [NAME]   the state line and a screenshot of both
+  tools/story-play.py walk host|guest X Y Z   its V there on foot
   tools/story-play.py stop | restore   both games stopped; restore: then the
         instances' own saves put back
 
@@ -42,6 +43,8 @@ ROOT = "/data/Steam/tandem-instances"
 BACKUP = f"{ROOT}/saves-backup-2026-11-21/Cyberpunk 2077"
 SAVES = "compatdata/pfx/drive_c/users/steamuser/Saved Games/CD Projekt Red/Cyberpunk 2077"
 OUT = Path.home() / ".cache/tandem/heist"
+# What an objective needs beyond going there: where V stands, what it scans.
+SCANS = {"find_entry_point": ((-2203.7, 1790.0, 163.1), (-2203.99, 1792.84, 163.3))}
 PREFER = re.compile(r"let's go|let's do|I'm ready|Ready", re.I)
 RING = [(0, 0), (1.3, 0), (-1.3, 0), (0, 1.3), (0, -1.3), (1.0, 1.0), (-1.0, -1.0), (2.2, 0), (-2.2, 0)]
 F, C, SPACE, ESC = 33, 46, 57, 1
@@ -127,6 +130,41 @@ def last(lines, what):
         if what in line:
             return line.split(what, 1)[1].strip()
     return ""
+
+
+def place(game):
+    said = last(ask([game], {game.name: ["test story state"]}, 0.15)[game.name], "test story state: at ")
+    return [float(v) for v in said.split()[:3]] if said else None
+
+
+def walk(game, x, y, z, within=1.2, limit=60):
+    """Its V on foot along the game's own navmesh way, by the W key, its eyes
+    on the next turn: what fires the areas a teleport jumps over."""
+    begun, still, before = time.time(), 0, None
+    while time.time() - begun < limit:
+        here = place(game)
+        if not here:
+            continue
+        if abs(here[0] - x) + abs(here[1] - y) < within:
+            return True
+        still = still + 1 if before and abs(here[0] - before[0]) + abs(here[1] - before[1]) < 0.15 else 0
+        if still > 5:
+            return False
+        before = here
+        way = last(ask([game], {game.name: [f"test query walk {x} {y} {z}"]}, 0.15)[game.name], " = ")
+        turns = [[float(v) for v in t.split()] for t in way.split("|")] if way and way != "none" else [[x, y, z]]
+        ahead = [t for t in turns if abs(t[0] - here[0]) + abs(t[1] - here[1]) > 0.8] or [[x, y, z]]
+        far = ((ahead[0][0] - here[0]) ** 2 + (ahead[0][1] - here[1]) ** 2) ** 0.5
+        ask([game], {game.name: [f"test story look {ahead[0][0]} {ahead[0][1]} {ahead[0][2] + 1.5}"]}, 0.45)
+        game.sh("hold", f"{min(2.0, max(0.3, far / 3)):.1f}", "17", check=False)
+    return False
+
+
+def scan(game, stand, at):
+    ask([game], {game.name: ["teleport {} {} {}".format(*stand)]}, 1)
+    run("tools/instance.sh", "xdo", game.name, "keydown", "23", check=False)
+    ask([game], {game.name: ["test story look {} {} {}".format(*at)]}, 4)
+    run("tools/instance.sh", "xdo", game.name, "keyup", "23", check=False)
 
 
 def setup(host_save, guest_save):
@@ -237,6 +275,11 @@ def play(args):
             if pin and (pin_was is None or abs(float(pin[1]) - pin_was[0]) + abs(float(pin[2]) - pin_was[1]) > 3):
                 pin_was = (float(pin[1]), float(pin[2]))
                 moved = time.time() if time.time() - moved > 20 else moved
+        wants = next((SCANS[k] for k in SCANS if k in goal.split(" | ")[0]), None)
+        if wants and time.time() - max(moved, jumped) > args.jump:
+            jumped = time.time()
+            say("   the host scans")
+            scan(host, *wants)
         state = shown.get("Hfull", "")
         hubs = re.search(r"hubs( \[.*\])", state)
         if hubs:
@@ -265,7 +308,12 @@ def play(args):
                 # Onto the marker first, then around it, its eyes on it: an
                 # interaction is offered from some sides only (the cab's door).
                 x, y, z = re.search(r" (-?\d+\.\d+) (-?\d+\.\d+) (-?\d+\.\d+) ", now).groups()
-                dx, dy = RING[ring % len(RING)]
+                if ring < args.walks and walk(host, float(x), float(y), float(z) - 1.6, 2.0, 15):
+                    jumped = time.time()
+                    ring += 1 if float(away[1]) < 5 else 0
+                    say(f"   the host walked to its marker ({away[1]} m)")
+                    continue
+                dx, dy = RING[max(0, ring - args.walks) % len(RING)]
                 ring += 1
                 here = float(state.split()[3])
                 floor = here if abs(here - float(z)) < 2.5 else float(z)
@@ -321,8 +369,8 @@ def restore():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("verb", choices="setup start join play keep stage both host guest look stop restore".split())
-    parser.add_argument("text", nargs="*")
+    parser.add_argument("verb", choices="setup start join play keep stage both host guest walk look stop restore".split())
+    parser.add_argument("text", nargs="*", help="(a negative number after --)")
     parser.add_argument("--host", default="ManualSave-2")
     parser.add_argument("--guest", default="ManualSave-15")
     parser.add_argument("--only", default="")
@@ -330,6 +378,7 @@ def main():
     parser.add_argument("--minutes", type=float, default=20)
     parser.add_argument("--stuck", type=float, default=150)
     parser.add_argument("--jump", type=float, default=25, help="seconds idle before the host goes to its marker (0: never)")
+    parser.add_argument("--walks", type=int, default=3, help="tries on foot before it is put there")
     parser.add_argument("--out", default="")
     parser.add_argument("--no-compare", dest="compare", action="store_false")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -355,6 +404,11 @@ def main():
         ask(games, {})
         for name, lines in ask(games, {g.name: [text] for g in games}, 1.5).items():
             print("\n".join(f"{name} {line[:300]}" for line in lines[-25:]))
+    elif args.verb == "walk":
+        who, *to = args.text
+        game = Game({"host": HOST, "guest": GUEST}[who])
+        ask([game], {})
+        print("there" if walk(game, *map(float, to)) else "not there", place(game))
     elif args.verb == "stop":
         for name in (HOST, GUEST):
             Game(name).sh("stop", check=False)
