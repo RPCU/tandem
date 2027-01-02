@@ -352,7 +352,9 @@ def keep(name):
     host = Game(HOST)
     before = remote(f"ls -t '{ROOT}/{HOST}/{SAVES}'").split("\n")[0]
     said = ask([host], {HOST: [f"test story save {name}"]}, 6)[HOST]
-    print(last(said, "test story save: ") or "no answer")
+    answer = last(said, "test story save: ") or "no answer"
+    if answer != "asked":
+        sys.exit(f"not kept: {answer}")
     print(
         remote(f"""cd '{ROOT}/{HOST}'; s='{SAVES}'; n=$(ls -td "$s"/*/ | head -1); sleep 2; mkdir -p run/story-saves/stages
         rm -rf 'run/story-saves/stages/{name}'; cp -rp "$n" 'run/story-saves/stages/{name}'; echo "$(basename "$n") (before: {before}) kept as {name}, $(stat -c %y "$n/sav.dat" | cut -c12-19)" """).strip()

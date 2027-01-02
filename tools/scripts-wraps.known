@@ -224,6 +224,7 @@ PhoneSystem.OnUsePhone ba9f48211ba6 2.51
 PhoneSystem.SetPhoneFact e022b8b477b0 2.51
 PickUpEvents.OnEnter a4b6d910cf3c 2.51
 PingSquadEffector.MarkSquad 255333a0aee8 2.51
+PlayerPuppet.OnCarHitPlayer 56d5867d939d 2.51
 PlayerPuppet.OnDeath bb745cdf70f2 2.51
 PlayerPuppet.OnDodgeToAvoidCombatEvent 7ea545ff41ad 2.51
 PlayerPuppet.OnItemAddedToInventory c9df11f0f5eb 2.51

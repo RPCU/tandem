@@ -669,7 +669,8 @@ public class TandemTransit {
     let player = GetPlayer(this.m_game);
     let carId = system.CarOf(asker);
     let car = TandemTraffic.Body(this.m_game, carId);
-    if !IsDefined(player) || !IsDefined(car) {
+    // (In the host's eyes meanwhile: our V is put aside, no companion.)
+    if !IsDefined(player) || !IsDefined(car) || TandemStorySystem.Watches(this.m_game) {
       return;
     }
     let name = this.NameOf(asker);

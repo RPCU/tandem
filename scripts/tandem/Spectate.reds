@@ -111,6 +111,10 @@ public class TandemSpectate {
   private let m_asking: Bool;
   // "Stop watching" in this moment of the host's: asked, not taken, until it ends.
   private let m_left: Bool;
+  // Its eyes taken for the player (TakeTalk), and since when the talk that held
+  // the host lets it walk (0: it holds it).
+  private let m_took: Bool;
+  private let m_walksAt: Float;
   // We watch from where we are, no moment of ours (not in the host's company):
   // our V stands there, seen, and can be hurt, as at a camera it took over.
   private let m_alive: Bool;
@@ -357,6 +361,7 @@ public class TandemSpectate {
       TandemNative.Log(s"spectate: still watching, now \(TandemSpectate.Why(why))");
       this.m_why = why;
     }
+    this.GiveTalkBack(tier, hostRiding, now);
     if this.m_watching {
       this.Park(player);
       // Carried only once the picture is the host's: our own eyes never see
@@ -427,8 +432,33 @@ public class TandemSpectate {
       this.m_left = false;
     } else if tier >= 3 && this.InCompany() && !this.m_left && !this.m_watching && !this.m_asking && !this.m_finishing && TandemStory.PostureOffer() == 3 {
       TandemStory.PostureTaken(3);
+      this.m_took = true;
       TandemNative.Log("spectate: the host's conversation holds it in place: its eyes");
     }
+  }
+
+  // Given back as the host walks again (tier 2 and under, on foot, 2 s): what was
+  // taken for the player is not its choice to undo. (Out of the cab at Konpeki the
+  // guest stayed in its eyes until it pressed, 49 s on: 2027-01-02.)
+  // script logic: TakeTalk's other half
+  private func GiveTalkBack(tier: Int32, hostRiding: Bool, now: Float) -> Void {
+    if !this.m_took || !this.m_watching || this.m_why != 7 || tier >= 3 || hostRiding {
+      this.m_walksAt = 0.0;
+      return;
+    }
+    if this.m_walksAt == 0.0 {
+      this.m_walksAt = now;
+    } else if now - this.m_walksAt >= 2.0 && TandemStory.SpectateLeave() {
+      TandemNative.Log("spectate: the host walks again: our own V back");
+      this.Finish(true);
+    }
+  }
+
+  // Our V is carried in the host's car while we watch.
+  public static func PutAside(game: GameInstance) -> Bool {
+    let story = TandemStorySystem.Get(game);
+    let spectate = IsDefined(story) ? story.Spectate() : null;
+    return IsDefined(spectate) && spectate.m_carried;
   }
 
   // Only asked: our V is not parked (Story.reds UpdateHolds).
@@ -871,6 +901,7 @@ public class TandemSpectate {
       return;
     }
     this.m_watching = false;
+    this.m_took = false;
     this.m_gaze.End();
     let player = GetPlayer(this.m_game);
     if IsDefined(player) && this.m_listening {
@@ -1533,4 +1564,15 @@ public class TandemSpectate {
     }
     TandemNative.Log(s"spectate: on \(TandemStory.SpectateOn()), host moment \(this.m_moment) (reasons \(this.m_reasons), to watch \(TandemStory.SpectateHostWatch())), test \(TandemStory.SpectateTestOn()), in the host's moment \(TandemStory.SpectateShared()), watching \(this.m_watching) (why: \(TandemSpectate.Why(this.m_why))), camera \(this.m_cameraLive ? "the host's" : "ours"), carried \(this.m_followed)\(this.m_carried ? " (in the host's vehicle)" : ""), host's head hidden \(this.m_headHidden), spectators:\(StrLen(spectators) > 0 ? spectators : " none")");
   }
+}
+
+// Our V put aside in the host's car as we watch: no car knocks it down (its copy
+// did every 5 s all along the ride to Konpeki, told to the others, 2027-01-02).
+// job thread safe: it only reads
+@wrapMethod(PlayerPuppet)
+protected cb func OnCarHitPlayer(evt: ref<OnCarHitPlayer>) -> Bool {
+  if TandemSpectate.PutAside(this.GetGame()) {
+    return false;
+  }
+  return wrappedMethod(evt);
 }
