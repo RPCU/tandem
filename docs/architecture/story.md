@@ -322,8 +322,8 @@ signals dropped`: more than 4096 held, or a give-back that could not
     on a guest's, the host's and the other guests'. A player's own cursor
     is the widget's own selection. Live: a cursor move is a `ChoiceCursor`
     (`kCursorHover`), already sent both ways and relayed by the host (no
-    protocol change); each game also says where its cursor starts when a
-    hub opens (the host its `SelectedIndex`, a guest 0). The host still
+    protocol change); the host also says where its cursor starts when a hub
+    opens (its `SelectedIndex`), a guest nothing until it moves its own. The host still
     decides alone, nothing waits. The suggestion's notice ("NAME suggests:
     OPTION", `Dialogue-Suggests`) is shown only when the host's hub is not
     on screen (a menu, the HUD hidden). How: the game's choice widget
@@ -805,11 +805,11 @@ test watch|play|off`.
       `Device.ExecuteAction(action, executor)` (prompts and screens alike)
       and `Inventory.OnInteractionUsed` (an item taken from a placed
       container or lying in the world: asked only for a quest prop, tag
-      `Quest` or a keycard; other loot is per player).
+      `Quest` or a keycard; other loot is its list's, `loot.md`).
     - _What the guest's own copy does meanwhile_: it does it at once, for
       feel (the press, the pick-up), because every local effect on the
       host's objects is mirrored state the host's word overrides (devices),
-      per player (loot), or deduplicated (quest props, `loot.md`). A
+      claimed (loot), or deduplicated (quest props, `loot.md`). A
       device's change is not said meanwhile (`TandemDevices.Hold`): if the
       host performs it, the host's V's doing is the device's state (a toggle
       is never applied twice); if not, it is asked of the host the usual

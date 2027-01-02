@@ -167,7 +167,7 @@ The owner simulates; everyone else displays.
 | an NPC's scaling for the players near it (health, poise, armour) | the NPC's owner, by the host's rule | proxies carry the same modifiers (`NpcScale`; `architecture/npcs.md`) |
 | a boss's scripted state: its phase effects, invulnerable windows, weak spots | the boss's game (pinned: the host for the story's) | every proxy wears the same effects and weak spots, its own copy of the boss's component reacting to them; the game's own boss bar on every HUD near the fight (`BossState`; `architecture/bosses.md`) |
 | an NPC's attitude to each V (hostile, neutral, friendly) | the NPC's owner (its AI: provoked, a gang's, police, calmed) | every proxy takes the same towards every V, both ways, when the owner's word changes (`NpcAttitude`; `architecture/npcs.md`, "Attitudes") |
-| loot: corpses and containers | each player's game | rolled per player: each loots their own copy |
+| loot: containers, loose items; corpses and what they drop | host; the NPC's owner | one list, every copy holds it; the first taker has it (`LootList`, `LootTaken`; `architecture/loot.md`) |
 | items a V drops on purpose | host | lie in every game; the first pickup keeps it |
 | a V's pings, tags, link consent, waypoint | that player's game | shown; tags only to players linked with it (`architecture/comms.md`) |
 | quest and important items, rewards | every player's own V | whoever gets one, every V gets it; a guest gives the host's quest props (tag `Quest`, keycards) back when it leaves, and keeps iconics and rewards |
@@ -341,7 +341,7 @@ plugin") and its open problems.
 - `combat.md`: hits, outcomes, game rules for every hit, quickhacks.
 - `combat-coverage.md`: every way of fighting (weapon classes, melee, block and parry, throwables, grenades, launchers, cyberware, quickhacks, environment, finishers) by attacker and target, with its state and evidence; thrown objects' copies, friendly fire, NPC melee at a guest, companions.
 - `stealth.md`: takedowns, finishers, carried bodies, "the player" reactions, per-player detection.
-- `loot.md`: per-player loot, dropped items, quest items.
+- `loot.md`: one loot for every player, dropped items, quest items.
 - `props.md`: physics props: which ones are shared (placed props something moved, near a V; debris with no shared name is not) and why, the area owner's motion and rest, a push asked of the owner, the session's record of rests, budget, consistency.
 - `devices.md`: doors, lifts, cameras, turrets, the alarm, access points, computers, barrels, media and other devices: the host's word, a guest's own copy first, revisions, digest, a guest's world put back after; glass and breakable scenery (a break told and replayed), a turret's fire (the host's turret's aim and shots drawn on every copy).
 - `revive.md`: down, revive, respawn, shared game over.

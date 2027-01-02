@@ -1431,6 +1431,25 @@ struct NetThread::Impl {
                 log::Info("loot: world item {} stack {} taken by player {}", e.taken.id,
                           e.taken.stack, e.taken.taker);
                 runtime.PushLoot(e.taken);
+              } else if constexpr (std::is_same_v<E, events::LootListed>) {
+                log::Debug("loot: thing {}:{:x} holds {} stack(s)",
+                           static_cast<int>(e.list.what.kind), e.list.what.id,
+                           e.list.stacks.size());
+                runtime.PushLoot(e.list);
+              } else if constexpr (std::is_same_v<E, events::LootTakenBy>) {
+                log::Info("loot: player {} took {:#x} x{} of thing {}:{:x}{}", e.taken.taker,
+                          e.taken.item.record, e.taken.item.quantity,
+                          static_cast<int>(e.taken.what.kind), e.taken.what.id,
+                          e.taken.refused > 0
+                              ? std::format(" ({} of a claim refused)", e.taken.refused)
+                              : "");
+                runtime.PushLoot(e.taken);
+              } else if constexpr (std::is_same_v<E, events::LootAsked>) {
+                // A body's owner answers; a placed thing, our own game
+                // (HearSharedLoot: a list with flags is a question).
+                if (!e.body)
+                  runtime.PushLoot(
+                      proto::LootList{.what = e.what, .flags = proto::kLootInsist, .stacks = {}});
               } else if constexpr (std::is_same_v<E, events::SharedItemFrom>) {
                 log::Info("loot: player {} shares item {:#x} x{} ({}, npc {})", e.item.player,
                           e.item.item.record, e.item.item.quantity,
@@ -2265,6 +2284,14 @@ struct NetThread::Impl {
           endpoint->TakeWorldItem(taken->id, taken->stack);
         else if (const auto *shared = std::get_if<proto::SharedItem>(&message))
           endpoint->SendSharedItem(*shared);
+        else if (auto *list = std::get_if<proto::LootList>(&message)) {
+          // An addition of nothing: our world has no such thing.
+          if (list->flags == proto::kLootAdd && list->stacks.empty())
+            endpoint->LootAbsent(list->what);
+          else
+            endpoint->OfferLoot(std::move(*list));
+        } else if (const auto *claim = std::get_if<proto::LootTaken>(&message))
+          endpoint->TakeLoot(*claim);
       }
       if (auto vitals = runtime.TakeLocalVitals()) {
         lastVitals = *vitals;

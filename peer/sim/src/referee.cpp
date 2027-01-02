@@ -148,6 +148,10 @@ TANDEM_SAID_BY(Either, RegroupAnswer)
 TANDEM_SAID_BY(Either, LinkDecline)
 TANDEM_SAID_BY(Either, WorldItem)
 TANDEM_SAID_BY(Either, WorldItemTaken)
+// What a thing holds: a guest asks with its own copy's, the host says the
+// list; a claim, and who took it.
+TANDEM_SAID_BY(Either, LootList)
+TANDEM_SAID_BY(Either, LootTaken)
 TANDEM_SAID_BY(Either, SharedItem)
 TANDEM_SAID_BY(Either, Vitals)
 TANDEM_SAID_BY(Either, Revive)
@@ -393,7 +397,7 @@ p::PlayerId *SenderOf(p::Message &message) {
           return &m.player;
         else if constexpr (std::is_same_v<M, p::WorldItem>)
           return &m.dropper;
-        else if constexpr (std::is_same_v<M, p::WorldItemTaken>)
+        else if constexpr (std::is_same_v<M, p::WorldItemTaken> || std::is_same_v<M, p::LootTaken>)
           return &m.taker;
         else if constexpr (std::is_same_v<M, p::PlayerState> || std::is_same_v<M, p::PoseState> ||
                            std::is_same_v<M, p::Appearance> || std::is_same_v<M, p::Held> ||
@@ -989,6 +993,8 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
         m_askedOnDead.insert(key);
     } else if (const auto *taken = std::get_if<p::WorldItemTaken>(&message)) {
       m_claimed.insert({taken->id, taken->stack});
+    } else if (const auto *loot = std::get_if<p::LootTaken>(&message)) {
+      ++m_lootClaimed[{loot->what, loot->item.record, loot->item.seed}];
     } else if (const auto *hack = std::get_if<p::NpcHack>(&message)) {
       m_uploads.insert({hack->npc, hack->action});
     } else if (const auto *ping = std::get_if<p::Ping>(&message)) {
@@ -1471,7 +1477,8 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = m.tier <= 5;
         } else if constexpr (std::is_same_v<M, p::StoryGates>) {
           inRange = (m.flags & ~p::kGateFlags) == 0;
-        } else if constexpr (std::is_same_v<M, p::OwnGig>) {
+        } else if constexpr (std::is_same_v<M, p::OwnGig> || std::is_same_v<M, p::LootList> ||
+                             std::is_same_v<M, p::LootTaken>) {
           inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::WorldPrefabs>) {
           inRange = m.prefabs.size() <= p::kMaxWorldPrefabs;
@@ -2361,6 +2368,11 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
       Add("ids.unknown-item", std::format("player {} claims stack {} of world item {}, which "
                                           "never lay in the world",
                                           from, taken->stack, taken->id));
+  } else if (const auto *loot = std::get_if<p::LootTaken>(&message)) {
+    if (!m_loot.contains(loot->what))
+      Add("ids.unknown-loot",
+          std::format("player {} claims {:#x} of thing {}:{:#x}, which no list names", from,
+                      loot->item.record, static_cast<int>(loot->what.kind), loot->what.id));
   } else if (const auto *resync = std::get_if<p::ResyncRequest>(&message)) {
     for (std::uint8_t bit = 0; bit < 4; ++bit) {
       if (!(resync->domains & (1u << bit)))
@@ -3169,6 +3181,35 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
                   std::format("stack {} of world item {} went to player {} and to player {}",
                               m.stack, m.id, before, m.taker));
           }
+        } else if constexpr (std::is_same_v<M, p::LootList>) {
+          if (m.flags != 0)
+            Add("authority.loot-ask-back",
+                std::format("the host sent an ask (flags {:#x}) for thing {}:{:#x}: it says lists",
+                            m.flags, static_cast<int>(m.what.kind), m.what.id));
+        } else if constexpr (std::is_same_v<M, p::LootTaken>) {
+          NeedPlayer(m.taker, name);
+          // A refusal (nothing of it given), or a grant to us: our claim's answer.
+          if (m.item.quantity == 0 || m.taker == m_self) {
+            const auto asked = m_lootClaimed.find({m.what, m.item.record, m.item.seed});
+            if (asked == m_lootClaimed.end() || asked->second == 0) {
+              Add("reply.unasked",
+                  std::format("the host answered a claim on {:#x} of thing {}:{:#x} that we never "
+                              "made",
+                              m.item.record, static_cast<int>(m.what.kind), m.what.id));
+              return;
+            }
+            --asked->second;
+          }
+          // More of it given than the list it told us had.
+          if (const auto list = m_loot.find(m.what); list != m_loot.end()) {
+            const auto left = list->second.find({m.item.record, m.item.seed});
+            const auto had = left == list->second.end() ? 0u : left->second;
+            if (m.item.quantity > had)
+              Add("oneshot.loot-taken-twice",
+                  std::format("player {} took {} of {:#x} from thing {}:{:#x}, which had {} left",
+                              m.taker, m.item.quantity, m.item.record,
+                              static_cast<int>(m.what.kind), m.what.id, had));
+          }
         } else if constexpr (std::is_same_v<M, p::SharedItem>) {
           notOurs(m.player);
           if (m.kind == p::kSharedOnCorpse)
@@ -3573,6 +3614,20 @@ void Referee::Note(const p::Message &message, bool sent) {
           if (const auto known = m_items.find(m.id);
               known != m_items.end() && m.stack < known->second.size())
             known->second[m.stack] = m.taker;
+        } else if constexpr (std::is_same_v<M, p::LootList>) {
+          if (!hostsWord)
+            return;
+          auto &left = m_loot[m.what];
+          left.clear();
+          for (const auto &stack : m.stacks)
+            left[{stack.item.record, stack.item.seed}] += stack.item.quantity;
+        } else if constexpr (std::is_same_v<M, p::LootTaken>) {
+          if (!hostsWord)
+            return;
+          if (const auto list = m_loot.find(m.what); list != m_loot.end())
+            if (const auto left = list->second.find({m.item.record, m.item.seed});
+                left != list->second.end())
+              left->second -= std::min(left->second, m.item.quantity);
         } else if constexpr (std::is_same_v<M, p::Regroup>) {
           if (sent && m.from == m_self)
             m_offers = std::max(m_offers, m.offer);

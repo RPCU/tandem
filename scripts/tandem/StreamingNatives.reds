@@ -76,6 +76,8 @@ public abstract class TandemStreamKind {
   // Our V picked on the radio wheel or popup (QuickSlotsManager
   // .SendRadioEvent; Radio.reds: a passenger's own pick is kept).
   public static func RadioPick() -> Int32 { return 11; }
+  // A container or a loose item of the world came in (SharedLoot.reds).
+  public static func LootPlace() -> Int32 { return 12; }
 }
 
 // The point queues (kPointKinds in the .cpp).
@@ -155,4 +157,7 @@ public abstract class TandemObjectKind {
   // a: its quantity; b: 1 a quest's prop; Loot.reds Added, from
   // PlayerPuppet.OnItemAddedToInventory).
   public static func ItemAdded() -> Int32 { return 4; }
+  // An NPC fell, dead or knocked out (object: a TandemFellNews: what it held;
+  // SharedLoot.reds).
+  public static func Fell() -> Int32 { return 5; }
 }

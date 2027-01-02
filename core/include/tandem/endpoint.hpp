@@ -15,6 +15,7 @@
 #include "tandem/interact.hpp"
 #include "tandem/ledger.hpp"
 #include "tandem/listen.hpp"
+#include "tandem/loot.hpp"
 #include "tandem/mods.hpp"
 #include "tandem/netcode.hpp"
 #include "tandem/pose.hpp"
@@ -345,6 +346,21 @@ struct WorldItemTakenBy {
 // host NPC's corpse). Never reported for our own.
 struct SharedItemFrom {
   proto::SharedItem item;
+};
+// What a thing holds, one list for every player (tandem/loot.hpp): the
+// session's list of one our game asked about; who took what of it (our own
+// claims included: `taker` us, or `refused`); and (host) a guest asks about
+// one the session has no list of: our game answers with what its own copy
+// holds (OfferLoot) or that it has none (LootAbsent).
+struct LootListed {
+  proto::LootList list;
+};
+struct LootTakenBy {
+  proto::LootTaken taken;
+};
+struct LootAsked {
+  proto::LootKey what;
+  bool body{}; // its owner's word is awaited: nothing to answer
 };
 // Down and out. Another player's V went up, down or out (never our own; a
 // player who leaves is forgotten without one).
@@ -758,7 +774,8 @@ using SessionEventVariant = std::variant<
     events::DeviceFired, events::TurretHeld, events::LinkDeclined, events::TurretRefused,
     events::TrafficHacked, events::RemoteHitTaken, events::HostNpcVoice, events::PropsMoved,
     events::PropRested, events::PropPushed, events::DeviceHacked, events::Listened,
-    events::PropPushRefused, events::PlayerAway, events::RemoteOptics>;
+    events::PropPushRefused, events::PlayerAway, events::RemoteOptics, events::LootListed,
+    events::LootTakenBy, events::LootAsked>;
 // Its copies, moves and conversions compiled in session_event.cpp only, as
 // proto::Message's (tandem/closed_variant.hpp).
 using SessionEvent = ClosedVariant<SessionEventVariant>;
@@ -1196,6 +1213,13 @@ public:
   // (a claim: the host grants the first one). Each comes back as an event.
   void DropWorldItem(proto::WorldItem item);
   void TakeWorldItem(proto::WorldItemId id, std::uint8_t stack);
+  // One loot for every player: what our copy of a thing holds (an ask; the
+  // word of who decides of it), host: that our world has no such thing, and
+  // what our V took of it (a claim: each comes back as an event).
+  void OfferLoot(proto::LootList list);
+  void LootAbsent(proto::LootKey what);
+  void TakeLoot(proto::LootTaken taken);
+  const loot::Book &Loot() const { return m_loot; }
   // Loot: our V got a quest or important item, or (host) one lies on our
   // NPC's corpse: every other player gets it.
   void SendSharedItem(proto::SharedItem item);
@@ -2421,6 +2445,12 @@ private:
   // stack taken (by anyone, or by nobody: gone).
   void KeepWorldItem(const proto::WorldItem &item);
   void KeepWorldItemTaken(const proto::WorldItemTaken &taken);
+  // Host: what is left in each container, body and loose thing.
+  loot::Book m_loot;
+  void HearLoot(proto::PlayerId from, const proto::LootList &list, std::vector<SessionEvent> &out);
+  void TellLoot(const proto::LootKey &what, std::vector<SessionEvent> &out);
+  void SendTo(proto::PlayerId to, const proto::Message &message);
+  void ClaimLoot(proto::PlayerId player, proto::LootTaken claim, std::vector<SessionEvent> &out);
   void ClaimWorldItem(proto::PlayerId player, proto::WorldItemId id, std::uint8_t stack,
                       std::optional<net::PeerId> peer, std::vector<SessionEvent> &out);
   // Down and out: our V's life, and everyone's (host: the record for late

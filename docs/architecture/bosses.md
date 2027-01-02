@@ -138,7 +138,7 @@ spot scaling`. The factor follows `enemy_scaling_health`, the host's.
   dead, and is dropped from the boss's threats while down; the fight is
   lost only when every V is down or out; a partner revives it.
 - **Death, loot, credit.** The killer's game gets the kill (on-kill perks,
-  XP); loot is rolled per player, quest items shared (`loot.md`); a boss's
+  XP); loot is one list, the first taker's, quest items everyone's (`loot.md`); a boss's
   defeat and its quest outcome (spare, kill, the finisher) are the host's
   quest's; the boss finisher on a defeated proxy goes to the host
   (`Takedowns.reds`, kind Animate).

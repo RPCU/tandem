@@ -2,19 +2,73 @@
 
 ## Inside the plugin
 
-- **Loot** (`scripts/tandem/Loot.reds`, decided 2026-11-18): **per-player
-  loot.** Every corpse and container is looted by each player in their own
-  game, rolled from its loot tables by that game's V (its level, its
-  perks): nobody takes from the other, and a body one player emptied is
-  still full for the other. No item crosses the network for a corpse: the
-  host's loot never appears on a guest. The host's NPCs roll their loot
-  when they die, as in solo; a guest's proxy, killed by the host's word,
-  dies the game's way and its death rolls the guest's own loot from the
-  real NPC's record (`NPCPuppet.OnIncapacitated` → `ProcessLoot`); a
-  second later tandem checks that it did (and rolls it the save-load way
-  if not). **Weapons** an enemy drops at death are part of its loot, so
-  per player too: each game's corpse drops what its copy holds (sharing
-  them would make players race for the enemy's gun). **Quest and
+- **Shared loot** (decided by the user 2027-01-02, in place of the
+  "per-player loot" of 2026-11-18; `scripts/tandem/SharedLoot.reds`, rules
+  in core: `tandem/loot.hpp`, `tests/loot_test.cpp`; not yet run in game):
+  what a container, a corpse, its bag, a loose item of the world or the gun
+  an enemy drops holds is **one list for every player**, and who takes
+  something first has it: gone for everybody, from an open loot window too.
+  Ammunition, eddies, "take all", what a V eats or reads on the spot count
+  as taken.
+  - **Whose list**: a container's or loose item's, the host's; a corpse's
+    (a knocked-out body's too) and what fell from it, its NPC's owner's. So
+    the roll, its level and its perks are that game's V's, for all: a
+    perk that makes more or better loot counts when its player's game rolls,
+    one that reveals loot is each player's own sight. Where
+    the host's world has no such thing (its V is elsewhere), the first
+    asker's. An item the game scales to whoever picks it up (`scaleToPlayer`)
+    still is.
+  - **How** (`LootList`, `LootTaken`, protocol 58): a game looks at what is
+    within 30 m of its V and asks with what its own copy holds; the host's
+    record (`loot::Book`) answers, or asks its own game (`LootAsked`:
+    `OfferLoot`, `LootAbsent`). The asker's copy is then made to hold the
+    list (`loot::Shelf`): same records, quantities and seeds, a unique
+    item's rolled stats stamped on it (`TandemSharedLoot.Stats`; a mod the
+    game put in a rolled weapon is not carried). What is given goes in before
+    what is not the list's goes out. A loose item or a dropped gun already
+    there stays that object, known by its record, and takes the stats.
+  - **Until the list is here** a container's loot window stays shut (3 s at
+    most, `Shelf::Hides`), so what an open one shows changes only by a take; a
+    corpse's own two seconds cover it. What a V takes before that is a claim
+    if the list has it, else goes back. Asked again after 5 s, the asker's own
+    copy is the list (a body whose owner never spoke); no answer after
+    10 s: the game's own roll, `loot not shared`.
+  - **A take** is immediate and a claim; the host grants the first
+    (`Book::Claim`), part of a stack too, and tells everyone; the loser of a
+    race gives it back with the notice of a dropped bag's. Not undone: a thing
+    the game turned into something else as it was picked up (read, eaten).
+  - **Kept**: the host's record for the session (8192 things, those nobody
+    took from forgotten first): asked again each time a thing comes near, so a
+    late joiner, a guest back from a cut or a load, a container streamed out
+    and in all show what is left. A claim lost with the line is made again on
+    the return (3 min). No digest: the host arbitrates each claim and every
+    approach asks anew. What guests took from while the host's world had it
+    not (`Shelf::Far`, 512 things) is in the host's save (`TandemLoot.m_far`)
+    and put in place when its V comes there in a session.
+  - **The host loads a save**: its containers are as that save has them, less
+    what guests took; its bodies are gone (`Book::OurWorldAnew`). A guest's
+    own load: its copies are asked about again.
+  - **Not in a list**: quest items and keycards (below: each copy keeps its
+    own, every player gets one); what the game spawned in one world alone (an
+    airdrop's crate: its id is no other game's; `loot not shared`); the
+    street's own dead, which no other game has; vendors, the stash, lockers
+    and trunks, no containers of the game's. An **iconic** is in the
+    list and taken by one, and every player still gets one, as below: who
+    loses the race for it keeps it.
+  - **What an enemy lets fall** is known by the very item its hands held
+    (`TandemFellNews`, read before `NPCPuppet.OnIncapacitated`) and, for
+    ammunition, by where it lies (`loot::FellFrom`); nobody's thrown knife or
+    own gun is taken for it. A copy whose proxy dropped none gets it on the
+    ground by the body.
+  - Commands `loot near`, `loot goto`, `loot empty`, `loot put RECORD`,
+    `loot body`, `loot body empty`; mock player `--loot-body`,
+    `--loot-claim`; scenarios `loot-corpse`, `loot-box`, `pair-loot-box`,
+    `pair-loot-corpse`.
+- **Loot, the rest** (`scripts/tandem/Loot.reds`): a guest's proxy,
+  killed by the host's word, dies the game's way and its death rolls a loot
+  from the real NPC's record (`NPCPuppet.OnIncapacitated` → `ProcessLoot`);
+  a second later tandem checks that it did (and rolls it the save-load way
+  if not); its owner's list takes that roll's place. **Quest and
   important items are every player's for the session** (decided by the
   user 2026-11-18: no quest may break; narrowed 2026-11-19: a guest gives
   the host's quest props back when it leaves, see below): an item tagged `Quest` (quest items, their keys
@@ -32,7 +86,7 @@
   `hostworld-locker`'s trace of 2026-12-25, and an own iconic that came back
   after a partner had looted one of its kind was deleted as the gift's second
   copy). A guest's goes through the host, which gives it to its own V
-  first, so the host's quests see it whoever looted it. The important
+  first, so the host's quests see it whoever looted it. The quest
   items on a host NPC's corpse are also put on the guests' proxy corpses
   (a guest finds them where the host would); a second copy of an item
   co-op already gave is taken back out when it arrives. **A guest keeps
