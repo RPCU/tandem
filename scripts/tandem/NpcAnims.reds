@@ -1107,14 +1107,12 @@ public class TandemNpcAnims {
     return words;
   }
 
-  // A proxy taken out of its workspot by hand (Npcs.reds, a copy far from
-  // its owner): its spot starts over, entered again only at the owner's next.
-  // Its owner's NPC is carried up or down in its workspot (a lift): out of it
-  // here until 3 s after the last of it.
+  // It rides a lift (Npcs.reds RidesLift, each tick): out of its workspot here
+  // until a moment after the last of it.
   public func Rides(id: Uint32, now: Float) -> Void {
     let proxy = this.FindProxy(id);
     if IsDefined(proxy) {
-      proxy.ridesTo = now + 3.0;
+      proxy.ridesTo = now + 0.5;
     }
   }
 

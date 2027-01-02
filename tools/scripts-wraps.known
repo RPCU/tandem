@@ -139,6 +139,10 @@ IsNpcMountedInSlotPrereq.IsFulfilled 6141de8d9be4 ?
 IsTargetObjectPlayer.Check b12437f8634c 2.51
 KurtzBossComponent.OnAIEvent cd1295b23ac0 2.51
 KurtzComponent.OnAIEvent da094cbd5a14 2.51
+LiftControllerPS.GetLiftSpeed d7eb8baed94b ?
+LiftDevice.OnGoToFloor 4ce8aea09bbe ?
+LiftDevice.OnQuestForceGoToFloor 668c3c88ab0c ?
+LiftDevice.OnQuestGoToFloor 5f18e4a4ee78 ?
 LoadingScreenLogicController.OnInitialize a716f24f0c3d 2.51
 LoadingScreenLogicController.SetLoadProgress 45b8d72db078 2.51
 MappinUIUtils.MappinToTexturePart 9a0a417c9ca2 2.51

@@ -898,6 +898,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Scene", "{1} is starting a scene");
     this.Text("Tandem-Travel-Taken", "{1} was taken somewhere else");
     this.Text("Tandem-Travel-ShutIn", "The story shut a door behind {1}. Join {1}?");
+    this.Text("Tandem-Lift-Waits", "The lift waits a moment for {1}");
     this.Text("Tandem-Travel-Along", "The story took {1} elsewhere, and you with them");
     this.Text("Tandem-Company-Unseen", "{1}'s story: nobody sees you");
     this.Text("Tandem-Company-Watched", "Seeing through your eyes: {1}");
@@ -1846,6 +1847,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Scene", "{1} lance une scène");
     this.Text("Tandem-Travel-Taken", "On a emmené {1} ailleurs");
     this.Text("Tandem-Travel-ShutIn", "L'histoire a fermé une porte derrière {1}. Rejoindre {1} ?");
+    this.Text("Tandem-Lift-Waits", "L'ascenseur attend {1} un instant");
     this.Text("Tandem-Travel-Along", "L'histoire a mené {1} ailleurs, et vous avec");
     this.Text("Tandem-Company-Unseen", "Histoire de {1} : personne ne vous voit");
     this.Text("Tandem-Company-Watched", "Par vos yeux : {1}");

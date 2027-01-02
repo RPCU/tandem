@@ -5,6 +5,7 @@
 #include "comms.hpp"
 #include "degradations.hpp"
 #include "installed.hpp"
+#include "lift_riders.hpp"
 #include "log.hpp"
 #include "net_thread.hpp"
 #include "observer.hpp"
@@ -3248,9 +3249,31 @@ sync::View Runtime::ViewOf(proto::PlayerId player) {
   // the same, the movement controller's and the scripts'; read at the call,
   // a body moved by the clock's two late reads, not by the engine's step.
   const auto now = FrameHostUs();
+  sync::View view;
+  {
+    std::lock_guard _(m_tracksLock);
+    const auto it = m_tracks.find(player);
+    if (it != m_tracks.end())
+      view = it->second.At(now);
+  }
+  if (view.valid)
+    view.position.z += LiftRiders::Get().Carry(player, now);
+  return view;
+}
+
+std::vector<std::pair<proto::PlayerId, sync::View>> Runtime::StreamsNear(const proto::Vec3 &at,
+                                                                         float flat) {
+  const auto now = FrameHostUs();
+  std::vector<std::pair<proto::PlayerId, sync::View>> out;
   std::lock_guard _(m_tracksLock);
-  const auto it = m_tracks.find(player);
-  return it == m_tracks.end() ? sync::View{} : it->second.At(now);
+  for (auto &[player, track] : m_tracks) {
+    if (track.Empty())
+      continue;
+    const auto view = track.At(now);
+    if (view.valid && std::hypot(view.position.x - at.x, view.position.y - at.y) <= flat)
+      out.emplace_back(player, view);
+  }
+  return out;
 }
 
 std::uint64_t Runtime::DrawnMomentUs(proto::PlayerId player) {

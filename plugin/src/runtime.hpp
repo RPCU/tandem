@@ -995,7 +995,12 @@ public:
   // Net thread writes remote states; the animation thread and scripts read views.
   void PushRemote(const proto::PlayerState &state, bool recovered = false);
   void ForgetRemote(proto::PlayerId player);
+  // (standing in our own cabin while it rides a lift: lift_riders.hpp)
   sync::View ViewOf(proto::PlayerId player);
+  // The bodies whose stream draws them within `flat` m of `at`, whatever
+  // their height, where it does (no lift of ours added).
+  std::vector<std::pair<proto::PlayerId, sync::View>> StreamsNear(const proto::Vec3 &at,
+                                                                  float flat);
   // The host-clock moment this frame draws that player at: its car's while it
   // sits in one drawn here (behind by its own states' pace), else its body's.
   // 0: neither. What else is drawn of it (its eyes: optics.hpp) goes with it.
