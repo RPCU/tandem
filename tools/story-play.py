@@ -242,7 +242,7 @@ def play(args):
     verdict, pin_was = "time is up", None
     begun = time.time()
     while time.time() < end:
-        words = ["test story goal", "test story state"]
+        words = ["test story goal", "test story state", *args.also]
         said = ask([host, guest], {HOST: words, GUEST: ["test story state"]}, 0.6)
         for who, name in (("H", HOST), ("G", GUEST)):
             for line in said[name]:
@@ -373,6 +373,8 @@ def main():
     parser.add_argument("text", nargs="*", help="(a negative number after --)")
     parser.add_argument("--host", default="ManualSave-2")
     parser.add_argument("--guest", default="ManualSave-15")
+    parser.add_argument("--all", action="store_true", help="every line said since, not the command's alone")
+    parser.add_argument("--also", action="append", default=[], help="a command more to the host at each look")
     parser.add_argument("--only", default="")
     parser.add_argument("--until", default="")
     parser.add_argument("--minutes", type=float, default=20)
@@ -403,7 +405,7 @@ def main():
         games = [Game(n) for n in {"both": (HOST, GUEST), "host": (HOST,), "guest": (GUEST,)}[args.verb]]
         ask(games, {})
         for name, lines in ask(games, {g.name: [text] for g in games}, 1.5).items():
-            print("\n".join(f"{name} {line[:300]}" for line in lines[-25:]))
+            print("\n".join(f"{name} {line[:600]}" for line in lines[-400:] if args.all or "command:" not in line and text.split()[0] in line))
     elif args.verb == "walk":
         who, *to = args.text
         game = Game({"host": HOST, "guest": GUEST}[who])

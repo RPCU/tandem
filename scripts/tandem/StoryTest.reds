@@ -11,6 +11,8 @@
 //                         objective (N: the Nth of goal's list), UP m over
 //                         it, BACK m short of it on V's side
 //   test story look [X Y Z]  our V turns to that place (none: the pin)
+//   test story car        the car our V looks at (none: within 6 m), as the
+//                         game has it: whose, parked, locked, who drives
 //   test story wear       the quest's clothes in the bag put on (a suit the
 //                         quest waits for), as from the inventory
 //   test story save NAME  a manual save (a test game with saves = on)
@@ -48,6 +50,8 @@ public class TandemStoryTest {
         TandemPilot.Turn(GameInstance.GetTargetingSystem(game), player, at, 0.4);
       }
       TandemNative.Log(s"test story look: \(found ? TandemStoryTest.Place(at) : "nowhere")");
+    } else if Equals(verb, "car") {
+      TandemNative.Log(s"test story car: \(TandemStoryTest.Car(game, player))");
     } else if Equals(verb, "wear") {
       TandemStoryTest.Wear(game, player);
     } else if Equals(verb, "save") {
@@ -213,5 +217,37 @@ public class TandemStoryTest {
       }
     }
     TandemNative.Log(s"test story wear:\(StrLen(said) > 0 ? said : " nothing of a quest's in the bag")");
+  }
+
+  private static func Sources(gods: ref<GodModeSystem>, id: EntityID, kind: gameGodModeType) -> String {
+    let sources = gods.GetGodModeSources(id, kind);
+    let value = "";
+    for source in sources {
+      value += s"\(StrLen(value) > 0 ? "," : "")\(NameToString(source))";
+    }
+    return StrLen(value) > 0 ? value : "none";
+  }
+
+  private static func Door(ps: ref<VehicleComponentPS>, door: EVehicleDoor) -> String {
+    return s"\(EnumValueToString("VehicleDoorState", Cast<Int64>(EnumInt(ps.GetDoorState(door))))) \(EnumValueToString("VehicleDoorInteractionState", Cast<Int64>(EnumInt(ps.GetDoorInteractionState(door)))))";
+  }
+
+  private static func Car(game: GameInstance, player: ref<PlayerPuppet>) -> String {
+    let car = GameInstance.GetTargetingSystem(game).GetLookAtObject(player, false, false) as VehicleObject;
+    if !IsDefined(car) {
+      return "V looks at no car";
+    }
+    let id = car.GetEntityID();
+    let gods = GameInstance.GetGodModeSystem(game);
+    let driver = VehicleComponent.GetDriver(game, car, id) as ScriptedPuppet;
+    let ps = car.GetVehiclePS();
+    let value = s"\(TandemNames.Of(car.GetRecordID())) \(EntityID.ToDebugString(id)) static \(EntityID.IsStatic(id)) class \(NameToString(car.GetClassName()))";
+    value += s" quest \(car.IsQuest()) crowd \(car.IsCrowdVehicle()) parked \(car.IsVehicleParked()) scene physics \(car.IsInQuestOrScenePhysicsState()) player's \(car.IsPlayerVehicle()) on \(car.IsVehicleTurnedOn())";
+    value += s" immortal \(TandemStoryTest.Sources(gods, id, gameGodModeType.Immortal)) invulnerable \(TandemStoryTest.Sources(gods, id, gameGodModeType.Invulnerable))";
+    value += s" driver \(IsDefined(driver) ? NameToString(driver.GetClassName()) + " " + TandemNames.Of(driver.GetRecordID()) : "nobody")";
+    if IsDefined(ps) {
+      value += s" doors front left \(TandemStoryTest.Door(ps, EVehicleDoor.seat_front_left)), front right \(TandemStoryTest.Door(ps, EVehicleDoor.seat_front_right)), back left \(TandemStoryTest.Door(ps, EVehicleDoor.seat_back_left)), back right \(TandemStoryTest.Door(ps, EVehicleDoor.seat_back_right))";
+    }
+    return value;
   }
 }
