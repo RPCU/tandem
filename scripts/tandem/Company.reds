@@ -13,6 +13,8 @@ public class TandemCompany {
   private let m_story: wref<TandemStorySystem>;
   private let m_last: Float;
   private let m_bits: Int32;
+  // A door of the host's story shut between us, as last looked at.
+  private let m_shut: Bool;
   // Our V made unseen by us.
   private let m_unseen: Bool;
   private let m_card: ref<TandemStoryCard>;
@@ -67,7 +69,8 @@ public class TandemCompany {
     let here = player.GetWorldPosition();
     let fights = (TandemPresence.Flags(host) & 4) != 0;
     let rides = TandemNative.RemoteTransitKind(host) != 0 || TandemRemoteView.Seated(host);
-    let bits = TandemStory.CompanyUpdate(this.m_story.HostsQuest(), fights, this.m_story.TierOf(host), at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z, this.ShutIn(), rides, TandemNative.RemotePlacement(host), this.Busy(player, host), player.IsInCombat(), now);
+    let shut = this.ShutIn(at, here);
+    let bits = TandemStory.CompanyUpdate(this.m_story.HostsQuest(), fights, this.m_story.TierOf(host), at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z, shut, rides, TandemNative.RemotePlacement(host), this.Busy(player, host), player.IsInCombat(), now);
     if (bits & 3) != (this.m_bits & 3) {
       TandemNative.Log(s"company: \((bits & 1) != 0 ? "with the host in its quest" : "on our own")\((bits & 2) != 0 ? ", not there for anybody" : "")");
     }
@@ -75,15 +78,27 @@ public class TandemCompany {
     this.Unseen(player, (bits & 2) != 0);
     this.m_card.Tag((bits & 2) != 0 && !this.m_story.Spectate().Watching() ? "Company-Unseen" : "", this.m_story.NameOf(host));
     if (bits & 4) != 0 {
-      TandemNative.Log(s"company: the host's quest left our V behind (\(this.m_story.DistanceToHost()) m, \(at.Z - here.Z) m up, a door shut \(this.ShutIn())): brought along");
+      TandemNative.Log(s"company: the host's quest left our V behind (\(this.m_story.DistanceToHost()) m, \(at.Z - here.Z) m up, a door shut \(shut)): brought along");
       TandemTravel.BringAlong(this.m_game, host);
       this.m_card.Show("Company-Along", "Company-AlongAbout", this.m_story.NameOf(host));
     }
   }
 
-  private func ShutIn() -> Bool {
+  private func ShutIn(host: Vector4, ours: Vector4) -> Bool {
     let devices = TandemDevices.Get(this.m_game);
-    return IsDefined(devices) && devices.ShutIn(40.0);
+    this.m_shut = host.W >= 0.5 && IsDefined(devices) && devices.ShutBetween(host, ours);
+    return this.m_shut;
+  }
+
+  // We are brought past the door the host's story shut between us: no offer of it
+  // (Travel.reds WatchDoors). One shut elsewhere by us is still offered.
+  public func Fetches() -> Bool {
+    return this.With() && this.m_shut;
+  }
+
+  private func Down() -> Bool {
+    let revive = TandemRevive.Of(this.m_game);
+    return IsDefined(revive) && revive.IsDown();
   }
 
   // Our V cannot be moved now, or is where the host's picture is.
@@ -118,4 +133,5 @@ public class TandemCompany {
     this.m_card.Clear();
     TandemStory.CompanyClear();
   }
+    this.m_shut = false;
 }

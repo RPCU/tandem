@@ -27,7 +27,7 @@ struct CompanyAsk {
   bool known{};  // where the host's V is
   proto::Vec3 host;
   proto::Vec3 ours;
-  bool shut{};    // the host's story locked a door by us (TandemDevices::ShutIn)
+  bool shut{};    // the host's story locked a door between us (DoorBetween)
   bool moving{};  // the host rides, or stands in a lift on its way, or loads
   bool busy{};    // our V cannot go: in a vehicle, a seat, down, a screen, on its way,
                   // elsewhere, in the host's eyes, a gate of our story between
@@ -67,6 +67,12 @@ private:
   float m_shutAt{-1}, m_floorAt{-1}, m_farAt{-1};
   float m_fetchedAt{-1};
 };
+
+// A shut door at `door` lies between the two: on the way from one to the other,
+// not beside or behind either. Any door the story locked within 40 m of us had a
+// guest 8 m from the host in one room taken beside it every 15 s.
+inline constexpr float kDoorAside = 1.5f; // m: the detour by the door
+bool DoorBetween(const proto::Vec3 &host, const proto::Vec3 &ours, const proto::Vec3 &door);
 
 // A guest's act on somebody of the host's world while the host is at peace in
 // its quest: refused unless that one is the host's enemy (`hostile`).
