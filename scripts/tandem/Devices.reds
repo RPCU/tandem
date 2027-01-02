@@ -195,9 +195,8 @@ public class TandemDevices extends ScriptableSystem {
     return ArraySize(doors) > 0;
   }
 
-  // One of them between our V and a player at `host` (Company.reds).
-  public func ShutBetween(host: Vector4, ours: Vector4) -> Bool {
-    let doors = this.ShutDoors(40.0);
+  // One of them between a player at `host` and our V (Company.reds).
+  public static func AnyBetween(doors: array<Vector4>, host: Vector4, ours: Vector4) -> Bool {
     for door in doors {
       if TandemStory.DoorBetween(host, ours, door) {
         return true;
@@ -206,7 +205,8 @@ public class TandemDevices extends ScriptableSystem {
     return false;
   }
 
-  private func ShutDoors(radius: Float) -> array<Vector4> {
+  // Where those doors stand (locked, or sealed).
+  public func ShutDoors(radius: Float) -> array<Vector4> {
     let doors: array<Vector4>;
     let local = GetPlayer(this.GetGameInstance());
     if this.m_host || !IsDefined(local) {
@@ -214,7 +214,7 @@ public class TandemDevices extends ScriptableSystem {
     }
     let places = [local.GetWorldPosition()];
     for device in this.m_devices {
-      if device.attached && device.known && device.seen && TandemDevices.Has(device.wantFlags, TandemDevices.BitLocked()) && !TandemDevices.Has(device.ownFlags, TandemDevices.BitLocked()) {
+      if device.attached && device.known && device.seen && TandemDevices.Shut(device.wantFlags) && !TandemDevices.Shut(device.ownFlags) {
         let body = GameInstance.FindEntityByID(this.GetGameInstance(), device.entity) as Door;
         if IsDefined(body) && TandemDevices.Within(body.GetWorldPosition(), places, radius) {
           ArrayPush(doors, body.GetWorldPosition());
@@ -222,6 +222,10 @@ public class TandemDevices extends ScriptableSystem {
       }
     }
     return doors;
+  }
+
+  private static func Shut(flags: Int32) -> Bool {
+    return TandemDevices.Has(flags, TandemDevices.BitLocked()) || TandemDevices.Has(flags, TandemDevices.BitSealed());
   }
 
   // The attitude groups of the cameras and turrets in our world within

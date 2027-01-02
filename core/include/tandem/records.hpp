@@ -73,6 +73,10 @@ enum Kind : std::uint32_t {
   // VehicleNoInteraction keeps it out of every car (:316129); the quests
   // put them on V 1,400 times (docs/architecture/story-audit.md).
   kRide = 128,
+  // What a quest keeps from V for hours, wherever V goes (no time skip, no clock,
+  // no crafting, no summons, no calls, no photo mode, no zoom): no sign by itself
+  // that V is in it now (story::InQuest).
+  kLoose = 256,
 };
 
 // Its kinds: `id` a record's (Key is taken), `tags` its gameplay tags'

@@ -2829,10 +2829,26 @@ struct TandemStory : Red::IScriptable {
     return story::GuestTier(hostFlags, hostTier, hostAway, ourAway);
   }
   static bool NearHost(float distance) { return story::NearHost(distance); }
+  // The story's shut doors by us, for the next CompanyUpdate (game thread).
+  static std::vector<proto::Vec3> &CompanyDoors() {
+    static std::vector<proto::Vec3> doors;
+    return doors;
+  }
+  static void CompanyDoor(float x, float y, float z) { CompanyDoors().push_back({x, y, z}); }
+  static bool InQuest(std::int32_t flags, std::int32_t tier, bool ride, bool kept, bool holds,
+                      float place) {
+    return story::InQuest({.flags = static_cast<std::uint8_t>(flags),
+                           .tier = tier,
+                           .ride = ride,
+                           .kept = kept,
+                           .holds = holds,
+                           .place = place});
+  }
   static std::int32_t CompanyUpdate(bool quest, bool fights, std::int32_t tier, bool known,
                                     float hx, float hy, float hz, float x, float y, float z,
-                                    bool shut, bool rides, std::int32_t placement, bool busy,
+                                    bool sees, bool rides, std::int32_t placement, bool busy,
                                     bool weFight, float now) {
+    auto &doors = CompanyDoors();
     const bool carried = placement == static_cast<std::int32_t>(movement::Placement::Platform);
     const auto answer = Story::Get().Company().Update({.quest = quest,
                                                        .fights = fights,
@@ -2840,8 +2856,10 @@ struct TandemStory : Red::IScriptable {
                                                        .known = known,
                                                        .host = {hx, hy, hz},
                                                        .ours = {x, y, z},
-                                                       .shut = shut,
-                                                       .moving = rides || carried,
+                                                       .doors = std::exchange(doors, {}),
+                                                       .sees = sees,
+                                                       .moving = rides,
+                                                       .carried = carried,
                                                        .busy = busy,
                                                        .weFight = weFight},
                                                       now);
@@ -2852,8 +2870,14 @@ struct TandemStory : Red::IScriptable {
                               {door.X, door.Y, door.Z});
   }
   static void CompanyClear() { Story::Get().Company().Clear(); }
-  static bool PeaceRefuses(bool quest, bool fights, std::int32_t tier, bool hostile) {
-    return story::PeaceRefuses(quest, fights, tier, hostile);
+  static bool PeaceRefuses(bool quest, bool fights, std::int32_t tier, bool duel, bool hostile,
+                           bool quests) {
+    return story::PeaceRefuses({.quest = quest,
+                                .fights = fights,
+                                .tier = tier,
+                                .duel = duel,
+                                .hostile = hostile,
+                                .quests = quests});
   }
   static bool StoryWheel(std::int32_t ride, bool quest, bool drove) {
     return story::StoryWheel(ride, quest, drove);
@@ -3483,6 +3507,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(NearHost);
   RTTI_METHOD(HoldsCombat);
   RTTI_METHOD(HoldsGod);
+  RTTI_METHOD(CompanyDoor);
+  RTTI_METHOD(InQuest);
   RTTI_METHOD(CompanyUpdate);
   RTTI_METHOD(CompanyClear);
   RTTI_METHOD(DoorBetween);

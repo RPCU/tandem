@@ -624,13 +624,20 @@ public native class TandemStory extends IScriptable {
   public static native func NearHost(distance: Float) -> Bool;
   // Guest: in the host's story (story::Company): 1 with it, 2 not there for
   // anybody, 4 bring our V beside it now. `placement`: RemotePlacement.
-  public static native func CompanyUpdate(inQuest: Bool, fights: Bool, tier: Int32, known: Bool, hx: Float, hy: Float, hz: Float, x: Float, y: Float, z: Float, shut: Bool, rides: Bool, placement: Int32, busy: Bool, weFight: Bool, now: Float) -> Int32;
+  // `sees`: nothing stands between the two Vs. The story's shut doors by us go
+  // in by CompanyDoor just before.
+  public static native func CompanyDoor(x: Float, y: Float, z: Float) -> Void;
+  public static native func CompanyUpdate(inQuest: Bool, fights: Bool, tier: Int32, known: Bool, hx: Float, hy: Float, hz: Float, x: Float, y: Float, z: Float, sees: Bool, rides: Bool, placement: Int32, busy: Bool, weFight: Bool, now: Float) -> Int32;
+  public static native func CompanyClear() -> Void;
   // A door at `door` lies between the two (story::DoorBetween).
   public static native func DoorBetween(host: Vector4, ours: Vector4, door: Vector4) -> Bool;
-  public static native func CompanyClear() -> Void;
+  // The host is in its quest here and now (story::InQuest): its StoryState, a
+  // ride its scene drives, what its story keeps from its V (`holds`: more than
+  // what it keeps for hours), and metres to its quest's objective (-1: unknown).
+  public static native func InQuest(flags: Int32, tier: Int32, ride: Bool, kept: Bool, holds: Bool, place: Float) -> Bool;
   // Host: a guest's act on one who is not our enemy, while we are at peace in
-  // our quest (story::PeaceRefuses).
-  public static native func PeaceRefuses(inQuest: Bool, fights: Bool, tier: Int32, hostile: Bool) -> Bool;
+  // our quest, on its quest's people, or in its duel (story::PeaceRefuses).
+  public static native func PeaceRefuses(inQuest: Bool, fights: Bool, tier: Int32, duel: Bool, hostile: Bool, quests: Bool) -> Bool;
   // The wheel of a partner's car is nobody's here (story::StoryWheel).
   public static native func StoryWheel(ride: Int32, inQuest: Bool, drove: Bool) -> Bool;
   public static native func HoldsCombat(distance: Float, tier: Int32) -> Bool;

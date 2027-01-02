@@ -188,6 +188,38 @@ undressed`, `a partner among others`), no longer as the flags
    the code does); 54 teleports by open-world phases are the metro's
    arrivals and one-time moves of the fixes phases (a guest's own).
 
+## The company rule, step by step
+
+2027-01-02, offline: the graphs of the 53 main, side (`sq`) and Phantom Liberty
+(`q3`, `mq3`) quests of 2.51 walked from their first phase along the longest way
+to each node, and the signals the host's game would give kept from one objective
+to the next: 1,669 steps. An approximation: every branch is taken, and a scene
+counts whole at its highest tier, so the steps without a signal are at least
+these. What `story::Company` (`story.md`, "In the host's company") got wrong, and
+its answer now:
+
+<!-- prettier-ignore -->
+| Class | Steps | Examples | Before | Now |
+| --- | --- | --- | --- | --- |
+| No signal at all, or none until a scene later in the step | 130 and 104 | q105 Clouds (`level_01`, `room_6`, `office`), q301 `roof`, `reach_crane`, q113 `03_elevator`, q116 `00_access_mikoshi`, sq006 `03_take_elevator`, sq012 `go_with_river` | on its own: seen, free to shoot, left behind | with it within 40 m of the objective |
+| Only what a quest keeps for hours (`NoTimeSkip` on in 554 steps, `VehicleNoSummoning` in 497) | 45 and 13 | q305's bunker (`05a_find_thermal`, `09b_find_victor`), q005 `00a_escape_penthouse`; in the city, q101 `sleep` | in its quest anywhere, free roam too | the same, the objective within 250 m |
+| A door the story locked or sealed, somewhere | 984 (182 shut one) | all of q005, q113, q305 | any one within 40 m of the guest and the host 8 m away: brought along in an open room, every 15 s | the door is between and hides the host, or by us and the host 30 m off |
+| The quest takes the host's V far (a teleport, a ride) | 274 and 283 | q000, q101 `enter_av`, q104 `chase_av`, epilogue | let go past 400 m, whoever went | kept, if it stayed where it was left |
+| A lift | 67 | q005 `take_elevator_to_42_floor`, q003, sq012 | as stairs: fetched in 8 s from the foot of any stairs | a lift 8 s, stairs 20 s, never one that comes |
+| The host held by a workspot or a scene's animation | not counted | any meeting the host sits down at | "in a lift": nobody fetched while it sat | still |
+| Somebody's death is waited on | 223 | q003 `10_kill_deal`, sq012 `question_boss`, q112 `4f_use_nomad` | in the host's fight a guest could kill the quest's people | never |
+| The host's fist fight | 9, and mq025, mq040 | q306 `01_defeat_reed`, mq301, sq026 | a guest could finish the opponent | refused |
+| A private scene | 3 | sq028, sq030 | the peace over it was off | on; nobody brought there |
+
+Right as it was: a quest's combat in a scene of tier 3 on (the guest unseen, the
+host's enemies still its to shoot); the steps that wait
+on detection (26) or on an NPC's fight (33): the guest is unseen, and a detection
+that fails an objective outright is in three places only (q003
+`04b_sneak_past_royce`, q005 `11_take_care_of_guards`, q304 `08_play_along`).
+A limit: a guest's loud shot at the host's enemy while it sneaks still starts the
+fight. A host that drives a car itself leaves a guest on foot where it stands, and
+it is brought along on arrival; it does not ride along.
+
 ## What the data cannot tell
 
 - **Scripts and natives.** A moment made by a script (a `ScriptableSystem`,
@@ -240,5 +272,11 @@ where. None run.
 - [ ] 8: a guest at the wheel of q304's getaway car before the host; a
       guest driving a host car (hand-over) and its own into an area that
       waits on the car; a guest looting a body's `Quest` item and another.
+- [ ] The company rule: q105 `level_01` (no signal: the guest's tag "unseen", a
+      shot at a guest of Clouds refused); q005's lobby and suite (no pull in an open
+      room; the lift to floor 42: brought along); q305's bunker (the objective's
+      mappin read on the guest); q112 `00a_meet_takemura` (the host sits down at
+      once: brought along); q103 `go_afterlife` (the guest stays, the host drives
+      there: brought along; walks off: let go); mq025 (the ring).
 - [ ] A guest's puppet alone in a quest area: the host's objective does
       not move.

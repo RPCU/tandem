@@ -25,6 +25,9 @@ public class TandemRestrictions {
   private let m_lastScan: Float;
   private let m_restricted: Bool;
   private let m_tier: Int32;
+  // Host: ... one of them is more than a quest keeps for hours; its fist fight.
+  private let m_holds: Bool;
+  private let m_duel: Bool;
   // Host: when a guest's act was last refused for our peace (AtPeace).
   private let m_peaceSaid: Float;
   // Guest: when we last checked the moment, whether its notice was shown,
@@ -111,7 +114,22 @@ public class TandemRestrictions {
     return (TandemRestrictions.Kinds(record) & 8) != 0;
   }
 
+  // Kept for hours, wherever V goes: the phone, the clock, the summons
+  // (records::kPhone, kLoose).
+  public static func Loose(record: wref<StatusEffect_Record>) -> Bool {
+    return (TandemRestrictions.Kinds(record) & 260) != 0;
+  }
+
   // ---- host ----
+
+  // Our story keeps something from our V; `Holds`: more than what is kept for hours.
+  public func Kept() -> Bool {
+    return this.m_restricted;
+  }
+
+  public func Holds() -> Bool {
+    return this.m_holds;
+  }
 
   // Four times a second (TandemStorySystem.HostTick): the restrictions on
   // our V that a guest beside it shares, sent when they change.
@@ -131,8 +149,13 @@ public class TandemRestrictions {
     let sources = "";
     // Our seat in a quest's ride is held (not sent: IsRide).
     let ride = false;
+    let holds = false;
+    let duel = false;
     for effect in effects {
       let record = effect.GetRecord();
+      let ours = TandemRestrictions.IsRide(record) || TandemRestrictions.IsShared(record);
+      holds = holds || ours && !TandemRestrictions.Loose(record);
+      duel = duel || record.GameplayTagsContains(n"FistFight");
       if TandemRestrictions.IsRide(record) {
         ride = true;
       } else if TandemRestrictions.IsShared(record) && !ArrayContains(ids, record.GetID()) {
@@ -157,6 +180,8 @@ public class TandemRestrictions {
       sources += " GameplayRestriction.NoCombat (hands forced empty)";
     }
     this.m_restricted = ArraySize(ids) > 0 || ride;
+    this.m_holds = holds;
+    this.m_duel = duel;
     if TandemStory.SendRestrictions(ids) {
       if ArraySize(ids) > 0 {
         TandemNative.Log(s"story: our restrictions for the guests (tier \(tier)):\(sources)");
@@ -221,14 +246,15 @@ public class TandemRestrictions {
   }
 
   // Nobody but our own enemies, while we are at peace in our quest: a guest's
-  // shot in a lobby made it a fight of ours (the user, 2027-01-02).
+  // shot in a lobby made it a fight of ours (the user, 2027-01-02). Our quest's
+  // people never, nor our opponent in a fist fight.
   private func AtPeace(body: ref<ScriptedPuppet>, npc: Uint32, player: Uint32, kind: String) -> Bool {
     let ours = GetPlayer(this.m_game);
     let hostile = !IsDefined(ours) || Equals(GameObject.GetAttitudeBetween(body, ours), EAIAttitude.AIA_Hostile);
-    let refused = TandemStory.PeaceRefuses(this.m_story.OurQuest(), IsDefined(ours) && ours.IsInCombat(), this.m_tier, hostile);
+    let refused = TandemStory.PeaceRefuses(this.m_story.OurQuest(), IsDefined(ours) && ours.IsInCombat(), this.m_tier, this.m_duel, hostile, body.IsQuest());
     if refused && this.Now() - this.m_peaceSaid >= 1.0 {
       this.m_peaceSaid = this.Now();
-      TandemNative.Log(s"story: refused a guest's \(kind) on one at peace with us (player \(player), NPC \(npc))");
+      TandemNative.Log(s"story: refused a guest's \(kind) on one our quest keeps (player \(player), NPC \(npc))");
     }
     return refused;
   }
