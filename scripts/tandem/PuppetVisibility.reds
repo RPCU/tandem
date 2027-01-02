@@ -181,6 +181,13 @@ public class TandemVisibility {
     return IsDefined(hidden) && (ArraySize(hidden.reasons) > 1 || !ArrayContains(hidden.reasons, n"undressed"));
   }
 
+  // Hidden for a reason other than `reason`.
+  public static func HiddenBut(game: GameInstance, player: Uint32, reason: CName) -> Bool {
+    let visibility = TandemVisibility.Get(game);
+    let hidden = IsDefined(visibility) ? visibility.Find(player) : null;
+    return IsDefined(hidden) && ArraySize(hidden.reasons) > (ArrayContains(hidden.reasons, reason) ? 1 : 0);
+  }
+
   // Hidden because its body is not where its V stands: another world
   // (elsewhere), the metro, a car with no seat for it (noseat), an
   // arrival's jump. The other reasons hide a body that is there.
@@ -1287,6 +1294,7 @@ public class TandemVisibility {
       TandemNative.Log(s"visibility: player \(player)'s puppet no longer hidden for \(NameToString(reason)), still for \(NameToString(hidden.reasons[0]))");
       return;
     }
+    TandemGlitch.Shown(this.m_game, player);
     this.Reveal(hidden, fade);
     ArrayRemove(this.m_hidden, hidden);
     TandemNative.Log(s"visibility: player \(player)'s puppet shown (\(NameToString(reason)) over)");

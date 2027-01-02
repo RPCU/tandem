@@ -182,6 +182,8 @@ public class TandemTravel {
   // over the loading screen's end until our watch begins (story::Arrival).
   private let m_arriveWatch: Bool;
   private let m_arriveCurtain: Bool;
+  // The glitch of a V that goes to another (Glitch.reds).
+  private let m_glitch: ref<TandemGlitch>;
   // The recorder's own follower, solo (recorder_full: RecordTick): our
   // arrivals' offers are recorded, nobody hears them.
   private let m_recording: Bool;
@@ -196,8 +198,19 @@ public class TandemTravel {
     return 30.0;
   }
 
+  public func Glitch() -> ref<TandemGlitch> {
+    return this.m_glitch;
+  }
+
+  private func GlitchOut(comes: Bool) -> Void {
+    if IsDefined(this.m_glitch) {
+      this.m_glitch.Leaves(comes);
+    }
+  }
+
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
+    this.m_glitch = TandemGlitch.New(game);
     let blackboard = this.TravelBoard();
     if IsDefined(blackboard) && !IsDefined(this.m_loadingListener) {
       this.m_loadingListener = blackboard.RegisterListenerBool(GetAllBlackboardDefs().FastTRavelSystem.FastTravelLoadingScreenFinished, this, n"OnLoadingScreenFinished");
@@ -206,6 +219,9 @@ public class TandemTravel {
 
   public func Stop() -> Void {
     this.Hide();
+    if IsDefined(this.m_glitch) {
+      this.m_glitch.Clear();
+    }
     this.m_trip = false;
     this.m_joining = 0u;
     this.m_alongHeld = null;
@@ -430,6 +446,9 @@ public class TandemTravel {
     this.FollowAlong();
     this.JoinWhenFree();
     this.FollowTrip();
+    if IsDefined(this.m_glitch) {
+      this.m_glitch.Tick(now, this.m_loadingEnded, this.m_arriving && this.m_arriveWatch);
+    }
     this.SayAlongAfter();
     this.WatchJump();
     this.WatchDoors();
@@ -1017,6 +1036,9 @@ public class TandemTravel {
         this.m_joining = 0u;
         this.m_tripAlong = false;
         this.m_arriving = false;
+        if IsDefined(this.m_glitch) {
+          this.m_glitch.GivenUp();
+        }
       }
       return;
     }
@@ -1422,6 +1444,7 @@ public class TandemTravel {
       this.BeginTrip(point, marker, player);
       this.m_tripAlong = along;
       this.RequestFastTravel(local, ours);
+      this.GlitchOut(true);
       TandemNative.Log(s"travel: joining \(name) by our fast travel to \(this.PointName(point))");
       return true;
     }
@@ -1429,6 +1452,7 @@ public class TandemTravel {
       this.BeginTrip(point, marker, player);
       this.m_tripAlong = along;
       this.TravelToMarker(local, point, marker);
+      this.GlitchOut(true);
       TandemNative.Log(s"travel: joining \(name) by \(this.PointName(point))'s marker (not on our map)");
       return true;
     }
@@ -1624,6 +1648,7 @@ public class TandemTravel {
         TandemAway.Arriving(spot);
       }
       this.Expect();
+      this.GlitchOut(false);
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(Rad2Deg(yaw)));
       TandemLanding.Guard(this.m_game, spot, "a regroup hop", TandemLanding.Stands(player), player);
     }
@@ -1657,6 +1682,7 @@ public class TandemTravel {
       TandemAway.Arriving(spot);
     }
     this.Expect();
+    this.GlitchOut(true);
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(Rad2Deg(yaw)));
     // The loading screen does not wait for the ground (Landing.reds).
     TandemLanding.Guard(this.m_game, spot, "a hidden travel", partner == 0u || TandemLanding.Stands(partner), partner);
@@ -1664,15 +1690,15 @@ public class TandemTravel {
     GameInstance.GetUISystem(this.m_game).NotifyFastTravelStart();
   }
 
-  // The same within the loaded world: behind our own black, which lifts by
-  // itself; the trip goes on as after a loading screen that ended now.
+  // The same within the loaded world: behind our own black, which lifts once
+  // our V stands there (Glitch.reds Dark), under the glitch; the trip goes on as after a loading screen that ended now.
   private func MoveInTheDark(local: ref<PlayerPuppet>, spot: Vector4, yaw: Float, partner: Uint32) -> Void {
     let story = TandemStorySystem.Get(this.m_game);
     let curtain = IsDefined(story) ? story.Curtain() : null;
-    if IsDefined(curtain) {
-      curtain.Close(0.05);
-      curtain.Open(0.5, 1.0);
+    if IsDefined(curtain) && IsDefined(this.m_glitch) {
+      this.m_glitch.Dark(curtain);
     }
+    this.GlitchOut(false);
     if TandemNative.IsStarted() {
       TandemAway.Arriving(spot);
     }

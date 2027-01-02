@@ -85,6 +85,12 @@ public class TandemLanding {
     }
   }
 
+  // A teleport of ours is still held: its ground is not there yet.
+  public static func Holds(game: GameInstance) -> Bool {
+    let system = TandemSystem.Of(game);
+    return IsDefined(system) && system.Landing().m_active;
+  }
+
   public func Guessed() -> Void {
     this.m_guess = true;
   }

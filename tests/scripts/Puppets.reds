@@ -102,6 +102,29 @@ public abstract class VmStubsPuppets {
     return !mirror && !controlled && wants && !seatMoving;
   }
 
+  // core/src/puppet_rules.cpp as is.
+  public static func TandemPuppetRules_PutThere(metres: Float, seconds: Float) -> Bool {
+    return metres >= 8.0 && metres > 60.0 * MaxF(seconds, 0.0);
+  }
+
+  public static func TandemPuppetRules_JumpOf(wasPut: Bool, metres: Float, watches: Bool, tier: Int32, hidden: Bool, unseen: Bool) -> Int32 {
+    if watches {
+      return 0;
+    }
+    if wasPut && metres >= 8.0 && tier < 3 && !hidden && !unseen {
+      return 2;
+    }
+    return metres > 25.0 ? 1 : 0;
+  }
+
+  public static func TandemPuppetRules_GuestUnseen(inQuest: Bool, fights: Bool, tier: Int32, metres: Float) -> Bool {
+    return inQuest && (!fights || tier >= 3) && metres <= 60.0;
+  }
+
+  public static func TandemPuppetRules_GlitchOnScreen(watches: Bool, tier: Int32, moment: Bool) -> Bool {
+    return !watches && !moment && tier < 3;
+  }
+
   public static func TandemPuppetRules_ArrivalDue(arrivalAt: Float, now: Float) -> Bool {
     return arrivalAt > 0.0 && now >= arrivalAt;
   }

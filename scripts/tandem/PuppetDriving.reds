@@ -101,11 +101,15 @@ public abstract class TandemPuppetDriving {
     }
     TandemPuppetDriving.KeepBody(system, puppet, entities, mirror);
     TandemPuppetDriving.OnFoot(system, puppet, entities, mirror);
+    TandemGlitch.Follow(system, puppet);
     // (TakeSnap takes the snap: asked only of a controlled body.)
     if puppet.controlled && TandemNative.TakeSnap(puppet.player) {
       TandemPuppetDriving.SnapPuppet(system, puppet);
     }
-    if TandemPuppetRules.ArrivalDue(puppet.arrivalAt, system.Now()) {
+    if TandemPuppetRules.ArrivalDue(puppet.arrivalAt, system.Now()) && TandemGlitch.Comes(system, puppet) {
+      // Its glitch has begun: shown under it, never before.
+      puppet.arrivalAt = system.Now() + 0.06;
+    } else if TandemPuppetRules.ArrivalDue(puppet.arrivalAt, system.Now()) {
       puppet.arrivalAt = 0.0;
       TandemVisibility.Show(system.GetGameInstance(), puppet.player, n"arrival", TandemPuppetDriving.ArrivalFade());
       TandemNative.Log(s"player \(puppet.player): arrived, faded in");
@@ -453,13 +457,17 @@ public abstract class TandemPuppetDriving {
       return;
     }
     let angles = Quaternion.ToEulerAngles(body.GetWorldOrientation());
-    // From afar (a fast travel, a join's arrival, a respawn): out of sight
-    // for the jump, then in with the animation system's fade, the way the
-    // game's own phantoms appear (Scenes.reds Ghost; a V's body has no
-    // phantom component, so no effect of its own), never a pop.
+    // Its player went there (a fast travel, a join's arrival, a respawn): out
+    // of sight for the jump, then in, both with Johnny's glitch (Glitch.reds)
+    // or, where that has no place, with the animation system's fade; never a
+    // pop.
     let from = body.GetWorldPosition();
     let jump = Vector4.Distance(from, position);
-    if jump > TandemPuppetDriving.ArrivalJump() && !TandemStorySystem.Watches(GetGameInstance()) {
+    let way = TandemGlitch.WayOfJump(system, puppet.player, position, jump);
+    if way == 2 {
+      TandemGlitch.Gone(game, puppet.player, from);
+    }
+    if way > 0 {
       TandemVisibility.Hide(game, puppet.player, n"arrival", 0.0);
       puppet.arrivalAt = system.Now() + 0.4;
       TandemNative.Log(s"player \(puppet.player): arriving from \(Cast<Int32>(jump)) m away: hidden for the jump");
@@ -472,8 +480,17 @@ public abstract class TandemPuppetDriving {
     }
   }
 
-  // A puppet's jump longer than this is an arrival (SnapPuppet), faded in
-  // over ArrivalFade seconds.
+  // (test) Its hidden body shown again in `seconds`, as an arrival.
+  public static func ArriveIn(system: ref<TandemSystem>, player: Uint32, seconds: Float) -> Void {
+    for puppet in system.m_puppets {
+      if puppet.player == player {
+        puppet.arrivalAt = system.Now() + seconds;
+      }
+    }
+  }
+
+  // A puppet's jump longer than this is an arrival (core's kArrivalMetres),
+  // shown over ArrivalFade seconds.
   public static func ArrivalJump() -> Float {
     return 25.0;
   }
