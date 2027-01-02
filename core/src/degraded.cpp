@@ -187,6 +187,8 @@ constexpr Info kCatalogue[] = {
      "a partner's summoned car has no copy here: it appears when they get in"},
     {"activity not marked", Degraded, Fallback,
      "one NCPD activity's map pin would not take the host's state: it shows our own"},
+    {"glitch missing", Degraded, Fallback,
+     "a player's going to another shows no glitch at the place: the game gave no effect for it"},
     {"stranded", Degraded, Fallback,
      "a guest left where its own story has not opened (past one of its gates, in a prefab of "
      "the host's) with no place of its own to go back to: it stays there"},

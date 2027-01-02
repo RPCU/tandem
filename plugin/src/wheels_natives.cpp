@@ -1049,6 +1049,23 @@ struct TandemPuppetRules : Red::IScriptable {
     return puppets::KeepsBody(mirror, controlled, mounted, inWorkspot, busy);
   }
   static bool ArrivalDue(float arrivalAt, float now) { return puppets::ArrivalDue(arrivalAt, now); }
+  static bool PutThere(float metres, float seconds) { return puppets::PutThere(metres, seconds); }
+  // puppets::Jump: 0 plain, 1 hidden, 2 the glitch.
+  static std::int32_t JumpOf(bool put, float metres, bool watches, std::int32_t tier, bool hidden,
+                             bool unseen) {
+    return static_cast<std::int32_t>(puppets::JumpOf({.put = put,
+                                                      .metres = metres,
+                                                      .watches = watches,
+                                                      .tier = tier,
+                                                      .hidden = hidden,
+                                                      .unseen = unseen}));
+  }
+  static bool GuestUnseen(bool quest, bool fights, std::int32_t tier, float metres) {
+    return puppets::GuestUnseen(quest, fights, tier, metres);
+  }
+  static bool GlitchOnScreen(bool watches, std::int32_t tier, bool moment) {
+    return puppets::GlitchOnScreen(watches, tier, moment);
+  }
   // puppets::SettleSeat, its answer in one number: the request on its way (0
   // none, 1 in, 2 out), + 4 x what to do (0 nothing, 1 take it out, 2 ask for
   // its seat anew, 3 build its body again), + 16 where its word has it for a
@@ -1720,6 +1737,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(ControllerDue);
   RTTI_METHOD(KeepsBody);
   RTTI_METHOD(ArrivalDue);
+  RTTI_METHOD(PutThere);
+  RTTI_METHOD(JumpOf);
+  RTTI_METHOD(GuestUnseen);
+  RTTI_METHOD(GlitchOnScreen);
   RTTI_METHOD(SettleSeat);
   RTTI_METHOD(FootStep);
   RTTI_METHOD(LostController);

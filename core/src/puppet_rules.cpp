@@ -1,5 +1,7 @@
 #include "tandem/puppet_rules.hpp"
 
+#include "tandem/company.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -339,6 +341,24 @@ bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool
 }
 
 bool ArrivalDue(float arrivalAt, float now) { return arrivalAt > 0.0f && now >= arrivalAt; }
+
+bool PutThere(float metres, float seconds) {
+  return metres >= kPutMetres && metres > kPutSpeed * std::max(seconds, 0.f);
+}
+
+Jump JumpOf(const JumpAsk &ask) {
+  if (ask.watches)
+    return Jump::Plain;
+  if (ask.put && ask.metres >= kPutMetres && ask.tier < 3 && !ask.hidden && !ask.unseen)
+    return Jump::Glitch;
+  return ask.metres > kArrivalMetres ? Jump::Hidden : Jump::Plain;
+}
+
+bool GuestUnseen(bool quest, bool fights, int tier, float metres) {
+  return metres <= story::kCompanyNear && story::PeaceRefuses(quest, fights, tier, false);
+}
+
+bool GlitchOnScreen(bool watches, int tier, bool moment) { return !watches && !moment && tier < 3; }
 
 SeatSettle SettleSeat(SeatWant want, SeatSeen seen, SeatFlight flight, float since,
                       std::int32_t tries, bool rebuilt) {

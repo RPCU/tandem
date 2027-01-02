@@ -146,6 +146,52 @@ TEST_CASE("puppets: posed, its controller back on foot or when wanted, its arriv
   CHECK_FALSE(puppets::ArrivalDue(0.0f, 5.0f));
 }
 
+TEST_CASE("puppets: a V that goes to another glitches out and in, one put right by us does not") {
+  using puppets::Jump;
+  // A hop of 20 m in a tick; a run, a dash, a fall, a hitch of a second are none.
+  CHECK(puppets::PutThere(20.f, 0.016f));
+  CHECK(puppets::PutThere(900.f, 2.f));
+  CHECK_FALSE(puppets::PutThere(3.f, 0.016f));
+  CHECK_FALSE(puppets::PutThere(50.f, 1.f));
+  CHECK_FALSE(puppets::PutThere(0.f, 0.f));
+  const puppets::JumpAsk put{.put = true, .metres = 20.f};
+  CHECK(puppets::JumpOf(put) == Jump::Glitch);
+  auto ask = put;
+  ask.metres = 2.f;
+  CHECK(puppets::JumpOf(ask) == Jump::Plain);
+  // Our own correction: as before, hidden when far.
+  ask = put;
+  ask.put = false;
+  CHECK(puppets::JumpOf(ask) == Jump::Plain);
+  ask.metres = 30.f;
+  CHECK(puppets::JumpOf(ask) == Jump::Hidden);
+  ask = put;
+  ask.metres = 700.f;
+  ask.watches = true;
+  CHECK(puppets::JumpOf(ask) == Jump::Plain);
+  ask.watches = false;
+  ask.tier = 3;
+  CHECK(puppets::JumpOf(ask) == Jump::Hidden);
+  ask.tier = 2;
+  CHECK(puppets::JumpOf(ask) == Jump::Glitch);
+  ask.hidden = true;
+  CHECK(puppets::JumpOf(ask) == Jump::Hidden);
+  ask.hidden = false;
+  ask.unseen = true;
+  CHECK(puppets::JumpOf(ask) == Jump::Hidden);
+
+  CHECK(puppets::GuestUnseen(true, false, 1, 2.f));
+  CHECK_FALSE(puppets::GuestUnseen(false, false, 1, 2.f));
+  CHECK_FALSE(puppets::GuestUnseen(true, true, 1, 2.f)); // the host's fight is everybody's
+  CHECK(puppets::GuestUnseen(true, true, 4, 2.f));
+  CHECK_FALSE(puppets::GuestUnseen(true, false, 1, 200.f));
+
+  CHECK(puppets::GlitchOnScreen(false, 1, false));
+  CHECK_FALSE(puppets::GlitchOnScreen(true, 1, false));
+  CHECK_FALSE(puppets::GlitchOnScreen(false, 3, false));
+  CHECK_FALSE(puppets::GlitchOnScreen(false, 1, true));
+}
+
 TEST_CASE("puppets: seated from afar, hidden until a pose of the seat comes") {
   constexpr std::uint64_t kSeated = 10'000'000;
   CHECK(puppets::SeatPoseLate(kSeated, kSeated, 0.0f));

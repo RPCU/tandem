@@ -223,6 +223,41 @@ bool ControllerDue(bool mirror, bool controlled, bool wants, bool seatMoving);
 bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool busy);
 // Faded in once its arrival's jump is done.
 bool ArrivalDue(float arrivalAt, float now);
+
+// A V that goes to another (a join, an arrival, brought along, a respawn) is
+// seen to vanish and to appear with Johnny Silverhand's glitch
+// (docs/architecture/travel.md, "The glitch"; the user, 2027-01-02).
+//
+// Its player was put there, and did not run or fall there: its own word jumped
+// `metres` within `seconds`. A body put right by us has no such word.
+inline constexpr float kPutMetres = 8.f; // the controller's own teleport (Placer::kFarGap)
+inline constexpr float kPutSpeed = 60.f; // m/s: faster than a V runs, dashes or falls
+bool PutThere(float metres, float seconds);
+
+// What a body's jump of `metres` here looks like.
+enum class Jump : std::uint8_t {
+  Plain,  // put there, nothing said
+  Hidden, // out of sight for the jump, then faded in
+  Glitch, // the same, with the glitch at both places
+};
+struct JumpAsk {
+  bool put{}; // its player's own jump (PutThere)
+  float metres{};
+  bool watches{}; // we look through another's eyes: its picture is the game's
+  int tier{};     // our own scene tier: a cinematic is no place for it
+  bool hidden{};  // unseen here for a reason of its own (another world, no seat)
+  bool unseen{};  // a guest nobody sees (GuestUnseen)
+};
+inline constexpr float kArrivalMetres = 25.f;
+Jump JumpOf(const JumpAsk &ask);
+
+// A guest not there for anybody (story::Company): beside the host, `metres`
+// from it, in its quest, at peace.
+bool GuestUnseen(bool quest, bool fights, int tier, float metres);
+
+// Our own screen's glitch, as our V goes and comes: not over another's eyes, a
+// cinematic, or the moment an arrival lands in.
+bool GlitchOnScreen(bool watches, int tier, bool moment);
 // Who holds a puppet's body: the seat its player's word gives it, or its own
 // feet. The engine mounts and unmounts it a few frames after it is asked, an
 // unmount asked before its mount landed does nothing, and a mount asked while
