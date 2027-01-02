@@ -37,6 +37,7 @@
 #include "perf.hpp"
 #include "recording.hpp"
 #include "runtime.hpp"
+#include "shared_loot.hpp"
 #include "story.hpp"
 #include "threads.hpp"
 
@@ -2370,6 +2371,8 @@ struct TandemNative : Red::IScriptable {
       } else if (const auto *taken = std::get_if<proto::WorldItemTaken>(&message)) {
         out.EmplaceBack(TandemLootEvent{
             .kind = 2, .id = taken->id, .player = taken->taker, .stack = taken->stack});
+      } else {
+        HearSharedLoot(message);
       }
     }
     return out;

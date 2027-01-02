@@ -21,7 +21,8 @@ not changed since 0.4.0, so the relay keeps its 0.4.0 pin (step 6
 skipped). 0.5.1 to 0.5.7 ([`0.5.1.md`](../release-notes/0.5.1.md), [`0.5.2.md`](../release-notes/0.5.2.md), [`0.5.3.md`](../release-notes/0.5.3.md), [`0.5.4.md`](../release-notes/0.5.4.md), [`0.5.5.md`](../release-notes/0.5.5.md), [`0.5.6.md`](../release-notes/0.5.6.md), [`0.5.7.md`](../release-notes/0.5.7.md),
 protocol 57, play with 0.5.0) are 0.5.0 with script fixes, tagged on their own
 branches and published before an in-game pass, at the user's word
-(2026-12-31). The compatibility checks below are built and tested offline; the
+(2026-12-31). What comes after them is protocol 58 (one loot for every
+player, `loot.md`), not compatible with 0.5.x. The compatibility checks below are built and tested offline; the
 list at the [end](#not-yet-verified-in-game) says what the in-game pass
 must look at.
 

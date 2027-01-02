@@ -396,6 +396,8 @@ bool KeepsSession(const proto::Message &message) {
                  std::is_same_v<M, proto::RegroupAnswer> || std::is_same_v<M, proto::GameOver> ||
                  std::is_same_v<M, proto::LinkDecline> || std::is_same_v<M, proto::TurretBusy> ||
                  std::is_same_v<M, proto::WorldItemTaken> ||
+                 // What that session's things held: this one's are asked anew.
+                 std::is_same_v<M, proto::LootList> || std::is_same_v<M, proto::LootTaken> ||
                  // Devices: the host's words are kept; the rest is the old
                  // session's bookkeeping.
                  std::is_same_v<M, proto::DeviceUse> || std::is_same_v<M, proto::DeviceSet> ||

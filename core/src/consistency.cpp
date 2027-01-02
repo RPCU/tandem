@@ -398,6 +398,7 @@ bool IsOneShot(const proto::Message &message) {
          std::holds_alternative<LinkDecline>(message) ||
          std::holds_alternative<WorldItem>(message) ||
          std::holds_alternative<WorldItemTaken>(message) ||
+         std::holds_alternative<LootTaken>(message) ||
          std::holds_alternative<SharedItem>(message) || std::holds_alternative<Revive>(message) ||
          // A shot at a V, and its hit: each one counts.
          std::holds_alternative<NpcShotAt>(message) || std::holds_alternative<ShotHit>(message) ||

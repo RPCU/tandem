@@ -4097,3 +4097,29 @@ TEST_CASE("referee: how a body lies is asked by its owner, answered once by anot
   guest.Received(1, proto::CorpseSeen{.player = 1, .npc = 1}, kSecond);
   CHECK(Rules(guest).empty());
 }
+
+TEST_CASE("referee: one loot: no claim on a thing no list names, nothing given twice") {
+  const proto::LootKey box{proto::LootKind::Placed, 77};
+  const proto::LootTaken one{.what = box, .item = {5, 1, 1}, .refused = 0, .taker = 2};
+  auto host = Host();
+  host.Received(2, one, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"ids.unknown-loot"});
+  host.Sent(2, proto::LootList{.what = box, .stacks = {{.item = {5, 1, 1}}}}, kSecond);
+  host.Received(2, one, kSecond);
+  CHECK(Rules(host).empty());
+
+  auto guest = Guest(); // player 2
+  guest.Received(1, proto::LootList{.what = box, .stacks = {{.item = {5, 1, 1}}}}, kSecond);
+  guest.Received(1, one, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"reply.unasked"}); // we claimed nothing
+  guest.Received(1, proto::LootList{.what = box, .stacks = {{.item = {5, 1, 1}}}}, 2 * kSecond);
+  guest.Sent(1, one, 2 * kSecond);
+  guest.Received(1, one, 2 * kSecond);
+  CHECK(Rules(guest).empty());
+  auto other = one;
+  other.taker = 3;
+  guest.Received(1, other, 3 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"oneshot.loot-taken-twice"});
+  guest.Received(1, proto::LootList{.what = box, .flags = proto::kLootInsist}, 4 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.loot-ask-back"});
+}

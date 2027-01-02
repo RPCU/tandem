@@ -52,6 +52,7 @@ CPP = [
     ROOT / "plugin/src/lift_natives.cpp",
     ROOT / "plugin/src/record_natives.cpp",
     ROOT / "plugin/src/hostworld_natives.cpp",
+    ROOT / "plugin/src/shared_loot_natives.cpp",
     ROOT / "plugin/src/summons_natives.cpp",
 ]
 REDS = [
@@ -88,6 +89,7 @@ REDS = [
     ROOT / "scripts/tandem/LobbyNatives.reds",
     ROOT / "scripts/tandem/RecordNatives.reds",
     ROOT / "scripts/tandem/HostWorldNatives.reds",
+    ROOT / "scripts/tandem/SharedLootNatives.reds",
     ROOT / "scripts/tandem/SummonsNatives.reds",
 ]
 

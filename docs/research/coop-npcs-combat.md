@@ -1436,7 +1436,8 @@ choiceEvent.activator)` (`22557`); then `OnInventoryEmptyEvent` (`23451`),
 
 ### 8.2 "Each player loots their own copy"
 
-**Decided and built 2026-11-18** (../architecture/loot.md, Loot;
+**Replaced 2027-01-02 by one loot for every player** (../architecture/loot.md,
+"Shared loot"). Until then, decided and built 2026-11-18 (../architecture/loot.md, Loot;
 `scripts/tandem/Loot.reds`): per-player loot as below; dropped weapons
 per player; quest and important items (Quest tag, keycards, iconics) go
 to every player's inventory whoever loots them (`SharedItem`, user's rule

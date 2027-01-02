@@ -3110,3 +3110,46 @@ TEST_CASE("a body its owner cannot read: asked with no bodies, answered with a r
   bad.player = kMaxPlayerId + 1;
   CHECK_FALSE(Decode(Encode(bad)).has_value());
 }
+
+TEST_CASE("one loot: a thing's list and a claim, reliable, checked, appended") {
+  const LootList list{.what = {LootKind::Placed, 0xABCDEF0123456789ULL},
+                      .flags = kLootOwn | kLootBody,
+                      .stacks = {{.item = {7, 9, 1}, .stats = {{.stat = 3, .value = 2.5f}}},
+                                 {.item = {8, 0, 40}, .stats = {}}}};
+  RoundTrips(list);
+  RoundTrips(LootList{.what = {LootKind::DropOfNpc, 1}}); // nothing in it
+  const LootTaken taken{
+      .what = {LootKind::Npc, 65537}, .item = {7, 9, 1}, .refused = 2, .taker = 3};
+  RoundTrips(taken);
+  CHECK(Encode(list).size() < 96);
+  CHECK(Encode(taken).size() < 64);
+  CHECK(ChannelOf(list) == Channel::Event);
+  CHECK(ChannelOf(taken) == Channel::Event);
+  CHECK(std::string_view(NameOf(list)) == "LootList");
+  CHECK(std::string_view(NameOf(taken)) == "LootTaken");
+  CHECK(Message(list).index() == Message(CorpseSeen{}).index() + 1);
+  CHECK(Message(taken).index() == Message(list).index() + 1);
+  CHECK_FALSE(tandem::consistency::IsOneShot(list)); // a state
+  CHECK(tandem::consistency::IsOneShot(taken));
+  // Of nothing, an unknown kind or flag, too much, a stat that is no number: refused.
+  CHECK_FALSE(Decode(Encode(LootList{})).has_value());
+  auto bad = list;
+  bad.what.kind = static_cast<LootKind>(4);
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = list;
+  bad.flags = 0x80;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = list;
+  bad.stacks.resize(kMaxLootStacks + 1, list.stacks[0]);
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = list;
+  bad.stacks[0].stats[0].value = std::numeric_limits<float>::quiet_NaN();
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = list;
+  bad.stacks[1].item.quantity = 0;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  auto none = taken;
+  none.item.quantity = 0;
+  none.refused = 0;
+  CHECK_FALSE(Decode(Encode(none)).has_value());
+}

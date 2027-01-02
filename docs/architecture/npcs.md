@@ -112,7 +112,7 @@ owner puts its own count on from the share of health that came with the
 NPC (`Restore`), which the modifiers' change keeps.
 
 **Not scaled: XP, loot and rewards.** Each player already gets their own
-(`progression.md`): loot is rolled per player, kill XP is the killer's,
+(`progression.md`): loot is one list for all, kill XP is the killer's,
 quest rewards each V's. Skill XP for damage is a share of the NPC's health
 pool, so a scaled NPC pays the same total as alone, split by who did the
 damage: in a group each V earns less per enemy than alone. **The user may

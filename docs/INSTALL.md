@@ -453,8 +453,10 @@ What is shared, in short:
 - **Pointing** is off: with `pings = on` in `tandem.ini`, the scanner's tag
   key (the middle mouse button by default) marks what you look at for
   everyone. Tagging an enemy in the scanner always reaches your partners.
-- **Each player's own**: loot (each player rolls and loots their own;
-  quest items and iconics reach every V), vendors and their stock, money,
+- **Loot is shared**: a container, a body, a bag or a dropped gun holds
+  the same things for everyone, and who takes one first has it. Quest items,
+  keycards and iconics reach every V.
+- **Each player's own**: vendors and their stock, money,
   your apartment and stash, your garage.
 
 ### Known limits

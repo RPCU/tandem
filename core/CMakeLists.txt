@@ -19,6 +19,7 @@ add_library(tandem_core STATIC
   src/openworld.cpp
   src/conversations.cpp
   src/hostworld.cpp
+  src/loot.cpp
   src/summons.cpp
   src/company.cpp
   src/landing.cpp

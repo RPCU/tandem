@@ -150,6 +150,22 @@ bool Fits(const PlayerSilent &silent) {
   return silent.player != kNoPlayer && silent.player <= kMaxPlayerId && silent.silent <= 1;
 }
 
+static bool Fits(const LootKey &what) { return what.kind <= LootKind::DropOfNpc && what.id != 0; }
+bool Fits(const LootList &list) {
+  return Fits(list.what) && (list.flags & ~kLootFlags) == 0 &&
+         list.stacks.size() <= kMaxLootStacks &&
+         std::ranges::all_of(list.stacks, [](const LootStack &stack) {
+           return stack.item.record != 0 && stack.item.quantity != 0 &&
+                  stack.stats.size() <= kMaxLootStats &&
+                  std::ranges::all_of(stack.stats,
+                                      [](const auto &stat) { return std::isfinite(stat.value); });
+         });
+}
+bool Fits(const LootTaken &taken) {
+  return Fits(taken.what) && taken.item.record != 0 &&
+         (taken.item.quantity != 0 || taken.refused != 0) && taken.taker <= kMaxPlayerId;
+}
+
 bool Fits(const OwnGig &gig) {
   return gig.player <= kMaxPlayerId && gig.goesOn <= 1 && (gig.quest != 0 || gig.goesOn == 0);
 }
@@ -873,6 +889,10 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *gig = std::get_if<OwnGig>(&message); gig && !Fits(*gig))
     return std::nullopt;
+  if (const auto *list = std::get_if<LootList>(&message); list && !Fits(*list))
+    return std::nullopt;
+  if (const auto *taken = std::get_if<LootTaken>(&message); taken && !Fits(*taken))
+    return std::nullopt;
   if (const auto *optics = std::get_if<OpticsView>(&message); optics && !Fits(*optics))
     return std::nullopt;
   if (const auto *section = std::get_if<SceneSection>(&message); section && !Fits(*section))
@@ -1450,7 +1470,9 @@ const char *NameOfKind(std::size_t kind) {
                                    "SceneLook",
                                    "PlayerSilent",
                                    "OwnGig",
-                                   "CorpseSeen"};
+                                   "CorpseSeen",
+                                   "LootList",
+                                   "LootTaken"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }
