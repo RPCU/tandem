@@ -17,7 +17,8 @@
 public class TandemGlitchBody {
   public let player: Uint32;
   public let at: Vector4;
-  public let seenAt: Float;
+  // (The exact clock: a tick's step.)
+  public let seenAt: Double;
   // Its last jump: what it looks like (JumpOf), since when; its coming to play.
   public let way: Int32;
   public let jumpedAt: Float;
@@ -109,6 +110,7 @@ public class TandemGlitch {
   public func FollowBody(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, now: Float) -> Void {
     let body = this.Body(puppet.player);
     let at = TandemNative.RemotePosition(puppet.player);
+    let exact = TandemClock.RealSeconds(this.m_game);
     if at.W == 0.0 {
       return;
     }
@@ -120,11 +122,11 @@ public class TandemGlitch {
       if now - this.m_startedAt > 15.0 {
         this.Jumped(system, body, at, 1000.0, now);
       }
-    } else if !EntityID.IsDefined(puppet.seatedIn) && TandemPuppetRules.PutThere(Vector4.Distance(at, body.at), now - body.seenAt) {
+    } else if !EntityID.IsDefined(puppet.seatedIn) && TandemPuppetRules.PutThere(Vector4.Distance(at, body.at), TandemClock.Between(body.seenAt, exact)) {
       this.Jumped(system, body, at, Vector4.Distance(at, body.at), now);
     }
     body.at = at;
-    body.seenAt = now;
+    body.seenAt = exact;
     this.EndOnBody(system, body, now);
   }
 

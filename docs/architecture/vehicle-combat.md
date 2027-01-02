@@ -238,7 +238,7 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   0.3 m of room along the way they close alone; `wheels-pass-by`). Any touch it is told then, or still loose as they
   meet, is the hit, and so is our own car's jolt where the engine tells none
   (`ramming::Jolt`: 8.3 to 5.4 m/s in a frame).
- Our car's touch says it is hit (`Touched`: the engine's own bump event, 1.5 m/s or
+  Our car's touch says it is hit (`Touched`: the engine's own bump event, 1.5 m/s or
   more; never its speed, which falls by itself with nobody driving it: a bike was
   "hit" nine times by nothing, `wheels-shove-bike` 2026-12-27): it is its
   physics' for 0.6 s (a bike 0.35 s, nobody holds it up here), what it took
@@ -277,7 +277,7 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   `wheels-shove-bike`, `wheels-ram` (the hitter's side), `wheels-pushed` (the owner's).
   **How far ours leans** at a touch is logged for every vehicle it touches
   (`TandemWheelsSync.Lean`: `our car leaned N degrees at most in 1.5 s after it
-  touched …`), a car of our own game being the reference (`wheels-shove-own`).
+touched …`), a car of our own game being the reference (`wheels-shove-own`).
   A copy whose driver's word is in our ground keeps its hold (`InGround`): given
   its weight there it is thrown up out of the ground, 1.04 m under our car, which
   leaned 61 degrees (2026-12-27; the mock's car stood 0.80 m in the road:
