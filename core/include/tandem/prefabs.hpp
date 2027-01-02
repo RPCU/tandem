@@ -27,21 +27,33 @@ struct Step {
   friend bool operator==(const Step &, const Step &) = default;
 };
 
-// A guest's rule. Grouped with the host, every prefab of the host's set is
-// on in our world too. The ones we turned on are ours, and the only ones we
-// ever turn off: when the host's set drops one, when we go apart, when we
-// leave. One on before we came to it (our own quest's) is never touched;
-// one of ours that our own quest asked for meanwhile is left on and no
-// longer ours (that quest releases it the engine's way). One of ours our
-// own quest turned off (its phase ended) while the host still has it is put
-// on again.
+// A guest's rule. In the host's world (or grouped with the host, `shown`),
+// every prefab of the host's set is on in our world too. The ones we turned
+// on are ours: off when the host's set drops one, when the host's world ends
+// here, when we leave. One of ours that our own quest asked for meanwhile is
+// left on and no longer ours (that quest releases it the engine's way). One
+// of ours our own quest turned off (its phase ended) while the host still has
+// it is put on again.
+// One our own quests have on is never touched, but for those of `own`: our
+// own frozen story's that the host's world does not have (the interior of a
+// quest the host has not come to, or has left behind). Those are turned off,
+// kept in mind (Put), and on again when the host's set has one, when the
+// host's world ends here and when we leave, unless our quest let go of it.
 class Mirror {
 public:
-  void Host(const proto::WorldPrefabs &message) { m_host = message.prefabs; }
+  void Host(const proto::WorldPrefabs &message) {
+    m_host = message.prefabs;
+    m_heard = true;
+  }
   const std::vector<std::uint64_t> &HostSet() const { return m_host; }
   using Query = std::function<Local(std::uint64_t)>;
   // Each check: what to change now (the plugin makes the steps, in order).
-  std::vector<Step> Update(bool grouped, const Query &local);
+  // `own`: the prefabs on here that only story phases stream in
+  // (hostworld::StoryPrefabs), given while our V stands beside the host's:
+  // where the host's world holds, whatever of ours goes. Apart, our V may
+  // stand in one of them: none given.
+  std::vector<Step> Update(bool shown, const Query &local,
+                           const std::vector<std::uint64_t> &own = {});
   // The session is over or the host vanished: ours off (unless held), the
   // host's set forgotten.
   std::vector<Step> Lift(const Query &local);
@@ -49,16 +61,24 @@ public:
   // we turned on in the one before. Nothing is ours (nothing to turn off:
   // a prefab the new world has on is its own quests'), the host's set
   // stays: the next Update turns on what it wants again.
-  void Reload() { m_ours.clear(); }
+  void Reload() {
+    m_ours.clear();
+    m_put.clear();
+  }
   const std::set<std::uint64_t> &Ours() const { return m_ours; }
+  // Our own story's that we turned off.
+  const std::set<std::uint64_t> &Put() const { return m_put; }
   // Ours put on again after our own quest turned them off.
   std::uint32_t Reapplied() const { return m_reapplied; }
 
 private:
   std::vector<Step> Release(bool keepWanted, const Query &local);
+  void PutBack(std::vector<Step> &steps, bool wantedOnly, const Query &local);
 
   std::vector<std::uint64_t> m_host;
+  bool m_heard{}; // the host said its set (an empty one too)
   std::set<std::uint64_t> m_ours;
+  std::set<std::uint64_t> m_put;
   std::uint32_t m_reapplied{};
 };
 } // namespace tandem::prefabs

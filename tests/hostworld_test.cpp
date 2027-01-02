@@ -69,6 +69,22 @@ std::uint16_t EntryWithPhases(bool phases) {
   FAIL("no such entry");
   return 0;
 }
+
+std::uint16_t NodeAt(std::string_view ref) {
+  const auto nodes = Nodes();
+  const auto it = std::ranges::find(nodes, ref);
+  REQUIRE(it != nodes.end());
+  return static_cast<std::uint16_t>(it - nodes.begin());
+}
+
+std::uint16_t VariantAt(std::string_view prefab, std::string_view name) {
+  const auto variants = Variants();
+  const auto it = std::ranges::find_if(variants, [&](const Variant &variant) {
+    return variant.name == name && Prefabs()[variant.prefab] == prefab;
+  });
+  REQUIRE(it != variants.end());
+  return static_cast<std::uint16_t>(it - variants.begin());
+}
 } // namespace
 
 TEST_CASE("host world: the catalogue holds the gates and the city, not a V's own") {
@@ -99,6 +115,38 @@ TEST_CASE("host world: the catalogue holds the gates and the city, not a V's own
   CHECK(Entries().size() <= proto::kMaxHostWorldEntries);
   CHECK(CatalogueHash() == CatalogueHash());
   CHECK(CatalogueHash() != 0);
+}
+
+TEST_CASE("host world: an entry of our own story's goes at once, one the host had waits unseen") {
+  Overlay overlay;
+  const auto ours = EntryWithPhases(false), theirs = EntryWithPhases(true);
+  REQUIRE(overlay.Host(
+      proto::HostWorld{.player = 1, .catalogue = CatalogueHash(), .entries = {{.index = theirs}}}));
+  CHECK(overlay.WantEntry(ours, true) == Act::Deactivate);
+  CHECK(overlay.GoesNow(ours, 2, 3.f, true)); // before our V's eyes
+  // The host's story moves its own on: never vanishing in our picture.
+  REQUIRE(overlay.Host(proto::HostWorld{.player = 1, .catalogue = CatalogueHash()}));
+  CHECK(overlay.WantEntry(theirs, true) == Act::Deactivate);
+  CHECK_FALSE(overlay.GoesNow(theirs, 1, 3.f, true));
+  CHECK_FALSE(overlay.GoesNow(theirs, 1, 10.f, false));
+  CHECK(overlay.GoesNow(theirs, 1, 60.f, false));
+  CHECK(overlay.GoesNow(theirs, 0, -1.f, false));
+}
+
+TEST_CASE("host world: a spawner of one NPC or car is only ever switched off") {
+  const auto entries = Entries();
+  const auto it = std::ranges::find_if(entries, &Entry::spawner);
+  REQUIRE(it != entries.end());
+  CHECK(std::ranges::count_if(entries, &Entry::spawner) == 735);
+  CHECK(it->entry == "None");
+  const auto index = static_cast<std::uint16_t>(it - entries.begin());
+  Overlay overlay;
+  REQUIRE(overlay.Host(proto::HostWorld{.player = 1, .catalogue = CatalogueHash()}));
+  CHECK(overlay.WantEntry(index, true) == Act::Deactivate);
+  REQUIRE(overlay.Host(
+      proto::HostWorld{.player = 1, .catalogue = CatalogueHash(), .entries = {{.index = index}}}));
+  CHECK(overlay.WantEntry(index, false) == Act::None); // the host's is shown as its proxy
+  CHECK(overlay.WantEntry(index, true) == Act::None);
 }
 
 TEST_CASE("host world: an entry's phases, by name and index") {
@@ -218,6 +266,20 @@ TEST_CASE("host world: the catalogue's world nodes and prefab variants") {
   CHECK(NameHash("a") == 0xaf63dc4c8601ec8cull);
 }
 
+TEST_CASE("host world: the prefabs only the story streams in, among those on here") {
+  CHECK(StoryPrefabs().size() == 607);
+  for (const auto prefab : StoryPrefabs())
+    CHECK_MESSAGE((prefab.starts_with("#") || prefab.starts_with("$/")), std::string(prefab));
+  Keys keys;
+  CHECK(keys.StoryOf({0x10, 0x20}).empty());
+  keys.StoryPrefab(0, 0x20);
+  keys.StoryPrefab(1, 0x30);
+  keys.StoryPrefab(0xFFFF, 0x10); // no such one
+  CHECK(keys.Resolved() == 2);
+  // The open world's own, and one that names nothing here (0), are not.
+  CHECK(keys.StoryOf({0, 0x10, 0x20, 0x30}) == std::vector<std::uint64_t>{0x20, 0x30});
+}
+
 TEST_CASE("host world: what a world's state says of the catalogue's nodes and variants") {
   Keys keys;
   CHECK(keys.Resolved() == 0);
@@ -268,7 +330,8 @@ TEST_CASE("host world: what a world's state says of the catalogue's nodes and va
   CHECK(message.variants[0] == proto::HostWorldNode{.index = v1, .show = 1});
 }
 
-TEST_CASE("host world: a guest's overlay takes the host's nodes and variants, never its default") {
+TEST_CASE(
+    "host world: a guest's overlay takes the host's nodes and variants, and the world's own") {
   Overlay overlay;
   // No word yet, or another build's: nothing.
   CHECK_FALSE(overlay.WantNode(0, Shown::Hidden).has_value());
@@ -289,20 +352,51 @@ TEST_CASE("host world: a guest's overlay takes the host's nodes and variants, ne
   // Taken: nothing more. Our own game sets one back: again.
   CHECK_FALSE(overlay.WantNode(0, Shown::Shown).has_value());
   CHECK(overlay.WantNode(0, Shown::Hidden) == true);
-  // One the host's story never set: ours, counted.
-  CHECK_FALSE(overlay.WantNode(2, Shown::Hidden).has_value());
+  // One the host's story never set: the world data's own state, once (this
+  // one shows until a quest hides it); what a gig of ours sets
+  // after stays.
+  const auto store = NodeAt("#coastview_content_tr");
+  REQUIRE(NodeDefault(store) == Default::Shown);
+  CHECK(overlay.WantNode(store, Shown::Hidden) == true);
+  CHECK(overlay.WantNode(store, Shown::Hidden) == true); // asked until it is there
+  CHECK(overlay.PutBack() == 0);
+  CHECK_FALSE(overlay.WantNode(store, Shown::Shown).has_value());
+  CHECK(overlay.PutBack() == 1);
+  CHECK_FALSE(overlay.WantNode(store, Shown::Hidden).has_value());
+  // Konpeki Plaza's lights: lit, its lockdown's out, whatever our Heist left.
+  const auto lit = VariantAt("#arasaka_hotel_floor_lobby", "floor_lobby_normal");
+  const auto lockdown = VariantAt("#arasaka_hotel_floor_lobby", "floor_lobby_lockdown");
+  CHECK(overlay.WantVariant(lit, Shown::Hidden) == true);
+  CHECK(overlay.WantVariant(lockdown, Shown::Shown) == false);
+  // Never set here either: as the world has it, nothing to do.
   CHECK_FALSE(overlay.WantVariant(6, Shown::Unset).has_value());
+  // A variant the data has no node of: nothing to see, nothing to say.
+  const auto nothing = VariantAt("#02_corpo_plaza_v", "02_corpo_plaza_v");
+  REQUIRE(VariantDefault(nothing) == Default::Nothing);
+  CHECK_FALSE(overlay.WantVariant(nothing, Shown::Shown).has_value());
+  CHECK(overlay.OursOnly() == 0);
+  // One whose default is not known: ours, counted.
+  const auto unknown = NodeAt("#q110_gun");
+  REQUIRE(NodeDefault(unknown) == Default::Unknown);
+  CHECK_FALSE(overlay.WantNode(unknown, Shown::Hidden).has_value());
   CHECK(overlay.OursOnly() == 1);
   // What our world had at its first read.
   CHECK(overlay.BeforeNode(0) == Shown::Hidden);
   CHECK(overlay.BeforeNode(1) == Shown::Unset);
   CHECK(overlay.BeforeVariant(5) == Shown::Shown);
   CHECK_FALSE(overlay.BeforeNode(3).has_value());
-  // The host's story sets it later: no longer ours alone.
-  REQUIRE(overlay.HostNodes(proto::HostWorldNodes{
-      .player = 1, .catalogue = CatalogueHash(), .nodes = {{.index = 2, .show = 1}}}));
-  CHECK(overlay.WantNode(2, Shown::Hidden) == true);
+  // The host's story sets them later: the host's word.
+  auto later = proto::HostWorldNodes{.player = 1, .catalogue = CatalogueHash()};
+  later.nodes = {{.index = store, .show = 0}, {.index = unknown, .show = 1}};
+  std::ranges::sort(later.nodes, {}, &proto::HostWorldNode::index);
+  REQUIRE(overlay.HostNodes(later));
+  CHECK(overlay.WantNode(unknown, Shown::Hidden) == true);
   CHECK(overlay.OursOnly() == 0);
+  CHECK(overlay.WantNode(store, Shown::Shown) == false);
+  CHECK(overlay.PutBack() == 0); // (the lights were asked, not seen back yet)
+  // The host loads an earlier save, which never set it: its default again.
+  REQUIRE(overlay.HostNodes(proto::HostWorldNodes{.player = 1, .catalogue = CatalogueHash()}));
+  CHECK(overlay.WantNode(store, Shown::Hidden) == true);
   overlay.Reset();
   CHECK_FALSE(overlay.NodesHeard());
 }

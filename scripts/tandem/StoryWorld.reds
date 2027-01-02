@@ -194,7 +194,10 @@ public class TandemStoryWorld {
   // ---- quest prefabs ----
 
   private func Prefabs(isHost: Bool, grouped: Bool) -> Void {
-    let count = TandemStory.PrefabsTick(isHost, grouped);
+    // The host's world is everywhere, as its nodes and people are: apart too.
+    let world = !isHost && TandemWorldOverlay.Overlay();
+    let away = this.m_story.DistanceToHost();
+    let count = TandemStory.PrefabsTick(isHost, grouped || world, world && grouped && away >= 0.0 && away < 100.0);
     this.m_unavailable = count < 0;
     if count < 0 {
       if !this.m_unavailableLogged {

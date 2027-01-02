@@ -34,6 +34,8 @@ recommendation below as built, and no text chat (6).
    native replicated system. To check in game: that `TagButton` reaches a
    listener outside focus mode on keyboard and pad, and what else the pad's
    binding does there (§13.39).
+   **Off by default** (the user, 2027-01-02: it came with every crouch on a
+   pad and was not needed): `pings = on` in `tandem.ini` brings it back.
    **On a pad** the same stick crouches: a press on foot pinged and crouched
    (the user, 2027-01-01). There the key marks from the scanner, what the game
    does not tag itself; seated or watching, as on a keyboard (`PadCrouches`,

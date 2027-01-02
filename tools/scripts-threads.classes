@@ -80,6 +80,8 @@ IsNpcMountedInSlotPrereq < IScriptablePrereq < IPrereq < IScriptable
 IsTargetObjectPlayer < AIbehaviorconditionScript < AIBehaviorScriptBase < IScriptable
 KurtzBossComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
 KurtzComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
+LiftControllerPS < MasterControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
+LiftDevice < InteractiveMasterDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 LoadingScreenLogicController < ILoadingLogicController < inkLogicController < inkILogicController < IScriptable
 MappinUIUtils
 MarketSystem < IMarketSystem < ScriptableSystem < IScriptableSystem < IScriptable

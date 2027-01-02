@@ -20,6 +20,8 @@ public class TandemRestrictions {
   private let m_lastScan: Float;
   private let m_restricted: Bool;
   private let m_tier: Int32;
+  // Host: when a guest's act was last refused for our peace (AtPeace).
+  private let m_peaceSaid: Float;
   // Guest: when we last checked the moment, whether its notice was shown,
   // and the effects we took off lately (their removal is not a loss).
   private let m_lastCheck: Float;
@@ -219,7 +221,20 @@ public class TandemRestrictions {
     if verdict == 2 {
       TandemNative.Log(s"story: refused a guest's \(kind) during the host's scene (player \(player), NPC \(npc), \(what))");
     }
-    return verdict != 0;
+    return verdict != 0 || this.AtPeace(body, npc, player, kind);
+  }
+
+  // Nobody but our own enemies, while we are at peace in our quest: a guest's
+  // shot in a lobby made it a fight of ours (the user, 2027-01-02).
+  private func AtPeace(body: ref<ScriptedPuppet>, npc: Uint32, player: Uint32, kind: String) -> Bool {
+    let ours = GetPlayer(this.m_game);
+    let hostile = !IsDefined(ours) || Equals(GameObject.GetAttitudeBetween(body, ours), EAIAttitude.AIA_Hostile);
+    let refused = TandemStory.PeaceRefuses(this.m_story.OurQuest(), IsDefined(ours) && ours.IsInCombat(), this.m_tier, hostile);
+    if refused && this.Now() - this.m_peaceSaid >= 1.0 {
+      this.m_peaceSaid = this.Now();
+      TandemNative.Log(s"story: refused a guest's \(kind) on one at peace with us (player \(player), NPC \(npc))");
+    }
+    return refused;
   }
 
   // ---- guest ----

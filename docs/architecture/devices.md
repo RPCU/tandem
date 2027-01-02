@@ -54,7 +54,7 @@ their state (on, off, friendly, destroyed, the alarm) is the host's.
 | Device (state class) | What is synced | Owner |
 | --- | --- | --- |
 | Doors, gates, shutters (`DoorControllerPS`) | open, locked, sealed; status | host; a guest's own copy changes first. A lift's door: its lock is its own game's lift's, never told by a guest, and back to the host's word after 2 s (`LockOnly`) |
-| Elevators (`LiftControllerPS`) | the floor it is at or going to (every game's cabin leaves together; paused by a quest, `QuestStopElevator`, it keeps the floor the record named, its target mid-ride: core `devices::LiftFloor`, `LiftRides`, and no copy starts a ride on it); held by a quest on its way (`kDevicePaused`, protocol 55: every copy on its way is held with it, `QuestStopElevator`, and let go with it, core `devices::LiftPause`; a copy that arrived first stays at its floor, the bit not compared there); status | host. Who rides: each V is carried by its own game's cabin, puppets are placed by their player's stream (the "in a moving elevator" placement) |
+| Elevators (`LiftControllerPS`) | the floor it is at or going to (every game's cabin leaves together; paused by a quest, `QuestStopElevator`, it keeps the floor the record named, its target mid-ride: core `devices::LiftFloor`, `LiftRides`, and no copy starts a ride on it); held by a quest on its way (`kDevicePaused`, protocol 55: every copy on its way is held with it, `QuestStopElevator`, and let go with it, core `devices::LiftPause`; a copy that arrived first stays at its floor, the bit not compared there); status | host. Who rides: each V is carried by its own game's cabin; the others' Vs and NPCs stand in ours ("Riding a lift") |
 | Cameras, turrets (`SurveillanceCameraControllerPS`, `SecurityTurretControllerPS`) | on, off, unpowered, disabled (destroyed), friendly (turned, or in a player's hands), hacked | host. Seeing and shooting a V: that V's own game's copy; a friendly one sees no V in any game ("A camera or turret turned"). A turret's aim and shots: the host's turret ("A device's fire") |
 | The alarm (`SecuritySystemControllerPS`) | safe, alerted, combat | host. Raised by whichever game's device saw its V (on the host: as that V's puppet, where it stands, so the NPCs go there); called off by the host only |
 | Access points (`AccessPointControllerPS`), their networks | breached; each device's "quickhacks open" bit (its own, read only when the ping preset's `QuickHacksExposedByDefault` is off: with it on, every device reads open and nothing closes it, so no game says the bit, and a guest's copy matches the host's word whatever its bit says, `devices::Matches`); what the breach's daemons did to each device (their own state) | host. Breached once for everyone; the datamine's money and shards go to who breached (rolled by that game, as corpses and containers are) |
@@ -70,6 +70,48 @@ their state (on, off, friendly, destroyed, the alarm) is the host's.
 A device is **named** by its entity's static id (64 bits, from the world
 file: the same in every game) and the class name of its state; its
 `PersistentID` component is always `controller`.
+
+## Riding a lift
+
+Built 2027-01-02 (`Lifts.reds`, `plugin/src/lift_riders.cpp`, core
+`tandem/lifts.hpp`), not yet run in game; research §13.652. Each game's own
+cabin rides; what makes it one ride:
+
+- **Who rides stands in our cabin.** The others' Vs and NPCs come as
+  positions, drawn a moment late: over or under our cabin by that moment's
+  way. `Lifts.reds` says each tick where the cabin is
+  (`MovingPlatform`'s place); core's `lifts::Rider` keeps each body's height
+  over its floor from when it last stood in it, sees it leave (0.05 m the
+  cabin's way, or its V's "in a moving elevator" flag) and gives how much
+  higher or lower to draw it: `Runtime::ViewOf` adds that for the movement
+  controller and the scripts. Across the cabin it moves as its stream says; a
+  jump is its own. Let go as both cabins stand, as it steps out (6.5 m), or
+  more than 8 m apart. One that stays on the landing never moves with it.
+- **An NPC leaves its workspot** as it rides (`TandemNpcs.RidesLift`): played
+  on its copy, a workspot keeps it where it stood. Back in it 0.5 s after the
+  ride, as any. In a scene it keeps its owner's pose; outside one it stands.
+- **Every cabin goes as fast.** The game runs a cabin without our V twice as
+  fast (`m_emptyLiftSpeedMultiplier`): slowed by any player's V inside
+  (`GetLiftSpeed`). A quest's speed or ride time, set on the host's alone, is
+  told under the device class `TandemLiftPace` (status 1: ms a ride, 0: mm/s);
+  a guest's own goes back at its leave.
+- **Put somewhere by a quest** (its floor changed with no ride,
+  `lifts::Jumped`): told as `TandemLiftJump` before the floor's own word, live
+  only; each copy is put there, our V standing in it with it.
+- **Its doors wait** for another V within 6.5 m of the cabin on its floor: 2 s
+  for one that stands, 6 s for one that comes nearer (`lifts::Waits`), with a
+  notice. On the game whose V presses the button, and on the host for a
+  quest's ride; never for a ride that follows another game's. Left outside all
+  the same, a guest calls the lift back, or gets the host's Join offered
+  (`travel.md`, "A door the host's story shuts by us").
+- **Told at once**: a lift that leaves or arrives is looked at on that tick,
+  not at its turn among the devices (up to 1 s).
+
+The log: `lifts: proxy N rode LIFT for S s, LOW to HIGH m over its floor` (a
+V: `player N`); a wide range is a slide. Commands: `device lift` (its state),
+`device lift put N | pace MMS | npc | spot HASH`. Scenarios: `pair-lift-npc`,
+`pair-lift-quest`. Platforms that are no `LiftDevice` (`MovablePlatform`) are
+not synced.
 
 ## Messages (appended; no protocol version change)
 
@@ -868,8 +910,13 @@ the guest need it.
   broken, -1 killed, and a value only effects have (`ValueMark` and a
   count). 1024 (entity, effect) pairs a session at most; the same one at
   most every 0.25 s, an end always.
-- **Not covered.** One begun before a guest joined or its copy streamed in
-  (the record does not say whether it loops: never played late); an effect
+- **Loops kept on** (2027-01-02, not run in game): of the host's record (a
+  join, a resync) and where a guest's copy comes into its world later, the
+  effects that last until the story ends them (`TandemStoryEffects.Lasting`:
+  67 names of the 416 that 2.51's quests and scenes stop or break) are played on
+  the copy within a second of its coming, again when it comes back, once each.
+- **Not covered.** Any other effect begun before a guest joined or its copy
+  streamed in (over since, or not known to loop: never played late); an effect
   on a V; a scene's effects with no name, screen effects, cyberspace's look
   and a quest's own environment area (they need the DLL).
 
@@ -1055,6 +1102,9 @@ our V (WHY)` line names its way: gone from our world, turned, follows it
   question about it (`Interact.reds`) has no reach check, its entity standing
   where the shaft was placed; before, "too far" left the guest going down
   alone while the others' cabins stayed.
+- **A lift on its way is no failure** (2027-01-02): a copy still riding
+  elsewhere when the word comes is not one of its three tries
+  (`lifts::OnItsWay`): it follows once it stands.
 - **Automatic doors** (2026-12-20, not run in game: `pair-devices-autodoor`):
   a guest asks the host for an automatic door's opening only; its closing
   is each game's own (the game shuts it once nobody is in its doorway, and

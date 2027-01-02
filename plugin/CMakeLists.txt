@@ -106,6 +106,8 @@ add_library(tandem SHARED
   src/mods_natives.cpp
   src/streaming_natives.cpp
   src/device_natives.cpp
+  src/lift_natives.cpp
+  src/lift_riders.cpp
   src/objects_natives.cpp
   src/degradations.cpp
   src/scripts_check.cpp

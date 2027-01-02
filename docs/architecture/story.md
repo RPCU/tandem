@@ -624,12 +624,32 @@ lifted`); a camera that comes after that lift takes a second short black
       black; read offline). One notice per moment: none for (a) and (b), `Spectate-Taken`
       for (c), `Spectate-Watching` for (d) and (f), none for (g), `Spectate-Missing` for (e) (in
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
-    - **Unseen in a peaceful moment** (`Truce`, 0.5.7, not run in game): while the
-      host's moment lasts, its V not fighting (or held by a scene, tier 3 on), the guest's V within 60 m is
-      invisible to its own world's cameras, turrets and NPCs: its own story never let
-      it into Konpeki, whose cameras raised the alarm in the host's quest
-      (2027-01-01). The host's own NPCs do not see its
-      puppet either, and those after it lose it (`Stealth.reds` `OutOfOurStory`: the host's scripts).
+    - **In the host's company** (`company.hpp` `story::Company`, `Company.reds`; the
+      user, 2027-01-02: no more moment by moment; not run in game): one rule for
+      every quest. The host is in its quest while its flags say a moment or a hold on
+      fast travel, or its set keeps something from its V (12 s on between two). A
+      guest within 60 m is with it, until the quest is over, it is 400 m off, or past
+      60 m because it went itself: who of the two moved more since they were last
+      together (12 m) says whether the host left it or it walked off (the user,
+      2027-01-02: free to go, back by Join; only asked to watch then). Its HUD says
+      what happens (`StoryCard.reds`): a card as it is brought along or put in the
+      host's eyes, a tag at the top while nobody sees it. With
+      it, and the host not fighting (or held by a scene, tier 3 on):
+      nobody sees the guest (its own world: `SetInvisible`; the host's people:
+      `Stealth.reds` `OutOfOurStory`), and its strikes, takedowns and hacks on who is
+      not the host's enemy are refused (`Restrictions.reds` `AtPeace`). Left behind, it
+      is **brought beside the host, asked nothing** (`TandemTravel.BringAlong`, behind
+      the dark): a door the quest shut with the host 8 m past it for 2 s; another
+      floor (3.5 m up or down, 12 m off) or 80 m for 8 s, once the host's ride or lift
+      stands, our V in no fight of its own; again after 15 s. An offer at a shut door
+      (`WatchDoors`) is for a guest not in its company.
+    - **The picture** (2027-01-02, not run in game): in the host's head the view is
+      drawn at the moment its puppet is (`AtMoment`, as a partner's optics), its
+      samples stamped with their frame and weighed 6 in the scene's budget; the
+      host's marker and nameplate are off. The host reads who sees through its eyes
+      (`Company-Watched`). Watched from elsewhere, not in the host's company, our V
+      stays where it stands, seen and hurt as at a camera it took over
+      (`m_alive`).
     - **Taken, not asked** (the user, 2027-01-01, against the question of
       2026-12-31 below; 0.5.7, not run in game): (a) to (f) put the guest in the
       host's eyes at once, and so does a conversation of tier 3 or 4 it shares
@@ -901,22 +921,35 @@ test watch|play|off`.
     - _The host_ reads once a second which prefabs its quests have on (the
       quests system's prefab handler: mode ForceLoad) and sends the set
       when it changes, as `WorldPrefabs` (appended, protocol 10; their world node refs,
-      sorted, 256 at most; a story message: kept for late joiners, in the
+      sorted, `kMaxWorldPrefabs` (4096) at most, more than every
+      quest phase of 2.51 names together (3230; 256 until protocol 58, a real
+      host at the bound all its session, 2027-01-01: fallback `host prefabs cut`); a story message: kept for late joiners, in the
       story digest, an explicit "none" in a story resync). Its own copy is
       never changed.
-    - _A guest grouped with the host_ (`TandemStorySystem.Grouped()`) turns
+    - _A guest in the host's world_ (`TandemWorldOverlay.Overlay`, apart too:
+      one world for all; before 2027-01-02, and with `host_world = off`, only
+      while `TandemStorySystem.Grouped()`) turns
       the same ones on in its own world, the engine's way (the handler's
       `SetMode`, under its lock, as a phase does), and remembers which it
-      turned on (`prefabs::Mirror`). It turns off only those: when the
-      host's set drops one, when it goes apart, when the session ends or the
+      turned on (`prefabs::Mirror`). It turns those off: when the
+      host's set drops one, when the host's world is no more here, when the
+      session ends or the
       host vanishes (`GuestLeave`, before its journal goes back; "Saves"),
       whatever its read of their mode then (one read as off is set off
-      again; a leave that cannot reach the handler says so). One already on (its own quest's) is never touched; one its own quest
+      again; a leave that cannot reach the handler says so). One already on (its own quest's)
+      is left on; one its own quest
       asked for meanwhile is left on and no longer ours; one its own quest
       turned off while the host still has it is put on again. The devices
       inside are placed ones (static ids): the host's word reaches them as
       they stream in and the leave puts them back (`devices.md`); its NPCs
       are the host's quest spawns, shown as proxies.
+    - _Its own story's_ (2027-01-02, not run in game): a prefab that only
+      story phases stream in (607 of 3230, `hostworld::StoryPrefabs`), on in
+      the guest's world by its own frozen story and not in the host's set, goes
+      off once the guest's V is beside the host's (within 100 m: what the
+      host's world lacks there, nobody stands on), stays off, and comes back
+      when the host's set has it or the guest's world does (`Mirror::Put`).
+      Nothing goes off on a set at the bound.
     - _The layout check_ (once: RTTI sizes of the quests system, the
       handler, its entry and the streaming system; the classes of the
       objects at the measured places): on a mismatch nothing is read or
@@ -930,7 +963,7 @@ test watch|play|off`.
       messages over loopback), `tests/protocol_test.cpp`,
       `tests/referee_test.cpp` (the host's world only); mock player
       `--prefabs REF[,REF]` and the story verb `prefabs`; scenarios
-      `prefabs-guest`, `prefabs-host`; `tools/game.sh cmd story prefabs`.
+      `prefabs-guest`, `prefabs-many` (600 at once; not run), `prefabs-host`; `tools/game.sh cmd story prefabs`.
   - _Story gates_ (`StoryWorld.reds`, `core/include/tandem/prefabs.hpp`
     `gates::`; engine facts §13.112; built 2026-11-21; `gates-guest` passes
     against the mock player, two games not run). A
@@ -1286,6 +1319,15 @@ the engine's way and the game does the rest:
    empty waited, and those stay with every body gone: some never went off. The
    session's end says how many were asked, off, on and waiting (`host world:
 story entries of this session`). Not run in game since.
+   Since 2027-01-02 (not run in game): an entry the host's world never had on
+   is the guest's own story's (only story phases switch these, no gig): its
+   people go at once, in sight too (`Overlay::GoesNow`); only one the host's
+   world had waits as above. One entry changes every 0.1 s at most, and the
+   host says none before it has looked at each once (some 8 s). The
+   catalogue has the 735 population spawners only the story switches as well
+   (one NPC or car each: `TANDEM_WORLD_SPAWNER`): a guest switches its own
+   off where the host's is off, never on (the host's body is there by its
+   proxy); one the host's world does not find is said on, so the guest's stays.
    `host_entries = off` (tandem.ini, the chosen state `host entries`,
    said from the world's start) sets the facts alone:
    `hostworld-crash-facts` tells the entries' part of a crash from the
@@ -1296,8 +1338,8 @@ story entries of this session`). Not run in game since.
    gives way to the host's); the death ledger keeps the session's dead out
    of every game's world (§14). A placed NPC the host's story killed is
    gone from the guest's world by its entry, not only hidden.
-4. **Quest prefabs** stay grouped only ("Quest prefabs"): an interior
-   streams in with the host's quest spawns, which only the host runs.
+4. **Quest prefabs**: the host's, apart too, and none of the guest's own
+   story's ("Quest prefabs").
 5. **World nodes and variants** (`HostWorldNodes`): the guest reads its
    own `questWorldStateSystem` once a second and switches each node or
    variant whose state differs from the host's said one, the engine's
@@ -1305,20 +1347,20 @@ story entries of this session`). Not run in game since.
    `questShowWorldNode` / `questTogglePrefabVariant` node a quest would,
    which the quest freeze lets through (between `TogglePass(true)` and
    `(false)`, on the game thread, those two node types only:
-   `engine::PassWorldToggles`). At most one switch each 0.1 s, never under
-   the world using it: a node with an entity, or a node or prefab within
-   250 m of our V, waits until we are farther (the fallback `host world
-node`, said once a session), and the engine applies the state when it
-   streams in. One whose ref names nothing in our world is refused, said
-   once. A variant our own save's story set and the host's never did goes
-   back, once a session, to the state the world data has it in before any
-   quest (`worldStreamingSectorVariant.enabledByDefault`, in
-   `HostWorldDefaults.reds`, generated by `tools/archive/variantdefaults.py`):
-   Konpeki Plaza's lights are such variants, and a guest past The Heist
-   stood there in the dark (`HostWorld.reds` `Leftover`; 2027-01-01, not run
-   in game since). What a gig of our own sets later stays. A world node, or
-   one of the 511 variants the data has no node of, stays ours (said once,
-   the same fallback). Our game unreadable (feature `world nodes` off): nothing is
+   `engine::PassWorldToggles`). At most four switches a tick, near our V
+   too: the node only queues the change, as when a quest does it before the
+   player (§13.660; until 2027-01-02 a node or prefab within 250 m of our V
+   waited). One whose ref names nothing in our world is refused, said once
+   (the fallback `host world node`). One our own save's story set and the
+   host's never did goes back to the state the world data has it in before any
+   quest (a variant's `worldStreamingSectorVariant.enabledByDefault`, a node's `isVisibleInGame`:
+   `core/src/host_world_defaults.inc`, generated by
+   `tools/archive/worlddefaults.py`, asked by `Overlay::Want`): Konpeki
+   Plaza's lights are such variants, and a guest past The Heist stood there in
+   the dark (2027-01-01; not run in game since). Once there it is left: what a
+   gig of our own sets later stays. 72 of the 633 nodes have no known default
+   and stay ours (counted, the same fallback); 511 of the 2218 variants have no
+   node in the data: nothing to see, nothing done. Our game unreadable (feature `world nodes` off): nothing is
    switched. Most of what a player meets (the roadblocks, the metro's
    blockades, Dogtown) is the open world's, reached through the facts.
 
@@ -1417,10 +1459,11 @@ the join; `hostworld-save` the same after the player's save.
   would fight, and the guest's own open world is the one that runs there.
 - **A V's own facts** (lifepath, body, Johnny, police, phone and fixers'
   calls, codex, romance): its V's, not the world's.
-- **World nodes the guest's story set and the host's never did**: their
-  default is the world data's (`isVisibleInGame`), not in our table; they
-  stay as the guest's story left them (the fallback `host world node`).
-  Variants go back to it ("The overlay", 5).
+- **72 world nodes the guest's story set and the host's never did**, whose
+  default is in no sector of the world data ("The overlay", 5).
+- **A quest's own environment** (`questPlayEnv_NodeType`, 32 nodes: the
+  badlands' sandstorms, Mikoshi's sky) and cyberspace's look
+  (`questSetCyberspacePostFX_NodeType`, 12 nodes): research §13.660.
 - **Devices** keep their own rule (`devices.md`: the host's word near the
   host; its world's state apart is the guest's own).
 - **Fired open-world phases** do their own things in the guest's game: a
@@ -1440,15 +1483,15 @@ the join; `hostworld-save` the same after the player's save.
   our own world before the join, or it failed), `host entry` (fallback: an
   entry that did not take), `v record held`, `v record failed` (fallbacks
   of the trip home), `world nodes` (state: our `questWorldStateSystem`
-  not as on 2.50) and `host world node` (fallback: one not switched, near
-  us, not in our world, or ours alone). A catalogue of another build is
+  not as on 2.50) and `host world node` (fallback: one not switched, not in
+  our world, or ours alone). A catalogue of another build is
   logged and applies nothing.
 - Tests: `tests/hostworld_test.cpp` (the catalogue's classification, the
   host's reader, the guest's overlay, the world nodes' keys, message and
   overlay, the record, the messages over loopback, a late joiner), `tests/vrecord_test.cpp` (the record, its
   file, the gains, the baseline match, the leave's Home mode, both ends of
   the trip home); VM glue `tests/scripts/HostWorld.reds` (the world
-  nodes said, switched inside the freeze's pass, waiting near us, refused);
+  nodes said, switched inside the freeze's pass, refused);
   referee (`HostWorld` and `HostWorldNodes` are the host's word, their
   indices in the catalogue).
 - Scenarios (`tools/scenarios/hostworld-*.sh`; not yet run in game):
@@ -1462,10 +1505,12 @@ the join; `hostworld-save` the same after the player's save.
   at once, no game save; killed, the same), `pair-hostworld-nodes` (two games: one
   variant only the story switches put up on the host, a race's road barriers
   in Kabuki, `story world variant REF NAME [show|hide]`: absent from the
-  partner's own world, there once it has joined, absent again at home; fails
+  partner's own world, there once it has joined, gone and back before its V's
+  eyes, absent again at home; fails
   when nothing was switched).
-  Not checked by a scenario yet: a story NPC's place (no catalogue entry
-  is known to differ between two test saves).
+  `pair-hostworld-people` (two games, not run: a doorman of the guest's own
+  story at Lizzie's Bar, put on in its world alone before it joins, gone from
+  it once it stands there beside the host).
 
 ## Open problems
 

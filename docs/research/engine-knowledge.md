@@ -213,6 +213,7 @@ found through this table, each number once.
 | 13.561 | A car joins the traffic in one frame out of the camera's sight, by driving in it: 82 of 165 handed over jumped 4.85 m; none in our V's sight, `useKinematic` on or off | `traffic-police.md` |
 | 13.560 | A crowd car whose look is a family's first: drawn as any of the family (`parentAppearance`), saying the first: other colours on a partner's screen; the paint is on its body's mesh | `traffic-police.md` |
 | 13.651 | A crash as a vehicle's part came off: the part's entity marked moved while its root component has no owner; what left it so is not known | `vehicles.md` |
+| 13.660 | A quest's world node and variant switches only queue the change (near the player or not); a node's hash in the sectors leaves its `#` out; quest prefabs and spawners counted; the environment and cyberspace nodes | `story.md` |
 | 13.571 | The physics state's bits 0x20 and 0x40: a vehicle not yet in the engine's physics | `vehicles.md` |
 | 13.218 | The shooting pause's two gates at a puppet: Placide and the droid hold on the host's screen with the right arm's look-at never `Active` (facing and tracker fine; why: §13.228); a guest's strike on a protected boss's proxy never reached its owner (invulnerability check, then a body with no health); Cerberus's repeated AI events; how the senses' chest and hip view traces run (exe); a mock's puppet whose grafted senses stayed where it spawned | `combat.md` |
 | 13.219 | A guest's block met a knife from a proxy its own behaviour had walked 6.5 to 7 m off its owner's NPC: vanilla's `ProcessDefensiveState` defends only from more than 135 degrees of the attacker's (the proxy's) facing; the `AttachController` hook refuses the game's controllers while ours keeps a standing proxy | `puppets.md` |
@@ -282,6 +283,7 @@ found through this table, each number once.
 | 13.393 | Blackwall, Songbird's cyberspace and Mikoshi: no generic signal marks them as another world (the `Cyberspace`-tagged restriction and the cyberspace districts are the base game's q101, q110, q201 alone; Mikoshi swaps V for Johnny, a replacer); each plays as a scene the moment rule reads | `story.md` |
 | 13.394 | An ad screen's pick and loop are native: a world node or a device's `AdvertisementWidgetComponent` names a group, the chosen ad and loop phase are not exposed | `devices.md` |
 | 13.650 | A quest's Play FX node and a scene's named effects reach the entity as events: which, how many, on what; no light events | `devices.md` |
+| 13.652 | A lift's cabin, its speed with and without V, a quest's jumps | `devices.md` |
 | 13.395 | A gig's graph position at home: no setter; the freeze's node refusal and `ExecutePath` would stand in, the success socket unmeasured (none needed: §13.420) | `story.md` |
 | 13.396 | A quest's "unseen" condition reads a combat state (the host's V by default, or a named NPC), never detection; a guest's detection counts through the NPC it puts in combat | `story.md` |
 | 13.397 | A quest phase's class from its node classes: no signature holds (22 unlisted phases share a world phase's exact class set) | `story.md` |

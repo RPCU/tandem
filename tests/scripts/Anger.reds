@@ -211,6 +211,18 @@ public class VmAnger {
 public func VmTickAttitudes(now: Float) -> Void {
   TandemVmSetTime(now);
   this.TickAttitudes();
+  // (a scan begun goes on over the next ticks, a step each)
+  let ticks = 1;
+  while IsDefined(this.m_attitudes) && this.m_attitudes.VmScans() && ticks < 20 {
+    this.TickAttitudes();
+    ticks += 1;
+  }
+  TandemVmSetInt("scan ticks", ticks);
+}
+
+@addMethod(TandemAttitudes)
+public func VmScans() -> Bool {
+  return this.m_scanStep > 0;
 }
 
 public class TandemVmTestAnger {
@@ -449,6 +461,7 @@ public class TandemVmTestAnger {
     let system = scene.PartnersLeave();
     system.VmTickAttitudes(12.0);
     TandemVmEqualStr(scene.Seen(), "2 2 1;2 2 1;", "the fight goes on");
+    TandemVmAssert(TandemVmGetInt("scan ticks") >= 3 && TandemVmGetInt("scan ticks") < 20, "the scan spread over some ticks, and ended");
     scene.Calm();
     system.VmTickAttitudes(20.0);
     system.VmTickAttitudes(30.0);

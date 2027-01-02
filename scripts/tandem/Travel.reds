@@ -300,6 +300,25 @@ public class TandemTravel {
     return IsDefined(travel) && travel.JoinPlayer(player);
   }
 
+  // To the host its quest took on without us (Company.reds): beside it, behind
+  // the dark, asked nothing.
+  public static func BringAlong(game: GameInstance, host: Uint32) -> Void {
+    let travel = TandemTravel.Of(game);
+    let at = TandemNative.RemotePosition(host);
+    if IsDefined(travel) && at.W > 0.0 {
+      at.W = 1.0;
+      travel.Hide();
+      travel.Join(host, 0u, at, TandemNative.RemoteYaw(host), TDBID.None(), 0ul, true);
+      travel.m_tripAlong = false; // (its card says it: StoryCard.reds)
+    }
+  }
+
+  // A trip of ours under way, or about to be.
+  public static func OnTheWay(game: GameInstance) -> Bool {
+    let travel = TandemTravel.Of(game);
+    return IsDefined(travel) && (travel.m_trip || IsDefined(travel.m_waitingJoin) || travel.OnArrival());
+  }
+
   // The same by our player's choice (the phone, the map): no limits on it
   // either since 2027-01-01 (the user).
   public static func ChooseJoin(game: GameInstance, player: Uint32) -> Bool {
@@ -1110,7 +1129,8 @@ public class TandemTravel {
 
   private func OfferWayOut() -> Void {
     let story = TandemStorySystem.Get(this.m_game);
-    let host = IsDefined(story) ? story.HostPlayer() : 0u;
+    // (In its company we are brought along: Company.reds.)
+    let host = IsDefined(story) && !story.Company().With() ? story.HostPlayer() : 0u;
     let local = GetPlayer(this.m_game);
     let at = TandemNative.RemotePosition(host);
     if host == 0u || host == this.m_you || !IsDefined(local) || at.W == 0.0 || Vector4.Distance(local.GetWorldPosition(), at) < 15.0 {

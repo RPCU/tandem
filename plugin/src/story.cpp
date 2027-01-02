@@ -2,6 +2,7 @@
 #include "observer.hpp"
 #include "runtime.hpp"
 
+#include "tandem/optics.hpp"
 #include "tandem/session.hpp"
 
 #include <cmath>
@@ -51,9 +52,12 @@ bool Story::CameraAt(std::uint64_t hostNowUs, std::uint32_t play, scene::CameraV
   return play != 0 && m_cameraTrack.Play() == play && m_cameraTrack.At(hostNowUs, out);
 }
 
-bool Story::CameraNow(std::uint64_t hostNowUs, scene::CameraView &out) {
+bool Story::CameraNow(std::uint64_t hostNowUs, std::uint64_t momentUs, scene::CameraView &out) {
   std::lock_guard _(m_cameraLock);
-  return m_cameraTrack.Play() != 0 && m_cameraTrack.At(hostNowUs, out);
+  if (m_cameraTrack.Play() == 0)
+    return false;
+  return momentUs != 0 ? m_cameraTrack.AtMoment(momentUs, out, optics::kCarryUs)
+                       : m_cameraTrack.At(hostNowUs, out);
 }
 
 void Story::ClearCamera() {

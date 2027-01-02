@@ -598,6 +598,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-host-entry", "one of the host's story people or crowds is not set in your world");
     this.Text("Tandem-Degraded-Id-community-switch", "the story's people coming and going in your world");
     this.Text("Tandem-Degraded-Id-world-nodes", "the host's story barricades and set dressing in your world");
+    this.Text("Tandem-Degraded-Id-host-prefabs-cut", "some interiors or set dressing of the host's quests (too many at once to share)");
     this.Text("Tandem-Degraded-Id-host-world-node", "one of the host's story barricades or set dressings is not set in your world");
     this.Text("Tandem-Degraded-Id-stranded", "a way back from where your own story has not reached");
     this.Text("Tandem-Degraded-Id-host-entries", "the host's story people and crowds in your world (you see your own story's)");
@@ -898,7 +899,14 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Scene", "{1} is starting a scene");
     this.Text("Tandem-Travel-Taken", "{1} was taken somewhere else");
     this.Text("Tandem-Travel-ShutIn", "The story shut a door behind {1}. Join {1}?");
+    this.Text("Tandem-Lift-Waits", "The lift waits a moment for {1}");
     this.Text("Tandem-Travel-Along", "The story took {1} elsewhere, and you with them");
+    this.Text("Tandem-Company-Unseen", "{1}'s story: nobody sees you");
+    this.Text("Tandem-Company-Watched", "Seeing through your eyes: {1}");
+    this.Text("Tandem-Company-Along", "The story moves on");
+    this.Text("Tandem-Company-AlongAbout", "You are back beside {1}");
+    this.Text("Tandem-Company-Eyes", "Through {1}'s eyes");
+    this.Text("Tandem-Company-EyesAbout", "The story plays here, and you are in it");
     this.Text("Tandem-Travel-Asks", "{1} asks you to join them");
     this.Text("Tandem-Travel-Join", "Join {1}");
     this.Text("Tandem-Activities-WaitingAll", "Waiting for the others to agree...");
@@ -1552,6 +1560,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-host-entry", "un personnage ou une foule de l'histoire de l'hôte n'est pas placé dans votre monde");
     this.Text("Tandem-Degraded-Id-community-switch", "les allées et venues des gens de l'histoire dans votre monde");
     this.Text("Tandem-Degraded-Id-world-nodes", "les barrages et décors de l'histoire de l'hôte dans votre monde");
+    this.Text("Tandem-Degraded-Id-host-prefabs-cut", "des intérieurs ou des décors des quêtes de l'hôte (trop nombreux pour être partagés)");
     this.Text("Tandem-Degraded-Id-host-world-node", "un barrage ou un décor de l'histoire de l'hôte n'est pas placé dans votre monde");
     this.Text("Tandem-Degraded-Id-stranded", "un retour depuis là où votre propre histoire n'est pas encore");
     this.Text("Tandem-Degraded-Id-host-entries", "les personnages et les foules de l'histoire de l'hôte dans votre monde (vous voyez ceux de votre propre histoire)");
@@ -1840,7 +1849,14 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Scene", "{1} lance une scène");
     this.Text("Tandem-Travel-Taken", "On a emmené {1} ailleurs");
     this.Text("Tandem-Travel-ShutIn", "L'histoire a fermé une porte derrière {1}. Rejoindre {1} ?");
+    this.Text("Tandem-Lift-Waits", "L'ascenseur attend {1} un instant");
     this.Text("Tandem-Travel-Along", "L'histoire a mené {1} ailleurs, et vous avec");
+    this.Text("Tandem-Company-Unseen", "Histoire de {1} : personne ne vous voit");
+    this.Text("Tandem-Company-Watched", "Par vos yeux : {1}");
+    this.Text("Tandem-Company-Along", "L'histoire continue");
+    this.Text("Tandem-Company-AlongAbout", "Vous voilà de nouveau auprès de {1}");
+    this.Text("Tandem-Company-Eyes", "Par les yeux de {1}");
+    this.Text("Tandem-Company-EyesAbout", "L'histoire se joue ici, et vous y êtes");
     this.Text("Tandem-Travel-Asks", "{1} vous demande de venir");
     this.Text("Tandem-Travel-Join", "Rejoindre {1}");
     this.Text("Tandem-Activities-WaitingAll", "En attente de l'accord des autres...");

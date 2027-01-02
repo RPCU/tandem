@@ -167,7 +167,7 @@
 //                        ; (docs/architecture/comms.md): auto, every partner
 //                        ; (until you break it); ask, the partners you link with
 //                        ; (a request they accept); off, nobody
-//   pings = on           ; off: you neither send nor see pings
+//   pings = off          ; on: you send and see pings
 //   ping_tip = on        ; the ping key's hint, shown once: tandem saves off
 //   last_address =       ; the co-op menu's Join by address: the last one joined
 //                        ; ("host:port", an empty answer joins it again)
@@ -377,7 +377,7 @@ struct Config {
   // Comms (docs/architecture/comms.md): the link's default, and pings.
   enum class Link { Auto, Ask, Off };
   Link link{Link::Auto};
-  bool pings{true};
+  bool pings{false};  // (off since 2027-01-02: the user never wanted them)
   bool pingTip{true}; // the ping key's hint still to show (Tips.reds saves off)
   // The co-op menu's Join by address: the last address joined ("host:port").
   std::string lastAddress;

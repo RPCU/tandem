@@ -984,15 +984,18 @@ struct TandemNative : Red::IScriptable {
   // out in the call's pose. `movement`: TandemMovement.Flags.
   static bool PoseCall(bool call, std::int32_t movement, float speed, bool hands, bool combat,
                        bool mounted, std::int32_t tier, bool up, bool was) {
-    const bool holds = pose::HoldsCall({.call = call,
-                                        .movement = static_cast<std::uint16_t>(movement),
-                                        .speed = speed,
-                                        .hands = hands,
-                                        .combat = combat,
-                                        .mounted = mounted,
-                                        .tier = tier,
-                                        .up = up,
-                                        .was = was});
+    const bool free = pose::HoldsCall({.call = call,
+                                       .movement = static_cast<std::uint16_t>(movement),
+                                       .speed = speed,
+                                       .hands = hands,
+                                       .combat = combat,
+                                       .mounted = mounted,
+                                       .tier = tier,
+                                       .up = up,
+                                       .was = was});
+    static pose::CallTurn turn; // (the script tick's alone)
+    const std::chrono::duration<double> now = std::chrono::steady_clock::now().time_since_epoch();
+    const bool holds = turn.Next(was, free, now.count());
     engine::PoseCall(holds);
     return holds;
   }

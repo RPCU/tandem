@@ -530,6 +530,9 @@ public class TandemComms {
     if !Equals(name, n"TagButton") || !ListenerAction.IsButtonJustPressed(action) {
       return false;
     }
+    if !TandemCommsNative.PingsOn() {
+      return false;
+    }
     // In the scanner the key tags (shared through the tagging system).
     if this.InScanner() ? !this.PadMarksHere() : this.PadCrouches() {
       return false;

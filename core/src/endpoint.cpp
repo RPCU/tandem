@@ -3703,7 +3703,10 @@ void Endpoint::SendSceneCamera(proto::SceneCamera camera) {
   if (std::exchange(m_cameraCut, false))
     camera.flags |= proto::kCameraCut;
   camera.seq = ++m_cameraSeq;
-  camera.timeUs = HostNowUs();
+  // Its frame's own stamp, if it has a likely one.
+  const auto nowUs = HostNowUs();
+  if (camera.timeUs == 0 || camera.timeUs > nowUs || nowUs - camera.timeUs > 250'000)
+    camera.timeUs = nowUs;
   const proto::Message message = camera;
   m_scenePacer.Sent(scene::kCameraStream, proto::Encode(message).size(), now);
   Broadcast(message);

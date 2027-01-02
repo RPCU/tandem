@@ -14,6 +14,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <functional>
 #include <map>
 
@@ -137,6 +138,65 @@ TEST_CASE("a guest's leave turns its prefabs off whatever its read of their mode
   world.held.insert(kAllFoods);
   CHECK(mirror.Lift(query) == std::vector<prefabs::Step>{{kKonpeki, false}});
   CHECK(mirror.Ours().empty());
+}
+
+TEST_CASE("our own story's prefabs the host's world lacks go, and come back with our world") {
+  World world;
+  world.on[kOwn] = world.on[kKonpeki] = true; // our own frozen story holds both
+  world.held = {kOwn, kKonpeki};
+  prefabs::Mirror mirror;
+  const auto query = [&](std::uint64_t prefab) { return world(prefab); };
+  const std::vector<std::uint64_t> own{kKonpeki, kOwn};
+  const auto ours = [&] {
+    std::vector<std::uint64_t> on;
+    for (const auto prefab : own)
+      if (world.on[prefab])
+        on.push_back(prefab);
+    return on;
+  };
+  // The host has not said its set: nothing of ours goes.
+  CHECK(mirror.Update(true, query, ours()).empty());
+  // The host has Konpeki on, not ours: ours goes, Konpeki stays.
+  mirror.Host(proto::WorldPrefabs{.player = 1, .prefabs = {kKonpeki}});
+  // Away from the host our V may stand in it: none given, none off.
+  CHECK(mirror.Update(true, query).empty());
+  auto steps = mirror.Update(true, query, ours());
+  CHECK(steps == std::vector<prefabs::Step>{{kOwn, false}});
+  world.Apply(steps);
+  CHECK(mirror.Put() == std::set<std::uint64_t>{kOwn});
+  // Once, and it stays off as we part from the host's V.
+  CHECK(mirror.Update(true, query, ours()).empty());
+  CHECK(mirror.Update(true, query).empty());
+  // The host comes to it: on again, our own quest's as before.
+  mirror.Host(proto::WorldPrefabs{.player = 1, .prefabs = {kKonpeki, kOwn}});
+  steps = mirror.Update(true, query, ours());
+  CHECK(steps == std::vector<prefabs::Step>{{kOwn, true}});
+  world.Apply(steps);
+  CHECK(mirror.Put().empty());
+  CHECK(mirror.Ours().empty());
+  // The host leaves both behind (an empty set is a word too).
+  mirror.Host(proto::WorldPrefabs{.player = 1});
+  steps = mirror.Update(true, query, ours());
+  CHECK(steps == std::vector<prefabs::Step>{{kKonpeki, false}, {kOwn, false}});
+  world.Apply(steps);
+  // The leave in place: our story's own world again; one our quest let go of
+  // meanwhile stays off.
+  world.held.erase(kKonpeki);
+  CHECK(mirror.Lift(query) == std::vector<prefabs::Step>{{kOwn, true}});
+  CHECK(mirror.Put().empty());
+
+  // A set at the bound may be cut: what it lacks is not turned off.
+  World other;
+  other.on[1] = true;
+  other.held = {1};
+  prefabs::Mirror full;
+  proto::WorldPrefabs most{.player = 1};
+  for (std::uint64_t i = 0; i < proto::kMaxWorldPrefabs; ++i)
+    most.prefabs.push_back(0x1000 + i);
+  full.Host(most);
+  const auto many = full.Update(true, [&](std::uint64_t p) { return other(p); }, {1});
+  CHECK(many.size() == proto::kMaxWorldPrefabs);
+  CHECK(std::ranges::all_of(many, &prefabs::Step::on));
 }
 
 TEST_CASE("a guest's load inside the session: nothing ours, the host's set on again") {

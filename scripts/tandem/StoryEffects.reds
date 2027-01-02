@@ -13,9 +13,10 @@
 // It travels as a device's state does (one arbiter, in order): the device it
 // names is the entity, its class the effect's name, its status 1 played, 0 its
 // loop broken, -1 killed, its value kMark with a count, so that the same one
-// again is news. A release that does not know it finds no such device. Only
-// what just happened is played: an effect of the record (a join, a resync)
-// may be over long since.
+// again is news. A release that does not know it finds no such device. What
+// just happened is played; of the record (a join, a resync), and where our
+// copy came into our world after, only what lasts until the story ends it: a
+// loop (Lasting), kept on for as long as the host's story has it.
 //
 // The hooks run on whatever thread the event comes on: they only queue
 // (Objects.reds' queue, `other` Mark), all of this runs on the tick.
@@ -24,6 +25,8 @@ public class TandemEffectNews {
   public let name: CName;
   public let status: Int32;
   public let at: Float;
+  // A loop's: our copy that plays it (none, or gone: played when one comes).
+  public let body: wref<GameObject>;
 }
 
 public class TandemStoryEffects {
@@ -39,6 +42,9 @@ public class TandemStoryEffects {
   private let m_own: array<ref<TandemEffectNews>>;
   private let m_echo: array<ref<TandemEffectNews>>;
   private let m_played: Int32;
+  // Guest: the host's loops that are on, and when they were last looked at.
+  private let m_loops: array<ref<TandemEffectNews>>;
+  private let m_loopsAt: Float;
   // Our last tick's time (Objects.reds' clock).
   private let m_now: Float;
 
@@ -88,6 +94,30 @@ public class TandemStoryEffects {
     }
   }
 
+  // What goes on until the story ends it: of the 416 names a quest or a scene
+  // of 2.51 stops or breaks the loop of, those of the world and of an NPC's eyes
+  // (a sprinkler left on, never a blast late).
+  private static func Lasting() -> array<CName> {
+    return [
+      n"alarm", n"light_off", n"q005_red_light_on", n"q005_hacking_safe", n"q005_hacking_safe_light",
+      n"smoke", n"smoke_idle", n"smoke_cars", n"smoke_window", n"q104_smoke", n"mq012_stud_smoke", n"fx_airlock_default_smoke",
+      n"flare", n"flares", n"flares2", n"flare_smoke_lit", n"e_vfx_flare_smoke_red", n"fire_burning", n"fire_cs", n"q000_ember", n"ember",
+      n"steam_jet", n"steam_jet_small", n"fx_steam", n"fx_coffee_steam", n"fx_boiling_jambalaya", n"nitrogene_loop", n"nitrogene_loop_2",
+      n"electro_water_fx", n"electro_water_fx_big", n"arcs_realtime", n"dust", n"dust_idle", n"q301_dust", n"av_dust_loop",
+      n"e_weather_sandstorm", n"sandstorm_horizon", n"hologram_beams", n"holo_on", n"landing_area", n"landing_area_active",
+      n"landing_hologram", n"landing_projectors", n"projector", n"light_beam_stage_main", n"fake_spotlight",
+      n"fx_light_flashing_hrbase", n"rise_turret_light", n"mircrowave_light", n"fx_tv_sq006", n"ar_game_screen_fx",
+      n"table_emissive_anim", n"screen_scanning", n"shower", n"q101_shower", n"fx_power_on", n"cable_glow_on", n"cable_glow_slow",
+      n"thrusters", n"rotor", n"engine_on", n"black_wall", n"blackwall_small",
+      n"eye_glow_blue", n"eye_glow_gold", n"eye_glow_red", n"eye_glow_purple"
+    ];
+  }
+
+  public static func Lasts(name: CName) -> Bool {
+    let names = TandemStoryEffects.Lasting();
+    return ArrayContains(names, name);
+  }
+
   // Any thread: an effect event reached this object.
   public static func Queue(object: ref<GameObject>, name: CName, status: Int32) -> Void {
     if !TandemNative.IsStarted() || !IsNameValid(name) {
@@ -128,6 +158,10 @@ public class TandemStoryEffects {
     }
     if this.m_played + ArraySize(this.m_told) > 0 {
       TandemNative.Log(s"story effects: \(ArraySize(this.m_told)) kinds told, \(this.m_played) of the host's played here this session");
+    }
+    // (A joiner's record may come a tick before its session is seen here.)
+    if this.m_you != 0u {
+      ArrayClear(this.m_loops);
     }
     this.m_you = you;
     this.m_played = 0;
@@ -212,7 +246,7 @@ public class TandemStoryEffects {
   public static func Takes(game: GameInstance, event: TandemDeviceEvent, host: Bool) -> Bool {
     let objects = TandemStoryEffects.IsOurs(event.value) ? TandemObjectSync.Get(game) : null;
     if IsDefined(objects) {
-      objects.Effects().OnDevice(event.entity, event.cls, event.status, !host && event.kind == 1 && !event.quiet);
+      objects.Effects().OnDevice(event.entity, event.cls, event.status, !host && event.kind == 1, event.quiet);
     }
     return TandemStoryEffects.IsOurs(event.value) || event.kind == 2 && !TandemStoryEffects.IsState(event.cls);
   }
@@ -224,10 +258,50 @@ public class TandemStoryEffects {
     return StrEndsWith(NameToString(cls), "PS");
   }
 
-  // Devices.reds HandleEvents: the host's word (live: it just happened).
-  public func OnDevice(named: EntityID, name: CName, status: Int32, live: Bool) -> Void {
-    if live {
+  // Devices.reds HandleEvents: the host's word, `quiet` of its record (a join,
+  // a resync: it may have happened long since).
+  public func OnDevice(named: EntityID, name: CName, status: Int32, word: Bool, quiet: Bool) -> Void {
+    if !word {
+      return;
+    }
+    this.NoteLoop(named, name, status);
+    if !quiet {
       ArrayPush(this.m_due, TandemStoryEffects.News(named, name, status, this.m_now + 0.25));
+    }
+  }
+
+  // A loop of the host's is on, or no more.
+  private func NoteLoop(named: EntityID, name: CName, status: Int32) -> Void {
+    let at = TandemStoryEffects.Find(this.m_loops, named, name);
+    if status != 1 {
+      if at >= 0 {
+        ArrayErase(this.m_loops, at);
+      }
+    } else if at < 0 && ArraySize(this.m_loops) < TandemStoryEffects.MaxPairs() && TandemStoryEffects.Lasts(name) {
+      ArrayPush(this.m_loops, TandemStoryEffects.News(named, name, status, this.m_now));
+    }
+  }
+
+  // Once a second: each of the host's loops on our copy, where it came into
+  // our world after the loop began (a join, a place come to, a load).
+  // script logic: whether our copy plays it, by what was played on it
+  private func KeepLoops(now: Float) -> Void {
+    if now - this.m_loopsAt < 1.0 && now >= this.m_loopsAt {
+      return;
+    }
+    this.m_loopsAt = now;
+    for loop in this.m_loops {
+      // (One just told is played by its own news.)
+      if !IsDefined(loop.body) && now - loop.at >= 1.0 {
+        let here = this.Here(loop.entity);
+        let copy = this.Copy(here);
+        if IsDefined(copy) {
+          loop.body = copy;
+          if TandemStoryEffects.Find(this.m_own, here, loop.name) < 0 {
+            this.Play(TandemStoryEffects.News(loop.entity, loop.name, 1, now), now);
+          }
+        }
+      }
     }
   }
 
@@ -240,6 +314,7 @@ public class TandemStoryEffects {
       ArrayErase(this.m_due, 0);
       this.Play(due, now);
     }
+    this.KeepLoops(now);
     this.Forget(this.m_own, now, 3.0);
     this.Forget(this.m_echo, now, 2.0);
   }
@@ -259,16 +334,26 @@ public class TandemStoryEffects {
       return; // our own copy played it
     }
     if this.Put(here, due.name, due.status) {
+      let loop = TandemStoryEffects.Find(this.m_loops, due.entity, due.name);
+      if loop >= 0 {
+        this.m_loops[loop].body = this.Copy(here);
+      }
       this.m_played += 1;
       ArrayPush(this.m_echo, TandemStoryEffects.News(here, due.name, due.status, now));
       TandemNative.LogDebug(s"story effects: \(NameToString(due.name)) \(TandemStoryEffects.Word(due.status)) on \(TandemNative.EntityHex(here)), as the host's");
     }
   }
 
+  // The object in our world now, if any.
+  private func Copy(entity: EntityID) -> ref<GameObject> {
+    let object = GameInstance.FindEntityByID(this.m_game, entity) as GameObject;
+    return IsDefined(object) && object.IsAttached() ? object : null;
+  }
+
   // False: no such object in our world now.
   private func Put(entity: EntityID, name: CName, status: Int32) -> Bool {
-    let object = GameInstance.FindEntityByID(this.m_game, entity) as GameObject;
-    if !IsDefined(object) || !object.IsAttached() {
+    let object = this.Copy(entity);
+    if !IsDefined(object) {
       return false;
     }
     if status == 1 {

@@ -170,6 +170,15 @@ public class TandemDevices extends ScriptableSystem {
   // The same once run, until their investigators are looked at again.
   private let m_looking: array<ref<TandemPrimedHack>>;
   private let m_now: Float;
+  // The lifts of our world and who rides them (Lifts.reds).
+  private let m_lifts: ref<TandemLifts>;
+
+  public func Lifts() -> ref<TandemLifts> {
+    if !IsDefined(this.m_lifts) {
+      this.m_lifts = TandemLifts.New(this.GetGameInstance());
+    }
+    return this.m_lifts;
+  }
   // The recorder, solo (recorder_full: RecordTick): our game looks as a
   // host's, player 1, and only reports.
   private let m_recording: Bool;
@@ -572,6 +581,7 @@ public class TandemDevices extends ScriptableSystem {
     }
     device.attached = true;
     device.since = this.Now();
+    this.Lifts().Came(owner);
   }
 
   // ...and went (Device.OnDetach): every state we follow of that entity (its
@@ -579,6 +589,7 @@ public class TandemDevices extends ScriptableSystem {
   // it, or it is ours to put back.
   private func Detached(entity: EntityID) -> Void {
     ArrayRemove(this.m_spawnedSensors, entity);
+    this.Lifts().Went(entity);
     if !IsDefined(this.m_index) {
       return;
     }
@@ -629,6 +640,11 @@ public class TandemDevices extends ScriptableSystem {
     let device = this.Track(entity, cls);
     device.dirty = true;
     this.m_dirty = true;
+  }
+
+  // A lift left, stands or is at another floor (Lifts.reds).
+  public func LookSoon(entity: EntityID, cls: CName) -> Void {
+    this.Touched(entity, cls);
   }
 
   // ---- quest interactions (Interact.reds) ----
@@ -742,6 +758,7 @@ public class TandemDevices extends ScriptableSystem {
         }
       }
     }
+    this.Lifts().End(worldStays);
     if this.m_you != 0u {
       TandemNative.Log(s"devices: session over, \(ArraySize(this.m_devices)) followed, \(back) put back as our own save had them");
     }
@@ -842,6 +859,7 @@ public class TandemDevices extends ScriptableSystem {
     this.RunPrimed(now);
     this.LookersReport(now);
     this.LookAround(now);
+    this.Lifts().Tick(now, you, this.m_host);
     if now - this.m_marksAt >= 0.5 || now < this.m_marksAt {
       this.m_marksAt = now;
       this.UpdateMarks();
@@ -1067,7 +1085,7 @@ public class TandemDevices extends ScriptableSystem {
       // was lost): again, a few times, then it stays as it is.
       // Not while our own hack plays on it (its glitch is ours: the host's
       // copy plays it too, and its word says so).
-      if !this.m_host && device.known && now >= device.settleUntil && now >= device.nextTry && device.tries < 3 && !this.OurHackHolds(device, now) && !this.IsWanted(device, status, flags, value) && !this.ClosedItself(device, ps, flags) {
+      if !this.m_host && device.known && now >= device.settleUntil && now >= device.nextTry && device.tries < 3 && !this.OurHackHolds(device, now) && !this.IsWanted(device, status, flags, value) && !this.ClosedItself(device, ps, flags) && !TandemLifts.OnItsWay(ps) {
         device.tries += 1;
         device.nextTry = now + 2.0;
         if device.tries == 3 {
@@ -1079,6 +1097,10 @@ public class TandemDevices extends ScriptableSystem {
       return;
     }
     let last = device.flags;
+    if this.m_host && device.attached && now >= device.settleUntil {
+      // (before its floor is told: the others' cabins are put there too)
+      this.Lifts().TellJump(device.entity, ps, device.value, value, this.m_you);
+    }
     let lockOnly = !this.m_host && this.LockOnly(device, ps, status, flags, value);
     device.status = status;
     device.flags = flags;
@@ -1943,6 +1965,8 @@ public class TandemDevices extends ScriptableSystem {
     for event in TandemNative.TakeDeviceEvents() {
       if TandemCarShown.Takes(this.GetGameInstance(), event, this.m_host) {
         // A car's trunk, its lights... (CarShown.reds)
+      } else if this.Lifts().Takes(event, this.m_host) {
+        // How fast a lift goes, where a quest put it (Lifts.reds)
       } else if TandemStoryEffects.Takes(this.GetGameInstance(), event, this.m_host) {
         // An effect of the host's story (StoryEffects.reds)
       } else if event.kind == 4 {
@@ -2358,9 +2382,13 @@ public class TandemDevices extends ScriptableSystem {
       return;
     }
     let game = this.GetGameInstance();
+    if this.Lifts().JustPut(PersistentID.ExtractEntityID(lift.GetID()), floor) {
+      return;
+    }
     if ride {
       let go = new QuestGoToFloor();
       go.clearanceLevel = 99;
+      go.tandemWaits = TandemLifts.NeverWaits();
       go.SetUp(lift);
       go.SetProperties(floor);
       GameInstance.GetPersistencySystem(game).QueuePSDeviceEvent(go);
@@ -3222,6 +3250,13 @@ public class TandemDevices extends ScriptableSystem {
     }
     if Equals(verb, "find") {
       this.FindCommand(arg, ArraySize(words) > 3 ? StringToFloat(words[3]) : 1000.0, ArraySize(words) > 4 ? StringToFloat(words[4]) : 0.0);
+      return;
+    }
+    if Equals(verb, "lift") {
+      let distance = 200.0;
+      let near = this.Nearest("lift", distance);
+      let entity = IsDefined(near) ? near.entity : EntityID.FromHash(0ul);
+      this.Lifts().Command(entity, arg, ArraySize(words) > 3 ? words[3] : "");
       return;
     }
     if Equals(verb, "pause") || Equals(verb, "resume") {

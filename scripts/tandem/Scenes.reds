@@ -30,6 +30,9 @@ public class TandemSceneActor {
   // Guest: its proxy has been there; a ghost: shown now.
   public let seen: Bool;
   public let shown: Bool;
+  // Guest: the host let it go; released on the tick unless it is said again
+  // first (LetGo).
+  public let gone: Bool;
 }
 
 public class TandemSceneVoice {
@@ -59,6 +62,8 @@ public class TandemSceneHeld {
   public let gripItem: EntityID;
   public let gripAt: Vector4;
   public let gripTurn: Quaternion;
+  // Let go by the host (LetGo), as an actor's.
+  public let gone: Bool;
 
   // A grip to set anew (the prop in a hand, or the host's grip moved).
   public func GripAnew() -> Void {
@@ -88,6 +93,8 @@ public class TandemScenePlaced {
   public let id: EntityID;
   public let at: Vector4;
   public let turn: Quaternion;
+  // Let go by the host (LetGo), as an actor's.
+  public let gone: Bool;
 }
 
 // The next frame, while a cutscene's camera is sampled (host) or followed
@@ -538,7 +545,7 @@ public class TandemScenes {
         break;
       case 52:
         TandemNative.Log(s"scene: the host's scene is over\((event.flags & 4) != 0 ? " (interrupted)" : "")");
-        this.End();
+        this.PlayOver();
         break;
       case 53:
         this.OnActor(event.npc, event.flags);
@@ -596,6 +603,7 @@ public class TandemScenes {
       TandemNative.Log(s"scene: actor \(npc) joins (flags \(flags))");
     }
     actor.flags = flags;
+    actor.gone = false;
     // Its proxy is bound on the next tick (it may not be there yet).
     this.m_lastTick = 0.0;
   }
@@ -621,16 +629,50 @@ public class TandemScenes {
   }
 
   private func OnActorGone(npc: Uint32) -> Void {
-    let kept: array<ref<TandemSceneActor>>;
-    for actor in this.m_actors {
-      if actor.npc == npc {
-        this.Release(actor);
-        TandemNative.Log(s"scene: actor \(npc) released");
+    let actor = this.FindActor(npc);
+    if IsDefined(actor) {
+      actor.gone = true;
+      this.m_lastTick = 0.0;
+    }
+  }
+
+  // What the host let go of, and has not said again since: a scene that hands
+  // over to the next, or starts again, ends and begins in one batch of events with
+  // the same people (92 of 124 scenes in three sessions, 2027-01-01). Let go
+  // at the event, each of them dropped out of its pose and took its glass anew,
+  // and one on a rig of its own stood in its own animation until the host's next
+  // came; a ghost went and came back.
+  private func LetGo() -> Void {
+    let held: array<ref<TandemSceneHeld>>;
+    for prop in this.m_held {
+      if prop.gone {
+        this.Unplace(prop);
+        TandemNative.Log(s"scene: prop \(prop.prop) gone");
       } else {
-        ArrayPush(kept, actor);
+        ArrayPush(held, prop);
       }
     }
-    this.m_actors = kept;
+    this.m_held = held;
+    let placed: array<ref<TandemScenePlaced>>;
+    for thing in this.m_placed {
+      if thing.gone {
+        TandemEntities.Delete(thing.id);
+        TandemNative.Log(s"scene: prop \(thing.prop) taken away");
+      } else {
+        ArrayPush(placed, thing);
+      }
+    }
+    this.m_placed = placed;
+    let actors: array<ref<TandemSceneActor>>;
+    for actor in this.m_actors {
+      if actor.gone {
+        this.Release(actor);
+        TandemNative.Log(s"scene: actor \(actor.npc) released");
+      } else {
+        ArrayPush(actors, actor);
+      }
+    }
+    this.m_actors = actors;
   }
 
   // ---- props ----
@@ -644,9 +686,12 @@ public class TandemScenes {
   private func OnProp(event: TandemStoryEvent) -> Void {
     let held: ref<TandemSceneHeld> = null;
     for known in this.m_held {
-      if known.prop == event.hash {
+      if !known.gone && known.prop == event.hash {
         held = known;
       }
+    }
+    if !IsDefined(held) && this.HeldStill(event) {
+      return;
     }
     if IsDefined(held) {
       this.Unplace(held);
@@ -664,17 +709,28 @@ public class TandemScenes {
     this.m_lastTick = 0.0;
   }
 
-  private func OnPropGone(prop: Uint32) -> Void {
-    let kept: array<ref<TandemSceneHeld>>;
-    for held in this.m_held {
-      if held.prop == prop {
-        this.Unplace(held);
-        TandemNative.Log(s"scene: prop \(prop) gone");
-      } else {
-        ArrayPush(kept, held);
+  // The same thing in the same hand as one the host just let go of (the next
+  // play's, numbered anew): it stays there, its grip read again.
+  private func HeldStill(event: TandemStoryEvent) -> Bool {
+    for known in this.m_held {
+      if known.gone && known.record == event.reward && known.npc == event.npc && known.player == event.player && Equals(known.left, (event.flags & 2) != 0) {
+        known.gone = false;
+        known.prop = event.hash;
+        known.GripAnew();
+        this.m_lastTick = 0.0;
+        return true;
       }
     }
-    this.m_held = kept;
+    return false;
+  }
+
+  private func OnPropGone(prop: Uint32) -> Void {
+    for held in this.m_held {
+      if held.prop == prop {
+        held.gone = true;
+        this.m_lastTick = 0.0;
+      }
+    }
   }
 
   // Out of the hand it is in, if it is still what that hand holds.
@@ -731,9 +787,12 @@ public class TandemScenes {
     }
     let known: ref<TandemScenePlaced> = null;
     for placed in this.m_placed {
-      if placed.prop == prop {
+      if !placed.gone && placed.prop == prop {
         known = placed;
       }
+    }
+    if !IsDefined(known) {
+      known = this.PlacedStill(prop, place);
     }
     if IsDefined(known) && known.entity != place.entity {
       this.OnPlacedGone(prop);
@@ -794,17 +853,25 @@ public class TandemScenes {
     }
   }
 
-  private func OnPlacedGone(prop: Uint32) -> Void {
-    let kept: array<ref<TandemScenePlaced>>;
+  // The same thing where one the host just let go of stands (HeldStill's way).
+  private func PlacedStill(prop: Uint32, place: TandemScenePlace) -> ref<TandemScenePlaced> {
     for placed in this.m_placed {
-      if placed.prop == prop {
-        TandemEntities.Delete(placed.id);
-        TandemNative.Log(s"scene: prop \(prop) taken away");
-      } else {
-        ArrayPush(kept, placed);
+      if placed.gone && placed.entity == place.entity && Vector4.Distance(placed.at, Vector4(place.x, place.y, place.z, 1.0)) < 0.5 {
+        placed.gone = false;
+        placed.prop = prop;
+        return placed;
       }
     }
-    this.m_placed = kept;
+    return null;
+  }
+
+  private func OnPlacedGone(prop: Uint32) -> Void {
+    for placed in this.m_placed {
+      if placed.prop == prop {
+        placed.gone = true;
+        this.m_lastTick = 0.0;
+      }
+    }
   }
 
   // Each prop set down where the host last said (a spawn that came in late).
@@ -968,32 +1035,33 @@ public class TandemScenes {
     return true;
   }
 
-  // The scene is over, or the session is: every proxy is its own again, no
-  // voice goes on, no offer stays up.
-  public func End() -> Void {
+  // The scene is over: no offer stays up, and what it held is let go on the
+  // tick, but for what the next one, begun in the same breath, says again (LetGo).
+  private func PlayOver() -> Void {
+    for held in this.m_held {
+      held.gone = true;
+    }
+    for placed in this.m_placed {
+      placed.gone = true;
+    }
+    for actor in this.m_actors {
+      actor.gone = true;
+    }
+    this.m_lastTick = 0.0;
     // A place taken in the play's last tick is that play's, not the next's.
     this.m_watchTaken = false;
-    for held in this.m_held {
-      this.Unplace(held);
-    }
-    ArrayClear(this.m_held);
-    for placed in this.m_placed {
-      TandemEntities.Delete(placed.id);
-    }
-    ArrayClear(this.m_placed);
     this.ReleaseCamera();
     this.m_cameraOff = false;
-    for actor in this.m_actors {
-      this.Release(actor);
-    }
-    if ArraySize(this.m_actors) > 0 {
-      TandemNative.Log(s"scene: \(ArraySize(this.m_actors)) actor(s) released");
-    }
-    ArrayClear(this.m_actors);
     this.m_on = false;
     this.m_tier = 0;
     this.m_flags = 0;
     this.CloseWatch();
+  }
+
+  // The session is over: every proxy is its own again at once.
+  public func End() -> Void {
+    this.PlayOver();
+    this.LetGo();
   }
 
   // Leaving the session (we quit, or the host is gone).
@@ -1034,6 +1102,7 @@ public class TandemScenes {
       return;
     }
     this.m_lastTick = now;
+    this.LetGo();
     if !this.m_on && ArraySize(this.m_actors) == 0 {
       return;
     }
