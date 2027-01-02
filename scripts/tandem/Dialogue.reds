@@ -246,6 +246,7 @@ public class TandemDialogue {
     this.m_talkAt = MaxF(this.m_now, 0.001);
   }
 
+  // job thread safe: it writes one float (m_talkAt, NoteTalk), whole; nothing is resized.
   protected cb func OnShowLine(value: Variant) -> Bool {
     if !this.m_story.SendsStory() {
       return false;

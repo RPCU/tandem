@@ -166,6 +166,7 @@ TargetShootComponent < IComponent < IScriptable
 TargetTrackingExtension < TargetTrackerComponent < GameComponent < IComponent < IScriptable
 ThrowEvents < CarriedObjectEvents < CarriedObjectTransition < DefaultTransition < StateFunctor < IScriptable
 ThrowableKnifeNPC < BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
+TimeDilationFocusModeDecisions < TimeDilationTransitions < DefaultTransition < StateFunctor < IScriptable
 TimeDilationHelper < IScriptable
 TimeskipGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 TrafficLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
