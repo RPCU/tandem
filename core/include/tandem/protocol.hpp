@@ -885,8 +885,9 @@ struct PhoneReply {
 };
 
 // A dialogue line the host's game shows (UIGameData.ShowDialogLine) or
-// hides (kLineHide). Text in the host's language.
-inline constexpr std::uint8_t kLineHide = 1, kLinePersistent = 2;
+// hides (kLineHide). kLineAlone: the host's V with nobody to talk to, for who
+// looks through its eyes. Text in the host's language.
+inline constexpr std::uint8_t kLineHide = 1, kLinePersistent = 2, kLineAlone = 4;
 struct Subtitle {
   std::uint64_t line{}; // scnDialogLineData.id (CRUID)
   std::uint8_t type{};  // scnDialogLineType
@@ -907,7 +908,8 @@ struct ChoiceOption {
 inline constexpr std::size_t kMaxChoiceOptions = 16;
 
 // The host's active dialogue choice hub; no options: closed.
-inline constexpr std::uint8_t kHubPhoneLock = 1;
+// kHubAlone: an object's (a mirror), nobody in talk with the host's V.
+inline constexpr std::uint8_t kHubPhoneLock = 1, kHubAlone = 2;
 struct ChoiceHub {
   std::int32_t hub{};
   std::uint8_t flags{}; // kHub*

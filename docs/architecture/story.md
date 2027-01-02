@@ -292,17 +292,20 @@ signals dropped`: more than 4096 held, or a give-back that could not
     that guest), and a refused answer, which its endpoint had already
     marked, rings on every phone again (`TandemRing`).
   - _Dialogue_ (`Dialogue.reds`): the host's subtitles and its active choice
-    hub reach guests within 15 m, as a talk does alone (the user, 2027-01-01: 25 m
-    before, and everywhere while the host was on a call); walked 20 m off, its
+    hub reach guests within 8 m (the user, 2027-01-02, "less invasive": 15 m, and 25 m
+    before); walked 12 m off, its
     line goes. The host's story calls (ring, lines, voice, hub) only to a guest that
     asked for them on its phone, NAME, "Listen to NAME's calls", for the session
-    (`TandemPhone.Listens`; 0.5.7, not run in game). A hub whose options are all
+    (`TandemPhone.Listens`; 0.5.7, not run in game). The host's V with nobody to
+    talk to (no one spoke near it for 30 s: a mirror, a shower, a thought aloud;
+    `InTalk`, `kLineAlone`, `kHubAlone`) is for who looks through its eyes alone
+    (2027-01-02, not run in game). A hub whose options are all
     acts in brackets (a mirror's) is the host's own, and such a pick is not read;
     a line whose end never comes goes by itself (`EndLines`). Each is
     drawn by the guest's own subtitle and hub widgets (a stand-in hub). A
     guest moves its own cursor and can suggest; the host's pick closes
     every hub. An open hub follows the guest (`FollowHub`, ten times a
-    second): shown once it comes within 15 m, closed as it leaves (20 m).
+    second): shown once it comes within 8 m, closed as it leaves (12 m).
     Asked only as the hub opened until 2026-12-26, a guest on its way to a
     host that waited at a choice, or one that had just joined, never saw it
     (`pair-choice-late`). The story's voices: scene replay. A minor conversation's

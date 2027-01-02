@@ -1179,7 +1179,7 @@ public class TandemScenes {
     // Out of earshot: the voice would be silent anyway, and its subtitle is
     // not shown either (Dialogue.reds).
     // A spectator hears from the host's camera, wherever the moment went.
-    if !holocall && !TandemStorySystem.Watches(this.m_game) && Vector4.Distance(speaker.GetWorldPosition(), player.GetWorldPosition()) > TandemDialogue.HeardMetres() + 5.0 {
+    if !holocall && !TandemStorySystem.Watches(this.m_game) && Vector4.Distance(speaker.GetWorldPosition(), player.GetWorldPosition()) > TandemDialogue.HeardMetres() + 4.0 {
       TandemNative.Log("scene: line not voiced (out of earshot)");
       return;
     }
