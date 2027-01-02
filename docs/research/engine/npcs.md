@@ -427,6 +427,15 @@ within 20 s of every ride, five rides in five, at one of two places.
   too), of the others 0 of 3 in the same run; no crash in 47. A body no camera
   has seen is not animated, and its hips read upright. [2.5-verified], few in
   view
+- **A seated body the engine does not animate is lost** (logs of 2026-12-30 and
+  2027-01-01, 2.51): in its seat's workspot, forced awake
+  (`ToggleForcedVisibilityInAnimSystemEvent`), a rider read right in its seat;
+  let go of, its `GetWorldPosition` was 16 to 29 km off within a second when out
+  of view (348 of 348 losses of one drive came 1.06 s or more after the release, the
+  check's own second included; 34 more were never awake), a saturated fixed-point
+  position ((-16351, -14557, -16348) once). By the same rule no camera sees it there, so
+  it does not come back. What writes the position is not read.
+  [2.51-verified, logs; the cure not yet run]
 
 ### 13.159 Where an NPC's voice line starts: one event on the entity, whoever asks (2026-11-27, 2.50 exe read and scripts)
 

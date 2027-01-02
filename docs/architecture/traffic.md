@@ -581,13 +581,17 @@ entered`, and still seated when it can be; a street car's rider out of sight
   17 of 133 looks at a car near with nobody, and 0.5 ms more of the owner's tick (each
   rider is an NPC of its), so past 45 m only one that comes. Of
   those 17 nearly all were riders mounted and shown whose body was 16 to 27 km from
-  its car, for as long as it sat, their car empty in the partner's still. The cause is
-  not known: 9 of the 59 seen near that had our controller before the mount and none
-  of 9 that had not made it a suspect, but in the next run 34 of 38 such riders never
-  had it. (A rider still to sit in a street car gets none of ours all the same,
-  `Attach`; on foot it does.) So one mounted more than 12 m from its car counts as out
-  of its seat (`OutOfSeat`): out of sight and seated again after 1 s. That run: 38 of
-  118 riders, 143 times, up to 12 for one, and 75 cars near of 75 with somebody. One never sat: its car, handed over at a light, was
+  its car, for as long as it sat, their car empty. The cause (found in the logs of
+  2026-12-30 and 2027-01-01): its seat's workspot places a seated body by its
+  animation, which the engine runs only for what our camera sees; a rider was forced
+  awake until it was drawn and then let go of, and all 348 losses of one drive
+  began within a second after (none before; 45 % of a night's cars, mostly all of a
+  car's riders or none). That far off no camera saw it again. Now it is animated from
+  its mount to its way out (`KeepAwake`; not yet run in game). (A rider still to sit
+  in a street car gets none of our controller all the same, `Attach`; on foot it does.) One
+  mounted more than 12 m from its car still counts as out of its seat (`OutOfSeat`): out
+  of sight and seated again after 1 s. Before, 38 of 118 riders, 143 times, up to 12
+  for one. One never sat: its car, handed over at a light, was
   taken as the pair of another of its record; two cars one game announced are never a
   pair (`traffic::OneAnnouncer`). From a car within
   reach to its riders seated there: their spawn, at most 0.1 s to

@@ -223,6 +223,17 @@ public final static func SetAnimsetOverrideForPassenger(passenger: wref<GameObje
   return TandemVmGetInt("riders") == 0 ? wrappedMethod(passenger, vehicleID, slotName, value) : none;
 }
 
+// What is animated out of our camera's sight, by whose wish: "awake ID".
+@wrapMethod(GameObject)
+public final static func ToggleForcedVisibilityInAnimSystemEvent(owner: ref<GameObject>, sourceName: CName, isVisibe: Bool, opt transitionTime: Float) -> Void {
+  if TandemVmGetInt("riders") == 0 || NotEquals(sourceName, n"tandem_rider") {
+    wrappedMethod(owner, sourceName, isVisibe, transitionTime);
+    return;
+  }
+  let key = s"awake \(EntityID.GetHash(owner.GetEntityID()))";
+  TandemVmSetInt(key, TandemVmGetInt(key) + (isVisibe ? 1 : -1));
+}
+
 public class VmPaysNothing extends PlayerDevelopmentSystem {
   public final func QueueRequest(request: ref<ScriptableSystemRequest>) -> Void {}
 }
@@ -650,6 +661,33 @@ public class TandemVmTestRiders {
     }
     TandemVmAssert(npcs.VmTestSeatedIn(1u) && !TandemVmTestRiders.Away(1u), "seated again, drawn");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
+    TandemVmTestRiders.Done();
+  }
+
+  private static func AwakeCount(n: Uint32) -> Int32 {
+    return TandemVmGetInt(s"awake \(9600ul + Cast<Uint64>(n))");
+  }
+
+  // Animated whether our camera sees it or not from its mount to its way out,
+  // drawn or not: let go of once drawn, the engine lost its body (2027-01-02).
+  public static func TestAwakeForAsLongAsItSits() -> Void {
+    TandemVmSetInt("awake 9601", 0);
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    TandemVmEqualInt(TandemVmTestRiders.AwakeCount(1u), 0, "no seat yet");
+    npcs.VmTestSeats(101.0);
+    TandemVmEqualInt(TandemVmTestRiders.AwakeCount(1u), 1, "from its mount");
+    let t = 101.2;
+    while t < 140.0 {
+      npcs.VmTestSeats(t);
+      t += 0.2;
+    }
+    TandemVmAssert(!TandemVmTestRiders.Away(1u), "drawn");
+    TandemVmEqualInt(TandemVmTestRiders.AwakeCount(1u), 1, "still, and asked once");
+    npcs.VmTestSeatEvent(1u, 0u, n"None");
+    npcs.VmTestSeats(t);
+    TandemVmAssert(!npcs.VmTestSeatedIn(1u), "got out");
+    TandemVmEqualInt(TandemVmTestRiders.AwakeCount(1u), 0, "let go of");
     TandemVmTestRiders.Done();
   }
 
