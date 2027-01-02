@@ -51,9 +51,11 @@ public class TandemGlitch {
 
   // ---- the game's effects ----
 
-  // On V's first-person body: 1.3 s, its strength back to 0 at 0.82 s.
+  // On V's first-person body: it ends by itself (1.3 s), and is never cut: its
+  // strength is a parameter of the picture, and cut as the world hitched after a
+  // loading screen it stayed on for the whole ride (The Heist, 2027-01-02).
   public static func ScreenEffect() -> CName { return n"fast_travel_glitch"; }
-  public static func ScreenSeconds() -> Float { return 0.82; }
+  public static func ScreenSeconds() -> Float { return 1.5; }
   // On V's third-person body: Johnny's.
   public static func BodyEffect() -> CName { return n"johnny_appear_glitch"; }
   public static func BodySeconds() -> Float { return 0.5; }
@@ -244,9 +246,16 @@ public class TandemGlitch {
     }
   }
 
+  // To a host in its quest: its eyes may be ours the next second, and our own
+  // body, put aside, would hold the glitch on. The black alone then.
+  private func IntoAStory() -> Bool {
+    let story = TandemStorySystem.Get(this.m_game);
+    return IsDefined(story) && story.IsGuest() && (story.HostsQuest() || story.TierOf(story.HostPlayer()) >= 2);
+  }
+
   private func Screen(what: String, moment: Bool) -> Void {
     let local = GetPlayer(this.m_game);
-    if !IsDefined(local) || !TandemPuppetRules.GlitchOnScreen(TandemStorySystem.Watches(this.m_game), PlayerPuppet.GetSceneTier(local), moment) {
+    if !IsDefined(local) || !TandemPuppetRules.GlitchOnScreen(TandemStorySystem.Watches(this.m_game), PlayerPuppet.GetSceneTier(local), moment || this.IntoAStory()) {
       return;
     }
     GameObjectEffectHelper.StartEffectEvent(local, TandemGlitch.ScreenEffect(), false);
@@ -267,7 +276,7 @@ public class TandemGlitch {
   // the host's view shows.
   public func Tick(now: Float, up: Bool, moment: Bool) -> Void {
     if this.m_screenAt > 0.0 && now - this.m_screenAt >= TandemGlitch.ScreenSeconds() {
-      this.EndScreen();
+      this.m_screenAt = 0.0;
     }
     if this.m_comes && up && this.m_screenAt == 0.0 {
       this.m_comes = false;
@@ -290,14 +299,6 @@ public class TandemGlitch {
     }
   }
 
-  private func EndScreen() -> Void {
-    this.m_screenAt = 0.0;
-    let local = GetPlayer(this.m_game);
-    if IsDefined(local) {
-      GameObjectEffectHelper.StopEffectEvent(local, TandemGlitch.ScreenEffect());
-    }
-  }
-
   // The trip given up: nothing to come.
   public func GivenUp() -> Void {
     this.m_comes = false;
@@ -307,9 +308,7 @@ public class TandemGlitch {
   public func Clear() -> Void {
     this.m_comes = false;
     this.m_darkAt = 0.0;
-    if this.m_screenAt > 0.0 {
-      this.EndScreen();
-    }
+    this.m_screenAt = 0.0;
     let system = TandemSystem.Of(this.m_game);
     for body in this.m_bodies {
       let puppet = IsDefined(system) && body.onAt > 0.0 ? system.PuppetOf(body.player) : null;
