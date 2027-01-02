@@ -2024,13 +2024,30 @@ struct TandemStory : Red::IScriptable {
       car = runtime.DrawnCar(Story::Get().Host());
     const auto shown = std::exchange(g_rideShown, std::nullopt);
     static scene::RideLens lens; // game thread
+    static scene::RideFit fit;   // how well it sat, said now and then
     if (!car)
       lens.Clear();
     if (Story::Get().CameraNow(runtime.HostNowUs(), momentUs, view)) {
       if (view.rides && !car)
         return out; // nowhere to put it: the last picture stays
-      if (view.rides)
-        lens.Put(car->first, car->second, shown ? &*shown : nullptr, view);
+      if (view.rides) {
+        if (car && shown)
+          fit.Seen(car->first, car->second, *shown);
+        const auto inCar = view.position;
+        // The very place the copy is put at this frame, when its stream says it: no
+        // guess from its last step, which the frames' lengths made tremble.
+        if (const auto exact = runtime.CarNow(Story::Get().Host())) {
+          lens.Clear();
+          lens.Put(exact->first, exact->second, nullptr, view);
+        } else {
+          lens.Put(car->first, car->second, shown ? &*shown : nullptr, view);
+        }
+        fit.Set(inCar);
+        if (const auto said = fit.Take())
+          log::Info("spectate: in the host's car the picture sat {:.2f} m from its eyes (most "
+                    "{:.2f} m, {} frames)",
+                    said->mean, said->most, said->frames);
+      }
       out.on = true;
       out.x = view.position.x;
       out.y = view.position.y;

@@ -3321,6 +3321,23 @@ std::optional<std::pair<proto::Vec3, proto::Quat>> Runtime::DrawnCar(proto::Play
   return std::nullopt;
 }
 
+std::optional<std::pair<proto::Vec3, proto::Quat>> Runtime::CarNow(proto::PlayerId player) {
+  std::uint32_t changes = 0;
+  const auto seat = RemoteSeat(player, changes);
+  if (!seat || seat->vehicle == 0)
+    return std::nullopt;
+  for (const auto driver : {player, seat->owner}) {
+    {
+      std::lock_guard _(m_tracksLock);
+      if (!m_vehicles.contains(driver))
+        continue;
+    }
+    if (const auto view = VehicleOf(driver); view.valid)
+      return std::pair{view.position, view.orientation};
+  }
+  return std::nullopt;
+}
+
 std::uint64_t Runtime::NewestStateUs(proto::PlayerId player) {
   std::lock_guard _(m_tracksLock);
   const auto it = m_tracks.find(player);

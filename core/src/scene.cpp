@@ -917,6 +917,28 @@ void RideLens::Put(const proto::Vec3 &car, const proto::Quat &turn, const proto:
   m_inCar = inCar;
 }
 
+void RideFit::Seen(const proto::Vec3 &car, const proto::Quat &turn, const proto::Vec3 &shown) {
+  if (!m_have)
+    return;
+  const auto at = Rotate(pose::Normalized(turn), m_inCar);
+  const float off =
+      std::hypot(shown.x - car.x - at.x, shown.y - car.y - at.y, shown.z - car.z - at.z);
+  if (off > 20.f)
+    return; // (its first frame, or a jump: not the ride's)
+  ++m_frames;
+  m_sum += off;
+  m_most = std::max(m_most, off);
+}
+
+std::optional<RideFit::Said> RideFit::Take() {
+  if (m_frames < kFrames)
+    return std::nullopt;
+  const Said said{m_frames, m_sum / static_cast<float>(m_frames), m_most};
+  m_frames = 0;
+  m_sum = m_most = 0.f;
+  return said;
+}
+
 bool CameraTrack::Push(const proto::SceneCamera &camera, std::uint64_t arrivalUs) {
   if (camera.play != m_play) {
     // Another scene's camera: the old one's views are not its.

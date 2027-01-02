@@ -1718,6 +1718,21 @@ TEST_CASE("eyes that ride sit where they sat in the host's car, in our copy") {
   CHECK(out.position.z == doctest::Approx(1.f).epsilon(0.01));
 }
 
+TEST_CASE("how well eyes that ride sat is said now and then") {
+  scene::RideFit fit;
+  fit.Seen({}, {}, {5.f, 0.f, 0.f}); // nothing asked yet
+  for (std::uint32_t i = 0; i < scene::RideFit::kFrames; ++i) {
+    CHECK_FALSE(fit.Take());
+    fit.Set({0.f, 1.f, 0.f});
+    fit.Seen({10.f, 0.f, 0.f}, {}, {10.f, i == 7 ? 0.5f : 1.f, 0.f});
+  }
+  const auto said = fit.Take();
+  REQUIRE(said);
+  CHECK(said->most == doctest::Approx(0.5f));
+  CHECK(said->mean < 0.01f);
+  CHECK_FALSE(fit.Take());
+}
+
 TEST_CASE("eyes that ride do not trail a car that is drawn a frame later") {
   // 30 m/s at 60 frames a second; what we set is seen with the car one frame on.
   scene::RideLens lens;

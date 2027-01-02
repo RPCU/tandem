@@ -117,7 +117,9 @@ public class TandemLanding {
       return behind;
     }
     TandemNative.Log(s"landing: no ground traced behind the partner for \(why): to its feet");
-    return Vector4(at.X, at.Y, at.Z, 1.0);
+    // (Half a step behind it: on its very spot, a lift's cabin, each body filled the
+    // other's picture, 2027-01-02.)
+    return Vector4(at.X + (behind.X - at.X) * 0.35, at.Y + (behind.Y - at.Y) * 0.35, at.Z, 1.0);
   }
 
   // Right after the teleport's call: our V is still read where it stood

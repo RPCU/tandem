@@ -372,7 +372,9 @@ public class TandemRestrictions {
     let worn: array<TweakDBID>;
     for effect in effects {
       let record = effect.GetRecord();
-      if TandemRestrictions.IsRestriction(record) && !ArrayContains(worn, record.GetID()) {
+      // (No car to call: the game's own, by the place our V stands in; it put it
+      // back at once, nine times in 45 s in Konpeki's room, 2027-01-02.)
+      if TandemRestrictions.IsRestriction(record) && record.GetID() != t"GameplayRestriction.VehicleNoSummoning" && !ArrayContains(worn, record.GetID()) {
         ArrayPush(worn, record.GetID());
       }
     }
