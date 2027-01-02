@@ -55,7 +55,7 @@ static_assert(alignof(TandemQueuedObject) <= 8, "the script VM aligns struct loc
 
 namespace {
 // Kinds (scripts/tandem/StreamingNatives.reds TandemStreaming.Kind*).
-constexpr std::size_t kKinds = 12;
+constexpr std::size_t kKinds = 13;
 // A kind nobody drains (no tick yet: the main menu's world) stops growing
 // here; what is past it is dropped, and counted.
 constexpr std::size_t kMaxQueued = 65536;
@@ -76,7 +76,7 @@ struct PointQueue {
 };
 std::array<PointQueue, kPointKinds> g_points;
 // The object queues (StreamingNatives.reds TandemObjectKind), as the others.
-constexpr std::size_t kObjectKinds = 5;
+constexpr std::size_t kObjectKinds = 6;
 constexpr std::size_t kMaxObjects = 4096;
 struct ObjectQueue {
   std::vector<TandemQueuedObject> events;

@@ -57,7 +57,7 @@ the table. An NCPD hustle has no journal quest: it is tier 2 with kind
 ### Tier 1: the V's own
 
 Already true by construction: rewards are given by the guest's game to the
-guest's V (`RPGManager.GiveReward`), kills and loot are per player
+guest's V (`RPGManager.GiveReward`), kills are per player, loot its taker's
 (`loot.md`). Achievements come with reward records (`GiveReward` sends
 them, `E§13.29`). What is missing is only durability: the save after the
 session. That is the `progression` branch's work (`Saves.reds`,
@@ -235,7 +235,7 @@ that runs its quest phase.
 | fixer's call, texts | its own phone, its own fixer phase | hears nothing of it apart; near the owner, the owner's call is shared like the host's calls today (`Phone.reds`) |
 | journal and tracker | its own entries | the owner's entries for that gig while helping, then back |
 | map | its own gig pin, gone when done | its own world's pin for that gig stays (its copy is not done) |
-| gig NPCs, doors, loot | its own game's, shared to the helper | proxies of the owner's; per-player loot; quest props as session items |
+| gig NPCs, doors, loot | its own game's, shared to the helper | proxies of the owner's; loot its first taker's; quest props as session items |
 | reward | the game's own | the same record through its own game, once |
 | district and fixer progress | counts in its world | unchanged in its world |
 

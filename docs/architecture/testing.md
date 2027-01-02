@@ -1322,7 +1322,10 @@ N` one die every N s and its body's rest follow 1 s later
   item 1.5 m in front of the other V; `--take-items N` picks up (claims)
   every stack the others drop N s after it appears; as the host of a
   replay, `--remove-corpses N` takes an NPC a guest killed away N s after
-  its death (`NpcGone` reason 0).
+  its death (`NpcGone` reason 0). As a host, asked about a thing's loot
+  (`loot.md`, "Shared loot"), it has none of it, the asker's list is
+  everyone's; `--loot-body RECORD` is what its NPCs' bodies hold,
+  `--loot-claim N` has its V take the first stack N s after the question.
 - **Devices** (any mode): `--device ENTITY:CLASS:WORDS[@SECONDS]`
   operates a device by id (a guest asks the host; a host says its own is
   that, and takes a guest's request as said: it has no world);
