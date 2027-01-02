@@ -1598,6 +1598,7 @@ note persisted, the leave settling them, a reward held back at home a
 moment after its piece stands or at its pin), `Puppets.reds`
 (PuppetDriving.reds' DrivePuppets: a controller back on foot, a snap asked of a
 controlled body only, an arrival faded in, a seat changed to none),
+`Glitch.reds` (a partner's jump hidden under the glitch, our own correction not),
 `Lights.reds` (the session's end lets every followed light go),
 `Records.reds` (restrictions, the phone, weapons, the story's look, limbs
 and a boss's phase told by id and tags, never a name), `Summons.reds`

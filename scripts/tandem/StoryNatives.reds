@@ -431,7 +431,7 @@ public native class TandemStory extends IScriptable {
   public static native func CallShown(busy: Bool, now: Float) -> Int32;
   public static native func CallSeat() -> Int32;
   public static native func RestrictHostSet() -> array<TweakDBID>;
-  public static native func SceneClass(tier: Int32) -> Int32;
+  public static native func SceneClass(tier: Int32, now: Float) -> Int32;
   public static native func SetPrivate(on: Bool) -> Void;
   public static native func PausePose(player: Uint32, paused: Bool) -> Void;
   public static native func SceneReplay() -> Int32;

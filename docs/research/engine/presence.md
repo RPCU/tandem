@@ -689,6 +689,36 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
 - Scenes end it with `Break` (it fades) or `Kill` (at once). [2.51-offline]
 - No workspot or animation about phones or netrunners names one. [2.51-offline]
 
+### 13.665 Johnny's appearing glitch and the game's teleport glitches: which of V's bodies have which, their length and sound (2027-01-02, the cached 2.51 archives: entity packages, `.effect` files, scenes counted; not run)
+
+- **On V's third-person body** (`player_wa_tpp_cutscene.ent`,
+  `player_ma_tpp_cutscene.ent`, the puppets'): the component `fx_npc_base` has
+  `johnny_appear_glitch`
+  (`base\\fx\\characters\\main_npc\\johnny_silverhand\\johnny_silverhand_appear_glitch.effect`),
+  the one the game's scenes play on Johnny's own body
+  (`mq016_01_freezer.scene`, `q103_12_tunnel_ambush.scene`: a loop broken
+  after 1.8 to 2 s; `mq000_03_secret_room.scene`: not ended).
+  Its file is not in the cache: length and look unread. The same bodies have
+  `teleport` (`ch_cyberspace_teleport_medium.effect`, unread too). [2.51-offline]
+- **Not on it**: `johnny_teleport_start` and `johnny_teleport_end`, names of
+  Johnny's template. Their files
+  (`…\\johnny_silverhand\\johnny_teleport_start.effect`, `_end.effect`) hold one
+  camera-facing particle of 1 by 1.5 m (`screen_glitch.mt`, strength 1 to
+  0.2 in the first third, then to 0) and a sound: start 0.17 s,
+  `vfx_johny_teleprot_start`; end 0.06 s, `vfx_johny_teleprot_stop`.
+  Nothing in them needs a body: `FxSystem.SpawnEffect` by path.
+  [2.51-offline; the look unseen]
+- **On V's first-person body** (`player_wa_fpp.ent`, `player_ma_fpp.ent`,
+  component `FX_Glitches`): `fast_travel_glitch` (1.32 s: the HUD's glitch
+  parameter, 0.76 at 0.04 s, low to 0.4 s, 1 from 0.55 s, 0 at 0.82 s, a second
+  bump to 1.08 s; sound `vfx_fast_travel_glitch_01`), `fast_travel_glitch_long`
+  (2 s), `time_skip_glitch` (3 s), `cyberspace_teleport` (1.55 s of data mosh
+  and magenta). `fast_travel_glitch` is what scenes and quests play on V over a cut:
+  more than 800 of their nodes, a dozen of them stopping it early. [2.51-offline]
+- `johnny_sickness_teleport` (component `fx_player`) is on V's first-person body,
+  some 150 uses, in the sickness's and Johnny's scenes; its file is unread.
+  [2.51-offline]
+
 ### 13.643 What silences every voice and effect at once, and how a queued line plays (2027-01-01, the 2.51 exe read with Ghidra, `init.bnk` of `audio_2_soundbanks.archive` parsed; not heard)
 
 - **The sound bank's mutes.** Wwise's buses `vo` and `sfx` (the ambience,

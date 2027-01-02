@@ -1478,6 +1478,7 @@ public class TandemRevive {
       return;
     }
     this.m_placeAt = 0.0;
+    TandemGlitch.Ours(this.m_game);
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, this.m_placeTo, TandemYawAngles(this.m_placeYaw));
     TandemLanding.Guard(this.m_game, this.m_placeTo, "a respawn", true, 0u);
     if this.m_placeRelease {

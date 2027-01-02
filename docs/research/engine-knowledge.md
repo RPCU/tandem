@@ -383,6 +383,7 @@ found through this table, each number once.
 | 13.641 | The move component's lock: around a controller's Attach and Detach, not around its send (`0x14223A881`); two threads never detach one controller; a send meeting a detach of the game's not excluded, closed on our side | `puppets.md` |
 | 13.642 | An NPC our lists held past its world, and the release too many it makes: `gameComponent.persistentState` let go with no reference left, as the next world's systems are made; the lists weak now | `re.md` |
 | 13.643 | What silences every voice and effect at once (`st_loading_screen`, `st_bink`), who sets it, and how a queued dialog line plays: gender, event, its end | `presence.md` |
+| 13.665 | Johnny's appearing glitch and the game's teleport glitches: which of V's bodies have which, their length and sound | `presence.md` |
 
 ## Top traps (one line each)
 

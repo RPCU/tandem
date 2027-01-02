@@ -2047,10 +2047,10 @@ struct TandemStory : Red::IScriptable {
   // The scene our game plays now (its node ran in the last 3 s): 0 none or
   // not known yet, 1 important, 2 private (minor), 3 private (romance).
   // `tier`: our V's now (listen::ClassHold).
-  static std::int32_t SceneClass(std::int32_t tier) {
+  static std::int32_t SceneClass(std::int32_t tier, float now) {
     static listen::ClassHold hold; // game thread
     std::string why;
-    return hold.Of(tier, static_cast<std::int32_t>(engine::ClassifyRecentScene(3000, why)));
+    return hold.Of(tier, static_cast<std::int32_t>(engine::ClassifyRecentScene(3000, why)), now);
   }
 
   // Our V is in a private scene: held where it began for the others, its
