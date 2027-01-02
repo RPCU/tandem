@@ -322,8 +322,8 @@ signals dropped`: more than 4096 held, or a give-back that could not
     on a guest's, the host's and the other guests'. A player's own cursor
     is the widget's own selection. Live: a cursor move is a `ChoiceCursor`
     (`kCursorHover`), already sent both ways and relayed by the host (no
-    protocol change); each game also says where its cursor starts when a
-    hub opens (the host its `SelectedIndex`, a guest 0). The host still
+    protocol change); the host also says where its cursor starts when a hub
+    opens (its `SelectedIndex`), a guest nothing until it moves its own. The host still
     decides alone, nothing waits. The suggestion's notice ("NAME suggests:
     OPTION", `Dialogue-Suggests`) is shown only when the host's hub is not
     on screen (a menu, the HUD hidden). How: the game's choice widget

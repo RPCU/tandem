@@ -1059,8 +1059,8 @@ public class TandemDialogue {
     this.m_shown = true;
     this.m_shownHub = this.m_pendingHub;
     this.Hold(data);
-    // Where we start, marked on the host's hub (and the others').
-    TandemStory.SendCursor(this.m_shownHub, 0, 0);
+    // (Our cursor is marked on the host's hub once we move it: where it starts
+    // says nothing, and put our name on every first option, 2027-01-02.)
     TandemNative.Log(s"choice: hub shown (\(ArraySize(this.m_pendingTexts)) options)");
     TandemDialogue.SayRepeat("the hub shown", this.m_pendingTexts);
     let notes = this.m_story.GuestNotes();
