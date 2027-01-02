@@ -6274,6 +6274,11 @@ public class TandemNpcs {
     return 0u;
   }
 
+  // The placed NPC a body the death ledger laid stands for (none: no such body).
+  public func LaidFor(id: EntityID) -> EntityID {
+    return this.m_ledger.LaidFor(id);
+  }
+
   public func EntityOf(npc: Uint32) -> EntityID {
     let known = this.FindNpc(npc);
     if IsDefined(known) {

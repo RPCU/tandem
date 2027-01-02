@@ -13,6 +13,8 @@ public class TandemCompany {
   private let m_story: wref<TandemStorySystem>;
   private let m_last: Float;
   private let m_bits: Int32;
+  // A door of the host's story shut between us, as last looked at.
+  private let m_shut: Bool;
   // Our V made unseen by us.
   private let m_unseen: Bool;
   private let m_card: ref<TandemStoryCard>;
@@ -33,6 +35,7 @@ public class TandemCompany {
     this.m_game = game;
     this.m_story = story;
     this.m_card = new TandemStoryCard();
+    TandemStoryCard.Sweep();
     TandemStory.CompanyClear();
   }
 
@@ -99,7 +102,7 @@ public class TandemCompany {
     }
     let place = this.m_story.Mirroring() ? this.PlaceFrom(at) : -1.0;
     let ride = TandemNative.RemoteTransitKind(host) == 3;
-    return this.m_story.Grouped() && TandemStory.InQuest(this.m_story.StoryFlagsOf(host), this.m_story.TierOf(host), ride, ArraySize(kept) > 0, holds, place);
+    return at.W >= 0.5 && this.m_story.Grouped() && TandemStory.InQuest(this.m_story.StoryFlagsOf(host), this.m_story.TierOf(host), ride, ArraySize(kept) > 0, holds, place);
   }
 
   // Nothing between our eyes and the host's, no door either.
@@ -134,18 +137,34 @@ public class TandemCompany {
     let fights = (TandemPresence.Flags(host) & 4) != 0;
     let rides = TandemNative.RemoteTransitKind(host) != 0 || TandemRemoteView.Seated(host);
     let sees = this.SeesPastDoors(at, here);
-    let bits = TandemStory.CompanyUpdate(at.W >= 0.5 && this.HostsQuest(host, at), fights, this.m_story.TierOf(host), at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z, sees, rides, TandemNative.RemotePlacement(host), this.Busy(player, host), player.IsInCombat(), now);
+    let bits = TandemStory.CompanyUpdate(this.HostsQuest(host, at), fights, this.m_story.TierOf(host), at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z, sees, rides, TandemNative.RemotePlacement(host), this.Busy(player, host), player.IsInCombat(), now);
     if (bits & 3) != (this.m_bits & 3) {
       TandemNative.Log(s"company: \((bits & 1) != 0 ? "with the host in its quest" : "on our own")\((bits & 2) != 0 ? ", not there for anybody" : "")");
     }
     this.m_bits = bits;
-    this.Unseen(player, (bits & 2) != 0);
+    this.Unseen(player, (bits & 2) != 0 || this.FellUnseen());
     this.m_card.Tag((bits & 2) != 0 && !this.m_story.Spectate().Watching() ? "Company-Unseen" : "", this.m_story.NameOf(host));
     if (bits & 4) != 0 {
       TandemNative.Log(s"company: the host's quest left our V behind (\(this.m_story.DistanceToHost()) m, \(at.Z - here.Z) m up, \(this.m_doors) of its doors shut by us): brought along");
       TandemTravel.BringAlong(this.m_game, host);
       this.m_card.Show("Company-Along", "Company-AlongAbout", this.m_story.NameOf(host));
     }
+  }
+
+  // We are brought past the door the host's story shut between us: no offer of it
+  // (Travel.reds WatchDoors). One shut elsewhere by us is still offered.
+  public func Fetches() -> Bool {
+    return this.With() && this.m_shut;
+  }
+
+  private func Down() -> Bool {
+    let revive = TandemRevive.Of(this.m_game);
+    return IsDefined(revive) && revive.IsDown();
+  }
+
+  // Down, our V stays unseen as its fall has it: it was shot where it lay.
+  private func FellUnseen() -> Bool {
+    return this.m_unseen && this.Down();
   }
 
   // The story's shut doors by us, told to the rule; whether we see the host all
@@ -160,22 +179,24 @@ public class TandemCompany {
       TandemStory.CompanyDoor(door.X, door.Y, door.Z);
     }
     this.m_doors = ArraySize(doors);
+    this.m_shut = at.W >= 0.5 && TandemDevices.AnyBetween(doors, at, here);
     return this.m_doors > 0 && at.W >= 0.5 && this.Sees(at, here);
   }
 
   // Our V cannot be moved now, or is where the host's picture is.
   // script logic: gathers one answer for core (CompanyAsk.busy), no rule.
   private func Busy(player: ref<PlayerPuppet>, host: Uint32) -> Bool {
-    let revive = TandemRevive.Of(this.m_game);
     let world = this.m_story.World();
-    let held = VehicleComponent.IsMountedToVehicle(this.m_game, player) || TandemTravel.Seated(this.m_game, player) || (IsDefined(revive) && revive.IsDown());
+    let held = VehicleComponent.IsMountedToVehicle(this.m_game, player) || TandemTravel.Seated(this.m_game, player) || this.Down() || PlayerPuppet.GetSceneTier(player) >= 3;
     let away = TandemElsewhere.IsElsewhere(this.m_game, host) || TandemElsewhere.Inside(this.m_game) || (IsDefined(world) && world.GateBetween());
     let alone = (this.m_story.StoryFlagsOf(host) & 8) != 0;
     return held || away || alone || this.m_story.Spectate().Watching() || TandemScreens.Up(this.m_game) || TandemTravel.OnTheWay(this.m_game);
   }
 
+  // Again when the game shows it meanwhile (the grace after a load over, an
+  // optical camo's end, a revive): it stayed seen with the tag up.
   private func Unseen(player: ref<PlayerPuppet>, on: Bool) -> Void {
-    if on && !this.m_unseen && !player.IsInvisible() {
+    if on && !player.IsInvisible() {
       player.SetInvisible(true);
       this.m_unseen = true;
     } else if !on && this.m_unseen {
@@ -193,6 +214,7 @@ public class TandemCompany {
       this.Unseen(player, false);
     }
     this.m_bits = 0;
+    this.m_shut = false;
     this.m_card.Clear();
     TandemStory.CompanyClear();
   }

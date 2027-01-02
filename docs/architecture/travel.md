@@ -78,8 +78,10 @@ workspot`). Teleported from the seat, V landed still in its workspot
   `travel::HowToJoin` is asked no more; not run in game; scenario
   `pair-join-limits`): the phone's row, the map's marker, an offer accepted go
   to them at once, whatever either V is in. Two things wait, being our V's body:
-  a vehicle and a seat (it goes once out of it, 2 minutes at most), and a screen
-  over our world. Under a lock of the game's fast travel the join goes by our own
+  a seat (it goes once out of it, 2 minutes at most) and a screen over our world.
+  Out of a vehicle V is put at once (`OutOfVehicle`, 2027-01-02, for the arrival
+  too, a second after the world is up; not run in game); one that keeps it is left
+  to the player, in words. Under a lock of the game's fast travel the join goes by our own
   hidden travel, never by `PerformFastTravelRequest`.
 - **A door the host's story shuts by us** (`TandemDevices.ShutIn`: locked by its
   word within 40 m, unlocked in our own save), the host 15 m off: its Join is

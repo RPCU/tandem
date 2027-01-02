@@ -337,7 +337,9 @@ public class TandemLifts {
   private func PutAt(lift: ref<TandemLift>, device: ref<LiftDevice>, floor: Int32) -> Bool {
     let v = GetPlayer(this.m_game);
     let cabin = device.TandemCabin();
-    let aboard = IsDefined(v) && TandemLiftNative.Inside(cabin, v.GetWorldPosition());
+    // (A seat holds our V, a car's too: never teleported out of it.)
+    let held = IsDefined(v) && (VehicleComponent.IsMountedToVehicle(this.m_game, v) || TandemTravel.Seated(this.m_game, v));
+    let aboard = IsDefined(v) && !held && TandemLiftNative.Inside(cabin, v.GetWorldPosition());
     if aboard {
       lift.takesAt = this.m_now;
       lift.takesFrom = v.GetWorldPosition();
@@ -364,7 +366,8 @@ public class TandemLifts {
     if AbsF(cabin.Z - lift.takesOver) > 0.5 {
       lift.takesAt = 0.0;
       let v = GetPlayer(this.m_game);
-      if IsDefined(v) {
+      // (Gone from it meanwhile, brought beside the host: not back into it.)
+      if IsDefined(v) && Vector4.Distance(v.GetWorldPosition(), lift.takesFrom) < 3.0 {
         let to = lift.takesFrom;
         to.Z += cabin.Z - lift.takesOver + 0.05;
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(v, to, TandemYawAngles(v.GetWorldYaw()));

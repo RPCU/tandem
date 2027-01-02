@@ -7,6 +7,7 @@
 #include "tandem/closed_variant.hpp"
 
 #include <array>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -184,6 +185,7 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // cannot read them.
 // 58: WorldPrefabs holds up to kMaxWorldPrefabs (256 before: a game of 57
 // refuses a longer one). No message's bytes changed.
+// LootList and LootTaken appended: one loot for every player.
 inline constexpr std::uint16_t kProtocolVersion = 58;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -883,8 +885,9 @@ struct PhoneReply {
 };
 
 // A dialogue line the host's game shows (UIGameData.ShowDialogLine) or
-// hides (kLineHide). Text in the host's language.
-inline constexpr std::uint8_t kLineHide = 1, kLinePersistent = 2;
+// hides (kLineHide). kLineAlone: the host's V with nobody to talk to, for who
+// looks through its eyes. Text in the host's language.
+inline constexpr std::uint8_t kLineHide = 1, kLinePersistent = 2, kLineAlone = 4;
 struct Subtitle {
   std::uint64_t line{}; // scnDialogLineData.id (CRUID)
   std::uint8_t type{};  // scnDialogLineType
@@ -905,7 +908,8 @@ struct ChoiceOption {
 inline constexpr std::size_t kMaxChoiceOptions = 16;
 
 // The host's active dialogue choice hub; no options: closed.
-inline constexpr std::uint8_t kHubPhoneLock = 1;
+// kHubAlone: an object's (a mirror), nobody in talk with the host's V.
+inline constexpr std::uint8_t kHubPhoneLock = 1, kHubAlone = 2;
 struct ChoiceHub {
   std::int32_t hub{};
   std::uint8_t flags{}; // kHub*
@@ -1137,10 +1141,11 @@ struct RegroupAnswer {
   friend bool operator==(const RegroupAnswer &, const RegroupAnswer &) = default;
 };
 
-// Loot (docs/architecture/loot.md, "Loot"). Corpses and containers are per
-// player: every game rolls its own loot, nothing is sent. What a V drops
-// from its inventory on purpose is a shared world item, the host's: it lies
-// in every game, and the first player to pick a stack up keeps it.
+// Loot (docs/architecture/loot.md, "Loot"). What lies in containers and on
+// bodies is one list for every player (LootList, at the end of the messages).
+// What a V drops from its inventory on purpose is a shared world item, the
+// host's: it lies in every game, and the first player to pick a stack up
+// keeps it.
 using WorldItemId = std::uint32_t;
 inline constexpr std::size_t kMaxWorldItemStacks = 16;
 
@@ -4668,6 +4673,57 @@ inline CorpsePose RestOf(const CorpseSeen &seen) {
   return {.npc = seen.npc, .position = seen.position, .yaw = seen.yaw, .bodies = seen.bodies};
 }
 
+// What a container, a body or a thing of the world holds, one list for every
+// player (docs/architecture/loot.md, "Shared loot"; tandem/loot.hpp). Event
+// channel. Quest items and keycards are never in it.
+enum class LootKind : std::uint8_t {
+  Placed,       // a container or a loose item of the world, or the body of a
+                // placed NPC: its entity id, the same in every game
+  Npc,          // the body of an NPC the game spawned: its session id
+  DropOfPlaced, // what a placed NPC let fall as it died (its gun, ammunition)
+  DropOfNpc,    // the same for a spawned one
+};
+struct LootKey {
+  LootKind kind{};
+  std::uint64_t id{};
+  friend auto operator<=>(const LootKey &, const LootKey &) = default;
+};
+struct LootStack {
+  ItemStack item;               // never of quantity 0
+  std::vector<TradeStat> stats; // a unique item's rolled stats (its tier, its level)
+  friend bool operator==(const LootStack &, const LootStack &) = default;
+};
+// Guest -> host: what its own copy holds, asking for the list; the host
+// answers with the list, flags 0: the one it has, its own world's, or (its
+// world has no such thing) the first asker's. A body's is its owner's.
+inline constexpr std::uint8_t kLootOwn =
+                                  1, // the sender runs the NPC whose loot it is: this is the list
+    kLootInsist = 2,                 // asked again, unanswered: the list if there is still none
+    kLootAdd = 4,                    // by who decides of it: these came into it since
+    kLootBody = 8;                   // a body's: its owner's word is on its way
+inline constexpr std::uint8_t kLootFlags = kLootOwn | kLootInsist | kLootAdd | kLootBody;
+inline constexpr std::size_t kMaxLootStacks = 32, kMaxLootStats = 12;
+struct LootList {
+  LootKey what;
+  std::uint8_t flags{};
+  std::vector<LootStack> stacks;
+  friend bool operator==(const LootList &, const LootList &) = default;
+};
+bool Fits(const LootList &list);
+// Guest -> host: our V took `item.quantity` of it, a claim. Host -> everyone:
+// `taker` has that many, gone from every copy; `refused` of its claim were
+// no more there, and it gives them back. Host -> the claimer alone, with a
+// quantity of 0: all of it refused, `taker` had the last (kNoPlayer: nobody
+// known).
+struct LootTaken {
+  LootKey what;
+  ItemStack item;
+  std::uint32_t refused{};
+  PlayerId taker{};
+  friend bool operator==(const LootTaken &, const LootTaken &) = default;
+};
+bool Fits(const LootTaken &taken);
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4695,7 +4751,7 @@ using MessageVariant = std::variant<
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
     NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives,
     StoryProgress, PlayerAway, DeathPose, HackDone, OpticsView, SceneSection, SceneGrip, SceneLook,
-    PlayerSilent, OwnGig, CorpseSeen>;
+    PlayerSilent, OwnGig, CorpseSeen, LootList, LootTaken>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

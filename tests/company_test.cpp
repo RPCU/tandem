@@ -206,6 +206,17 @@ TEST_CASE("company: brought along past a shut door, to another floor, from afar"
   }
 }
 
+TEST_CASE("company: a door shut between the two, not one of the room they stand in") {
+  const proto::Vec3 ours{0, 0, 0}, host{9, 0, 0};
+  CHECK(DoorBetween(host, ours, {1, 0, 0}));
+  CHECK(DoorBetween(host, ours, {1, 1.5f, 1}));     // we stand aside of it
+  CHECK_FALSE(DoorBetween(host, ours, {-1, 0, 0})); // behind us
+  CHECK_FALSE(DoorBetween(host, ours, {0, 1, 0}));  // beside us
+  CHECK_FALSE(DoorBetween(host, ours, {10, 0, 0})); // behind the host
+  CHECK_FALSE(DoorBetween(host, ours, {4, 5, 0}));  // in the room's side wall
+  CHECK_FALSE(DoorBetween(host, ours, {5, 30, 0}));
+}
+
 TEST_CASE("company: a guest hurts nobody but the host's enemies while it is at peace") {
   PeaceAsk ask{.quest = true, .tier = 1};
   CHECK(PeaceRefuses(ask));

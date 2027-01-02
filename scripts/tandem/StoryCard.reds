@@ -49,6 +49,21 @@ public class TandemStoryCard {
     return rule;
   }
 
+  // What the world before a load left on the HUD's window: its tag stayed up
+  // (nothing of ours knew it any more), as the curtain's (Curtain.reds Sweep).
+  public static func Sweep() -> Void {
+    let window = TandemStoryCard.Window();
+    if !IsDefined(window) {
+      return;
+    }
+    for name in [n"tandem_story_card", n"tandem_story_tag"] {
+      let old = window.GetWidgetByPathName(name);
+      if IsDefined(old) {
+        window.RemoveChild(old);
+      }
+    }
+  }
+
   // (A save loaded makes the HUD anew: built again when its own is gone.)
   private func Build() -> Bool {
     if IsDefined(this.m_card) && IsDefined(this.m_tag) {
@@ -58,12 +73,7 @@ public class TandemStoryCard {
     if !IsDefined(window) {
       return false;
     }
-    for name in [n"tandem_story_card", n"tandem_story_tag"] {
-      let old = window.GetWidgetByPathName(name);
-      if IsDefined(old) {
-        window.RemoveChild(old);
-      }
-    }
+    TandemStoryCard.Sweep();
     let card = new inkVerticalPanel();
     card.SetName(n"tandem_story_card");
     card.SetAnchor(inkEAnchor.Centered);

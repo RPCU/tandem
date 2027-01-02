@@ -370,6 +370,9 @@ private:
   std::map<TypeAndPlayer, std::pair<std::vector<std::byte>, std::uint64_t>> m_lastOneShot;
   // World items: who took each stack.
   std::map<proto::WorldItemId, std::vector<proto::PlayerId>> m_items;
+  // What each thing holds still, as the host's list and its grants say.
+  std::map<proto::LootKey, std::map<std::pair<std::uint64_t, std::uint32_t>, std::uint32_t>> m_loot;
+  std::map<std::tuple<proto::LootKey, std::uint64_t, std::uint32_t>, std::uint32_t> m_lootClaimed;
   // Sequences and rates, by message type and player.
   std::map<TypeAndPlayer, std::uint32_t> m_seqs;
   // Each one's car: its last state, and when it first came.

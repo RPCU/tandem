@@ -866,6 +866,10 @@ bool ApplyCall(Endpoint &endpoint, const proto::Message &message, proto::PlayerI
           endpoint.SetLocalWaypoint(m);
         else if constexpr (std::is_same_v<M, proto::WorldItemTaken>)
           endpoint.TakeWorldItem(m.id, m.stack);
+        else if constexpr (std::is_same_v<M, proto::LootList>)
+          endpoint.OfferLoot(m);
+        else if constexpr (std::is_same_v<M, proto::LootTaken>)
+          endpoint.TakeLoot(m);
         else if constexpr (std::is_same_v<M, proto::Substitutes>)
           endpoint.SendSubstitutes(m);
         else if constexpr (std::is_same_v<M, proto::DeviceUse>)
@@ -1336,6 +1340,8 @@ bool ApplyInvoke(Endpoint &endpoint, std::string_view method,
     endpoint.AskResync(static_cast<std::uint8_t>(n(0)));
   else if (method == "OurWorldAnew")
     endpoint.OurWorldAnew();
+  else if (method == "LootAbsent")
+    endpoint.LootAbsent({.kind = static_cast<proto::LootKind>(n(0)), .id = n(1)});
   else if (method == "OurBagsAnew")
     endpoint.OurBagsAnew(n(0) != 0);
   else if (method == "SetRegionHold")

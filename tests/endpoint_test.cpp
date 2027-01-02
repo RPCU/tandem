@@ -1369,6 +1369,84 @@ TEST_CASE(
   }
 }
 
+TEST_CASE("one loot: a guest asks, the host's game answers, the first claim has it") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error);
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error);
+  REQUIRE((host && a && b));
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
+    return a->Players().size() == 3 && b->Players().size() == 3;
+  }));
+  std::vector<proto::LootList> lists[3];
+  std::vector<proto::LootTaken> taken[3];
+  std::vector<proto::LootKey> asked;
+  const auto see = [&](std::size_t i, const auto &events) {
+    for (const auto &event : events) {
+      if (const auto *e = std::get_if<events::LootListed>(&event))
+        lists[i].push_back(e->list);
+      if (const auto *e = std::get_if<events::LootTakenBy>(&event))
+        taken[i].push_back(e->taken);
+      if (const auto *e = std::get_if<events::LootAsked>(&event))
+        asked.push_back(e->what);
+    }
+  };
+  // A container the host's world has: its list, whatever the asker's copy holds.
+  const proto::LootKey box{proto::LootKind::Placed, 77};
+  const std::vector<proto::LootStack> ours{
+      {.item = {0xaa, 3, 1}, .stats = {{.stat = 4, .value = 2.f}}},
+      {.item = {0xbb, 0, 10}, .stats = {}}};
+  a->OfferLoot({.what = box, .flags = 0, .stacks = {{.item = {0xcc, 0, 1}, .stats = {}}}});
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    see(i, events);
+    return !asked.empty();
+  }));
+  CHECK(asked[0] == box);
+  host->OfferLoot({.what = box, .flags = 0, .stacks = ours});
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    see(i, events);
+    return !lists[0].empty() && !lists[1].empty();
+  }));
+  CHECK(lists[1][0].stacks == ours);
+  CHECK(lists[2].empty()); // b never asked
+  // One it has not: the asker's.
+  const proto::LootKey far{proto::LootKind::Placed, 78};
+  b->OfferLoot({.what = far, .flags = 0, .stacks = {{.item = {0xcc, 0, 1}, .stats = {}}}});
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    see(i, events);
+    return asked.size() == 2;
+  }));
+  host->LootAbsent(far);
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    see(i, events);
+    return !lists[2].empty();
+  }));
+  CHECK(lists[2][0].stacks.size() == 1);
+
+  // The host and a take the same: one has it, the other hears who.
+  host->TakeLoot({.what = box, .item = {0xaa, 3, 1}, .refused = 0, .taker = 0});
+  a->TakeLoot({.what = box, .item = {0xaa, 3, 1}, .refused = 0, .taker = 9});
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    see(i, events);
+    return taken[1].size() == 2 && taken[2].size() == 1;
+  }));
+  CHECK(taken[2][0] ==
+        proto::LootTaken{.what = box, .item = {0xaa, 3, 1}, .refused = 0, .taker = host->You()});
+  CHECK(taken[1][1] ==
+        proto::LootTaken{.what = box, .item = {0xaa, 3, 0}, .refused = 1, .taker = host->You()});
+  REQUIRE(host->Loot().Find(box));
+  CHECK(host->Loot().Find(box)->size() == 1);
+  // The host's load: its containers are asked about anew, its game's word the list.
+  host->OurWorldAnew();
+  host->OfferLoot({.what = box, .flags = 0, .stacks = ours});
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    see(i, events);
+    return lists[1].size() == 2;
+  }));
+  CHECK(lists[1][1].stacks == ours); // what the host took is back in its world
+}
+
 TEST_CASE("the first to pick a stack up keeps it; a later claim hears who has it") {
   const auto port = NextPort();
   std::string error;

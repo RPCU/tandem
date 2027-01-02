@@ -195,6 +195,16 @@ public class TandemDevices extends ScriptableSystem {
     return ArraySize(doors) > 0;
   }
 
+  // One of them between a player at `host` and our V (Company.reds).
+  public static func AnyBetween(doors: array<Vector4>, host: Vector4, ours: Vector4) -> Bool {
+    for door in doors {
+      if TandemStory.DoorBetween(host, ours, door) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Where those doors stand (locked, or sealed).
   public func ShutDoors(radius: Float) -> array<Vector4> {
     let doors: array<Vector4>;

@@ -498,6 +498,16 @@ public class TandemLedger {
     return out;
   }
 
+  // The placed NPC a body we laid stands for (none: no body of ours).
+  public func LaidFor(id: EntityID) -> EntityID {
+    for body in this.m_bodies {
+      if body.id == id {
+        return body.entity;
+      }
+    }
+    return EntityID.FromHash(0ul);
+  }
+
   private func Spawn(death: TandemDeath) -> Void {
     let half = death.yaw * 0.5;
     let spec = new DynamicEntitySpec();

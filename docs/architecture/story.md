@@ -292,17 +292,20 @@ signals dropped`: more than 4096 held, or a give-back that could not
     that guest), and a refused answer, which its endpoint had already
     marked, rings on every phone again (`TandemRing`).
   - _Dialogue_ (`Dialogue.reds`): the host's subtitles and its active choice
-    hub reach guests within 15 m, as a talk does alone (the user, 2027-01-01: 25 m
-    before, and everywhere while the host was on a call); walked 20 m off, its
+    hub reach guests within 8 m (the user, 2027-01-02, "less invasive": 15 m, and 25 m
+    before); walked 12 m off, its
     line goes. The host's story calls (ring, lines, voice, hub) only to a guest that
     asked for them on its phone, NAME, "Listen to NAME's calls", for the session
-    (`TandemPhone.Listens`; 0.5.7, not run in game). A hub whose options are all
+    (`TandemPhone.Listens`; 0.5.7, not run in game). The host's V with nobody to
+    talk to (no one spoke near it for 30 s: a mirror, a shower, a thought aloud;
+    `InTalk`, `kLineAlone`, `kHubAlone`) is for who looks through its eyes alone
+    (2027-01-02, not run in game). A hub whose options are all
     acts in brackets (a mirror's) is the host's own, and such a pick is not read;
     a line whose end never comes goes by itself (`EndLines`). Each is
     drawn by the guest's own subtitle and hub widgets (a stand-in hub). A
     guest moves its own cursor and can suggest; the host's pick closes
     every hub. An open hub follows the guest (`FollowHub`, ten times a
-    second): shown once it comes within 15 m, closed as it leaves (20 m).
+    second): shown once it comes within 8 m, closed as it leaves (12 m).
     Asked only as the hub opened until 2026-12-26, a guest on its way to a
     host that waited at a choice, or one that had just joined, never saw it
     (`pair-choice-late`). The story's voices: scene replay. A minor conversation's
@@ -322,8 +325,8 @@ signals dropped`: more than 4096 held, or a give-back that could not
     on a guest's, the host's and the other guests'. A player's own cursor
     is the widget's own selection. Live: a cursor move is a `ChoiceCursor`
     (`kCursorHover`), already sent both ways and relayed by the host (no
-    protocol change); each game also says where its cursor starts when a
-    hub opens (the host its `SelectedIndex`, a guest 0). The host still
+    protocol change); the host also says where its cursor starts when a hub
+    opens (its `SelectedIndex`), a guest nothing until it moves its own. The host still
     decides alone, nothing waits. The suggestion's notice ("NAME suggests:
     OPTION", `Dialogue-Suggests`) is shown only when the host's hub is not
     on screen (a menu, the HUD hidden). How: the game's choice widget
@@ -655,14 +658,15 @@ lifted`); a camera that comes after that lift takes a second short black
         (`FistFight`: the ring is the host's alone).
       - _Left behind_, it is **brought beside the host, asked nothing**
         (`TandemTravel.BringAlong`, behind the dark): a door the quest shut (locked
-        or sealed) on the straight way between, out of sight, the host 8 m off for
+        or sealed) between the two (`DoorBetween`: on the way, 1.5 m of detour at most), out of sight, the host 8 m off for
         2 s; such a door within 15 m of our V and the host 30 m off for 6 s; another
         floor (3.5 m up or down, 12 m off) for 8 s after a lift or a ride, 20 s by
         stairs; 80 m for 8 s. Each time 4 m nearer starts the last two over: our V is
         on its way. Once the host's ride or lift stands (a workspot or a scene's
         animation that holds it still is no lift), our V in no fight of its own (but
         for a door); again after 15 s; never into a private scene. An offer at a
-        shut door (`WatchDoors`) is for a guest not in its company.
+        shut door (`WatchDoors`) is for a guest not in its company, or whose door is not
+        between.
     - **The picture** (2027-01-02, not run in game): in the host's head the view is
       drawn at the moment its puppet is (`AtMoment`, as a partner's optics), its
       samples stamped with their frame and weighed 6 in the scene's budget; the
@@ -825,11 +829,11 @@ test watch|play|off`.
       `Device.ExecuteAction(action, executor)` (prompts and screens alike)
       and `Inventory.OnInteractionUsed` (an item taken from a placed
       container or lying in the world: asked only for a quest prop, tag
-      `Quest` or a keycard; other loot is per player).
+      `Quest` or a keycard; other loot is its list's, `loot.md`).
     - _What the guest's own copy does meanwhile_: it does it at once, for
       feel (the press, the pick-up), because every local effect on the
       host's objects is mirrored state the host's word overrides (devices),
-      per player (loot), or deduplicated (quest props, `loot.md`). A
+      claimed (loot), or deduplicated (quest props, `loot.md`). A
       device's change is not said meanwhile (`TandemDevices.Hold`): if the
       host performs it, the host's V's doing is the device's state (a toggle
       is never applied twice); if not, it is asked of the host the usual

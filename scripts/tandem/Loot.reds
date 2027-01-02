@@ -1,18 +1,13 @@
 // Loot in co-op (docs/architecture/loot.md, "Loot").
 //
-// Corpses and containers are per player: every game rolls its own loot, by
-// its own V's level and perks, and nobody takes from the other. Nothing is
-// sent for them:
-// - the host's NPCs die and roll their loot in the host's game, as in solo;
+// What containers, bodies and the things lying in the world hold is one list
+// for every player: SharedLoot.reds. Here, for bodies:
 // - a guest's proxy is killed by the host's word (Npcs.reds, Die) and dies
 //   the game's way: NPCPuppet.OnIncapacitated runs ProcessLoot, which rolls
-//   its corpse's loot from its record (the real NPC's) and drops what it
-//   holds, in the guest's world only. Here we check that it did (rolling it
-//   if the death did not);
+//   its corpse's loot; we check that it did (rolling it if the death did
+//   not), and its owner's list takes that roll's place;
 // - a proxy corpse the host's body takes away (Npcs.reds, Remove) leaves
-//   what it still holds as a loot bag, as vanilla does for a disposed body;
-// - containers have the same contents in every game's copy of the world and
-//   are looted by each player in their own (nothing here).
+//   what it still holds as a loot bag, as vanilla does for a disposed body.
 //
 // What a V drops from its inventory on purpose is a shared world item, the
 // host's: it lies in every game and the first to pick a stack up keeps it.
@@ -37,7 +32,8 @@
 // rewards are Story.reds' (QuestReward: GiveReward, items, money, XP).
 //
 // tools/game.sh cmd loot | loot drop RECORD [N] | loot take | loot corpse
-// | loot share RECORD | loot vend
+// | loot share RECORD | loot vend | loot near | loot goto | loot empty
+// | loot put RECORD | loot body | loot body empty (SharedLoot.reds)
 
 public class TandemWorldStack {
   public let record: TweakDBID;
@@ -164,6 +160,18 @@ public class TandemLoot extends ScriptableSystem {
   // a session.
   private let m_had: array<ItemID>;
   private let m_hadRead: Bool;
+  // One loot for every player (SharedLoot.reds), and (host) in our save the
+  // lists of what guests took from out of our world (loot::Shelf::Far).
+  private let m_shared: ref<TandemSharedLoot>;
+  private persistent let m_far: array<Uint64>;
+
+  public func FarKept() -> array<Uint64> {
+    return this.m_far;
+  }
+
+  public func KeepFar(far_: array<Uint64>) -> Void {
+    this.m_far = far_;
+  }
 
   public static func Get(game: GameInstance) -> ref<TandemLoot> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemLoot") as TandemLoot;
@@ -192,6 +200,11 @@ public class TandemLoot extends ScriptableSystem {
     ArrayClear(this.m_leftover);
     this.m_hadRead = false;
     TandemStreaming.TakeStreamed(TandemStreamKind.Loot());
+    TandemStreaming.TakeObjects(TandemObjectKind.Fell());
+    if !IsDefined(this.m_shared) {
+      this.m_shared = new TandemSharedLoot();
+    }
+    this.m_shared.Start(this.GetGameInstance(), this);
     // Bags (gameLootBag) and single item drops (gameItemDropObject).
     let callbacks = GameInstance.GetCallbackSystem();
     callbacks.RegisterCallback(n"Entity/Attach", this, n"OnLootAttach").AddTarget(EntityTarget.Type(n"gameLootBag"));
@@ -248,6 +261,7 @@ public class TandemLoot extends ScriptableSystem {
   // A gun a partner's puppet let fall is a copy: nobody takes it (looked at
   // for 2 s after it came, its item may be put in after it). Known by the
   // item itself: a gun of the same record is somebody's own.
+  // So is what an NPC let fall: its gun, its ammunition, one for every player.
   private func PuppetGuns() -> Void {
     let system = GameInstance.GetScriptableSystemsContainer(this.GetGameInstance()).Get(n"TandemSystem") as TandemSystem;
     if !IsDefined(system) {
@@ -257,7 +271,10 @@ public class TandemLoot extends ScriptableSystem {
     for seen in this.m_seen {
       let drop = GameInstance.FindEntityByID(this.GetGameInstance(), seen.id) as gameItemDropObject;
       if IsDefined(drop) && !seen.told && this.Now() - seen.at < 2.0 {
-        seen.told = this.EmptyPuppetGun(system, drop);
+        seen.told = this.m_shared.Dropped(drop, this.Now()) || this.EmptyPuppetGun(system, drop);
+      }
+      if !seen.told && this.m_shared.FindBag(GameInstance.FindEntityByID(this.GetGameInstance(), seen.id) as GameObject, this.Now()) {
+        seen.told = true;
       }
     }
   }
@@ -319,6 +336,7 @@ public class TandemLoot extends ScriptableSystem {
       this.m_host = TandemNative.IsHost();
     }
     this.Seen();
+    this.m_shared.Fell(this.Now());
     this.PuppetGuns();
     this.Leftovers();
     this.TakeAdded(you);
@@ -339,6 +357,7 @@ public class TandemLoot extends ScriptableSystem {
       this.Watch();
       this.SpawnCopies();
     }
+    this.m_shared.Tick(you, this.m_host, this.Now());
   }
 
   // ---- what our V drops ----
@@ -1036,7 +1055,12 @@ public class TandemLoot extends ScriptableSystem {
   // save, so it is shown empty. (Kept, an iconic of our own looting, noted
   // nowhere, would come once more at each load, and go on to each partner; a
   // quest's prop too. Its owner's own body holds what nobody took.)
+  // What the session's list says is left of it comes back in (SharedLoot.reds).
   public static func Emptied(game: GameInstance, id: EntityID) -> Void {
+    let loot = TandemLoot.Get(game);
+    if IsDefined(loot) && IsDefined(loot.m_shared) {
+      loot.m_shared.Empties(id, loot.Now());
+    }
     let check = new TandemCorpseCheck();
     check.game = game;
     check.id = id;
@@ -1097,6 +1121,10 @@ public class TandemLoot extends ScriptableSystem {
       return false;
     }
     body.DropLootBag();
+    let loot = TandemLoot.Get(game);
+    if IsDefined(loot) && IsDefined(loot.m_shared) {
+      loot.m_shared.Bagged(id, body.GetWorldPosition(), loot.Now());
+    }
     let later = new TandemDeleteLater();
     later.id = id;
     GameInstance.GetDelaySystem(game).DelayCallback(later, 1.0, false);
@@ -1353,7 +1381,7 @@ public class TandemLoot extends ScriptableSystem {
   }
 
   // Host: one of our NPCs died; a moment later, once its loot is rolled,
-  // its important items go on the guests' proxy corpses too.
+  // its quest items go on the guests' proxy corpses too (the rest is its list).
   public static func HostCorpse(game: GameInstance, id: EntityID, npc: Uint32) -> Void {
     let check = new TandemHostCorpseCheck();
     check.game = game;
@@ -1370,7 +1398,7 @@ public class TandemLoot extends ScriptableSystem {
     let items: array<wref<gameItemData>>;
     GameInstance.GetTransactionSystem(game).GetItemList(body, items);
     for data in items {
-      if TandemLoot.Important(data) {
+      if IsDefined(data) && TandemSharedLoot.Quests(data) {
         let stack = TandemLoot.StackOf(data.GetID(), data.GetQuantity());
         TandemNative.SendSharedItem(1, npc, stack.record, stack.seed, stack.quantity);
         TandemNative.Log(s"loot: npc \(npc)'s corpse holds \(TandemNames.Of(stack.record)): on the guests' proxies too");
@@ -1417,6 +1445,9 @@ public class TandemLoot extends ScriptableSystem {
         RPGManager.DropManyItems(game, player, queue);
       }
       TandemNative.Log(s"loot drop: \(name) x\(count), shared \(shared)");
+    } else if Equals(command, "loot near") || Equals(command, "loot goto") || Equals(command, "loot empty") || StrBeginsWith(command, "loot body") || StrBeginsWith(command, "loot put ") {
+      // (test) The nearest container or body, one loot for every player.
+      this.m_shared.Run(command, player);
     } else if Equals(command, "loot puppet drop") {
       // (test) A partner's puppet lets its gun fall (PuppetGuns).
       let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
@@ -1553,7 +1584,7 @@ public class TandemLoot extends ScriptableSystem {
   }
 
   // Takes up to `amount` of a stack's item out of an inventory; how many.
-  private func RemoveFrom(object: ref<GameObject>, stack: ref<TandemWorldStack>, amount: Int32) -> Int32 {
+  public func RemoveFrom(object: ref<GameObject>, stack: ref<TandemWorldStack>, amount: Int32) -> Int32 {
     if !IsDefined(object) {
       return 0;
     }
@@ -1570,6 +1601,20 @@ public class TandemLoot extends ScriptableSystem {
       }
     }
     return removed;
+  }
+
+  // A stack's item in an inventory (null: none).
+  public func DataOf(object: ref<GameObject>, stack: ref<TandemWorldStack>) -> wref<gameItemData> {
+    let items: array<wref<gameItemData>>;
+    if IsDefined(object) {
+      GameInstance.GetTransactionSystem(this.GetGameInstance()).GetItemList(object, items);
+    }
+    for data in items {
+      if IsDefined(data) && this.Matches(data, stack) {
+        return data;
+      }
+    }
+    return null;
   }
 
   private func FindItem(object: ref<GameObject>, record: TweakDBID) -> ItemID {
@@ -1617,7 +1662,7 @@ public class TandemLoot extends ScriptableSystem {
     return null;
   }
 
-  private func NameOf(player: Uint32) -> String {
+  public func NameOf(player: Uint32) -> String {
     let name = TandemNative.PlayerName(player);
     return StrLen(name) > 0 ? name : s"player \(player)";
   }

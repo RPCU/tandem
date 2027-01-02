@@ -2792,6 +2792,10 @@ struct TandemStory : Red::IScriptable {
                                                       now);
     return (answer.with ? 1 : 0) | (answer.unseen ? 2 : 0) | (answer.fetch ? 4 : 0);
   }
+  static bool DoorBetween(Red::Vector4 host, Red::Vector4 ours, Red::Vector4 door) {
+    return story::DoorBetween({host.X, host.Y, host.Z}, {ours.X, ours.Y, ours.Z},
+                              {door.X, door.Y, door.Z});
+  }
   static void CompanyClear() { Story::Get().Company().Clear(); }
   static bool PeaceRefuses(bool quest, bool fights, std::int32_t tier, bool duel, bool hostile,
                            bool quests) {
@@ -3425,6 +3429,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(InQuest);
   RTTI_METHOD(CompanyUpdate);
   RTTI_METHOD(CompanyClear);
+  RTTI_METHOD(DoorBetween);
   RTTI_METHOD(PeaceRefuses);
   RTTI_METHOD(StoryWheel);
   RTTI_METHOD(TakesPart);

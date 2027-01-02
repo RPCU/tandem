@@ -609,6 +609,8 @@ public native class TandemStory extends IScriptable {
   public static native func CompanyDoor(x: Float, y: Float, z: Float) -> Void;
   public static native func CompanyUpdate(inQuest: Bool, fights: Bool, tier: Int32, known: Bool, hx: Float, hy: Float, hz: Float, x: Float, y: Float, z: Float, sees: Bool, rides: Bool, placement: Int32, busy: Bool, weFight: Bool, now: Float) -> Int32;
   public static native func CompanyClear() -> Void;
+  // A door at `door` lies between the two (story::DoorBetween).
+  public static native func DoorBetween(host: Vector4, ours: Vector4, door: Vector4) -> Bool;
   // The host is in its quest here and now (story::InQuest): its StoryState, a
   // ride its scene drives, what its story keeps from its V (`holds`: more than
   // what it keeps for hours), and metres to its quest's objective (-1: unknown).

@@ -109,6 +109,12 @@ private:
   float m_fetchedAt{-1};
 };
 
+// A shut door at `door` lies between the two: on the way from one to the other,
+// not beside or behind either. Any door the story locked within 40 m of us had a
+// guest 8 m from the host in one room taken beside it every 15 s.
+inline constexpr float kDoorAside = 1.5f; // m: the detour by the door
+bool DoorBetween(const proto::Vec3 &host, const proto::Vec3 &ours, const proto::Vec3 &door);
+
 // Whom a guest's act is on, in the host's world.
 struct PeaceAsk {
   bool quest{};  // the host is in its quest (a private scene too)

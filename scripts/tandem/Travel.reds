@@ -160,6 +160,8 @@ public class TandemTravel {
   // (real time; 0: not ticked yet), and whether the trip under way is it.
   private let m_arrival: Uint32;
   private let m_arrivalSince: Float;
+  // When our V was last put out of its vehicle to go to a partner.
+  private let m_outAt: Float;
   // What the arrival waits for, said as it changes (pair-aggro's partner
   // waited 90 s for an unsaid reason, 2026-11-29).
   private let m_arrivalWhy: String;
@@ -625,6 +627,7 @@ public class TandemTravel {
     let wait = this.ArrivalWait(local, host, at);
     this.SayArrivalWait(wait);
     if StrLen(wait) > 0 {
+      this.ArrivalOutOfVehicle(local, wait);
       this.TellArrivalWait(wait, name);
       if this.m_now - this.m_arrivalSince > TandemTravel.ArrivalSeconds() {
         this.m_arrival = 0u;
@@ -1129,8 +1132,8 @@ public class TandemTravel {
 
   private func OfferWayOut() -> Void {
     let story = TandemStorySystem.Get(this.m_game);
-    // (In its company we are brought along: Company.reds.)
-    let host = IsDefined(story) && !story.Company().With() ? story.HostPlayer() : 0u;
+    // (In its company we are brought past the door between us: Company.reds.)
+    let host = IsDefined(story) && !story.Company().Fetches() ? story.HostPlayer() : 0u;
     let local = GetPlayer(this.m_game);
     let at = TandemNative.RemotePosition(host);
     if host == 0u || host == this.m_you || !IsDefined(local) || at.W == 0.0 || Vector4.Distance(local.GetWorldPosition(), at) < 15.0 {
@@ -1381,8 +1384,10 @@ public class TandemTravel {
     // limits, "it's too useful"): a fight, guards, the police, ours or theirs,
     // or a join a moment ago are none of its business.
     if VehicleComponent.IsMountedToVehicle(this.m_game, local) {
-      this.Notice("Travel-InVehicle", 5.0, name);
-      TandemNative.Log(s"travel: the join of \(name) waits for our V to get out of the vehicle");
+      if along || !this.OutOfVehicle(local, s"the join of \(name)") {
+        this.Notice("Travel-InVehicle", 5.0, name);
+        TandemNative.Log(s"travel: the join of \(name) waits for our V to get out of the vehicle");
+      }
       this.WaitToJoin(player, offer, at, yaw, point, marker, along);
       return true;
     }
@@ -1436,6 +1441,26 @@ public class TandemTravel {
       return true;
     }
     this.Hop(player);
+    return true;
+  }
+
+  // (Its world has just come up: a second in the seat first.)
+  private func ArrivalOutOfVehicle(local: ref<PlayerPuppet>, wait: String) -> Void {
+    if Equals(wait, "in a vehicle") && this.m_now - this.m_arrivalSince > 1.0 {
+      this.OutOfVehicle(local, "the arrival");
+    }
+  }
+
+  // Our V out of its vehicle at once, for a join or an arrival asked for (a
+  // guest whose save had it on a bike never arrived, 2027-01-02). Once per
+  // wait: one that did not let go is the player's to leave, in words.
+  private func OutOfVehicle(local: ref<PlayerPuppet>, why: String) -> Bool {
+    if this.m_outAt > 0.0 && this.m_now - this.m_outAt < 10.0 {
+      return false;
+    }
+    this.m_outAt = MaxF(this.m_now, 0.001);
+    TandemVehicles.PutOut(this.m_game, local);
+    TandemNative.Log(s"travel: our V put out of its vehicle for \(why)");
     return true;
   }
 

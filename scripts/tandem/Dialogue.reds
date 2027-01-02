@@ -2,8 +2,8 @@
 // host's subtitles and choice hubs on the guests' screens, through their own
 // vanilla widgets (the subtitle controller listens to UIGameData, final.reds
 // :268284; the dialogue hub to UIInteractions, :399949). Face-to-face lines
-// and hubs reach guests within 25 m of the host's V; holocall lines and phone
-// hubs reach everyone. The host's V decides: a guest moves its own cursor on
+// and hubs reach guests within HeardMetres of the host's V; a call's, who listens
+// to the host's calls. The host's V decides: a guest moves its own cursor on
 // the hub and can mark a suggestion; every player's cursor is marked on the
 // others' hubs (their name on the option they lean to, in the game's own
 // option tag: docs/architecture/story.md,
@@ -28,6 +28,8 @@ public class TandemDialogue {
   private let m_sentKey: String;
   private let m_sentTexts: array<String>;
   private let m_testLine: Uint64;
+  // When somebody last spoke to our V, near it (InTalk; 0: nobody yet).
+  private let m_talkAt: Float;
   // (test) `story hub` holds its hub up until `story hub close`.
   private let m_testHub: Bool;
   // Either: a hub of ours (a guest's stand-in, the host's test hub) held on
@@ -223,6 +225,28 @@ public class TandemDialogue {
     this.m_hostListening = true;
   }
 
+  // Our V is in a conversation: somebody else spoke near it half a minute ago
+  // at most. What it says or may pick with nobody there (a mirror, a shower,
+  // a door, a thought aloud) is its own business: marked so, and shown only to
+  // who looks through its eyes (the user, 2027-01-02: "only real conversation").
+  public static func InTalk(now: Float, spokenAt: Float) -> Bool {
+    return spokenAt > 0.0 && now - spokenAt <= 30.0;
+  }
+
+  // Another's line of a conversation: said aloud (regular, ownerless,
+  // cinematic), not over a passer-by's head, and within earshot.
+  private func NoteTalk(line: scnDialogLineData, kind: Int32, speaker: Uint32, player: ref<GameObject>) -> Void {
+    if speaker != 0u || !(kind == 1 || kind == 9 || kind == 10) {
+      return;
+    }
+    if IsDefined(line.speaker) && IsDefined(player)
+      && Vector4.Distance(line.speaker.GetWorldPosition(), player.GetWorldPosition()) > 15.0 {
+      return;
+    }
+    this.m_talkAt = MaxF(this.m_now, 0.001);
+  }
+
+  // job thread safe: it writes one float (m_talkAt, NoteTalk), whole; nothing is resized.
   protected cb func OnShowLine(value: Variant) -> Bool {
     if !this.m_story.SendsStory() {
       return false;
@@ -247,11 +271,13 @@ public class TandemDialogue {
         if IsDefined(line.speaker) && IsDefined(player) && line.speaker.GetEntityID() == player.GetEntityID() {
           speaker = this.m_story.SenderId();
         }
-        TandemStory.SendLine(TandemStory.LineValue(line.id), kind, line.isPersistent ? 2 : 0, line.duration, speaker, line.speakerName, line.text);
-        TandemNative.Log(s"subtitle: sent (type \(kind))");
+        this.NoteTalk(line, kind, speaker, player);
+        let alone = speaker != 0u && kind != 2 && !TandemDialogue.InTalk(this.m_now, this.m_talkAt);
+        TandemStory.SendLine(TandemStory.LineValue(line.id), kind, (line.isPersistent ? 2 : 0) + (alone ? 4 : 0), line.duration, speaker, line.speakerName, line.text);
+        TandemNative.Log(s"subtitle: sent (type \(kind)\(alone ? ", our V alone" : ""))");
         // Its voice (scene replay): after the subtitle, so a guest has the
         // text when the voice starts. (Not the solo recorder's: no replay.)
-        if this.m_story.IsHostInSession() {
+        if this.m_story.IsHostInSession() && !alone {
           this.m_story.Scenes().HostLine(TandemStory.LineValue(line.id), kind, line.speaker, speaker, line.duration);
         }
       }
@@ -316,7 +342,8 @@ public class TandemDialogue {
           timed = hub.timeProvider.GetDuration();
           progress = hub.timeProvider.GetCurrentProgress();
         }
-        let key = s"\(hub.id) \(hub.title) \(timed > 0.0)";
+        let alone = !hub.isPhoneLockActive && !TandemDialogue.InTalk(this.m_now, this.m_talkAt);
+        let key = s"\(hub.id) \(hub.title) \(timed > 0.0) \(alone)";
         for choice in hub.choices {
           let bits = 0;
           let t = 0;
@@ -335,8 +362,8 @@ public class TandemDialogue {
         if this.m_sentOpen && Equals(key, this.m_sentKey) {
           return;
         }
-        TandemStory.SendHub(hub.id, hub.isPhoneLockActive ? 1 : 0, hub.title, texts, types, timed, progress);
-        TandemNative.Log(s"choice: our hub \(hub.id) sent (\(ArraySize(texts)) options\(timed > 0.0 ? s", timed \(timed) s" : ""))");
+        TandemStory.SendHub(hub.id, (hub.isPhoneLockActive ? 1 : 0) + (alone ? 2 : 0), hub.title, texts, types, timed, progress);
+        TandemNative.Log(s"choice: our hub \(hub.id) sent (\(ArraySize(texts)) options\(timed > 0.0 ? s", timed \(timed) s" : "")\(alone ? ", our V alone" : ""))");
         TandemDialogue.SayRepeat(s"our hub \(hub.id)", texts);
         this.m_sentOpen = true;
         this.m_sentHub = hub.id;
@@ -714,6 +741,10 @@ public class TandemDialogue {
     if event.index != 2 && this.m_story.HostBusy() {
       return;
     }
+    // The host's V by itself: for who looks through its eyes.
+    if (event.flags & 4) != 0 && !this.m_story.WatchesHost() {
+      return;
+    }
     if !this.Heard(event.index == 2, event.player != 0u) {
       return;
     }
@@ -760,9 +791,11 @@ public class TandemDialogue {
     return (!ofCall || ofV) && metres >= 0.0 && metres <= TandemDialogue.HeardMetres();
   }
 
-  // How far a talk is read and heard, from who speaks: a room's length.
+  // How far a talk is read, and its choices seen, from who speaks: one that
+  // stands with them (the user, 2027-01-02: less invasive; 15 m before, 25 m
+  // first). Gone, its voice too, 4 m further.
   public static func HeardMetres() -> Float {
-    return 15.0;
+    return 8.0;
   }
 
   private func EndsIn(line: Uint64, seconds: Float) -> Void {
@@ -786,7 +819,7 @@ public class TandemDialogue {
 
   // Walked off in the middle of a line: it goes, as the talk does.
   private func LeaveLines() -> Void {
-    if ArraySize(this.m_lines) == 0 || !IsDefined(this.m_story) || this.m_story.InHostCall() || this.m_story.WatchesHost() || this.m_story.DistanceToHost() <= TandemDialogue.HeardMetres() + 5.0 {
+    if ArraySize(this.m_lines) == 0 || !IsDefined(this.m_story) || this.m_story.InHostCall() || this.m_story.WatchesHost() || this.m_story.DistanceToHost() <= TandemDialogue.HeardMetres() + 4.0 {
       return;
     }
     let ids: array<CRUID>;
@@ -944,21 +977,21 @@ public class TandemDialogue {
     return this.m_story.InHostCall() || this.m_story.WatchesHost();
   }
 
-  // The host's open hub is ours to see where our V stands now: within 15 m of
-  // the host (20 to leave; its body gone for a moment changes nothing), and
+  // The host's open hub is ours to see where our V stands now: within 8 m of
+  // the host (12 to leave; its body gone for a moment changes nothing), and
   // no private scene of its.
   private func HubHere() -> Bool {
     if this.HubOfACall() {
       return true;
     }
-    if this.m_story.HostBusy() || (this.m_pendingFlags & 1) != 0 || this.OfAnObject() {
+    if this.m_story.HostBusy() || (this.m_pendingFlags & 3) != 0 || this.OfAnObject() {
       return false;
     }
     let distance = this.m_story.DistanceToHost();
     if distance < 0.0 {
       return this.m_shown;
     }
-    return distance <= TandemDialogue.HeardMetres() + (this.m_shown ? 5.0 : 0.0);
+    return distance <= TandemDialogue.HeardMetres() + (this.m_shown ? 4.0 : 0.0);
   }
 
   // What the host's open hub waits for as our V moves (ten times a second):
@@ -1059,8 +1092,8 @@ public class TandemDialogue {
     this.m_shown = true;
     this.m_shownHub = this.m_pendingHub;
     this.Hold(data);
-    // Where we start, marked on the host's hub (and the others').
-    TandemStory.SendCursor(this.m_shownHub, 0, 0);
+    // (Our cursor is marked on the host's hub once we move it: where it starts
+    // says nothing, and put our name on every first option, 2027-01-02.)
     TandemNative.Log(s"choice: hub shown (\(ArraySize(this.m_pendingTexts)) options)");
     TandemDialogue.SayRepeat("the hub shown", this.m_pendingTexts);
     let notes = this.m_story.GuestNotes();
@@ -1382,6 +1415,7 @@ public class TandemDialogue {
 
   public func Command(command: String) -> Void {
     let player = GetPlayer(this.m_game);
+    this.m_talkAt = MaxF(this.m_now, 0.001); // (test) what it shows is a conversation's
     if StrBeginsWith(command, "story line") {
       let line: scnDialogLineData;
       this.m_testLine += Cast<Uint64>(1);

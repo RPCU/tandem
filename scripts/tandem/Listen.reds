@@ -602,7 +602,7 @@ public class TandemListen {
   // As core's ListenHears (1 its voice, 2 its subtitle), within a room's length
   // alone, as the host's story lines (Dialogue.reds HeardMetres).
   private static func Hears(metres: Float) -> Int32 {
-    return metres <= TandemDialogue.HeardMetres() + 5.0 ? TandemStory.ListenHears(metres <= TandemDialogue.HeardMetres() ? metres : 30.0) : 0;
+    return metres <= TandemDialogue.HeardMetres() + 4.0 ? TandemStory.ListenHears(metres <= TandemDialogue.HeardMetres() ? metres : 30.0) : 0;
   }
 
   // An act it picked, "[Smile.]": seen, not read.

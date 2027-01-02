@@ -1211,6 +1211,8 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               // A claim, in the guest's own name only.
               ClaimWorldItem(player, taken.id, taken.stack, event.peer, out);
             },
+            [&](const proto::LootList &list) { HearLoot(player, list, out); },
+            [&](const proto::LootTaken &taken) { ClaimLoot(player, taken, out); },
             [&](const proto::Vitals &vitals) {
               // A guest only speaks for its own V.
               auto relayed = vitals;
@@ -3038,6 +3040,8 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             KeepWorldItemTaken(taken);
             out.push_back(events::WorldItemTakenBy{taken});
           },
+          [&](const proto::LootList &list) { out.push_back(events::LootListed{list}); },
+          [&](const proto::LootTaken &taken) { out.push_back(events::LootTakenBy{taken}); },
           [&](const proto::SharedItem &shared) {
             if (shared.player != m_you)
               out.push_back(events::SharedItemFrom{shared});
@@ -3879,6 +3883,8 @@ void Endpoint::OurRecordsAnew() {
   m_downPlaced.clear();
   Broadcast(rewound);
   m_pending.push_back(events::Combat{rewound});
+  // The containers: as our save has them, less what the guests took.
+  m_loot.OurWorldAnew(m_you);
   // The bags our V dropped (or our machines): its inventory is the save's
   // again, so whatever lies there is gone for everyone (taken by nobody,
   // the answer to a claim on a bag gone). The others' are theirs (their
@@ -5513,6 +5519,102 @@ void Endpoint::TakeWorldItem(proto::WorldItemId id, std::uint8_t stack) {
     ClaimWorldItem(m_you, id, stack, std::nullopt, m_pending);
   else
     Send(m_hostPeer, proto::WorldItemTaken{id, stack, m_you});
+}
+
+void Endpoint::OfferLoot(proto::LootList list) {
+  Record(list);
+  if (!IsJoined() || m_ended || !proto::Fits(list))
+    return;
+  if (IsHost())
+    HearLoot(m_you, list, m_pending);
+  else
+    Send(m_hostPeer, list);
+}
+
+void Endpoint::LootAbsent(proto::LootKey what) {
+  if (m_tracer)
+    m_tracer->Invoke("LootAbsent",
+                     {TraceNumber(static_cast<int>(what.kind)), TraceNumber(what.id)});
+  if (!IsJoined() || m_ended || !IsHost() || !m_loot.Absent(what))
+    return;
+  TellLoot(what, m_pending);
+  // Our game too, for when our V comes there (loot::Shelf, Far).
+  m_pending.push_back(events::LootListed{{.what = what, .flags = 0, .stacks = *m_loot.Find(what)}});
+}
+
+void Endpoint::TakeLoot(proto::LootTaken taken) {
+  taken.refused = 0;
+  taken.taker = m_you;
+  Record(taken);
+  if (!IsJoined() || m_ended || !proto::Fits(taken))
+    return;
+  if (IsHost())
+    ClaimLoot(m_you, taken, m_pending);
+  else
+    Send(m_hostPeer, taken);
+}
+
+void Endpoint::HearLoot(proto::PlayerId from, const proto::LootList &list,
+                        std::vector<SessionEvent> &out) {
+  switch (m_loot.Offer(list, from, from == m_you)) {
+  case loot::Book::Heard::Ignored:
+    return;
+  case loot::Book::Heard::Waits:
+    out.push_back(events::LootAsked{.what = list.what, .body = true});
+    return;
+  case loot::Book::Heard::AskOurGame:
+    out.push_back(events::LootAsked{.what = list.what, .body = false});
+    return;
+  case loot::Book::Heard::Listed:
+    TellLoot(list.what, out);
+    return;
+  case loot::Book::Heard::Changed: {
+    m_loot.TakeAskers(list.what);
+    const proto::LootList said{.what = list.what, .flags = 0, .stacks = *m_loot.Find(list.what)};
+    Broadcast(said);
+    out.push_back(events::LootListed{said});
+    return;
+  }
+  }
+}
+
+void Endpoint::TellLoot(const proto::LootKey &what, std::vector<SessionEvent> &out) {
+  const auto askers = m_loot.TakeAskers(what);
+  const auto *stacks = m_loot.Find(what);
+  if (!stacks)
+    return;
+  const proto::LootList said{.what = what, .flags = 0, .stacks = *stacks};
+  for (const auto player : askers)
+    if (player == m_you)
+      out.push_back(events::LootListed{said});
+    else
+      SendTo(player, said);
+}
+
+void Endpoint::SendTo(proto::PlayerId to, const proto::Message &message) {
+  for (const auto &[peer, player] : m_playerOfPeer)
+    if (player == to)
+      Send(peer, message);
+}
+
+// First come, first served: the host's order of arrival decides.
+void Endpoint::ClaimLoot(proto::PlayerId player, proto::LootTaken claim,
+                         std::vector<SessionEvent> &out) {
+  claim.taker = player;
+  if (claim.item.quantity == 0)
+    return;
+  auto answer = m_loot.Claim(claim, player == m_you);
+  // (One that left since is no name to a claimer.)
+  if (answer.item.quantity == 0 && !m_players.contains(answer.taker))
+    answer.taker = proto::kNoPlayer;
+  if (answer.item.quantity > 0) {
+    Broadcast(answer);
+    out.push_back(events::LootTakenBy{answer});
+  } else if (player == m_you) {
+    out.push_back(events::LootTakenBy{answer});
+  } else {
+    SendTo(player, answer);
+  }
 }
 
 void Endpoint::SendSharedItem(proto::SharedItem item) {

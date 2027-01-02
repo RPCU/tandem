@@ -29,17 +29,6 @@ void Opened(float by, float &own, float &others) {
   others -= back;
   own = std::max(0.f, own + by + back);
 }
-// A door of theirs on the straight way from our V to the host.
-bool Between(const proto::Vec3 &door, const proto::Vec3 &ours, const proto::Vec3 &host) {
-  const float x = host.x - ours.x, y = host.y - ours.y;
-  const float metres = std::hypot(x, y);
-  if (metres < 1.f)
-    return false;
-  const float dx = door.x - ours.x, dy = door.y - ours.y;
-  const float along = (dx * x + dy * y) / metres, aside = std::abs(dx * y - dy * x) / metres;
-  const float z = ours.z + (host.z - ours.z) * along / metres;
-  return along >= 0.5f && along <= metres && aside <= 2.5f && std::abs(door.z - z) <= 3.5f;
-}
 bool AtPeace(bool fights, int tier) { return !fights || tier >= 3; }
 } // namespace
 
@@ -99,7 +88,7 @@ CompanyAnswer Company::Update(const CompanyAsk &ask, float now) {
   // In a fight of its own, a guest is left to it, but for a door that shut it in.
   const bool free = still && !ask.weFight;
   const bool between = std::ranges::any_of(
-      ask.doors, [&](const proto::Vec3 &door) { return Between(door, ask.ours, ask.host); });
+      ask.doors, [&](const proto::Vec3 &door) { return DoorBetween(ask.host, ask.ours, door); });
   const bool byUs = std::ranges::any_of(
       ask.doors, [&](const proto::Vec3 &door) { return Apart(door, ask.ours) <= kShutNear; });
   const bool upstairs = free && up >= kFloorUp && metres >= kFloorMetres;
@@ -121,6 +110,13 @@ CompanyAnswer Company::Update(const CompanyAsk &ask, float now) {
     m_shutAt = m_shutFarAt = m_floorAt = m_farAt = -1;
   }
   return answer;
+}
+
+bool DoorBetween(const proto::Vec3 &host, const proto::Vec3 &ours, const proto::Vec3 &door) {
+  const float facing = (host.x - door.x) * (ours.x - door.x) +
+                       (host.y - door.y) * (ours.y - door.y) +
+                       (host.z - door.z) * (ours.z - door.z);
+  return facing < 0.f && Apart(host, door) + Apart(door, ours) <= Apart(host, ours) + kDoorAside;
 }
 
 bool PeaceRefuses(const PeaceAsk &ask) {

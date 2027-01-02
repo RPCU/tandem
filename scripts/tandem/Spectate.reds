@@ -264,6 +264,11 @@ public class TandemSpectate {
     this.m_reasons = 0;
     TandemStory.SpectateTest(false);
     this.ShowSpectators();
+    // (Our role may be another by now: who watched is off our HUD all the same.)
+    let company = this.m_story.Company();
+    if IsDefined(company) {
+      company.Card().Clear();
+    }
   }
 
   // ---- guest ----
