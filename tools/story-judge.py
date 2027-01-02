@@ -74,7 +74,7 @@ THRESHOLDS = [
 ]
 TABLE = {row[0]: row for row in THRESHOLDS}
 # A moment none of these was taken of is not judged.
-MAIN = {"own": {"behind", "lines", "moved"}, "eyes": {"late", "thrown_out"}, "either": {"thrown_out", "behind", "moved"}, "private": {"intruded"}}
+MAIN = {"own": {"behind", "lines", "moved"}, "eyes": {"late", "thrown_out"}, "either": {"behind", "moved"}, "private": {"intruded"}}
 
 LOG = re.compile(r"^\[(\d{4}-\d\d-\d\d) (\d\d):(\d\d):(\d\d)(\.\d+)?\] \[\w+ *\] \[ *\d+\] \[tandem\] (?:\[script\] )?(.*)")
 TIME = re.compile(r"^(\d\d):(\d\d):(\d\d) (.*)")
@@ -284,8 +284,12 @@ def judge(host, guest, a, b, expect="either", fight=False, shots=(), compares=()
     # --- the guest: what it saw
     private = expect == "private"
     began = moment_of(host, 3, a, b)
-    if expect == "either" and not eyes:
-        began = []  # a talk of tier 3 or 4 is the eyes' business; nothing took them: said by `late` only when eyes are asked for
+    # A talk that holds the host (tier 3 on, 8 s and more) takes the guest into
+    # its eyes too, unless it has a seat of its own in the host's ride.
+    asked = min((x for x, _ in began), default=None)
+    if expect == "either":
+        long = [x for x, y in moment_of([p for p in host if not p[1].startswith("our ride")], 3, a, b) if y - x >= 8]
+        asked = None if any(s["car"] for s in gs if a <= s["t"] <= b) else min(long, default=None)
     if whole:
         loading = spans(guest, a, b, LOADING.match, lambda x: x.startswith("travel: screen restored"), 60)
         v["black"] = union(black(guest) + loading)
@@ -309,9 +313,8 @@ def judge(host, guest, a, b, expect="either", fight=False, shots=(), compares=()
         for key in ("lines", "choices", "late", "behind", "people", "apart"):
             v[key] = None
     elif began:
-        start = min(x for x, _ in began)
-        if expect == "eyes":
-            v["late"] = max(0, min((e[0] for e in eyes), default=INF) - start)
+        if asked is not None and expect != "own":
+            v["late"] = max(0, min((e[0] for e in eyes), default=INF) - asked)
         if eyes:
             # Out while the host's moment went on, and not in again at once.
             lost = 0.0
@@ -482,6 +485,9 @@ def self_test():
     check("a private scene heard", verdict(judge(h, g, 0, 38, "private"), "private")[0], BROKEN)
     check("a private scene kept", verdict(judge(h, [x for x in g if "subtitle" not in x[1]], 0, 38, "private"), "private")[0], GOOD)
     check("the host attacked", mark("host_hostile", judge([(t, x.replace("combat false", "combat true") if 10 < t < 20 else x) for t, x in h], g, 0, 38, "own")["host_hostile"]), BROKEN)
+    held_h = [(t, x.replace("tier 2", "tier 3") if t > 12 else x) for t, x in h]
+    check("held in a talk, the guest left outside", judge(held_h, g, 0, 38, "either")["late"], INF)
+    check("a walk and talk asks for nobody's eyes", (judge(h, g, 0, 38, "either")["late"], judge(held_h, g, 0, 38, "own")["late"]), (None, None))
     check("nothing known", verdict(judge([], [], 0, 38, "own"), "own")[0], "not judged")
     frozen = [(t, re.sub(r"cam \S+ 0 1.7 yaw \S+", "cam 5 0 1.7 yaw 3", x)) for t, x in ride()[1]]
     values = judge(ride()[0], frozen, 9, 104, "eyes")

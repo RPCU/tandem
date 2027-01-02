@@ -257,6 +257,7 @@ tasks:
       - tests/tools_run_judge.sh
       - tests/tools_recordings.sh
       - tests/tools_record_clear.sh
+      - tests/tools_story_tour.sh
       - python3 tools/check-kept.py scenarios-traps.py
       - python3 tools/check-kept.py record-names.py scenarios
       - python3 tools/scenarios-patterns.py

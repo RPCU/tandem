@@ -1959,6 +1959,30 @@ same), then pass on a rerun. Since 2026-11-19:
   a new `tandem.pdb`): cap at 2000 or less there. Derive what is big on the
   game machine itself (`tools/archive` with `--host ''` there).
 
+## The story tour
+
+`tools/story-tour.py run [STOP…]` plays cutscenes and scripted scenes on the two
+test games, unattended, a guest beside the host, and judges each as both players
+lived it. Built 2027-01-02, offline; not run in game.
+
+- **Stops and moments** (its table `STOPS`, `tools/story-tour.py list`): a stop
+  is a start (a stage kept by `tools/story-play.py keep`, a copy of an old save
+  of the backup, the game's own New Game, or a scene out of its quest by
+  `story scene play`), a moment a stretch of it between two objectives or lines.
+  Phantom Liberty starts by its own New Game (`coop newv next liberty`). A scene
+  out of its quest shows its own tiers, holds and picture, not that the quest
+  brings both players there, nor what follows.
+- **The judge** (`tools/story-judge.py`): from both logs, `test story state` and
+  `test story felt` (`TourTest.reds`) at each look, screenshot pairs and
+  `tools/world-compare.py`. Good, poor or broken by the worst measure; the
+  bounds and their reasons are one table (`--thresholds`). What nobody took is
+  "not measured", never good. Its picture measure is weak in the dark.
+- **Kept** in `~/.cache/tandem/tour/NAME/STOP/`. A stop judged is not played
+  again (`--again`), one that fails or crashes ends alone, and both instances get
+  their saves and `tandem.ini` back at the end (`restore` after a killed run).
+- **Refused** while an instance's game is up, its saves are put aside by
+  another run, or a story-play, scenario or sweep runs on this machine.
+
 ## Driving the game and the builds
 
 - **One question to running games: `tools/try.sh STEP...`** (its header lists
