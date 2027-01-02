@@ -3,6 +3,10 @@
 The wheel of a car something else drives a partner about in (a cab, a scene's
 ride), or that the host's quest put there and its V never drove, is no guest's: getting in there gives the passenger's seat, or a back one
 (`TandemPillion.StoryWheel`; 0.5.7, not run in game).
+One still on the street that the announcing game's quest has (marked so, kept from
+dying, or held by a scene: `kTrafficQuest`) is boarded by nobody else before its
+owner's V (`TandemTraffic.PartnersQuests`): a guest at the Delamain's wheel before the
+host got in left it parked for good (stage test of The Heist, 2027-01-02).
 
 ## Inside the plugin
 

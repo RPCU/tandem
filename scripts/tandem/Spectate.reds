@@ -1035,7 +1035,35 @@ public class TandemSpectate {
     if IsDefined(cameras) && cameras.GetActiveCameraWorldTransform(transform) {
       let at = Transform.GetPosition(transform);
       let q = Transform.GetOrientation(transform);
+      let car: wref<VehicleObject>;
+      if VehicleComponent.GetVehicle(this.m_game, GetPlayer(this.m_game), car) {
+        TandemSpectate.SayCar(car);
+      }
       TandemStory.MomentCameraSample(at.X, at.Y, at.Z, q.i, q.j, q.k, q.r, cameras.GetActiveCameraFOV());
+    }
+  }
+
+  // The vehicle the host's V sits in, as it is in our world this frame.
+  private static func SayCar(car: ref<VehicleObject>) -> Void {
+    if IsDefined(car) {
+      let at = car.GetWorldPosition();
+      let turn = car.GetWorldOrientation();
+      TandemStory.SpectateCar(at.X, at.Y, at.Z, turn.i, turn.j, turn.k, turn.r);
+    }
+  }
+
+  // Guest: its copy, and where our camera was in the last picture (scene::RideLens).
+  private func SayRide() -> Void {
+    let system = TandemSystem.Of(this.m_game);
+    let car = IsDefined(system) ? GameInstance.FindEntityByID(this.m_game, system.CarOf(this.m_story.HostPlayer())) as VehicleObject : null;
+    if !IsDefined(car) {
+      return;
+    }
+    TandemSpectate.SayCar(car);
+    let shown: Transform; // assigned on every path
+    if this.m_cameraLive && GameInstance.GetCameraSystem(this.m_game).GetActiveCameraWorldTransform(shown) {
+      let at = Transform.GetPosition(shown);
+      TandemStory.SpectateShown(at.X, at.Y, at.Z);
     }
   }
 
@@ -1044,6 +1072,7 @@ public class TandemSpectate {
   private func GuestFrame() -> Void {
     // (In its head: the view of the moment its body is drawn at, or its own
     // arms trembled in front of it.)
+    this.SayRide();
     let view = TandemStory.SpectateView(this.m_headHidden ? this.m_story.HostPlayer() : 0u);
     if !view.on {
       // No view yet, or a gap (a loading screen on the host): the last

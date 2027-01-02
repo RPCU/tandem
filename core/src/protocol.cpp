@@ -712,8 +712,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   // A view no camera has, or one that is not a number.
   if (const auto *camera = std::get_if<SceneCamera>(&message);
-      camera && (!(camera->fov > 0.f && camera->fov <= 180.f) || camera->flags > kCameraCut ||
-                 camera->play == 0))
+      camera && (!(camera->fov > 0.f && camera->fov <= 180.f) ||
+                 (camera->flags & ~(kCameraCut | kCameraRides)) != 0 || camera->play == 0))
     return std::nullopt;
   if (const auto *prop = std::get_if<SceneProp>(&message);
       prop && (prop->play == 0 || prop->prop == 0 || (prop->flags & ~kPropFlags) != 0 ||

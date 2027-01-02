@@ -250,7 +250,7 @@ public class TandemScenes {
     let ours = IsDefined(scenes) && scenes.IsEntityInScene(player.GetEntityID());
     let playing = this.m_test || ours || tier >= 3;
     // Chats and one-to-one scenes are the host's own, whatever their tier.
-    let kind = playing && !this.m_test && !isPrivate ? TandemStory.SceneClass() : 0;
+    let kind = playing && !this.m_test && !isPrivate ? TandemStory.SceneClass(tier) : 0;
     let ownOnly = isPrivate || kind >= 2;
     // Its class not known yet (0): core's scene::Stage holds it off a few
     // seconds at most (kClassWaitUs), a minor conversation never staged as

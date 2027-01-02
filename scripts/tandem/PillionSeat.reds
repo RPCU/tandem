@@ -382,6 +382,11 @@ public abstract class TandemPillion {
   // True: that wheel is not ours; into the seat we may have (None: on foot).
   public static func NotThatWheel(vehicle: ref<VehicleObject>, me: EntityID, slot: CName, out seat: CName) -> Bool {
     seat = n"None";
+    if TandemTraffic.PartnersQuests(vehicle.GetGame(), vehicle.GetEntityID()) {
+      TandemText.Notice(vehicle.GetGame(), "Seats-StoryFirst");
+      TandemNative.Log("seats: a partner's quest has that vehicle: theirs to board first, our V stays on foot");
+      return true;
+    }
     if !TandemPillion.StoryWheel(vehicle.GetGame(), vehicle, slot) {
       return false;
     }

@@ -1697,6 +1697,50 @@ TEST_CASE("a guest's camera track: drawn in the past, blended, a cut jumps, a si
   CHECK_FALSE(push(99, kT0 + 11 * kSecond, 5.f, false, 1));
 }
 
+TEST_CASE("eyes that ride sit where they sat in the host's car, in our copy") {
+  // The host's: 1 m right, 2 m ahead of its car's origin, looking as it heads.
+  const proto::Quat north{}, west{0.f, 0.f, std::sin(0.7853982f), std::cos(0.7853982f)};
+  scene::CameraView view{{101.f, 52.f, 11.f}, north, 50.f};
+  scene::RideIn(view, {100.f, 50.f, 10.f}, north);
+  auto packed = scene::PackCamera(1, view, false);
+  packed.seq = 1;
+  packed.timeUs = kT0;
+  scene::CameraTrack track;
+  CHECK(track.Push(packed));
+  scene::CameraView out;
+  REQUIRE(track.AtMoment(kT0, out));
+  REQUIRE(out.rides);
+  // Our copy is elsewhere and turned a quarter to the left.
+  scene::RideLens lens;
+  lens.Put({0.f, 0.f, 0.f}, west, nullptr, out);
+  CHECK(out.position.x == doctest::Approx(-2.f).epsilon(0.01));
+  CHECK(out.position.y == doctest::Approx(1.f).epsilon(0.01));
+  CHECK(out.position.z == doctest::Approx(1.f).epsilon(0.01));
+}
+
+TEST_CASE("eyes that ride do not trail a car that is drawn a frame later") {
+  // 30 m/s at 60 frames a second; what we set is seen with the car one frame on.
+  scene::RideLens lens;
+  float was = 0.f, off = 0.f;
+  for (int frame = 0; frame < 120; ++frame) {
+    const float car = 0.5f * static_cast<float>(frame);
+    scene::CameraView view;
+    view.rides = true;
+    view.inCar = {0.f, 1.f, 1.f};
+    const proto::Vec3 shown{0.f, was, 1.f};
+    lens.Put({0.f, car, 0.f}, {}, frame > 0 ? &shown : nullptr, view);
+    off = was - car - 1.f;
+    was = view.position.y;
+  }
+  CHECK(std::abs(off) < 0.02f);
+  CHECK(lens.Lead() == doctest::Approx(1.f).epsilon(0.05));
+  // It stops: set where it is, whatever it led by.
+  scene::CameraView view;
+  view.inCar = {0.f, 1.f, 1.f};
+  lens.Put({0.f, 59.5f, 0.f}, {}, nullptr, view);
+  CHECK(view.position.y == doctest::Approx(60.5f));
+}
+
 TEST_CASE("the scene's streams share one budget, whatever their number") {
   struct Offered {
     std::uint64_t name;

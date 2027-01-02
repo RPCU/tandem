@@ -90,6 +90,18 @@ struct Listener {
 };
 } // namespace
 
+TEST_CASE("a street's conversation met in a story scene does not take it over") {
+  listen::ClassHold hold;
+  CHECK(hold.Of(3, listen::kClassMinor) == listen::kClassMinor); // one of its own
+  CHECK(hold.Of(1, listen::kClassNone) == listen::kClassNone);
+  CHECK(hold.Of(4, listen::kClassImportant) == listen::kClassImportant);
+  CHECK(hold.Of(3, listen::kClassNone) == listen::kClassNone);
+  CHECK(hold.Of(3, listen::kClassMinor) == listen::kClassImportant); // driven past
+  CHECK(hold.Of(3, listen::kClassRomance) == listen::kClassRomance);
+  CHECK(hold.Of(1, listen::kClassMinor) == listen::kClassMinor); // let go
+  CHECK(hold.Of(2, listen::kClassMinor) == listen::kClassMinor);
+}
+
 TEST_CASE("which scenes are listened in: minor ones; romance, listed and forced ones private") {
   using listen::ShareOf;
   // A minor conversation holding our V: listened in.

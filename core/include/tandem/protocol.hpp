@@ -1885,6 +1885,9 @@ inline constexpr std::uint16_t kTrafficAbandoned = 128; // its driver got out or
 // kept through every owner (the host's record): far from its owner's camera
 // such a car has no driver in it and says kTrafficParked, yet it drives.
 inline constexpr std::uint16_t kTrafficLane = 256;
+// Its owner's quest has it (marked as a quest's, kept from dying, or held by a
+// scene): nobody else boards it before it is its owner's V's. Said once, as Lane.
+inline constexpr std::uint16_t kTrafficQuest = 512;
 inline constexpr std::uint16_t kTrafficStatusMask =
     kTrafficParked | kTrafficDestroyed | kTrafficBurning | kTrafficSiren | kTrafficLights |
     kTrafficPanic | kTrafficAbandoned;
@@ -3369,7 +3372,8 @@ struct RigPose {
 };
 
 // SceneCamera::flags.
-inline constexpr std::uint8_t kCameraCut = 1; // a cut: jump there, no blend from the last
+inline constexpr std::uint8_t kCameraCut = 1;   // a cut: jump there, no blend from the last
+inline constexpr std::uint8_t kCameraRides = 2; // in a vehicle: `inCar`, `carTurn` are said
 // The picture of the host's scene: its game's active camera while a cutscene
 // has it (tier 5), sampled every frame or so. A guest watching shows the
 // same view, smoothed (scene::CameraTrack). State channel, host only, paced;
@@ -3382,6 +3386,10 @@ struct SceneCamera {
   std::array<std::uint8_t, kPoseFrameRotationBytes> orientation{}; // pose::PackQuat5
   float fov{};                                                     // degrees
   std::uint8_t flags{};                                            // kCamera*
+  // The same view from the vehicle its V sits in (that one's own axes): a guest
+  // puts it in its copy, wherever that one is drawn.
+  Vec3 inCar;
+  std::array<std::uint8_t, kPoseFrameRotationBytes> carTurn{};
   friend bool operator==(const SceneCamera &, const SceneCamera &) = default;
 };
 
