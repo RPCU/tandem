@@ -1132,8 +1132,8 @@ public class TandemTravel {
 
   private func OfferWayOut() -> Void {
     let story = TandemStorySystem.Get(this.m_game);
-    // (In its company we are brought along: Company.reds.)
-    let host = IsDefined(story) && !story.Company().With() ? story.HostPlayer() : 0u;
+    // (In its company we are brought past the door between us: Company.reds.)
+    let host = IsDefined(story) && !story.Company().Fetches() ? story.HostPlayer() : 0u;
     let local = GetPlayer(this.m_game);
     let at = TandemNative.RemotePosition(host);
     if host == 0u || host == this.m_you || !IsDefined(local) || at.W == 0.0 || Vector4.Distance(local.GetWorldPosition(), at) < 15.0 {

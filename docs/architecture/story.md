@@ -642,10 +642,11 @@ lifted`); a camera that comes after that lift takes a second short black
       `Stealth.reds` `OutOfOurStory`), and its strikes, takedowns and hacks on who is
       not the host's enemy are refused (`Restrictions.reds` `AtPeace`). Left behind, it
       is **brought beside the host, asked nothing** (`TandemTravel.BringAlong`, behind
-      the dark): a door the quest shut with the host 8 m past it for 2 s; another
+      the dark): a door the quest shut between the two (`DoorBetween`: on the way,
+      1.5 m aside at most) with the host 8 m off for 2 s; another
       floor (3.5 m up or down, 12 m off) or 80 m for 8 s, once the host's ride or lift
       stands, our V in no fight of its own; again after 15 s. An offer at a shut door
-      (`WatchDoors`) is for a guest not in its company.
+      (`WatchDoors`) is for a guest not in its company, or whose door is not between.
     - **The picture** (2027-01-02, not run in game): in the host's head the view is
       drawn at the moment its puppet is (`AtMoment`, as a partner's optics), its
       samples stamped with their frame and weighed 6 in the scene's budget; the
