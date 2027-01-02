@@ -11,7 +11,8 @@ screenshots), and the whole run is a timeline of what each showed.
   tools/story-play.py setup [--host SAVE] [--guest SAVE]
         both instances' saves put aside (INSTANCE/run/story-saves/original)
         and one save of the backup copied into each
-  tools/story-play.py start         deploy, both games up, the guest joined
+  tools/story-play.py start [--only NAME]   deploy, both games up (or that
+        one), the guest joined
   tools/story-play.py play [--until REGEX] [--minutes M] [--out NAME]
         play until the objective's path matches, or it sticks
   tools/story-play.py keep NAME     the host saves here; kept as a stage
@@ -41,12 +42,14 @@ ROOT = "/data/Steam/tandem-instances"
 BACKUP = f"{ROOT}/saves-backup-2026-11-21/Cyberpunk 2077"
 SAVES = "compatdata/pfx/drive_c/users/steamuser/Saved Games/CD Projekt Red/Cyberpunk 2077"
 OUT = Path.home() / ".cache/tandem/heist"
+PREFER = re.compile(r"let's go|let's do|I'm ready|Ready", re.I)
+RING = [(0, 0), (1.3, 0), (-1.3, 0), (0, 1.3), (0, -1.3), (1.0, 1.0), (-1.0, -1.0), (2.2, 0), (-2.2, 0)]
 F, C, SPACE, ESC = 33, 46, 57, 1
 # What goes wrong in a log whatever the stage.
 ALARMS = re.compile(
-    r"watchdog: game thread silent|curtain: black too long|degraded: .*(starts|fallback)|did not hold|"
+    r"watchdog: game thread silent|curtain: black too long|degraded: (state|fallback) (?!v lipsync)|did not hold|"
     r"spectate: (watching|still|our own)|company:|ride: |travel: |arrival: |revive: |hunted: |"
-    r"\[(warning|error)\]|gates?: |prefabs",
+    r"\[(warning|error)\]",
 )
 
 
@@ -93,7 +96,7 @@ def ask(games, commands, wait=0.5):
     script = ["shopt -s nullglob"]
     for game in games:
         file, size = game.seen or ("", 0)
-        script.append(f"cd '{game.dir}'; l=$(ls -t red4ext/logs/tandem-*.log | head -1)")
+        script.append(f"cd '{game.dir}'; l=$(ls -t red4ext/logs/tandem-*.log | head -1); s_{game.name}=$(stat -c %s $l)")
         for text in commands.get(game.name, []):
             script.append(
                 "f=red4ext/plugins/tandem/tandem.cmd; for i in $(seq 1 60); do [ -e $f ] || break; sleep 0.05; done; "
@@ -104,7 +107,7 @@ def ask(games, commands, wait=0.5):
         file, size = game.seen or ("", 0)
         script.append(
             f"cd '{game.dir}'; l=$(ls -t red4ext/logs/tandem-*.log | head -1); s=$(stat -c %s $l); "
-            f"o={size}; [ \"$l\" = '{file}' ] || o={'$s' if not file else 0}; [ $s -ge $o ] || o=0; "
+            f"o={size}; [ \"$l\" = '{file}' ] || o={f'$s_{game.name}' if not file else 0}; [ $s -ge $o ] || o=0; "
             f"echo \"@@log {game.name} $l $s\"; tail -c +$((o + 1)) $l | head -c $((s - o))"
         )
     said, current, by = {g.name: [] for g in games}, None, {g.name: g for g in games}
@@ -135,20 +138,24 @@ def setup(host_save, guest_save):
         )
 
 
-def start(keys):
+def start(keys, only=""):
     who = run("tools/instance.sh", "who").stdout
     if "player's" in who:
         sys.exit(f"the player's game runs: not started\n{who}")
     host, guest = Game(HOST), Game(GUEST)
     port = run("tools/instance.sh", "port", HOST).stdout.strip().split()[-1]
     for game, role, name in ((host, "host", "Nova"), (guest, "off", "Rook")):
+        if only and game.name != only:
+            continue
         game.sh("stop", check=False)
         game.sh("role", role)
-        game.sh("deploy")
+        run("task", "deploy:files", env={"GAME_DIR": game.dir})
         extra = "\\n".join([f"name = {name}", f"port = {port}", "saves = on", "host_world = on", *keys])
         ini = f"{game.dir}/red4ext/plugins/tandem/tandem.ini"
         remote(f"sed -i '/^\\(saves\\|host_world\\|name\\|port\\) *=/d' '{ini}'; printf '{extra}\\n' >> '{ini}'")
     for game in (host, guest):
+        if only and game.name != only:
+            continue
         done = game.sh("start", check=False)
         print(f"{game.name}: {(done.stdout + done.stderr).strip().splitlines()[-1][:200]}")
         if done.returncode:
@@ -193,8 +200,8 @@ def play(args):
             print(line[:420], flush=True)
 
     shown, goal, number, moved, jumped = {}, "", 0, time.time(), 0
-    tries, hub_was, end = 0, "", time.time() + 60 * args.minutes
-    verdict = "time is up"
+    tries, ring, hub_was, end = 0, 0, "", time.time() + 60 * args.minutes
+    verdict, pin_was = "time is up", None
     begun = time.time()
     while time.time() < end:
         words = ["test story goal", "test story state"]
@@ -202,7 +209,7 @@ def play(args):
         for who, name in (("H", HOST), ("G", GUEST)):
             for line in said[name]:
                 if ALARMS.search(line) and "test story" not in line and "command:" not in line:
-                    body = line.split("] ", 1)[-1]
+                    body = line.split("[tandem] ", 1)[-1]
                     if body != shown.get(who + "alarm"):
                         shown[who + "alarm"] = body
                         say(f"{who}   | {body}")
@@ -217,7 +224,7 @@ def play(args):
         if now:
             paths = re.sub(r" -?\d+\.\d+ -?\d+\.\d+ -?\d+\.\d+ \d+\.\d+|\*| -(?= |$)", "", now)
             if paths != goal:
-                goal, number, moved, jumped, tries = paths, number + 1, time.time(), 0, 0
+                goal, number, moved, jumped, tries, ring = paths, number + 1, time.time(), 0, 0, 0
                 say(f"== GOAL {number}: {now}")
                 if args.compare:
                     tag = f"{number:02d}-" + re.sub(r"\W+", "_", paths.split(" ")[0].split("/", 1)[-1])[:50]
@@ -225,13 +232,23 @@ def play(args):
                 if args.until and re.search(args.until, paths.split(" | ")[0]) and number > 1:
                     verdict = f"reached {paths.split(' | ')[0]}"
                     break
+            # A marker on the move (who V follows) is the quest going on.
+            pin = re.search(r" (-?\d+\.\d+) (-?\d+\.\d+) -?\d", now)
+            if pin and (pin_was is None or abs(float(pin[1]) - pin_was[0]) + abs(float(pin[2]) - pin_was[1]) > 3):
+                pin_was = (float(pin[1]), float(pin[2]))
+                moved = time.time() if time.time() - moved > 20 else moved
         state = shown.get("Hfull", "")
         hubs = re.search(r"hubs( \[.*\])", state)
         if hubs:
             if hubs[1] != hub_was:
                 hub_was, tries, moved = hubs[1], 0, time.time()
             tries += 1
-            # The option a player would: the first, then down the list.
+            # The option that goes on with the quest, else the first; then
+            # down the list.
+            options = re.sub(r"^ \[[^/]*/ |\].*", "", hubs[1]).split(" / ")
+            better = [i for i, o in enumerate(options) if PREFER.search(o)]
+            for _ in range(better[0] if better and tries == 1 else 0):
+                host.wheel_down()
             if tries > 3:
                 host.wheel_down()
             host.key(F)
@@ -243,10 +260,18 @@ def play(args):
             hub_was, tries = "", 0
             away = re.search(r" (\d+\.\d+)(?: \||$)", now.split(" | ")[0]) if now else None
             idle = time.time() - max(moved, jumped)
-            if args.jump and away and float(away[1]) > 3 and idle > args.jump and "car none" in state and "tier 1" in state:
+            if args.jump and away and idle > (args.jump if float(away[1]) > 5 else 3 * args.jump) and "car none" in state and re.search("tier [12]", state):
                 jumped = time.time()
-                say(f"   the host to its marker ({away[1]} m)")
-                ask([host], {HOST: ["test story goto"]})
+                # Onto the marker first, then around it, its eyes on it: an
+                # interaction is offered from some sides only (the cab's door).
+                x, y, z = re.search(r" (-?\d+\.\d+) (-?\d+\.\d+) (-?\d+\.\d+) ", now).groups()
+                dx, dy = RING[ring % len(RING)]
+                ring += 1
+                here = float(state.split()[3])
+                floor = here if abs(here - float(z)) < 2.5 else float(z)
+                say(f"   the host to its marker ({away[1]} m), {dx} {dy} off it")
+                ask([host], {HOST: [f"teleport {float(x) + dx:.2f} {float(y) + dy:.2f} {floor:.2f}"]}, 1)
+                ask([host], {HOST: [f"test story look {x} {y} {min(float(z), floor + 1.4):.2f}"]}, 0.8)
         if time.time() - moved > args.stuck:
             verdict = f"STUCK {args.stuck:.0f} s at {now or 'no objective'}"
             break
@@ -300,6 +325,7 @@ def main():
     parser.add_argument("text", nargs="*")
     parser.add_argument("--host", default="ManualSave-2")
     parser.add_argument("--guest", default="ManualSave-15")
+    parser.add_argument("--only", default="")
     parser.add_argument("--until", default="")
     parser.add_argument("--minutes", type=float, default=20)
     parser.add_argument("--stuck", type=float, default=150)
@@ -313,7 +339,7 @@ def main():
     if args.verb == "setup":
         setup(args.host, args.guest)
     elif args.verb == "start":
-        start(args.text)
+        start(args.text, args.only)
     elif args.verb == "join":
         join()
     elif args.verb == "play":
