@@ -2,6 +2,7 @@
 # shellcheck shell=bash disable=SC2317
 # regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure join
+allow_fallback 'stray lock' # the test's lock stands for its own story's: the net may lift it once it stands by the host
 cmd teleport home
 peer host --mode mirror --offset 300,0,0 --body male
 expect 'in the session as player' 30

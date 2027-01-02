@@ -6,43 +6,214 @@
 // its own HUD through its own PhoneSystem's TriggerCall (final.reds:240618),
 // with its phone facts held back, so nothing it shows can wake its own
 // quests: every call shown as an audio call with the caller's portrait.
+//
+// A guest's seat in the host's call is its own (core story::GuestCall; the
+// user, 2027-01-02: "guests can hangup whenever and come back whenever"): it
+// takes the call from its phone, hangs up on the game's own key or its phone,
+// and comes back as often as it wants, to what is being said then. None of it
+// reaches the host. Here: what the seat says, shown (Follow).
 
 public class TandemPhone {
   private let m_game: GameInstance;
   private let m_story: wref<TandemStorySystem>;
-  // Guest: the host's call we present (none: phase 0 or 3).
+  // Guest: the host's call our phone shows (phase 0: none, 1 rings, 2 on).
   private let m_contact: CName;
   private let m_phase: Int32;
-  // The host's call that waits for our own call to end (one phone, one call).
-  private let m_pending: TandemStoryEvent;
-  private let m_havePending: Bool;
-
-  // Guest: the host's calls are heard and shown here only when asked for, for the
-  // session (the phone's row of the host, PhoneContacts.reds; the user,
-  // 2027-01-01); the host's call as last told; said once that one is on.
-  private let m_listens: Bool;
+  // The host's call as last told; said once a session that one is on, and that
+  // hanging up is no end of it.
   private let m_told: TandemStoryEvent;
   private let m_said: Bool;
+  private let m_leftSaid: Bool;
+  // The game's own hang-up key: its hint and our ear on it, a hold of it heard.
+  private let m_keyOn: Bool;
+  private let m_key: Bool;
 
+  // Every call of the host's comes to our phone, for the session (its row in
+  // our phone, PhoneContacts.reds; the user, 2027-01-01).
   public func Listens() -> Bool {
-    return this.m_listens;
+    return (TandemStory.CallSeat() & 2) != 0;
   }
 
   public func Listen(on: Bool) -> Void {
-    if Equals(on, this.m_listens) {
+    if Equals(on, this.Listens()) {
       return;
     }
     TandemNative.Log(s"phone: the host's calls \(on ? "listened to" : "left to the host")");
-    if !on {
-      this.Close();
-      this.m_listens = false;
+    TandemStory.CallListen(on);
+    this.m_said = true;
+    this.Follow();
+  }
+
+  // ---- guest: our seat in the host's call ----
+
+  // The host is on one, or it rings.
+  public func HostCalls() -> Bool {
+    return (TandemStory.CallSeat() & 1) != 0;
+  }
+
+  // We are in it, whatever keeps our phone from showing it.
+  public func In() -> Bool {
+    return (TandemStory.CallSeat() & 4) != 0;
+  }
+
+  // We hung up on it: nothing of it is ours, in the host's eyes neither.
+  public func Left() -> Bool {
+    return (TandemStory.CallSeat() & 8) != 0;
+  }
+
+  // We hear it: in it, or in the host's eyes without having hung up.
+  public func Hears() -> Bool {
+    return this.In() || this.HostCalls() && !this.Left() && this.m_story.WatchesHost();
+  }
+
+  // Taken, or hung up (the phone's row; the phone key where the phone does not
+  // open). The host hears of neither. False: the host has none any more.
+  public func Choose(take: Bool) -> Bool {
+    if !this.HostCalls() {
+      TandemNative.Log("phone: the host's call is over");
+      return false;
+    }
+    let shown = this.m_phase != 0;
+    TandemStory.CallTake(take);
+    TandemNative.Log(s"phone: the host's call \(take ? "taken" : "hung up") here (the host's goes on)");
+    this.m_said = true;
+    if !take && !this.m_leftSaid {
+      this.m_leftSaid = true;
+      this.m_story.Notice("Phone-CallLeft", this.m_story.NameOf(this.m_story.HostPlayer()));
+    }
+    this.Follow();
+    if !take && !shown {
+      this.m_story.CallTurned(false); // heard through the host's eyes alone
+    }
+    return true;
+  }
+
+  // The phone key where the phone does not open (a fight, a scene of ours): it
+  // takes or leaves the host's call itself. Not while our V is down.
+  public func TakesKey(phone: ref<PhoneSystem>) -> Bool {
+    if !this.m_story.IsGuest() || !this.HostCalls() || phone.IsPhoneEnabled() || this.Down() {
+      return false;
+    }
+    return this.Choose(!this.Hears());
+  }
+
+  // The caller, as the call's row shows it (null: not in our journal).
+  public func Caller() -> wref<JournalContact> {
+    return TandemPhone.ContactNamed(this.m_game, NameToString(this.m_told.contact));
+  }
+
+  private func Down() -> Bool {
+    let revive = TandemRevive.Of(this.m_game);
+    return IsDefined(revive) && revive.IsDown();
+  }
+
+  // One phone, one call: a call of our own world's while it runs (our own
+  // fixer, apart). Grouped, our quests wait: one left up by them never ends.
+  private func Busy(phone: ref<PhoneSystem>) -> Bool {
+    let own = phone.TandemQuestCallUp();
+    if own && this.m_story.Mirroring() && this.m_story.Grouped() {
+      phone.TandemCloseOwn();
+      own = false;
+    }
+    return own || this.Down();
+  }
+
+  // Ten times a second, and as anything changes: our phone shows what our seat
+  // says. Asked anew each time, so nothing that ends a call here is ever missed.
+  private func Follow() -> Void {
+    let phone = TandemPhone.Phone(this.m_game);
+    if !IsDefined(phone) || !this.m_story.IsGuest() {
       return;
     }
-    this.m_listens = true;
-    this.m_said = true;
-    if this.m_told.state == 1 || this.m_told.state == 2 {
-      this.OnHostCall(this.m_told);
+    let shown = TandemStory.CallShown(this.Busy(phone), TandemStorySystem.NowOf(this.m_game));
+    if shown == 0 {
+      this.Close();
+    } else if this.m_told.state == 0 {
+      return; // a world just loaded: the host's call is told it again first
+    } else if shown != this.m_phase || NotEquals(this.m_contact, this.m_told.contact) {
+      this.Show(phone, shown);
     }
+    this.HangUpKey(this.m_phase == 2);
+  }
+
+  private func Show(phone: ref<PhoneSystem>, shown: Int32) -> Void {
+    let was = this.m_phase;
+    let told = this.m_told;
+    let outgoing = (told.flags & 4) != 0;
+    this.m_contact = told.contact;
+    this.m_phase = shown;
+    if shown == 1 {
+      // Ringing, as the host's PhoneSystem does (OnTriggerCall, final.reds
+      // 2.51:230243): the incoming ringtone for a caller's call, the dialling
+      // tone for the host's own (kCallPlayerCalling, 4).
+      GameInstance.GetAudioSystem(this.m_game).Play(outgoing ? n"ui_phone_initiation_call" : n"ui_phone_incoming_call");
+      TandemNative.Log(s"phone: \(outgoing ? "the host calls" : "incoming call from") \(NameToString(told.contact))");
+    } else {
+      this.StopTones();
+      TandemNative.Log(s"phone: call with \(NameToString(told.contact)) started");
+    }
+    phone.TandemPresent(told.contact, shown, outgoing, (told.flags & 1) != 0, told.extra);
+    if shown == 2 || was == 2 {
+      this.m_story.CallTurned(shown == 2);
+    }
+  }
+
+  // Off our phone: over, hung up, or the phone taken from it.
+  private func Close() -> Void {
+    if this.m_phase == 0 {
+      return;
+    }
+    let on = this.m_phase == 2;
+    this.m_phase = 0;
+    let phone = TandemPhone.Phone(this.m_game);
+    if IsDefined(phone) {
+      phone.TandemPresent(this.m_contact, 3, false, false, 0);
+      phone.m_tandemMirror = false;
+    }
+    this.StopTones();
+    // (Its "no answer" timer would end the call taken again meanwhile.)
+    TandemHolocall.StopTimeout();
+    TandemNative.Log(s"phone: call with \(NameToString(this.m_contact)) \(this.HostCalls() ? "off our phone" : "ended")");
+    if on {
+      this.m_story.CallTurned(false);
+    }
+  }
+
+  private func StopTones() -> Void {
+    let audio = GameInstance.GetAudioSystem(this.m_game);
+    audio.Play(n"ui_phone_incoming_call_stop");
+    audio.Play(n"ui_phone_initiation_call_stop");
+  }
+
+  // The game's own hang-up, as on a call between players: PhoneReject held.
+  private func HangUpKey(want: Bool) -> Void {
+    if this.m_key {
+      this.m_key = false;
+      if this.In() && !TandemTransit.Asks(this.m_game) {
+        this.Choose(false);
+        return;
+      }
+    }
+    let player = GetPlayer(this.m_game);
+    if Equals(want, this.m_keyOn) || !IsDefined(player) {
+      return;
+    }
+    this.m_keyOn = want;
+    if want {
+      player.RegisterInputListener(this, n"PhoneReject");
+    } else {
+      player.UnregisterInputListener(this, n"PhoneReject");
+    }
+    TandemText.Hint(this.m_game, n"TandemCallHangUp", n"PhoneReject", want, want ? TandemText.Get("Phone-HangUp") : "", inkInputHintHoldIndicationType.Hold);
+  }
+
+  // Only marks the key; the tick hangs up.
+  // job thread safe: writes one Bool of its own, which only the tick reads (a tick late at worst)
+  protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
+    if Equals(ListenerAction.GetName(action), n"PhoneReject") && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_HOLD_COMPLETE) {
+      this.m_key = true;
+    }
+    return false;
   }
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
@@ -51,8 +222,9 @@ public class TandemPhone {
   }
 
   public func Stop() -> Void {
+    this.HangUpKey(false);
     this.m_phase = 0;
-    this.m_told.state = 0;
+    TandemStory.CallClear(false);
   }
 
   // Host: our world anew (Story.reds HostTick): a call the world before had
@@ -90,107 +262,49 @@ public class TandemPhone {
     if !this.m_story.IsGuest() {
       return;
     }
-    let phone = TandemPhone.Phone(this.m_game);
-    if !IsDefined(phone) {
-      return;
-    }
+    TandemStory.CallTold(event.contact, event.state);
+    let answered = event.state == 1 && event.player != 0u;
+    // Rung again (an answer the host refused): as a new ring.
+    let again = event.state == 1 && !answered && this.m_told.state == 1 && this.m_told.player != 0u;
     this.m_told = event;
-    if !this.m_listens {
-      if event.state == 2 && !this.m_said {
-        this.m_said = true;
-        this.m_story.Notice("Phone-HostOnCall", this.m_story.NameOf(this.m_story.HostPlayer()));
-      }
-      return;
+    if !this.In() && event.state == 2 && !this.m_said {
+      this.m_said = true;
+      this.m_story.Notice("Phone-HostOnCall", this.m_story.NameOf(this.m_story.HostPlayer()));
     }
-    // Our own call is up (our own fixer, while we run our own world apart:
-    // Story.reds SetApart): the host's waits its turn, and is dropped if it
-    // ends meanwhile. Grouped, as before: the host's call is shown.
-    if this.m_story.Apart() && phone.TandemOwnCallUp() {
-      this.m_havePending = event.state == 1 || event.state == 2;
-      this.m_pending = event;
-      TandemNative.Log(s"phone: the host's call (\(NameToString(event.contact)), phase \(event.state)) waits for our own call");
-      return;
-    }
-    this.m_havePending = false;
-    // An end of a call we do not show (the host's world anew says "no
-    // call" each time): nothing of the host's to end on our phone, and a
-    // call of our own is not its to end.
-    if (event.state == 3 || event.state == 0) && !this.Presenting() {
-      return;
-    }
-    let audio = GameInstance.GetAudioSystem(this.m_game);
-    let phase = event.state;
-    let answered = event.player != 0u;
-    if phase == 1 && !answered {
-      if NotEquals(this.m_contact, event.contact) || this.m_phase != 1 {
-        // Ringing, as the host's PhoneSystem does (OnTriggerCall, final.reds
-        // 2.51:230243): the incoming ringtone for a caller's call, the
-        // dialling tone for the host's own (kCallPlayerCalling, 4).
-        let outgoing = (event.flags & 4) != 0;
-        audio.Play(outgoing ? n"ui_phone_initiation_call" : n"ui_phone_incoming_call");
-        TandemNative.Log(s"phone: \(outgoing ? "the host calls" : "incoming call from") \(NameToString(event.contact))");
-      }
-    } else {
-      audio.Play(n"ui_phone_incoming_call_stop");
-      audio.Play(n"ui_phone_initiation_call_stop");
-    }
-    if phase == 1 && answered {
-      let who = this.m_story.NameOf(event.player);
-      if (event.flags & 16) != 0 {
-        TandemNative.Log(s"phone: call rejected by player \(event.player)");
-        if event.player != this.m_story.You() {
-          this.m_story.Notice("Phone-Declined", who);
-        }
-      } else {
-        TandemNative.Log(s"phone: call answered by player \(event.player)");
-        if event.player != this.m_story.You() {
-          this.m_story.Notice("Phone-Answered", who);
-        }
-      }
+    if answered && this.m_phase == 1 {
       // The widget stays until the host's call starts or ends.
-      this.m_contact = event.contact;
-      this.m_phase = phase;
+      this.StopTones();
+      this.SayAnswered(event);
       return;
     }
-    this.m_contact = event.contact;
-    this.m_phase = phase;
-    phone.TandemPresent(event.contact, phase, (event.flags & 4) != 0, (event.flags & 1) != 0, event.extra);
-    if phase == 2 {
-      TandemNative.Log(s"phone: call with \(NameToString(event.contact)) started");
-    } else if phase == 3 {
-      TandemNative.Log(s"phone: call with \(NameToString(event.contact)) ended");
+    if again && this.m_phase == 1 {
+      this.m_phase = 0;
+    }
+    this.Follow();
+  }
+
+  private func SayAnswered(event: TandemStoryEvent) -> Void {
+    let rejected = (event.flags & 16) != 0;
+    TandemNative.Log(s"phone: call \(rejected ? "rejected" : "answered") by player \(event.player)");
+    if event.player != this.m_story.You() {
+      this.m_story.Notice(rejected ? "Phone-Declined" : "Phone-Answered", this.m_story.NameOf(event.player));
     }
   }
 
-  // The host's call that waited: shown once our own call is over.
   public func GuestTick() -> Void {
-    if !this.m_havePending {
-      return;
-    }
-    let phone = TandemPhone.Phone(this.m_game);
-    if IsDefined(phone) && !phone.TandemOwnCallUp() {
-      this.m_havePending = false;
-      this.OnHostCall(this.m_pending);
-    }
+    this.Follow();
   }
 
-  // Leaving: no call stays up, no ringtone goes on (NCO: on every exit).
-  public func Close() -> Void {
-    let phone = TandemPhone.Phone(this.m_game);
-    if this.m_phase == 1 || this.m_phase == 2 {
-      if IsDefined(phone) {
-        phone.TandemPresent(this.m_contact, 3, false, false, 0);
-      }
-      TandemNative.Log("phone: mirrored call closed");
+  // Leaving (`all`), or our line lost: no call stays up, no ringtone goes on.
+  public func Leave(all: Bool) -> Void {
+    TandemStory.CallClear(all);
+    this.Close();
+    this.HangUpKey(false);
+    this.StopTones();
+    if all {
+      this.m_said = false;
+      this.m_leftSaid = false;
     }
-    let audio = GameInstance.GetAudioSystem(this.m_game);
-    audio.Play(n"ui_phone_incoming_call_stop");
-    audio.Play(n"ui_phone_initiation_call_stop");
-    if IsDefined(phone) {
-      phone.m_tandemMirror = false;
-    }
-    this.m_phase = 0;
-    this.m_havePending = false;
   }
 
   public func Presenting() -> Bool {
@@ -280,7 +394,7 @@ public class TandemPhone {
   public static func GuestDial(story: ref<TandemStorySystem>, contact: CName) -> Void {
     let host = story.NameOf(TandemStory.HostId());
     let why = TandemPhone.Refusal(story, NameToString(contact), true);
-    if StrLen(why) == 0 && story.InHostCall() {
+    if StrLen(why) == 0 && story.PhoneOf().HostCalls() {
       why = "Phone-Busy";
     }
     if StrLen(why) > 0 {
@@ -331,6 +445,10 @@ public class TandemPhone {
   // A journal contact of ours by its id (the call UI's own look-up,
   // NewHudPhoneGameController.GetIncomingContact).
   public static func IsContact(game: GameInstance, id: String) -> Bool {
+    return IsDefined(TandemPhone.ContactNamed(game, id));
+  }
+
+  private static func ContactNamed(game: GameInstance, id: String) -> wref<JournalContact> {
     let journal = GameInstance.GetJournalManager(game);
     let context: JournalRequestContext;
     context.stateFilter.active = true;
@@ -339,10 +457,10 @@ public class TandemPhone {
     journal.GetContacts(context, contacts);
     for entry in contacts {
       if IsDefined(entry) && Equals(entry.GetId(), id) {
-        return true;
+        return entry as JournalContact;
       }
     }
-    return false;
+    return null;
   }
 
   // Host: the same rule for a guest's act that reached us (a guest's game
@@ -569,6 +687,23 @@ public final func TandemOwnCallUp() -> Bool {
       || Equals(this.m_LastCallInformation.callPhase, questPhoneCallPhase.StartCall));
 }
 
+// A call of our own world's (no partner's): what a guest's phone is taken by.
+@addMethod(PhoneSystem)
+public final func TandemQuestCallUp() -> Bool {
+  return this.TandemOwnCallUp() && !TandemHolocall.IsPartner(this.m_LastCallInformation.contactName);
+}
+
+// Guest: our own story's call it joined in the middle of: its quest waits
+// frozen and would never end it, and it kept our phone, our fast travel and our
+// hands for the session. Off, with no word to that quest.
+@addMethod(PhoneSystem)
+public final func TandemCloseOwn() -> Void {
+  let contact = this.m_LastCallInformation.contactName;
+  this.TandemPresent(contact, 3, false, false, 0);
+  GameInstance.GetPhoneManager(this.GetGameInstance()).ApplyPhoneCallRestriction(false, false);
+  TandemNative.Log(s"phone: our own call with \(NameToString(contact)) closed: our story waits in the session");
+}
+
 // Host: every phase of our call goes to the guests.
 // Guest apart from the host (Story.reds SetApart): a call of our own that
 // starts while the host's is on our phone waits five seconds and tries
@@ -691,10 +826,19 @@ private final func OnPhoneTimeoutRequest(request: ref<PhoneTimeoutRequest>) {
 private final func OnUsePhone(request: ref<UsePhoneRequest>) {
   let before = this.m_LastCallInformation;
   let ringing = Equals(before.callPhase, questPhoneCallPhase.IncomingCall) && !this.IsPhoneOpened();
-  wrappedMethod(request);
-  if !ringing || TandemHolocall.IsPartner(before.contactName) {
+  let seat = TandemStorySystem.Get(this.GetGameInstance());
+  if !ringing && IsDefined(seat) && IsDefined(seat.PhoneOf()) && seat.PhoneOf().TakesKey(this) {
     return;
   }
+  wrappedMethod(request);
+  if ringing && !TandemHolocall.IsPartner(before.contactName) {
+    this.TandemSayKeyed(before);
+  }
+}
+
+// The phone key on our ringing call, said.
+@addMethod(PhoneSystem)
+private final func TandemSayKeyed(before: PhoneCallInformation) -> Void {
   if !before.isPlayerCalling {
     this.m_tandemPicked = before.contactName;
   }
@@ -717,18 +861,23 @@ private final func OnPickupPhone(request: ref<PickupPhoneRequest>) {
   }
   let story = TandemStorySystem.Get(this.GetGameInstance());
   if IsDefined(story) && story.IsGuest() && this.m_tandemMirror {
+    // Declined: ours alone, the host's rings on.
+    if request.shouldBeRejected {
+      story.PhoneOf().Choose(false);
+      return;
+    }
     // Not ours to answer: the call rings on, the reason on our screen.
     let why = TandemPhone.Refusal(story, NameToString(request.CallInformation.contactName), request.CallInformation.isRejectable);
     if StrLen(why) > 0 {
       story.Notice(why, story.NameOf(TandemStory.HostId()));
-      TandemNative.Log(s"phone: our \(request.shouldBeRejected ? "reject" : "answer") not sent (\(why))");
+      TandemNative.Log(s"phone: our answer not sent (\(why))");
       return;
     }
     let audio = GameInstance.GetAudioSystem(this.GetGameInstance());
     audio.Play(n"ui_phone_initiation_call_stop");
     audio.Play(n"ui_phone_incoming_call_stop");
-    TandemStory.SendPhoneAction(request.shouldBeRejected ? 2 : 1, request.CallInformation.contactName);
-    TandemNative.Log(s"phone: our \(request.shouldBeRejected ? "reject" : "answer") sent to the host");
+    TandemStory.SendPhoneAction(1, request.CallInformation.contactName);
+    TandemNative.Log("phone: our answer sent to the host");
     return;
   }
   let ringing = Equals(this.m_LastCallInformation.callPhase, questPhoneCallPhase.IncomingCall)
@@ -751,11 +900,9 @@ private final func SetPhoneFact(isPlayerCalling: Bool, contactName: CName, state
   if TandemHolocall.IsPartner(contactName) {
     return;
   }
+  // (Only a guest's phone mirrors; its end as the session ends, too.)
   if this.m_tandemMirror {
-    let story = TandemStorySystem.Get(this.GetGameInstance());
-    if IsDefined(story) && story.IsGuest() {
-      return;
-    }
+    return;
   }
   // The HUD's own word on the mirrored call's end, once, within two seconds
   // of it (TandemPresent): the host's call, no fact of ours.

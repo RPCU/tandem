@@ -567,38 +567,46 @@ Spectator::Change Spectator::Lift() {
   return Change::Stop;
 }
 
-Restrictions::Change Restrictions::Update(bool inMoment, const std::vector<std::uint64_t> &holds) {
+Restrictions::Change Restrictions::Update(bool inMoment, const std::vector<std::uint64_t> &holds,
+                                          bool beside, std::uint64_t nowUs) {
   std::set<std::uint64_t> wanted(holds.begin(), holds.end());
   if (inMoment)
     wanted.insert(m_host.begin(), m_host.end());
   Change change;
   for (auto it = m_held.begin(); it != m_held.end();) {
+    auto &held = it->second;
     if (wanted.contains(it->first)) {
+      held.inMomentUs = inMoment ? nowUs : 0;
+      ++it;
+      continue;
+    }
+    if (held.ours && beside && held.inMomentUs != 0 && nowUs >= held.inMomentUs &&
+        nowUs - held.inMomentUs < kLockLinger) {
       ++it;
       continue;
     }
     // Theirs is forgotten (ours to decide again next time), never removed.
-    if (it->second)
+    if (held.ours)
       change.remove.push_back(it->first);
     it = m_held.erase(it);
   }
   for (const auto effect : wanted)
-    if (m_held.emplace(effect, true).second)
+    if (m_held.emplace(effect, Held{.ours = true, .inMomentUs = inMoment ? nowUs : 0}).second)
       change.apply.push_back(effect);
   return change;
 }
 
 void Restrictions::Theirs(std::uint64_t effect) {
   if (const auto it = m_held.find(effect); it != m_held.end())
-    it->second = false;
+    it->second.ours = false;
 }
 
 void Restrictions::Gone(std::uint64_t effect) { m_held.erase(effect); }
 
 Restrictions::Change Restrictions::Lift() {
   Change change;
-  for (const auto &[effect, ours] : m_held)
-    if (ours)
+  for (const auto &[effect, held] : m_held)
+    if (held.ours)
       change.remove.push_back(effect);
   m_held.clear();
   m_host.clear();
@@ -607,12 +615,12 @@ Restrictions::Change Restrictions::Lift() {
 
 bool Restrictions::Ours(std::uint64_t effect) const {
   const auto it = m_held.find(effect);
-  return it != m_held.end() && it->second;
+  return it != m_held.end() && it->second.ours;
 }
 
 std::size_t Restrictions::OursCount() const {
   return static_cast<std::size_t>(
-      std::ranges::count_if(m_held, [](const auto &held) { return held.second; }));
+      std::ranges::count_if(m_held, [](const auto &held) { return held.second.ours; }));
 }
 
 void CallArbiter::Update(const proto::PhoneCall &call) {
@@ -758,22 +766,31 @@ const PostureAnswer &Posture::Update(const PostureInput &in) {
 
   // In the moment from our own V: a spectator wears none of the host's set.
   const bool was = m_inMoment;
-  m_inMoment = story::InMoment({.grouped = in.watch.grouped,
-                                .away = in.away,
-                                .hostKnown = in.watch.hostKnown,
-                                .host = in.watch.host,
-                                .guest = in.watch.guest,
-                                .tier = in.tier,
-                                .restricted = in.restricted,
-                                .staged = in.staged,
-                                .anchor = in.anchor,
-                                .radius = in.radius},
-                               was) &&
-               !watching;
+  MomentInput area{.grouped = in.watch.grouped,
+                   .away = in.away,
+                   .hostKnown = in.watch.hostKnown,
+                   .host = in.watch.host,
+                   .guest = in.watch.guest,
+                   .tier = in.tier,
+                   .restricted = in.restricted,
+                   .staged = in.staged,
+                   .anchor = in.anchor,
+                   .radius = in.radius};
+  m_inMoment = story::InMoment(area, was) && !watching;
+  area.restricted = true; // a moment or not: the place alone
+  const bool near = story::InMoment(area, was || m_answer.beside);
+  m_answer.beside = near && !watching;
   m_answer.inMoment = m_inMoment;
   m_answer.inMomentChanged = m_inMoment != was;
   m_answer.stance = watching ? Stance::Watching : m_inMoment ? Stance::InMoment : Stance::Free;
-  m_answer.holds = HoldsFor(in.distance, in.guestTier, watching);
+  const float off =
+      m_held && in.distance >= 0.f ? std::max(0.f, in.distance - kHoldLeave) : in.distance;
+  m_standing = HoldsFor(off, in.guestTier, false);
+  m_held = !m_standing.empty();
+  m_answer.holds = HoldsFor(off, in.guestTier, watching);
+  // (A cutscene, a dive, a camera beside us: no shot in it, looked at or not.)
+  if (watching && near && m_moment && m_standing.empty())
+    m_standing = {0};
 
   // The join: once a scene, never across a gate; closed with the cinematic.
   m_answer.joinGated = false;
@@ -849,6 +866,10 @@ const PostureAnswer &Posture::Update(const PostureInput &in) {
   return m_answer;
 }
 
+std::vector<std::int32_t> Posture::Holds(bool asked) const {
+  return asked ? m_standing : m_answer.holds;
+}
+
 void Posture::Taken(Offer offer) {
   if (offer == Offer::None || offer != m_answer.offer)
     return;
@@ -891,7 +912,10 @@ void Posture::Reload() {
   m_spectator.Reload();
   m_chosen = false;
   m_inMoment = false;
+  m_held = false;
+  m_standing.clear();
   m_answer.inMoment = false;
+  m_answer.beside = false;
   m_answer.stance = Stance::Free;
   m_answer.change = Spectator::Change::None;
   m_answer.why = Spectator::Why::None;
@@ -900,7 +924,10 @@ void Posture::Reload() {
 
 void Posture::LeaveMoment() {
   m_inMoment = false;
+  m_held = false;
+  m_standing.clear();
   m_answer.inMoment = false;
+  m_answer.beside = false;
   if (m_answer.stance == Stance::InMoment)
     m_answer.stance = Stance::Free;
 }

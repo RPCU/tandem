@@ -10,7 +10,9 @@ query money money
 expect 'save: locked \(tandem\)' 20
 expect 'quest: own quests frozen' 10
 expect 'journal: snapshot [0-9]+ entries' 20
-expect 'phone: incoming call from judy' 20
+# The host's call is the host's until we take it (Phone.reds).
+expect 'coop notice: .*\[Phone-HostOnCall\]' 20
+cmd phone hostcall
 expect 'phone: call with judy started' 15
 expect 'subtitle: shown' 10
 expect 'choice: hub shown \(2 options\)' 10
@@ -33,7 +35,7 @@ expect 'quest freeze on \((grouped|apart)\): [0-9]+ nodes refused' 5
 mark
 pkill -x tandem-peer
 expect 'session ended' 60
-expect 'phone: mirrored call closed|story: leaving the host' 10
+expect 'phone: call with judy off our phone|story: leaving the host' 10
 expect 'journal: leave: [0-9]+ entries put back \([0-9]+ moved beside them, [0-9]+ set, [0-9]+ passes(, each alone)?\), 0 not as before' 10
 expect 'journal: own entries: [0-9]+ at the join, [0-9]+ now \([0-9]+ untouched checked, 0 differ' 5
 expect 'journal: restored, digest matches baseline' 5

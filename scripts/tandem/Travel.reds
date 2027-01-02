@@ -717,7 +717,7 @@ public class TandemTravel {
     }
     let own = TandemStorySystem.Get(this.m_game);
     if IsDefined(own) {
-      own.FreeFromOpening();
+      own.FreeFromOurStory(true);
     }
     // (A regroup's far hop said so too, in a session joined long before.)
     if !this.m_regrouping {

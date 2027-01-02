@@ -15,12 +15,15 @@ pmark
 # The partner's story frozen under ours since its join.
 pcmd story state
 expect_partner 'story: you [0-9]+, host 1, frozen true, save locked true' 10
-# A phone call: rings on the partner's phone, ends there with ours.
+# A phone call: rings on the partner's phone once it takes it, ends there with
+# ours.
 cmd story call tandem_test
 expect 'phone: our call with tandem_test, phase 1, sent' 10
-expect_partner 'phone: incoming call from tandem_test' 15
+pause 1 # settle: the ring reaches the partner's game; nothing in its log says it, out of the call
+pcmd phone hostcall
+expect_partner 'phone: incoming call from tandem_test' 10
 cmd story call end tandem_test
-expect_partner 'phone: (call with tandem_test ended|mirrored call closed)' 15
+expect_partner 'phone: call with tandem_test ended' 15
 # A line: its subtitle on the partner's screen.
 cmd story line Hello from the host
 expect 'subtitle: sent \(type 1\)' 10

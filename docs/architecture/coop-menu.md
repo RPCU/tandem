@@ -168,7 +168,7 @@ yet run in game**).
     the frozen prologue's, never lifted otherwise while frozen); the host's
     own moments put theirs on again (`Restrictions.reds`). The opening's
     scene plays on under the freeze and put NoCombat and tier 2 back
-    (2026-12-31): once arrived, `FreeFromOpening` lifts both again (its tier
+    (2026-12-31): once arrived, `FreeFromOurStory` (`FreeFromOpening`, a new V alone, before) lifts both again (its tier
     1 through the state machine's `SceneTier` parameter: not yet run), and `KeepFreed` lifts what comes back
     (NoCombat all session long);
   - the new V has what its lifepath gave it by then (maybe no weapon, no

@@ -38,6 +38,7 @@ public class TandemSceneActor {
 public class TandemSceneVoice {
   public let line: Uint64;
   public let speaker: EntityID;
+  public let holocall: Bool;
 }
 
 // Guest: something the host's scene put in an actor's (or a V's) hand.
@@ -139,6 +140,11 @@ public class TandemScenes {
   // When the sound's mutes were last let go (SoundMix.reds).
   private let m_mixAt: Float;
   private let m_voices: array<ref<TandemSceneVoice>>;
+  // The last line the host's call spoke, and when we heard of it: what a guest
+  // that comes back to the call hears the rest of.
+  private let m_callVoice: TandemStoryEvent;
+  private let m_callVoiceAt: Float;
+  private let m_callBack: Bool;
   private let m_held: array<ref<TandemSceneHeld>>;
   private let m_placed: array<ref<TandemScenePlaced>>;
   private let m_putDown: array<ref<TandemScenePutDown>>;
@@ -1154,6 +1160,10 @@ public class TandemScenes {
 
   private func OnVoice(event: TandemStoryEvent) -> Void {
     let holocall = (event.flags & 2) != 0;
+    if holocall {
+      this.m_callVoice = event;
+      this.m_callVoiceAt = TandemStorySystem.NowOf(this.m_game);
+    }
     let player = GetPlayer(this.m_game);
     let speaker: ref<GameObject> = null;
     let ghost = false;
@@ -1172,7 +1182,7 @@ public class TandemScenes {
       return;
     }
     // A call of the host's we do not listen to (Phone.reds Listens).
-    if holocall && !this.m_story.InHostCall() && !TandemStorySystem.Watches(this.m_game) {
+    if holocall && !this.m_story.InHostCall() && (!TandemStorySystem.Watches(this.m_game) || this.m_story.LeftHostCall()) {
       TandemNative.Log("scene: line not voiced (the host's call, not ours)");
       return;
     }
@@ -1184,7 +1194,9 @@ public class TandemScenes {
       return;
     }
     // Once a line: its NPC's owner may have said it already (NpcVoices.reds).
-    if !TandemPresence.FirstVoicing(event.line) {
+    // (The rest of one we hung up on is ours to hear.)
+    let again = holocall && this.m_callBack;
+    if !TandemPresence.FirstVoicing(event.line) && !again {
       TandemNative.Log("scene: line not voiced (heard already)");
       return;
     }
@@ -1221,6 +1233,7 @@ public class TandemScenes {
     let spoken = new TandemSceneVoice();
     spoken.line = event.line;
     spoken.speaker = speaker.GetEntityID();
+    spoken.holocall = holocall;
     ArrayPush(this.m_voices, spoken);
     if ArraySize(this.m_voices) > 16 {
       ArrayErase(this.m_voices, 0);
@@ -1254,7 +1267,34 @@ public class TandemScenes {
     TandemStory.LipsyncStop(voice.speaker, voice.line);
   }
 
+  // We came into the host's call, or went out of it (Phone.reds): the line it is
+  // at, from where it is now; out, its voices stop.
+  public func CallTurned(on: Bool) -> Void {
+    if on {
+      let line = this.m_callVoice;
+      line.duration += TandemStorySystem.NowOf(this.m_game) - this.m_callVoiceAt;
+      if line.line != 0ul && line.duration + 0.3 < Cast<Float>(line.index) / 1000.0 {
+        this.m_callBack = true;
+        this.OnVoice(line);
+        this.m_callBack = false;
+      }
+      return;
+    }
+    let kept: array<ref<TandemSceneVoice>>;
+    for voice in this.m_voices {
+      if voice.holocall {
+        this.StopVoice(voice);
+      } else {
+        ArrayPush(kept, voice);
+      }
+    }
+    this.m_voices = kept;
+  }
+
   private func OnVoiceStop(line: Uint64) -> Void {
+    if line == this.m_callVoice.line {
+      this.m_callVoice.line = 0ul;
+    }
     let kept: array<ref<TandemSceneVoice>>;
     for voice in this.m_voices {
       if voice.line == line {

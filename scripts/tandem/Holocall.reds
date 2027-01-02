@@ -193,7 +193,7 @@ public class TandemHolocall {
   // it only once the next ring is on the HUD, so one that began in the frames it
   // ran out was ended by it (asked, taken back, asked again 8.07 s after the
   // first: 0.4 s of ring, pair-phone-call 2026-12-27).
-  private static func StopTimeout() -> Void {
+  public static func StopTimeout() -> Void {
     let phone = TandemHolocall.HudPhone();
     if IsDefined(phone) {
       phone.CancelTimeoutFailsafe();
