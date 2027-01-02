@@ -785,11 +785,11 @@ test watch|play|off`.
       `Device.ExecuteAction(action, executor)` (prompts and screens alike)
       and `Inventory.OnInteractionUsed` (an item taken from a placed
       container or lying in the world: asked only for a quest prop, tag
-      `Quest` or a keycard; other loot is per player).
+      `Quest` or a keycard; other loot is its list's, `loot.md`).
     - _What the guest's own copy does meanwhile_: it does it at once, for
       feel (the press, the pick-up), because every local effect on the
       host's objects is mirrored state the host's word overrides (devices),
-      per player (loot), or deduplicated (quest props, `loot.md`). A
+      claimed (loot), or deduplicated (quest props, `loot.md`). A
       device's change is not said meanwhile (`TandemDevices.Hold`): if the
       host performs it, the host's V's doing is the device's state (a toggle
       is never applied twice); if not, it is asked of the host the usual

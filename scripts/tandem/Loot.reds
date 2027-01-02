@@ -33,7 +33,7 @@
 //
 // tools/game.sh cmd loot | loot drop RECORD [N] | loot take | loot corpse
 // | loot share RECORD | loot vend | loot near | loot goto | loot empty
-// | loot put RECORD (SharedLoot.reds)
+// | loot put RECORD | loot body | loot body empty (SharedLoot.reds)
 
 public class TandemWorldStack {
   public let record: TweakDBID;
@@ -1445,8 +1445,8 @@ public class TandemLoot extends ScriptableSystem {
         RPGManager.DropManyItems(game, player, queue);
       }
       TandemNative.Log(s"loot drop: \(name) x\(count), shared \(shared)");
-    } else if Equals(command, "loot near") || Equals(command, "loot goto") || Equals(command, "loot empty") || StrBeginsWith(command, "loot put ") {
-      // (test) The nearest container, one loot for every player.
+    } else if Equals(command, "loot near") || Equals(command, "loot goto") || Equals(command, "loot empty") || StrBeginsWith(command, "loot body") || StrBeginsWith(command, "loot put ") {
+      // (test) The nearest container or body, one loot for every player.
       this.m_shared.Run(command, player);
     } else if Equals(command, "loot puppet drop") {
       // (test) A partner's puppet lets its gun fall (PuppetGuns).

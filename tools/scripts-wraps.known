@@ -141,6 +141,7 @@ KurtzBossComponent.OnAIEvent cd1295b23ac0 2.51
 KurtzComponent.OnAIEvent da094cbd5a14 2.51
 LoadingScreenLogicController.OnInitialize a716f24f0c3d 2.51
 LoadingScreenLogicController.SetLoadProgress 45b8d72db078 2.51
+LootingGameController.OnUpdateData 66ef9f438403 2.51
 MappinUIUtils.MappinToTexturePart 9a0a417c9ca2 2.51
 MarketSystem.OnAttachVendorRequest b4ac29688fcf 2.51
 MarketSystem.OnDeattachVendorRequest b2877053661e 2.51
@@ -177,6 +178,7 @@ NPCPuppet.HandleRagdollOnDeath af87554d23c7 ?
 NPCPuppet.Kill f0cd49dfcce7 2.51
 NPCPuppet.KillIfUnderwater 3c95c9e41f6f 2.51
 NPCPuppet.OnGameAttached 4bc6ccd3ac71 2.51
+NPCPuppet.OnIncapacitated ec02a8f7d510 2.51
 NPCPuppet.OnItemAddedToSlot 599b18e631dd 2.51
 NPCPuppet.OnItemRemovedFromSlot 29e6e6de0f96 2.51
 NPCPuppet.OnRagdollDisabledEvent adb4216e9a7b 2.51
@@ -389,6 +391,8 @@ WorldMappinsContainerController.CreateMappinUIProfile d49801d95d75 2.51
 dialogWidgetGameController.OnInteractionsChanged ac960fd2cc58 2.51
 dialogWidgetGameController.UpdateDialogsData d66ff618c4c1 2.51
 gameDestructibleSpotsSystem.OnNotifyAboutFracture 2347ea89c70c 2.51
+gameItemDropObject.OnGameAttached 5d028bcdcae7 2.51
+gameLootContainerBase.OnGameAttached be5a330a9b23 2.51
 gameuiInGameMenuGameController.HandleQuickSave b864c1d26a9f 2.51
 gameuiInventoryGameController.OnCloseMenu 29f8495ac828 2.51
 gameuiMenuItemListGameController.AddMenuItem c2b0ff911403 2.51

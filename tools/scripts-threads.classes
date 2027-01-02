@@ -81,6 +81,7 @@ IsTargetObjectPlayer < AIbehaviorconditionScript < AIBehaviorScriptBase < IScrip
 KurtzBossComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
 KurtzComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
 LoadingScreenLogicController < ILoadingLogicController < inkLogicController < inkILogicController < IScriptable
+LootingGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 MappinUIUtils
 MarketSystem < IMarketSystem < ScriptableSystem < IScriptableSystem < IScriptable
 MeleeAttackGenericEvents < MeleeEventsTransition < MeleeTransition < DefaultTransition < StateFunctor < IScriptable
@@ -91,7 +92,6 @@ MenuScenario_ArcadeMinigame < MenuScenario_BaseMenu < inkMenuScenario < IScripta
 MenuScenario_BaseMenu < inkMenuScenario < IScriptable
 MenuScenario_CharacterCustomizationMirror < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
 MenuScenario_FinalBoards < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
-MenuScenario_FinalBoardsEp1 < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
 MenuScenario_HubMenu < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
 MenuScenario_NetworkBreach < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
 MenuScenario_PauseMenu < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
@@ -164,7 +164,6 @@ TargetShootComponent < IComponent < IScriptable
 TargetTrackingExtension < TargetTrackerComponent < GameComponent < IComponent < IScriptable
 ThrowEvents < CarriedObjectEvents < CarriedObjectTransition < DefaultTransition < StateFunctor < IScriptable
 ThrowableKnifeNPC < BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
-TimeDilationFocusModeDecisions < TimeDilationTransitions < DefaultTransition < StateFunctor < IScriptable
 TimeDilationHelper < IScriptable
 TimeskipGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 TrafficLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
@@ -185,6 +184,8 @@ WorldMapMenuGameController < MappinsContainerController < inkProjectedHUDGameCon
 WorldMappinsContainerController < MappinsContainerController < inkProjectedHUDGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 dialogWidgetGameController < InteractionUIBase < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gameDestructibleSpotsSystem < worldIDestructibleSpotsSystem < IGameSystem < IScriptable
+gameItemDropObject < gameLootObject < GameObject < GameEntity < Entity < IScriptable
+gameLootContainerBase < GameObject < GameEntity < Entity < IScriptable
 gameuiInGameMenuGameController < gameuiBaseMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gameuiInventoryGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gameuiMenuItemListGameController < gameuiSaveHandlingController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable

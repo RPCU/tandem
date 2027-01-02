@@ -9,6 +9,7 @@
 // keeps its own, TandemLoot gives them to every player).
 //
 // tools/game.sh cmd loot near | loot goto | loot empty | loot put RECORD
+// | loot body | loot body empty
 
 // A thing that holds loot, in our world.
 public class TandemLootPlace {
@@ -647,15 +648,17 @@ public class TandemSharedLoot {
     this.m_shut = shut ? data.ownerId : none;
   }
 
-  // ---- (test) tools/game.sh cmd loot near | goto | empty | put RECORD ----
+  // ---- (test) tools/game.sh cmd loot near | goto | empty | put RECORD |
+  // body | body empty ----
 
-  // The nearest container with something in it, its list here or not.
-  private func Nearest(player: ref<GameObject>, reach: Float) -> ref<TandemLootPlace> {
+  // The nearest container, or body, with something in it, its list here or not.
+  private func Nearest(player: ref<GameObject>, reach: Float, bodies: Bool, orEmpty: Bool) -> ref<TandemLootPlace> {
     let best: ref<TandemLootPlace>;
     let bestAt = reach;
     for place in this.m_places {
       let object = this.First(place);
-      if IsDefined(object as gameLootContainerBase) && !place.alone && !RPGManager.IsInventoryEmpty(object) {
+      let wanted = bodies ? place.isBody && !place.isDrop : IsDefined(object as gameLootContainerBase) && !place.alone;
+      if wanted && IsDefined(object) && (orEmpty || !RPGManager.IsInventoryEmpty(object)) {
         let metres = Vector4.Distance(object.GetWorldPosition(), player.GetWorldPosition());
         if metres < bestAt {
           best = place;
@@ -671,7 +674,7 @@ public class TandemSharedLoot {
     let items: array<wref<gameItemData>>;
     GameInstance.GetTransactionSystem(this.m_game).GetItemList(object, items);
     let at = object.GetWorldPosition();
-    TandemNative.Log(s"loot near: \(NameToString(object.GetClassName())) \(TandemNative.EntityHex(object.GetEntityID())) at \(at.X) \(at.Y) \(at.Z), \(Vector4.Distance(at, player.GetWorldPosition())) m, state \(TandemShelf.StateOf(place.kind, place.id)), \(ArraySize(items)) item(s)");
+    TandemNative.Log(s"loot near: thing \(place.kind):\(place.id), \(NameToString(object.GetClassName())) \(TandemNative.EntityHex(object.GetEntityID())) at \(at.X) \(at.Y) \(at.Z), \(Vector4.Distance(at, player.GetWorldPosition())) m, state \(TandemShelf.StateOf(place.kind, place.id)), \(ArraySize(items)) item(s)");
     for data in items {
       if IsDefined(data) {
         let stack = TandemLoot.StackOf(data.GetID(), data.GetQuantity());
@@ -681,9 +684,10 @@ public class TandemSharedLoot {
   }
 
   public func Run(command: String, player: ref<GameObject>) -> Void {
-    let place = this.Nearest(player, Equals(command, "loot goto") ? 200.0 : 6.0);
+    let bodies = StrBeginsWith(command, "loot body");
+    let place = this.Nearest(player, bodies || Equals(command, "loot goto") ? 200.0 : 6.0, bodies, StrBeginsWith(command, "loot put "));
     if !IsDefined(place) {
-      TandemNative.Log(s"\(command): no container with something in it (\(ArraySize(this.m_places)) things known)");
+      TandemNative.Log(s"\(command): nothing with something in it (\(ArraySize(this.m_places)) things known)");
       return;
     }
     let object = this.First(place);
@@ -692,10 +696,10 @@ public class TandemSharedLoot {
       let to = object.GetWorldPosition() + object.GetWorldForward() * 1.2;
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, Vector4.ToRotation(object.GetWorldPosition() - to));
       this.Report(place, player);
-    } else if Equals(command, "loot empty") {
+    } else if Equals(command, "loot empty") || Equals(command, "loot body empty") {
       // As "take all".
       let ok = GameInstance.GetTransactionSystem(this.m_game).TransferAllItems(object, player);
-      TandemNative.Log(s"loot empty: \(TandemNative.EntityHex(object.GetEntityID())): \(ok)");
+      TandemNative.Log(s"\(command): \(TandemNative.EntityHex(object.GetEntityID())): \(ok)");
     } else if StrBeginsWith(command, "loot put ") {
       let record = TDBID.Create(StrAfterFirst(command, "put "));
       let ok = GameInstance.GetTransactionSystem(this.m_game).GiveItem(object, ItemID.FromTDBID(record), 1);
