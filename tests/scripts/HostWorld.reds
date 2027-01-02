@@ -80,7 +80,7 @@ public static func TandemWorldOverlay_Overlay() -> Bool {
     return 0;
   }
 
-  public static func TandemWorldOverlay_EntryGoes(index: Int32, bodies: Int32, nearest: Float, seen: Bool) -> Bool {
+  public static func TandemWorldOverlay_EntryGoes(index: Int32, beside: Bool, bodies: Int32, nearest: Float, seen: Bool) -> Bool {
     return true;
   }
 

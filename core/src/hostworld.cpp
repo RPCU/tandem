@@ -335,8 +335,9 @@ Act Overlay::WantEntry(std::uint16_t index, bool ours) {
   return host ? Act::Activate : Act::Deactivate;
 }
 
-bool Overlay::GoesNow(std::uint16_t index, std::int32_t bodies, float nearest, bool seen) const {
-  return !m_hostHad.contains(index) || own::PeopleGo(bodies, nearest, seen);
+bool Overlay::GoesNow(std::uint16_t index, bool beside, std::int32_t bodies, float nearest,
+                      bool seen) const {
+  return (beside && !m_hostHad.contains(index)) || own::PeopleGo(bodies, nearest, seen);
 }
 
 std::string_view Overlay::WantPhase(std::uint16_t index) const {

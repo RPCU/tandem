@@ -292,17 +292,20 @@ signals dropped`: more than 4096 held, or a give-back that could not
     that guest), and a refused answer, which its endpoint had already
     marked, rings on every phone again (`TandemRing`).
   - _Dialogue_ (`Dialogue.reds`): the host's subtitles and its active choice
-    hub reach guests within 15 m, as a talk does alone (the user, 2027-01-01: 25 m
-    before, and everywhere while the host was on a call); walked 20 m off, its
+    hub reach guests within 8 m (the user, 2027-01-02, "less invasive": 15 m, and 25 m
+    before); walked 12 m off, its
     line goes. The host's story calls (ring, lines, voice, hub) only to a guest that
     asked for them on its phone, NAME, "Listen to NAME's calls", for the session
-    (`TandemPhone.Listens`; 0.5.7, not run in game). A hub whose options are all
+    (`TandemPhone.Listens`; 0.5.7, not run in game). The host's V with nobody to
+    talk to (no one spoke near it for 30 s: a mirror, a shower, a thought aloud;
+    `InTalk`, `kLineAlone`, `kHubAlone`) is for who looks through its eyes alone
+    (2027-01-02, not run in game). A hub whose options are all
     acts in brackets (a mirror's) is the host's own, and such a pick is not read;
     a line whose end never comes goes by itself (`EndLines`). Each is
     drawn by the guest's own subtitle and hub widgets (a stand-in hub). A
     guest moves its own cursor and can suggest; the host's pick closes
     every hub. An open hub follows the guest (`FollowHub`, ten times a
-    second): shown once it comes within 15 m, closed as it leaves (20 m).
+    second): shown once it comes within 8 m, closed as it leaves (12 m).
     Asked only as the hub opened until 2026-12-26, a guest on its way to a
     host that waited at a choice, or one that had just joined, never saw it
     (`pair-choice-late`). The story's voices: scene replay. A minor conversation's
@@ -639,10 +642,11 @@ lifted`); a camera that comes after that lift takes a second short black
       `Stealth.reds` `OutOfOurStory`), and its strikes, takedowns and hacks on who is
       not the host's enemy are refused (`Restrictions.reds` `AtPeace`). Left behind, it
       is **brought beside the host, asked nothing** (`TandemTravel.BringAlong`, behind
-      the dark): a door the quest shut with the host 8 m past it for 2 s; another
+      the dark): a door the quest shut between the two (`DoorBetween`: on the way,
+      1.5 m aside at most) with the host 8 m off for 2 s; another
       floor (3.5 m up or down, 12 m off) or 80 m for 8 s, once the host's ride or lift
       stands, our V in no fight of its own; again after 15 s. An offer at a shut door
-      (`WatchDoors`) is for a guest not in its company.
+      (`WatchDoors`) is for a guest not in its company, or whose door is not between.
     - **The picture** (2027-01-02, not run in game): in the host's head the view is
       drawn at the moment its puppet is (`AtMoment`, as a partner's optics), its
       samples stamped with their frame and weighed 6 in the scene's budget; the
@@ -946,8 +950,9 @@ test watch|play|off`.
     - _Its own story's_ (2027-01-02, not run in game): a prefab that only
       story phases stream in (607 of 3230, `hostworld::StoryPrefabs`), on in
       the guest's world by its own frozen story and not in the host's set, goes
-      off once the guest's V is beside the host's (within 100 m: what the
-      host's world lacks there, nobody stands on), stays off, and comes back
+      off once the guest's V stands with the host's (within 15 m, no travel to it
+      under way: one that joined from a save inside a quest's interior stood in
+      it), stays off, and comes back
       when the host's set has it or the guest's world does (`Mirror::Put`).
       Nothing goes off on a set at the bound.
     - _The layout check_ (once: RTTI sizes of the quests system, the
@@ -1321,8 +1326,9 @@ the engine's way and the game does the rest:
 story entries of this session`). Not run in game since.
    Since 2027-01-02 (not run in game): an entry the host's world never had on
    is the guest's own story's (only story phases switch these, no gig): its
-   people go at once, in sight too (`Overlay::GoesNow`); only one the host's
-   world had waits as above. One entry changes every 0.1 s at most, and the
+   people go at once, in sight too, while its V is within 100 m of the host's
+   (`Overlay::GoesNow`); apart (the host may only not find it from there), and
+   one the host's world had, they wait as above. One entry changes every 0.1 s at most, and the
    host says none before it has looked at each once (some 8 s). The
    catalogue has the 735 population spawners only the story switches as well
    (one NPC or car each: `TANDEM_WORLD_SPAWNER`): a guest switches its own

@@ -33,7 +33,7 @@ public native class TandemWorldOverlay extends IScriptable {
   // 0 nothing, 1 activate, 2 deactivate; the phase to set ("": none).
   public static native func WantEntry(index: Int32, ours: Bool) -> Int32
   // Whether one to switch off goes now, its people here as they stand.
-  public static native func EntryGoes(index: Int32, bodies: Int32, nearest: Float, seen: Bool) -> Bool
+  public static native func EntryGoes(index: Int32, beside: Bool, bodies: Int32, nearest: Float, seen: Bool) -> Bool
   // A population spawner (one NPC or car), no community's entry.
   public static native func EntrySpawner(index: Int32) -> Bool
   public static native func WantPhase(index: Int32) -> String

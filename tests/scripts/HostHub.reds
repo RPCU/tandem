@@ -84,16 +84,16 @@ public class TandemVmTestHostHub {
     let story = new VmHubStory();
     let dialogue = TandemVmTestHostHub.Open(story, 200.0);
     TandemVmAssert(!dialogue.HostHubShown(), "too far");
-    story.vmMetres = 10.0;
+    story.vmMetres = 7.0;
     dialogue.Tick(1.0);
     TandemVmAssert(dialogue.HostHubShown(), "there: the choice is up");
-    story.vmMetres = 18.0;
+    story.vmMetres = 11.0;
     dialogue.Tick(2.0);
     TandemVmAssert(dialogue.HostHubShown(), "a step back changes nothing");
     story.vmMetres = -1.0;
     dialogue.Tick(3.0);
     TandemVmAssert(dialogue.HostHubShown(), "nor the host's body gone for a moment");
-    story.vmMetres = 21.0;
+    story.vmMetres = 13.0;
     dialogue.Tick(4.0);
     TandemVmAssert(!dialogue.HostHubShown(), "walked off");
     story.vmMetres = 5.0;
@@ -127,6 +127,23 @@ public class TandemVmTestHostHub {
     story.vmMetres = 3.0;
     dialogue.Tick(1.0);
     TandemVmAssert(!dialogue.HostHubShown(), "not ours");
+  }
+
+  // Nobody in talk with the host (kHubAlone): not ours, whatever its words.
+  public static func TestNobodyToTalkTo() -> Void {
+    let story = new VmHubStory();
+    let dialogue = TandemVmTestHostHub.Open(story, 200.0);
+    let open = TandemVmTestHostHub.Event(31, 2, 0);
+    open.flags = 2;
+    dialogue.OnEvent(open);
+    dialogue.OnEvent(TandemVmTestHostHub.Event(32, 0, 0));
+    dialogue.OnEvent(TandemVmTestHostHub.Event(32, 1, 0));
+    story.vmMetres = 3.0;
+    dialogue.Tick(1.0);
+    TandemVmAssert(!dialogue.HostHubShown(), "not ours");
+    TandemVmAssert(!TandemDialogue.InTalk(50.0, 0.0), "nobody spoke yet");
+    TandemVmAssert(TandemDialogue.InTalk(50.0, 25.0), "in talk");
+    TandemVmAssert(!TandemDialogue.InTalk(50.0, 15.0), "long over");
   }
 
   // Picked, or closed: it never comes back.

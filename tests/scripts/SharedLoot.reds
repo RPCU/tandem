@@ -157,6 +157,18 @@ public func VmTestAround(now: Float) -> Void {
   this.GiveBack(player);
 }
 
+@addMethod(TandemSharedLoot)
+public func VmTestWindow() -> String {
+  this.Window();
+  return s"\(EntityID.ToHash(this.m_open))";
+}
+
+@addMethod(TandemSharedLoot)
+public func VmTestTrim(now: Float) -> Int32 {
+  this.Trim(now);
+  return ArraySize(this.m_places);
+}
+
 public class TandemVmTestSharedLoot {
   private static func Begin() -> ref<TandemSharedLoot> {
     VmScene.Reset();
@@ -256,5 +268,38 @@ public class TandemVmTestSharedLoot {
     shared.VmTestAround(1.25);
     shared.VmTestAround(2.5);
     TandemVmEqualStr(VmShelf.Get().said, "0:501 loose near: Items.VmA x1; 0:501 loose near:; ", "seen empty once");
+  }
+
+  // A window shut by its hook and free again before a tick saw it: said once
+  // more; not again while it stays open.
+  public static func TestAWindowShutBetweenTicksOpens() -> Void {
+    let shared = TandemVmTestSharedLoot.Begin();
+    let box = TandemVmTestSharedLoot.Box(501ul, 2.0);
+    let defs = GetAllBlackboardDefs().UIInteractions;
+    let board = GameInstance.GetBlackboardSystem(GetGameInstance()).Get(defs);
+    let data: LootData;
+    data.isActive = true;
+    data.ownerId = box;
+    board.SetVariant(defs.LootData, ToVariant(data), true);
+    VmShelf.Get().hides = true;
+    TandemVmEqualStr(shared.VmTestWindow(), "0", "its list on its way: shut");
+    VmShelf.Get().hides = false;
+    TandemVmEqualStr(shared.VmTestWindow(), "501", "its list here: said again");
+    TandemVmEqualStr(shared.VmTestWindow(), "501", "open");
+    data.isActive = false;
+    board.SetVariant(defs.LootData, ToVariant(data), true);
+    TandemVmEqualStr(shared.VmTestWindow(), "0", "our V looks away: the next is said too");
+  }
+
+  // Alone, what left our world is forgotten, what is in it kept.
+  public static func TestGoneThingsForgottenAlone() -> Void {
+    let shared = TandemVmTestSharedLoot.Begin();
+    let gone = TandemVmTestSharedLoot.Box(501ul, 3.0);
+    let here = TandemVmTestSharedLoot.Box(502ul, 60.0);
+    shared.VmTestPlace(gone, true, false);
+    shared.VmTestPlace(here, true, false);
+    TandemVmRemove(GameInstance.FindEntityByID(GetGameInstance(), gone));
+    TandemVmEqualInt(shared.VmTestTrim(5.0), 2, "not yet");
+    TandemVmEqualInt(shared.VmTestTrim(11.0), 1, "the one in our world");
   }
 }

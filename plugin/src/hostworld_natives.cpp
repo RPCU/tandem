@@ -207,10 +207,11 @@ struct TandemWorldOverlay : Red::IScriptable {
   }
   // One to switch off goes now (`bodies` of its people here, the nearest's
   // distance, one in the picture), or waits.
-  static bool EntryGoes(std::int32_t index, std::int32_t bodies, float nearest, bool seen) {
+  static bool EntryGoes(std::int32_t index, bool beside, std::int32_t bodies, float nearest,
+                        bool seen) {
     return InRange(index, hostworld::Entries().size()) &&
-           Story::Get().HostOverlay().GoesNow(static_cast<std::uint16_t>(index), bodies, nearest,
-                                              seen);
+           Story::Get().HostOverlay().GoesNow(static_cast<std::uint16_t>(index), beside, bodies,
+                                              nearest, seen);
   }
   static bool EntrySpawner(std::int32_t index) {
     return InRange(index, hostworld::Entries().size()) && hostworld::Entries()[index].spawner;

@@ -1963,7 +1963,8 @@ std::vector<HackEvent> Runtime::TakeHackEvents() {
 
 void Runtime::SubmitLoot(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_lootOutbox.size() < 256)
+  // (Never a claim: unheard, its thing lay there still for the others.)
+  if (m_lootOutbox.size() < 256 || std::holds_alternative<proto::LootTaken>(message))
     m_lootOutbox.push_back(std::move(message));
 }
 
@@ -1975,7 +1976,8 @@ std::vector<proto::Message> Runtime::TakeLootOutbox() {
 
 void Runtime::PushLoot(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_lootInbox.size() < 1024)
+  // (Nor who took what: behind a loading screen nothing reads them.)
+  if (m_lootInbox.size() < 1024 || std::holds_alternative<proto::LootTaken>(message))
     m_lootInbox.push_back(std::move(message));
 }
 
