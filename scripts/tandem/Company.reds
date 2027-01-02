@@ -75,7 +75,8 @@ public class TandemCompany {
       TandemNative.Log(s"company: \((bits & 1) != 0 ? "with the host in its quest" : "on our own")\((bits & 2) != 0 ? ", not there for anybody" : "")");
     }
     this.m_bits = bits;
-    this.Unseen(player, (bits & 2) != 0);
+    // (Down, our V stays unseen as its fall has it: it was shot where it lay.)
+    this.Unseen(player, (bits & 2) != 0 || this.m_unseen && this.Down());
     this.m_card.Tag((bits & 2) != 0 && !this.m_story.Spectate().Watching() ? "Company-Unseen" : "", this.m_story.NameOf(host));
     if (bits & 4) != 0 {
       TandemNative.Log(s"company: the host's quest left our V behind (\(this.m_story.DistanceToHost()) m, \(at.Z - here.Z) m up, a door shut \(shut)): brought along");
@@ -104,15 +105,16 @@ public class TandemCompany {
   // Our V cannot be moved now, or is where the host's picture is.
   // script logic: gathers one answer for core (CompanyAsk.busy), no rule.
   private func Busy(player: ref<PlayerPuppet>, host: Uint32) -> Bool {
-    let revive = TandemRevive.Of(this.m_game);
     let world = this.m_story.World();
-    let held = VehicleComponent.IsMountedToVehicle(this.m_game, player) || TandemTravel.Seated(this.m_game, player) || (IsDefined(revive) && revive.IsDown());
+    let held = VehicleComponent.IsMountedToVehicle(this.m_game, player) || TandemTravel.Seated(this.m_game, player) || this.Down() || PlayerPuppet.GetSceneTier(player) >= 3;
     let away = TandemElsewhere.IsElsewhere(this.m_game, host) || TandemElsewhere.Inside(this.m_game) || (IsDefined(world) && world.GateBetween());
     return held || away || this.m_story.Spectate().Watching() || TandemScreens.Up(this.m_game) || TandemTravel.OnTheWay(this.m_game);
   }
 
   private func Unseen(player: ref<PlayerPuppet>, on: Bool) -> Void {
-    if on && !this.m_unseen && !player.IsInvisible() {
+  // Again when the game shows it meanwhile (the grace after a load over, an
+  // optical camo's end, a revive): it stayed seen with the tag up.
+    if on && !player.IsInvisible() {
       player.SetInvisible(true);
       this.m_unseen = true;
     } else if !on && this.m_unseen {
@@ -131,7 +133,7 @@ public class TandemCompany {
     }
     this.m_bits = 0;
     this.m_card.Clear();
+    this.m_shut = false;
     TandemStory.CompanyClear();
   }
-    this.m_shut = false;
 }
