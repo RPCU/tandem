@@ -220,7 +220,7 @@ public class TandemInteract {
     }
     let data = RPGManager.GetItemData(this.m_game, owner, wrapper.itemId);
     if !TandemLoot.QuestProp(data) {
-      return; // per-player loot: nothing of anyone's quest
+      return; // nothing of anyone's quest: its list's (SharedLoot.reds)
     }
     let record = ItemID.GetTDBID(wrapper.itemId);
     let detail = TDBID.ToNumber(record);
@@ -384,7 +384,7 @@ public class TandemInteract {
     return ItemID.None();
   }
 
-  // Our V takes the guest's item out of our copy (loot is per player: only
+  // Our V takes the guest's item out of our copy (only
   // a quest prop comes here; Loot.reds shares it, and takes a second copy
   // back out).
   private func PerformLoot(object: ref<GameObject>, detail: Uint64, player: ref<PlayerPuppet>) -> Bool {

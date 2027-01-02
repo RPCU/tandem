@@ -90,6 +90,7 @@ add_library(tandem SHARED
   src/combat.cpp
   src/combat_natives.cpp
   src/combat_rules_natives.cpp
+  src/shared_loot_natives.cpp
   src/summons_natives.cpp
   src/sync_natives.cpp
   src/street_natives.cpp

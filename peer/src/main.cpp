@@ -527,6 +527,8 @@ struct Options {
   int tradeAsks{0};
   std::string lootQuest; // "our V" loots one of this record (a quest item), once
   int takeItemsSeconds{-1};
+  std::string lootBody;
+  int lootClaimSeconds{-1};
   int removeCorpsesSeconds{-1};
   // region: how far from the other V we start, how many NPCs of which
   // record we run, when we walk up to it and when we leave them there.
@@ -1313,6 +1315,10 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     item in front of the other player, 5 s after they are there\n"
          "  --take-items N     pick up every world item the others drop, N seconds after it\n"
          "                     appears (the host gives it to the first)\n"
+         "  --loot-body RECORD host: what our NPCs' bodies hold, when a guest asks (the one\n"
+         "                     loot of every player; without it we have no word of them)\n"
+         "  --loot-claim N     host: N seconds after a guest asked about a thing, our V\n"
+         "                     takes the first stack of its list\n"
          "  --remove-corpses N host of a replay: an NPC a guest killed is taken away N\n"
          "                     seconds after its death (its body gone: NpcGone reason 0)\n"
          "  --go-down N        our V goes down N seconds after another player is there: it\n"
@@ -2138,6 +2144,10 @@ Options Parse(int argc, char **argv) {
       options.lootQuest = std::string(value);
     else if (flag == "--take-items")
       options.takeItemsSeconds = Number<int>(value);
+    else if (flag == "--loot-body")
+      options.lootBody = std::string(value);
+    else if (flag == "--loot-claim")
+      options.lootClaimSeconds = Number<int>(value);
     else if (flag == "--remove-corpses")
       options.removeCorpsesSeconds = Number<int>(value);
     else if (flag == "--hit-npcs")
@@ -6768,6 +6778,7 @@ int main(int argc, char **argv) {
   std::optional<std::chrono::steady_clock::time_point> dropAt;
   bool lootedQuest = false;
   std::optional<std::chrono::steady_clock::time_point> lootQuestAt;
+  std::map<tandem::proto::LootKey, std::chrono::steady_clock::time_point> lootClaims;
   std::map<tandem::proto::WorldItemId,
            std::pair<std::chrono::steady_clock::time_point, tandem::proto::WorldItem>>
       toTake;
@@ -7773,6 +7784,30 @@ int main(int argc, char **argv) {
                 toTake[item.id] = {std::chrono::steady_clock::now() +
                                        std::chrono::seconds(options.takeItemsSeconds),
                                    item};
+            } else if constexpr (std::is_same_v<E, tandem::events::LootAsked>) {
+              const auto kind = static_cast<int>(e.what.kind);
+              if (!e.body) {
+                Log("loot {}:{:x}: asked about, not in our world: their list is everyone's", kind,
+                    e.what.id);
+                endpoint->LootAbsent(e.what);
+              } else if (!options.lootBody.empty()) {
+                Log("loot {}:{:x}: asked about, our list: {} x1", kind, e.what.id,
+                    options.lootBody);
+                endpoint->OfferLoot(
+                    {.what = e.what,
+                     .flags = tandem::proto::kLootOwn | tandem::proto::kLootBody,
+                     .stacks = {{.item = {TweakDBID(options.lootBody), 0, 1}, .stats = {}}}});
+              } else {
+                Log("loot {}:{:x}: a body asked about, no word of ours", kind, e.what.id);
+              }
+              if (options.lootClaimSeconds >= 0)
+                lootClaims.try_emplace(e.what, std::chrono::steady_clock::now() +
+                                                   std::chrono::seconds(options.lootClaimSeconds));
+            } else if constexpr (std::is_same_v<E, tandem::events::LootTakenBy>) {
+              if (e.taken.item.quantity > 0)
+                Log("loot {}:{:x}: {:#x} x{} taken by player {}",
+                    static_cast<int>(e.taken.what.kind), e.taken.what.id, e.taken.item.record,
+                    e.taken.item.quantity, e.taken.taker);
             } else if constexpr (std::is_same_v<E, tandem::events::SharedItemFrom>) {
               Log("shared item {:#x} x{} from player {} ({}, npc {})", e.item.item.record,
                   e.item.item.quantity, e.item.player,
@@ -9639,6 +9674,20 @@ int main(int argc, char **argv) {
           Log("claimed world item {} stack {}", item.id, i);
         }
       it = toTake.erase(it);
+    }
+    // --loot-claim: the first stack of each list a guest asked for.
+    for (auto it = lootClaims.begin(); it != lootClaims.end();) {
+      if (now < it->second) {
+        ++it;
+        continue;
+      }
+      if (const auto *stacks = endpoint->Loot().Find(it->first); stacks && !stacks->empty()) {
+        const auto item = stacks->front().item;
+        Log("loot {}:{:x}: our V takes {:#x} x{}", static_cast<int>(it->first.kind), it->first.id,
+            item.record, item.quantity);
+        endpoint->TakeLoot({.what = it->first, .item = item, .refused = 0, .taker = 0});
+      }
+      it = lootClaims.erase(it);
     }
     // --remove-corpses: the bodies of NPCs a guest killed go.
     for (auto it = corpses.begin(); it != corpses.end();) {
