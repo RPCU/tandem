@@ -45,6 +45,8 @@ SAVES = "compatdata/pfx/drive_c/users/steamuser/Saved Games/CD Projekt Red/Cyber
 OUT = Path.home() / ".cache/tandem/heist"
 # What an objective needs beyond going there: where V stands, what it scans.
 SCANS = {"find_entry_point": ((-2203.7, 1790.0, 163.1), (-2203.99, 1792.84, 163.3))}
+# Where V must stand, and look, to be offered an objective's choice.
+STANDS = {"take_control_chip": ((-2201.3, 1783.9, 163.1), (-2199.86, 1784.05, 163.9))}
 PREFER = re.compile(r"let's go|let's do|I'm ready|Ready", re.I)
 RING = [(0, 0), (1.3, 0), (-1.3, 0), (0, 1.3), (0, -1.3), (1.0, 1.0), (-1.0, -1.0), (2.2, 0), (-2.2, 0)]
 F, C, SPACE, ESC = 33, 46, 57, 1
@@ -280,6 +282,12 @@ def play(args):
             jumped = time.time()
             say("   the host scans")
             scan(host, *wants)
+        wants = next((STANDS[k] for k in STANDS if k in goal.split(" | ")[0]), None)
+        if wants and "hubs [" not in shown.get("Hfull", "") and time.time() - max(moved, jumped) > args.jump:
+            jumped = time.time()
+            ask([host], {HOST: ["teleport {} {} {}".format(*wants[0])]}, 1)
+            ask([host], {HOST: ["test story look {} {} {}".format(*wants[1])]}, 0.8)
+            continue
         state = shown.get("Hfull", "")
         hubs = re.search(r"hubs( \[.*\])", state)
         if hubs:
