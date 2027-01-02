@@ -534,6 +534,7 @@ public class TandemTransit {
     if this.m_askedBy != 0u {
       this.Hint(n"PhoneInteract", false, "", inkInputHintHoldIndicationType.Press);
       this.Hint(n"PhoneReject", false, "", inkInputHintHoldIndicationType.Hold);
+      TandemNoticeLine.End("ride");
     }
     if this.m_listening && IsDefined(local) {
       local.UnregisterInputListener(this, n"PhoneInteract");
@@ -718,7 +719,7 @@ public class TandemTransit {
     return GetLocalizedText(key);
   }
 
-  // The HUD's warning line (Text.reds).
+  // A short message (Text.reds).
   public static func Notice(game: GameInstance, key: String, opt a: String, opt b: String) -> Void {
     TandemText.Notice(game, key, a, b);
   }

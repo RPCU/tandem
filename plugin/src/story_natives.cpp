@@ -33,6 +33,7 @@
 #include "tandem/interact.hpp"
 #include "tandem/landing.hpp"
 #include "tandem/lipsync.hpp"
+#include "tandem/listen.hpp"
 #include "tandem/moments.hpp"
 #include "tandem/movement.hpp"
 #include "tandem/owncontent.hpp"
@@ -50,6 +51,7 @@
 #include <format>
 #include <fstream>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -110,6 +112,11 @@ static_assert(alignof(TandemStoryEvent) <= 8, "the script VM aligns struct local
 
 // The host's view of its cutscene, for a guest to show (TandemStory.SceneView).
 // Plain fields only (no Vector4 or Quaternion in a native struct).
+// The host's vehicle this frame, and our camera in the last picture (SpectateCar,
+// SpectateShown); game thread, for one call.
+std::optional<std::pair<proto::Vec3, proto::Quat>> g_rideCar;
+std::optional<proto::Vec3> g_rideShown;
+
 struct TandemSceneView {
   bool on{};
   float x{}, y{}, z{};
@@ -1933,7 +1940,9 @@ struct TandemStory : Red::IScriptable {
     if (story.Private() || !((SpectateOn() && story.Moment().On()) || story.ViewWanted()))
       return;
     const auto now = Runtime::Get().HostNowUs();
-    const scene::CameraView view{{x, y, z}, {i, j, k, r}, fov};
+    scene::CameraView view{{x, y, z}, {i, j, k, r}, fov};
+    if (const auto car = std::exchange(g_rideCar, std::nullopt))
+      scene::RideIn(view, car->first, car->second);
     const bool first =
         story.LastViewUs() == 0 || now < story.LastViewUs() || now - story.LastViewUs() > 1'000'000;
     const bool cut = first || scene::IsCut(story.LastView(), view,
@@ -1948,13 +1957,27 @@ struct TandemStory : Red::IScriptable {
   }
   // Host: some guest watches through our eyes now (its story flags).
   static void SpectateViewWanted(bool wanted) { Story::Get().ViewWanted() = wanted; }
+  // Either, just before MomentCameraSample or SpectateView: the vehicle the host's
+  // V sits in, as our world has it this frame (for that one call).
+  static void SpectateCar(float x, float y, float z, float i, float j, float k, float r) {
+    g_rideCar = {{x, y, z}, {i, j, k, r}};
+  }
+  // Guest, before SpectateView: where our camera was drawn in the last picture.
+  static void SpectateShown(float x, float y, float z) { g_rideShown = {x, y, z}; }
   // Guest, every frame while watching: the host's view to show now.
   static TandemSceneView SpectateView(std::uint32_t inHead) {
     TandemSceneView out;
     scene::CameraView view;
     auto &runtime = Runtime::Get();
     const auto momentUs = inHead != 0 ? runtime.DrawnMomentUs(inHead) : 0;
+    const auto car = std::exchange(g_rideCar, std::nullopt);
+    const auto shown = std::exchange(g_rideShown, std::nullopt);
+    static scene::RideLens lens; // game thread
+    if (!car)
+      lens.Clear();
     if (Story::Get().CameraNow(runtime.HostNowUs(), momentUs, view)) {
+      if (car && view.rides)
+        lens.Put(car->first, car->second, shown ? &*shown : nullptr, view);
       out.on = true;
       out.x = view.position.x;
       out.y = view.position.y;
@@ -1970,9 +1993,11 @@ struct TandemStory : Red::IScriptable {
 
   // The scene our game plays now (its node ran in the last 3 s): 0 none or
   // not known yet, 1 important, 2 private (minor), 3 private (romance).
-  static std::int32_t SceneClass() {
+  // `tier`: our V's now (listen::ClassHold).
+  static std::int32_t SceneClass(std::int32_t tier) {
+    static listen::ClassHold hold; // game thread
     std::string why;
-    return static_cast<std::int32_t>(engine::ClassifyRecentScene(3000, why));
+    return hold.Of(tier, static_cast<std::int32_t>(engine::ClassifyRecentScene(3000, why)));
   }
 
   // Our V is in a private scene: held where it began for the others, its
@@ -3364,6 +3389,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(MomentCameraSample);
   RTTI_METHOD(SpectateViewWanted);
   RTTI_METHOD(SpectateView);
+  RTTI_METHOD(SpectateCar);
+  RTTI_METHOD(SpectateShown);
   RTTI_METHOD(SceneCameraOn);
   RTTI_METHOD(SceneCameraSample);
   RTTI_METHOD(SceneView);

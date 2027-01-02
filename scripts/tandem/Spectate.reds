@@ -186,6 +186,7 @@ public class TandemSpectate {
     }
     this.m_lastScan = now;
     this.m_tier = tier;
+    this.SayWatched();
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return;
@@ -543,14 +544,11 @@ public class TandemSpectate {
         curtain.Close(0.25);
       }
     }
-    // One short notice per moment, and only where the picture would
-    // confuse: a cutscene explains itself, another world has its own
-    // (Elsewhere.reds).
+    // One line per moment: whose eyes these are.
     if !this.m_told {
       this.m_told = true;
-      let about = this.m_why == 3 ? "Spectate-Taken" : this.m_why == 5 ? "Spectate-Missing" : "Company-EyesAbout";
       if IsDefined(this.m_story.Company()) {
-        this.m_story.Company().Card().Show("Company-Eyes", about, name);
+        this.m_story.Company().Card().Show("Company-Eyes", name);
       }
     }
     TandemText.Hint(this.m_game, n"TandemSpectate", TandemOfferKey.Name(), true, TandemText.Get("Spectate-Leave"), inkInputHintHoldIndicationType.Press);
@@ -1035,7 +1033,35 @@ public class TandemSpectate {
     if IsDefined(cameras) && cameras.GetActiveCameraWorldTransform(transform) {
       let at = Transform.GetPosition(transform);
       let q = Transform.GetOrientation(transform);
+      let car: wref<VehicleObject>;
+      if VehicleComponent.GetVehicle(this.m_game, GetPlayer(this.m_game), car) {
+        TandemSpectate.SayCar(car);
+      }
       TandemStory.MomentCameraSample(at.X, at.Y, at.Z, q.i, q.j, q.k, q.r, cameras.GetActiveCameraFOV());
+    }
+  }
+
+  // The vehicle the host's V sits in, as it is in our world this frame.
+  private static func SayCar(car: ref<VehicleObject>) -> Void {
+    if IsDefined(car) {
+      let at = car.GetWorldPosition();
+      let turn = car.GetWorldOrientation();
+      TandemStory.SpectateCar(at.X, at.Y, at.Z, turn.i, turn.j, turn.k, turn.r);
+    }
+  }
+
+  // Guest: its copy, and where our camera was in the last picture (scene::RideLens).
+  private func SayRide() -> Void {
+    let system = TandemSystem.Of(this.m_game);
+    let car = IsDefined(system) ? GameInstance.FindEntityByID(this.m_game, system.CarOf(this.m_story.HostPlayer())) as VehicleObject : null;
+    if !IsDefined(car) {
+      return;
+    }
+    TandemSpectate.SayCar(car);
+    let shown: Transform; // assigned on every path
+    if this.m_cameraLive && GameInstance.GetCameraSystem(this.m_game).GetActiveCameraWorldTransform(shown) {
+      let at = Transform.GetPosition(shown);
+      TandemStory.SpectateShown(at.X, at.Y, at.Z);
     }
   }
 
@@ -1044,6 +1070,7 @@ public class TandemSpectate {
   private func GuestFrame() -> Void {
     // (In its head: the view of the moment its body is drawn at, or its own
     // arms trembled in front of it.)
+    this.SayRide();
     let view = TandemStory.SpectateView(this.m_headHidden ? this.m_story.HostPlayer() : 0u);
     if !view.on {
       // No view yet, or a gap (a loading screen on the host): the last
@@ -1346,7 +1373,8 @@ public class TandemSpectate {
     }
   }
 
-  // Who sees through our eyes, at the top of our HUD while they do.
+  // Who sees through our eyes, a small sign at the top of our HUD while they do
+  // (asked on every tick: it waits for the state to be steady).
   private func SayWatched() -> Void {
     let company = this.m_story.Company();
     if !TandemNative.IsHost() || !IsDefined(company) {
@@ -1356,7 +1384,7 @@ public class TandemSpectate {
     for player in this.m_spectators {
       names += (StrLen(names) > 0 ? ", " : "") + this.m_story.NameOf(player);
     }
-    company.Card().Tag(StrLen(names) > 0 ? "Company-Watched" : "", names);
+    company.Card().Tag(TandemNoticeLine.WatchedSign(StrLen(names) > 0) ? "Company-Watched" : "", names);
   }
 
   private func SeenByNpcs(player: Uint32, seen: Bool) -> Void {

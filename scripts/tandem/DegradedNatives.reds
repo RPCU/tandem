@@ -57,25 +57,38 @@ public native class TandemDegradedRules extends IScriptable {
   public static native func EndsSession(core: Bool, chosen: Bool, over: Bool, fallback: Bool, other: Bool) -> Bool
 }
 
-// The next notice for the HUD's warning line; `has` false: none is due.
+// What to do with the notices on screen now: `gone`, ours taken off first;
+// `has`, then this one shown.
 public native struct TandemNoticeNext {
+  native let gone: Bool;
   native let has: Bool;
-  native let kind: Int32;
+  native let sound: Bool;
   native let seconds: Float;
   native let text: String;
 }
 
-// The HUD's warning line shows one message, and one written over another
-// takes its place unread: each notice gets its time (core/notices.hpp, its
+// What may pop up on the player's screen, and when (core/notices.hpp, its
 // doctests in tests/notices_test.cpp; plugin/src/degraded_natives.cpp;
-// strings.md, "The warning line"). TandemText.Say asks, TandemText.Tick
-// writes the one whose turn has come.
+// strings.md, "Notices"). TandemText.Say says every notice here,
+// TandemText.Tick draws what it hands out.
 public native class TandemNoticeLine extends IScriptable {
-  // True: write it now. False: it waits its turn, repeats what the line
-  // shows, or was dropped behind too many others (logged). Any thread.
-  public static native func Push(key: String, text: String, kind: Int32, seconds: Float, importance: Int32) -> Bool
-  // Every tick (game thread): the notice whose turn has come.
-  public static native func Next() -> TandemNoticeNext
-  // (test reset) nothing waits, the line is free.
+  // 0 in the log only, 1 not by the player's setting (`level`), 2 said
+  // already, 3 it waits for Next, 4 show it now (no tick runs). Any thread.
+  public static native func Push(key: String, text: String, about: String, seconds: Float, level: Int32) -> Int32
+  // Every tick (game thread). True: nothing waits and none is up, no Next.
+  public static native func Idle() -> Bool
+  // `holds`: what the player is in (TandemText.Holds).
+  public static native func Next(holds: Int32) -> TandemNoticeNext
+  // The reason of a family's notice is over (the offer was answered).
+  public static native func End(family: String) -> Void
+  // The small signs at the top, steady: our V unseen in the host's story;
+  // somebody sees through our eyes.
+  public static native func UnseenSign(on: Bool) -> Bool
+  public static native func WatchedSign(on: Bool) -> Bool
+  // The story's line `key` is not one just shown.
+  public static native func CardDue(key: String) -> Bool
+  // (the session's end) the signs and the story's line start anew.
+  public static native func EndSigns() -> Void
+  // (test reset) nothing waits, nothing was said.
   public static native func Clear() -> Void
 }

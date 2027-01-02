@@ -113,6 +113,7 @@ GameObject.OnPhysicalDestructionEvent 1ef2555cb84c 2.51
 GameObject.OnVehicleHit 91d7fdffed77 2.51
 GameObject.PlayVoiceOver d767f7e0cdb3 2.51
 GameObject.ProcessDamagePipeline fa5b5e4631aa 2.51
+GenericNotificationController.OnInitialize fe129e2bafa7 ?
 GrappleBreakFreeDecisions.EnterCondition 2a6c500b5b95 2.51
 GrappleBreakFreeEvents.OnEnter 1433ba50e55f 2.51
 GrappleForceShovePreyEvents.OnEnter 0940d33433e6 2.51
@@ -359,6 +360,7 @@ TrafficLight.OnTrafficLightChangeEvent 597c76315f9c 2.51
 TrafficZebra.OnTrafficLightChangeEvent 2d53a2ecf436 2.51
 TriggerAttackOnNearbyEnemiesEffector.GetClosestEnemies 6da0868ac7f7 ?
 TriggerAttackOnNearbyEnemiesEffector.SendHitEvent 7bf2e645b866 2.51
+UIInGameNotificationQueue.OnUINotification 2227f096a0d5 ?
 UpdateWhistlePosition.Activate 60626fda7bd5 2.51
 UploadFromNPCToPlayerListener.OnStatPoolMaxValueReached 0efb445eef76 2.51
 UploadFromNPCToPlayerListener.OnStatPoolValueChanged e891e558215c 2.51

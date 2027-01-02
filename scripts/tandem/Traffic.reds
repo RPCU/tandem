@@ -64,6 +64,8 @@ public class TandemCar {
   // proto::kTraffic*: 1 parked, 2 police, 4 destroyed, 8 burning, 16 siren,
   // 32 lights, 64 panic, 128 abandoned.
   public let flags: Int32;
+  // The quest's of the game that announced it (proto::kTrafficQuest, 512).
+  public let quests: Bool;
   public let health: Float;
   // Our game runs it (we announced it, or it was handed to us).
   public let mine: Bool;
@@ -841,6 +843,29 @@ public class TandemTraffic {
     return false;
   }
 
+  // Our quest has it: marked so, kept from dying, or held by a scene.
+  private static func OfAQuest(game: GameInstance, body: ref<VehicleObject>) -> Bool {
+    let gods = GameInstance.GetGodModeSystem(game);
+    let id = body.GetEntityID();
+    return body.IsQuest() || body.IsInQuestOrScenePhysicsState() || TandemTraffic.GameKeeps(gods, id, gameGodModeType.Immortal) || TandemTraffic.GameKeeps(gods, id, gameGodModeType.Invulnerable);
+  }
+
+  // A partner's quest's vehicle, still on the street: theirs to board first. A
+  // guest took the wheel of the Delamain before the host got in, and the cab
+  // never left for Konpeki (2027-01-02).
+  public static func PartnersQuests(game: GameInstance, body: EntityID) -> Bool {
+    let traffic = TandemTraffic.Of(game);
+    if !IsDefined(traffic) {
+      return false;
+    }
+    for car in traffic.m_cars {
+      if car.body == body {
+        return car.quests;
+      }
+    }
+    return false;
+  }
+
   // The shared vehicle a body is the proxy of (0: none, or one we run).
   public func ProxyOfBody(body: EntityID) -> Uint32 {
     for car in this.m_cars {
@@ -1035,7 +1060,8 @@ public class TandemTraffic {
     car.record = event.record;
     car.appearance = event.appearance;
     car.spot = event.entity;
-    car.flags = event.flags;
+    car.flags = event.flags & 511;
+    car.quests = (event.flags & 512) != 0;
     car.health = 1.0;
     car.x = event.x;
     car.y = event.y;
@@ -3645,7 +3671,7 @@ public class TandemTraffic {
     known.spot = entity;
     this.NoteSpot(body, entity);
     // (256: a car of the lanes, for whoever runs it next, proto::kTrafficLane.)
-    TandemStreet.SendSpawn(known.id, known.record, known.appearance, entity, at, vehicle.GetWorldOrientation(), known.flags + (lanes ? 256 : 0), racer);
+    TandemStreet.SendSpawn(known.id, known.record, known.appearance, entity, at, vehicle.GetWorldOrientation(), known.flags + (lanes ? 256 : 0) + (TandemTraffic.OfAQuest(this.m_game, vehicle) ? 512 : 0), racer);
     return known;
   }
 

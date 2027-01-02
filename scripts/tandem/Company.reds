@@ -143,11 +143,11 @@ public class TandemCompany {
     }
     this.m_bits = bits;
     this.Unseen(player, (bits & 2) != 0 || this.FellUnseen());
-    this.m_card.Tag((bits & 2) != 0 && !this.m_story.Spectate().Watching() ? "Company-Unseen" : "", this.m_story.NameOf(host));
+    this.m_card.Tag(TandemNoticeLine.UnseenSign((bits & 2) != 0 && !this.m_story.Spectate().Watching()) ? "Company-Unseen" : "", this.m_story.NameOf(host));
     if (bits & 4) != 0 {
       TandemNative.Log(s"company: the host's quest left our V behind (\(this.m_story.DistanceToHost()) m, \(at.Z - here.Z) m up, \(this.m_doors) of its doors shut by us): brought along");
       TandemTravel.BringAlong(this.m_game, host);
-      this.m_card.Show("Company-Along", "Company-AlongAbout", this.m_story.NameOf(host));
+      this.m_card.Show("Company-Along", this.m_story.NameOf(host));
     }
   }
 

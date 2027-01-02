@@ -377,6 +377,11 @@ public abstract class VmStubsTraffic {
   }
 
   // No dissolve here: it goes at its time all the same.
+  public static func GodModeSystem_GetGodModeSources(entID: EntityID, gmType: gameGodModeType) -> array<CName> {
+    let none: array<CName>;
+    return none;
+  }
+
   public static func TandemWheels_DissolveEvent(visible: Bool) -> ref<IScriptable> {
     return null;
   }
@@ -1013,6 +1018,28 @@ public class TandemVmTestTraffic {
       TandemVmAssert(Equals((TandemVmGetInt(s"said flags:\(car.id)") & 256) == 0, parked), "a lane car is told as one");
     }
     TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 4, "all four told");
+  }
+
+  // A partner's quest's cab, still on the street: theirs to board first.
+  public static func TestAQuestsCarIsItsOwners() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    system.m_traffic = traffic;
+    traffic.VmTestStart(10.0, 7u);
+    let cab = VmTraffic.World(8241ul, new Vector4(20.0, 60.0, 0.0, 1.0));
+    cab.vmQuest = true;
+    traffic.VmTestLive(cab);
+    traffic.VmTestLive(VmTraffic.World(8242ul, new Vector4(50.0, 60.0, 0.0, 1.0)));
+    traffic.VmTestShare(system);
+    for car in traffic.VmTestCars() {
+      let quests = car.body == EntityID.FromHash(8241ul);
+      TandemVmAssert(Equals((TandemVmGetInt(s"said flags:\(car.id)") & 512) != 0, quests), "a quest's is told as one");
+      TandemVmAssert(!TandemTraffic.PartnersQuests(GetGameInstance(), car.body), "our own is ours to board");
+      car.quests = quests;
+      TandemVmAssert(Equals(TandemTraffic.PartnersQuests(GetGameInstance(), car.body), quests), "a partner's quest's is not");
+    }
   }
 
   // Another game runs our area: nothing new announced; a crowd car of ours

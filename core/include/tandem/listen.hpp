@@ -34,6 +34,21 @@ inline constexpr std::int32_t kClassNone = 0, // no scene node seen lately, or n
     kClassRomance = 3,                        // a romance partner alone, a joytoy: private
     kClassMarked = 4;                         // a `scene … private` exception: private
 
+// The class of the scene that holds our V, held: once it is the story's, a minor
+// conversation met meanwhile (a street's, driven past) is not ours while the
+// scene keeps our V (tier 2 and up). In the cab to Konpeki one was: the moment was
+// over, and the guest stood on the road (2027-01-02).
+class ClassHold {
+public:
+  std::int32_t Of(std::int32_t tier, std::int32_t kind) {
+    m_story = tier >= 2 && (m_story || kind == kClassImportant);
+    return m_story && kind == kClassMinor ? kClassImportant : kind;
+  }
+
+private:
+  bool m_story{};
+};
+
 // Whether a scene actor's name names a private actor (tandem.ini
 // private_actors; both in any case): as one of its words (runs of letters
 // and digits), never inside one. "Judy_holocall" and "FPP_Panam" name judy

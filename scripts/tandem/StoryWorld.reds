@@ -196,8 +196,12 @@ public class TandemStoryWorld {
   private func Prefabs(isHost: Bool, grouped: Bool) -> Void {
     // The host's world is everywhere, as its nodes and people are: apart too.
     let world = !isHost && TandemWorldOverlay.Overlay();
+    // Our own story's go only once our V stands with the host's: one that
+    // joined from a save inside a quest's interior stood in one of them, and
+    // its floor went under it while its way to the host still loaded.
     let away = this.m_story.DistanceToHost();
-    let count = TandemStory.PrefabsTick(isHost, grouped || world, world && grouped && away >= 0.0 && away < 100.0);
+    let beside = world && grouped && away >= 0.0 && away < 15.0 && !TandemTravel.OnTheWay(this.m_game);
+    let count = TandemStory.PrefabsTick(isHost, grouped || world, beside);
     this.m_unavailable = count < 0;
     if count < 0 {
       if !this.m_unavailableLogged {

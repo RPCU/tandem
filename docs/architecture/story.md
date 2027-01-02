@@ -624,9 +624,8 @@ lifted`); a camera that comes after that lift takes a second short black
       offline); the curtain's own chain is checked four times a second by
       the watch's check (`TandemCurtain.Keep`: before 2026-12-16 only its
       next Close or Open restarted it, and one dropped while black stayed
-      black; read offline). One notice per moment: none for (a) and (b), `Spectate-Taken`
-      for (c), `Spectate-Watching` for (d) and (f), none for (g), `Spectate-Missing` for (e) (in
-      place of `Prefabs-Missing`); the "Stop watching" hint as before.
+      black; read offline). One line per moment, whatever the reason: `Company-Eyes`
+      (`StoryCard.reds`); the "Stop watching" hint as before.
     - **In the host's company** (`company.hpp` `story::Company`, `Company.reds`; the
       user, 2027-01-02: no more moment by moment; not run in game): one rule for
       every quest, checked offline against 1,669 of their steps (`story-audit.md`,
@@ -647,8 +646,9 @@ lifted`); a camera that comes after that lift takes a second short black
         back by Join; only asked to watch then). One that stayed put is with the
         host at any distance, and for 5 min after the quest's hold: the host drives
         to its next place, the guest is brought there. Its HUD says what happens
-        (`StoryCard.reds`): a card as it is brought along or put in the host's eyes,
-        a tag at the top while nobody sees it.
+        (`StoryCard.reds`; `strings.md`, "The story's line and signs"): a soft line as
+        it is brought along or put in the host's eyes, a small sign as nobody sees it
+        any more.
       - _At peace_ (the host not fighting, or held by a scene, tier 3 on; its private
         scenes too) nobody sees a guest with it (its own world: `SetInvisible`; the
         host's people: `Stealth.reds` `OutOfOurStory`), and its strikes, takedowns
@@ -658,8 +658,8 @@ lifted`); a camera that comes after that lift takes a second short black
         (`FistFight`: the ring is the host's alone).
       - _Left behind_, it is **brought beside the host, asked nothing**
         (`TandemTravel.BringAlong`, behind the dark): a door the quest shut (locked
-        or sealed) between the two (`DoorBetween`: on the way, 1.5 m of detour at most), out of sight, the host 8 m off for
-        2 s; such a door within 15 m of our V and the host 30 m off for 6 s; another
+        or sealed) between the two (`DoorBetween`: on the way, 1.5 m of detour at most),
+        out of sight, the host 8 m off for 2 s; such a door within 15 m of our V and the host 30 m off for 6 s; another
         floor (3.5 m up or down, 12 m off) for 8 s after a lift or a ride, 20 s by
         stairs; 80 m for 8 s. Each time 4 m nearer starts the last two over: our V is
         on its way. Once the host's ride or lift stands (a workspot or a scene's
@@ -970,8 +970,9 @@ test watch|play|off`.
     - _Its own story's_ (2027-01-02, not run in game): a prefab that only
       story phases stream in (607 of 3230, `hostworld::StoryPrefabs`), on in
       the guest's world by its own frozen story and not in the host's set, goes
-      off once the guest's V is beside the host's (within 100 m: what the
-      host's world lacks there, nobody stands on), stays off, and comes back
+      off once the guest's V stands with the host's (within 15 m, no travel to it
+      under way: one that joined from a save inside a quest's interior stood in
+      it), stays off, and comes back
       when the host's set has it or the guest's world does (`Mirror::Put`).
       Nothing goes off on a set at the bound.
     - _The layout check_ (once: RTTI sizes of the quests system, the
@@ -1345,8 +1346,9 @@ the engine's way and the game does the rest:
 story entries of this session`). Not run in game since.
    Since 2027-01-02 (not run in game): an entry the host's world never had on
    is the guest's own story's (only story phases switch these, no gig): its
-   people go at once, in sight too (`Overlay::GoesNow`); only one the host's
-   world had waits as above. One entry changes every 0.1 s at most, and the
+   people go at once, in sight too, while its V is within 100 m of the host's
+   (`Overlay::GoesNow`); apart (the host may only not find it from there), and
+   one the host's world had, they wait as above. One entry changes every 0.1 s at most, and the
    host says none before it has looked at each once (some 8 s). The
    catalogue has the 735 population spawners only the story switches as well
    (one NPC or car each: `TANDEM_WORLD_SPAWNER`): a guest switches its own

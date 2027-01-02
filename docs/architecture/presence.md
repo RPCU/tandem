@@ -293,7 +293,9 @@ toggling their root's visibility):
 | ammo and weapon (`WeaponRosterGameController`), input hints (`InputHintManagerGameController`, ours too) | bottom right | no | none |
 | hotkeys (phone, consumable, grenade, `HotkeysWidgetController`), radio toast (`HotkeyCustomRadioWidgetController`) | bottom left | below the list | the list never goes into the bottom 420 units (`BottomClear`): with more entries than fit, it hides ("no room"; 3 partners always fit) |
 | item, XP, level, journal, zone-alert toasts (`ItemsNotificationQueue`, `JournalNotificationQueue`, `LevelUpNotificationQueue`, `ZoneAlertNotificationQueue`) | right side, top centre | no | none |
-| our notices (the warning line) | top centre | no | none |
+| our notices (the game's side notification) | left, by V's health | no | none |
+| the story's line and signs | top centre | no | none |
+| a downed V's countdown (the warning bar) | top centre | no | none |
 | interaction prompts (`InteractionsHubGameController`), stealth indicator (`StealthIndicatorGameController`) | around the crosshair | no | none |
 | vehicle HUD (`hudCarController`: speed, gear) | bottom centre / right | no | none |
 | the whole HUD hidden (cinematic camera, the `Empty` UI context, a taxi ride: `DelamainTaxiSystem` pushes `UIGameContext.DelamainTaxi`) | — | — | when every module we follow (health bar, minimap, quest tracker, found on the HUD layer with Codeware's `GetGameControllers`, again every 2 s) is hidden, the list and the nameplates hide too; one module turned off in the game's settings does not count |

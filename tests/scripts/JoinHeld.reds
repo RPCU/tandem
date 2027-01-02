@@ -165,13 +165,13 @@ public class TandemVmTestJoinHeld {
     travel.VmArrivalWait("the host is nowhere yet", 10.0, 14.0);
     TandemVmEqualStr(TandemVmGetStr("notice"), "", "nothing they can do about it");
     travel.VmArrivalWait("in a vehicle", 10.0, 14.0);
-    TandemVmEqualStr(TandemVmGetStr("notice"), "Travel-WaitVehicle: In Rook's session: get out of the vehicle to go to them", "said");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Travel-WaitVehicle: Get out of the vehicle to go to Rook", "said");
     TandemVmSetStr("notice", "");
     travel.VmArrivalWait("in a vehicle", 10.0, 40.0);
     TandemVmEqualStr(TandemVmGetStr("notice"), "", "once");
     travel.ArriveBeside(5u);
     travel.VmArrivalWait("in a scene", 50.0, 54.0);
-    TandemVmEqualStr(TandemVmGetStr("notice"), "Travel-WaitScene: In Rook's session: you go to them once this scene lets you go", "the next join says its own");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Travel-WaitScene: You go to Rook once this scene is over", "the next join says its own");
   }
 
   private static func Screen(up: Bool) -> Void {
