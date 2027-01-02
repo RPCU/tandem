@@ -308,6 +308,9 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   `TandemText` (notices, hints with the player's own binding, never a key
   name); `task strings:check` (run by `scripts:check`) refuses the rest
   (`docs/architecture/strings.md`).
+- **What pops up is core's table** (`core/src/notices.cpp`, one row per key:
+  its class and family; `strings.md`, "Notices"): a key without a row is only
+  logged. Before adding one: does the player already see it, or did it themselves?
 - Each `scripts/tandem/*Natives.reds` must match its `plugin/src/*natives.cpp`
   exactly (pairs in Layout): `task natives:check` (run by `task deploy`)
   reads every pair; redscript itself never sees the DLL.
@@ -410,7 +413,8 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
   `tandem.ini` switch; `Degradations::Get().Start` in the plugin; an engine
   feature by `engine::FeatureOff`) or a fallback taken for one body
   (`TandemDegraded.Fallback(id, why)`). A log line alone is a silent
-  failure: the registry is what the player (a notice, the status panel),
+  failure: the registry is what the player (the status panel; a notice only for
+  a core one),
   the other players (`proto::Degraded`), the session's start and end lines
   and the tests read. A core id (co-op cannot be right without it) means no
   session. A new id: its catalogue row, its text in `Text.reds`

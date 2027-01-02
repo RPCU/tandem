@@ -295,7 +295,7 @@ without the game); the script applies them (`Scenes.reds`):
 - **One voice per speaker**: a speaker's new line stops its earlier one.
 - **The story's scene keeps its class** while it holds the host's V
   (`listen::ClassHold`): a street vendor's talk driven past in the Delamain took
-  it over, the moment ended and the guest stood on the road (2 rides of 2,
+  it over, the moment ended and the guest stood on the road (3 rides of 3,
   2027-01-02; mended, not run in game since).
 - **Eyes that ride** (`kCameraRides`): in a vehicle the host's view is said from
   that vehicle too, and put in the guest's copy of it (`scene::RideLens`, which

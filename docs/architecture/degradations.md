@@ -59,9 +59,9 @@ still listed, as `unknown id` (and fails every scenario).
 | --- | --- | --- | --- | --- |
 | Session | **none**: nothing is hosted or joined | runs | runs | runs |
 | Log | error when it starts | warning when it starts | warning | warning the first time of an id, debug after |
-| This player | the Co-op page's popup and the notice `Session-CoreOff`; in a session: `Degraded-Off`, then the session is left (`Degraded-CoreEnded`) | notice `Degraded-Off` at its start and at each session's start | notice `Degraded-Chosen` | notice `Degraded-Fallback`, the first time of an id (a passing look: none) |
+| This player | the Co-op page's popup and the notice `Session-CoreOff`; in a session: it is left, with the notice `Degraded-CoreEnded` | nothing over the game (the user, 2027-01-02); logged as `Degraded-Off` at its start and at each session's start | logged as `Degraded-Chosen` | logged as `Degraded-Fallback`, the first time of an id (a passing look: not) |
 | Kept visible | the Co-op page lists only "Write a bug report" | the status panel: "Runs without: …" | "Runs without (your setting): …" | "Hiccup, N time(s): …" |
-| Other players | (no session) | notice `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` (neutral) when it ends and that player is still here 2 s on | notice `Degraded-OtherChosen` (neutral: "NAME plays with this off, by their settings: …"), its status line too | not told |
+| Other players | (no session) | logged as `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` (neutral) when it ends and that player is still here 2 s on | logged as `Degraded-OtherChosen` (neutral: "NAME plays with this off, by their settings: …"), its status line too | not told |
 | A scenario | fails | fails unless `expect_degraded ID` / `allow_fallback ID` | the same | fails unless `allow_fallback ID` |
 
 - **The log**: `degraded: ID is off: REASON` (`is OFF, co-op cannot run
@@ -99,12 +99,16 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   (`protocol_test.cpp`), "…reaches everyone once, late joiners too, and goes
   with it" (`progress_test.cpp`), "referee: what a game runs without is its
   own word, passed on, never back" (`referee_test.cpp`).
-- **On screen** (`Degraded.reds`; its notice and the session's end core's,
+- **On screen**: only what ends or refuses the session (`Session-CoreOff`,
+  `Degraded-CoreEnded`: class `Now`, `strings.md`, "Notices"). The rest never
+  pops up during play: the status panel keeps it, for both players, and the log
+  says it in the notice's words, `(log only)`.
+- **Told** (`Degraded.reds`; its words and the session's end core's,
   `degraded::NoticeOf`, `EndsSession`): `TandemDegradedSay.Tick` every tick of a
-  session shows what `TandemDegraded.TakeNews` queued (a state that started
+  session says what `TandemDegraded.TakeNews` queued (a state that started
   or ended, the first fallback of an id, another player's game), one
   notice at a time: entries of one kind about one game in one sentence, the
-  next 6 s later (the HUD's line shows one message). A passing look, over
+  next 6 s later. A passing look, over
   before its notice would be read or worth less than it, has no notice
   (`degraded::Notices`; the rest as any fallback: log, status panel, tests):
   `arms look`, `clothes late`, `corpse pose` (a dead body's pose stays, but
@@ -123,8 +127,7 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   count too, once `TandemDegraded.Entries` no longer has it (it ended, or
   that player left). Where an id's words say "you", another player's game has
   its own (`Degraded-Theirs-…`). The states
-  that hold are queued again when a session is entered. Its notices are
-  always shown (`TandemText.Importance` 2, whatever `notices` says). The
+  that hold are queued again when a session is entered. The
   status panel (`TandemCoop.StatusLines`, the pause menu's Co-op page and
   `cmd coop status`) keeps a line per entry, solo too.
 
@@ -302,6 +305,7 @@ names of `engine-access.md`.
 | `events dropped` | degraded | fallback | `net_thread.cpp` (`Runtime`, `Combat`, `Regions` and `Activities` queues, their outboxes too; each named with its count; the device words' inbox has its own, `device not matched`) | a queue between the net thread and the game was full and the game was not taking them (no script tick in 2 s and not held behind a loading screen or a pause menu, or 16 times its cap: `consistency::Admit`; consistency.md): its events were dropped; a guest whose inbound combat queue overflowed asks the host's NPCs, world and players again (`Endpoint::AskResync`) |
 | `puppet not driven` | degraded | fallback | `engine/hooks.cpp` | a puppet without a move component |
 | `activity not marked` | degraded | fallback | `OpenWorld.reds` `Apply` (the pin's phase read back is not the one set) | one NCPD activity's pin shows our own state |
+| `glitch missing` | degraded | fallback | `Glitch.reds` `At` (the FX system gave no instance of Johnny's teleport effect for the place a player left or came to) | the body is hidden and comes as before, with the glitch on the body alone |
 | `stranded` | degraded | fallback | `StoryWorld.reds` `StrandTick` (a leave without the trip home, our V past a gate its story keeps shut or in a dropped host's prefab, no join spot and no fast-travel point of ours on its open side) | it stays where it stands |
 | `host entry` | degraded | fallback | `HostWorld.reds` `ApplyEntry` (no such community in our world; one the host's world had, its people near our V or in its picture, once a session: it waits) | a story community entry stands as the guest's own story has it, for now or for good |
 | `host prefabs cut` | degraded | fallback | `plugin/src/story_natives.cpp` `PrefabsTick` (host: more quest prefabs on than `kMaxWorldPrefabs`, 4096; every quest phase of 2.51 together names 3230) | a guest lacks some of the host's quest interiors and props |
@@ -333,6 +337,7 @@ names of `engine-access.md`.
 | `boss grab handed` | degraded | state | `Shots.reds` `HandAttacks` (the owner: a puppet without V's capsule, `Body.reds` `Shape`; 3 of its grabs in a row missed, the capsule never found); chosen: `owner_grab = off` | a boss's grab of another player handed to their game at once: played there only, our boss swings at their body (`bosses.md`, "A boss's grab") |
 | `boss grab missed` | degraded | fallback | `Shots.reds` `WatchGrab` (a grab its owner decided, `kShotAtLanded`, made by our proxy: our V in no workspot 2.5 s later) | the owner's screen shows our V held, ours does not |
 | `held device unshared` | degraded | fallback | `RemoteView.reds` `Sample` (a device the takeover holds that is no sensor device: no aim to share) | its copies do not turn with our V's hands ([`remote-views.md`](remote-views.md)) |
+| `stray lock` | degraded | fallback | `Restrictions.reds` `LiftStray` (once a second on a guest: a restriction, or a quest's own lock on fast travel, for 3 s with none of the reasons of `story::LockLives`; once an effect a session), `Story.reds` `KeepTierFreed` (a scene of its own frozen story that still holds its V after three tries) | the restriction is lifted (the scene's hold is not); what should have lifted it did not ([`story.md`](story.md), "A guest's locks") |
 | `listen hub` | degraded | fallback | `Listen.reds` `HubTick`, from `OnScene` (a listened-in scene held by its owner's choice hub whose options are not on our screen within 2 s: not the host's hub on a guest near it; once a play) | the listener reads the lines and the owner's picks, not its options: an engine limit, the game's one choice widget is the listener's own world's (research `engine/story.md` §13.160; [`scene-replay.md`](scene-replay.md) §14) |
 | `listen face` | degraded | fallback | `Listen.reds` `Tick` (each actor bound to an owner's listen-in scene while our `scene_rigs = off`, once an actor) | the NPC's body follows the owner's scene, its face its own (§14) |
 | `own crowd kept` | degraded | state | `Npcs.reds` `UpdateQuiet`, `KeepCrowd`; chosen: `own_crowd = keep` (the default while the crash in the crowd's walk was fixed, `vehicles.md` §13.194) | inside a higher-ranked player's region our own crowd and traffic are neither turned off, thinned, hidden nor removed: a passer-by or a car may be seen twice |
@@ -392,5 +397,5 @@ substituted`).
   relations do not take on 2.50, `npc state polled`, `body incomplete` at a
   first spawn, `vehicle teleported` for a body the move refuses). Each is
   either fixed, or declared in its scenario with the reason.
-- The texts of the ids were not read in game (lengths in the notice line,
+- The texts of the ids were not read in game (lengths in the status panel,
   the French).

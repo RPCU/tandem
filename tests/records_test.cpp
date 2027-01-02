@@ -57,12 +57,15 @@ TEST_CASE("records: the V's own activities, by id or by tag") {
 
 TEST_CASE("records: a quest ride's hold on the V's seat is the host's own, by its tag") {
   // The quests pass these records' ids (no script names them): the tags say.
-  for (const auto tag :
-       {"NoDriving", "VehicleBlockExit", "VehicleNoInteraction", "VehicleOnlyForward",
-        "VehicleScene", "VehicleFPP", "VehicleNoSummoning", "MetroRide"}) {
+  for (const auto tag : {"NoDriving", "VehicleBlockExit", "VehicleNoInteraction",
+                         "VehicleOnlyForward", "VehicleScene", "VehicleFPP", "MetroRide"}) {
     CAPTURE(tag);
     CHECK(Tagged(tag) == records::kRide);
   }
+  // (No summons: a hold for hours too.)
+  CHECK(Tagged("VehicleNoSummoning") == (records::kRide | records::kLoose));
+  CHECK(Tagged("NoTimeSkip") == records::kLoose);
+  CHECK(Tagged("PhoneNoCalling") == records::kLoose);
   // A record with two of them (GameplayRestriction.VehicleScene's twin with
   // VehicleFPP, 0x23c016ea8a in 2.50's TweakDB) is still only that.
   const std::uint64_t both[] = {records::Tag("VehicleScene"), records::Tag("VehicleFPP"),

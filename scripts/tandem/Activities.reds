@@ -842,6 +842,7 @@ public class TandemActivities {
   private func HidePrompt() -> Void {
     if IsDefined(this.m_prompt) && this.m_prompt.shown {
       this.Hint(false, "");
+      TandemNoticeLine.End("skip");
     }
     this.m_prompt = null;
     if this.m_listening {
@@ -1109,7 +1110,7 @@ public class TandemActivities {
       clothes += s" \(TandemNames.Of(record))";
     }
     let nudity = GameInstance.GetCharacterCustomizationSystem(this.m_game).IsNudityAllowed();
-    TandemNative.Log(s"apartment: scene \(scene) (apartment \(TandemActivity.ApartmentScene(scene)), class \(TandemStory.SceneClass(PlayerPuppet.GetSceneTier(player)))), tier \(PlayerPuppet.GetSceneTier(player)), ours \(TandemActivities.KindName(this.m_kind)) (workspot \(this.m_workspot), device \(this.m_device)), in an interaction \(this.m_inter), joined \(this.m_joined)");
+    TandemNative.Log(s"apartment: scene \(scene) (apartment \(TandemActivity.ApartmentScene(scene)), class \(TandemStory.SceneClass(PlayerPuppet.GetSceneTier(player), TandemStorySystem.NowOf(this.m_game)))), tier \(PlayerPuppet.GetSceneTier(player)), ours \(TandemActivities.KindName(this.m_kind)) (workspot \(this.m_workspot), device \(this.m_device)), in an interaction \(this.m_inter), joined \(this.m_joined)");
     TandemNative.Log(s"apartment: buffs:\(StrLen(buffs) > 0 ? buffs : " none"); clothes shown:\(StrLen(clothes) > 0 ? clothes : " none"); nudity allowed \(nudity)");
   }
 

@@ -21,8 +21,8 @@
 
 #include <chrono>
 #include <mutex>
-#include <optional>
 #include <string>
+#include <vector>
 
 namespace tandem::plugin {
 // One entry of the registry, or one thing to tell the player. Plain fields
@@ -40,11 +40,12 @@ struct TandemDegradedEntry {
 };
 static_assert(alignof(TandemDegradedEntry) <= 8, "the script VM aligns struct locals to 8");
 
-// The next notice for the HUD's warning line (TandemNoticeLine.Next); `has`
-// false: none is due.
+// What to do with the notices on screen now (TandemNoticeLine.Next): `gone`,
+// ours taken off first; `has`, then this one shown.
 struct TandemNoticeNext {
+  bool gone{};
   bool has{};
-  std::int32_t kind{};
+  bool sound{};
   float seconds{};
   Red::CString text;
 };
@@ -57,10 +58,20 @@ std::uint64_t SteadyUs() {
                                         .count());
 }
 
-// The warning line's turns (tandem/notices.hpp). Its own lock, held over no
-// engine call: a notice may be said from any thread.
+// The notices' turns (tandem/notices.hpp). Its own lock, held over no engine
+// call: a notice may be said from any thread.
 std::mutex g_lineMutex;
 notices::Line g_line;
+notices::Sign g_unseen = notices::kUnseenSign;
+notices::Sign g_watched = notices::kWatchedSign;
+notices::Cards g_cards;
+
+std::string Joined(const std::vector<std::string> &keys) {
+  std::string list;
+  for (const auto &key : keys)
+    list += (list.empty() ? "[" : ", [") + key + "]";
+  return list;
+}
 
 TandemDegradedEntry ForScripts(const degraded::Entry &entry, proto::PlayerId player, bool over,
                                bool many = false) {
@@ -171,60 +182,83 @@ struct TandemDegradedRules : Red::IScriptable {
 } // namespace tandem::plugin
 
 namespace tandem::plugin {
-// The HUD's warning line shows one message, and one written over another
-// takes its place unread: Text.reds asks here before it writes the game's
-// message, and each tick for the one whose turn has come (tandem/notices.hpp,
-// its doctests in tests/notices_test.cpp; strings.md, "The warning line").
+// What may pop up, and when: Text.reds says every notice here and draws what
+// `Next` hands out (tandem/notices.hpp, its doctests in
+// tests/notices_test.cpp; strings.md, "Notices").
 struct TandemNoticeLine : Red::IScriptable {
-  // True: write it now. False: it waits its turn (Next), repeats what the
-  // line shows, or was dropped behind kMost others (logged).
-  static bool Push(Red::CString key, Red::CString text, std::int32_t kind, float seconds,
-                   std::int32_t importance) {
+  // notices::Said: 0 in the log only, 1 not by the player's setting (`level`),
+  // 2 said already, 3 it waits for `Next`, 4 show it now (no tick runs).
+  static std::int32_t Push(Red::CString key, Red::CString text, Red::CString about, float seconds,
+                           std::int32_t level) {
     notices::Said said{};
-    std::string lost;
-    std::size_t waiting = 0;
+    std::string dropped;
     {
       std::scoped_lock lock(g_lineMutex);
-      said = g_line.Push(SteadyUs(), {.key = key.c_str(),
-                                      .text = text.c_str(),
-                                      .kind = kind,
-                                      .seconds = seconds,
-                                      .importance = importance,
-                                      .session = Runtime::Get().You()});
-      lost = g_line.Lost();
-      waiting = g_line.Waiting();
+      said = g_line.Push(SteadyUs(),
+                         {.key = key.c_str(),
+                          .text = text.c_str(),
+                          .about = about.c_str(),
+                          .seconds = seconds,
+                          .session = Runtime::Get().You()},
+                         level);
+      dropped = Joined(g_line.Dropped());
     }
-    if (!lost.empty())
-      log::Warn("notices: [{}] never shown: {} newer notices wait for the line", lost, waiting);
-    if (said == notices::Said::Dropped)
-      log::Warn("notices: [{}] never shown: {} notices already wait for the line", key.c_str(),
-                waiting);
-    else if (said == notices::Said::Waits)
-      log::Debug("notices: [{}] waits for the line ({} waiting)", key.c_str(), waiting);
-    return said == notices::Said::Now;
+    if (!dropped.empty())
+      log::Info("notices: {} never shown: newer ones wait", dropped);
+    return static_cast<std::int32_t>(said);
   }
-  // Every tick (game thread): the notice whose turn has come.
-  static TandemNoticeNext Next() {
-    std::optional<notices::Notice> next;
-    std::size_t stale = 0;
+  // Every tick (game thread). True: nothing waits and none is up, no `Next`.
+  static bool Idle() {
+    std::scoped_lock lock(g_lineMutex);
+    return g_line.Idle(SteadyUs());
+  }
+  // `holds`: what the player is in (notices::kTalks and the others).
+  static TandemNoticeNext Next(std::int32_t holds) {
+    notices::Shown shown;
+    std::string dropped;
     {
       std::scoped_lock lock(g_lineMutex);
-      next = g_line.Next(SteadyUs(), Runtime::Get().You());
-      stale = g_line.Stale();
+      shown = g_line.Next(SteadyUs(), Runtime::Get().You(), static_cast<std::uint32_t>(holds));
+      dropped = Joined(g_line.Dropped());
     }
-    if (stale != 0)
-      log::Info("notices: {} waiting notice(s) dropped as past (waited over {} s, or another "
-                "session's)",
-                stale, notices::kWaitUs / 1'000'000);
-    if (!next)
-      return {};
-    log::Debug("notices: [{}] on the line after its wait", next->key);
-    return {.has = true,
-            .kind = next->kind,
-            .seconds = next->seconds,
-            .text = Red::CString(next->text.c_str())};
+    if (!dropped.empty())
+      log::Info("notices: {} never shown: no calm moment came, or it is past", dropped);
+    if (shown.has)
+      log::Info("notices: [{}] on screen for {:.1f} s", shown.what.key, shown.seconds);
+    return {.gone = shown.gone,
+            .has = shown.has,
+            .sound = shown.sound,
+            .seconds = shown.seconds,
+            .text = Red::CString(shown.what.text.c_str())};
   }
-  // (test reset) Nothing waits, the line is free.
+  // The reason of a family's notice is over (the offer was answered).
+  static void End(Red::CString family) {
+    std::scoped_lock lock(g_lineMutex);
+    g_line.End(family.c_str());
+  }
+  // The small signs at the top: our V unseen in the host's story; somebody
+  // sees through our eyes (notices::Sign: steady).
+  static bool UnseenSign(bool on) {
+    std::scoped_lock lock(g_lineMutex);
+    return g_unseen.Up(SteadyUs(), on);
+  }
+  static bool WatchedSign(bool on) {
+    std::scoped_lock lock(g_lineMutex);
+    return g_watched.Up(SteadyUs(), on);
+  }
+  // The story's line `key` is not one just shown.
+  static bool CardDue(Red::CString key) {
+    std::scoped_lock lock(g_lineMutex);
+    return g_cards.Due(SteadyUs(), key.c_str());
+  }
+  // (the session's end) the signs and the story's line start anew.
+  static void EndSigns() {
+    std::scoped_lock lock(g_lineMutex);
+    g_unseen.Reset();
+    g_watched.Reset();
+    g_cards.Clear();
+  }
+  // (test reset) nothing waits, nothing was said.
   static void Clear() {
     std::scoped_lock lock(g_lineMutex);
     g_line.Clear();
@@ -236,15 +270,22 @@ struct TandemNoticeLine : Red::IScriptable {
 } // namespace tandem::plugin
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemNoticeNext, "TandemNoticeNext", {
+  RTTI_PROPERTY(gone);
   RTTI_PROPERTY(has);
-  RTTI_PROPERTY(kind);
+  RTTI_PROPERTY(sound);
   RTTI_PROPERTY(seconds);
   RTTI_PROPERTY(text);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemNoticeLine, "TandemNoticeLine", {
   RTTI_METHOD(Push);
+  RTTI_METHOD(Idle);
   RTTI_METHOD(Next);
+  RTTI_METHOD(End);
+  RTTI_METHOD(UnseenSign);
+  RTTI_METHOD(WatchedSign);
+  RTTI_METHOD(CardDue);
+  RTTI_METHOD(EndSigns);
   RTTI_METHOD(Clear);
 });
 

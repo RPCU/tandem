@@ -121,6 +121,13 @@ constexpr std::array kTags = {
     std::string_view{"VehicleFPP"},
     std::string_view{"VehicleNoSummoning"},
     std::string_view{"MetroRide"},
+    // Kept for hours.
+    std::string_view{"NoTimeSkip"},
+    std::string_view{"NoTimeDisplay"},
+    std::string_view{"NoCrafting"},
+    std::string_view{"NoPhotoMode"},
+    std::string_view{"NoZooming"},
+    std::string_view{"PhoneNoCalling"},
 };
 
 struct Part {
@@ -167,6 +174,13 @@ constexpr std::array kParts = {
     Part{"VehicleFPP", kRide},
     Part{"VehicleNoSummoning", kRide},
     Part{"MetroRide", kRide},
+    Part{"NoTimeSkip", kLoose},
+    Part{"NoTimeDisplay", kLoose},
+    Part{"NoCrafting", kLoose},
+    Part{"NoPhotoMode", kLoose},
+    Part{"NoZooming", kLoose},
+    Part{"PhoneNoCalling", kLoose},
+    Part{"VehicleNoSummoning", kLoose},
 };
 
 std::uint32_t KindsOfName(std::string_view name) {

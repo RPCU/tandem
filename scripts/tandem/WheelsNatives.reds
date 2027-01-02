@@ -330,6 +330,12 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func ControllerDue(mirror: Bool, controlled: Bool, wants: Bool, seatMoving: Bool) -> Bool
   public static native func KeepsBody(mirror: Bool, controlled: Bool, mounted: Bool, inWorkspot: Bool, busy: Bool) -> Bool
   public static native func ArrivalDue(arrivalAt: Float, now: Float) -> Bool
+  // A V that goes to another (Glitch.reds): its player's word jumped; what its
+  // body's jump looks like here (0 plain, 1 hidden then faded in, 2 the glitch);
+  // a guest nobody sees beside the host; our own screen's glitch.
+  public static native func PutThere(metres: Float, seconds: Float) -> Bool
+  public static native func JumpOf(wasPut: Bool, metres: Float, watches: Bool, tier: Int32, hidden: Bool) -> Int32
+  public static native func GlitchOnScreen(watches: Bool, tier: Int32, moment: Bool) -> Bool
   // A puppet's body against its player's word (`want`: 0 on foot, 1 in its
   // seat, 2 out of it to be seated again, 3 the engine's way in or out
   // playing; `seen`: 0 in no vehicle, 1 in its seat's, 2 in another): the

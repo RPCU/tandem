@@ -34,19 +34,30 @@ inline constexpr std::int32_t kClassNone = 0, // no scene node seen lately, or n
     kClassRomance = 3,                        // a romance partner alone, a joytoy: private
     kClassMarked = 4;                         // a `scene … private` exception: private
 
-// The class of the scene that holds our V, held: once it is the story's, a minor
-// conversation met meanwhile (a street's, driven past) is not ours while the
-// scene keeps our V (tier 2 and up). In the cab to Konpeki one was: the moment was
-// over, and the guest stood on the road (2027-01-02).
+// The class of the scene that holds our V (tier 2 and up), held until it lets go.
+// A conversation of ours says its class as it begins (kClassWait): a minor one
+// first met later, or once the scene was the story's, is a street's driven past.
+// In the cab to Konpeki one was taken for ours (3 rides of 3, 2027-01-02; the ride
+// itself said no class): the moment was over, and the guest stood on the road.
 class ClassHold {
 public:
-  std::int32_t Of(std::int32_t tier, std::int32_t kind) {
-    m_story = tier >= 2 && (m_story || kind == kClassImportant);
+  static constexpr float kClassWait = 5.f; // seconds
+  std::int32_t Of(std::int32_t tier, std::int32_t kind, float now) {
+    if (tier < 2) {
+      *this = {};
+      return kind;
+    }
+    if (m_since < 0.f || now < m_since)
+      m_since = now;
+    if (kind == kClassImportant || (kind == kClassMinor && !m_minor && now - m_since > kClassWait))
+      m_story = true;
+    m_minor = m_minor || (kind == kClassMinor && !m_story);
     return m_story && kind == kClassMinor ? kClassImportant : kind;
   }
 
 private:
-  bool m_story{};
+  float m_since{-1.f};
+  bool m_story{}, m_minor{};
 };
 
 // Whether a scene actor's name names a private actor (tandem.ini

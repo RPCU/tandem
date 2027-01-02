@@ -1726,7 +1726,7 @@ TEST_CASE("eyes that ride do not trail a car that is drawn a frame later") {
     const float car = 0.5f * static_cast<float>(frame);
     scene::CameraView view;
     view.rides = true;
-    view.inCar = {0.f, 1.f, 1.f};
+    view.position = {0.f, 1.f, 1.f};
     const proto::Vec3 shown{0.f, was, 1.f};
     lens.Put({0.f, car, 0.f}, {}, frame > 0 ? &shown : nullptr, view);
     off = was - car - 1.f;
@@ -1736,7 +1736,7 @@ TEST_CASE("eyes that ride do not trail a car that is drawn a frame later") {
   CHECK(lens.Lead() == doctest::Approx(1.f).epsilon(0.05));
   // It stops: set where it is, whatever it led by.
   scene::CameraView view;
-  view.inCar = {0.f, 1.f, 1.f};
+  view.position = {0.f, 1.f, 1.f};
   lens.Put({0.f, 59.5f, 0.f}, {}, nullptr, view);
   CHECK(view.position.y == doctest::Approx(60.5f));
 }

@@ -414,8 +414,24 @@ public native class TandemStory extends IScriptable {
   public static native func RestrictHolds(effect: TweakDBID) -> Bool;
   public static native func RestrictOurs(effect: TweakDBID) -> Bool;
   public static native func RestrictInMoment() -> Bool;
+  // A guest's locks with no reason left (core story::Locks): what its V wears
+  // now, a quest's own lock on its fast travel (`travel`, None: none), what it
+  // is about (1 our own story waits, 2 apart, 4 our V is not free, 8 a call is
+  // on, 16 a contest). Those to lift, as indices of `on` (its size: `travel`).
+  public static native func LocksStray(on: array<TweakDBID>, travel: CName, facts: Int32, now: Float) -> array<Int32>;
+  // A guest's seat in the host's calls (core story::GuestCall): the host's call
+  // as told (1 rings, 2 on, else none), all of them or those taken, this one
+  // taken or hung up, what our phone shows now (0 none, 1 rings, 2 on; `busy`:
+  // our own call, or down), and the seat: 1 the host has a call, 2 we listen to
+  // them all, 4 we are in it, 8 we hung up on it.
+  public static native func CallTold(contact: CName, phase: Int32) -> Void;
+  public static native func CallListen(on: Bool) -> Void;
+  public static native func CallTake(inIt: Bool) -> Void;
+  public static native func CallClear(all: Bool) -> Void;
+  public static native func CallShown(busy: Bool, now: Float) -> Int32;
+  public static native func CallSeat() -> Int32;
   public static native func RestrictHostSet() -> array<TweakDBID>;
-  public static native func SceneClass(tier: Int32) -> Int32;
+  public static native func SceneClass(tier: Int32, now: Float) -> Int32;
   public static native func SetPrivate(on: Bool) -> Void;
   public static native func PausePose(player: Uint32, paused: Bool) -> Void;
   public static native func SceneReplay() -> Int32;
@@ -443,7 +459,7 @@ public native class TandemStory extends IScriptable {
   public static native func PostureStage(sceneOn: Bool, sceneTier: Int32, scenePlay: Int32, sceneCamera: Bool, finishing: Bool) -> Void;
   public static native func PostureUpdate(hostMoment: Bool, hostWatch: Bool, hostPrivate: Bool, grouped: Bool, ourAway: Bool, hostElsewhere: Bool, hostTier: Int32, hostRiding: Bool, hostFree: Bool, inVehicle: Bool, cannotLoad: Bool, hostPose: Bool, hostKnown: Bool, hostX: Float, hostY: Float, hostZ: Float, x: Float, y: Float, z: Float) -> Int32;
   public static native func PostureStance() -> Int32;
-  public static native func PostureHolds() -> array<Int32>;
+  public static native func PostureHolds(asked: Bool) -> array<Int32>;
   public static native func PostureOffer() -> Int32;
   public static native func PostureJoinGated() -> Bool;
   public static native func PostureTaken(offer: Int32) -> Void;
@@ -608,13 +624,20 @@ public native class TandemStory extends IScriptable {
   public static native func NearHost(distance: Float) -> Bool;
   // Guest: in the host's story (story::Company): 1 with it, 2 not there for
   // anybody, 4 bring our V beside it now. `placement`: RemotePlacement.
-  public static native func CompanyUpdate(inQuest: Bool, fights: Bool, tier: Int32, known: Bool, hx: Float, hy: Float, hz: Float, x: Float, y: Float, z: Float, shut: Bool, rides: Bool, placement: Int32, busy: Bool, weFight: Bool, now: Float) -> Int32;
+  // `sees`: nothing stands between the two Vs. The story's shut doors by us go
+  // in by CompanyDoor just before.
+  public static native func CompanyDoor(x: Float, y: Float, z: Float) -> Void;
+  public static native func CompanyUpdate(inQuest: Bool, fights: Bool, tier: Int32, known: Bool, hx: Float, hy: Float, hz: Float, x: Float, y: Float, z: Float, sees: Bool, rides: Bool, placement: Int32, busy: Bool, weFight: Bool, now: Float) -> Int32;
+  public static native func CompanyClear() -> Void;
   // A door at `door` lies between the two (story::DoorBetween).
   public static native func DoorBetween(host: Vector4, ours: Vector4, door: Vector4) -> Bool;
-  public static native func CompanyClear() -> Void;
+  // The host is in its quest here and now (story::InQuest): its StoryState, a
+  // ride its scene drives, what its story keeps from its V (`holds`: more than
+  // what it keeps for hours), and metres to its quest's objective (-1: unknown).
+  public static native func InQuest(flags: Int32, tier: Int32, ride: Bool, kept: Bool, holds: Bool, place: Float) -> Bool;
   // Host: a guest's act on one who is not our enemy, while we are at peace in
-  // our quest (story::PeaceRefuses).
-  public static native func PeaceRefuses(inQuest: Bool, fights: Bool, tier: Int32, hostile: Bool) -> Bool;
+  // our quest, on its quest's people, or in its duel (story::PeaceRefuses).
+  public static native func PeaceRefuses(inQuest: Bool, fights: Bool, tier: Int32, duel: Bool, hostile: Bool, quests: Bool) -> Bool;
   // The wheel of a partner's car is nobody's here (story::StoryWheel).
   public static native func StoryWheel(ride: Int32, inQuest: Bool, drove: Bool) -> Bool;
   public static native func HoldsCombat(distance: Float, tier: Int32) -> Bool;

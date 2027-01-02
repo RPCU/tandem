@@ -1478,6 +1478,7 @@ public class TandemRevive {
       return;
     }
     this.m_placeAt = 0.0;
+    TandemGlitch.Ours(this.m_game);
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, this.m_placeTo, TandemYawAngles(this.m_placeYaw));
     TandemLanding.Guard(this.m_game, this.m_placeTo, "a respawn", true, 0u);
     if this.m_placeRelease {
@@ -2675,7 +2676,7 @@ public class TandemRevive {
     return StrLen(name) > 0 ? name : s"player \(p)";
   }
 
-  // The HUD's warning line (Text.reds).
+  // (Text.reds: which of these show, and when.)
   private func Notice(kind: SimpleMessageType, key: String, opt a: String) -> Void {
     TandemText.NoticeAs(this.m_game, kind, 5.0, key, a);
   }

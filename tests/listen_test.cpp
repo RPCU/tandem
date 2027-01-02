@@ -92,14 +92,22 @@ struct Listener {
 
 TEST_CASE("a street's conversation met in a story scene does not take it over") {
   listen::ClassHold hold;
-  CHECK(hold.Of(3, listen::kClassMinor) == listen::kClassMinor); // one of its own
-  CHECK(hold.Of(1, listen::kClassNone) == listen::kClassNone);
-  CHECK(hold.Of(4, listen::kClassImportant) == listen::kClassImportant);
-  CHECK(hold.Of(3, listen::kClassNone) == listen::kClassNone);
-  CHECK(hold.Of(3, listen::kClassMinor) == listen::kClassImportant); // driven past
-  CHECK(hold.Of(3, listen::kClassRomance) == listen::kClassRomance);
-  CHECK(hold.Of(1, listen::kClassMinor) == listen::kClassMinor); // let go
-  CHECK(hold.Of(2, listen::kClassMinor) == listen::kClassMinor);
+  CHECK(hold.Of(1, listen::kClassNone, 1.f) == listen::kClassNone);
+  CHECK(hold.Of(4, listen::kClassImportant, 2.f) == listen::kClassImportant);
+  CHECK(hold.Of(3, listen::kClassNone, 3.f) == listen::kClassNone);
+  CHECK(hold.Of(3, listen::kClassMinor, 4.f) == listen::kClassImportant); // driven past
+  CHECK(hold.Of(3, listen::kClassRomance, 5.f) == listen::kClassRomance);
+  // Let go: the next one is its own, from its start to its end.
+  CHECK(hold.Of(1, listen::kClassMinor, 6.f) == listen::kClassMinor);
+  CHECK(hold.Of(2, listen::kClassNone, 7.f) == listen::kClassNone);
+  CHECK(hold.Of(2, listen::kClassMinor, 8.f) == listen::kClassMinor);
+  CHECK(hold.Of(2, listen::kClassNone, 60.f) == listen::kClassNone); // waiting on its choice
+  CHECK(hold.Of(2, listen::kClassMinor, 90.f) == listen::kClassMinor);
+  // A ride that never said its class, a minute in.
+  CHECK(hold.Of(1, listen::kClassNone, 100.f) == listen::kClassNone);
+  CHECK(hold.Of(3, listen::kClassNone, 101.f) == listen::kClassNone);
+  CHECK(hold.Of(3, listen::kClassMinor, 197.f) == listen::kClassImportant);
+  CHECK(hold.Of(3, listen::kClassMinor, 198.f) == listen::kClassImportant);
 }
 
 TEST_CASE("which scenes are listened in: minor ones; romance, listed and forced ones private") {

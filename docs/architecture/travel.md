@@ -71,7 +71,7 @@ workspot`). Teleported from the seat, V landed still in its workspot
   (scenarios `travel`, `regroup`; `tools/game.sh cmd travel`,
   `regroup [PLAYER]`, `regroup accept|decline|offer`).
 - **A hidden travel of 120 m or less** (`LoadedMetres`) goes behind our own
-  black (`MoveInTheDark`, 0.5.7, not run in game): a guest's Join 49 m off got
+  black (`MoveInTheDark`, 0.5.7, not run in game; "The glitch", below): a guest's Join 49 m off got
   no loading screen and the fast travel's black stayed (2027-01-01).
 - **A join has no limits** (the user, 2027-01-01: "too useful"; those of
   2026-12-26, a fight, guards, the police, 3 minutes, are gone; core's
@@ -152,11 +152,39 @@ workspot`). Teleported from the seat, V landed still in its workspot
   more than 25 m from where it was (a join's arrival, a fast travel, a
   regroup, a respawn) is hidden for the jump (`TandemVisibility` reason
   `arrival`) and fades in at its new place 0.4 s later over 0.8 s, with
-  the animation system's fade: the way the game's phantoms appear
-  (`scene-replay.md`, Johnny: his phantom component's effect, then that
-  fade; a V's body has no phantom component, so no effect of its own).
+  the animation system's fade, both under the glitch below.
   Not while we watch the host's view (`Spectate.reds`). Log: `player N:
 arriving from M m away: hidden for the jump`, then `arrived, faded in`.
+- **The glitch** (`Glitch.reds`; the user, 2027-01-02: "a little animation
+  glitch maybe like Johnny appear"; not run in game; scenario
+  `travel-glitch`): a player that goes to another (a join, an arrival,
+  brought along, a regroup, a respawn) is seen to go and to come as Johnny
+  Silverhand does. Only the game's own effects (research `presence.md`
+  §13.665); nothing is sent, a jump is read from the player's own place.
+  - **The others**, in the tick of the jump: Johnny's teleport effect
+    (`johnny_teleport_start.effect`, 0.17 s, with its sound) where the body
+    stood, the body hidden. 0.4 s later, where it came:
+    `johnny_teleport_end.effect` and `johnny_appear_glitch` on the body
+    (its loop broken after 0.5 s, off after 1 s), the body shown 0.06 s
+    into it. A body built there later (its old one streamed out, a joiner's
+    first) is shown with the same.
+  - **The one who goes**: `fast_travel_glitch` on its own screen, the one the
+    game's scenes lay over their cuts, as it goes and again once the
+    loading screen is over; stopped at 0.82 s, where its strength is back
+    to 0 (it ends by itself at 1.3 s). Within the loaded world once, over
+    our own black (`MoveInTheDark`), which lifts once the landing's guard
+    is over: 0.3 s at least, 1 s at most (was 1 s, then 0.5 s to lift).
+    No status effect, no camera, no control taken.
+  - **When** (core `puppets::PutThere`, `JumpOf`,
+    `GlitchOnScreen`): the player's own word jumped 8 m and more, faster
+    than 60 m/s. Else as before (hidden and faded in past 25 m, nothing
+    within): our own correction of a body, our V in a cinematic (tier 3 and
+    up), a body hidden here. A guest its quest's people do not see
+    shows to the players all the same. None while we watch another's view, nor on our screen
+    as an arrival lands in a moment only the host's view shows.
+  - To look at it: `tools/game.sh cmd glitch partner` (gone, then back) and
+    `glitch ours`; with an effect's name after either, that one
+    (`johnny_sickness_teleport`, `teleport`); `glitch off NAME`.
 - **Landing** (`Landing.reds`, the rule core's `landing::Guard`; the hold
   until the ground is there 2026-12-23, not run in game): a teleport
   of ours, behind the fast travel's loading screen or not, puts V on the

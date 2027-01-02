@@ -187,6 +187,8 @@ constexpr Info kCatalogue[] = {
      "a partner's summoned car has no copy here: it appears when they get in"},
     {"activity not marked", Degraded, Fallback,
      "one NCPD activity's map pin would not take the host's state: it shows our own"},
+    {"glitch missing", Degraded, Fallback,
+     "a player's going to another shows no glitch at the place: the game gave no effect for it"},
     {"stranded", Degraded, Fallback,
      "a guest left where its own story has not opened (past one of its gates, in a prefab of "
      "the host's) with no place of its own to go back to: it stays there"},
@@ -228,6 +230,9 @@ constexpr Info kCatalogue[] = {
      "near it: they break faster than the rest of it"},
     {"held device unshared", Degraded, Fallback,
      "a device in a V's hands is no sensor device: the other games' copies do not turn with it"},
+    {"stray lock", Degraded, Fallback,
+     "a guest's V was kept from something (weapons, phone, movement, fast travel) with no reason "
+     "left: lifted by the net, something else should have"},
     {"listen hub", Degraded, Fallback,
      "a conversation listened in waits on its speaker's choice: its lines and the pick, not the "
      "options"},

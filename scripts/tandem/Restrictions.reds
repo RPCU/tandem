@@ -10,6 +10,11 @@
 //     and restricts it the game's way; it takes off only what it put on;
 //   - the host refuses a guest's hits, takedowns and quickhacks on the
 //     scene's actors while its V is in that moment (a backstop).
+//   - a guest's V free to act wears nothing with no reason left (the user,
+//     2027-01-02: "else a guest can be just locked of everything"): what its
+//     own story, which waits, left on it goes as it arrives (LiftOwn), and
+//     what slips through is looked for once a second (LiftStray; the rule:
+//     core story::Locks). story.md, "A guest's locks".
 // Names checked against the 2.50 scripts (final.reds lines in the comments).
 
 public class TandemRestrictions {
@@ -20,6 +25,9 @@ public class TandemRestrictions {
   private let m_lastScan: Float;
   private let m_restricted: Bool;
   private let m_tier: Int32;
+  // Host: ... one of them is more than a quest keeps for hours; its fist fight.
+  private let m_holds: Bool;
+  private let m_duel: Bool;
   // Host: when a guest's act was last refused for our peace (AtPeace).
   private let m_peaceSaid: Float;
   // Guest: when we last checked the moment, whether its notice was shown,
@@ -28,6 +36,8 @@ public class TandemRestrictions {
   private let m_noticed: Bool;
   private let m_removed: array<TweakDBID>;
   private let m_removedAt: array<Float>;
+  private let m_lastStray: Float;
+  private let m_straySaid: array<TweakDBID>;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -53,7 +63,9 @@ public class TandemRestrictions {
   // travel, nor what its own activity puts on (a body carried, a call, a
   // braindance, a time skip, focus mode, driving in combat, a locker), nor
   // a contest's (a fist fight, a shooting competition: its starter's alone,
-  // the others watch with what they carry, Contests.reds).
+  // the others watch with what they carry, Contests.reds), nor the phone: a
+  // guest's keeps nothing from the host's story, and is how it joins and leaves
+  // the host's calls.
   public static func IsShared(record: wref<StatusEffect_Record>) -> Bool {
     if !TandemRestrictions.IsRestriction(record) {
       return false;
@@ -64,7 +76,8 @@ public class TandemRestrictions {
     // The body or camera held, the V's own activity, its seat in a quest's
     // ride (core's records::KindsOf, by id and tags: TweakDB keeps no
     // names; 1 kMode, 2 kActivity, 128 kRide).
-    return (TandemRestrictions.Kinds(record) & 131) == 0;
+    let kinds = TandemRestrictions.Kinds(record);
+    return (kinds & 131) == 0 && kinds != 4;
   }
 
   // The host's own seat in a ride its quest runs (NoDriving,
@@ -86,11 +99,9 @@ public class TandemRestrictions {
     return TandemRecords.Kinds(record.GetID(), tags);
   }
 
-  // The phone kept away and nothing else (NoPhone, PhoneInterrupted: a save
-  // can hold them for hours of free roam): no moment by itself, and not
-  // shared outside one (a guest's phone was blocked, and a host driving off
-  // was "a moment's ride" its guest was made to watch: 2026-11-22). In a
-  // scene or beside another restriction it is shared like the rest.
+  // The phone kept away (NoPhone, PhoneInterrupted: a save can hold them for
+  // hours of free roam): no moment by itself (a host driving off was "a
+  // moment's ride" its guest was made to watch: 2026-11-22).
   public static func PhoneOnly(record: wref<StatusEffect_Record>) -> Bool {
     return (TandemRestrictions.Kinds(record) & 4) != 0;
   }
@@ -103,7 +114,22 @@ public class TandemRestrictions {
     return (TandemRestrictions.Kinds(record) & 8) != 0;
   }
 
+  // Kept for hours, wherever V goes: the phone, the clock, the summons
+  // (records::kPhone, kLoose).
+  public static func Loose(record: wref<StatusEffect_Record>) -> Bool {
+    return (TandemRestrictions.Kinds(record) & 260) != 0;
+  }
+
   // ---- host ----
+
+  // Our story keeps something from our V; `Holds`: more than what is kept for hours.
+  public func Kept() -> Bool {
+    return this.m_restricted;
+  }
+
+  public func Holds() -> Bool {
+    return this.m_holds;
+  }
 
   // Four times a second (TandemStorySystem.HostTick): the restrictions on
   // our V that a guest beside it shares, sent when they change.
@@ -121,19 +147,18 @@ public class TandemRestrictions {
     GameInstance.GetStatusEffectSystem(this.m_game).GetAppliedEffects(player.GetEntityID(), effects);
     let ids: array<TweakDBID>;
     let sources = "";
-    // One of them is more than the phone kept away; our seat in a quest's
-    // ride is held (not sent: IsRide).
-    let more = false;
+    // Our seat in a quest's ride is held (not sent: IsRide).
     let ride = false;
+    let holds = false;
+    let duel = false;
     for effect in effects {
       let record = effect.GetRecord();
+      let ours = TandemRestrictions.IsRide(record) || TandemRestrictions.IsShared(record);
+      holds = holds || ours && !TandemRestrictions.Loose(record);
+      duel = duel || record.GameplayTagsContains(n"FistFight");
       if TandemRestrictions.IsRide(record) {
         ride = true;
-        more = true;
       } else if TandemRestrictions.IsShared(record) && !ArrayContains(ids, record.GetID()) {
-        if !TandemRestrictions.PhoneOnly(record) {
-          more = true;
-        }
         ArrayPush(ids, record.GetID());
         // Not Codeware's StatusEffect.sourcesData: its elements are class
         // values without a ref, and indexing one in script overwrites the
@@ -153,14 +178,10 @@ public class TandemRestrictions {
     if emptyHands && !ArrayContains(ids, t"GameplayRestriction.NoCombat") {
       ArrayPush(ids, t"GameplayRestriction.NoCombat");
       sources += " GameplayRestriction.NoCombat (hands forced empty)";
-      more = true;
-    }
-    // The phone kept away alone, outside a scene: our own, as in solo.
-    if !more && tier < 2 {
-      ArrayClear(ids);
-      sources = "";
     }
     this.m_restricted = ArraySize(ids) > 0 || ride;
+    this.m_holds = holds;
+    this.m_duel = duel;
     if TandemStory.SendRestrictions(ids) {
       if ArraySize(ids) > 0 {
         TandemNative.Log(s"story: our restrictions for the guests (tier \(tier)):\(sources)");
@@ -225,14 +246,15 @@ public class TandemRestrictions {
   }
 
   // Nobody but our own enemies, while we are at peace in our quest: a guest's
-  // shot in a lobby made it a fight of ours (the user, 2027-01-02).
+  // shot in a lobby made it a fight of ours (the user, 2027-01-02). Our quest's
+  // people never, nor our opponent in a fist fight.
   private func AtPeace(body: ref<ScriptedPuppet>, npc: Uint32, player: Uint32, kind: String) -> Bool {
     let ours = GetPlayer(this.m_game);
     let hostile = !IsDefined(ours) || Equals(GameObject.GetAttitudeBetween(body, ours), EAIAttitude.AIA_Hostile);
-    let refused = TandemStory.PeaceRefuses(this.m_story.OurQuest(), IsDefined(ours) && ours.IsInCombat(), this.m_tier, hostile);
+    let refused = TandemStory.PeaceRefuses(this.m_story.OurQuest(), IsDefined(ours) && ours.IsInCombat(), this.m_tier, this.m_duel, hostile, body.IsQuest());
     if refused && this.Now() - this.m_peaceSaid >= 1.0 {
       this.m_peaceSaid = this.Now();
-      TandemNative.Log(s"story: refused a guest's \(kind) on one at peace with us (player \(player), NPC \(npc))");
+      TandemNative.Log(s"story: refused a guest's \(kind) on one our quest keeps (player \(player), NPC \(npc))");
     }
     return refused;
   }
@@ -257,6 +279,7 @@ public class TandemRestrictions {
     // asked by Spectate.reds just before: grouped, in this world, within the
     // moment's area, not watching it).
     let before = this.Wearing(story);
+    this.CheckHeld(player, holds);
     let apply = TandemStory.RestrictUpdate(holds);
     let weapons = false;
     for effect in apply {
@@ -265,6 +288,7 @@ public class TandemRestrictions {
       }
     }
     this.TakeOffRemoved(player);
+    this.LiftStray(player, story, now);
     // A short notice when the moment first restricts us (once per moment).
     if !TandemStory.RestrictInMoment() && !this.Wearing(story) {
       this.m_noticed = false;
@@ -272,6 +296,102 @@ public class TandemRestrictions {
       this.m_noticed = true;
       let name = story.NameOf(host);
       story.Notice(weapons ? "Story-RestrictHolstered" : "Story-RestrictSlow", name);
+    }
+  }
+
+  // What the ledger holds and our V no longer wears (a fast travel's sweep, a
+  // cleanse, whatever no callback of ours said): put on again below.
+  private func CheckHeld(player: ref<PlayerPuppet>, holds: array<TweakDBID>) -> Void {
+    let wanted = TandemStory.RestrictHostSet();
+    for hold in holds {
+      ArrayPush(wanted, hold);
+    }
+    for effect in wanted {
+      if TandemStory.RestrictHolds(effect) && !StatusEffectSystem.ObjectHasStatusEffect(player, effect) {
+        TandemStory.RestrictGone(effect);
+      }
+    }
+  }
+
+  // ---- guest: nothing without a reason ----
+
+  // Our V does something the game's own restrictions come and go with, or is
+  // not ours to move now: they are judged once it is free.
+  // script logic: gathers one answer for core (LockFacts.busy), no rule.
+  private func Busy(player: ref<PlayerPuppet>) -> Bool {
+    let psm = player.GetPlayerStateMachineBlackboard();
+    let defs = GetAllBlackboardDefs().PlayerStateMachine;
+    let doing = psm.GetBool(defs.Carrying) || psm.GetBool(defs.IsControllingDevice) || psm.GetBool(defs.IsUIZoomDevice) || psm.GetInt(defs.Swimming) != 0 || psm.GetInt(defs.Takedown) != 0;
+    let held = PlayerPuppet.GetSceneTier(player) > 1 || VehicleComponent.IsMountedToVehicle(this.m_game, player) || GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(player);
+    let revive = TandemRevive.Of(this.m_game);
+    let down = player.IsDead() || (IsDefined(revive) && revive.IsDown());
+    let away = TandemElsewhere.Inside(this.m_game) || TandemTravel.OnTheWay(this.m_game) || TandemOptics.Looking(this.m_game) != 0u || this.m_story.WatchesHost();
+    return doing || held || down || away || TandemScreens.Up(this.m_game);
+  }
+
+  // What the rule is asked about (core story::LockFacts).
+  private func Facts(player: ref<PlayerPuppet>, story: ref<TandemStorySystem>) -> Int32 {
+    let facts = story.Mirroring() ? 1 : 0;
+    facts += story.Apart() ? 2 : 0;
+    facts += this.Busy(player) ? 4 : 0;
+    let phone = TandemPhone.Phone(this.m_game);
+    facts += story.InHostCall() || IsDefined(phone) && phone.TandemOwnCallUp() ? 8 : 0;
+    facts += TandemContests.InFight(player) || StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"ShootingRangeCompetition") ? 16 : 0;
+    return facts;
+  }
+
+  // The net under every other rule, once a second: a restriction on a V free to
+  // act with no reason left (or a quest's own lock on its fast travel) is
+  // lifted, and registered: something else should have.
+  private func LiftStray(player: ref<PlayerPuppet>, story: ref<TandemStorySystem>, now: Float) -> Void {
+    if !story.Mirroring() || now - this.m_lastStray < 1.0 && now >= this.m_lastStray {
+      return;
+    }
+    this.m_lastStray = now;
+    let worn = this.Worn(player);
+    let lock = this.TravelLock(player);
+    if ArraySize(worn) == 0 && !IsNameValid(lock) {
+      return;
+    }
+    let stray = TandemStory.LocksStray(worn, lock, this.Facts(player, story), now);
+    for index in stray {
+      if index < ArraySize(worn) {
+        StatusEffectHelper.RemoveStatusEffect(player, worn[index]);
+        this.SayStray(worn[index], TandemNames.Of(worn[index]));
+      } else {
+        FastTravelSystem.ManageFastTravelLock(true, lock, this.m_game);
+        this.SayStray(TDBID.None(), s"lock on fast travel \(NameToString(lock))");
+      }
+    }
+  }
+
+  // The restrictions our V wears, each once.
+  private func Worn(player: ref<PlayerPuppet>) -> array<TweakDBID> {
+    let effects: array<ref<StatusEffect>>;
+    GameInstance.GetStatusEffectSystem(this.m_game).GetAppliedEffects(player.GetEntityID(), effects);
+    let worn: array<TweakDBID>;
+    for effect in effects {
+      let record = effect.GetRecord();
+      if TandemRestrictions.IsRestriction(record) && !ArrayContains(worn, record.GetID()) {
+        ArrayPush(worn, record.GetID());
+      }
+    }
+    return worn;
+  }
+
+  // A quest's own lock on our fast travel (None: none). A restriction's goes
+  // with the restriction.
+  private func TravelLock(player: ref<PlayerPuppet>) -> CName {
+    let travel = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"FastTravelSystem") as FastTravelSystem;
+    return IsDefined(travel) && !StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"BlockFastTravel") ? travel.TandemQuestLock() : n"None";
+  }
+
+  // Registered once each: one that keeps coming back is one fault.
+  private func SayStray(id: TweakDBID, name: String) -> Void {
+    TandemNative.Log(s"story: \(name) lifted: nothing had it on our V any more");
+    if !ArrayContains(this.m_straySaid, id) {
+      ArrayPush(this.m_straySaid, id);
+      TandemDegraded.Fallback("stray lock", s"\(name) on our V with no reason left: lifted");
     }
   }
 
@@ -304,16 +424,18 @@ public class TandemRestrictions {
   }
 
   // The restrictions our own game left on our V, off; the host's moment's
-  // stay. `weapons`: NoCombat alone. How many went.
-  public func LiftOwn(player: ref<PlayerPuppet>, weapons: Bool) -> Int32 {
+  // stay. `weapons`: NoCombat alone, as for a V that does something of its own
+  // (`arrived`: whatever it did, it did elsewhere). How many went.
+  public func LiftOwn(player: ref<PlayerPuppet>, weapons: Bool, arrived: Bool) -> Int32 {
+    let alone = weapons || !arrived && this.Busy(player);
     let effects: array<ref<StatusEffect>>;
     GameInstance.GetStatusEffectSystem(this.m_game).GetAppliedEffects(player.GetEntityID(), effects);
     let lifted = 0;
     for effect in effects {
       let record = effect.GetRecord();
-      if TandemRestrictions.IsRestriction(record) && !TandemStory.RestrictOurs(record.GetID()) && (!weapons || record.GetID() == t"GameplayRestriction.NoCombat") {
+      if TandemRestrictions.IsRestriction(record) && !TandemStory.RestrictOurs(record.GetID()) && (!alone || record.GetID() == t"GameplayRestriction.NoCombat") {
         StatusEffectHelper.RemoveStatusEffect(player, record.GetID());
-        TandemNative.Log(s"story: \(TandemNames.Of(record.GetID())) off, our own opening's");
+        TandemNative.Log(s"story: \(TandemNames.Of(record.GetID())) off, our own story's, which waits");
         lifted += 1;
       }
     }
@@ -349,6 +471,7 @@ public class TandemRestrictions {
     TandemStory.RestrictLift();
     this.TakeOffRemoved(GetPlayer(this.m_game));
     this.m_noticed = false;
+    ArrayClear(this.m_straySaid);
   }
 
   // Our V got a restriction (PlayerPuppet.OnStatusEffectApplied, Story.reds'

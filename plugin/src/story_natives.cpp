@@ -1672,7 +1672,9 @@ struct TandemStory : Red::IScriptable {
     std::vector<std::uint64_t> wanted;
     for (const auto &hold : holds)
       wanted.push_back(hold.value);
-    auto change = kept.Restrictions().Update(kept.Posture().InMoment(), wanted);
+    auto change =
+        kept.Restrictions().Update(kept.Posture().InMoment(), wanted,
+                                   kept.Posture().Answer().beside, Runtime::Get().HostNowUs());
     kept.Removals().insert(kept.Removals().end(), change.remove.begin(), change.remove.end());
     return Ids(change.apply);
   }
@@ -1701,6 +1703,51 @@ struct TandemStory : Red::IScriptable {
   }
   static bool RestrictOurs(Red::TweakDBID effect) {
     return Story::Get().Restrictions().Ours(effect.value);
+  }
+  // Guest, once a second: the restrictions its V wears (and `travel`, a quest's
+  // own lock on fast travel, by its reason) against the reasons there are for
+  // one (story::Locks; facts: 1 our own story waits, 2 apart, 4 our V is not
+  // free, 8 a call is on, 16 a contest). Those to lift, as indices of `on`; its
+  // size for `travel`.
+  static Red::DynArray<std::int32_t> LocksStray(Red::DynArray<Red::TweakDBID> on, Red::CName travel,
+                                                std::int32_t facts, float now) {
+    auto &kept = Story::Get();
+    std::vector<story::LockOn> locks;
+    for (const auto &id : on)
+      locks.push_back({.id = id.value, .held = kept.Restrictions().Holds(id.value)});
+    if (travel.hash != 0)
+      locks.push_back({.id = travel.hash});
+    Red::DynArray<std::int32_t> out;
+    for (const auto index : kept.Locks().Update(locks,
+                                                {.frozen = (facts & 1) != 0,
+                                                 .apart = (facts & 2) != 0,
+                                                 .busy = (facts & 4) != 0,
+                                                 .call = (facts & 8) != 0,
+                                                 .contest = (facts & 16) != 0},
+                                                now))
+      out.PushBack(index);
+    return out;
+  }
+  // Guest: its seat in the host's calls (story::GuestCall, Phone.reds).
+  static void CallTold(Red::CName contact, std::int32_t phase) {
+    Story::Get().GuestCall().Told(contact.hash, phase);
+  }
+  static void CallListen(bool on) { Story::Get().GuestCall().Listen(on); }
+  static void CallTake(bool inIt) {
+    auto &call = Story::Get().GuestCall();
+    inIt ? call.Take() : call.HangUp();
+  }
+  static void CallClear(bool all) { Story::Get().GuestCall().Clear(all); }
+  // 0 none, 1 rings, 2 on.
+  static std::int32_t CallShown(bool busy, float now) {
+    return static_cast<std::int32_t>(Story::Get().GuestCall().Shown(busy, now));
+  }
+  // 1 the host has one, 2 we listen to them all, 4 we are in this one, 8 we
+  // hung up on it.
+  static std::int32_t CallSeat() {
+    const auto &call = Story::Get().GuestCall();
+    return (call.Live() ? 1 : 0) | (call.Listens() ? 2 : 0) | (call.In() ? 4 : 0) |
+           (call.Left() ? 8 : 0);
   }
   static bool RestrictInMoment() { return Story::Get().Posture().InMoment(); }
   static Red::DynArray<Red::TweakDBID> RestrictHostSet() {
@@ -1888,9 +1935,10 @@ struct TandemStory : Red::IScriptable {
   }
   // The records held: indices of the script's list (0 NoCombat, 1
   // Invulnerable, 2 NoMovement, 3 NoCameraControl).
-  static Red::DynArray<std::int32_t> PostureHolds() {
+  // `asked`: our V was only offered the host's eyes, it does not look.
+  static Red::DynArray<std::int32_t> PostureHolds(bool asked) {
     Red::DynArray<std::int32_t> out;
-    for (const auto hold : Story::Get().Posture().Answer().holds)
+    for (const auto hold : Story::Get().Posture().Holds(asked))
       out.PushBack(hold);
     return out;
   }
@@ -1970,13 +2018,18 @@ struct TandemStory : Red::IScriptable {
     scene::CameraView view;
     auto &runtime = Runtime::Get();
     const auto momentUs = inHead != 0 ? runtime.DrawnMomentUs(inHead) : 0;
-    const auto car = std::exchange(g_rideCar, std::nullopt);
+    auto car = std::exchange(g_rideCar, std::nullopt);
+    // (No body of it here: where its stream is drawn.)
+    if (!car)
+      car = runtime.DrawnCar(Story::Get().Host());
     const auto shown = std::exchange(g_rideShown, std::nullopt);
     static scene::RideLens lens; // game thread
     if (!car)
       lens.Clear();
     if (Story::Get().CameraNow(runtime.HostNowUs(), momentUs, view)) {
-      if (car && view.rides)
+      if (view.rides && !car)
+        return out; // nowhere to put it: the last picture stays
+      if (view.rides)
         lens.Put(car->first, car->second, shown ? &*shown : nullptr, view);
       out.on = true;
       out.x = view.position.x;
@@ -1994,10 +2047,10 @@ struct TandemStory : Red::IScriptable {
   // The scene our game plays now (its node ran in the last 3 s): 0 none or
   // not known yet, 1 important, 2 private (minor), 3 private (romance).
   // `tier`: our V's now (listen::ClassHold).
-  static std::int32_t SceneClass(std::int32_t tier) {
+  static std::int32_t SceneClass(std::int32_t tier, float now) {
     static listen::ClassHold hold; // game thread
     std::string why;
-    return hold.Of(tier, static_cast<std::int32_t>(engine::ClassifyRecentScene(3000, why)));
+    return hold.Of(tier, static_cast<std::int32_t>(engine::ClassifyRecentScene(3000, why)), now);
   }
 
   // Our V is in a private scene: held where it began for the others, its
@@ -2781,10 +2834,26 @@ struct TandemStory : Red::IScriptable {
     return story::GuestTier(hostFlags, hostTier, hostAway, ourAway);
   }
   static bool NearHost(float distance) { return story::NearHost(distance); }
+  // The story's shut doors by us, for the next CompanyUpdate (game thread).
+  static std::vector<proto::Vec3> &CompanyDoors() {
+    static std::vector<proto::Vec3> doors;
+    return doors;
+  }
+  static void CompanyDoor(float x, float y, float z) { CompanyDoors().push_back({x, y, z}); }
+  static bool InQuest(std::int32_t flags, std::int32_t tier, bool ride, bool kept, bool holds,
+                      float place) {
+    return story::InQuest({.flags = static_cast<std::uint8_t>(flags),
+                           .tier = tier,
+                           .ride = ride,
+                           .kept = kept,
+                           .holds = holds,
+                           .place = place});
+  }
   static std::int32_t CompanyUpdate(bool quest, bool fights, std::int32_t tier, bool known,
                                     float hx, float hy, float hz, float x, float y, float z,
-                                    bool shut, bool rides, std::int32_t placement, bool busy,
+                                    bool sees, bool rides, std::int32_t placement, bool busy,
                                     bool weFight, float now) {
+    auto &doors = CompanyDoors();
     const bool carried = placement == static_cast<std::int32_t>(movement::Placement::Platform);
     const auto answer = Story::Get().Company().Update({.quest = quest,
                                                        .fights = fights,
@@ -2792,8 +2861,10 @@ struct TandemStory : Red::IScriptable {
                                                        .known = known,
                                                        .host = {hx, hy, hz},
                                                        .ours = {x, y, z},
-                                                       .shut = shut,
-                                                       .moving = rides || carried,
+                                                       .doors = std::exchange(doors, {}),
+                                                       .sees = sees,
+                                                       .moving = rides,
+                                                       .carried = carried,
                                                        .busy = busy,
                                                        .weFight = weFight},
                                                       now);
@@ -2804,8 +2875,14 @@ struct TandemStory : Red::IScriptable {
                               {door.X, door.Y, door.Z});
   }
   static void CompanyClear() { Story::Get().Company().Clear(); }
-  static bool PeaceRefuses(bool quest, bool fights, std::int32_t tier, bool hostile) {
-    return story::PeaceRefuses(quest, fights, tier, hostile);
+  static bool PeaceRefuses(bool quest, bool fights, std::int32_t tier, bool duel, bool hostile,
+                           bool quests) {
+    return story::PeaceRefuses({.quest = quest,
+                                .fights = fights,
+                                .tier = tier,
+                                .duel = duel,
+                                .hostile = hostile,
+                                .quests = quests});
   }
   static bool StoryWheel(std::int32_t ride, bool quest, bool drove) {
     return story::StoryWheel(ride, quest, drove);
@@ -3304,6 +3381,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(RestrictHolds);
   RTTI_METHOD(RestrictOurs);
   RTTI_METHOD(RestrictInMoment);
+  RTTI_METHOD(LocksStray);
+  RTTI_METHOD(CallTold);
+  RTTI_METHOD(CallListen);
+  RTTI_METHOD(CallTake);
+  RTTI_METHOD(CallClear);
+  RTTI_METHOD(CallShown);
+  RTTI_METHOD(CallSeat);
   RTTI_METHOD(RestrictHostSet);
   RTTI_METHOD(SceneClass);
   RTTI_METHOD(SetPrivate);
@@ -3428,6 +3512,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(NearHost);
   RTTI_METHOD(HoldsCombat);
   RTTI_METHOD(HoldsGod);
+  RTTI_METHOD(CompanyDoor);
+  RTTI_METHOD(InQuest);
   RTTI_METHOD(CompanyUpdate);
   RTTI_METHOD(CompanyClear);
   RTTI_METHOD(DoorBetween);

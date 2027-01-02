@@ -1212,7 +1212,7 @@ public class TandemSystem extends ScriptableSystem {
       chosen = TandemNative.JoinByHost(this.m_afterTarget);
     }
     if !chosen {
-      TandemCoop.Notice(this.GetGameInstance(), "Popup-NeedsRelay");
+      TandemCoop.Notice(this.GetGameInstance(), "Session-NeedsRelay");
     } else if kind > 1 {
       TandemNative.ChooseArrival();
     }
@@ -2089,7 +2089,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     // Bodies someone sat in that a session left over, session or not.
     this.Leftovers().Sweep(this, this.Now());
-    // The warning line's waiting notices, each in its turn, session or not
+    // The waiting notices, each in its turn, session or not
     // (Text.reds).
     TandemText.Tick(this.GetGameInstance());
     if !this.m_inGame {

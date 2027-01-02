@@ -108,15 +108,19 @@ public class TandemStorySystem extends ScriptableSystem {
   // events of a join over before it ended dropped (EndOpening).
   private let m_openingSince: Float;
   private let m_openingHeld: Bool;
-  // Our V arrived with its opening frozen under it: freed once
-  // (FreeFromOpening).
-  private let m_openingFrees: Bool;
+  // What our own story, frozen under our V, left on it: taken off as it arrives
+  // beside the host (FreeFromOurStory), still owed, since when.
+  private let m_ownFrees: Bool;
+  private let m_ownFreesAt: Float;
   // The save of a new V before it joins, and whether it has none.
   private let m_newVSave: ref<TandemNewVSave>;
   private let m_newVUnsaved: Bool;
-  // Freed since (sim time; 0: no such V), and when last looked at.
-  private let m_openingFreed: Float;
-  private let m_openingLooked: Float;
+  // Freed since (sim time; 0: not yet), when last looked at, the tier its own
+  // scene held it at, and how often that was let go again.
+  private let m_ownFreed: Float;
+  private let m_ownLooked: Float;
+  private let m_ownTier: Int32;
+  private let m_ownTries: Int32;
   private let m_openingFreeSince: Float;
   private let m_openingLong: Bool;
   private let m_openingTold: Bool;
@@ -161,6 +165,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_ourFlags: Int32;
   private let m_lastFlagsCheck: Float;
   private let m_effects: array<TweakDBID>;
+  private let m_hostEffects: array<TweakDBID>;
   // Johnny or Songbird around our V (theirs, or a proxy of the host's).
   private let m_companions: String;
   // Private scenes (design §2.12): ours (and its class: 2 minor, 3 romance),
@@ -677,7 +682,6 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_newVSave.Stop();
     }
     if hold {
-      this.m_openingFrees = true;
       let held = (this.HoldOwn() || this.m_frozen) ? "frozen" : "not frozen: no freeze";
       TandemNative.Log(s"quest: the new V's opening: \(why): own quests held (\(held)), the session's story joined");
       return;
@@ -690,51 +694,83 @@ public class TandemStorySystem extends ScriptableSystem {
     TandemNative.Log(s"quest: the new V's opening watched no more: \(why), its own story untouched");
   }
 
-  // A new V beside the host (Travel.reds Arrived): what its frozen opening
-  // still holds it with goes, for nothing of that opening would lift it. The
-  // trip took its restrictions off as it began, but the opening's scene plays
-  // on under the freeze: NoCombat was back 23 s later and V stood at tier 2
-  // (walk, empty hands) for the rest of the session (2026-12-31). The host's
-  // moment's own effects stay (Restrictions.reds' ledger).
-  public func FreeFromOpening() -> Void {
-    if !this.m_openingFrees {
-      return;
-    }
-    this.m_openingFrees = false;
+  // Our V beside the host (Travel.reds Arrived; with no trip, a moment after the
+  // join): what its own frozen story still holds it with goes, for nothing of
+  // that story would lift it. The trip took its restrictions off as it began, but
+  // a new V's opening plays on under the freeze: NoCombat was back 23 s later and
+  // V stood at tier 2 (walk, empty hands) for the rest of the session
+  // (2026-12-31); a save made in the middle of a mission or a talk does the same.
+  // The host's moment's own effects stay (Restrictions.reds' ledger).
+  public func FreeFromOurStory(arrived: Bool) -> Void {
     let player = GetPlayer(this.GetGameInstance());
-    if !IsDefined(player) || !this.m_frozen {
+    if !this.m_ownFrees || !IsDefined(player) || !this.m_frozen {
       return;
     }
-    this.m_openingFreed = MaxF(this.Now(), 0.001);
-    this.m_openingLooked = this.Now();
-    let lifted = this.m_restrictions.LiftOwn(player, false);
+    this.m_ownFrees = false;
+    this.m_ownFreed = MaxF(this.Now(), 0.001);
+    this.m_ownLooked = this.Now();
+    this.m_ownTries = 0;
+    let lifted = this.m_restrictions.LiftOwn(player, false, arrived);
+    // (No trip: a scene begun since the join is our V's own doing.)
     let tier = PlayerPuppet.GetSceneTier(player);
-    if tier == 2 {
-      // As a scene gives V its tier: the state machine's lasting parameter.
-      let free = new SceneTier();
-      free.SetTierData(new SceneTier1Data());
-      let event = new PSMPostponedParameterScriptable();
-      event.id = n"SceneTier";
-      event.value = free;
-      event.aspect = gamestateMachineParameterAspect.Permanent;
-      player.QueueEvent(event);
+    this.m_ownTier = arrived || tier == this.m_ownTier ? tier : 0;
+    this.FreeTier(player);
+    TandemNative.Log(s"story: our V freed from its own story, which waits (\(lifted) restriction(s) off, scene tier \(tier))");
+  }
+
+  // As a scene gives V its tier: the state machine's lasting parameter. Not a
+  // cutscene's (5): its camera is the scene's.
+  private func FreeTier(player: ref<PlayerPuppet>) -> Void {
+    if this.m_ownTier < 2 || this.m_ownTier > 4 {
+      return;
     }
-    TandemNative.Log(s"story: our V freed from its frozen opening (\(lifted) restriction(s) off, scene tier \(tier))");
+    let free = new SceneTier();
+    free.SetTierData(new SceneTier1Data());
+    let event = new PSMPostponedParameterScriptable();
+    event.id = n"SceneTier";
+    event.value = free;
+    event.aspect = gamestateMachineParameterAspect.Permanent;
+    player.QueueEvent(event);
   }
 
   // Kept so once a second: what comes back in the first half minute (the
   // arrival's own loading), and NoCombat for as long as its quests wait: a
-  // new V could take no weapon out 5 min after it arrived (2026-12-31), and
-  // a frozen story never lifts it.
+  // new V could take no weapon out 5 min after it arrived (2026-12-31). The
+  // rest is Restrictions.reds' LiftStray.
+  // script logic: one clock of the arrival's first half minute; whether a lock
+  // has a reason is core's (story::Locks).
   private func KeepFreed(now: Float) -> Void {
-    if this.m_openingFreed <= 0.0 || !this.m_frozen || now - this.m_openingLooked < 1.0 {
+    if !this.m_frozen || this.m_apart || now - this.m_ownLooked < 1.0 && now >= this.m_ownLooked {
       return;
     }
-    this.m_openingLooked = now;
-    let player = GetPlayer(this.GetGameInstance());
-    if IsDefined(player) {
-      this.m_restrictions.LiftOwn(player, now - this.m_openingFreed > 30.0);
+    this.m_ownLooked = now;
+    if this.m_ownFrees && now - this.m_ownFreesAt > 10.0 && !TandemTravel.OnTheWay(this.GetGameInstance()) {
+      this.FreeFromOurStory(false);
     }
+    let player = GetPlayer(this.GetGameInstance());
+    if !IsDefined(player) || this.m_ownFreed <= 0.0 {
+      return;
+    }
+    this.m_restrictions.LiftOwn(player, now - this.m_ownFreed > 30.0, false);
+    if this.m_ownTier > 1 {
+      this.KeepTierFreed(player);
+    }
+  }
+
+  // The scene that held our V as it came still does: let go again, three times;
+  // then it is said.
+  private func KeepTierFreed(player: ref<PlayerPuppet>) -> Void {
+    if PlayerPuppet.GetSceneTier(player) != this.m_ownTier {
+      this.m_ownTier = 0;
+      return;
+    }
+    this.m_ownTries += 1;
+    if this.m_ownTries <= 3 {
+      this.FreeTier(player);
+      return;
+    }
+    TandemDegraded.Fallback("stray lock", s"a scene of our own story still holds our V (tier \(this.m_ownTier))");
+    this.m_ownTier = 0;
   }
 
   private func ReleaseEarly() -> Void {
@@ -1138,8 +1174,9 @@ public class TandemStorySystem extends ScriptableSystem {
     return this.m_company;
   }
 
-  // Guest: the host is in its quest now: a moment of it (16), its quest's hold on
-  // fast travel (128), or what it keeps from the host's V; never a private scene.
+  // Guest: a quest holds the host, near its objective or not: a moment of it (16),
+  // its hold on fast travel (128), or what it keeps from the host's V; never a
+  // private scene. (Whether it is in it here and now: Company.reds.)
   public func HostsQuest() -> Bool {
     let flags = this.StoryFlagsOf(this.m_host);
     let kept = TandemStory.RestrictHostSet();
@@ -1147,9 +1184,9 @@ public class TandemStorySystem extends ScriptableSystem {
     return hold && (flags & 8) == 0 && this.Grouped();
   }
 
-  // Host: ours is (the same signs).
+  // Host: our V is in its quest, here and now (core's rule).
   public func OurQuest() -> Bool {
-    return (this.m_ourFlags & 144) != 0 && (this.m_ourFlags & 8) == 0;
+    return this.m_company.OurQuest(this.m_ourFlags, this.m_ourTier, this.m_restrictions);
   }
 
   public func PhoneOf() -> ref<TandemPhone> {
@@ -1158,6 +1195,22 @@ public class TandemStorySystem extends ScriptableSystem {
 
   public func InHostCall() -> Bool {
     return IsDefined(this.m_phone) && this.m_phone.Presenting();
+  }
+
+  // We hung up on the host's call (Phone.reds).
+  public func LeftHostCall() -> Bool {
+    return IsDefined(this.m_phone) && this.m_phone.Left();
+  }
+
+  // The host's call came onto our phone, or went off it: its lines and its
+  // voices with it, where they are now.
+  public func CallTurned(on: Bool) -> Void {
+    if IsDefined(this.m_dialogue) {
+      this.m_dialogue.CallTurned(on);
+    }
+    if IsDefined(this.m_scenes) {
+      this.m_scenes.CallTurned(on);
+    }
   }
 
   // The host is in a private scene (design §2.12): its lines and hubs are
@@ -1248,7 +1301,7 @@ public class TandemStorySystem extends ScriptableSystem {
     return IsDefined(system) ? system.PuppetOf(player) : null;
   }
 
-  // The HUD's warning line (Text.reds).
+  // A short message (Text.reds).
   public func Notice(key: String, opt a: String, opt b: String) -> Void {
     TandemText.Notice(this.GetGameInstance(), key, a, b);
   }
@@ -1415,7 +1468,7 @@ public class TandemStorySystem extends ScriptableSystem {
           break;
         case 48:
           // The host passed a point of no return: said once a session (GuestJoin), in the
-          // warning line (story-coop.md, decision 5).
+          // short message (story-coop.md, decision 5).
           if !this.m_isHost && !this.m_noReturnTold {
             this.m_noReturnTold = true;
             TandemNative.Log("story: the host passed a point of no return: the ending follows, its credits send us home");
@@ -1739,6 +1792,8 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   private func GuestJoin() -> Void {
+    // (Back after a lost line: freed already, and what it does now is its own.)
+    let back = this.m_waiting;
     if this.m_waiting {
       this.m_waiting = false;
       this.SayAgain();
@@ -1783,6 +1838,9 @@ public class TandemStorySystem extends ScriptableSystem {
         TandemNative.Log("story: own quests not frozen (tandem.ini quest_freeze = on, or a layout mismatch): the host's journal and texts are not mirrored; calls, lines, hubs and rewards are");
       }
     }
+    this.m_ownFrees = !back;
+    this.m_ownFreesAt = this.Now();
+    this.m_ownTier = PlayerPuppet.GetSceneTier(player);
     // (Our flags by the next check: a host joined again has none of ours.)
     TandemStory.SendState(PlayerPuppet.GetSceneTier(player), 0);
     this.m_ourFlags = 0;
@@ -1802,6 +1860,7 @@ public class TandemStorySystem extends ScriptableSystem {
     // Whether we watch the host's moment first: the holds follow it.
     this.m_spectate.GuestTick(this.Now());
     this.UpdateHolds();
+    this.FollowEffects();
     this.KeepFreed(this.Now());
     this.m_scenes.GuestTick(this.Now());
     this.m_phone.GuestTick();
@@ -2251,7 +2310,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private func GuestWait() -> Void {
     TandemNative.Log("story: our line is lost: waiting in the host's world");
     this.m_waiting = true;
-    this.m_phone.Close();
+    this.m_phone.Leave(false);
     this.m_dialogue.Close();
     if IsDefined(this.m_guestNotes) {
       this.m_guestNotes.Forget();
@@ -2344,7 +2403,8 @@ public class TandemStorySystem extends ScriptableSystem {
   // Leaving (we quit, or the host is gone): close what the mirrors opened,
   // put the journal back, resume our own quests, unlock saving.
   private func GuestLeave() -> Void {
-    this.m_openingFreed = 0.0;
+    this.m_ownFreed = 0.0;
+    this.m_ownFrees = false;
     TandemNative.Log("story: leaving the host's story");
     // The host's quest props first: our own quests test our inventory.
     this.RemoveSessionItems();
@@ -2352,7 +2412,7 @@ public class TandemStorySystem extends ScriptableSystem {
     if IsDefined(this.m_own) {
       this.m_own.Leave(this.Now());
     }
-    this.m_phone.Close();
+    this.m_phone.Leave(true);
     this.m_dialogue.Close();
     if IsDefined(this.m_guestNotes) {
       this.m_guestNotes.Forget();
@@ -2487,7 +2547,7 @@ public class TandemStorySystem extends ScriptableSystem {
     let records = [t"GameplayRestriction.NoCombat", t"BaseStatusEffect.Invulnerable", t"GameplayRestriction.NoMovement", t"GameplayRestriction.NoCameraControl"];
     let holds: array<TweakDBID>;
     let asked = this.m_spectate.Asking();
-    for hold in TandemStory.PostureHolds() {
+    for hold in TandemStory.PostureHolds(asked) {
       // (Only asked to watch: our V is not parked, the weapons' hold alone.)
       // (Watching with our V left standing: still, and as easily hurt as ever.)
       if hold == 0 || !asked && (hold != 1 || !this.m_spectate.Watching() || this.m_spectate.Gone()) {
@@ -2691,28 +2751,42 @@ public class TandemStorySystem extends ScriptableSystem {
     }
   }
 
-  // Guest: the host's V glitches; near it (30 m), ours does too, as long as
-  // the host's does.
+  // Guest: the host's V glitches; near it (30 m, 35 to leave), ours does too, as
+  // long as the host's does.
   private func OnHostEffect(effect: TweakDBID, applied: Bool) -> Void {
     if !this.IsGuest() {
       return;
     }
+    if !applied {
+      ArrayRemove(this.m_hostEffects, effect);
+    } else if !ArrayContains(this.m_hostEffects, effect) {
+      ArrayPush(this.m_hostEffects, effect);
+    }
+    this.FollowEffects();
+  }
+
+  // Each tick: walked off, they go at once (one came on beside the host stayed on
+  // a guest across the city until the host's ended); back beside it, they are on.
+  private func FollowEffects() -> Void {
     let player = GetPlayer(this.GetGameInstance());
-    if !IsDefined(player) {
+    if !IsDefined(player) || ArraySize(this.m_hostEffects) + ArraySize(this.m_effects) == 0 {
       return;
     }
-    if applied {
-      let distance = this.DistanceToHost();
-      if !TandemStory.NearHost(distance) || ArrayContains(this.m_effects, effect) {
-        return;
+    let metres = this.DistanceToHost();
+    let worn = this.m_effects;
+    for effect in worn {
+      if !ArrayContains(this.m_hostEffects, effect) || !TandemStory.NearHost(metres - 5.0) && !TandemStory.NearHost(metres) {
+        ArrayRemove(this.m_effects, effect);
+        StatusEffectHelper.RemoveStatusEffect(player, effect);
+        TandemNative.Log(s"story: effect \(TandemNames.Of(effect)) over");
       }
-      ArrayPush(this.m_effects, effect);
-      StatusEffectHelper.ApplyStatusEffect(player, effect);
-      TandemNative.Log(s"story: effect \(TandemNames.Of(effect)) with the host");
-    } else if ArrayContains(this.m_effects, effect) {
-      ArrayRemove(this.m_effects, effect);
-      StatusEffectHelper.RemoveStatusEffect(player, effect);
-      TandemNative.Log(s"story: effect \(TandemNames.Of(effect)) over");
+    }
+    for effect in this.m_hostEffects {
+      if !ArrayContains(this.m_effects, effect) && TandemStory.NearHost(metres) {
+        ArrayPush(this.m_effects, effect);
+        StatusEffectHelper.ApplyStatusEffect(player, effect);
+        TandemNative.Log(s"story: effect \(TandemNames.Of(effect)) with the host");
+      }
     }
   }
 
@@ -2724,6 +2798,7 @@ public class TandemStorySystem extends ScriptableSystem {
       }
     }
     ArrayClear(this.m_effects);
+    ArrayClear(this.m_hostEffects);
   }
 
   // ---- private scenes (design §2.12) ----
@@ -2746,7 +2821,9 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     this.m_lastPrivateCheck = this.Now();
     this.LookedAt(tier);
-    let kind = tier >= 2 ? TandemStory.SceneClass(tier) : 0;
+    // (Asked out of a scene too: what it holds of the last one goes.)
+    let seen = TandemStory.SceneClass(tier, this.Now());
+    let kind = tier >= 2 ? seen : 0;
     this.m_classKnown = kind != 0;
     // Our V undressed by its quest (StoryUndress, below) forces it private
     // while it lasts, as `story private on` does.

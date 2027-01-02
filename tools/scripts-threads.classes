@@ -61,6 +61,7 @@ ForceMoveInCombatEffector < Effector < IScriptable
 ForceMoveInCombatWhistleEffector < ForceMoveInCombatEffector < Effector < IScriptable
 FullscreenVendorGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 GameObject < GameEntity < Entity < IScriptable
+GenericNotificationController < gameuiGenericNotificationReceiverGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 GrappleBreakFreeDecisions < GrappleStandEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 GrappleBreakFreeEvents < GrappleStandEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 GrappleForceShovePreyEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
@@ -172,6 +173,7 @@ TimeskipGameController < inkGameController < worlduiIGameController < inkIGameCo
 TrafficLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 TrafficZebra < TrafficLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 TriggerAttackOnNearbyEnemiesEffector < Effector < IScriptable
+UIInGameNotificationQueue < gameuiGenericNotificationGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 UpdateWhistlePosition < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 UploadFromNPCToPlayerListener < QuickHackUploadListener < ActionUploadListener < CustomValueStatPoolsListener < ScriptStatPoolsListener < IStatPoolsListener < IScriptable
 VehicleComponent < ScriptableDeviceComponent < DeviceComponent < GameComponent < IComponent < IScriptable

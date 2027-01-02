@@ -31,7 +31,7 @@ expect 'coop notice: Joined tandem-peer.s session \[Session-JoinedOf\]' 150
 cmd coop leave
 expect 'coop: left the session' 10
 # Back in our own world: the save it can make now, offered in words.
-expect 'coop notice: Back in your own world\. Your V keeps all it earned in tandem-peer.s game.*\[Saves-Offer\]' 60
+expect 'coop notice: Home from tandem-peer.s city\. Save to keep what your V earned. \[Saves-Offer\]' 60
 # The next time: the host in Join a game, our V from last time first.
 cmd exit menu anyway
 expect 'exit: to the main menu' 15

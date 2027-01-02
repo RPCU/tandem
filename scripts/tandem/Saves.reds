@@ -519,6 +519,7 @@ public class TandemSaves {
 
   private func EndOffer() -> Void {
     TandemText.Hint(this.m_game, n"TandemSaveOffer", n"QuickSave", false, "", inkInputHintHoldIndicationType.Press);
+    TandemNoticeLine.End("home");
     this.m_offering = false;
   }
 

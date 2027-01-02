@@ -211,9 +211,26 @@ signals dropped`: more than 4096 held, or a give-back that could not
     placed again (`story::PinLost`). Host
     state: in the story digest and the joiner's resync.
   - _Calls and texts_ (`Phone.reds`): the host's `PhoneSystem` phases go to
-    every phone; a guest presents them through its own `PhoneSystem`
-    (ringtone, incoming widget, audio call with the caller's portrait) with
-    its phone facts held back. Anyone answers: the first answer wins
+    every guest, whose seat in the call is its own (core `story::GuestCall`,
+    `guest_call_test.cpp`; the user, 2027-01-02: "guests can hangup whenever and
+    come back whenever"; `story-call-guest`, not run in game). It takes the call
+    from its phone ("Join NAME's call", on top of the list and among NAME's
+    rows), or takes them all ("Listen to NAME's calls", for the session: `TandemPhone.Listens`), hangs
+    up there or with the game's own key (`PhoneReject` held, "Hang up"), and
+    comes back as often as it wants. Where its phone does not open (a fight) the
+    phone key does both. The host hears of none of it; declined on a guest, its
+    call rings on. In it, a guest presents the call through its own `PhoneSystem`
+    (ringtone, incoming widget, audio call with the caller's portrait) with its
+    phone facts held back, and has its lines, voice and choices wherever it is;
+    out of it, none of those, beside the host neither, nor in its eyes once hung
+    up. Back: the line being said, its text and its voice from where they are
+    (`CallTurned`), the choice open now, nothing of before. What the phone shows is
+    asked ten times a second (`Follow`), not kept from an event: a call over while
+    it is out, a second one (a new call, neither taken nor hung up), its V down or
+    on a call of its own (aside, back after), its line lost, the session over. Back
+    1 s after it hung up at the earliest: the game's view closes first. A call of
+    its own story it joined in the middle of is closed (`TandemCloseOwn`): that
+    story waits and would never end it. Anyone in the call answers: the first answer wins
     (`story::CallArbiter` on the host's endpoint) and picks up the host's
     phone; a guest's answer heard after the host's own pickup of that ring
     is too late (`PhoneSystem.m_tandemPicked`: the arbiter had the guest's
@@ -294,12 +311,11 @@ signals dropped`: more than 4096 held, or a give-back that could not
   - _Dialogue_ (`Dialogue.reds`): the host's subtitles and its active choice
     hub reach guests within 8 m (the user, 2027-01-02, "less invasive": 15 m, and 25 m
     before); walked 12 m off, its
-    line goes. The host's story calls (ring, lines, voice, hub) only to a guest that
-    asked for them on its phone, NAME, "Listen to NAME's calls", for the session
-    (`TandemPhone.Listens`; 0.5.7, not run in game). The host's V with nobody to
-    talk to (no one spoke near it for 30 s: a mirror, a shower, a thought aloud;
-    `InTalk`, `kLineAlone`, `kHubAlone`) is for who looks through its eyes alone
-    (2027-01-02, not run in game). A hub whose options are all
+    line goes. The host's story calls (ring, lines, voice, hub) only to a guest in them
+    ("Calls and texts"). The host's V with nobody to
+    talk to (no one spoke near it, or on its phone, for 30 s: a mirror, a shower, a
+    thought aloud; `InTalk`, `kLineAlone`, `kHubAlone`) is for who looks through its
+    eyes alone (2027-01-02, not run in game). A hub whose options are all
     acts in brackets (a mirror's) is the host's own, and such a pick is not read;
     a line whose end never comes goes by itself (`EndLines`). Each is
     drawn by the guest's own subtitle and hub widgets (a stand-in hub). A
@@ -433,7 +449,7 @@ hub`) is held until `story hub close` (the test reset drops it).
       its V that a guest beside it shares: its status effects tagged
       `GameplayRestriction`, but not what holds the host's own body or
       camera (NoMovement, NoCameraControl, ForceCrouch, camera animations),
-      its menus and fast travel, nor what its own activity puts on (a body
+      its phone, its menus and fast travel, nor what its own activity puts on (a body
       carried, a call, a braindance, a time skip, focus mode, driving in
       combat, a locker); and NoCombat when its hands are forced empty by
       its scene or quest (the upper body state machine's ForceEmptyHands,
@@ -466,6 +482,8 @@ hub`) is held until `story hub close` (the test reset drops it).
       moment wants it. The scene holds above (weapons lowered at tier 3+,
       invulnerable at 4+, within 30 m) go through the same ledger, so the
       two never undo each other.
+    - **A guest's locks**: who puts one on a guest's V and what takes it off, and the
+      net under them (`story::Locks`): [`guest-locks.md`](guest-locks.md).
     - _A notice_, once per moment, when a restriction first comes on:
       "NAME's scene: weapons away." (or "take it slow." for the rest),
       plain strings in `TandemRestrictText` until the localization table
@@ -624,29 +642,49 @@ lifted`); a camera that comes after that lift takes a second short black
       offline); the curtain's own chain is checked four times a second by
       the watch's check (`TandemCurtain.Keep`: before 2026-12-16 only its
       next Close or Open restarted it, and one dropped while black stayed
-      black; read offline). One notice per moment: none for (a) and (b), `Spectate-Taken`
-      for (c), `Spectate-Watching` for (d) and (f), none for (g), `Spectate-Missing` for (e) (in
-      place of `Prefabs-Missing`); the "Stop watching" hint as before.
+      black; read offline). One line per moment, whatever the reason: `Company-Eyes`
+      (`StoryCard.reds`); the "Stop watching" hint as before.
     - **In the host's company** (`company.hpp` `story::Company`, `Company.reds`; the
       user, 2027-01-02: no more moment by moment; not run in game): one rule for
-      every quest. The host is in its quest while its flags say a moment or a hold on
-      fast travel, or its set keeps something from its V (12 s on between two). A
-      guest within 60 m is with it, until the quest is over, it is 400 m off, or past
-      60 m because it went itself: who of the two moved more since they were last
-      together (12 m) says whether the host left it or it walked off (the user,
-      2027-01-02: free to go, back by Join; only asked to watch then). Its HUD says
-      what happens (`StoryCard.reds`): a card as it is brought along or put in the
-      host's eyes, a tag at the top while nobody sees it. With
-      it, and the host not fighting (or held by a scene, tier 3 on):
-      nobody sees the guest (its own world: `SetInvisible`; the host's people:
-      `Stealth.reds` `OutOfOurStory`), and its strikes, takedowns and hacks on who is
-      not the host's enemy are refused (`Restrictions.reds` `AtPeace`). Left behind, it
-      is **brought beside the host, asked nothing** (`TandemTravel.BringAlong`, behind
-      the dark): a door the quest shut between the two (`DoorBetween`: on the way,
-      1.5 m aside at most) with the host 8 m off for 2 s; another
-      floor (3.5 m up or down, 12 m off) or 80 m for 8 s, once the host's ride or lift
-      stands, our V in no fight of its own; again after 15 s. An offer at a shut door
-      (`WatchDoors`) is for a guest not in its company, or whose door is not between.
+      every quest, checked offline against 1,669 of their steps (`story-audit.md`,
+      "The company rule, step by step").
+      - _The host is in its quest_ (`story::InQuest`) in a scene (tier 2 on), a ride
+        its scene drives, a moment only its view shows, or while its story keeps from
+        its V more than what it keeps for hours (`records::kLoose`: no time skip,
+        clock, summons, crafting, calls, photo mode, zoom; the phone). Under such a
+        loose hold or a hold on fast travel (not a call's) it is, unless its
+        objective is more than 250 m away: free roam. With no sign at all it is
+        within 40 m of its objective (the tracked main, side or minor quest's, by
+        its map mappins: a mirrored journal is the host's). 12 s on between two
+        moments.
+      - _A guest_ within 60 m is with it until it goes its own way: past 60 m because
+        it opened the distance more than the host did since they were last together
+        (12 m; who follows closes it, so a convoy counts for neither), or 400 m off
+        and more than 40 m from where it was left (the user, 2027-01-02: free to go,
+        back by Join; only asked to watch then). One that stayed put is with the
+        host at any distance, and for 5 min after the quest's hold: the host drives
+        to its next place, the guest is brought there. Its HUD says what happens
+        (`StoryCard.reds`; `strings.md`, "The story's line and signs"): a soft line as
+        it is brought along or put in the host's eyes, a small sign as nobody sees it
+        any more.
+      - _At peace_ (the host not fighting, or held by a scene, tier 3 on; its private
+        scenes too) nobody sees a guest with it (its own world: `SetInvisible`; the
+        host's people: `Stealth.reds` `OutOfOurStory`), and its strikes, takedowns
+        and hacks on who is not the host's enemy are refused (`Restrictions.reds`
+        `AtPeace`, `story::PeaceRefuses`). Its quest's people are never a guest's to
+        hurt, in the host's fight either, nor anybody in its fist fight
+        (`FistFight`: the ring is the host's alone).
+      - _Left behind_, it is **brought beside the host, asked nothing**
+        (`TandemTravel.BringAlong`, behind the dark): a door the quest shut (locked
+        or sealed) between the two (`DoorBetween`: on the way, 1.5 m of detour at most),
+        out of sight, the host 8 m off for 2 s; such a door within 15 m of our V and the host 30 m off for 6 s; another
+        floor (3.5 m up or down, 12 m off) for 8 s after a lift or a ride, 20 s by
+        stairs; 80 m for 8 s. Each time 4 m nearer starts the last two over: our V is
+        on its way. Once the host's ride or lift stands (a workspot or a scene's
+        animation that holds it still is no lift), our V in no fight of its own (but
+        for a door); again after 15 s; never into a private scene. An offer at a
+        shut door (`WatchDoors`) is for a guest not in its company, or whose door is not
+        between.
     - **The picture** (2027-01-02, not run in game): in the host's head the view is
       drawn at the moment its puppet is (`AtMoment`, as a partner's optics), its
       samples stamped with their frame and weighed 6 in the scene's budget; the

@@ -20,6 +20,11 @@ public class TandemCompany {
   private let m_card: ref<TandemStoryCard>;
   // The host's cars its V drove itself.
   private let m_drove: array<EntityID>;
+  // Host: metres to our quest's objective, and when last looked.
+  private let m_place: Float;
+  private let m_placeAt: Float;
+  // The story's shut doors by us, at the last tick.
+  private let m_doors: Int32;
 
   // What our HUD says of it (StoryCard.reds).
   public func Card() -> ref<TandemStoryCard> {
@@ -49,6 +54,67 @@ public class TandemCompany {
     }
   }
 
+  // Metres from `at` to the objective our journal tracks, a quest's of the story
+  // (-1: none, or nowhere). A frozen guest's journal is the host's.
+  // script logic: reads the map, no rule.
+  private func PlaceFrom(at: Vector4) -> Float {
+    let journal = GameInstance.GetJournalManager(this.m_game);
+    let objective = journal.GetTrackedEntry() as JournalQuestObjectiveBase;
+    if !IsDefined(objective) {
+      return -1.0;
+    }
+    let entry: wref<JournalEntry> = objective;
+    while IsDefined(entry) && !IsDefined(entry as JournalQuest) {
+      entry = journal.GetParentEntry(entry);
+    }
+    let quest = entry as JournalQuest;
+    if !IsDefined(quest) || EnumInt(quest.GetType()) > EnumInt(gameJournalQuestType.MinorQuest) {
+      return -1.0;
+    }
+    let places: array<Vector3>;
+    GameInstance.GetMappinSystem(this.m_game).GetQuestMappinPositionsByObjective(Cast<Uint32>(journal.GetEntryHash(objective)), places);
+    let nearest = -1.0;
+    for place in places {
+      let metres = Vector4.Distance(at, Vector4(place.X, place.Y, place.Z, 1.0));
+      nearest = nearest < 0.0 || metres < nearest ? metres : nearest;
+    }
+    return nearest;
+  }
+
+  // Host: our V is in its quest, here and now (asked for each guest's hit).
+  public func OurQuest(flags: Int32, tier: Int32, kept: ref<TandemRestrictions>) -> Bool {
+    let player = GetPlayer(this.m_game);
+    let now = TandemStorySystem.NowOf(this.m_game);
+    if IsDefined(player) && (now - this.m_placeAt >= 0.5 || now < this.m_placeAt) {
+      this.m_placeAt = now;
+      this.m_place = this.PlaceFrom(player.GetWorldPosition());
+    }
+    return TandemStory.InQuest(flags, tier, false, kept.Kept(), kept.Holds(), this.m_place);
+  }
+
+  // Guest: the host's is. (Its private scenes too: nobody's to disturb, and
+  // nobody is brought there.)
+  private func HostsQuest(host: Uint32, at: Vector4) -> Bool {
+    let kept = TandemStory.RestrictHostSet();
+    let holds = false;
+    for effect in kept {
+      holds = holds || !TandemRestrictions.Loose(TweakDBInterface.GetStatusEffectRecord(effect));
+    }
+    let place = this.m_story.Mirroring() ? this.PlaceFrom(at) : -1.0;
+    let ride = TandemNative.RemoteTransitKind(host) == 3;
+    return at.W >= 0.5 && this.m_story.Grouped() && TandemStory.InQuest(this.m_story.StoryFlagsOf(host), this.m_story.TierOf(host), ride, ArraySize(kept) > 0, holds, place);
+  }
+
+  // Nothing between our eyes and the host's, no door either.
+  private func Sees(at: Vector4, here: Vector4) -> Bool {
+    let hit: TraceResult;
+    let from = Vector4(here.X, here.Y, here.Z + 1.6, 1.0);
+    let to = Vector4(at.X, at.Y, at.Z + 1.6, 1.0);
+    let queries = GameInstance.GetSpatialQueriesSystem(this.m_game);
+    let wall = queries.SyncRaycastByQueryPreset(from, to, n"Sight Blocker", hit) && TraceResult.IsValid(hit);
+    return !wall && !(queries.SyncRaycastByCollisionGroup(from, to, n"Static", hit, true, false) && TraceResult.IsValid(hit));
+  }
+
   // In the host's company now: what its quest leaves behind is fetched.
   public func With() -> Bool {
     return (this.m_bits & 1) != 0;
@@ -70,26 +136,19 @@ public class TandemCompany {
     let here = player.GetWorldPosition();
     let fights = (TandemPresence.Flags(host) & 4) != 0;
     let rides = TandemNative.RemoteTransitKind(host) != 0 || TandemRemoteView.Seated(host);
-    let shut = this.ShutIn(at, here);
-    let bits = TandemStory.CompanyUpdate(this.m_story.HostsQuest(), fights, this.m_story.TierOf(host), at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z, shut, rides, TandemNative.RemotePlacement(host), this.Busy(player, host), player.IsInCombat(), now);
+    let sees = this.SeesPastDoors(at, here);
+    let bits = TandemStory.CompanyUpdate(this.HostsQuest(host, at), fights, this.m_story.TierOf(host), at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z, sees, rides, TandemNative.RemotePlacement(host), this.Busy(player, host), player.IsInCombat(), now);
     if (bits & 3) != (this.m_bits & 3) {
       TandemNative.Log(s"company: \((bits & 1) != 0 ? "with the host in its quest" : "on our own")\((bits & 2) != 0 ? ", not there for anybody" : "")");
     }
     this.m_bits = bits;
-    // (Down, our V stays unseen as its fall has it: it was shot where it lay.)
-    this.Unseen(player, (bits & 2) != 0 || this.m_unseen && this.Down());
-    this.m_card.Tag((bits & 2) != 0 && !this.m_story.Spectate().Watching() ? "Company-Unseen" : "", this.m_story.NameOf(host));
+    this.Unseen(player, (bits & 2) != 0 || this.FellUnseen());
+    this.m_card.Tag(TandemNoticeLine.UnseenSign((bits & 2) != 0 && !this.m_story.Spectate().Watching()) ? "Company-Unseen" : "", this.m_story.NameOf(host));
     if (bits & 4) != 0 {
-      TandemNative.Log(s"company: the host's quest left our V behind (\(this.m_story.DistanceToHost()) m, \(at.Z - here.Z) m up, a door shut \(shut)): brought along");
+      TandemNative.Log(s"company: the host's quest left our V behind (\(this.m_story.DistanceToHost()) m, \(at.Z - here.Z) m up, \(this.m_doors) of its doors shut by us): brought along");
       TandemTravel.BringAlong(this.m_game, host);
-      this.m_card.Show("Company-Along", "Company-AlongAbout", this.m_story.NameOf(host));
+      this.m_card.Show("Company-Along", this.m_story.NameOf(host));
     }
-  }
-
-  private func ShutIn(host: Vector4, ours: Vector4) -> Bool {
-    let devices = TandemDevices.Get(this.m_game);
-    this.m_shut = host.W >= 0.5 && IsDefined(devices) && devices.ShutBetween(host, ours);
-    return this.m_shut;
   }
 
   // We are brought past the door the host's story shut between us: no offer of it
@@ -103,13 +162,35 @@ public class TandemCompany {
     return IsDefined(revive) && revive.IsDown();
   }
 
+  // Down, our V stays unseen as its fall has it: it was shot where it lay.
+  private func FellUnseen() -> Bool {
+    return this.m_unseen && this.Down();
+  }
+
+  // The story's shut doors by us, told to the rule; whether we see the host all
+  // the same (false too with no such door: not looked at).
+  private func SeesPastDoors(at: Vector4, here: Vector4) -> Bool {
+    let devices = TandemDevices.Get(this.m_game);
+    let doors: array<Vector4>;
+    if IsDefined(devices) {
+      doors = devices.ShutDoors(40.0);
+    }
+    for door in doors {
+      TandemStory.CompanyDoor(door.X, door.Y, door.Z);
+    }
+    this.m_doors = ArraySize(doors);
+    this.m_shut = at.W >= 0.5 && TandemDevices.AnyBetween(doors, at, here);
+    return this.m_doors > 0 && at.W >= 0.5 && this.Sees(at, here);
+  }
+
   // Our V cannot be moved now, or is where the host's picture is.
   // script logic: gathers one answer for core (CompanyAsk.busy), no rule.
   private func Busy(player: ref<PlayerPuppet>, host: Uint32) -> Bool {
     let world = this.m_story.World();
     let held = VehicleComponent.IsMountedToVehicle(this.m_game, player) || TandemTravel.Seated(this.m_game, player) || this.Down() || PlayerPuppet.GetSceneTier(player) >= 3;
     let away = TandemElsewhere.IsElsewhere(this.m_game, host) || TandemElsewhere.Inside(this.m_game) || (IsDefined(world) && world.GateBetween());
-    return held || away || this.m_story.Spectate().Watching() || TandemScreens.Up(this.m_game) || TandemTravel.OnTheWay(this.m_game);
+    let alone = (this.m_story.StoryFlagsOf(host) & 8) != 0;
+    return held || away || alone || this.m_story.Spectate().Watching() || TandemScreens.Up(this.m_game) || TandemTravel.OnTheWay(this.m_game);
   }
 
   // Again when the game shows it meanwhile (the grace after a load over, an

@@ -22,6 +22,8 @@ add_library(tandem_core STATIC
   src/loot.cpp
   src/summons.cpp
   src/company.cpp
+  src/guest_call.cpp
+  src/locks.cpp
   src/landing.cpp
   src/vrecord.cpp
   src/vrecord_writer.cpp

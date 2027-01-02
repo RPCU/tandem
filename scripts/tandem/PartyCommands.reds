@@ -134,6 +134,9 @@ public abstract class TandemPartyCommands {
         ArrayPush(system.m_joins, join);
       }
       system.RemoveAllPuppets();
+    } else if StrBeginsWith(command, "glitch") && IsDefined(system.m_travel) {
+      // Glitch.reds: glitch ours|partner [EFFECT], glitch off EFFECT.
+      system.m_travel.Glitch().Command(system, command);
     } else if Equals(command, "travel") || StrBeginsWith(command, "regroup") {
       if IsDefined(system.m_travel) {
         system.m_travel.Command(command);

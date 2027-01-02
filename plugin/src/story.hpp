@@ -6,9 +6,11 @@
 
 #include "tandem/company.hpp"
 #include "tandem/exceptions.hpp"
+#include "tandem/guest_call.hpp"
 #include "tandem/hostworld.hpp"
 #include "tandem/interact.hpp"
 #include "tandem/listen.hpp"
+#include "tandem/locks.hpp"
 #include "tandem/moments.hpp"
 #include "tandem/openworld.hpp"
 #include "tandem/prefabs.hpp"
@@ -149,6 +151,10 @@ public:
   story::PostureInput &PostureIn() { return m_postureIn; }
   // Guest: in the host's story (story::Company, Company.reds).
   story::Company &Company() { return m_company; }
+  // Guest: its seat in the host's calls (Phone.reds), what keeps its V from
+  // anything with no reason left (Restrictions.reds). Both stay over a load.
+  story::GuestCall &GuestCall() { return m_guestCall; }
+  story::Locks &Locks() { return m_locks; }
   // The join was not offered for a gate between (to be said once).
   bool &JoinGated() { return m_joinGated; }
   bool &SpectateOff() { return m_spectateOff; }
@@ -325,6 +331,8 @@ private:
   story::HostMoment m_moment;
   story::Posture m_posture;
   story::Company m_company;
+  story::GuestCall m_guestCall;
+  story::Locks m_locks;
   story::PostureInput m_postureIn;
   bool m_joinGated{};
   bool m_spectateOff{};

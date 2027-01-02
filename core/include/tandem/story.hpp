@@ -377,7 +377,12 @@ public:
   // Each check: in the moment or not, plus the holds the host's scene tier
   // asks for (Story.reds: weapons lowered, invulnerable). Applies what is
   // wanted and not held yet; removes what is ours and no longer wanted.
-  Change Update(bool inMoment, const std::vector<std::uint64_t> &holds = {});
+  // `beside`: our V still stands where the host's moment is, whether or not
+  // one is on. What only the moment asked for stays kLockLinger more there: a
+  // quest's tier goes down and up between two sections, its weapons would too.
+  // Walked off, taken away, in the host's eyes: off at once.
+  Change Update(bool inMoment, const std::vector<std::uint64_t> &holds = {}, bool beside = false,
+                std::uint64_t nowUs = 0);
   // Our V had `effect` already when we came to apply it, or its own game
   // put it on again while ours was on: it is theirs from now on.
   void Theirs(std::uint64_t effect);
@@ -398,9 +403,14 @@ public:
   std::size_t OursCount() const;
 
 private:
+  struct Held {
+    bool ours{true};
+    std::uint64_t inMomentUs{}; // last wanted in the moment, from our own V (0: never)
+  };
   std::vector<std::uint64_t> m_host;
-  std::map<std::uint64_t, bool> m_held; // effect: true ours, false theirs
+  std::map<std::uint64_t, Held> m_held;
 };
+inline constexpr std::uint64_t kLockLinger = 1'500'000;
 
 // The host's backstop to the guests' own restrictions: while the host's V is
 // in a restricted moment (a scene, tier 2 and up, or story restrictions on),
@@ -508,7 +518,9 @@ std::int32_t OpeningStep(OpeningWatch &watch, bool held, float now, float since)
 std::int32_t GuestTier(std::int32_t hostFlags, std::int32_t hostTier, bool hostAway, bool ourAway);
 // Near the host's V (kHoldNear) its scene holds ours: weapons lowered from
 // tier 3, invulnerable from tier 4; its story effects are worn too.
+// (kept kHoldLeave further: our V on that line had them on and off).
 inline constexpr float kHoldNear = 30.0f;
+inline constexpr float kHoldLeave = 5.0f;
 bool NearHost(float distance);
 bool HoldsCombat(float distance, std::int32_t tier);
 bool HoldsGod(float distance, std::int32_t tier);
@@ -586,6 +598,7 @@ struct PostureAnswer {
   Spectator::Why why{};            // why we watch
   bool inMoment{};                 // in the host's moment, from our own V
   bool inMomentChanged{};          // ... since the last answer
+  bool beside{};                   // where its moment is, whether or not one is on
   std::vector<std::int32_t> holds; // HoldsFor's
   Offer offer{};
   bool joinGated{};  // the join was not offered for a gate between (said once)
@@ -596,6 +609,10 @@ class Posture {
 public:
   const PostureAnswer &Update(const PostureInput &in);
   const PostureAnswer &Answer() const { return m_answer; }
+  // What holds our V that was only offered the host's eyes (`asked`: the
+  // script's, it does not look yet): it is no spectator. Its weapons down by
+  // the host's scene, its hands free anywhere else.
+  std::vector<std::int32_t> Holds(bool asked) const;
   // The key was pressed on `offer` and it was done (a join under way, the
   // place taken, the host's eyes chosen): it is closed; Eyes makes the
   // choice Spectator's reason (g) until "Stop watching" or the moment's end.
@@ -620,9 +637,11 @@ private:
   Spectator m_spectator;
   PostureAnswer m_answer;
   bool m_inMoment{};
-  bool m_moment{};    // the host's moment was on at the last answer
-  bool m_chosen{};    // the player chose the host's eyes
-  bool m_joinShown{}; // offered (or gated) for this scene
+  bool m_held{};                        // the scene's holds were on
+  std::vector<std::int32_t> m_standing; // the holds of one that does not look
+  bool m_moment{};                      // the host's moment was on at the last answer
+  bool m_chosen{};                      // the player chose the host's eyes
+  bool m_joinShown{};                   // offered (or gated) for this scene
   bool m_joinOpen{};
   std::uint64_t m_joinSinceUs{}; // when the join offer came up
   bool m_placeShown{};           // offered for this play
