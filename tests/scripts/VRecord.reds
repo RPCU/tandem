@@ -750,7 +750,7 @@ public class TandemVmTestVRecord {
     TandemVmEqualStr(TandemVmGetStr("fallback"), "v record failed: 3 step(s) of the session's gains could not be made", "the fallback, with what is left");
     // And the player told, once, at home, where the registry draws nothing.
     TandemVmEqualInt(TandemVmGetInt("notices"), 1, "one notice");
-    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-HomePart: Back in your own world. Some of what your V brought from co-op could not be given back", "that something is left out");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-HomePart: Home again. Some of what your V brought could not be kept", "that something is left out");
   }
 
   // The capacity booster's slot among what is left: core gave no boost, and
@@ -768,7 +768,7 @@ public class TandemVmTestVRecord {
       i += 1;
     }
     TandemVmEqualInt(TandemVmGetInt("notices"), 1, "one notice");
-    TandemVmEqualStr(TandemVmGetStr("notice"), s"HostWorld-HomeBooster: Back in your own world. The implant \(GetLocalizedTextByKey(n"VmImplant")) could not be put back as it was in co-op: any cyberware capacity earned there was not given back", "the implant by the game's name, and the capacity");
+    TandemVmEqualStr(TandemVmGetStr("notice"), s"HostWorld-HomeBooster: Home again. \(GetLocalizedTextByKey(n"VmImplant")) isn't as it was: its extra capacity is lost", "the implant by the game's name, and the capacity");
   }
 
   // All given: nothing left out is said.
@@ -779,16 +779,16 @@ public class TandemVmTestVRecord {
     let recent: array<TandemHost>;
     VmCoop.Get().recent = recent;
     TandemVRecord.SayHome(GetGameInstance());
-    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-Home: Back in your own world. Your V keeps what it earned in co-op: saved", "a host with no name");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-Home: Home again, with all your V earned", "a host with no name");
     let host: TandemHost;
     host.name = "Rook";
     ArrayPush(recent, host);
     VmCoop.Get().recent = recent;
     TandemVRecord.SayHome(GetGameInstance());
-    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-HomeFrom: Back in your own world. Your V keeps what it earned in co-op: saved. To go back to Rook: pause menu, Co-op, Join a game", "the last host joined");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-HomeFrom: Home from Rook's city, with all your V earned", "the last host joined");
     TandemSessionRules.NoteEnd("the host is gone");
     TandemVRecord.SayHome(GetGameInstance());
-    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "HostWorld-HomeLost: The connection to Rook was lost. "), "why, where it can be read: " + TandemVmGetStr("notice"));
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "HostWorld-HomeLost: Connection to Rook lost. "), "why, where it can be read: " + TandemVmGetStr("notice"));
     TandemSessionRules.NoteEnd("Rook stopped");
     TandemVRecord.SayHome(GetGameInstance());
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "HostWorld-HomeEnded: Rook ended the session. "), "the host's own end: " + TandemVmGetStr("notice"));

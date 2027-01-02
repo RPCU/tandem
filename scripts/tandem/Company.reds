@@ -78,11 +78,11 @@ public class TandemCompany {
     this.m_bits = bits;
     // (Down, our V stays unseen as its fall has it: it was shot where it lay.)
     this.Unseen(player, (bits & 2) != 0 || this.m_unseen && this.Down());
-    this.m_card.Tag((bits & 2) != 0 && !this.m_story.Spectate().Watching() ? "Company-Unseen" : "", this.m_story.NameOf(host));
+    this.m_card.Tag(TandemNoticeLine.UnseenSign((bits & 2) != 0 && !this.m_story.Spectate().Watching()) ? "Company-Unseen" : "", this.m_story.NameOf(host));
     if (bits & 4) != 0 {
       TandemNative.Log(s"company: the host's quest left our V behind (\(this.m_story.DistanceToHost()) m, \(at.Z - here.Z) m up, a door shut \(shut)): brought along");
       TandemTravel.BringAlong(this.m_game, host);
-      this.m_card.Show("Company-Along", "Company-AlongAbout", this.m_story.NameOf(host));
+      this.m_card.Show("Company-Along", this.m_story.NameOf(host));
     }
   }
 

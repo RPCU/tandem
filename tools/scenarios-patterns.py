@@ -1357,7 +1357,7 @@ def collected(reds, cpp_files):
                     continue  # TandemText.Say: one format per key below
                 game.append(Format(concat([Val.lit("[script] "), one]), where, once))
     for key, val in texts:
-        for shown in ("", " (not shown: notices)"):
+        for shown in ("", " (log only)", " (not shown: notices)", " (said already)"):
             game.append(Format(concat([Val.lit("[script] coop notice: "), val, Val.lit(f" [{key}]{shown}")]), f"scripts/tandem/Text.reds ({key})"))
     game.append(Format(concat([Val.lit("[script] coop notice: "), WILD, Val.lit(" []")]), "scripts/tandem/Text.reds (no key)"))
     for source in cpp:

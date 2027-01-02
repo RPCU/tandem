@@ -1302,6 +1302,7 @@ public class TandemTravel {
   private func Hide() -> Void {
     if IsDefined(this.m_offer) {
       this.Hint(false, "");
+      TandemNoticeLine.End("regroup");
     }
     this.m_offer = null;
     if this.m_listening {
@@ -1823,7 +1824,7 @@ public class TandemTravel {
     return Equals(call.callPhase, questPhoneCallPhase.IncomingCall);
   }
 
-  // The HUD's warning line (Text.reds).
+  // A short message (Text.reds).
   private func Notice(key: String, seconds: Float, opt a: String) -> Void {
     TandemText.NoticeAs(this.m_game, SimpleMessageType.Neutral, seconds, key, a);
   }

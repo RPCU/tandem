@@ -263,7 +263,7 @@ public class TandemVmTestSavesTick {
     TandemVmTestSavesTick.Tick(saves, 3.0);
     TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "save: left of the session: nothing"), "nothing left, said");
     TandemVmEqualStr(TandemVmGetStr("log"), "save: back from co-op: our own world is back, saving unlocked (leave = stay)", "clean");
-    TandemVmEqualStr(TandemVmGetStr("notice"), "Saves-OfferAlone: Back in your own world. Your V keeps all it earned in co-op: save to keep it for good", "the save offered");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Saves-OfferAlone: Home again. Save to keep what your V earned?", "the save offered");
     TandemVmEqualStr(saves.VmTestUnderway(), "exit 0 checkpoint false offering true", "offering");
     // The offer lapses after 30 s.
     TandemVmSetInt("leaveAction", 0);
@@ -403,7 +403,7 @@ public class TandemVmTestSavesTick {
     blockedSystem.vmBlocker = "Exit-Why-Combat";
     TandemVmSetInt("saveAsked", 1);
     TandemVmTestSavesTick.Tick(blocked, 10.0);
-    TandemVmEqualStr(TandemVmGetStr("notice"), "Saves-GuestBlocked: Co-op: your V cannot be saved right now (you are in combat)", "why, said");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Saves-GuestBlocked: Your V can't be saved right now (you are in combat)", "why, said");
     TandemVmEqualInt(ArraySize(blockedSystem.vmAsked), 0, "no leave");
     // A session it cannot join again by itself: said.
     let alone = TandemVmTestSavesTick.Saves(2u);

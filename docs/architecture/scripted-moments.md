@@ -71,13 +71,9 @@ The user's rule (2026-11-21): native co-op, no action needed.
   (`Travel.reds` `TakenAlong`: black, then the fast travel or the hop);
   only a guest that was elsewhere gets the offer. The game's fast travel
   locks keep the offer; a gate between them too.
-- **One notice at most, in the game's warning line, only where the picture
-  would confuse**: none for a cutscene (it explains itself) or another world
-  (Elsewhere.reds says it already); (c) "Watching NAME: the story takes them
-  somewhere you can't follow." (`Spectate-Taken`), (e) "Watching NAME:
-  their story is somewhere your game can't show." (`Spectate-Missing`, in
-  place of `Prefabs-Missing`), (d) "Watching through NAME's eyes.". Once per
-  moment. The "Stop watching" hint stays, an option, never needed.
+- **One soft line at the top, once per moment**: "Through NAME's eyes"
+  (`Company-Eyes`, `StoryCard.reds`), whatever the reason; not again within
+  45 s. The "Stop watching" hint stays, an option, never needed.
 
 ## The moment list
 

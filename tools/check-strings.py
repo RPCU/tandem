@@ -9,6 +9,8 @@ Checks scripts/tandem (docs/architecture/strings.md):
   is only for tests says so with a `// text: test only` comment;
 - a key the scripts use (a literal shaped like "Area-Name") exists in the
   English package;
+- a key of core's notice table (core/src/notices.cpp: what may pop up) exists,
+  and its text is short enough for the side of the screen, in each language;
 - every English key has a French one and the other way round, with the same
   {1} {2} placeholders; no key is defined twice in a package.
 
@@ -48,6 +50,10 @@ RETURNED = re.compile(r"(\breturn|\?|\s:)\s*$")
 LITERAL = re.compile(r'(?<![A-Za-z0-9_])([nrt]?|s)"((?:[^"\\]|\\.)*)"')
 KEY = re.compile(r"^[A-Z][A-Za-z]*(-[A-Z][A-Za-z0-9]*)+$")
 ALLOW = "// text: test only"
+# A row of the notice table: its key and its class.
+NOTICES = root / "core" / "src" / "notices.cpp"
+NOTICE = re.compile(r'^\s*\{"([A-Z][\w-]*)", (\w+)', re.M)
+NOTICE_MAX = 80
 
 
 # Code, strings taken whole, up to a comment.
@@ -103,6 +109,16 @@ def main():
             if placeholders(source[key]) != placeholders(table[key]):
                 errors.append(f"{TEXT.name}: {key}: {name} has {placeholders(table[key])}, English {placeholders(source[key])}")
     known = {k[len("Tandem-") :] for k in source}
+
+    # What may pop up: a glance reads it (strings.md, "Notices").
+    for key, klass in NOTICE.findall(NOTICES.read_text()):
+        if key not in known:
+            errors.append(f"{NOTICES.name}: no key {key} in Text.reds")
+            continue
+        for name, table in tables.items():
+            length = len(table.get(f"Tandem-{key}", ""))
+            if klass != "Quiet" and length > NOTICE_MAX:
+                errors.append(f"{TEXT.name}: {key}: {length} letters in {name}, a notice has {NOTICE_MAX} at most")
 
     # Our functions that answer a String, and those of them a sink line calls.
     strings, shown = set(), set()

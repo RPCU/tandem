@@ -186,6 +186,7 @@ public class TandemSpectate {
     }
     this.m_lastScan = now;
     this.m_tier = tier;
+    this.SayWatched();
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return;
@@ -543,14 +544,11 @@ public class TandemSpectate {
         curtain.Close(0.25);
       }
     }
-    // One short notice per moment, and only where the picture would
-    // confuse: a cutscene explains itself, another world has its own
-    // (Elsewhere.reds).
+    // One line per moment: whose eyes these are.
     if !this.m_told {
       this.m_told = true;
-      let about = this.m_why == 3 ? "Spectate-Taken" : this.m_why == 5 ? "Spectate-Missing" : "Company-EyesAbout";
       if IsDefined(this.m_story.Company()) {
-        this.m_story.Company().Card().Show("Company-Eyes", about, name);
+        this.m_story.Company().Card().Show("Company-Eyes", name);
       }
     }
     TandemText.Hint(this.m_game, n"TandemSpectate", TandemOfferKey.Name(), true, TandemText.Get("Spectate-Leave"), inkInputHintHoldIndicationType.Press);
@@ -1375,7 +1373,8 @@ public class TandemSpectate {
     }
   }
 
-  // Who sees through our eyes, at the top of our HUD while they do.
+  // Who sees through our eyes, a small sign at the top of our HUD while they do
+  // (asked on every tick: it waits for the state to be steady).
   private func SayWatched() -> Void {
     let company = this.m_story.Company();
     if !TandemNative.IsHost() || !IsDefined(company) {
@@ -1385,7 +1384,7 @@ public class TandemSpectate {
     for player in this.m_spectators {
       names += (StrLen(names) > 0 ? ", " : "") + this.m_story.NameOf(player);
     }
-    company.Card().Tag(StrLen(names) > 0 ? "Company-Watched" : "", names);
+    company.Card().Tag(TandemNoticeLine.WatchedSign(StrLen(names) > 0) ? "Company-Watched" : "", names);
   }
 
   private func SeenByNpcs(player: Uint32, seen: Bool) -> Void {

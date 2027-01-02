@@ -414,6 +414,9 @@ public class TandemPause {
       }
     }
     this.m_paused = now;
+    if ArraySize(now) == 0 {
+      TandemNoticeLine.End("pause");
+    }
     if !this.ShowNote() && StrLen(news) > 0 {
       TandemText.Notice(this.m_game, "Pause-By", news);
     }
