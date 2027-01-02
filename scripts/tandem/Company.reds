@@ -30,6 +30,7 @@ public class TandemCompany {
     this.m_game = game;
     this.m_story = story;
     this.m_card = new TandemStoryCard();
+    TandemStoryCard.Sweep();
     TandemStory.CompanyClear();
   }
 
@@ -111,9 +112,9 @@ public class TandemCompany {
     return held || away || this.m_story.Spectate().Watching() || TandemScreens.Up(this.m_game) || TandemTravel.OnTheWay(this.m_game);
   }
 
-  private func Unseen(player: ref<PlayerPuppet>, on: Bool) -> Void {
   // Again when the game shows it meanwhile (the grace after a load over, an
   // optical camo's end, a revive): it stayed seen with the tag up.
+  private func Unseen(player: ref<PlayerPuppet>, on: Bool) -> Void {
     if on && !player.IsInvisible() {
       player.SetInvisible(true);
       this.m_unseen = true;
@@ -132,8 +133,8 @@ public class TandemCompany {
       this.Unseen(player, false);
     }
     this.m_bits = 0;
-    this.m_card.Clear();
     this.m_shut = false;
+    this.m_card.Clear();
     TandemStory.CompanyClear();
   }
 }
