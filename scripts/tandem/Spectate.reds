@@ -111,6 +111,9 @@ public class TandemSpectate {
   private let m_asking: Bool;
   // "Stop watching" in this moment of the host's: asked, not taken, until it ends.
   private let m_left: Bool;
+  // We watch from where we are, no moment of ours (not in the host's company):
+  // our V stands there, seen, and can be hurt, as at a camera it took over.
+  private let m_alive: Bool;
   // When a reason we watched for ended by itself (0: none).
   private let m_watchedTo: Float;
   // The phone's own hold began on this press of the offer's key.
@@ -347,7 +350,7 @@ public class TandemSpectate {
       this.Park(player);
       // Carried only once the picture is the host's: our own eyes never see
       // our V moved.
-      if this.m_cameraLive {
+      if this.m_cameraLive && !this.m_alive {
         this.Follow(player, now);
       }
       if this.m_headHidden {
@@ -484,12 +487,18 @@ public class TandemSpectate {
     return this.m_watching;
   }
 
+  // Watching with our V out of the world: what the others hear of it
+  // (kStorySpectating). One that stands where it was is there for all.
+  public func Gone() -> Bool {
+    return this.m_watching && !this.m_alive;
+  }
+
   // It keeps our V unseen now (Park): Company.reds leaves it so.
   public func Parks() -> Bool {
-    if this.m_watching {
+    if this.Gone() {
       this.m_madeInvisible = true;
     }
-    return this.m_watching;
+    return this.Gone();
   }
 
   private func KeepPing(host: Uint32) -> Void {
@@ -509,6 +518,8 @@ public class TandemSpectate {
 
   private func Begin(player: ref<PlayerPuppet>) -> Void {
     this.m_watching = true;
+    this.m_alive = !this.InCompany();
+    TandemMarkers.Suppress(this.m_game, this.m_story.HostPlayer(), true);
     this.m_leaveAsked = false;
     let name = this.m_story.NameOf(this.m_story.HostPlayer());
     let curtain = this.m_story.Curtain();
@@ -571,6 +582,9 @@ public class TandemSpectate {
   // picture (the animation system's fade, PuppetVisibility.reds). Only what
   // we did is undone: an invisibility of its own (optical camo) is left.
   private func Park(player: ref<PlayerPuppet>) -> Void {
+    if this.m_alive {
+      return;
+    }
     if !this.m_madeInvisible && !player.IsInvisible() {
       player.SetInvisible(true);
       this.m_madeInvisible = true;
@@ -873,6 +887,7 @@ public class TandemSpectate {
     this.m_finishing = false;
     this.ReleaseCamera();
     this.ShowHead();
+    TandemMarkers.Suppress(this.m_game, this.m_story.HostPlayer(), false);
     let player = GetPlayer(this.m_game);
     if IsDefined(player) {
       this.Uncarry(player, true);
@@ -1022,7 +1037,9 @@ public class TandemSpectate {
   // Guest: the host's view on a camera of ours (the watch camera's way,
   // Scenes.reds GuestFrame).
   private func GuestFrame() -> Void {
-    let view = TandemStory.SpectateView();
+    // (In its head: the view of the moment its body is drawn at, or its own
+    // arms trembled in front of it.)
+    let view = TandemStory.SpectateView(this.m_headHidden ? this.m_story.HostPlayer() : 0u);
     if !view.on {
       // No view yet, or a gap (a loading screen on the host): the last
       // picture stays.
@@ -1317,10 +1334,24 @@ public class TandemSpectate {
         TandemNative.Log(s"spectate: player \(player) plays again");
       }
       this.SeenByNpcs(player, !watching);
+      this.SayWatched();
       if TandemNative.IsHost() {
         TandemStory.SpectateViewWanted(ArraySize(this.m_spectators) > 0);
       }
     }
+  }
+
+  // Who sees through our eyes, at the top of our HUD while they do.
+  private func SayWatched() -> Void {
+    let company = this.m_story.Company();
+    if !TandemNative.IsHost() || !IsDefined(company) {
+      return;
+    }
+    let names = "";
+    for player in this.m_spectators {
+      names += (StrLen(names) > 0 ? ", " : "") + this.m_story.NameOf(player);
+    }
+    company.Card().Tag(StrLen(names) > 0 ? "Company-Watched" : "", names);
   }
 
   private func SeenByNpcs(player: Uint32, seen: Bool) -> Void {
@@ -1349,6 +1380,7 @@ public class TandemSpectate {
       ArrayRemove(this.m_spectators, player);
       TandemVisibility.Show(this.m_game, player, n"spectate", 0.0);
       TandemStory.SpectateViewWanted(ArraySize(this.m_spectators) > 0);
+      this.SayWatched();
     }
   }
 
@@ -1358,6 +1390,7 @@ public class TandemSpectate {
       this.SeenByNpcs(player, true);
     }
     ArrayClear(this.m_spectators);
+    this.SayWatched();
     TandemStory.SpectateViewWanted(false);
   }
 

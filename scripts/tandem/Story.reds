@@ -1128,6 +1128,12 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // We present the host's call (ringing or talking): its lines and hubs
   // are everyone's on the call, wherever they stand (design §2.2, §2.4).
+  // We see through that player's eyes now (the host's moment).
+  public static func LooksThrough(game: GameInstance, player: Uint32) -> Bool {
+    let story = TandemStorySystem.Get(game);
+    return IsDefined(story) && story.HostPlayer() == player && story.WatchesHost();
+  }
+
   public func Company() -> ref<TandemCompany> {
     return this.m_company;
   }
@@ -2483,7 +2489,8 @@ public class TandemStorySystem extends ScriptableSystem {
     let asked = this.m_spectate.Asking();
     for hold in TandemStory.PostureHolds() {
       // (Only asked to watch: our V is not parked, the weapons' hold alone.)
-      if hold == 0 || !asked {
+      // (Watching with our V left standing: still, and as easily hurt as ever.)
+      if hold == 0 || !asked && (hold != 1 || !this.m_spectate.Watching() || this.m_spectate.Gone()) {
         ArrayPush(holds, records[hold]);
       }
     }
@@ -2622,7 +2629,7 @@ public class TandemStorySystem extends ScriptableSystem {
     // watching it. Our quest locks fast travel (Revive.reds TravelLock): a
     // guest's V stays in the area when it respawns.
     let locked = host && StrLen(TandemRevive.TravelLock(this.GetGameInstance())) > 0;
-    return TandemStory.OurFlags(braindance, johnny, this.m_inPrivate, host, this.m_spectate.HostMoment(), TandemStory.SpectateHostWatch(), this.m_spectate.Watching(), locked);
+    return TandemStory.OurFlags(braindance, johnny, this.m_inPrivate, host, this.m_spectate.HostMoment(), TandemStory.SpectateHostWatch(), this.m_spectate.Gone(), locked);
   }
 
   private func OnHostFlags(flags: Int32) -> Void {

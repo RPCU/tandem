@@ -900,6 +900,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-ShutIn", "The story shut a door behind {1}. Join {1}?");
     this.Text("Tandem-Travel-Along", "The story took {1} elsewhere, and you with them");
     this.Text("Tandem-Company-Unseen", "{1}'s story: nobody sees you");
+    this.Text("Tandem-Company-Watched", "Seeing through your eyes: {1}");
     this.Text("Tandem-Company-Along", "The story moves on");
     this.Text("Tandem-Company-AlongAbout", "You are back beside {1}");
     this.Text("Tandem-Company-Eyes", "Through {1}'s eyes");
@@ -1847,6 +1848,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Travel-ShutIn", "L'histoire a fermé une porte derrière {1}. Rejoindre {1} ?");
     this.Text("Tandem-Travel-Along", "L'histoire a mené {1} ailleurs, et vous avec");
     this.Text("Tandem-Company-Unseen", "Histoire de {1} : personne ne vous voit");
+    this.Text("Tandem-Company-Watched", "Par vos yeux : {1}");
     this.Text("Tandem-Company-Along", "L'histoire continue");
     this.Text("Tandem-Company-AlongAbout", "Vous voilà de nouveau auprès de {1}");
     this.Text("Tandem-Company-Eyes", "Par les yeux de {1}");

@@ -3,7 +3,8 @@
 // "some visual effect, to make it known to the guest what happened"):
 // - a card across the picture for three seconds, with a flicker as it comes and
 //   goes: brought beside the host, in the host's eyes;
-// - a small tag at the top for as long as nobody sees our V.
+// - a small tag at the top for as long as nobody sees our V; on the host's, who
+//   sees through its eyes.
 // The game's own font and colours, on the HUD's window, over the curtain: the
 // card is read on the black, then over the picture. Made once a game.
 public class TandemStoryCard {
@@ -12,7 +13,7 @@ public class TandemStoryCard {
   private let m_about: ref<inkText>;
   private let m_tag: ref<inkText>;
   private let m_motion: ref<inkAnimProxy>;
-  private let m_tagged: Bool;
+  private let m_tagged: String;
 
   private static func Window() -> wref<inkVirtualWindow> {
     let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
@@ -125,24 +126,27 @@ public class TandemStoryCard {
     TandemNative.Log(s"story card: \(TandemText.FE(true, title, name, "")) / \(TandemText.FE(true, about, name, ""))");
   }
 
-  // Nobody sees our V (`on`): said at the top while it lasts.
-  public func Tag(on: Bool, name: String) -> Void {
-    if Equals(on, this.m_tagged) && (!on || IsDefined(this.m_tag)) {
+  // `key` of Text.reds ({1}: `name`) at the top while it holds; "": nothing.
+  public func Tag(key: String, name: String) -> Void {
+    let on = StrLen(key) > 0;
+    let text = on ? TandemText.F(key, name) : "";
+    if Equals(text, this.m_tagged) && (!on || IsDefined(this.m_tag)) {
       return;
     }
-    this.m_tagged = on;
+    this.m_tagged = text;
     if !this.Build() {
       return;
     }
     if on {
-      this.m_tag.SetText(TandemText.F("Company-Unseen", name));
+      this.m_tag.SetText(text);
+      TandemNative.Log(s"story tag: \(TandemText.FE(true, key, name, ""))");
     }
     this.m_tag.SetVisible(on);
   }
 
   // The session is over.
   public func Clear() -> Void {
-    this.m_tagged = false;
+    this.m_tagged = "";
     if IsDefined(this.m_motion) {
       this.m_motion.Stop();
     }

@@ -618,6 +618,7 @@ in either: `TandemText.Said`, above.
 | `Seats-StoryDrives` | The story drives this one: you ride along | C'est l'histoire qui conduit : vous êtes passager | PillionSeat.reds, System.reds |
 | `Travel-Along` | The story took {1} elsewhere, and you with them | L'histoire a mené {1} ailleurs, et vous avec | Travel.reds |
 | `Company-Unseen` | {1}'s story: nobody sees you | Histoire de {1} : personne ne vous voit | StoryCard.reds |
+| `Company-Watched` | Seeing through your eyes: {1} | Par vos yeux : {1} | Spectate.reds |
 | `Company-Along` | The story moves on | L'histoire continue | Company.reds |
 | `Company-AlongAbout` | You are back beside {1} | Vous voilà de nouveau auprès de {1} | Company.reds |
 | `Company-Eyes` | Through {1}'s eyes | Par les yeux de {1} | Spectate.reds |

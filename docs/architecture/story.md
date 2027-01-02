@@ -643,6 +643,13 @@ lifted`); a camera that comes after that lift takes a second short black
       floor (3.5 m up or down, 12 m off) or 80 m for 8 s, once the host's ride or lift
       stands, our V in no fight of its own; again after 15 s. An offer at a shut door
       (`WatchDoors`) is for a guest not in its company.
+    - **The picture** (2027-01-02, not run in game): in the host's head the view is
+      drawn at the moment its puppet is (`AtMoment`, as a partner's optics), its
+      samples stamped with their frame and weighed 6 in the scene's budget; the
+      host's marker and nameplate are off. The host reads who sees through its eyes
+      (`Company-Watched`). Watched from elsewhere, not in the host's company, our V
+      stays where it stands, seen and hurt as at a camera it took over
+      (`m_alive`).
     - **Taken, not asked** (the user, 2027-01-01, against the question of
       2026-12-31 below; 0.5.7, not run in game): (a) to (f) put the guest in the
       host's eyes at once, and so does a conversation of tier 3 or 4 it shares

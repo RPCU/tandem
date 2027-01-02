@@ -1904,7 +1904,9 @@ public class TandemPartyHud {
       let seated = IsDefined(holder);
       let inOurCar = seated && IsDefined(ourCar) && holder.GetEntityID() == ourCar.GetEntityID();
       let carHides = TandemPartyHud.CarHides(seated, inOurCar, TandemSettings.Markers(), far);
-      let plateOn = IsDefined(body) && !hiddenBody && headSeen && (opacity > 0.0 || sign > 0.0) && status != 3 && !carHides;
+      // (Nor over the eyes we look through.)
+      let ourEyes = TandemStorySystem.LooksThrough(this.m_game, player);
+      let plateOn = IsDefined(body) && !hiddenBody && !ourEyes && headSeen && (opacity > 0.0 || sign > 0.0) && status != 3 && !carHides;
       if NotEquals(carHides, entry.carHides) {
         entry.carHides = carHides;
         TandemNative.Log(carHides ? s"hud: player \(player)'s nameplate left to its car's marker (\(inOurCar ? "in our car" : "seated near"))" : s"hud: player \(player)'s nameplate no longer held by a car");

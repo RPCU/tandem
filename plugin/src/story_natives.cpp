@@ -1923,16 +1923,21 @@ struct TandemStory : Red::IScriptable {
                                            static_cast<float>(now - story.LastViewUs()) / 1e6f);
     story.LastView() = view;
     story.LastViewUs() = now;
-    story.SubmitCamera(
-        scene::PackCamera(std::max<std::uint32_t>(1, story.Stage().Play()), view, cut));
+    // (Stamped with its frame, as our V's state is: sent a few ms later by turns,
+    // the picture shook.)
+    auto camera = scene::PackCamera(std::max<std::uint32_t>(1, story.Stage().Play()), view, cut);
+    camera.timeUs = Runtime::Get().FrameStampUs();
+    story.SubmitCamera(camera);
   }
   // Host: some guest watches through our eyes now (its story flags).
   static void SpectateViewWanted(bool wanted) { Story::Get().ViewWanted() = wanted; }
   // Guest, every frame while watching: the host's view to show now.
-  static TandemSceneView SpectateView() {
+  static TandemSceneView SpectateView(std::uint32_t inHead) {
     TandemSceneView out;
     scene::CameraView view;
-    if (Story::Get().CameraNow(Runtime::Get().HostNowUs(), view)) {
+    auto &runtime = Runtime::Get();
+    const auto momentUs = inHead != 0 ? runtime.DrawnMomentUs(inHead) : 0;
+    if (Story::Get().CameraNow(runtime.HostNowUs(), momentUs, view)) {
       out.on = true;
       out.x = view.position.x;
       out.y = view.position.y;
@@ -2395,7 +2400,9 @@ struct TandemStory : Red::IScriptable {
                                            static_cast<float>(now - story.LastViewUs()) / 1e6f);
     story.LastView() = view;
     story.LastViewUs() = now;
-    story.SubmitCamera(scene::PackCamera(story.Stage().Play(), view, cut));
+    auto camera = scene::PackCamera(story.Stage().Play(), view, cut);
+    camera.timeUs = Runtime::Get().FrameStampUs();
+    story.SubmitCamera(camera);
   }
   // Guest, every frame: the host's view to show now (on false: none, the
   // stream stopped, or it is another scene's).

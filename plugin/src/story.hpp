@@ -122,7 +122,9 @@ public:
   bool CameraAt(std::uint64_t hostNowUs, std::uint32_t play, scene::CameraView &out);
   // Guest, spectating: the host's view now, whatever play it is of (a scene
   // or a moment outside one).
-  bool CameraNow(std::uint64_t hostNowUs, scene::CameraView &out);
+  // `momentUs`: the moment the body it looks from is drawn at (0: the stream's
+  // own delay).
+  bool CameraNow(std::uint64_t hostNowUs, std::uint64_t momentUs, scene::CameraView &out);
   void ClearCamera();
   std::uint32_t CameraReceived();
   // Host, game thread: the last view sampled and when (cuts are told from it).

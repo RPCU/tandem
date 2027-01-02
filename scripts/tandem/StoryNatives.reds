@@ -455,7 +455,9 @@ public native class TandemStory extends IScriptable {
   public static native func SpectateWatching() -> Bool;
   public static native func SpectateViewWanted(wanted: Bool) -> Void;
   public static native func MomentCameraSample(x: Float, y: Float, z: Float, i: Float, j: Float, k: Float, r: Float, fov: Float) -> Void;
-  public static native func SpectateView() -> TandemSceneView;
+  // `inHead`: the player in whose head the view sits (0: none), drawn as its
+  // body is.
+  public static native func SpectateView(inHead: Uint32) -> TandemSceneView;
   public static native func SceneCameraOn() -> Bool;
   public static native func SceneCameraSample(x: Float, y: Float, z: Float, i: Float, j: Float, k: Float, r: Float, fov: Float) -> Void;
   public static native func SceneView() -> TandemSceneView;

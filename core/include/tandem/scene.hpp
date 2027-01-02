@@ -350,7 +350,7 @@ constexpr std::uint64_t TracksOf(proto::NpcId npc, std::uint8_t part) {
 }
 inline constexpr std::uint64_t kCameraStream = ~std::uint64_t{0};
 // The camera is the picture: it matters more than any one body.
-inline constexpr float kCameraWeight = 3.f;
+inline constexpr float kCameraWeight = 6.f;
 // A speaker's face is where one looks: before a body.
 inline constexpr float kFaceWeight = 2.f;
 // Its float tracks (wrinkles, blinks): half of it.
