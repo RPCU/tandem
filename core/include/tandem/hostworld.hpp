@@ -164,9 +164,12 @@ public:
   Act WantEntry(std::uint16_t index, bool ours);
   // An entry to switch off goes now: the host's world never had it on, so its
   // people are our own story's (only story phases switch these entries, never
-  // a gig of ours) and go at once, before our V's eyes too; else as
-  // own::PeopleGo says (its `bodies`, the nearest, one in the picture).
-  bool GoesNow(std::uint16_t index, std::int32_t bodies, float nearest, bool seen) const;
+  // a gig of ours) and go at once, before our V's eyes too, while our V is
+  // `beside` the host's; else as own::PeopleGo says (its `bodies`, the
+  // nearest, one in the picture). Apart, the host not having it may only mean
+  // that its world does not find it from there: it says no such community.
+  bool GoesNow(std::uint16_t index, bool beside, std::int32_t bodies, float nearest,
+               bool seen) const;
   // The phase to set on an entry we keep active (empty: none).
   std::string_view WantPhase(std::uint16_t index) const;
   // What our game had at its first read (the save's world), for the check.

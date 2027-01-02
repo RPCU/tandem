@@ -950,8 +950,9 @@ test watch|play|off`.
     - _Its own story's_ (2027-01-02, not run in game): a prefab that only
       story phases stream in (607 of 3230, `hostworld::StoryPrefabs`), on in
       the guest's world by its own frozen story and not in the host's set, goes
-      off once the guest's V is beside the host's (within 100 m: what the
-      host's world lacks there, nobody stands on), stays off, and comes back
+      off once the guest's V stands with the host's (within 15 m, no travel to it
+      under way: one that joined from a save inside a quest's interior stood in
+      it), stays off, and comes back
       when the host's set has it or the guest's world does (`Mirror::Put`).
       Nothing goes off on a set at the bound.
     - _The layout check_ (once: RTTI sizes of the quests system, the
@@ -1325,8 +1326,9 @@ the engine's way and the game does the rest:
 story entries of this session`). Not run in game since.
    Since 2027-01-02 (not run in game): an entry the host's world never had on
    is the guest's own story's (only story phases switch these, no gig): its
-   people go at once, in sight too (`Overlay::GoesNow`); only one the host's
-   world had waits as above. One entry changes every 0.1 s at most, and the
+   people go at once, in sight too, while its V is within 100 m of the host's
+   (`Overlay::GoesNow`); apart (the host may only not find it from there), and
+   one the host's world had, they wait as above. One entry changes every 0.1 s at most, and the
    host says none before it has looked at each once (some 8 s). The
    catalogue has the 735 population spawners only the story switches as well
    (one NPC or car each: `TANDEM_WORLD_SPAWNER`): a guest switches its own
