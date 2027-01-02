@@ -61,6 +61,10 @@ public class TandemAttitudes {
   private let m_vTowards: array<Int32>;
   private let m_towardsV: array<Int32>;
   private let m_lastScan: Float;
+  // The scan under way (0: none; else its next step, ScanOn), and the NPCs it
+  // found; weak: one may leave the world between two of its ticks.
+  private let m_scanStep: Int32;
+  private let m_around: array<wref<NPCPuppet>>;
   // Each NPC around and each puppet, with the NPC's attitudes to and from V
   // as last copied onto that puppet.
   private let m_pairs: array<ref<TandemNpcAttitude>>;
@@ -374,6 +378,10 @@ public class TandemAttitudes {
   // that left, Anger.reds): new groups around V and the puppets,
   // and V's relations that changed.
   public func Tick(now: Float, bodies: array<ref<GameObject>>) -> Void {
+    if this.m_scanStep > 0 {
+      this.ScanOn(now, bodies);
+      return;
+    }
     if now - this.m_lastScan < 2.0 {
       return;
     }
@@ -403,8 +411,43 @@ public class TandemAttitudes {
       sensors = devices.SensorGroupsNear(places, 60.0);
     }
     this.See(around, sensors);
-    this.CopyAgents(now, player, around, bodies);
-    this.StepAnger(now, player, around, bodies);
+    ArrayClear(this.m_around);
+    for npc in around {
+      ArrayPush(this.m_around, npc);
+    }
+    this.m_scanStep = 1;
+  }
+
+  // The scan goes on, a tick a step: 16 NPCs copied, then the next, then the
+  // anger. In one tick it was the session's most regular long one (6 ms every
+  // 2 s, 2027-01-01).
+  private func ScanOn(now: Float, bodies: array<ref<GameObject>>) -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      this.m_scanStep = 0;
+      return;
+    }
+    let first = (this.m_scanStep - 1) * 16;
+    let last = first < ArraySize(this.m_around) ? first + 16 : ArraySize(this.m_around);
+    let copies = first < ArraySize(this.m_around);
+    let here: array<ref<NPCPuppet>>;
+    let i = copies ? first : 0;
+    while i < last && i < ArraySize(this.m_around) {
+      let npc: ref<NPCPuppet> = this.m_around[i];
+      if IsDefined(npc) && npc.IsAttached() {
+        ArrayPush(here, npc);
+      }
+      i += 1;
+    }
+    if copies {
+      this.CopyAgents(now, player, here, bodies);
+      this.m_scanStep += 1;
+      return;
+    }
+    this.ForgetPairs(now);
+    this.StepAnger(now, player, here, bodies);
+    ArrayClear(this.m_around);
+    this.m_scanStep = 0;
   }
 
   public func Anger() -> ref<TandemAnger> {
@@ -552,7 +595,13 @@ public class TandemAttitudes {
         }
       }
     }
-    // NPCs gone for 30 s are forgotten (back in range, they start from V's again).
+    if copied > 0 {
+      TandemNative.Log(s"attitudes: \(copied) NPC attitudes copied from V's onto puppets");
+    }
+  }
+
+  // NPCs gone for 30 s are forgotten (back in range, they start from V's again).
+  private func ForgetPairs(now: Float) -> Void {
     let kept: array<ref<TandemNpcAttitude>>;
     for pair in this.m_pairs {
       if now - pair.seenAt < 30.0 {
@@ -560,9 +609,6 @@ public class TandemAttitudes {
       }
     }
     this.m_pairs = kept;
-    if copied > 0 {
-      TandemNative.Log(s"attitudes: \(copied) NPC attitudes copied from V's onto puppets");
-    }
   }
 
   private func Pair(npc: EntityID, body: EntityID) -> ref<TandemNpcAttitude> {
