@@ -10,8 +10,7 @@
 //   NoCameraControl, its third-person body shown, the audio listener on the
 //   camera); a camera body of ours (Spectate.reds' simple_free_camera)
 //   follows the partner's streamed view, a little ahead of its eyes, its
-//   puppet's head hidden. The camera axes turn our gaze off theirs, as the
-//   takeover turns a camera. Our Activity says it (RemoteView.reds sort 5):
+//   puppet's head hidden; our own look on it and the frame: Gaze.reds. Our Activity says it (RemoteView.reds sort 5):
 //   the host links us where the view is (regions.md), the time bubble
 //   centres there (Time.reds), the partners' party HUD says it. The look
 //   ends with its key (TandemLeaveKey), a rule's no (the link, the distance, our V
@@ -33,13 +32,11 @@ public class TandemOptics {
   private let m_game: GameInstance;
   private let m_system: wref<TandemSystem>;
   // Whose optics we look through (0: none), since when (real time), where
-  // the view is, our gaze off theirs (degrees), the zoom the axes scale by.
+  // the view is, our own look on it and the frame that says whose it is.
   private let m_target: Uint32;
   private let m_since: Float;
   private let m_place: Vector4;
-  private let m_yaw: Float;
-  private let m_pitch: Float;
-  private let m_zoom: Float;
+  private let m_gaze: ref<TandemGaze>;
   // What we did to our V and the partner's puppet (undone on leaving).
   private let m_held: Bool;
   private let m_listening: Bool;
@@ -83,7 +80,8 @@ public class TandemOptics {
   public func Start(game: GameInstance, system: ref<TandemSystem>) -> Void {
     this.m_game = game;
     this.m_system = system;
-    this.m_zoom = 1.0;
+    this.m_gaze = TandemGaze.New(game);
+    TandemGazeFrame.Sweep();
     this.m_place = Vector4(0.0, 0.0, 0.0, 0.0);
   }
 
@@ -137,6 +135,7 @@ public class TandemOptics {
   // hold and the camera go with it, the audio listener is the game's, not the
   // world's (whether a load resets it is not measured): given back.
   public func WorldGoes() -> Void {
+    this.m_gaze.End();
     if this.m_held {
       GameInstance.GetAudioSystem(this.m_game).SetBDCameraListenerOverride(false);
     }
@@ -219,8 +218,6 @@ public class TandemOptics {
     // IsOwnRestriction reads it), never a scene's.
     this.m_target = player;
     this.m_since = TandemClock.Real(this.m_game);
-    this.m_yaw = 0.0;
-    this.m_pitch = 0.0;
     this.m_checkedAt = this.m_since;
     this.m_aimedAt = this.m_since;
     this.m_follows = -1;
@@ -242,13 +239,8 @@ public class TandemOptics {
     if !this.m_listening {
       this.m_listening = true;
       TandemLeaveKey.Listen(v, this, true);
-      v.RegisterInputListener(this, n"CameraX");
-      v.RegisterInputListener(this, n"CameraY");
-      v.RegisterInputListener(this, n"CameraMouseX");
-      v.RegisterInputListener(this, n"CameraMouseY");
     }
     TandemText.Hint(this.m_game, n"TandemOptics", TandemOfferKey.Name(), true, TandemText.Get("Optics-Leave"), inkInputHintHoldIndicationType.Press);
-    TandemText.Notice(this.m_game, "Optics-Looking", this.NameOf(player));
     TandemNative.Log(s"optics: looking through \(this.NameOf(player))'s optics (player \(player)), our V held where it stands");
     return true;
   }
@@ -269,10 +261,6 @@ public class TandemOptics {
     let v = GetPlayer(this.m_game);
     if IsDefined(v) && this.m_listening {
       TandemLeaveKey.Listen(v, this, false);
-      v.UnregisterInputListener(this, n"CameraX");
-      v.UnregisterInputListener(this, n"CameraY");
-      v.UnregisterInputListener(this, n"CameraMouseX");
-      v.UnregisterInputListener(this, n"CameraMouseY");
     }
     this.m_listening = false;
     TandemText.Hint(this.m_game, n"TandemOptics", TandemOfferKey.Name(), false, "", inkInputHintHoldIndicationType.Press);
@@ -295,10 +283,9 @@ public class TandemOptics {
     TandemNative.Log(s"optics: our own eyes again (\(StrLen(key) > 0 ? key : "left")), \(this.m_sent) view(s) of ours sent meanwhile");
   }
 
-  // The leave key, the camera's axes: only noted here, done on the tick.
-  // script logic: which of three listeners an input is for; the rules are TandemLeaveKey's and core's.
-  // job thread safe: writes fields of its own (the gaze through a pure
-  // native); Tick acts on them.
+  // The leave key: only noted here, done on the tick.
+  // script logic: whose the key is; the rules are TandemLeaveKey's.
+  // job thread safe: writes fields of its own; Tick acts on them.
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
     if this.m_target == 0u {
       return false;
@@ -316,29 +303,13 @@ public class TandemOptics {
       } else if step > 2 {
         this.m_leaveHeld = step == 3;
       }
-      return false;
     }
-    let vertical = Equals(name, n"CameraY") || Equals(name, n"CameraMouseY");
-    let mouse = Equals(name, n"CameraMouseX") || Equals(name, n"CameraMouseY");
-    let turned = TandemOpticsRules.Turned(this.m_yaw, this.m_pitch, vertical, ListenerAction.GetValue(action), mouse, this.m_zoom);
-    this.m_yaw = turned.X;
-    this.m_pitch = turned.Y;
     return false;
-  }
-
-  // Our V's scanner or its quickhack panel is up.
-  private static func Scans(v: ref<PlayerPuppet>) -> Bool {
-    let hud = IsDefined(v) ? v.GetHudManager() : null;
-    if IsDefined(hud) && hud.IsQuickHackPanelOpened() {
-      return true;
-    }
-    let psm = IsDefined(v) ? v.GetPlayerStateMachineBlackboard() : null;
-    return IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vision) == 1;
   }
 
   // Each frame while looking: the rules 4 times a second, the picture.
   private func Watch(now: Float) -> Void {
-    this.m_keyTheirs = TandemOptics.Scans(GetPlayer(this.m_game));
+    this.m_keyTheirs = TandemGaze.Scans(GetPlayer(this.m_game));
     if this.m_leaveAsked {
       this.m_leaveAsked = false;
       TandemNative.Log("optics: the player leaves the view");
@@ -352,10 +323,6 @@ public class TandemOptics {
         this.Leave(TandemOpticsRules.KeyOf(why));
         return;
       }
-      let v = GetPlayer(this.m_game);
-      let psm = IsDefined(v) ? v.GetPlayerStateMachineBlackboard() : null;
-      let zoom = IsDefined(psm) ? psm.GetFloat(GetAllBlackboardDefs().PlayerStateMachine.ZoomLevel) : 1.0;
-      this.m_zoom = AbsF(zoom);
       if this.m_headHidden {
         this.KeepHeadHidden();
       }
@@ -444,7 +411,10 @@ public class TandemOptics {
     if !view.on || view.age > TandemClock.Real(this.m_game) - this.m_since {
       return;
     }
-    let eye = TandemOpticsRules.EyeOf(view.x, view.y, view.z, view.i, view.j, view.k, view.r, this.m_yaw, this.m_pitch);
+    // 0.3 m before their eyes: their puppet's head and hit shapes behind it,
+    // never the look's first hit.
+    let ride = GameInstance.FindEntityByID(this.m_game, this.m_theirRide) as GameObject;
+    let eye = this.m_gaze.Step(Vector4(view.x, view.y, view.z, 1.0), Quaternion(view.i, view.j, view.k, view.r), ride, true, 0.3);
     let position = Vector4(eye.x, eye.y, eye.z, 1.0);
     let orientation = Quaternion(eye.i, eye.j, eye.k, eye.r);
     this.m_place = Vector4(view.x, view.y, view.z, 1.0);
@@ -495,6 +465,7 @@ public class TandemOptics {
       lens.Activate(0.0, true);
       TandemSoundMix.OwnEars(GameInstance.GetAudioSystem(this.m_game));
       TandemNative.Log(s"optics: watching through the partner's camera (fov \(view.fov))");
+      this.m_gaze.Begin(this.NameOf(this.m_target), n"TandemOptics", "Optics-Leave");
     }
     if !this.m_headHidden && IsDefined(this.m_system) {
       this.m_headHidden = true;
@@ -528,6 +499,10 @@ public class TandemOptics {
       names += s" \(name)";
     }
     return s"still shown \(ArraySize(shown))\(names)";
+  }
+
+  public func Gaze() -> ref<TandemGaze> {
+    return this.m_gaze;
   }
 
   // (test) `test query optics head`: "hidden N still shown M: names" of the
@@ -577,6 +552,7 @@ public class TandemOptics {
   }
 
   private func ReleaseCamera() -> Void {
+    this.m_gaze.End();
     if this.m_cameraLive {
       this.m_cameraLive = false;
       let body = GameInstance.FindEntityByID(this.m_game, this.m_camera);
@@ -637,6 +613,11 @@ public class TandemOptics {
     }
   }
 
+  // A hack of a car's with a range of its own.
+  public static func IsCarHack(hack: ref<ScriptableDeviceAction>) -> Bool {
+    return IsDefined(hack as VehicleOverrideForceBrakes) || IsDefined(hack as VehicleOverrideExplode) || IsDefined(hack as VehicleOverrideAccelerate) || IsDefined(hack as ToggleTakeOverControl);
+  }
+
   // ---- the watched ----
 
   // Each frame: our view for those looking through ours; who they are, said.
@@ -687,17 +668,7 @@ public class TandemOptics {
     } else if Equals(command, "optics report") {
       this.Report();
     } else if StrBeginsWith(command, "optics turn ") {
-      let parts = StrSplit(StrAfterFirst(command, "optics turn "), " ");
-      if ArraySize(parts) >= 2 {
-        let yaw = StringToFloat(parts[0]);
-        let pitch = StringToFloat(parts[1]);
-        // As a mouse's axes (0.1 degree a unit), from straight ahead.
-        let turned = TandemOpticsRules.Turned(0.0, 0.0, false, -10.0 * yaw, true, 1.0);
-        this.m_yaw = turned.X;
-        turned = TandemOpticsRules.Turned(this.m_yaw, 0.0, true, 10.0 * pitch, true, 1.0);
-        this.m_pitch = turned.Y;
-        TandemNative.Log(s"optics: gaze turned to yaw \(this.m_yaw), pitch \(this.m_pitch)");
-      }
+      this.m_gaze.Turn(StrAfterFirst(command, "optics turn "));
     } else if StrBeginsWith(command, "optics hack") {
       this.HackLookAt(StrLen(command) > 12 ? StrAfterFirst(command, "optics hack ") : "QuickHack.OverheatLvl1Hack");
     } else if StrBeginsWith(command, "optics look") {
@@ -763,10 +734,75 @@ public class TandemOptics {
 
   public func Report() -> Void {
     let view = TandemOpticsRules.View(this.m_target);
-    TandemNative.Log(s"optics: looking through player \(this.m_target) (camera live \(this.m_cameraLive), view heard \(view.on), \(view.age) s old, gaze \(this.m_yaw) \(this.m_pitch), the look-at follows \(TandemOptics.FollowsName(this.m_follows)))");
+    TandemNative.Log(s"optics: looking through player \(this.m_target) (camera live \(this.m_cameraLive), view heard \(view.on), \(view.age) s old, gaze \(this.m_gaze.Query()), the look-at follows \(TandemOptics.FollowsName(this.m_follows)))");
     TandemNative.Log(s"optics: \(ArraySize(this.m_watchers)) player(s) look through ours, \(this.m_sent) view(s) sent");
     for player in this.m_watchers {
       TandemNative.Log(s"optics: player \(player) (\(this.NameOf(player))) looks through ours");
     }
   }
+}
+
+// ---- judged from the partner's eyes ----
+// The game's own look, its scanner's and the quickhack panel's, is cast from the
+// picture (CheckAim), turned by us or not. What its scripts judge from our V's
+// body instead, 200 m away it may be, is judged from those eyes here (research
+// devices.md §13.670).
+
+// The next target of the panel (its left and right, the nearest as it opens):
+// the game turns our V's camera to it; ours is the picture.
+@wrapMethod(HUDManager)
+private final func LookAtNewTarget(lookAtComponent: wref<TargetingComponent>, vecToNextObject: Vector4) -> Void {
+  let game = this.GetGameInstance();
+  let eyes = TandemOptics.ViewPlace(game);
+  if eyes.W < 0.5 || !IsDefined(lookAtComponent) {
+    wrappedMethod(lookAtComponent, vecToNextObject);
+    return;
+  }
+  let request = this.FillLookAtRequestData(lookAtComponent);
+  if NotEquals(this.m_lookatRequest.lookAtTarget, request.lookAtTarget) {
+    this.m_lookatRequest = request;
+    this.m_quickHackTarget = lookAtComponent.GetEntity().GetEntityID();
+    TandemGazeRules.Toward(eyes, request.lookAtTarget);
+    if this.ResolveCurrentTarget() {
+      this.ReactToTargetChanged();
+    }
+  }
+}
+
+// A car's quickhacks reach 100 m from our V: from those eyes. Refused for that
+// reason alone (LocKey#7003, which a car driven remotely has too), one they are
+// near enough to is allowed; one they are too far from is refused.
+// job thread safe: changes only the actions made for this call.
+@wrapMethod(VehicleComponentPS)
+protected func GetQuickHackActions(out outActions: array<ref<DeviceAction>>, const context: script_ref<GetActionsContext>) -> Void {
+  wrappedMethod(outActions, context);
+  let eyes = TandemOptics.ViewPlace(this.GetGameInstance());
+  let car = this.GetOwnerEntity();
+  if eyes.W < 0.5 || !IsDefined(car) || car.IsVehicleRemoteControlled() {
+    return;
+  }
+  let near = Vector4.Distance(eyes, car.GetWorldPosition()) < TweakDBInterface.GetFloat(t"player.vehicleQuickHacks.maxRange", 0.0);
+  for action in outActions {
+    let hack = action as ScriptableDeviceAction;
+    if TandemOptics.IsCarHack(hack) {
+      if !near {
+        hack.SetInactiveWithReason(false, "LocKey#7003");
+      } else if hack.IsInactive() && Equals(hack.GetInactiveReason(), "LocKey#7003") {
+        hack.SetActive();
+      }
+    }
+  }
+}
+
+// Someone in a car is scanned within 25 m of our V: of those eyes.
+// job thread safe: reads only.
+@wrapMethod(ScriptedPuppet)
+public const func ShouldShowScanner() -> Bool {
+  let eyes = TandemOptics.ViewPlace(this.GetGame());
+  if eyes.W < 0.5 || wrappedMethod() {
+    return wrappedMethod();
+  }
+  let scanner = this.m_scanningComponent;
+  let near = Vector4.Distance(eyes, this.GetWorldPosition()) <= TweakDBInterface.GetFloat(t"player.vehicleQuickHacks.distanceAllowedToScanCiviliansInCars", 25.0);
+  return near && IsDefined(scanner) && !scanner.IsBraindanceBlocked() && !scanner.IsPhotoModeBlocked();
 }

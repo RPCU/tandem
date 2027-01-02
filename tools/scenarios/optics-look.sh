@@ -19,8 +19,13 @@ reject 'spectate: our V is in a scripted moment'
 # What the scanner aims along: the view's ray, or nothing in it (never our
 # own V's eyes: optics own eyes would fail the scenario).
 expect 'optics: the look-at follows (the optics view|nothing)' 10
+expect "gaze: frame up: tandem-peer's eyes, the key back (in it|in the hint bar)" 3
+# Our own look on it, and back to its by itself (remote-views.md, "Our own look
+# through their eyes").
 cmd optics turn 30 10
-expect 'optics: gaze turned to yaw -?[0-9.]+, pitch [0-9.]+' 5
+await_value whose '~' '^our own ' 3 gaze
+shot optics-look-turned
+await_value whose '~' '^theirs 0.0 0.0' 8 gaze
 query head optics head
 expect_value "$head" '~' '^hidden [1-9][0-9]* still shown 0$'
 shot optics-look
@@ -28,6 +33,7 @@ cmd optics report
 expect 'optics: looking through player [0-9]+ \(camera live true, view heard true' 5
 cmd optics off
 expect 'optics: our own eyes again \(Optics-Left\)' 5
+expect 'gaze: frame gone' 3
 expect_peer 'optics: player 1 no longer looks through our optics' 10
 # Its look through ours (--optics-look 1, 40 s in): our view goes to it
 # alone while it looks, said on our screen.

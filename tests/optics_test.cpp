@@ -32,13 +32,6 @@ proto::Activity Looking(proto::PlayerId player, proto::PlayerId at) {
   return {.player = player, .kind = proto::ActivityKind::Remote, .device = at, .entry = kOptics};
 }
 
-proto::Vec3 Forward(const proto::Quat &q) {
-  // +Y turned by q.
-  const float x = 2.f * (q.i * q.j - q.r * q.k);
-  const float y = 1.f - 2.f * (q.i * q.i + q.k * q.k);
-  const float z = 2.f * (q.j * q.k + q.r * q.i);
-  return {x, y, z};
-}
 } // namespace
 
 TEST_CASE("optics: a look begins only linked, near, in this world, our V free") {
@@ -118,54 +111,6 @@ TEST_CASE("optics: our view is shared while watched, never from a private scene 
   CHECK_FALSE(optics::Shares(0, false, false));
   CHECK_FALSE(optics::Shares(1, true, false));
   CHECK_FALSE(optics::Shares(1, false, true));
-}
-
-TEST_CASE("optics: the watcher turns its gaze as the camera takeover turns, within bounds") {
-  optics::Turn turn;
-  // A mouse moved right turns right (the yaw, counted left, goes down).
-  turn = optics::Turned(turn, false, 100.f, true, 1.f);
-  CHECK(turn.yaw == doctest::Approx(-10.f));
-  // A pad's stick: 3.5 degrees a unit; the zoom slows both.
-  turn = optics::Turned({}, false, -1.f, false, 2.f);
-  CHECK(turn.yaw == doctest::Approx(1.75f));
-  turn = optics::Turned({}, true, 50.f, true, 0.5f); // a zoom below 1 counts as 1
-  CHECK(turn.pitch == doctest::Approx(5.f));
-  // Held within the bounds.
-  turn = optics::Turned({}, false, -10000.f, true, 1.f);
-  CHECK(turn.yaw == doctest::Approx(optics::kMaxTurnYaw));
-  turn = optics::Turned({}, true, -10000.f, true, 1.f);
-  CHECK(turn.pitch == doctest::Approx(-optics::kMaxTurnPitch));
-  // What is no number changes nothing.
-  CHECK(optics::Turned({3.f, 4.f}, true, std::nanf(""), true, 1.f) == optics::Turn{3.f, 4.f});
-}
-
-TEST_CASE("optics: the camera sits ahead of the partner's eyes, turned without roll") {
-  // The partner looks along +Y, level.
-  const proto::Quat level{0.f, 0.f, 0.f, 1.f};
-  auto eye = optics::EyeOf({10.f, 20.f, 1.7f}, level, {});
-  CHECK(eye.position.x == doctest::Approx(10.f));
-  CHECK(eye.position.y == doctest::Approx(20.f + optics::kEyeAhead));
-  CHECK(eye.position.z == doctest::Approx(1.7f));
-  // Turned 90 degrees left: it looks along -X.
-  eye = optics::EyeOf({0.f, 0.f, 0.f}, level, {90.f, 0.f});
-  auto forward = Forward(eye.orientation);
-  CHECK(forward.x == doctest::Approx(-1.f).epsilon(1e-4));
-  CHECK(forward.y == doctest::Approx(0.f).scale(1.f));
-  CHECK(eye.position.x == doctest::Approx(-optics::kEyeAhead));
-  // The partner looks 30 degrees up and 45 left; ours turns 10 more up: 40
-  // up, 45 left, and the horizon stays level (no roll: right has no Z).
-  const auto partner = optics::EyeOf({0.f, 0.f, 0.f}, level, {45.f, 30.f}).orientation;
-  CHECK(sync::YawOf(partner) == doctest::Approx(0.7854f).epsilon(1e-3));
-  CHECK(optics::PitchOf(partner) == doctest::Approx(0.5236f).epsilon(1e-3));
-  eye = optics::EyeOf({0.f, 0.f, 0.f}, partner, {0.f, 10.f});
-  CHECK(optics::PitchOf(eye.orientation) == doctest::Approx(0.6981f).epsilon(1e-3));
-  CHECK(sync::YawOf(eye.orientation) == doctest::Approx(0.7854f).epsilon(1e-3));
-  const auto &q = eye.orientation;
-  const float rightZ = 2.f * (q.i * q.k - q.r * q.j); // +X turned by q, its Z
-  CHECK(rightZ == doctest::Approx(0.f).scale(1.f));
-  // Never past straight up.
-  eye = optics::EyeOf({0.f, 0.f, 0.f}, partner, {0.f, 80.f});
-  CHECK(optics::PitchOf(eye.orientation) <= optics::kMaxPitch * 3.14159f / 180.f + 1e-4f);
 }
 
 TEST_CASE("optics: what the look-at follows, the optics camera's ray or our own eyes'") {
