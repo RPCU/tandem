@@ -297,9 +297,12 @@ without the game); the script applies them (`Scenes.reds`):
   (`listen::ClassHold`): a street vendor's talk driven past in the Delamain took
   it over, the moment ended and the guest stood on the road (3 rides of 3,
   2027-01-02; mended, not run in game since).
-- **Eyes that ride** (`kCameraRides`): in a vehicle the host's view is said from
-  that vehicle too, and put in the guest's copy of it (`scene::RideLens`, which
-  sets it ahead by the frames the last picture shows it trailing).
+- **Eyes that ride** (`kCameraRides`): in a vehicle the host's view is said in that
+  vehicle's axes and put in the guest's copy of it, at the place that copy is put
+  this frame (`Runtime::CarNow`; one with no stream of its own: `scene::RideLens`,
+  ahead by the frames the last picture shows it trailing). The log says every 300
+  frames how far it sat (`RideFit`). The host's body is out of the picture there
+  (`HideHost`): its back filled it in one picture of three (The Heist, 2027-01-02).
 - **Out of earshot** (12 m from the speaker, 40 m until 2027-01-01; a holocall:
   who listens to the host's calls): not played, as its subtitle is not shown
   (8 m from the host, 15 and 25 m before).

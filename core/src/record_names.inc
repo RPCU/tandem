@@ -503,6 +503,7 @@
 {0x25fadcaae1ull, "Tandem.ShootPause_OnScreenArmNotAimed"},
 {0x261ae507cfull, "BaseStatusEffect.DriverCombatSwayPause"},
 {0x261dbfca78ull, "Tandem.ShootPause_TargetPlayerOrPuppet"},
+{0x26235ecdc4ull, "GameplayRestriction.VehicleNoSummoning"},
 {0x263c7dae58ull, "BaseStatusEffect.SandevistanPlayerBuff"},
 {0x26546768caull, "player.stealth.crouchVisibilityZOffset"},
 {0x26657f8a90ull, "BaseStatusEffect.LocomotionMalfunction"},

@@ -1008,6 +1008,10 @@ public:
   // Where the vehicle that player rides in was last drawn (none: not one of a
   // stream drawn in the last second).
   std::optional<std::pair<proto::Vec3, proto::Quat>> DrawnCar(proto::PlayerId player);
+  // Where it is put this frame (VehicleOf: what MoveBody is told and the engine
+  // draws with the next one, as it does a camera put now). None: no stream of its
+  // own here.
+  std::optional<std::pair<proto::Vec3, proto::Quat>> CarNow(proto::PlayerId player);
   std::optional<sync::TrackStats> StatsOf(proto::PlayerId player);
 
   // The session clock (tandem/host_clock.hpp), set by the net thread: the

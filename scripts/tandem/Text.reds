@@ -1092,6 +1092,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Optics-Leave", "Back to your own eyes");
     // The frame on their picture, the host's eyes and a partner's (Gaze.reds).
     this.Text("Tandem-Eyes-Whose", "{1}'s eyes");
+    this.Text("Tandem-Eyes-Key", "[{1}] {2}");
     this.Text("Tandem-Optics-Left", "Your own eyes again.");
     this.Text("Tandem-Optics-Gone", "{1} is no longer there: your own eyes again.");
     this.Text("Tandem-Optics-NotLinked", "Link with {1} first: call them.");
@@ -2044,6 +2045,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Optics-Looking", "À travers les optiques de {1}.");
     this.Text("Tandem-Optics-Leave", "Revenir à vos propres yeux");
     this.Text("Tandem-Eyes-Whose", "Les yeux de {1}");
+    this.Text("Tandem-Eyes-Key", "[{1}] {2}");
     this.Text("Tandem-Optics-Left", "Vos propres yeux à nouveau.");
     this.Text("Tandem-Optics-Gone", "{1} n'est plus là : vos propres yeux à nouveau.");
     this.Text("Tandem-Optics-NotLinked", "Liez-vous d'abord à {1} : un appel suffit.");

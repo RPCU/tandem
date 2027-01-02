@@ -190,7 +190,6 @@ public class TandemGazeFrame {
   private let m_root: ref<inkCompoundWidget>;
   private let m_name: ref<inkText>;
   private let m_keys: ref<inkHorizontalPanel>;
-  private let m_hints: ref<ButtonHintsEx>;
   private let m_shown: Bool;
   private let m_key: Bool;
 
@@ -283,23 +282,30 @@ public class TandemGazeFrame {
     return this.m_key;
   }
 
-  // The player's own binding, drawn by the game's own key hint (Codeware keeps
-  // one to copy). None to copy, or one that draws no key: the hint bar's line
-  // stays, a player must see the way out.
+  // The player's own binding, asked of the game's own key hint (Codeware keeps
+  // one). None to ask, or no key of the keyboard's: the hint bar's line stays, a
+  // player must see the way out.
   private func Key(leave: String) -> Bool {
     let hints = ButtonHintsManager.GetInstance();
     if !IsDefined(hints) || !hints.IsInitialized() {
       return false;
     }
+    // (The key's picture by its name, `kb_t`. The hint widget itself came out
+    // huge and red over the health bar, 2027-01-02: a small line of ours.)
     let drawn = hints.GetActionKey(TandemOfferKey.Name());
-    if StrLen(drawn) == 0 || Equals(drawn, "None") {
+    if !StrBeginsWith(drawn, "kb_") || StrLen(drawn) > 8 {
       return false;
     }
-    this.m_hints = hints.SpawnButtonHints(this.m_keys);
-    if !IsDefined(this.m_hints) {
-      return false;
-    }
-    this.m_hints.AddButtonHint(TandemOfferKey.Name(), leave);
+    let line = new inkText();
+    line.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
+    line.SetFontStyle(n"Medium");
+    line.SetFontSize(28);
+    line.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
+    line.BindProperty(n"tintColor", n"MainColors.Blue");
+    line.SetFitToContent(true);
+    let key = StrUpper(StrAfterFirst(drawn, "_"));
+    line.SetText(TandemText.F("Eyes-Key", key, leave));
+    line.Reparent(this.m_keys);
     return true;
   }
 
@@ -308,7 +314,6 @@ public class TandemGazeFrame {
       return;
     }
     this.m_shown = false;
-    this.m_hints = null;
     if IsDefined(this.m_root) {
       this.m_root.SetVisible(false);
       let window = TandemGazeFrame.Window();

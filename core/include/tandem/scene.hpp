@@ -423,6 +423,32 @@ private:
   float m_lead{};
 };
 
+// How far from its seat our camera was drawn in the copy (for the log: a picture
+// from behind the host's back says nothing by itself).
+class RideFit {
+public:
+  // One frame: the copy and our camera as the last picture had them.
+  void Seen(const proto::Vec3 &car, const proto::Quat &turn, const proto::Vec3 &shown);
+  // Where in the vehicle it is asked to sit now.
+  void Set(const proto::Vec3 &inCar) {
+    m_inCar = inCar;
+    m_have = true;
+  }
+  struct Said {
+    std::uint32_t frames{};
+    float mean{}, most{}; // metres
+  };
+  // Every kFrames frames, once.
+  static constexpr std::uint32_t kFrames = 300;
+  std::optional<Said> Take();
+
+private:
+  bool m_have{};
+  proto::Vec3 m_inCar;
+  std::uint32_t m_frames{};
+  float m_sum{}, m_most{};
+};
+
 // Host: is going from `from` to `to` in `seconds` a cut (another shot), not
 // a camera that moves?
 bool IsCut(const CameraView &from, const CameraView &to, float seconds);

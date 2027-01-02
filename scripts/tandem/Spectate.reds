@@ -84,6 +84,7 @@ public class TandemSpectate {
   // When our V is shown a second time (ShowOwnAgain; 0: not).
   private let m_ownBackAt: Float;
   private let m_headHidden: Bool;
+  private let m_hostHidden: Bool;
   // Guest: our V carried with the host's (Follow): the copy of the host's
   // vehicle it rides, how (core story::CarryWay: 0 its trunk body slot, 1
   // placed at the seat slot m_carrySlot, 2 placed in its cabin), the
@@ -372,6 +373,7 @@ public class TandemSpectate {
       if this.m_headHidden {
         this.HideHead(true);
       }
+      this.HideHost(this.m_carried && this.m_headHidden);
       if this.m_cameraLive {
         this.KeepPing(host);
       }
@@ -927,6 +929,7 @@ public class TandemSpectate {
     this.m_finishing = false;
     this.ReleaseCamera();
     this.ShowHead();
+    this.HideHost(false);
     TandemMarkers.Suppress(this.m_game, this.m_story.HostPlayer(), false);
     let player = GetPlayer(this.m_game);
     if IsDefined(player) {
@@ -1191,6 +1194,20 @@ public class TandemSpectate {
       TandemNative.Log(s"spectate: watching through the host's camera (fov \(view.fov))");
     }
     this.FirstPerson(position);
+  }
+
+  // In its car its body is out of the picture whole: a hand's breadth behind its
+  // eyes and its back filled the screen (The Heist, 2027-01-02).
+  private func HideHost(hide: Bool) -> Void {
+    if Equals(hide, this.m_hostHidden) {
+      return;
+    }
+    this.m_hostHidden = hide;
+    if hide {
+      TandemVisibility.Hide(this.m_game, this.m_story.HostPlayer(), n"its eyes ours", 0.0);
+    } else {
+      TandemVisibility.Show(this.m_game, this.m_story.HostPlayer(), n"its eyes ours", 0.0);
+    }
   }
 
   // The host's own eyes (first person): the view sits in its puppet's head
