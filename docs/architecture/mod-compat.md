@@ -107,14 +107,14 @@ Each stand-in is checked to exist in this game before it is used.
   default.
 - **Told, never silent** (`mods::Resolver`, no silent path): each
   replaced record is logged once (`mods: unknown weapon 0x... from Judy,
-shown as Items.Preset_Lexington_Default`); the player gets **one notice
+shown as Items.Preset_Lexington_Default`); the log gets **one line
   per sender and kind**, after 2 s so a look's pieces come together, with
   the count ("Judy's clothes come from a mod you don't have: shown plain or
   left off (3 pieces)"); a later one of that kind from them is only listed.
   The co-op menu's **Partners' mods** popup and `tools/game.sh cmd coop mods` list
   every replacement this session (whose, which record, shown as what).
-  Refusals are notices that always show (`TandemText.Importance` 2); the
-  others show unless `notices = minimal`.
+  Nothing of it pops up (`strings.md`, "Notices") but a refused trade's
+  reason (`Trade-Unknown`).
 - **The other side is told too**: our game sends `proto::Substitutes`
   (appended) to the owner of the records, through the host, once per new
   kind; their log reads "Judy sees 3 of your things as vanilla ones:

@@ -621,9 +621,8 @@ lifted`); a camera that comes after that lift takes a second short black
       offline); the curtain's own chain is checked four times a second by
       the watch's check (`TandemCurtain.Keep`: before 2026-12-16 only its
       next Close or Open restarted it, and one dropped while black stayed
-      black; read offline). One notice per moment: none for (a) and (b), `Spectate-Taken`
-      for (c), `Spectate-Watching` for (d) and (f), none for (g), `Spectate-Missing` for (e) (in
-      place of `Prefabs-Missing`); the "Stop watching" hint as before.
+      black; read offline). One line per moment, whatever the reason: `Company-Eyes`
+      (`StoryCard.reds`); the "Stop watching" hint as before.
     - **In the host's company** (`company.hpp` `story::Company`, `Company.reds`; the
       user, 2027-01-02: no more moment by moment; not run in game): one rule for
       every quest. The host is in its quest while its flags say a moment or a hold on
@@ -632,8 +631,9 @@ lifted`); a camera that comes after that lift takes a second short black
       60 m because it went itself: who of the two moved more since they were last
       together (12 m) says whether the host left it or it walked off (the user,
       2027-01-02: free to go, back by Join; only asked to watch then). Its HUD says
-      what happens (`StoryCard.reds`): a card as it is brought along or put in the
-      host's eyes, a tag at the top while nobody sees it. With
+      what happens (`StoryCard.reds`; `strings.md`, "The story's line and signs"): a
+      soft line as it is brought along or put in the host's eyes, a small sign as
+      nobody sees it any more. With
       it, and the host not fighting (or held by a scene, tier 3 on):
       nobody sees the guest (its own world: `SetInvisible`; the host's people:
       `Stealth.reds` `OutOfOurStory`), and its strikes, takedowns and hacks on who is

@@ -59,9 +59,9 @@ still listed, as `unknown id` (and fails every scenario).
 | --- | --- | --- | --- | --- |
 | Session | **none**: nothing is hosted or joined | runs | runs | runs |
 | Log | error when it starts | warning when it starts | warning | warning the first time of an id, debug after |
-| This player | the Co-op page's popup and the notice `Session-CoreOff`; in a session: `Degraded-Off`, then the session is left (`Degraded-CoreEnded`) | notice `Degraded-Off` at its start and at each session's start | notice `Degraded-Chosen` | notice `Degraded-Fallback`, the first time of an id (a passing look: none) |
+| This player | the Co-op page's popup and the notice `Session-CoreOff`; in a session: it is left, with the notice `Degraded-CoreEnded` | nothing over the game (the user, 2027-01-02); logged as `Degraded-Off` at its start and at each session's start | logged as `Degraded-Chosen` | logged as `Degraded-Fallback`, the first time of an id (a passing look: not) |
 | Kept visible | the Co-op page lists only "Write a bug report" | the status panel: "Runs without: …" | "Runs without (your setting): …" | "Hiccup, N time(s): …" |
-| Other players | (no session) | notice `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` (neutral) when it ends and that player is still here 2 s on | notice `Degraded-OtherChosen` (neutral: "NAME plays with this off, by their settings: …"), its status line too | not told |
+| Other players | (no session) | logged as `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` (neutral) when it ends and that player is still here 2 s on | logged as `Degraded-OtherChosen` (neutral: "NAME plays with this off, by their settings: …"), its status line too | not told |
 | A scenario | fails | fails unless `expect_degraded ID` / `allow_fallback ID` | the same | fails unless `allow_fallback ID` |
 
 - **The log**: `degraded: ID is off: REASON` (`is OFF, co-op cannot run
@@ -99,12 +99,16 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   (`protocol_test.cpp`), "…reaches everyone once, late joiners too, and goes
   with it" (`progress_test.cpp`), "referee: what a game runs without is its
   own word, passed on, never back" (`referee_test.cpp`).
-- **On screen** (`Degraded.reds`; its notice and the session's end core's,
+- **On screen**: only what ends or refuses the session (`Session-CoreOff`,
+  `Degraded-CoreEnded`: class `Now`, `strings.md`, "Notices"). The rest never
+  pops up during play: the status panel keeps it, for both players, and the log
+  says it in the notice's words, `(log only)`.
+- **Told** (`Degraded.reds`; its words and the session's end core's,
   `degraded::NoticeOf`, `EndsSession`): `TandemDegradedSay.Tick` every tick of a
-  session shows what `TandemDegraded.TakeNews` queued (a state that started
+  session says what `TandemDegraded.TakeNews` queued (a state that started
   or ended, the first fallback of an id, another player's game), one
   notice at a time: entries of one kind about one game in one sentence, the
-  next 6 s later (the HUD's line shows one message). A passing look, over
+  next 6 s later. A passing look, over
   before its notice would be read or worth less than it, has no notice
   (`degraded::Notices`; the rest as any fallback: log, status panel, tests):
   `arms look`, `clothes late`, `corpse pose` (a dead body's pose stays, but
@@ -123,8 +127,7 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   count too, once `TandemDegraded.Entries` no longer has it (it ended, or
   that player left). Where an id's words say "you", another player's game has
   its own (`Degraded-Theirs-…`). The states
-  that hold are queued again when a session is entered. Its notices are
-  always shown (`TandemText.Importance` 2, whatever `notices` says). The
+  that hold are queued again when a session is entered. The
   status panel (`TandemCoop.StatusLines`, the pause menu's Co-op page and
   `cmd coop status`) keeps a line per entry, solo too.
 
@@ -392,5 +395,5 @@ substituted`).
   relations do not take on 2.50, `npc state polled`, `body incomplete` at a
   first spawn, `vehicle teleported` for a body the move refuses). Each is
   either fixed, or declared in its scenario with the reason.
-- The texts of the ids were not read in game (lengths in the notice line,
+- The texts of the ids were not read in game (lengths in the status panel,
   the French).
