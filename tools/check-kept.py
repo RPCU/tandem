@@ -164,7 +164,8 @@ def main(argv):
                 kept = json.loads(file.read_text())
             except (OSError, ValueError):
                 continue
-            if all(state(there(name), kind) == was for name, kind, was in kept["read"]):
+            # (A pass that saw no file read would be any tree's: 2027-01-02.)
+            if kept["read"] and all(state(there(name), kind) == was for name, kind, was in kept["read"]):
                 file.touch()
                 sys.stdout.write(kept["out"].replace("\0ROOT", ROOT))
                 sys.stderr.write(kept["err"].replace("\0ROOT", ROOT))
@@ -197,7 +198,7 @@ def main(argv):
         if source and source.startswith(ROOT + os.sep):
             watch.read.setdefault((source, "content"), state(source, "content"))
     _seen.clear()
-    if code == 0 and not watch.why_not and all(state(path, kind) == was for (path, kind), was in watch.read.items()):
+    if code == 0 and not watch.why_not and watch.read and all(state(path, kind) == was for (path, kind), was in watch.read.items()):
         keep(folder, watch.read, out.said(), err.said())
     return code
 
