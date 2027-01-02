@@ -1005,6 +1005,9 @@ public:
   // sits in one drawn here (behind by its own states' pace), else its body's.
   // 0: neither. What else is drawn of it (its eyes: optics.hpp) goes with it.
   std::uint64_t DrawnMomentUs(proto::PlayerId player);
+  // Where the vehicle that player rides in was last drawn (none: not one of a
+  // stream drawn in the last second).
+  std::optional<std::pair<proto::Vec3, proto::Quat>> DrawnCar(proto::PlayerId player);
   std::optional<sync::TrackStats> StatsOf(proto::PlayerId player);
 
   // The session clock (tandem/host_clock.hpp), set by the net thread: the

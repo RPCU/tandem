@@ -3372,8 +3372,10 @@ struct RigPose {
 };
 
 // SceneCamera::flags.
-inline constexpr std::uint8_t kCameraCut = 1;   // a cut: jump there, no blend from the last
-inline constexpr std::uint8_t kCameraRides = 2; // in a vehicle: `inCar`, `carTurn` are said
+inline constexpr std::uint8_t kCameraCut = 1; // a cut: jump there, no blend from the last
+// In a vehicle: `position` and `orientation` are in that one's axes; a guest puts
+// them in its copy, wherever that one is drawn.
+inline constexpr std::uint8_t kCameraRides = 2;
 // The picture of the host's scene: its game's active camera while a cutscene
 // has it (tier 5), sampled every frame or so. A guest watching shows the
 // same view, smoothed (scene::CameraTrack). State channel, host only, paced;
@@ -3386,10 +3388,6 @@ struct SceneCamera {
   std::array<std::uint8_t, kPoseFrameRotationBytes> orientation{}; // pose::PackQuat5
   float fov{};                                                     // degrees
   std::uint8_t flags{};                                            // kCamera*
-  // The same view from the vehicle its V sits in (that one's own axes): a guest
-  // puts it in its copy, wherever that one is drawn.
-  Vec3 inCar;
-  std::array<std::uint8_t, kPoseFrameRotationBytes> carTurn{};
   friend bool operator==(const SceneCamera &, const SceneCamera &) = default;
 };
 

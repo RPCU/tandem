@@ -3305,6 +3305,22 @@ std::uint64_t Runtime::DrawnMomentUs(proto::PlayerId player) {
   return now > delayUs ? now - delayUs : 0;
 }
 
+std::optional<std::pair<proto::Vec3, proto::Quat>> Runtime::DrawnCar(proto::PlayerId player) {
+  std::uint32_t changes = 0;
+  const auto seat = RemoteSeat(player, changes);
+  if (!seat || seat->vehicle == 0)
+    return std::nullopt;
+  const auto frameUs = FrameUs();
+  std::lock_guard _(m_tracksLock);
+  for (const auto driver : {player, seat->owner}) {
+    const auto drawn = m_vehicleViews.find(driver);
+    if (drawn != m_vehicleViews.end() && drawn->second.view.valid &&
+        (frameUs <= drawn->second.localUs || frameUs - drawn->second.localUs < 1'000'000))
+      return std::pair{drawn->second.view.position, drawn->second.view.orientation};
+  }
+  return std::nullopt;
+}
+
 std::uint64_t Runtime::NewestStateUs(proto::PlayerId player) {
   std::lock_guard _(m_tracksLock);
   const auto it = m_tracks.find(player);

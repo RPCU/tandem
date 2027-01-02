@@ -2018,13 +2018,18 @@ struct TandemStory : Red::IScriptable {
     scene::CameraView view;
     auto &runtime = Runtime::Get();
     const auto momentUs = inHead != 0 ? runtime.DrawnMomentUs(inHead) : 0;
-    const auto car = std::exchange(g_rideCar, std::nullopt);
+    auto car = std::exchange(g_rideCar, std::nullopt);
+    // (No body of it here: where its stream is drawn.)
+    if (!car)
+      car = runtime.DrawnCar(Story::Get().Host());
     const auto shown = std::exchange(g_rideShown, std::nullopt);
     static scene::RideLens lens; // game thread
     if (!car)
       lens.Clear();
     if (Story::Get().CameraNow(runtime.HostNowUs(), momentUs, view)) {
-      if (car && view.rides)
+      if (view.rides && !car)
+        return out; // nowhere to put it: the last picture stays
+      if (view.rides)
         lens.Put(car->first, car->second, shown ? &*shown : nullptr, view);
       out.on = true;
       out.x = view.position.x;

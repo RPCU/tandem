@@ -398,12 +398,10 @@ struct CameraView {
   proto::Vec3 position;
   proto::Quat orientation;
   float fov{60.f}; // degrees
-  // From the vehicle it rides in (kCameraRides), in that one's axes.
+  // In the axes of the vehicle it rides in (kCameraRides), not the world's.
   bool rides{};
-  proto::Vec3 inCar{};
-  proto::Quat carTurn{};
 };
-// Host: the view also as seen from the vehicle at `car`, turned `turn`.
+// Host: a view of the world's in the axes of the vehicle at `car`, turned `turn`.
 void RideIn(CameraView &view, const proto::Vec3 &car, const proto::Quat &turn);
 
 // Guest: a view that rides, put in our copy of that vehicle. The world and the
@@ -413,7 +411,7 @@ void RideIn(CameraView &view, const proto::Vec3 &car, const proto::Quat &turn);
 class RideLens {
 public:
   // One frame: where our copy is, and where our camera was drawn (both as read
-  // now). Writes the view's place and turn.
+  // now). The view is the world's after it.
   void Put(const proto::Vec3 &car, const proto::Quat &turn, const proto::Vec3 *shown,
            CameraView &view);
   void Clear() { *this = {}; }

@@ -875,28 +875,21 @@ proto::SceneCamera PackCamera(std::uint32_t play, const CameraView &view, bool c
   PackOrientation(view.orientation, camera.orientation.data());
   if (view.rides) {
     camera.flags |= proto::kCameraRides;
-    camera.inCar = view.inCar;
-    PackOrientation(view.carTurn, camera.carTurn.data());
   }
   return camera;
 }
 
 CameraView UnpackCamera(const proto::SceneCamera &camera) {
-  CameraView view{camera.position, UnpackOrientation(camera.orientation.data()), camera.fov};
-  if ((camera.flags & proto::kCameraRides) != 0) {
-    view.rides = true;
-    view.inCar = camera.inCar;
-    view.carTurn = UnpackOrientation(camera.carTurn.data());
-  }
-  return view;
+  return {camera.position, UnpackOrientation(camera.orientation.data()), camera.fov,
+          (camera.flags & proto::kCameraRides) != 0};
 }
 
 void RideIn(CameraView &view, const proto::Vec3 &car, const proto::Quat &turn) {
   const auto back = pose::Conjugate(pose::Normalized(turn));
   view.rides = true;
-  view.inCar =
+  view.position =
       Rotate(back, {view.position.x - car.x, view.position.y - car.y, view.position.z - car.z});
-  view.carTurn = pose::Normalized(pose::Multiply(back, view.orientation));
+  view.orientation = pose::Normalized(pose::Multiply(back, view.orientation));
 }
 
 void RideLens::Put(const proto::Vec3 &car, const proto::Quat &turn, const proto::Vec3 *shown,
@@ -913,13 +906,15 @@ void RideLens::Put(const proto::Vec3 &car, const proto::Quat &turn, const proto:
     m_lead = std::clamp(m_lead - 0.15f * std::clamp(off / square, -3.f, 3.f), -3.f, 6.f);
   }
   const float lead = drives ? m_lead : 0.f;
-  const auto at = Rotate(unit, view.inCar);
+  const auto inCar = view.position;
+  const auto at = Rotate(unit, inCar);
   view.position = {car.x + at.x + step.x * lead, car.y + at.y + step.y * lead,
                    car.z + at.z + step.z * lead};
-  view.orientation = pose::Normalized(pose::Multiply(unit, view.carTurn));
+  view.orientation = pose::Normalized(pose::Multiply(unit, view.orientation));
+  view.rides = false;
   m_have = true;
   m_car = car;
-  m_inCar = view.inCar;
+  m_inCar = inCar;
 }
 
 bool CameraTrack::Push(const proto::SceneCamera &camera, std::uint64_t arrivalUs) {
@@ -989,8 +984,8 @@ bool CameraTrack::AtMoment(std::uint64_t renderUs, CameraView &out, std::uint64_
     if (renderUs >= b.timeUs)
       continue;
     const auto &a = m_samples[i - 1];
-    if (b.cut) {
-      out = a.view; // the old shot until the new one's time
+    if (b.cut || a.view.rides != b.view.rides) { // (in or out of a car: other axes)
+      out = a.view;                              // the old shot until the new one's time
       return true;
     }
     const float t =
@@ -1000,13 +995,7 @@ bool CameraTrack::AtMoment(std::uint64_t renderUs, CameraView &out, std::uint64_
                     a.view.position.z + (b.view.position.z - a.view.position.z) * t};
     out.orientation = Blend(a.view.orientation, b.view.orientation, t);
     out.fov = a.view.fov + (b.view.fov - a.view.fov) * t;
-    out.rides = a.view.rides && b.view.rides;
-    if (out.rides) {
-      const auto &from = a.view.inCar, &to = b.view.inCar;
-      out.inCar = {from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t,
-                   from.z + (to.z - from.z) * t};
-      out.carTurn = Blend(a.view.carTurn, b.view.carTurn, t);
-    }
+    out.rides = a.view.rides;
     return true;
   }
   const auto &newest = m_samples.back();
