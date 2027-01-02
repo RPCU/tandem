@@ -54,6 +54,7 @@ THRESHOLDS = [
     ("thrown_out", "guest", 2, 5, "the guest was put out of the host's eyes with {:.0f} s of the moment to go", "1.5 s is the hold between two sections of a scene; past it the guest stands outside"),
     ("flaps", "guest", 0, 1, "its eyes left the host and came back {:.0f} times", "each is two blacks; twice is a flicker"),
     ("view_off", "guest", 1, 4, "{:.1f} s in the host's eyes with the picture somewhere else", "a cut may take a sample (1.5 s) to follow"),
+    ("seat_off", "guest", 0.05, 0.3, "in the host's car its picture sat {:.2f} m from the host's eyes", "5 cm is the camera's own sway; 0.3 m is inside a headrest"),
     ("frozen", "guest", 2, 5, "its picture stood still for {:.1f} s while the host's moved", "one sample late is the line; three are a frozen picture"),
     ("picture", "guest", 0.2, 0.25, "its picture differs from the host's by {:.2f} (0 the same, 1 the opposite)", "the two screens are taken a second apart: the same view gave 0.05 to 0.17 on 2027-01-02, a view behind a headrest 0.30, another view 0.35 and more (a dark scene hides a difference)"),
     ("behind", "guest", 5, 15, "{:.0f} s more than 25 m from the host, on its own", "the company rule brings a guest along after 2 to 8 s (20 s by stairs)"),
@@ -343,6 +344,10 @@ def judge(host, guest, a, b, expect="either", fight=False, shots=(), compares=()
             if turned(p["h"], n["h"]) and math.dist(p["g"]["cam"], n["g"]["cam"]) < 0.01 and p["g"]["yaw"] == n["g"]["yaw"] and n["t"] - p["t"] < 6:
                 still += n["t"] - p["t"]
         v["frozen"] = still
+    # (Said now and then while it rides: each by its frames.)
+    sat = [(float(m[1]), int(m[2])) for _, x in inside(guest, 8) if (m := re.match(r"spectate: in the host's car the picture sat ([\d.]+) m from its eyes \(most [\d.]+ m, (\d+) frames\)", x))]
+    if sum(n for _, n in sat):
+        v["seat_off"] = sum(x * n for x, n in sat) / sum(n for _, n in sat)
     diffs = [d for t, one, two in shots if watched(t) and (d := rmse(one, two)) is not None]
     if diffs:
         v["picture"] = sorted(diffs)[len(diffs) // 2]
@@ -492,6 +497,10 @@ def self_test():
     frozen = [(t, re.sub(r"cam \S+ 0 1.7 yaw \S+", "cam 5 0 1.7 yaw 3", x)) for t, x in ride()[1]]
     values = judge(ride()[0], frozen, 9, 104, "eyes")
     check("a frozen picture", (mark("frozen", values["frozen"]), mark("view_off", values["view_off"])), (BROKEN, BROKEN))
+    h, g = ride()
+    sat = [(99.5, "spectate: in the host's car the picture sat 0.02 m from its eyes (most 0.10 m, 300 frames)"), (100.0, "spectate: in the host's car the picture sat 0.62 m from its eyes (most 0.90 m, 900 frames)")]
+    check("the picture off its seat", mark("seat_off", judge(h, g + sat, 9, 104, "eyes")["seat_off"]), BROKEN)
+    check("the picture in its seat", mark("seat_off", judge(h, g + sat[:1], 9, 104, "eyes")["seat_off"]), GOOD)
     for key, _, good, poor, *_ in THRESHOLDS:
         check(f"{key}: its bounds in order", good <= poor, True)
     print("story-judge self-test: ok")
