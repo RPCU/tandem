@@ -899,6 +899,11 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Taken", "{1} was taken somewhere else");
     this.Text("Tandem-Travel-ShutIn", "The story shut a door behind {1}. Join {1}?");
     this.Text("Tandem-Travel-Along", "The story took {1} elsewhere, and you with them");
+    this.Text("Tandem-Company-Unseen", "{1}'s story: nobody sees you");
+    this.Text("Tandem-Company-Along", "The story moves on");
+    this.Text("Tandem-Company-AlongAbout", "You are back beside {1}");
+    this.Text("Tandem-Company-Eyes", "Through {1}'s eyes");
+    this.Text("Tandem-Company-EyesAbout", "The story plays here, and you are in it");
     this.Text("Tandem-Travel-Asks", "{1} asks you to join them");
     this.Text("Tandem-Travel-Join", "Join {1}");
     this.Text("Tandem-Activities-WaitingAll", "Waiting for the others to agree...");
@@ -1841,6 +1846,11 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Taken", "On a emmené {1} ailleurs");
     this.Text("Tandem-Travel-ShutIn", "L'histoire a fermé une porte derrière {1}. Rejoindre {1} ?");
     this.Text("Tandem-Travel-Along", "L'histoire a mené {1} ailleurs, et vous avec");
+    this.Text("Tandem-Company-Unseen", "Histoire de {1} : personne ne vous voit");
+    this.Text("Tandem-Company-Along", "L'histoire continue");
+    this.Text("Tandem-Company-AlongAbout", "Vous voilà de nouveau auprès de {1}");
+    this.Text("Tandem-Company-Eyes", "Par les yeux de {1}");
+    this.Text("Tandem-Company-EyesAbout", "L'histoire se joue ici, et vous y êtes");
     this.Text("Tandem-Travel-Asks", "{1} vous demande de venir");
     this.Text("Tandem-Travel-Join", "Rejoindre {1}");
     this.Text("Tandem-Activities-WaitingAll", "En attente de l'accord des autres...");

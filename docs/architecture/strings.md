@@ -617,6 +617,11 @@ in either: `TandemText.Said`, above.
 | `Travel-ShutIn` | The story shut a door behind {1}. Join {1}? | L'histoire a fermé une porte derrière {1}. Rejoindre {1} ? | Travel.reds |
 | `Seats-StoryDrives` | The story drives this one: you ride along | C'est l'histoire qui conduit : vous êtes passager | PillionSeat.reds, System.reds |
 | `Travel-Along` | The story took {1} elsewhere, and you with them | L'histoire a mené {1} ailleurs, et vous avec | Travel.reds |
+| `Company-Unseen` | {1}'s story: nobody sees you | Histoire de {1} : personne ne vous voit | StoryCard.reds |
+| `Company-Along` | The story moves on | L'histoire continue | Company.reds |
+| `Company-AlongAbout` | You are back beside {1} | Vous voilà de nouveau auprès de {1} | Company.reds |
+| `Company-Eyes` | Through {1}'s eyes | Par les yeux de {1} | Spectate.reds |
+| `Company-EyesAbout` | The story plays here, and you are in it | L'histoire se joue ici, et vous y êtes | Spectate.reds |
 | `Travel-Asks` | {1} asks you to join them | {1} vous demande de venir | Text.reds, Travel.reds |
 | `Travel-Join` | Join {1} | Rejoindre {1} | Travel.reds |
 | `Activities-WaitingAll` | Waiting for the others to agree... | En attente de l'accord des autres... | Activities.reds |

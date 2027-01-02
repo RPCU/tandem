@@ -2,7 +2,8 @@
 // company"): one rule for every quest and moment, core's story::Company. This
 // gathers what it asks about and does what it answers: our V unseen by our own
 // world while the host is at peace, and brought beside the host, asked nothing,
-// when its quest left ours behind (a shut door, a lift, the distance).
+// when its quest left ours behind (a shut door, a lift, the distance). One that
+// walks off itself is let go.
 //
 // Owned by the story system, ticked four times a second before the watching
 // (Story.reds GuestTick). The host's half (our puppet unseen by its people, our
@@ -14,11 +15,35 @@ public class TandemCompany {
   private let m_bits: Int32;
   // Our V made unseen by us.
   private let m_unseen: Bool;
+  private let m_card: ref<TandemStoryCard>;
+  // The host's cars its V drove itself.
+  private let m_drove: array<EntityID>;
+
+  // What our HUD says of it (StoryCard.reds).
+  public func Card() -> ref<TandemStoryCard> {
+    return this.m_card;
+  }
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
     this.m_story = story;
+    this.m_card = new TandemStoryCard();
     TandemStory.CompanyClear();
+  }
+
+  // The host's V drove it itself: no car its quest drives.
+  public func HostDrove(car: EntityID) -> Bool {
+    return ArrayContains(this.m_drove, car);
+  }
+
+  private func NoteDriven(system: ref<TandemSystem>, host: Uint32) -> Void {
+    let car = system.CarOf(host);
+    if system.DrivenByOther(car, 0u) && !ArrayContains(this.m_drove, car) {
+      ArrayPush(this.m_drove, car);
+      if ArraySize(this.m_drove) > 32 {
+        ArrayErase(this.m_drove, 0);
+      }
+    }
   }
 
   // In the host's company now: what its quest leaves behind is fetched.
@@ -37,19 +62,22 @@ public class TandemCompany {
       return;
     }
     let host = this.m_story.HostPlayer();
+    this.NoteDriven(system, host);
     let at = TandemNative.RemotePosition(host);
     let here = player.GetWorldPosition();
     let fights = (TandemPresence.Flags(host) & 4) != 0;
     let rides = TandemNative.RemoteTransitKind(host) != 0 || TandemRemoteView.Seated(host);
-    let bits = TandemStory.CompanyUpdate(this.m_story.HostsQuest(), fights, this.m_story.TierOf(host), this.m_story.DistanceToHost(), at.Z - here.Z, this.ShutIn(), rides, TandemNative.RemotePlacement(host), this.Busy(player, host), player.IsInCombat(), now);
+    let bits = TandemStory.CompanyUpdate(this.m_story.HostsQuest(), fights, this.m_story.TierOf(host), at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z, this.ShutIn(), rides, TandemNative.RemotePlacement(host), this.Busy(player, host), player.IsInCombat(), now);
     if (bits & 3) != (this.m_bits & 3) {
       TandemNative.Log(s"company: \((bits & 1) != 0 ? "with the host in its quest" : "on our own")\((bits & 2) != 0 ? ", not there for anybody" : "")");
     }
     this.m_bits = bits;
     this.Unseen(player, (bits & 2) != 0);
+    this.m_card.Tag((bits & 2) != 0 && !this.m_story.Spectate().Watching(), this.m_story.NameOf(host));
     if (bits & 4) != 0 {
       TandemNative.Log(s"company: the host's quest left our V behind (\(this.m_story.DistanceToHost()) m, \(at.Z - here.Z) m up, a door shut \(this.ShutIn())): brought along");
       TandemTravel.BringAlong(this.m_game, host);
+      this.m_card.Show("Company-Along", "Company-AlongAbout", this.m_story.NameOf(host));
     }
   }
 
@@ -87,6 +115,7 @@ public class TandemCompany {
       this.Unseen(player, false);
     }
     this.m_bits = 0;
+    this.m_card.Clear();
     TandemStory.CompanyClear();
   }
 }

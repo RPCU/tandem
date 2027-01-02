@@ -371,7 +371,7 @@ public class TandemSpectate {
   // script logic: a fix released with 0.5.0's DLL; its place is core's
   // Spectator, with the next build.
   private func Asks(player: ref<PlayerPuppet>, change: Int32, why: Int32, now: Float) -> Void {
-    let goesOn = !this.m_left || (this.m_watchedTo > 0.0 && now >= this.m_watchedTo && now - this.m_watchedTo < 15.0);
+    let goesOn = !this.m_left && this.InCompany() || (this.m_watchedTo > 0.0 && now >= this.m_watchedTo && now - this.m_watchedTo < 15.0);
     if change == 3 {
       this.m_asking = false;
       this.m_watchedTo = this.m_watching ? now : 0.0;
@@ -398,6 +398,12 @@ public class TandemSpectate {
     }
   }
 
+  // With the host in its quest (Company.reds): one that went its own way is asked.
+  private func InCompany() -> Bool {
+    let company = this.m_story.Company();
+    return IsDefined(company) && company.With();
+  }
+
   // The host's conversation that holds its V in place (tier 3, 4: the posture
   // offers its eyes) taken for the player, as (a) to (f) are; a walk and talk
   // (tier 2) stays an offer: our V walks along.
@@ -405,7 +411,7 @@ public class TandemSpectate {
   private func TakeTalk(moment: Bool, tier: Int32) -> Void {
     if !moment {
       this.m_left = false;
-    } else if tier >= 3 && !this.m_left && !this.m_watching && !this.m_asking && !this.m_finishing && TandemStory.PostureOffer() == 3 {
+    } else if tier >= 3 && this.InCompany() && !this.m_left && !this.m_watching && !this.m_asking && !this.m_finishing && TandemStory.PostureOffer() == 3 {
       TandemStory.PostureTaken(3);
       TandemNative.Log("spectate: the host's conversation holds it in place: its eyes");
     }
@@ -524,9 +530,12 @@ public class TandemSpectate {
     // One short notice per moment, and only where the picture would
     // confuse: a cutscene explains itself, another world has its own
     // (Elsewhere.reds).
-    if !this.m_told && this.m_why >= 3 && this.m_why != 7 {
+    if !this.m_told {
       this.m_told = true;
-      this.m_story.Notice(this.m_why == 3 ? "Spectate-Taken" : this.m_why == 5 ? "Spectate-Missing" : "Spectate-Watching", name);
+      let about = this.m_why == 3 ? "Spectate-Taken" : this.m_why == 5 ? "Spectate-Missing" : "Company-EyesAbout";
+      if IsDefined(this.m_story.Company()) {
+        this.m_story.Company().Card().Show("Company-Eyes", about, name);
+      }
     }
     TandemText.Hint(this.m_game, n"TandemSpectate", TandemOfferKey.Name(), true, TandemText.Get("Spectate-Leave"), inkInputHintHoldIndicationType.Press);
     if !this.m_listening {

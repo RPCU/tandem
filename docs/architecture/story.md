@@ -628,7 +628,12 @@ lifted`); a camera that comes after that lift takes a second short black
       user, 2027-01-02: no more moment by moment; not run in game): one rule for
       every quest. The host is in its quest while its flags say a moment or a hold on
       fast travel, or its set keeps something from its V (12 s on between two). A
-      guest within 60 m is with it, until the quest is over or it is 400 m off. With
+      guest within 60 m is with it, until the quest is over, it is 400 m off, or past
+      60 m because it went itself: who of the two moved more since they were last
+      together (12 m) says whether the host left it or it walked off (the user,
+      2027-01-02: free to go, back by Join; only asked to watch then). Its HUD says
+      what happens (`StoryCard.reds`): a card as it is brought along or put in the
+      host's eyes, a tag at the top while nobody sees it. With
       it, and the host not fighting (or held by a scene, tier 3 on):
       nobody sees the guest (its own world: `SetInvisible`; the host's people:
       `Stealth.reds` `OutOfOurStory`), and its strikes, takedowns and hacks on who is

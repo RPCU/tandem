@@ -14,6 +14,9 @@ float For(bool on, float &since, float now) {
     since = now;
   return now - since;
 }
+float Apart(const proto::Vec3 &a, const proto::Vec3 &b) {
+  return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
 bool AtPeace(bool fights, int tier) { return !fights || tier >= 3; }
 } // namespace
 
@@ -21,21 +24,27 @@ CompanyAnswer Company::Update(const CompanyAsk &ask, float now) {
   if (ask.quest)
     m_questAt = now;
   const bool quest = m_questAt >= 0 && now >= m_questAt && now - m_questAt <= kCompanyHold;
-  const bool known = ask.metres >= 0;
-  if (!quest || (known && ask.metres > kCompanyLost))
+  const float metres = Apart(ask.host, ask.ours);
+  const bool near = ask.known && metres <= kCompanyNear;
+  if (near && (!m_with || metres <= kCompanyTogether)) {
+    m_host = ask.host;
+    m_ours = ask.ours;
+  }
+  // The host went, or its quest took it; else our V walked off by itself.
+  const bool hostWent = Apart(ask.host, m_host) >= Apart(ask.ours, m_ours);
+  if (!quest || (ask.known && (metres > kCompanyLost || (!near && !hostWent))))
     m_with = false;
-  else if (known && ask.metres <= kCompanyNear)
+  else if (near)
     m_with = true;
   CompanyAnswer answer{.with = m_with};
-  answer.unseen = m_with && known && AtPeace(ask.fights, ask.tier);
-  const bool still = m_with && known && !ask.moving && !ask.busy;
-  // In a fight of its own beyond a few steps, a guest is left to it, but for a
-  // door that shut it in.
+  answer.unseen = m_with && near && AtPeace(ask.fights, ask.tier);
+  const bool still = m_with && ask.known && hostWent && !ask.moving && !ask.busy;
+  // In a fight of its own, a guest is left to it, but for a door that shut it in.
   const bool free = still && !ask.weFight;
-  const float shut = For(still && ask.shut && ask.metres >= kShutMetres, m_shutAt, now);
-  const float floor =
-      For(free && std::abs(ask.up) >= kFloorUp && ask.metres >= kFloorMetres, m_floorAt, now);
-  const float far = For(free && ask.metres >= kFarMetres, m_farAt, now);
+  const float up = std::abs(ask.host.z - ask.ours.z);
+  const float shut = For(still && ask.shut && metres >= kShutMetres, m_shutAt, now);
+  const float floor = For(free && up >= kFloorUp && metres >= kFloorMetres, m_floorAt, now);
+  const float far = For(free && metres >= kFarMetres, m_farAt, now);
   const bool again = m_fetchedAt < 0 || now < m_fetchedAt || now - m_fetchedAt >= kFetchAgain;
   if (again && (shut >= kShutSeconds || floor >= kFloorSeconds || far >= kFarSeconds)) {
     answer.fetch = true;

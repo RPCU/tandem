@@ -309,6 +309,7 @@ public class TandemTravel {
       at.W = 1.0;
       travel.Hide();
       travel.Join(host, 0u, at, TandemNative.RemoteYaw(host), TDBID.None(), 0ul, true);
+      travel.m_tripAlong = false; // (its card says it: StoryCard.reds)
     }
   }
 

@@ -2732,15 +2732,17 @@ struct TandemStory : Red::IScriptable {
     return story::GuestTier(hostFlags, hostTier, hostAway, ourAway);
   }
   static bool NearHost(float distance) { return story::NearHost(distance); }
-  static std::int32_t CompanyUpdate(bool quest, bool fights, std::int32_t tier, float metres,
-                                    float up, bool shut, bool rides, std::int32_t placement,
-                                    bool busy, bool weFight, float now) {
+  static std::int32_t CompanyUpdate(bool quest, bool fights, std::int32_t tier, bool known,
+                                    float hx, float hy, float hz, float x, float y, float z,
+                                    bool shut, bool rides, std::int32_t placement, bool busy,
+                                    bool weFight, float now) {
     const bool carried = placement == static_cast<std::int32_t>(movement::Placement::Platform);
     const auto answer = Story::Get().Company().Update({.quest = quest,
                                                        .fights = fights,
                                                        .tier = tier,
-                                                       .metres = metres,
-                                                       .up = up,
+                                                       .known = known,
+                                                       .host = {hx, hy, hz},
+                                                       .ours = {x, y, z},
                                                        .shut = shut,
                                                        .moving = rides || carried,
                                                        .busy = busy,

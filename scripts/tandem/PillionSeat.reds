@@ -354,8 +354,8 @@ public abstract class TandemPillion {
       && TandemSeats.PuppetIn(system, vehicle.GetEntityID()) && !TandemVehicles.FreeFor(game, vehicle, slot, me);
   }
 
-  // The wheel of a car the host's story moves or is about to (its scene's ride, or
-  // its V in a moment of it): nobody's but the story's. A guest drove the host's
+  // The wheel of a car something else drives its V about in (a cab, its scene's
+  // ride), or that the host's quest put there and its V never drove: nobody's. A guest drove the host's
   // Delamain off in the flight from Konpeki (2027-01-01). Only reads.
   public static func StoryWheel(game: GameInstance, vehicle: ref<VehicleObject>, slot: CName) -> Bool {
     let system = TandemSystem.Of(game);
@@ -364,7 +364,9 @@ public abstract class TandemPillion {
       return false;
     }
     let story = TandemStorySystem.Get(game);
-    return TandemNative.RemoteTransitKind(owner) == 3 || (IsDefined(story) && story.HostPlayer() == owner && (story.StoryFlagsOf(owner) & 16) != 0);
+    // (2: a cab, or whatever else drives its V about; 3: its scene's ride.)
+    let driven = TandemNative.RemoteTransitKind(owner) == 2 || TandemNative.RemoteTransitKind(owner) == 3;
+    return driven || (IsDefined(story) && story.HostPlayer() == owner && story.HostsQuest() && !story.Company().HostDrove(vehicle.GetEntityID()));
   }
 
   // Our V at such a wheel: the passenger's seat, or a back one (None: none).
