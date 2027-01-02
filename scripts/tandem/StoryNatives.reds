@@ -607,6 +607,8 @@ public native class TandemStory extends IScriptable {
   // Host: a guest's act on one who is not our enemy, while we are at peace in
   // our quest (story::PeaceRefuses).
   public static native func PeaceRefuses(inQuest: Bool, fights: Bool, tier: Int32, hostile: Bool) -> Bool;
+  // The wheel of a partner's car is nobody's here (story::StoryWheel).
+  public static native func StoryWheel(ride: Int32, inQuest: Bool, drove: Bool) -> Bool;
   public static native func HoldsCombat(distance: Float, tier: Int32) -> Bool;
   public static native func HoldsGod(distance: Float, tier: Int32) -> Bool;
   // A change of the host's journal is one we take part in (150 m).

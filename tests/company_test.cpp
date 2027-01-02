@@ -112,3 +112,11 @@ TEST_CASE("company: a guest hurts nobody but the host's enemies while it is at p
   CHECK_FALSE(PeaceRefuses(true, true, 1, false));   // the host fights
   CHECK_FALSE(PeaceRefuses(false, false, 1, false)); // the city
 }
+
+TEST_CASE("company: no wheel of a cab, a scene's ride or the quest's car") {
+  CHECK(StoryWheel(2, false, false));
+  CHECK(StoryWheel(3, false, true));
+  CHECK(StoryWheel(0, true, false));
+  CHECK_FALSE(StoryWheel(0, true, true));   // the host's own car, in its quest
+  CHECK_FALSE(StoryWheel(0, false, false)); // a partner's, lent
+}

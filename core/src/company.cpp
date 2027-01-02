@@ -58,4 +58,9 @@ bool PeaceRefuses(bool quest, bool fights, int tier, bool hostile) {
   return quest && AtPeace(fights, tier) && !hostile;
 }
 
+bool StoryWheel(int ride, bool quest, bool drove) {
+  const auto kind = static_cast<proto::TransitKind>(ride);
+  return kind == proto::TransitKind::Ride || kind == proto::TransitKind::Scene || (quest && !drove);
+}
+
 } // namespace tandem::story

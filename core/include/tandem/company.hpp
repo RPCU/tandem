@@ -72,4 +72,9 @@ private:
 // its quest: refused unless that one is the host's enemy (`hostile`).
 bool PeaceRefuses(bool quest, bool fights, int tier, bool hostile);
 
+// The wheel of a partner's car is nobody's here: something else drives its V
+// about in it (`ride`, its TransitKind: a cab, its scene's), or the host's quest
+// (`quest`, the car the host's) put it there and its V never drove it itself.
+bool StoryWheel(int ride, bool quest, bool drove);
+
 } // namespace tandem::story

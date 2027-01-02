@@ -364,9 +364,9 @@ public abstract class TandemPillion {
       return false;
     }
     let story = TandemStorySystem.Get(game);
-    // (2: a cab, or whatever else drives its V about; 3: its scene's ride.)
-    let driven = TandemNative.RemoteTransitKind(owner) == 2 || TandemNative.RemoteTransitKind(owner) == 3;
-    return driven || (IsDefined(story) && story.HostPlayer() == owner && story.HostsQuest() && !story.Company().HostDrove(vehicle.GetEntityID()));
+    let quests = IsDefined(story) && story.HostPlayer() == owner && story.HostsQuest();
+    let drove = quests && story.Company().HostDrove(vehicle.GetEntityID());
+    return TandemStory.StoryWheel(TandemNative.RemoteTransitKind(owner), quests, drove);
   }
 
   // Our V at such a wheel: the passenger's seat, or a back one (None: none).

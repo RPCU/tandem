@@ -2754,6 +2754,9 @@ struct TandemStory : Red::IScriptable {
   static bool PeaceRefuses(bool quest, bool fights, std::int32_t tier, bool hostile) {
     return story::PeaceRefuses(quest, fights, tier, hostile);
   }
+  static bool StoryWheel(std::int32_t ride, bool quest, bool drove) {
+    return story::StoryWheel(ride, quest, drove);
+  }
   static bool HoldsCombat(float distance, std::int32_t tier) {
     return story::HoldsCombat(distance, tier);
   }
@@ -3373,6 +3376,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(CompanyUpdate);
   RTTI_METHOD(CompanyClear);
   RTTI_METHOD(PeaceRefuses);
+  RTTI_METHOD(StoryWheel);
   RTTI_METHOD(TakesPart);
   RTTI_METHOD(OurFlags);
   RTTI_METHOD(HostFlagNews);
