@@ -97,6 +97,7 @@ add_library(tandem_core STATIC
   src/endpoint_vehicles.cpp
   src/endpoint_soak.cpp
   src/devices.cpp
+  src/lifts.cpp
   src/regions.cpp
   src/presence.cpp
   src/settings.cpp

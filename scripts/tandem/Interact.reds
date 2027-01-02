@@ -415,6 +415,11 @@ public class TandemInteract {
     }
     TandemDevices.Get(this.m_game).PerformedFor(device.GetEntityID(), ps.GetClassName(), e.player);
     this.m_performingFor = e.player;
+    // (the guest's own cabin has left: ours waits for nobody)
+    let ride = action as GoToFloor;
+    if IsDefined(ride) {
+      ride.tandemWaits = TandemLifts.NeverWaits();
+    }
     device.TandemExecute(action, player);
     this.m_performingFor = 0u;
     return true;

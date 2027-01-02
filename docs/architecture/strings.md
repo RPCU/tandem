@@ -615,6 +615,7 @@ in either: `TandemText.Said`, above.
 | `Travel-Scene` | {1} is starting a scene | {1} lance une scène | Text.reds, Travel.reds |
 | `Travel-Taken` | {1} was taken somewhere else | On a emmené {1} ailleurs | Text.reds, Travel.reds |
 | `Travel-ShutIn` | The story shut a door behind {1}. Join {1}? | L'histoire a fermé une porte derrière {1}. Rejoindre {1} ? | Travel.reds |
+| `Lift-Waits` | The lift waits a moment for {1} | L'ascenseur attend {1} un instant | Lifts.reds |
 | `Seats-StoryDrives` | The story drives this one: you ride along | C'est l'histoire qui conduit : vous êtes passager | PillionSeat.reds, System.reds |
 | `Travel-Along` | The story took {1} elsewhere, and you with them | L'histoire a mené {1} ailleurs, et vous avec | Travel.reds |
 | `Travel-Asks` | {1} asks you to join them | {1} vous demande de venir | Text.reds, Travel.reds |

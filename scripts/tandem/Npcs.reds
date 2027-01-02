@@ -173,8 +173,6 @@ public class TandemNpcProxy {
   public let seatTries: Int32;
   // Seated again, it slips out each time: not before then, and the wait now.
   public let seatAgainAt: Float;
-  // Where its owner stood, in height, as it took its workspot (CheckLift).
-  public let spotZ: Float;
   public let seatAgainWait: Float;
   // Said to sit and not seated yet, or not sitting yet in its seat: out of
   // sight (WaitUnseen), since when; whether it waited too long (SeatLate: said,
@@ -5686,33 +5684,44 @@ public class TandemNpcs {
     }
   }
 
-  // A copy in its workspot whose owner goes up or down in the same one: on a
-  // lift (Jackie, All Foods, 2027-01-01: the copy stayed on the floor it left,
-  // its owner's word "in a workspot" kept it from being put back). Out of it,
-  // moved by its owner's stream until the lift stands.
-  private func CheckLift(npc: TandemSyncNpc, proxy: ref<TandemNpcProxy>, body: ref<GameObject>, told: Vector4, now: Float) -> Void {
-    let puppet = body as ScriptedPuppet;
-    let at = body.GetWorldPosition();
-    // (A seat's own height off its copy's, always the same, is no lift: a seated one
-    // was taken out every 9 s, 2027-01-01.)
+  // A proxy that rides a lift of our world (Lifts.reds, each tick): its
+  // controller stands it in our cabin (Runtime::ViewOf). Its workspot kept it on
+  // the floor it left (Jackie, All Foods, 2027-01-01): out of it until the ride
+  // is over. A scene's actor keeps its owner's pose meanwhile.
+  public func RidesLift(id: Uint32, now: Float) -> ref<GameObject> {
+    let body = this.ReadyProxy(id);
+    if !IsDefined(body) {
+      return null;
+    }
+    this.m_anims.Rides(id, now);
     let spots = GameInstance.GetWorkspotSystem(this.m_game);
-    let inSpot = IsDefined(puppet) && spots.IsActorInWorkspot(puppet);
-    if !inSpot || proxy.spotZ == 0.0 {
-      proxy.spotZ = told.Z;
+    if spots.IsActorInWorkspot(body) && !VehicleComponent.IsMountedToVehicle(this.m_game, body) {
+      spots.StopNpcInWorkspot(body);
+      TandemNative.HoldPuppet(TandemNative.NpcPuppetId(id), false);
+      // (a workspot takes its movement controller off)
+      TandemNative.AttachController(TandemNative.NpcPuppetId(id), body);
+      this.m_anims.Released(id);
+      TandemNative.Log(s"npcs: proxy \(id) rides a lift with its owner: out of its workspot until it stands");
     }
-    if !IsDefined(puppet) || AbsF(told.Z - proxy.spotZ) < 0.6 || AbsF(told.Z - at.Z) < 0.6 || Vector4.Distance2D(told, at) > 3.0 || !this.m_anims.OwnerInWorkspot(npc.npc) {
-      return;
+    return body;
+  }
+
+  // (test) The proxy nearest our V, within 3 m, put in this workspot where it
+  // stands. The proxy's number, 0: none.
+  public func TestSpot(path: Uint64) -> Uint32 {
+    let v = GetPlayer(this.m_game);
+    for proxy in this.m_proxies {
+      let body = this.ReadyProxy(proxy.npc);
+      if IsDefined(body) && Vector4.Distance(body.GetWorldPosition(), v.GetWorldPosition()) < 3.0 {
+        let spot = TandemSpot.ComponentOf(body);
+        if IsDefined(spot) && TandemNative.SetResourcePath(spot, n"workspotResource", path) {
+          TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), true);
+          GameInstance.GetWorkspotSystem(this.m_game).PlayNpcInWorkspot(body, body, body, TandemNpcAnims.SpotName(), n"None", 0.3);
+          return proxy.npc;
+        }
+      }
     }
-    this.m_anims.Rides(npc.npc, now);
-    if !inSpot {
-      return;
-    }
-    spots.StopNpcInWorkspot(puppet);
-    TandemNative.HoldPuppet(TandemNative.NpcPuppetId(npc.npc), false);
-    TandemNative.AttachController(TandemNative.NpcPuppetId(npc.npc), body);
-    this.m_anims.Released(npc.npc);
-    GameInstance.GetTeleportationFacility(this.m_game).Teleport(body, told, TandemYawAngles(Rad2Deg(npc.yaw)));
-    TandemNative.Log(s"npcs: proxy \(npc.npc) goes with its owner's lift (\(told.Z - at.Z) m): out of its workspot until it stands");
+    return 0u;
   }
 
   // A proxy far from where its owner says: over 20 m at once; over 3 m when
@@ -5723,12 +5732,12 @@ public class TandemNpcs {
   // PutBack.
   private func CheckStray(npc: TandemSyncNpc, far: ref<TandemNpcProxy>, farBody: ref<GameObject>, now: Float) -> Void {
     let told = Vector4(npc.x, npc.y, npc.z, 1.0);
-    this.CheckLift(npc, far, farBody, told, now);
     let off = Vector4.Distance(farBody.GetWorldPosition(), told);
     // (Near its place it strays for nobody, whatever holds it: nothing more
     // is asked of the engine, nor its owner's workspot looked up.)
     let maybe = TandemNpcRules.Stray(off, false, false, far.strayAt, now);
-    if maybe.since <= 0.0 {
+    // (In a lift it stands in our cabin, its owner's in its own game's.)
+    if maybe.since <= 0.0 || TandemLiftNative.Rides(TandemNative.NpcPuppetId(npc.npc)) {
       far.strayAt = 0.0;
       return;
     }

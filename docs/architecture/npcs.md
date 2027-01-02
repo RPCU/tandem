@@ -1003,9 +1003,9 @@ and frame. Same message and wire form; the receiving side is unchanged.
 
 From a session of 2027-01-01 (0.5.6, scripts tested, not yet run in game):
 
-- **On a lift**: a copy in its workspot whose owner, in the same one, is 0.6 m or more above or below
-  it (under 3 m flat) leaves the workspot and follows its owner's stream until 3 s after the last
-  such gap (`CheckLift`, `TandemNpcAnims.Rides`).
+- **On a lift**: it stands in our own cabin, out of its workspot until the ride is over
+  (`TandemNpcs.RidesLift`, `TandemNpcAnims.Rides`; `devices.md`, "Riding a lift"), in place of
+  0.5.7's `CheckLift`, which waited for a gap of 0.6 m and took seated ones for riders.
 - **Mounted where no seat is** (`q003_jackie_outside_maelstrom`: a slot not named `seat_…`): shown on
   foot where its owner's stands (`OnlySeats`), never kept out of sight waiting for that seat.
 - **A guest's own story's people** where the host's world has nobody: out at once after 1.5 s,

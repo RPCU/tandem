@@ -1938,3 +1938,24 @@ test field (-899, 1848, 37); the same reason failed `ride-traffic`,
   (`VehicleLightQuestToggleEvent`, 708) and none by `ToggleLightEvent` or
   `ChangeLightEvent`; an interior's lights are prefab variants
   (`#loc_q004_q005_arasaka_hotel_lighting`: §13.193). [2.51-offline]
+
+### 13.652 A lift's cabin, its speed and a quest's jumps (2027-01-02, 2.50's scripts; a session's log of 2027-01-01)
+
+- `LiftDevice` stands where its shaft was placed; its cabin is its component
+  `movingPlatform` (`MovingPlatform`), whose `GetLocalToWorld()` the game
+  itself compares with a floor marker's height (`VerifyDestination`).
+  [2.5-untested]
+- `LiftControllerPS.GetLiftSpeed` is `m_liftSpeed` (2.5 m/s by default) with
+  the local V inside (`IsPlayerInsideLift`, the cabin's trigger), else times
+  `m_emptyLiftSpeedMultiplier` (2): the same lift goes at two speeds on two
+  games, one V inside. Read as the ride begins, `m_liftStartingDelay` (1 s)
+  after the button. Neither is saved; quests set the speed and a fixed ride
+  time (`QuestSetLiftSpeed`, `QuestSetLiftTravelTimeOverride`,
+  `QuestEnableLiftTravelTimeOverride`). [2.5-untested]
+- `QuestForceTeleportToFloor` moves a cabin with no ride and leaves its
+  movement at Stopped. Konpeki's lift (2c63b39a02b278a1) went 0, 1, 0 in two
+  seconds on the host, its floors' doors unlocking 0.12 s after the other
+  locked: two teleports (inferred).
+- An NPC's copy played in a workspot from its own component stays where it was
+  as its owner rides (All Foods, 5.98 m). Whether that workspot would follow
+  its body moved by hand is not tried.
