@@ -52,6 +52,12 @@ public func VmTestLooks() -> String {
   return s"asking \(this.m_asking) watching \(this.m_watching)";
 }
 
+// With the host in its quest (Company.reds), as the test says.
+@wrapMethod(TandemSpectate)
+private func InCompany() -> Bool {
+  return TandemVmGetInt("apart from the host") == 0;
+}
+
 @addMethod(TandemSpectate)
 public func VmTestLeft() -> Void {
   this.m_left = true;
@@ -115,6 +121,11 @@ public class TandemVmTestSpectate {
     spectate.Start(GetGameInstance(), new TandemStorySystem());
     spectate.VmTestAsk(player, 2, 6, 99.0);
     TandemVmEqualStr(spectate.VmTestLooks(), "asking false watching false", "taken: no question");
+    TandemVmSetInt("apart from the host", 1);
+    spectate.VmTestAsk(player, 2, 6, 99.5);
+    TandemVmEqualStr(spectate.VmTestLooks(), "asking true watching false", "gone its own way: asked");
+    spectate.VmTestAsk(player, 3, 0, 99.7);
+    TandemVmSetInt("apart from the host", 0);
     spectate.VmTestLeft();
     spectate.VmTestAsk(player, 2, 6, 100.0);
     TandemVmEqualStr(spectate.VmTestLooks(), "asking true watching false", "offered, not taken");
