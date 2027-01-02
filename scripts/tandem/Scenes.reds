@@ -250,7 +250,7 @@ public class TandemScenes {
     let ours = IsDefined(scenes) && scenes.IsEntityInScene(player.GetEntityID());
     let playing = this.m_test || ours || tier >= 3;
     // Chats and one-to-one scenes are the host's own, whatever their tier.
-    let kind = playing && !this.m_test && !isPrivate ? TandemStory.SceneClass() : 0;
+    let kind = playing && !this.m_test && !isPrivate ? TandemStory.SceneClass(tier) : 0;
     let ownOnly = isPrivate || kind >= 2;
     // Its class not known yet (0): core's scene::Stage holds it off a few
     // seconds at most (kClassWaitUs), a minor conversation never staged as
@@ -1179,7 +1179,7 @@ public class TandemScenes {
     // Out of earshot: the voice would be silent anyway, and its subtitle is
     // not shown either (Dialogue.reds).
     // A spectator hears from the host's camera, wherever the moment went.
-    if !holocall && !TandemStorySystem.Watches(this.m_game) && Vector4.Distance(speaker.GetWorldPosition(), player.GetWorldPosition()) > TandemDialogue.HeardMetres() + 5.0 {
+    if !holocall && !TandemStorySystem.Watches(this.m_game) && Vector4.Distance(speaker.GetWorldPosition(), player.GetWorldPosition()) > TandemDialogue.HeardMetres() + 4.0 {
       TandemNative.Log("scene: line not voiced (out of earshot)");
       return;
     }

@@ -145,7 +145,7 @@ public class TandemVmTestListen {
     TandemVmSetInt("lipsync stops", 0);
     TandemVmSetInt("voice tone", 0);
     VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
-    let puppet = VmScene.Npc(7002ul, t"Character.Puppet", new Vector4(0.0, 10.0, 0.0, 1.0));
+    let puppet = VmScene.Npc(7002ul, t"Character.Puppet", new Vector4(0.0, 7.0, 0.0, 1.0));
     let story = new VmListenStory();
     story.vmPuppet = puppet;
     story.vmDialogue = new VmListenDialogue();
@@ -164,11 +164,11 @@ public class TandemVmTestListen {
     TandemVmEqualStr(story.vmDialogue.vmShown[0], "97 V: A beer. (type 1)", "the owner's text");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "): voiced, subtitle shown"), "said");
 
-    // 18 m: heard, not read.
-    TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 18.0, 0.0, 1.0), 0.0);
+    // 11 m: heard, not read.
+    TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 11.0, 0.0, 1.0), 0.0);
     listen.OnEvent(TandemVmTestListen.Event(75, 8, 98ul, 0.0, "Thanks."));
-    TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "voiced at 18 m");
-    TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 1, "no subtitle at 18 m");
+    TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "voiced at 11 m");
+    TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 1, "no subtitle at 11 m");
     // 60 m: nothing.
     TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 60.0, 0.0, 1.0), 0.0);
     listen.OnEvent(TandemVmTestListen.Event(75, 8, 99ul, 0.0, "Bye."));
@@ -176,7 +176,7 @@ public class TandemVmTestListen {
     TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 1, "no subtitle at 60 m");
 
     // Its silent pick, 10 m off: read under its name, never voiced.
-    TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 10.0, 0.0, 1.0), 0.0);
+    TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 7.0, 0.0, 1.0), 0.0);
     listen.OnEvent(TandemVmTestListen.Event(75, 8 | 16, 100ul, 0.0, "Leave it."));
     TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "a pick is not voiced");
     TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 2, "a pick is read");

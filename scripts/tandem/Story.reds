@@ -2746,7 +2746,7 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     this.m_lastPrivateCheck = this.Now();
     this.LookedAt(tier);
-    let kind = tier >= 2 ? TandemStory.SceneClass() : 0;
+    let kind = tier >= 2 ? TandemStory.SceneClass(tier) : 0;
     this.m_classKnown = kind != 0;
     // Our V undressed by its quest (StoryUndress, below) forces it private
     // while it lasts, as `story private on` does.

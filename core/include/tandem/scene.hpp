@@ -398,6 +398,31 @@ struct CameraView {
   proto::Vec3 position;
   proto::Quat orientation;
   float fov{60.f}; // degrees
+  // From the vehicle it rides in (kCameraRides), in that one's axes.
+  bool rides{};
+  proto::Vec3 inCar{};
+  proto::Quat carTurn{};
+};
+// Host: the view also as seen from the vehicle at `car`, turned `turn`.
+void RideIn(CameraView &view, const proto::Vec3 &car, const proto::Quat &turn);
+
+// Guest: a view that rides, put in our copy of that vehicle. The world and the
+// copy are drawn at moments of their own (half a metre apart at 30 m/s for one
+// frame, a picture from inside the seat, The Heist 2027-01-02): the camera is set
+// ahead by the frames it was seen to trail by, read back from the last picture.
+class RideLens {
+public:
+  // One frame: where our copy is, and where our camera was drawn (both as read
+  // now). Writes the view's place and turn.
+  void Put(const proto::Vec3 &car, const proto::Quat &turn, const proto::Vec3 *shown,
+           CameraView &view);
+  void Clear() { *this = {}; }
+  float Lead() const { return m_lead; } // frames
+
+private:
+  bool m_have{};
+  proto::Vec3 m_car, m_inCar;
+  float m_lead{};
 };
 
 // Host: is going from `from` to `to` in `seconds` a cut (another shot), not

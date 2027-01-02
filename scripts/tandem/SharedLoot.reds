@@ -80,8 +80,10 @@ public class TandemSharedLoot {
   private let m_emptiedAt: array<Float>;
   private let m_you: Uint32;
   private let m_host: Bool;
-  // The thing whose window is kept shut until its list is here.
-  private let m_shut: EntityID;
+  // The thing whose window is open, said again once as its list was here.
+  private let m_open: EntityID;
+  // Alone: when the things gone from our world were last forgotten.
+  private let m_trimmedAt: Float;
   private let m_backs: Int32;
 
   public func Start(game: GameInstance, loot: wref<TandemLoot>) -> Void {
@@ -309,7 +311,11 @@ public class TandemSharedLoot {
     this.Arrived(now);
     this.Session(you, host);
     let player = GetPlayer(this.m_game);
-    if you == 0u || !IsDefined(player) {
+    if you == 0u {
+      this.Trim(now);
+      return;
+    }
+    if !IsDefined(player) {
       return;
     }
     if host {
@@ -351,6 +357,23 @@ public class TandemSharedLoot {
       }
       i -= 1;
     }
+  }
+
+  // Alone nothing looks at them: those that left with the streets driven
+  // through are forgotten every 10 s (an evening alone kept every container of
+  // the city, each new one sought among all).
+  private func Trim(now: Float) -> Void {
+    if now - this.m_trimmedAt < 10.0 && now >= this.m_trimmedAt {
+      return;
+    }
+    this.m_trimmedAt = now;
+    let kept: array<ref<TandemLootPlace>>;
+    for place in this.m_places {
+      if IsDefined(this.First(place)) {
+        ArrayPush(kept, place);
+      }
+    }
+    this.m_places = kept;
   }
 
   private func First(place: ref<TandemLootPlace>) -> ref<GameObject> {
@@ -628,7 +651,10 @@ public class TandemSharedLoot {
 
   // ---- the loot window ----
 
-  // One kept shut (LootingGameController below) opens once its list is here.
+  // One kept shut (LootingGameController below) opens once its list is here:
+  // said again once as it may show, whether or not a tick saw it shut (shut and
+  // free again between two, it stayed shut until V looked away). The game draws
+  // nothing anew for the same window said twice (IsUpdateRequired).
   private func Window() -> Void {
     let interactions = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIInteractions);
     if !IsDefined(interactions) {
@@ -637,15 +663,19 @@ public class TandemSharedLoot {
     let value = interactions.GetVariant(GetAllBlackboardDefs().UIInteractions.LootData);
     let none = EntityID.FromHash(0ul);
     if !IsDefined(value) {
-      this.m_shut = none;
+      this.m_open = none;
       return;
     }
     let data = FromVariant<LootData>(value);
-    let shut = data.isActive && TandemShelf.Hides(TandemLootKind.Placed(), EntityID.ToHash(data.ownerId));
-    if data.isActive && !shut && EntityID.IsDefined(this.m_shut) && this.m_shut == data.ownerId {
-      interactions.SetVariant(GetAllBlackboardDefs().UIInteractions.LootData, value, true);
+    let id = EntityID.ToHash(data.ownerId);
+    if !data.isActive || TandemShelf.Hides(TandemLootKind.Placed(), id) {
+      this.m_open = none;
+    } else if this.m_open != data.ownerId {
+      this.m_open = data.ownerId;
+      if TandemShelf.StateOf(TandemLootKind.Placed(), id) != 0 {
+        interactions.SetVariant(GetAllBlackboardDefs().UIInteractions.LootData, value, true);
+      }
     }
-    this.m_shut = shut ? data.ownerId : none;
   }
 
   // ---- (test) tools/game.sh cmd loot near | goto | empty | put RECORD |

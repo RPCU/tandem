@@ -54,6 +54,13 @@ CompanyAnswer Company::Update(const CompanyAsk &ask, float now) {
   return answer;
 }
 
+bool DoorBetween(const proto::Vec3 &host, const proto::Vec3 &ours, const proto::Vec3 &door) {
+  const float facing = (host.x - door.x) * (ours.x - door.x) +
+                       (host.y - door.y) * (ours.y - door.y) +
+                       (host.z - door.z) * (ours.z - door.z);
+  return facing < 0.f && Apart(host, door) + Apart(door, ours) <= Apart(host, ours) + kDoorAside;
+}
+
 bool PeaceRefuses(bool quest, bool fights, int tier, bool hostile) {
   return quest && AtPeace(fights, tier) && !hostile;
 }

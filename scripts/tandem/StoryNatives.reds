@@ -415,7 +415,7 @@ public native class TandemStory extends IScriptable {
   public static native func RestrictOurs(effect: TweakDBID) -> Bool;
   public static native func RestrictInMoment() -> Bool;
   public static native func RestrictHostSet() -> array<TweakDBID>;
-  public static native func SceneClass() -> Int32;
+  public static native func SceneClass(tier: Int32) -> Int32;
   public static native func SetPrivate(on: Bool) -> Void;
   public static native func PausePose(player: Uint32, paused: Bool) -> Void;
   public static native func SceneReplay() -> Int32;
@@ -454,6 +454,10 @@ public native class TandemStory extends IScriptable {
   public static native func SpectateLift() -> Bool;
   public static native func SpectateWatching() -> Bool;
   public static native func SpectateViewWanted(wanted: Bool) -> Void;
+  // The host's vehicle this frame (before MomentCameraSample or SpectateView),
+  // and our camera in the last picture (before SpectateView).
+  public static native func SpectateCar(x: Float, y: Float, z: Float, i: Float, j: Float, k: Float, r: Float) -> Void;
+  public static native func SpectateShown(x: Float, y: Float, z: Float) -> Void;
   public static native func MomentCameraSample(x: Float, y: Float, z: Float, i: Float, j: Float, k: Float, r: Float, fov: Float) -> Void;
   // `inHead`: the player in whose head the view sits (0: none), drawn as its
   // body is.
@@ -605,6 +609,8 @@ public native class TandemStory extends IScriptable {
   // Guest: in the host's story (story::Company): 1 with it, 2 not there for
   // anybody, 4 bring our V beside it now. `placement`: RemotePlacement.
   public static native func CompanyUpdate(inQuest: Bool, fights: Bool, tier: Int32, known: Bool, hx: Float, hy: Float, hz: Float, x: Float, y: Float, z: Float, shut: Bool, rides: Bool, placement: Int32, busy: Bool, weFight: Bool, now: Float) -> Int32;
+  // A door at `door` lies between the two (story::DoorBetween).
+  public static native func DoorBetween(host: Vector4, ours: Vector4, door: Vector4) -> Bool;
   public static native func CompanyClear() -> Void;
   // Host: a guest's act on one who is not our enemy, while we are at peace in
   // our quest (story::PeaceRefuses).

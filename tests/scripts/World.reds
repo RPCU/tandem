@@ -518,6 +518,7 @@ public class VmCar extends WheeledObject {
   public let vmRemote: Bool;
   public let vmPlayers: Bool;
   public let vmCrowd: Bool;
+  public let vmQuest: Bool;
 
   public func IsCrowdVehicle() -> Bool {
     return this.vmCrowd;
@@ -534,7 +535,7 @@ public class VmCar extends WheeledObject {
   }
 
   public func IsQuest() -> Bool {
-    return false;
+    return this.vmQuest;
   }
 
   public func IsInQuestOrScenePhysicsState() -> Bool {

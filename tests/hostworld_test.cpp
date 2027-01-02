@@ -123,14 +123,16 @@ TEST_CASE("host world: an entry of our own story's goes at once, one the host ha
   REQUIRE(overlay.Host(
       proto::HostWorld{.player = 1, .catalogue = CatalogueHash(), .entries = {{.index = theirs}}}));
   CHECK(overlay.WantEntry(ours, true) == Act::Deactivate);
-  CHECK(overlay.GoesNow(ours, 2, 3.f, true)); // before our V's eyes
+  CHECK(overlay.GoesNow(ours, true, 2, 3.f, true));        // before our V's eyes
+  CHECK_FALSE(overlay.GoesNow(ours, false, 2, 3.f, true)); // apart: the host may only not find it
+  CHECK(overlay.GoesNow(ours, false, 1, 60.f, false));
   // The host's story moves its own on: never vanishing in our picture.
   REQUIRE(overlay.Host(proto::HostWorld{.player = 1, .catalogue = CatalogueHash()}));
   CHECK(overlay.WantEntry(theirs, true) == Act::Deactivate);
-  CHECK_FALSE(overlay.GoesNow(theirs, 1, 3.f, true));
-  CHECK_FALSE(overlay.GoesNow(theirs, 1, 10.f, false));
-  CHECK(overlay.GoesNow(theirs, 1, 60.f, false));
-  CHECK(overlay.GoesNow(theirs, 0, -1.f, false));
+  CHECK_FALSE(overlay.GoesNow(theirs, true, 1, 3.f, true));
+  CHECK_FALSE(overlay.GoesNow(theirs, true, 1, 10.f, false));
+  CHECK(overlay.GoesNow(theirs, true, 1, 60.f, false));
+  CHECK(overlay.GoesNow(theirs, true, 0, -1.f, false));
 }
 
 TEST_CASE("host world: a spawner of one NPC or car is only ever switched off") {

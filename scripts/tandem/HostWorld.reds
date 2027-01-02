@@ -410,14 +410,17 @@ public class TandemHostWorld {
 
   // An entry to switch off that the host's world had, whose people would vanish
   // before our V's eyes: one of its community near our V or in its picture
-  // (hostworld::Overlay::GoesNow; our own story's people go at once). The
+  // (hostworld::Overlay::GoesNow; our own story's people go at once, beside
+  // the host). The
   // engine's ids for them are no sign (they stay with every body gone), and
   // no crash hangs on it any more: the switch is queued for the community
   // system's own pass (People.reds), not run beside it as Codeware's, which
   // read a stub gone (2026-11-29).
   private func EntryLive(index: Int32) -> Bool {
     let look = TandemPeople.Look(this.m_game, s"c \(TandemWorldOverlay.EntryRef(index))");
-    return !TandemWorldOverlay.EntryGoes(index, look.bodies, look.nearest, look.seen);
+    let story = TandemStorySystem.Get(this.m_game);
+    let away = IsDefined(story) ? story.DistanceToHost() : -1.0;
+    return !TandemWorldOverlay.EntryGoes(index, away >= 0.0 && away < 100.0, look.bodies, look.nearest, look.seen);
   }
 
   // script logic: engine glue (what to do is core's, WantEntry; the rest

@@ -293,9 +293,16 @@ without the game); the script applies them (`Scenes.reds`):
   (the network's delay is not worth a seek). Less than 0.35 s left: not
   played.
 - **One voice per speaker**: a speaker's new line stops its earlier one.
-- **Out of earshot** (20 m from the speaker, 40 m until 2027-01-01; a holocall:
+- **The story's scene keeps its class** while it holds the host's V
+  (`listen::ClassHold`): a street vendor's talk driven past in the Delamain took
+  it over, the moment ended and the guest stood on the road (2 rides of 2,
+  2027-01-02; mended, not run in game since).
+- **Eyes that ride** (`kCameraRides`): in a vehicle the host's view is said from
+  that vehicle too, and put in the guest's copy of it (`scene::RideLens`, which
+  sets it ahead by the frames the last picture shows it trailing).
+- **Out of earshot** (12 m from the speaker, 40 m until 2027-01-01; a holocall:
   who listens to the host's calls): not played, as its subtitle is not shown
-  (15 m from the host, 25 m before).
+  (8 m from the host, 15 and 25 m before).
 - **Mutes let go** (`SoundMix.reds`, research presence.md §13.643): the sound
   bank silences every voice and effect under a loading screen. The engine's
   own release is posted again after a travel of ours, as the host's camera is
