@@ -1,6 +1,6 @@
-# As host: our journal, call, lines, hub and a reward reach a guest; its answer picks up our phone, its suggestion shows
+# As host: our journal, call, lines, hub and a reward reach a guest; its answer is refused (our calls are ours to answer), its suggestion shows
 # shellcheck shell=bash disable=SC2317
-# regression: passed in game 2026-11-22 (sweep)
+# regression: passed in game 2026-11-22 (sweep; the answer refused since 2027-01-02, not run)
 # A test contact (tandem_test) keeps the phone facts away from real quests.
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --answer 2 --suggest 1
@@ -14,8 +14,7 @@ cmd story call tandem_test
 expect 'phone: our call with tandem_test, phase 1, sent' 10
 expect_peer 'call: contact 0x[0-9a-f]+ phase 1 answered by 0' 10
 expect_peer 'answer the call from' 10
-expect 'phone: answered by player [0-9]+' 10
-expect_peer 'call: contact 0x[0-9a-f]+ phase 1 answered by [1-9]' 10
+expect 'phone: player [0-9]+.s answer refused \(tandem_test: ours alone\), it rings on' 10
 cmd story call end tandem_test
 expect_peer 'call: contact 0x[0-9a-f]+ phase 3' 10
 cmd story line Hello from the host

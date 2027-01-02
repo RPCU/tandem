@@ -1761,8 +1761,7 @@ device under `TakeOverControlSystem`.
   back: `value * modifier`); a Y axis the same, negated
   (`TCSInputYAxisEvent`). The device turns itself; which way a positive
   value turns is the device's code, not read. tandem's own camera takes
-  the same scale (`optics::kMouseDegrees`, `kPadDegrees`); the signs are a
-  guess until seen. [2.5-untested]
+  V's own first person's scale instead since 2027-01-02 (§13.670). [2.5-untested]
 - **The proxy executor is a camera's alone**: `GameObject.
 TryGetControlledProxy` (13170) returns the takeover's object only when V
   wears `NoCameraControl`, a device is controlled and it is a surveillance
@@ -1959,3 +1958,32 @@ test field (-899, 1848, 37); the same reason failed `ride-traffic`,
 - An NPC's copy played in a workspot from its own component stays where it was
   as its owner rides (All Foods, 5.98 m). Whether that workspot would follow
   its body moved by hand is not tried.
+
+### 13.670 What turns V's own first person: an input listener's axis value is raw, the camera applies the player's settings (2027-01-02, capstone of the 2.51 exe 3.0.88.65183 and `tweakdb_ep1.bin`, offline; not run)
+
+For our own look through another's eyes (`remote-views.md`).
+
+- **The settings are the camera's own.** The first person camera keeps
+  `/controls/fppcameramouse` and `fppcamerapad` in its fields (read at
+  `0x1423ea5f0`, one changed at `0x1423ec470`): `FPP_MouseX` +0x6c8, `FPP_MouseY`
+  +0x6cc, the mouse's inversions +0x6d8 and +0x6dc (-1 or 1), `FPP_PadX` +0x6c0,
+  `FPP_PadY` +0x6c4, the pad's inversions +0x6d0 and +0x6d4; the third person's the
+  same 0x20 further. Nothing of them is in the value an input listener gets.
+  [2.51-offline]
+- **The turn of a frame** (`0x1423e8040`; yaw, pitch): a mouse, `-x` and `y` times
+  +0x778 times its sensitivity times its inversion, no frame time; a stick,
+  `-x` and `y` times the inversion, through the response curve (+0x740), times
+  +0x774 times `FPP_PadX` or `FPP_PadY` times the frame's seconds. A stick off its
+  centre takes the place of the mouse. +0x778 is TweakDB's
+  `SensitivityConfig.Base.mouse` (0.01), +0x774 `SensitivityConfig.Base.pad` (10):
+  0.05 degree a count at a sensitivity of 5. [2.51-offline]
+- **Limits**: `fppCameraParamSets.Default` `pitchMin` -80, `pitchMax` 80.
+  [2.51-offline]
+- **What the scripts judge from V's body** (`final-2.51.reds`): a vehicle's four
+  quickhacks inside `player.vehicleQuickHacks.maxRange` (100 m,
+  `VehicleComponentPS.GetQuickHackActions`, `LocKey#7003`), the scan of a
+  civilian in a car inside `distanceAllowedToScanCiviliansInCars` (25 m,
+  `ScriptedPuppet.ShouldShowScanner`). No other distance nor line of sight
+  refuses a quickhack or ends an upload there; the rest is the look-at's.
+  The panel's next target is turned to with `TargetingSystem.LookAt` of V
+  (`HUDManager.LookAtNewTarget`, 0.1 s). [2.51-offline]

@@ -33,13 +33,6 @@ struct TandemOpticsView {
 };
 static_assert(alignof(TandemOpticsView) <= 8, "the script VM aligns struct locals to 8");
 
-// Where our camera goes (optics::EyeOf).
-struct TandemOpticsEye {
-  float x{}, y{}, z{};
-  float i{}, j{}, k{}, r{1.f};
-};
-static_assert(alignof(TandemOpticsEye) <= 8, "the script VM aligns struct locals to 8");
-
 namespace {
 optics::Ask AskOf(bool session, bool linked, bool theyElsewhere, bool theyLook, float distance,
                   bool ourDown, bool ourMounted, bool ourScene, bool ourRemote, float silent) {
@@ -135,20 +128,6 @@ struct TandemOpticsRules : Red::IScriptable {
     return out;
   }
 
-  // Our gaze off the partner's (X yaw, Y pitch, degrees) after one input of
-  // the camera's axes (optics::Turned).
-  static Red::Vector4 Turned(float yaw, float pitch, bool vertical, float value, bool mouse,
-                             float zoom) {
-    const auto turn = optics::Turned({yaw, pitch}, vertical, value, mouse, zoom);
-    return {turn.yaw, turn.pitch, 0.f, 0.f};
-  }
-  // Where our camera goes: the partner's view turned (optics::EyeOf).
-  static TandemOpticsEye EyeOf(float x, float y, float z, float i, float j, float k, float r,
-                               float yaw, float pitch) {
-    const auto eye = optics::EyeOf({x, y, z}, {i, j, k, r}, {yaw, pitch});
-    return {eye.position.x,    eye.position.y,    eye.position.z,   eye.orientation.i,
-            eye.orientation.j, eye.orientation.k, eye.orientation.r};
-  }
   // What the look-at follows (optics::Follows: 0 nothing, 1 the optics
   // camera's ray, 2 our own V's eyes, 3 neither).
   static std::int32_t Follows(bool found, Red::Vector4 lookAt, Red::Vector4 at,
@@ -175,16 +154,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemOpticsView, "TandemOpticsView", {
   RTTI_PROPERTY(age);
 });
 
-RTTI_DEFINE_CLASS(tandem::plugin::TandemOpticsEye, "TandemOpticsEye", {
-  RTTI_PROPERTY(x);
-  RTTI_PROPERTY(y);
-  RTTI_PROPERTY(z);
-  RTTI_PROPERTY(i);
-  RTTI_PROPERTY(j);
-  RTTI_PROPERTY(k);
-  RTTI_PROPERTY(r);
-});
-
 RTTI_DEFINE_CLASS(tandem::plugin::TandemOpticsRules, "TandemOpticsRules", {
   RTTI_METHOD(MayLook);
   RTTI_METHOD(KeepLooking);
@@ -193,7 +162,5 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemOpticsRules, "TandemOpticsRules", {
   RTTI_METHOD(TargetOf);
   RTTI_METHOD(Submit);
   RTTI_METHOD(View);
-  RTTI_METHOD(Turned);
-  RTTI_METHOD(EyeOf);
   RTTI_METHOD(Follows);
 });

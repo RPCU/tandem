@@ -230,12 +230,12 @@ signals dropped`: more than 4096 held, or a give-back that could not
     on a call of its own (aside, back after), its line lost, the session over. Back
     1 s after it hung up at the earliest: the game's view closes first. A call of
     its own story it joined in the middle of is closed (`TandemCloseOwn`): that
-    story waits and would never end it. Anyone in the call answers: the first answer wins
-    (`story::CallArbiter` on the host's endpoint) and picks up the host's
-    phone; a guest's answer heard after the host's own pickup of that ring
-    is too late (`PhoneSystem.m_tandemPicked`: the arbiter had the guest's
-    first, the host's own word reset it, and a guest's reject ended the
-    call the host had answered; read offline 2026-12-15, not run). A
+    story waits and would never end it. The host alone answers
+    (the user, 2027-01-02; anyone did before): a guest's press says so
+    (`Phone-HostAnswers`) and the call rings on; an answer that comes all the same
+    is refused and every phone rings again (`OnGuestAction`, `TandemRing`:
+    `story::CallArbiter` on the host's endpoint had marked it answered;
+    `story-private-calls`, not run in game since). A
     guest's phone rings with the incoming tone for a caller's call, the
     dialling tone for one the host makes. A frozen, grouped guest's dial
     (its dialer lists the host's contacts) is the host's phone's call
@@ -688,7 +688,9 @@ lifted`); a camera that comes after that lift takes a second short black
     - **The picture** (2027-01-02, not run in game): in the host's head the view is
       drawn at the moment its puppet is (`AtMoment`, as a partner's optics), its
       samples stamped with their frame and weighed 6 in the scene's budget; the
-      host's marker and nameplate are off. The host reads who sees through its eyes
+      host's marker and nameplate are off. Framed with whose eyes they are, and the
+      guest may look round through them (not in a cutscene):
+      [`remote-views.md`](remote-views.md), "Our own look through their eyes". The host reads who sees through its eyes
       (`Company-Watched`). Watched from elsewhere, not in the host's company, our V
       stays where it stands, seen and hurt as at a camera it took over
       (`m_alive`).
@@ -1574,8 +1576,8 @@ the join; `hostworld-save` the same after the player's save.
   it leaves (the leave steps, `progression.md`). Decided by the user: in dialogues with
   choices **the host picks and guests suggest** (the same native choice hub
   on every screen, each with its own cursor, the host sees suggestions);
-  **holocalls and texts reach everyone in sync and anyone can answer or
-  reply for all, first wins**; a guest far away when the host starts a
+  **the host alone answers its calls** (2027-01-02), and anyone can reply to
+  a text for all, first wins; a guest far away when the host starts a
   story scene **is offered to join** (a native-looking prompt to regroup:
   `TandemTravel.OfferRegroup(game, guest, 2, title)`, milestone 4's;
   declining leaves it the subtitles and journal); a guest earns a quest's

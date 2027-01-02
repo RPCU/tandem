@@ -163,6 +163,7 @@ constexpr auto kRules = std::to_array<Rule>({
     {"Comms-LinksOff", Reply, "use"},
     {"Follow-Failed", Reply, "use"},
     {"Phone-HostOnly", Reply, "phone"},
+    {"Phone-HostAnswers", Reply, "phone"},
     {"Phone-HostOnlyDial", Reply, "phone"},
     {"Phone-Away", Reply, "phone"},
     {"Phone-AwayDial", Reply, "phone"},

@@ -397,6 +397,15 @@ public class TandemTestQuery {
       } else if IsDefined(optics) && Equals(arg, "eyes") {
         value = optics.QueryEyes();
       }
+    } else if Equals(what, "gaze") {
+      // (Through a partner's optics, else the host's eyes: one picture.)
+      let optics = system.Optics();
+      let story = TandemStorySystem.Get(system.GetGameInstance());
+      if IsDefined(optics) && optics.Gaze().On() {
+        value = optics.Gaze().Query();
+      } else if IsDefined(story) && IsDefined(story.Spectate()) {
+        value = story.Spectate().Gaze().Query();
+      }
     } else if Equals(what, "scanned") {
       value = TandemPartnerPanel.Scanned(system.GetGameInstance());
     } else if Equals(what, "scan") {

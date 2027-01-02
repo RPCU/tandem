@@ -170,8 +170,10 @@ arriving from M m away: hidden for the jump`, then `arrived, faded in`.
     first) is shown with the same.
   - **The one who goes**: `fast_travel_glitch` on its own screen, the one the
     game's scenes lay over their cuts, as it goes and again once the
-    loading screen is over; stopped at 0.82 s, where its strength is back
-    to 0 (it ends by itself at 1.3 s). Within the loaded world once, over
+    loading screen is over; it ends by itself (1.3 s), never cut: cut while the
+    world hitched, its last strength stayed on the picture for a whole ride
+    (2027-01-02). None as we go to a host in its quest, whose eyes may be ours the
+    next second: our black alone. Within the loaded world once, over
     our own black (`MoveInTheDark`), which lifts once the landing's guard
     is over: 0.3 s at least, 1 s at most (was 1 s, then 0.5 s to lift).
     No status effect, no camera, no control taken.

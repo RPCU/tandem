@@ -33,14 +33,6 @@ inline constexpr float kSilentSeconds = 3.f;
 // The camera sits this far ahead of the partner's eyes along the view: its
 // puppet's head and hit shapes behind it, never the look-at's first hit.
 inline constexpr float kEyeAhead = 0.3f;
-// How far the watcher may turn its gaze off the partner's (degrees), and the
-// steepest a view may look up or down.
-inline constexpr float kMaxTurnYaw = 70.f, kMaxTurnPitch = 45.f, kMaxPitch = 85.f;
-// Degrees per unit of a mouse axis and of a pad's stick, the camera
-// takeover's own (TakeOverControlSystem.OnAction, §13.414), divided by the
-// zoom.
-inline constexpr float kMouseDegrees = 0.1f, kPadDegrees = 3.5f;
-
 // Why a look may not begin, or ends.
 enum class Why : std::int32_t {
   Yes = 0,
@@ -134,27 +126,6 @@ private:
   int m_known{};                    // frames in a row (2: its velocity is known)
   float m_jolt{};
 };
-
-// The watcher's gaze off the partner's (degrees; left and up positive).
-struct Turn {
-  float yaw{}, pitch{};
-  friend bool operator==(const Turn &, const Turn &) = default;
-};
-// One input of the camera's axes: horizontal (CameraMouseX, CameraX) or
-// vertical (`vertical`: CameraMouseY, CameraY), a mouse's or a pad's,
-// scaled as the takeover scales it (by the zoom, never below 1), clamped.
-Turn Turned(Turn turn, bool vertical, float value, bool mouse, float zoom);
-
-// Where our camera goes: the partner's view (its place and orientation)
-// turned by `turn` without roll (its own yaw and pitch, plus the turn, the
-// pitch held within kMaxPitch), kEyeAhead ahead along that gaze.
-struct Eye {
-  proto::Vec3 position;
-  proto::Quat orientation;
-};
-Eye EyeOf(const proto::Vec3 &position, const proto::Quat &view, Turn turn);
-// A view's pitch (radians, up positive) as EyeOf reads it.
-float PitchOf(const proto::Quat &q);
 
 // What the look-at follows while looking (where the targeting system's
 // look-at lies against the two rays: the optics camera's, `at` along

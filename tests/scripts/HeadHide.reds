@@ -172,6 +172,7 @@ public class TandemVmTestOpticsLoad {
     let system = VmTandemSystem.Register();
     system.m_optics = new TandemOptics();
     system.m_optics.m_game = GetGameInstance();
+    system.m_optics.m_gaze = TandemGaze.New(GetGameInstance());
     system.OnDetach();
     TandemVmAssert(audio.vmOnCamera, "not looking: the game's own is left");
     system.m_optics.m_held = true;

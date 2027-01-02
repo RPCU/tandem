@@ -1,17 +1,13 @@
 #include "tandem/optics.hpp"
 
-#include "tandem/interpolation.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <format>
 #include <limits>
-#include <numbers>
 
 namespace tandem::optics {
 namespace {
 constexpr auto kOptics = static_cast<std::uint32_t>(proto::RemoteSort::Optics);
-constexpr float kDegrees = std::numbers::pi_v<float> / 180.f;
 // A look-at this near a ray (m) lies on it.
 constexpr float kOnRay = 1.5f;
 
@@ -170,41 +166,6 @@ WatchersOf(const std::map<proto::PlayerId, proto::Activity> &activities, proto::
 
 bool Shares(std::int32_t watchers, bool privateScene, bool elsewhere) {
   return watchers > 0 && !privateScene && !elsewhere;
-}
-
-Turn Turned(Turn turn, bool vertical, float value, bool mouse, float zoom) {
-  if (!std::isfinite(value))
-    return turn;
-  const float scale = (mouse ? kMouseDegrees : kPadDegrees) /
-                      std::max(1.f, std::isfinite(zoom) ? std::fabs(zoom) : 1.f);
-  // A mouse moved right (a positive value) turns the gaze right: its yaw,
-  // counted left, goes down. Up is up.
-  if (vertical)
-    turn.pitch = std::clamp(turn.pitch + value * scale, -kMaxTurnPitch, kMaxTurnPitch);
-  else
-    turn.yaw = std::clamp(turn.yaw - value * scale, -kMaxTurnYaw, kMaxTurnYaw);
-  return turn;
-}
-
-float PitchOf(const proto::Quat &q) {
-  return std::asin(std::clamp(2.f * (q.r * q.i + q.j * q.k), -1.f, 1.f));
-}
-
-Eye EyeOf(const proto::Vec3 &position, const proto::Quat &view, Turn turn) {
-  const float yaw = sync::YawOf(view) + turn.yaw * kDegrees;
-  const float pitch = std::clamp(PitchOf(view) + turn.pitch * kDegrees, -kMaxPitch * kDegrees,
-                                 kMaxPitch * kDegrees);
-  // Yaw about up (Z), then pitch about the turned right (X): no roll. The
-  // engine looks along +Y.
-  const float cz = std::cos(yaw / 2.f), sz = std::sin(yaw / 2.f);
-  const float cx = std::cos(pitch / 2.f), sx = std::sin(pitch / 2.f);
-  Eye eye;
-  eye.orientation = {cz * sx, sz * sx, sz * cx, cz * cx};
-  const proto::Vec3 forward{-std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch),
-                            std::sin(pitch)};
-  eye.position = {position.x + forward.x * kEyeAhead, position.y + forward.y * kEyeAhead,
-                  position.z + forward.z * kEyeAhead};
-  return eye;
 }
 
 Follows FollowsOf(bool found, const proto::Vec3 &lookAt, const proto::Vec3 &at,

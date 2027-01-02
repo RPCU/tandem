@@ -702,6 +702,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Pause-By", "{1} paused the game");
     this.Text("Tandem-Phone-Declined", "{1} declined the call");
     this.Text("Tandem-Phone-Answered", "{1} answered the call");
+    this.Text("Tandem-Phone-HostAnswers", "{1}'s call: only they can answer");
     this.Text("Tandem-Phone-HostOnly", "Only {1} can answer this contact: it is theirs alone");
     this.Text("Tandem-Phone-Away", "Too far from {1} to answer this call");
     this.Text("Tandem-Phone-AwayReply", "Too far from {1} to reply for them");
@@ -1089,6 +1090,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Panel-Optics", "See through their eyes");
     this.Text("Tandem-Optics-Looking", "Through {1}'s optics.");
     this.Text("Tandem-Optics-Leave", "Back to your own eyes");
+    // The frame on their picture, the host's eyes and a partner's (Gaze.reds).
+    this.Text("Tandem-Eyes-Whose", "{1}'s eyes");
     this.Text("Tandem-Optics-Left", "Your own eyes again.");
     this.Text("Tandem-Optics-Gone", "{1} is no longer there: your own eyes again.");
     this.Text("Tandem-Optics-NotLinked", "Link with {1} first: call them.");
@@ -1664,6 +1667,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Pause-By", "{1} a mis le jeu en pause");
     this.Text("Tandem-Phone-Declined", "{1} a refusé l'appel");
     this.Text("Tandem-Phone-Answered", "{1} a répondu à l'appel");
+    this.Text("Tandem-Phone-HostAnswers", "{1} est la seule personne à pouvoir répondre");
     this.Text("Tandem-Phone-HostOnly", "Ce contact est réservé à {1} : vous ne pouvez pas lui répondre");
     this.Text("Tandem-Phone-Away", "Trop loin de {1} pour répondre à cet appel");
     this.Text("Tandem-Phone-AwayReply", "Trop loin de {1} pour répondre à sa place");
@@ -2039,6 +2043,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Panel-Optics", "Voir par ses yeux");
     this.Text("Tandem-Optics-Looking", "À travers les optiques de {1}.");
     this.Text("Tandem-Optics-Leave", "Revenir à vos propres yeux");
+    this.Text("Tandem-Eyes-Whose", "Les yeux de {1}");
     this.Text("Tandem-Optics-Left", "Vos propres yeux à nouveau.");
     this.Text("Tandem-Optics-Gone", "{1} n'est plus là : vos propres yeux à nouveau.");
     this.Text("Tandem-Optics-NotLinked", "Liez-vous d'abord à {1} : un appel suffit.");

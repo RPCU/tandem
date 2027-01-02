@@ -111,6 +111,10 @@ public class TandemSpectate {
   private let m_asking: Bool;
   // "Stop watching" in this moment of the host's: asked, not taken, until it ends.
   private let m_left: Bool;
+  // Its eyes taken for the player (TakeTalk), and since when the talk that held
+  // the host lets it walk (0: it holds it).
+  private let m_took: Bool;
+  private let m_walksAt: Float;
   // We watch from where we are, no moment of ours (not in the host's company):
   // our V stands there, seen, and can be hurt, as at a camera it took over.
   private let m_alive: Bool;
@@ -129,6 +133,9 @@ public class TandemSpectate {
   private let m_testMissing: Bool;
   // Guest: the ping key on the host's picture (WatchPing.reds).
   private let m_ping: ref<TandemWatchPing>;
+  // Guest: our own look through the host's eyes, and the frame that says whose
+  // they are (Gaze.reds).
+  private let m_gaze: ref<TandemGaze>;
   // Everyone: the other guests that watch now (their puppets hidden here).
   private let m_spectators: array<Uint32>;
 
@@ -136,6 +143,8 @@ public class TandemSpectate {
     this.m_game = game;
     this.m_story = story;
     this.m_ping = TandemWatchPing.New(game);
+    this.m_gaze = TandemGaze.New(game);
+    TandemGazeFrame.Sweep();
     // A choice of another session's moment is over with it (the plugin keeps it: a
     // guest that rejoined was in the host's eyes again at once, 2026-12-31).
     TandemStory.SpectateLift();
@@ -352,6 +361,7 @@ public class TandemSpectate {
       TandemNative.Log(s"spectate: still watching, now \(TandemSpectate.Why(why))");
       this.m_why = why;
     }
+    this.GiveTalkBack(tier, hostRiding, now);
     if this.m_watching {
       this.Park(player);
       // Carried only once the picture is the host's: our own eyes never see
@@ -422,8 +432,33 @@ public class TandemSpectate {
       this.m_left = false;
     } else if tier >= 3 && this.InCompany() && !this.m_left && !this.m_watching && !this.m_asking && !this.m_finishing && TandemStory.PostureOffer() == 3 {
       TandemStory.PostureTaken(3);
+      this.m_took = true;
       TandemNative.Log("spectate: the host's conversation holds it in place: its eyes");
     }
+  }
+
+  // Given back as the host walks again (tier 2 and under, on foot, 2 s): what was
+  // taken for the player is not its choice to undo. (Out of the cab at Konpeki the
+  // guest stayed in its eyes until it pressed, 49 s on: 2027-01-02.)
+  // script logic: TakeTalk's other half
+  private func GiveTalkBack(tier: Int32, hostRiding: Bool, now: Float) -> Void {
+    if !this.m_took || !this.m_watching || this.m_why != 7 || tier >= 3 || hostRiding {
+      this.m_walksAt = 0.0;
+      return;
+    }
+    if this.m_walksAt == 0.0 {
+      this.m_walksAt = now;
+    } else if now - this.m_walksAt >= 2.0 && TandemStory.SpectateLeave() {
+      TandemNative.Log("spectate: the host walks again: our own V back");
+      this.Finish(true);
+    }
+  }
+
+  // Our V is carried in the host's car while we watch.
+  public static func PutAside(game: GameInstance) -> Bool {
+    let story = TandemStorySystem.Get(game);
+    let spectate = IsDefined(story) ? story.Spectate() : null;
+    return IsDefined(spectate) && spectate.m_carried;
   }
 
   // Only asked: our V is not parked (Story.reds UpdateHolds).
@@ -866,6 +901,8 @@ public class TandemSpectate {
       return;
     }
     this.m_watching = false;
+    this.m_took = false;
+    this.m_gaze.End();
     let player = GetPlayer(this.m_game);
     if IsDefined(player) && this.m_listening {
       TandemLeaveKey.Listen(player, this, false);
@@ -1050,12 +1087,13 @@ public class TandemSpectate {
     }
   }
 
-  // Guest: its copy, and where our camera was in the last picture (scene::RideLens).
-  private func SayRide() -> Void {
+  // Guest: its copy, and where our camera was in the last picture
+  // (scene::RideLens). The copy (none: the host is on foot).
+  private func SayRide() -> ref<VehicleObject> {
     let system = TandemSystem.Of(this.m_game);
     let car = IsDefined(system) ? GameInstance.FindEntityByID(this.m_game, system.CarOf(this.m_story.HostPlayer())) as VehicleObject : null;
     if !IsDefined(car) {
-      return;
+      return null;
     }
     TandemSpectate.SayCar(car);
     let shown: Transform; // assigned on every path
@@ -1063,6 +1101,7 @@ public class TandemSpectate {
       let at = Transform.GetPosition(shown);
       TandemStory.SpectateShown(at.X, at.Y, at.Z);
     }
+    return TandemRemoteView.Seated(this.m_story.HostPlayer()) ? car : null;
   }
 
   // Guest: the host's view on a camera of ours (the watch camera's way,
@@ -1070,7 +1109,7 @@ public class TandemSpectate {
   private func GuestFrame() -> Void {
     // (In its head: the view of the moment its body is drawn at, or its own
     // arms trembled in front of it.)
-    this.SayRide();
+    let ride = this.SayRide();
     let view = TandemStory.SpectateView(this.m_headHidden ? this.m_story.HostPlayer() : 0u);
     if !view.on {
       // No view yet, or a gap (a loading screen on the host): the last
@@ -1079,6 +1118,11 @@ public class TandemSpectate {
     }
     let position = Vector4(view.x, view.y, view.z, 1.0);
     let orientation = Quaternion(view.i, view.j, view.k, view.r);
+    if this.m_cameraLive {
+      this.m_gaze.Begin(this.m_story.NameOf(this.m_story.HostPlayer()), n"TandemSpectate", "Spectate-Leave");
+      let look = this.m_gaze.Step(position, orientation, ride, TandemGazeRules.Allowed(this.m_headHidden, this.m_story.TierOf(this.m_story.HostPlayer())), 0.0);
+      orientation = Quaternion(look.i, look.j, look.k, look.r);
+    }
     if !this.m_cameraAsked {
       let spec = new DynamicEntitySpec();
       spec.templatePath = r"base\\entities\\cameras\\simple_free_camera.ent";
@@ -1306,6 +1350,7 @@ public class TandemSpectate {
   // Our own eyes again; the camera body goes.
   private func ReleaseCamera() -> Void {
     this.m_ping.End();
+    this.m_gaze.End();
     if this.m_cameraLive {
       this.m_cameraLive = false;
       let body = GameInstance.FindEntityByID(this.m_game, this.m_camera);
@@ -1395,6 +1440,10 @@ public class TandemSpectate {
     }
   }
 
+  public func Gaze() -> ref<TandemGaze> {
+    return this.m_gaze;
+  }
+
   // That player watches the host's moment (its puppet parked, unseen).
   public func IsSpectator(player: Uint32) -> Bool {
     return ArrayContains(this.m_spectators, player);
@@ -1468,6 +1517,9 @@ public class TandemSpectate {
         }
         TandemNative.Log(s"spectate: watching \(on ? "allowed" : "off for this session")");
       }
+    } else if StrBeginsWith(command, "story spectate turn ") {
+      // (test, guest) as if the mouse turned the picture.
+      this.m_gaze.Turn(StrAfterFirst(command, "story spectate turn "));
     } else if Equals(command, "story spectate parts") {
       this.Parts();
     } else if StrBeginsWith(command, "story spectate missing") {
@@ -1512,4 +1564,15 @@ public class TandemSpectate {
     }
     TandemNative.Log(s"spectate: on \(TandemStory.SpectateOn()), host moment \(this.m_moment) (reasons \(this.m_reasons), to watch \(TandemStory.SpectateHostWatch())), test \(TandemStory.SpectateTestOn()), in the host's moment \(TandemStory.SpectateShared()), watching \(this.m_watching) (why: \(TandemSpectate.Why(this.m_why))), camera \(this.m_cameraLive ? "the host's" : "ours"), carried \(this.m_followed)\(this.m_carried ? " (in the host's vehicle)" : ""), host's head hidden \(this.m_headHidden), spectators:\(StrLen(spectators) > 0 ? spectators : " none")");
   }
+}
+
+// Our V put aside in the host's car as we watch: no car knocks it down (its copy
+// did every 5 s all along the ride to Konpeki, told to the others, 2027-01-02).
+// job thread safe: it only reads
+@wrapMethod(PlayerPuppet)
+protected cb func OnCarHitPlayer(evt: ref<OnCarHitPlayer>) -> Bool {
+  if TandemSpectate.PutAside(this.GetGame()) {
+    return false;
+  }
+  return wrappedMethod(evt);
 }
