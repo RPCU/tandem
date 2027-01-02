@@ -428,7 +428,7 @@ What is shared, in short:
   turrets, barrels, glass and screens follow the host's game. Time of day
   and weather are the host's.
 - **Each other**: names over the other Vs, a party list under your health
-  bar, markers on the HUD, minimap and map. Pings and scanner tags reach
+  bar, markers on the HUD, minimap and map. Scanner tags reach
   your partners. Partners are in your phone's contacts: call them. To stop
   sharing scans with one, pick their name there, then **Hang up**; **Call**
   shares again. With a cyberdeck, scan a partner's V: the quickhack panel
@@ -450,9 +450,9 @@ What is shared, in short:
   fight or wanted; when they are in a guarded place, you arrive at your
   nearest fast travel point outside; you can ride in a partner's car when a seat is free ("Ride with
   NAME"). Partners may drive your cars (`lend` in `tandem.ini`).
-- **Pointing**: the scanner's tag key (the middle mouse button by default),
-  pressed outside the scanner, marks what you look at for your partners;
-  twice, it says danger.
+- **Pointing** is off: with `pings = on` in `tandem.ini`, the scanner's tag
+  key (the middle mouse button by default) marks what you look at for
+  everyone. Tagging an enemy in the scanner always reaches your partners.
 - **Each player's own**: loot (each player rolls and loots their own;
   quest items and iconics reach every V), vendors and their stock, money,
   your apartment and stash, your garage.
@@ -533,7 +533,7 @@ tandem's log and ignored. The keys most players may want: `relay` and
 | `direct`                    | `auto`                          | Through a relay, also try to reach the other player directly (lower latency, the relay as fallback). `off`: always the relay.                                                                                                                                                                                     |
 | `last_address`              | none                            | The address **Join by address** last joined (`host:port`); an empty answer there joins it again.                                                                                                                                                                                                                  |
 | `link`                      | `auto`                          | Who sees your scanner tags and Ping reveals: `auto` every partner (until you hang up on them in your phone), `ask` the partners you link with, `off` nobody.                                                                                                                                                      |
-| `pings`                     | `on`                            | `off`: you neither send nor see pings (a team target still shows).                                                                                                                                                                                                                                                |
+| `pings`                     | `off`                           | `on`: a key marks what you look at for everyone, and you see the others' marks.                                                                                                                                                                                                                                   |
 | `pose`                      | `on`                            | Exact body poses of the other players. `off`: stock animations only.                                                                                                                                                                                                                                              |
 | `story`                     | `on`                            | Share the host's story (journal, calls, texts, subtitles, choices, rewards). `off`: each game keeps its own.                                                                                                                                                                                                      |
 | `quest_freeze`              | `on`                            | Guest: your own story waits while you play in the host's, and you see the host's journal and texts. `off`: your own story runs beside it.                                                                                                                                                                         |

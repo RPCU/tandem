@@ -485,7 +485,7 @@ Ce qui est partagé, en bref :
   sont celles de l'hôte.
 - **Les autres** : leur nom au-dessus de leur V, une liste d'équipe sous
   votre jauge de santé, des marqueurs sur l'ATH, la mini-carte et la
-  carte. Les pings et les marques du scanner arrivent chez vos partenaires.
+  carte. Les marques du scanner arrivent chez vos partenaires.
   Vos partenaires sont dans les contacts de votre téléphone : appelez-les.
   Pour ne plus partager vos analyses avec l'un d'eux, choisissez son nom
   puis **Raccrocher** ; **Appeler** les partage de nouveau. Avec une
@@ -513,9 +513,10 @@ Ce qui est partagé, en bref :
   proche ; vous pouvez monter dans la voiture d'un
   partenaire quand une place est libre. Vos partenaires peuvent conduire
   vos voitures (`lend` dans `tandem.ini`).
-- **Montrer** : la touche de marquage du scanner (le bouton du milieu de la
-  souris par défaut), hors du scanner, signale à vos partenaires ce que vous
-  regardez ; deux fois de suite, c'est un danger.
+- **Montrer** est désactivé : avec `pings = on` dans `tandem.ini`, la touche
+  de marquage du scanner (le bouton du milieu de la souris par défaut)
+  signale à tous ce que vous regardez. Un ennemi marqué dans le scanner
+  l'est toujours pour vos partenaires.
 - **Propre à chaque joueur** : le butin (chacun tire et ramasse le sien ;
   les objets de quête et les armes iconiques arrivent chez chaque V), les
   vendeurs et leur stock, l'argent, votre appartement et votre coffre,

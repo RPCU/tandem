@@ -1908,3 +1908,12 @@ protected final const func IsTimeDilationActive(const stateContext: ref<StateCon
   }
   return wrappedMethod(stateContext, scriptInterface, timeDilationReason);
 }
+
+// The scanner slows nobody in a session (the user, 2027-01-02: "too annoying"):
+// its state never begins, so there is no slow world, no slow V and no bubble for
+// the others. Alone, as the game has it.
+// job thread safe: it only reads
+@wrapMethod(TimeDilationFocusModeDecisions)
+protected final const func EnterCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  return TandemNative.You() == 0u && wrappedMethod(stateContext, scriptInterface);
+}

@@ -184,6 +184,10 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
   while the map is held; if the clock does not follow the world's slow
   motion, `coop-time.md` §8 question 9, that part proves nothing).
 
+- **No slow time in a session's scanner** (the user, 2027-01-02, against the
+  bubble below): the game's state for it never begins
+  (`TimeDilationFocusModeDecisions.EnterCondition`, not run in game). What
+  follows of a scanner's bubble is for a release before it.
 - **The scanner's slow time is a bubble too** (`scripts/tandem/Time.reds`,
   2026-11-19, not yet run in game; the user: "the scanner has a bubble
   slow time too so it's standard"). It was switched off while another V
