@@ -93,6 +93,7 @@ void Story::WorldAnew() {
   // What our V wore, the prefabs we turned on, the pins we set, the watch:
   // the next checks apply them again where the host's sets still want them.
   m_restrictions.Reload();
+  m_locks.Clear();
   m_removals.clear();
   m_posture.Reload();
   m_prefabs.Reload();

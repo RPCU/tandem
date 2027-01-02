@@ -228,6 +228,9 @@ constexpr Info kCatalogue[] = {
      "near it: they break faster than the rest of it"},
     {"held device unshared", Degraded, Fallback,
      "a device in a V's hands is no sensor device: the other games' copies do not turn with it"},
+    {"stray lock", Degraded, Fallback,
+     "a guest's V was kept from something (weapons, phone, movement, fast travel) with no reason "
+     "left: lifted by the net, something else should have"},
     {"listen hub", Degraded, Fallback,
      "a conversation listened in waits on its speaker's choice: its lines and the pick, not the "
      "options"},

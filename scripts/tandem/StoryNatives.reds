@@ -414,6 +414,22 @@ public native class TandemStory extends IScriptable {
   public static native func RestrictHolds(effect: TweakDBID) -> Bool;
   public static native func RestrictOurs(effect: TweakDBID) -> Bool;
   public static native func RestrictInMoment() -> Bool;
+  // A guest's locks with no reason left (core story::Locks): what its V wears
+  // now, a quest's own lock on its fast travel (`travel`, None: none), what it
+  // is about (1 our own story waits, 2 apart, 4 our V is not free, 8 a call is
+  // on, 16 a contest). Those to lift, as indices of `on` (its size: `travel`).
+  public static native func LocksStray(on: array<TweakDBID>, travel: CName, facts: Int32, now: Float) -> array<Int32>;
+  // A guest's seat in the host's calls (core story::GuestCall): the host's call
+  // as told (1 rings, 2 on, else none), all of them or those taken, this one
+  // taken or hung up, what our phone shows now (0 none, 1 rings, 2 on; `busy`:
+  // our own call, or down), and the seat: 1 the host has a call, 2 we listen to
+  // them all, 4 we are in it, 8 we hung up on it.
+  public static native func CallTold(contact: CName, phase: Int32) -> Void;
+  public static native func CallListen(on: Bool) -> Void;
+  public static native func CallTake(inIt: Bool) -> Void;
+  public static native func CallClear(all: Bool) -> Void;
+  public static native func CallShown(busy: Bool, now: Float) -> Int32;
+  public static native func CallSeat() -> Int32;
   public static native func RestrictHostSet() -> array<TweakDBID>;
   public static native func SceneClass() -> Int32;
   public static native func SetPrivate(on: Bool) -> Void;
@@ -443,7 +459,7 @@ public native class TandemStory extends IScriptable {
   public static native func PostureStage(sceneOn: Bool, sceneTier: Int32, scenePlay: Int32, sceneCamera: Bool, finishing: Bool) -> Void;
   public static native func PostureUpdate(hostMoment: Bool, hostWatch: Bool, hostPrivate: Bool, grouped: Bool, ourAway: Bool, hostElsewhere: Bool, hostTier: Int32, hostRiding: Bool, hostFree: Bool, inVehicle: Bool, cannotLoad: Bool, hostPose: Bool, hostKnown: Bool, hostX: Float, hostY: Float, hostZ: Float, x: Float, y: Float, z: Float) -> Int32;
   public static native func PostureStance() -> Int32;
-  public static native func PostureHolds() -> array<Int32>;
+  public static native func PostureHolds(asked: Bool) -> array<Int32>;
   public static native func PostureOffer() -> Int32;
   public static native func PostureJoinGated() -> Bool;
   public static native func PostureTaken(offer: Int32) -> Void;

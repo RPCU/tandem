@@ -1665,7 +1665,9 @@ struct TandemStory : Red::IScriptable {
     std::vector<std::uint64_t> wanted;
     for (const auto &hold : holds)
       wanted.push_back(hold.value);
-    auto change = kept.Restrictions().Update(kept.Posture().InMoment(), wanted);
+    auto change =
+        kept.Restrictions().Update(kept.Posture().InMoment(), wanted,
+                                   kept.Posture().Answer().beside, Runtime::Get().HostNowUs());
     kept.Removals().insert(kept.Removals().end(), change.remove.begin(), change.remove.end());
     return Ids(change.apply);
   }
@@ -1694,6 +1696,51 @@ struct TandemStory : Red::IScriptable {
   }
   static bool RestrictOurs(Red::TweakDBID effect) {
     return Story::Get().Restrictions().Ours(effect.value);
+  }
+  // Guest, once a second: the restrictions its V wears (and `travel`, a quest's
+  // own lock on fast travel, by its reason) against the reasons there are for
+  // one (story::Locks; facts: 1 our own story waits, 2 apart, 4 our V is not
+  // free, 8 a call is on, 16 a contest). Those to lift, as indices of `on`; its
+  // size for `travel`.
+  static Red::DynArray<std::int32_t> LocksStray(Red::DynArray<Red::TweakDBID> on, Red::CName travel,
+                                                std::int32_t facts, float now) {
+    auto &kept = Story::Get();
+    std::vector<story::LockOn> locks;
+    for (const auto &id : on)
+      locks.push_back({.id = id.value, .held = kept.Restrictions().Holds(id.value)});
+    if (travel.hash != 0)
+      locks.push_back({.id = travel.hash});
+    Red::DynArray<std::int32_t> out;
+    for (const auto index : kept.Locks().Update(locks,
+                                                {.frozen = (facts & 1) != 0,
+                                                 .apart = (facts & 2) != 0,
+                                                 .busy = (facts & 4) != 0,
+                                                 .call = (facts & 8) != 0,
+                                                 .contest = (facts & 16) != 0},
+                                                now))
+      out.PushBack(index);
+    return out;
+  }
+  // Guest: its seat in the host's calls (story::GuestCall, Phone.reds).
+  static void CallTold(Red::CName contact, std::int32_t phase) {
+    Story::Get().GuestCall().Told(contact.hash, phase);
+  }
+  static void CallListen(bool on) { Story::Get().GuestCall().Listen(on); }
+  static void CallTake(bool inIt) {
+    auto &call = Story::Get().GuestCall();
+    inIt ? call.Take() : call.HangUp();
+  }
+  static void CallClear(bool all) { Story::Get().GuestCall().Clear(all); }
+  // 0 none, 1 rings, 2 on.
+  static std::int32_t CallShown(bool busy, float now) {
+    return static_cast<std::int32_t>(Story::Get().GuestCall().Shown(busy, now));
+  }
+  // 1 the host has one, 2 we listen to them all, 4 we are in this one, 8 we
+  // hung up on it.
+  static std::int32_t CallSeat() {
+    const auto &call = Story::Get().GuestCall();
+    return (call.Live() ? 1 : 0) | (call.Listens() ? 2 : 0) | (call.In() ? 4 : 0) |
+           (call.Left() ? 8 : 0);
   }
   static bool RestrictInMoment() { return Story::Get().Posture().InMoment(); }
   static Red::DynArray<Red::TweakDBID> RestrictHostSet() {
@@ -1881,9 +1928,10 @@ struct TandemStory : Red::IScriptable {
   }
   // The records held: indices of the script's list (0 NoCombat, 1
   // Invulnerable, 2 NoMovement, 3 NoCameraControl).
-  static Red::DynArray<std::int32_t> PostureHolds() {
+  // `asked`: our V was only offered the host's eyes, it does not look.
+  static Red::DynArray<std::int32_t> PostureHolds(bool asked) {
     Red::DynArray<std::int32_t> out;
-    for (const auto hold : Story::Get().Posture().Answer().holds)
+    for (const auto hold : Story::Get().Posture().Holds(asked))
       out.PushBack(hold);
     return out;
   }
@@ -3275,6 +3323,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(RestrictHolds);
   RTTI_METHOD(RestrictOurs);
   RTTI_METHOD(RestrictInMoment);
+  RTTI_METHOD(LocksStray);
+  RTTI_METHOD(CallTold);
+  RTTI_METHOD(CallListen);
+  RTTI_METHOD(CallTake);
+  RTTI_METHOD(CallClear);
+  RTTI_METHOD(CallShown);
+  RTTI_METHOD(CallSeat);
   RTTI_METHOD(RestrictHostSet);
   RTTI_METHOD(SceneClass);
   RTTI_METHOD(SetPrivate);

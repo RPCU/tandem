@@ -83,6 +83,10 @@ public class TandemDialogue {
   // show a line itself when its voice plays here: scene replay), and the
   // lines it showed.
   private let m_ownListening: Bool;
+  // What is being said on the host's call: its lines not over, when each began
+  // here. For a guest that comes back to it.
+  private let m_callLines: array<TandemStoryEvent>;
+  private let m_callAt: array<Float>;
   private let m_cbOwn: ref<CallbackHandle>;
   private let m_native: array<Uint64>;
   // Either: the stand-in ids we wrote (a line of the host's, or of a
@@ -694,6 +698,7 @@ public class TandemDialogue {
       this.m_cbOwn = board.RegisterListenerVariant(GetAllBlackboardDefs().UIGameData.ShowDialogLine, this, n"OnOwnLine");
       this.m_ownListening = true;
     }
+    this.NoteCallLine(event);
     if (event.flags & 1) != 0 {
       if ArrayContains(this.m_lines, event.line) {
         ArrayRemove(this.m_lines, event.line);
@@ -708,7 +713,7 @@ public class TandemDialogue {
       TandemNative.Log("subtitle: not shown twice (the game shows it itself)");
       return;
     }
-    // A call's lines: to who listens to the host's calls (Phone.reds Listens),
+    // A call's lines: to who is in the host's call (Phone.reds Listens),
     // or beside it. The rest as alone: whoever stands by, whatever the host is
     // on (the user, 2027-01-01), never from the host's private scene.
     if event.index != 2 && this.m_story.HostBusy() {
@@ -753,11 +758,64 @@ public class TandemDialogue {
   // are where its camera is. On a call we listen to, the host's V's own lines are
   // part of it; on one we do not, what a V says in it is heard beside that V.
   private func Heard(ofCall: Bool, ofV: Bool) -> Bool {
-    if this.m_story.WatchesHost() || (ofCall || ofV) && this.m_story.InHostCall() {
+    if this.m_story.WatchesHost() && !(ofCall && this.m_story.LeftHostCall()) || (ofCall || ofV) && this.m_story.InHostCall() {
       return true;
     }
     let metres = this.m_story.DistanceToHost();
     return (!ofCall || ofV) && metres >= 0.0 && metres <= TandemDialogue.HeardMetres();
+  }
+
+  // Said again, over, or its time run out.
+  private func DropCallLines(line: Uint64) -> Void {
+    let i = ArraySize(this.m_callLines) - 1;
+    while i >= 0 {
+      if this.m_callLines[i].line == line || this.m_now - this.m_callAt[i] > this.m_callLines[i].duration {
+        ArrayErase(this.m_callLines, i);
+        ArrayErase(this.m_callAt, i);
+      }
+      i -= 1;
+    }
+  }
+
+  private func NoteCallLine(event: TandemStoryEvent) -> Void {
+    this.DropCallLines(event.line);
+    if (event.flags & 1) == 0 && (event.index == 2 || event.player != 0u) && ArraySize(this.m_callLines) < 8 {
+      let line = event;
+      if (event.flags & 2) != 0 {
+        line.duration = 3600.0; // it stays until the host's goes
+      }
+      ArrayPush(this.m_callLines, line);
+      ArrayPush(this.m_callAt, this.m_now);
+    }
+  }
+
+  // We came into the host's call, or went out of it. In: the lines being said
+  // now, for what is left of them, nothing said before; its open choice comes by
+  // itself (HubStep). Out: its lines go (not what the host's V says beside us),
+  // and its choice.
+  public func CallTurned(on: Bool) -> Void {
+    if on {
+      let lines = this.m_callLines;
+      let at = this.m_callAt;
+      let i = 0;
+      while i < ArraySize(lines) {
+        let line = lines[i];
+        line.duration -= this.m_now - at[i];
+        if line.duration > 0.3 && !ArrayContains(this.m_lines, line.line) {
+          this.OnHostLine(line);
+        }
+        i += 1;
+      }
+      return;
+    }
+    for line in this.m_callLines {
+      if !this.Heard(line.index == 2, line.player != 0u) {
+        this.HideListened(line.line);
+      }
+    }
+    if this.HubStep() == 2 {
+      this.CloseHub();
+    }
   }
 
   // How far a talk is read and heard, from who speaks: a room's length.
@@ -940,8 +998,9 @@ public class TandemDialogue {
 
   // A call's hub (the game's phone lock) is for who listens to the host's calls;
   // the rest, within earshot.
+  // In the host's eyes, all but the choice of a call we hung up on (1: a call's).
   private func HubOfACall() -> Bool {
-    return this.m_story.InHostCall() || this.m_story.WatchesHost();
+    return this.m_story.InHostCall() || this.m_story.WatchesHost() && !((this.m_pendingFlags & 1) != 0 && this.m_story.LeftHostCall());
   }
 
   // The host's open hub is ours to see where our V stands now: within 15 m of

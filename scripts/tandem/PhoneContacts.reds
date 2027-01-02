@@ -11,6 +11,8 @@
 //   regroup action).
 // - Ask NAME to join you: a regroup offer to them (Travel.reds Offer).
 // - Listen to NAME's calls (a guest, its host): on or off (Phone.reds Listen).
+// - Join NAME's call, or hang it up, while the host is on one (Phone.reds
+//   Choose): on top of the list too, above everybody.
 // - See through NAME's optics: their eyes, our scanner (Optics.reds Look).
 //
 // The rows are the phone's own ContactData, marked by an id of ours
@@ -105,6 +107,11 @@ public class TandemPhoneContacts {
     let rows: array<ref<IScriptable>>;
     let players = this.Players();
     for player in players {
+      if this.OnCall(player) {
+        ArrayPush(rows, this.Row(player, 7, this.Label(player, 7, false), this.CallerName(player)));
+      }
+    }
+    for player in players {
       ArrayPush(rows, this.Row(player, 0, this.NameOf(player), this.StateText(player, false)));
     }
     return rows;
@@ -121,9 +128,24 @@ public class TandemPhoneContacts {
     return IsDefined(calls) && calls.Listens();
   }
 
+  // The host's call rings or is on: ours to join, or to hang up.
+  private func OnCall(player: Uint32) -> Bool {
+    let calls = this.CallsOf(player);
+    return IsDefined(calls) && calls.HostCalls();
+  }
+
+  // Who the host is talking to ("": not in our journal).
+  private func CallerName(player: Uint32) -> String {
+    let caller = this.CallsOf(player).Caller();
+    return IsDefined(caller) ? caller.GetLocalizedName(GameInstance.GetJournalManager(this.m_game)) : "";
+  }
+
   public func ActionRows(player: Uint32) -> array<ref<IScriptable>> {
     let rows: array<ref<IScriptable>>;
     let actions = this.Actions();
+    if this.OnCall(player) {
+      ArrayInsert(actions, 0, 7);
+    }
     if IsDefined(this.CallsOf(player)) {
       ArrayPush(actions, 6);
     }
@@ -141,7 +163,7 @@ public class TandemPhoneContacts {
     row.localizedPreview = about;
     row.hasValidTitle = StrLen(about) > 0;
     row.type = MessengerContactType.Contact;
-    if action == 0 {
+    if action == 0 || action == 7 {
       row.avatarID = TandemHolocall.Picture(); // the one their call shows
     }
     row.isCallable = true;
@@ -212,6 +234,10 @@ public class TandemPhoneContacts {
     if action == 6 {
       return TandemText.FE(english, this.Listens(player) ? "Phone-CallsOff" : "Phone-CallsOn", name);
     }
+    if action == 7 {
+      let calls = this.CallsOf(player);
+      return TandemText.FE(english, IsDefined(calls) && calls.Hears() ? "Phone-CallLeave" : "Phone-CallJoin", name);
+    }
     return TandemText.FE(english, "Phone-Invite", name);
   }
 
@@ -231,6 +257,10 @@ public class TandemPhoneContacts {
     }
     if action == 6 {
       return TandemText.T(english, "Phone-CallsAbout");
+    }
+    if action == 7 {
+      let calls = this.CallsOf(player);
+      return TandemText.FE(english, IsDefined(calls) && calls.Hears() ? "Phone-CallLeaveAbout" : "Phone-CallJoinAbout", name);
     }
     return TandemText.FE(english, "Phone-InviteAbout", name);
   }
@@ -340,7 +370,8 @@ public class TandemPhoneContacts {
     return done;
   }
 
-  // Ask them here (4), see through their optics (5), listen to their calls (6).
+  // Ask them here (4), see through their optics (5), listen to their calls (6),
+  // take or hang up the one they are on (7).
   private func DoMore(player: Uint32, action: Int32, name: String) -> Bool {
     if action == 5 {
       let optics = this.m_system.Optics();
@@ -352,6 +383,10 @@ public class TandemPhoneContacts {
         calls.Listen(!calls.Listens());
       }
       return IsDefined(calls);
+    }
+    if action == 7 {
+      let calls = this.CallsOf(player);
+      return IsDefined(calls) && calls.Choose(!calls.Hears());
     }
     let done = TandemTravel.OfferRegroup(this.m_game, player, 1, "") != 0u;
     if done {
@@ -385,27 +420,14 @@ public class TandemPhoneContacts {
   }
 
   private static func Verb(action: Int32) -> String {
-    if action == 1 {
-      return "call";
-    }
-    if action == 2 {
-      return "trade";
-    }
-    if action == 3 {
-      return "join";
-    }
-    if action == 5 {
-      return "look through";
-    }
-    if action == 6 {
-      return "calls of";
-    }
-    return "invite";
+    let verbs = ["open", "call", "trade", "join", "invite", "look through", "calls of", "the call of"];
+    return action >= 0 && action < ArraySize(verbs) ? verbs[action] : verbs[4];
   }
 
   // ---- tools/game.sh cmd phone ... (the scenarios) ----
   // phone | phone open | phone close | phone pick TEXT |
-  // phone call|trade|join|invite NAME | phone panel [NAME]
+  // phone call|trade|join|invite NAME | phone panel [NAME] |
+  // phone hostcall (the host's call joined or hung up, as its row)
   public func Command(command: String) -> Void {
     let words = StrSplit(command, " ");
     let verb = ArraySize(words) > 1 ? words[1] : "report";
@@ -431,6 +453,11 @@ public class TandemPhoneContacts {
         return;
       }
       TandemPartnerPanel.Report(this.m_system, this, player);
+    } else if Equals(verb, "hostcall") {
+      let story = TandemStorySystem.Get(this.m_game);
+      if IsDefined(story) {
+        this.Do(story.HostPlayer(), 7);
+      }
     } else if Equals(verb, "pick") {
       this.Pick(rest);
     } else if Equals(verb, "call") || Equals(verb, "trade") || Equals(verb, "join") || Equals(verb, "invite") {

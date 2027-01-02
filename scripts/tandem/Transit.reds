@@ -558,6 +558,12 @@ public class TandemTransit {
     TandemNative.Log(s"ride: asked to ride with player \(player) or follow");
   }
 
+  // Its question is on screen: the reject key is its own.
+  public static func Asks(game: GameInstance) -> Bool {
+    let system = TandemSystem.Of(game);
+    return IsDefined(system) && IsDefined(system.Transit()) && system.Transit().m_askedBy != 0u;
+  }
+
   // The phone key pressed: ride. The reject key held: follow. (The phone's
   // own hold on the same key opens the phone: not for us.)
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {

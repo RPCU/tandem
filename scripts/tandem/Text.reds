@@ -615,6 +615,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-prop-awake", "an object that kept rocking here may lie a little apart for the other players");
     this.Text("Tandem-Degraded-Id-prop-not-recorded", "too many moved objects: one will look unmoved to a player who comes later");
     this.Text("Tandem-Degraded-Id-break-not-relayed", "too many things broke at once: some stay whole for the other players");
+    this.Text("Tandem-Degraded-Id-stray-lock", "something that kept your V from acting, and no longer should have (lifted)");
     this.Text("Tandem-Degraded-Id-listen-hub", "the options of a conversation you listen in on: you read its lines and the choice made");
     this.Text("Tandem-Degraded-Id-listen-face", "the face of a character in a conversation you listen in on (its body follows)");
     this.Text("Tandem-Degraded-Id-own-crowd-kept", "your own passers-by and traffic where a partner's game fills the street (some are seen twice)");
@@ -1108,8 +1109,13 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Phone-OpticsAbout", "Look and scan through their eyes, quickhack what they see");
     this.Text("Tandem-Phone-CallsOn", "Listen to {1}'s calls");
     this.Text("Tandem-Phone-CallsOff", "Stop listening to {1}'s calls");
-    this.Text("Tandem-Phone-CallsAbout", "Hear and read the story's calls, and answer them");
-    this.Text("Tandem-Phone-HostOnCall", "{1} is on a call. To listen in: your phone, {1}");
+    this.Text("Tandem-Phone-CallsAbout", "Every call of the story comes to your phone too, and you may answer it");
+    this.Text("Tandem-Phone-HostOnCall", "{1} is on a call. To join it: your phone");
+    this.Text("Tandem-Phone-CallJoin", "Join {1}'s call");
+    this.Text("Tandem-Phone-CallJoinAbout", "Hear and read it, from where it is now");
+    this.Text("Tandem-Phone-CallLeave", "Hang up {1}'s call");
+    this.Text("Tandem-Phone-CallLeaveAbout", "You alone leave it: {1} stays on, and you can come back");
+    this.Text("Tandem-Phone-CallLeft", "You hung up. {1} is still on the call: join it again from your phone");
     // The quickhack panel's titles (PartnerPanel.reds): 26 letters at most, the
     // partner's name stands over them.
     this.Text("Tandem-Panel-Join", "Join them");
@@ -1577,6 +1583,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-prop-awake", "un objet qui oscillait ici peut reposer un peu ailleurs chez les autres joueurs");
     this.Text("Tandem-Degraded-Id-prop-not-recorded", "trop d'objets déplacés : l'un d'eux semblera intact à un joueur qui arrive plus tard");
     this.Text("Tandem-Degraded-Id-break-not-relayed", "trop d'objets cassés d'un coup : certains restent intacts chez les autres joueurs");
+    this.Text("Tandem-Degraded-Id-stray-lock", "ce qui empêchait votre V d'agir, et n'aurait plus dû (levé)");
     this.Text("Tandem-Degraded-Id-listen-hub", "les options d'une conversation que vous écoutez : vous en lisez les répliques et le choix fait");
     this.Text("Tandem-Degraded-Id-listen-face", "le visage d'un personnage d'une conversation que vous écoutez (son corps suit)");
     this.Text("Tandem-Degraded-Id-own-crowd-kept", "vos propres passants et votre circulation là où la partie d'un partenaire remplit la rue (certains apparaissent en double)");
@@ -2056,8 +2063,13 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Phone-OpticsAbout", "Regarder et scanner par ses yeux, pirater ce qu'il voit");
     this.Text("Tandem-Phone-CallsOn", "Écouter les appels de {1}");
     this.Text("Tandem-Phone-CallsOff", "Ne plus écouter les appels de {1}");
-    this.Text("Tandem-Phone-CallsAbout", "Entendre et lire les appels de l'histoire, et y répondre");
-    this.Text("Tandem-Phone-HostOnCall", "{1} est en appel. Pour écouter : votre téléphone, {1}");
+    this.Text("Tandem-Phone-CallsAbout", "Chaque appel de l'histoire arrive aussi sur votre téléphone, et vous pouvez y répondre");
+    this.Text("Tandem-Phone-HostOnCall", "{1} est en appel. Pour le rejoindre : votre téléphone");
+    this.Text("Tandem-Phone-CallJoin", "Rejoindre l'appel de {1}");
+    this.Text("Tandem-Phone-CallJoinAbout", "L'entendre et le lire, là où il en est");
+    this.Text("Tandem-Phone-CallLeave", "Quitter l'appel de {1}");
+    this.Text("Tandem-Phone-CallLeaveAbout", "Vous seul le quittez : {1} reste en ligne, et vous pouvez y revenir");
+    this.Text("Tandem-Phone-CallLeft", "Vous avez raccroché. {1} est toujours en appel : rejoignez-le depuis votre téléphone");
     this.Text("Tandem-Panel-Join", "Rejoindre");
     this.Text("Tandem-Panel-Invite", "Faire venir");
     this.Text("Tandem-Panel-Optics", "Voir par ses yeux");
