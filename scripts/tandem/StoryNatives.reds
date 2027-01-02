@@ -326,10 +326,10 @@ public native class TandemStory extends IScriptable {
   public static native func SendRestrictions(effects: array<TweakDBID>) -> Bool;
   // Quest prefabs (docs/architecture/story.md, "Quest prefabs"), once a
   // second: (host) ours sent when they changed, how many are on; (guest)
-  // the host's on in our world while grouped, how many of ours are on (-1
-  // unavailable). The leave: ours off (how many); the trip home's leave:
+  // the host's on in our world while `shown`, our own story's that it lacks
+  // off once `beside` the host, how many of ours are on (-1 unavailable). The leave: ours off (how many); the trip home's leave:
   // ours forgotten, none turned off (how many were on). A line for the logs.
-  public static native func PrefabsTick(host: Bool, grouped: Bool) -> Int32;
+  public static native func PrefabsTick(host: Bool, shown: Bool, beside: Bool) -> Int32;
   public static native func PrefabsLift() -> Int32;
   public static native func PrefabsForget() -> Int32;
   public static native func PrefabsReport() -> String;

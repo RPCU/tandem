@@ -1,5 +1,7 @@
 #include "tandem/hostworld.hpp"
 
+#include "tandem/owncontent.hpp"
+
 #include <algorithm>
 #include <array>
 #include <string>
@@ -9,35 +11,47 @@ namespace {
 constexpr std::string_view kFacts[] = {
 #define TANDEM_WORLD_FACT(name) name,
 #define TANDEM_WORLD_ENTRY(ref, entry, phases)
+#define TANDEM_WORLD_SPAWNER(ref)
 #define TANDEM_WORLD_NODE(ref)
 #define TANDEM_WORLD_VARIANT(prefab, name)
+#define TANDEM_WORLD_QUEST_PREFAB(ref)
 #include "host_world_catalog.inc"
 #undef TANDEM_WORLD_FACT
 #undef TANDEM_WORLD_ENTRY
+#undef TANDEM_WORLD_SPAWNER
 #undef TANDEM_WORLD_NODE
 #undef TANDEM_WORLD_VARIANT
+#undef TANDEM_WORLD_QUEST_PREFAB
 };
 constexpr Entry kEntries[] = {
 #define TANDEM_WORLD_FACT(name)
-#define TANDEM_WORLD_ENTRY(ref, entry, phases) {ref, entry, phases},
+#define TANDEM_WORLD_ENTRY(ref, entry, phases) {ref, entry, phases, false},
+#define TANDEM_WORLD_SPAWNER(ref) {ref, "None", "", true},
 #define TANDEM_WORLD_NODE(ref)
 #define TANDEM_WORLD_VARIANT(prefab, name)
+#define TANDEM_WORLD_QUEST_PREFAB(ref)
 #include "host_world_catalog.inc"
 #undef TANDEM_WORLD_FACT
 #undef TANDEM_WORLD_ENTRY
+#undef TANDEM_WORLD_SPAWNER
 #undef TANDEM_WORLD_NODE
 #undef TANDEM_WORLD_VARIANT
+#undef TANDEM_WORLD_QUEST_PREFAB
 };
 constexpr std::string_view kNodes[] = {
 #define TANDEM_WORLD_FACT(name)
 #define TANDEM_WORLD_ENTRY(ref, entry, phases)
+#define TANDEM_WORLD_SPAWNER(ref)
 #define TANDEM_WORLD_NODE(ref) ref,
 #define TANDEM_WORLD_VARIANT(prefab, name)
+#define TANDEM_WORLD_QUEST_PREFAB(ref)
 #include "host_world_catalog.inc"
 #undef TANDEM_WORLD_FACT
 #undef TANDEM_WORLD_ENTRY
+#undef TANDEM_WORLD_SPAWNER
 #undef TANDEM_WORLD_NODE
 #undef TANDEM_WORLD_VARIANT
+#undef TANDEM_WORLD_QUEST_PREFAB
 };
 struct VariantName {
   std::string_view prefab, name;
@@ -45,14 +59,50 @@ struct VariantName {
 constexpr VariantName kVariantNames[] = {
 #define TANDEM_WORLD_FACT(name)
 #define TANDEM_WORLD_ENTRY(ref, entry, phases)
+#define TANDEM_WORLD_SPAWNER(ref)
 #define TANDEM_WORLD_NODE(ref)
 #define TANDEM_WORLD_VARIANT(prefab, name) {prefab, name},
+#define TANDEM_WORLD_QUEST_PREFAB(ref)
 #include "host_world_catalog.inc"
 #undef TANDEM_WORLD_FACT
 #undef TANDEM_WORLD_ENTRY
+#undef TANDEM_WORLD_SPAWNER
 #undef TANDEM_WORLD_NODE
 #undef TANDEM_WORLD_VARIANT
+#undef TANDEM_WORLD_QUEST_PREFAB
 };
+constexpr std::string_view kStoryPrefabs[] = {
+#define TANDEM_WORLD_FACT(name)
+#define TANDEM_WORLD_ENTRY(ref, entry, phases)
+#define TANDEM_WORLD_SPAWNER(ref)
+#define TANDEM_WORLD_NODE(ref)
+#define TANDEM_WORLD_VARIANT(prefab, name)
+#define TANDEM_WORLD_QUEST_PREFAB(ref) ref,
+#include "host_world_catalog.inc"
+#undef TANDEM_WORLD_FACT
+#undef TANDEM_WORLD_ENTRY
+#undef TANDEM_WORLD_SPAWNER
+#undef TANDEM_WORLD_NODE
+#undef TANDEM_WORLD_VARIANT
+#undef TANDEM_WORLD_QUEST_PREFAB
+};
+constexpr std::string_view kNodeDefaults =
+#define TANDEM_NODE_DEFAULTS(letters) letters
+#define TANDEM_VARIANT_DEFAULTS(letters)
+#include "host_world_defaults.inc"
+    ;
+#undef TANDEM_NODE_DEFAULTS
+#undef TANDEM_VARIANT_DEFAULTS
+constexpr std::string_view kVariantDefaults =
+#define TANDEM_NODE_DEFAULTS(letters)
+#define TANDEM_VARIANT_DEFAULTS(letters) letters
+#include "host_world_defaults.inc"
+    ;
+#undef TANDEM_NODE_DEFAULTS
+#undef TANDEM_VARIANT_DEFAULTS
+// Made from this catalogue (worlddefaults.py after worldstate.py).
+static_assert(kNodeDefaults.size() == std::size(kNodes));
+static_assert(kVariantDefaults.size() == std::size(kVariantNames));
 static_assert(std::size(kFacts) <= proto::kMaxHostWorldFacts);
 static_assert(std::size(kEntries) <= proto::kMaxHostWorldEntries);
 static_assert(std::size(kNodes) <= proto::kMaxHostWorldNodes);
@@ -111,6 +161,7 @@ std::span<const Entry> Entries() { return kEntries; }
 std::span<const std::string_view> Nodes() { return kNodes; }
 std::span<const std::string_view> Prefabs() { return Table().prefabs; }
 std::span<const Variant> Variants() { return Table().variants; }
+std::span<const std::string_view> StoryPrefabs() { return kStoryPrefabs; }
 
 std::uint64_t NameHash(std::string_view name) {
   if (name.empty() || name == "None")
@@ -122,6 +173,23 @@ std::uint64_t NameHash(std::string_view name) {
   }
   return hash;
 }
+
+namespace {
+Default DefaultOf(std::string_view letters, std::uint16_t index) {
+  switch (index < letters.size() ? letters[index] : '?') {
+  case 'S':
+    return Default::Shown;
+  case 'H':
+    return Default::Hidden;
+  case '-':
+    return Default::Nothing;
+  default:
+    return Default::Unknown;
+  }
+}
+} // namespace
+Default NodeDefault(std::uint16_t index) { return DefaultOf(kNodeDefaults, index); }
+Default VariantDefault(std::uint16_t index) { return DefaultOf(kVariantDefaults, index); }
 
 std::uint32_t CatalogueHash() {
   static const std::uint32_t hash = Hash();
@@ -238,8 +306,10 @@ bool Overlay::Host(const proto::HostWorld &message) {
     if (fact.index < m_hostFacts.size())
       m_hostFacts[fact.index] = fact.value;
   for (const auto &entry : message.entries)
-    if (entry.index < m_hostEntries.size())
+    if (entry.index < m_hostEntries.size()) {
       m_hostEntries[entry.index] = static_cast<std::uint8_t>(1 + std::min<int>(entry.phase, 253));
+      m_hostHad.insert(entry.index);
+    }
   return true;
 }
 
@@ -258,10 +328,15 @@ Act Overlay::WantEntry(std::uint16_t index, bool ours) {
     return Act::None;
   m_beforeEntries.try_emplace(index, ours);
   const bool host = m_hostEntries[index] != 0;
-  if (host == ours)
+  // A spawner's one body (an NPC, a car) is the host's to show: never on here.
+  if (host == ours || (host && kEntries[index].spawner))
     return Act::None;
   ++m_entriesChanged;
   return host ? Act::Activate : Act::Deactivate;
+}
+
+bool Overlay::GoesNow(std::uint16_t index, std::int32_t bodies, float nearest, bool seen) const {
+  return !m_hostHad.contains(index) || own::PeopleGo(bodies, nearest, seen);
 }
 
 std::string_view Overlay::WantPhase(std::uint16_t index) const {
@@ -288,7 +363,9 @@ std::optional<bool> Overlay::BeforeEntry(std::uint16_t index) const {
 
 // ---- world nodes and prefab variants ----
 
-Keys::Keys() : m_nodes(std::size(kNodes), 0), m_prefabs(Table().prefabs.size(), 0) {}
+Keys::Keys()
+    : m_nodes(std::size(kNodes), 0), m_prefabs(Table().prefabs.size(), 0),
+      m_story(std::size(kStoryPrefabs), 0) {}
 
 void Keys::Node(std::uint16_t index, std::uint64_t hash) {
   if (index < m_nodes.size())
@@ -300,6 +377,20 @@ void Keys::Prefab(std::uint16_t index, std::uint64_t hash) {
     m_prefabs[index] = hash;
 }
 
+void Keys::StoryPrefab(std::uint16_t index, std::uint64_t hash) {
+  if (index < m_story.size())
+    m_story[index] = hash;
+}
+
+std::vector<std::uint64_t> Keys::StoryOf(const std::vector<std::uint64_t> &prefabs) const {
+  const std::set<std::uint64_t> story(m_story.begin(), m_story.end());
+  std::vector<std::uint64_t> out;
+  for (const auto prefab : prefabs)
+    if (prefab != 0 && story.contains(prefab))
+      out.push_back(prefab);
+  return out;
+}
+
 std::uint64_t Keys::NodeHash(std::uint16_t index) const {
   return index < m_nodes.size() ? m_nodes[index] : 0;
 }
@@ -309,8 +400,10 @@ std::uint64_t Keys::PrefabHash(std::uint16_t index) const {
 }
 
 std::size_t Keys::Resolved() const {
-  return static_cast<std::size_t>(std::ranges::count_if(m_nodes, [](auto h) { return h != 0; }) +
-                                  std::ranges::count_if(m_prefabs, [](auto h) { return h != 0; }));
+  const auto named = [](const auto &list) {
+    return static_cast<std::size_t>(std::ranges::count_if(list, [](auto h) { return h != 0; }));
+  };
+  return named(m_nodes) + named(m_prefabs) + named(m_story);
 }
 
 std::vector<Shown> Keys::NodesOf(const WorldState &state) const {
@@ -365,51 +458,61 @@ bool Overlay::HostNodes(const proto::HostWorldNodes &message) {
   m_nodesSameCatalogue = message.catalogue == CatalogueHash();
   if (!m_nodesSameCatalogue)
     return false;
-  m_hostNodes.assign(std::size(kNodes), Shown::Unset);
-  m_hostVariants.assign(Table().variants.size(), Shown::Unset);
+  m_nodes.host.assign(std::size(kNodes), Shown::Unset);
+  m_variants.host.assign(Table().variants.size(), Shown::Unset);
   const auto take = [](const std::vector<proto::HostWorldNode> &list, std::vector<Shown> &into) {
     for (const auto &node : list)
       if (node.index < into.size())
         into[node.index] = node.show ? Shown::Shown : Shown::Hidden;
   };
-  take(message.nodes, m_hostNodes);
-  take(message.variants, m_hostVariants);
+  take(message.nodes, m_nodes.host);
+  take(message.variants, m_variants.host);
   return true;
 }
 
-std::optional<bool> Overlay::Want(std::uint16_t index, Shown ours, const std::vector<Shown> &host,
-                                  std::map<std::uint16_t, Shown> &before,
-                                  std::set<std::uint16_t> &oursOnly) {
-  if (!NodesUsable() || index >= host.size())
+std::optional<bool> Overlay::Want(std::uint16_t index, Shown ours, Default unset,
+                                  Kind &kind) const {
+  if (!NodesUsable() || index >= kind.host.size())
     return std::nullopt;
-  before.try_emplace(index, ours);
-  const auto theirs = host[index];
-  if (theirs == Shown::Unset) {
-    if (ours != Shown::Unset)
-      oursOnly.insert(index);
+  kind.before.try_emplace(index, ours);
+  const auto theirs = kind.host[index];
+  if (theirs != Shown::Unset) {
+    for (auto *set : {&kind.asked, &kind.settled, &kind.putBack, &kind.oursOnly})
+      set->erase(index);
+    return ours == theirs ? std::nullopt : std::optional(theirs == Shown::Shown);
+  }
+  if (kind.settled.contains(index))
+    return std::nullopt;
+  if (unset == Default::Unknown && ours != Shown::Unset) {
+    kind.oursOnly.insert(index);
     return std::nullopt;
   }
-  oursOnly.erase(index);
-  if (ours == theirs)
+  const auto normal = unset == Default::Shown ? Shown::Shown : Shown::Hidden;
+  if (ours == Shown::Unset || unset == Default::Nothing || ours == normal) {
+    kind.settled.insert(index);
+    if (kind.asked.contains(index))
+      kind.putBack.insert(index);
     return std::nullopt;
-  return theirs == Shown::Shown;
+  }
+  kind.asked.insert(index);
+  return unset == Default::Shown;
 }
 
 std::optional<bool> Overlay::WantNode(std::uint16_t index, Shown ours) {
-  return Want(index, ours, m_hostNodes, m_beforeNodes, m_oursOnlyNodes);
+  return Want(index, ours, NodeDefault(index), m_nodes);
 }
 
 std::optional<bool> Overlay::WantVariant(std::uint16_t index, Shown ours) {
-  return Want(index, ours, m_hostVariants, m_beforeVariants, m_oursOnlyVariants);
+  return Want(index, ours, VariantDefault(index), m_variants);
 }
 
 std::optional<Shown> Overlay::BeforeNode(std::uint16_t index) const {
-  const auto it = m_beforeNodes.find(index);
-  return it == m_beforeNodes.end() ? std::nullopt : std::optional<Shown>(it->second);
+  const auto it = m_nodes.before.find(index);
+  return it == m_nodes.before.end() ? std::nullopt : std::optional<Shown>(it->second);
 }
 
 std::optional<Shown> Overlay::BeforeVariant(std::uint16_t index) const {
-  const auto it = m_beforeVariants.find(index);
-  return it == m_beforeVariants.end() ? std::nullopt : std::optional<Shown>(it->second);
+  const auto it = m_variants.before.find(index);
+  return it == m_variants.before.end() ? std::nullopt : std::optional<Shown>(it->second);
 }
 } // namespace tandem::hostworld

@@ -182,7 +182,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // TradeReason::Short (a trade cut off, trade.md); World.weatherFrom, .weatherBlend
 // and .weatherProgress (where the host's change of weather is). A game of 56
 // cannot read them.
-inline constexpr std::uint16_t kProtocolVersion = 57;
+// 58: WorldPrefabs holds up to kMaxWorldPrefabs (256 before: a game of 57
+// refuses a longer one). No message's bytes changed.
+inline constexpr std::uint16_t kProtocolVersion = 58;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3661,9 +3663,12 @@ struct ScenePlace {
 // ForceLoad (engine-knowledge §13.111). Host to guests, the whole set on
 // every change (sorted; empty: none), a story message: kept for late
 // joiners, in the story digest, an explicit "none" in a story resync. A
-// guest grouped with the host loads the same ones in its own world while
-// they last, and puts back what it loaded when it goes apart or leaves.
-inline constexpr std::size_t kMaxWorldPrefabs = 256;
+// guest in the host's world, or grouped with the host, loads the same ones in
+// its own world while they last. Every quest phase of 2.51 together names 3230
+// (tools/archive/worldstate.py): a host of 2027-01-01 was at the old bound of
+// 256 all its session, the rest cut by their hash. The set changes a few times
+// a minute at most; the largest is 32 KiB.
+inline constexpr std::size_t kMaxWorldPrefabs = 4096;
 struct WorldPrefabs {
   PlayerId player{}; // whose world (the host): set by the host's endpoint
   std::vector<std::uint64_t> prefabs;

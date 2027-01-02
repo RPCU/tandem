@@ -2039,6 +2039,40 @@ index compared). [2.5-ida] (exe, decompiled)
   meshes and their collision about (-1047, 1499, 25.9), one sector
   (`exterior_-17_23_0_0`). [2.51-offline]
 
+### 13.660 A quest's world node and variant switches only queue the change; its environment and cyberspace look (2027-01-02, the 2.51 exe decompiled, the 2.51 data counted; not run)
+
+- `questShowWorldNode_NodeType`'s execute (hash 505815993, `0x142b26ba0`):
+  the node's instance asked of the streaming, then `{instance, show}` and
+  `{ref, show}` put in the visibility system's two maps (+0x120, +0x150)
+  under its lock byte (+0x180); for a prefab, the streaming's prefab map
+  (`0x140fad700`) as for a variant; then the world state's setter. Nothing is
+  shown or hidden in the call. [2.51-offline]
+- `questTogglePrefabVariant_NodeType`'s (hash 207103505, `0x142b280e0`), per
+  (prefab, variant): `0x140fad700` sets the variant's byte in that map
+  (+0x30 of its entry; with no lock) and hands its sector range on; 1 when the
+  prefab has that variant. Then the setter (slot 59). So near the player or
+  not, the call does the same; what streams goes at the streaming's own pass.
+  [2.51-offline]
+- A node's hash in the sectors (`worldCompiledNodeInstanceSetupInfo` +0x58)
+  is the FNV-1a 64 of its whole ref **without its `#` marks**: with them only
+  refs with no alias matched. Of the catalogue's 633 story nodes, 561 are in
+  a sector (`isVisibleInGame`) or are a prefab with a variant `None`. A node
+  the story only ever shows is hidden by default in 225 of 236, one it only
+  hides shown in 46 of 47. [2.51-offline]
+- **Quest prefabs**: 3230 refs in every phase's `phasePrefabs` and
+  `phaseInstancePrefabs`; 607 in story phases alone. **Spawners**
+  (`questSpawner_NodeType`, 5553 nodes): 735 that only story phases switch and
+  no community node names. [2.51-offline]
+- **Environment**: `questPlayEnv_NodeType` (32 nodes; execute hash
+  1408703455, `0x142c67180`): loads `envParams`, keeps it in
+  `questWorldStateSystem` (slot +0x1E8 on, +0x1F0 off) and adds an area to
+  the environment system (+0x48 of it) with its blend time. Ten `.envparam`s:
+  the sandstorms (`q202`, `mq056`, `sq024`, `sq004`), the valley's dust
+  (`q114`), Mikoshi's sky (`q101`, `q110`, `q114`), clouds, a mini story's.
+  `questSetCyberspacePostFX_NodeType` (12 nodes; hash 3655934097,
+  `0x142bec700`) calls the post effect system's +0x1B0 or +0x1B8.
+  [2.51-offline]
+
 ### 13.216 How a vendor's default dialogue waits for V: its talk choice's reach; where Misty and Viktor stand (2026-12-05, read in the 2.50 archives with `tools/archive/cr2w.py` and `task re:sectors`; not run)
 
 - `misty_default.scene` (dialoguesQuests): entry `live_in` (node 1) runs

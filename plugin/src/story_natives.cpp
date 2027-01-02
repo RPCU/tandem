@@ -666,11 +666,13 @@ Red::DynArray<Red::TweakDBID> Ids(const std::vector<std::uint64_t> &effects) {
 
 std::uint8_t Byte(std::int32_t value) { return static_cast<std::uint8_t>(value); }
 
-// A prefab in our own game, for the guest's mirror (unavailable: as if off
+// Our own game's prefabs now, for the guest's mirror (unavailable: as if off
 // and nobody's, which the mirror never turns on: the caller checked first).
-prefabs::Local PrefabHere(std::uint64_t prefab) {
-  const auto here = engine::QuestPrefabState(prefab);
-  return here ? prefabs::Local{.on = here->on, .held = here->held} : prefabs::Local{};
+prefabs::Mirror::Query PrefabsHere(const engine::QuestPrefabsNow &now) {
+  return [&now](std::uint64_t prefab) {
+    const auto here = now(prefab);
+    return prefabs::Local{.on = here.on, .held = here.held};
+  };
 }
 
 // The mirror's steps made in our world, logged; answers how many of ours
@@ -1254,19 +1256,26 @@ struct TandemStory : Red::IScriptable {
 
   // Once a second. Host: our quests' prefabs now, sent when they changed;
   // answers how many are on. Guest: the host's set made true in our world
-  // while `grouped` (tandem.ini quest_prefabs), what we turned on put back
-  // when not; answers how many of ours are on. -1: unavailable (the layout
-  // check failed: said once in the log), nothing done.
-  static std::int32_t PrefabsTick(bool host, bool grouped) {
+  // while `shown` (the host's world is here, or we are grouped with the host;
+  // tandem.ini quest_prefabs), what we changed put back when not, and our own
+  // story's that the host's world lacks turned off once `beside` the host;
+  // answers how many of ours are on. -1: unavailable (the layout check
+  // failed: said once in the log), nothing done.
+  static std::int32_t PrefabsTick(bool host, bool shown, bool beside) {
     auto &story = Story::Get();
     if (host) {
       std::vector<std::uint64_t> on;
       if (!engine::QuestPrefabsOn(on))
         return -1;
-      if (on.size() > proto::kMaxWorldPrefabs)
+      const auto count = on.size();
+      if (count > proto::kMaxWorldPrefabs)
         on.resize(proto::kMaxWorldPrefabs);
       if (!story.PrefabsSaid() || on != story.PrefabsSent()) {
         log::Info("prefabs: our quests have {} prefab(s) on, said to the guests", on.size());
+        if (count > on.size())
+          Degradations::Get().Fallback(
+              "host prefabs cut",
+              std::format("our quests have {} on, {} are said", count, on.size()));
         story.PrefabsSent() = on;
         story.PrefabsSaid() = true;
         story.Send(proto::WorldPrefabs{.prefabs = on});
@@ -1275,11 +1284,18 @@ struct TandemStory : Red::IScriptable {
     }
     if (!engine::QuestPrefabsAvailable())
       return -1;
-    const bool wanted = grouped && Runtime::Get().config.questPrefabs;
+    const bool wanted = shown && Runtime::Get().config.questPrefabs;
     auto &mirror = story.Prefabs();
     const auto before = mirror.Ours().size();
     const auto reapplied = mirror.Reapplied();
-    const auto steps = mirror.Update(wanted, PrefabHere);
+    const auto put = mirror.Put().size();
+    const engine::QuestPrefabsNow now;
+    const auto steps =
+        mirror.Update(wanted, PrefabsHere(now),
+                      beside ? story.WorldKeys().StoryOf(now.On()) : std::vector<std::uint64_t>{});
+    if (mirror.Put().size() > put)
+      log::Info("prefabs: {} of our own story's off: the host's world does not have them",
+                mirror.Put().size() - put);
     // Ours that went with no step: our own quests asked for them (held), the
     // engine's to release now. Said, or a leave that finds none is a riddle.
     const auto ons = static_cast<std::size_t>(std::ranges::count_if(steps, &prefabs::Step::on));
@@ -1306,7 +1322,7 @@ struct TandemStory : Red::IScriptable {
     auto &mirror = Story::Get().Prefabs();
     const auto ours = mirror.Ours().size();
     const auto host = mirror.HostSet().size();
-    const auto steps = mirror.Lift(PrefabHere);
+    const auto steps = mirror.Lift(PrefabsHere(engine::QuestPrefabsNow{}));
     ApplyPrefabs(steps, "leave");
     const auto off =
         std::ranges::count_if(steps, [](const prefabs::Step &step) { return !step.on; });
@@ -1333,9 +1349,10 @@ struct TandemStory : Red::IScriptable {
   // `cmd story prefabs`: the handler's counts, the host's set, ours.
   static Red::CString PrefabsReport() {
     auto &mirror = Story::Get().Prefabs();
-    const auto line = std::format("{}; the host's set {}, {} of them ours, {} put on again",
+    const auto line = std::format("{}; the host's set {}, {} of them ours, {} put on again, "
+                                  "{} of our own story's off",
                                   engine::QuestPrefabsReport(), mirror.HostSet().size(),
-                                  mirror.Ours().size(), mirror.Reapplied());
+                                  mirror.Ours().size(), mirror.Reapplied(), mirror.Put().size());
     return Red::CString(line.c_str());
   }
 

@@ -31,7 +31,18 @@ struct QuestPrefabHere {
   bool on{};
   bool held{};
 };
-std::optional<QuestPrefabHere> QuestPrefabState(std::uint64_t prefab);
+// All of them as they are now, read at once (one a second asks of hundreds).
+// Unavailable: empty.
+class QuestPrefabsNow {
+public:
+  QuestPrefabsNow();
+  QuestPrefabHere operator()(std::uint64_t prefab) const;
+  // Those on (ForceLoad), sorted.
+  const std::vector<std::uint64_t> &On() const { return m_on; }
+
+private:
+  std::vector<std::uint64_t> m_on, m_held;
+};
 // Turn one on (ForceLoad) or off (Disable), the engine's way. False:
 // unavailable (nothing done).
 bool SetQuestPrefab(std::uint64_t prefab, bool on);
