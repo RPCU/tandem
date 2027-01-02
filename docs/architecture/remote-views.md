@@ -138,17 +138,15 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
   (`TandemSystem.HoldsOurV`): loaded, it would hold V for good. A save loaded
   mid-look gives the listener back (`WorldGoes`). A camera body of ours
   (`simple_free_camera.ent`, as the watch camera's) sits 0.3 m ahead of the
-  partner's eyes (`optics::kEyeAhead`: its puppet's head and hit shapes
+  partner's eyes (its puppet's head and hit shapes
   behind it), its puppet's head hidden (`TandemSpectate.HeadParts`, and
   `TandemSpectate.HideHeadOf` for the watch camera: every
   morph target mesh that is not the body's, hair and headgear by name,
   research `appearance.md` §13.516; again 4 times a second, for clothes, a
   look or a body that came since; on this game's picture alone).
   `test query optics head`: `hidden N still shown M NAMES`, M the meshes
-  drawn that are neither hidden nor the body's by name. The
-  camera axes turn our gaze off theirs as the takeover turns a camera (0.1
-  degree a mouse unit, 3.5 a stick's, by the zoom; 70 degrees aside, 45 up
-  or down, never past 85: `optics::Turned`, `EyeOf`, no roll). A tap of the phone key, or
+  drawn that are neither hidden nor the body's by name. Our own look on it and
+  the frame: below. A tap of the phone key, or
   F's release, leaves (`TandemLeaveKey`; "Back to your own eyes").
 - **The view**: the watched game sends `OpticsView` (protocol 56: the
   active camera as `SceneCamera`, at most 44 bytes, State channel) only while a
@@ -189,7 +187,12 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
   the active camera, we expect (§13.414). Measured each second while
   looking (`CheckAim`: `optics::FollowsOf`, the look-at against the view's
   ray and our V's eyes'); our V's eyes twice in a row registers `optics own
-eyes`. The look is a thin ray: 2 cm over a head it finds nothing, as on
+eyes`. So turned, it finds what we turned to, the partner's head where it was.
+  What the game's scripts judge from our V's body is judged from those eyes
+  (`Optics.reds`, end; §13.670): the 100 m of a car's four quickhacks, the 25 m of a
+  scan of someone in a car. The panel's next target (left, right, the nearest
+  as it opens) turns the picture (`gaze::Look::Toward`), not our V's camera.
+  The look is a thin ray: 2 cm over a head it finds nothing, as on
   foot, but here the partner turns the head. So the open panel's target
   stays chosen over a gap of 1.5 s (`SeatHacks.reds`
   `ResolveCurrentTarget`, `vehiclecombat::SeatTargetOf`, metres from the
@@ -215,6 +218,44 @@ eyes`. The look is a thin ray: 2 cm over a head it finds nothing, as on
   we see tagged is what our own scanner tags in the picture, and the
   partner's tags that reach us anyway over the link (`comms.md`).
 
+## Our own look through their eyes
+
+The user, 2027-01-02: "when seeing through host eyes or other player eyes make
+sure to add UI element that shows it, also if guest turn his vision somewhere he
+should be allowed to (easier to quick hack through partner eyes)". One way for
+both: a partner's optics, and the host's eyes ([`story.md`](story.md),
+"Spectating"). Code: `scripts/tandem/Gaze.reds`, core `tandem/gaze.hpp`
+(doctests `tests/gaze_test.cpp`). Not run in game.
+
+- **The frame** (`TandemGazeFrame`), from the picture live to its end, a load or
+  the session's end: a mark in each corner, "NAME's eyes" at the top
+  (`Eyes-Whose`), under it the player's own key back, drawn by the game's own
+  key hint (Codeware's `ButtonHintsManager`). None to copy, or one that draws no
+  key: its line stays in the hint bar instead. The log: `gaze: frame up: …`
+  (the key `in it` or `in the hint bar`), `gaze: frame gone`. The watched player's
+  sign is as before (`Optics-Watched`, the story tag).
+- **The look** (`gaze::Look`). The picture stays at their head, at their moment.
+  Theirs, lean too, until the mouse or the stick turns it; then ours: held in the
+  world while they turn, in a vehicle held to the vehicle; all the way round, 80
+  degrees up or down (V's own first person's). Left alone 3 s (`kHoldSeconds`) it
+  eases back to where they look by then, in 0.7 s (`kBackSeconds`); never while the
+  scanner or the quickhack panel is up (the 3 s count from their end), and a turn
+  on the way back is ours again. By time, whatever the frame rate.
+- **The input**: a listener of our V's on `CameraMouseX`, `CameraMouseY`,
+  `CameraX`, `CameraY`, as the camera takeover's. Its values are raw: the
+  player's sensitivity and inversion (`/controls/fppcameramouse`,
+  `fppcamerapad`, read each second) and the game's scales are applied as V's own
+  camera applies them (`gaze::TuneOf`, §13.670); slower through the partner's
+  scope. The stick's response curve is not. Our V's own camera is held by
+  `NoCameraControl` in both ways, so it does not turn.
+- **Said to nobody**: our Activity is where their eyes are, as before.
+- **Not in the scene's picture** (`gaze::Allowed`): a cutscene (tier 5), or from
+  tier 3 a camera out of the host's head. Theirs at once as one begins.
+- Seen with `test query gaze` (`theirs`, `our own YAW PITCH`, `going back`, `off`);
+  turned with `optics turn YAW PITCH` and `story spectate turn YAW PITCH`, degrees
+  left and up of where it is. Scenarios: `pair-eyes-optics`, `pair-eyes-host`,
+  `optics-look`.
+
 ## Where the rules live
 
 Every decision above is a function of core `tandem/remote_views.hpp`
@@ -227,8 +268,8 @@ acts. `SortOf` (what our V controls; another player's sort), `ViewOf`,
 CarBusy), `OurOwnCar`, `Changed` (Sample's log lines), `SayUnshared`,
 `SayView` (said again each 8 m, `kResendMetres`). Our V is not slowed in a
 view (`TimeBubbles::SlowFor`, `apart`). A partner's optics: `tandem/optics.hpp` (`MayLook`,
-`KeepLooking`, `KeyOf`, `WatchersOf`, `TargetOf`, `Shares`, `Turned`,
-`EyeOf`, `FollowsOf`) through `TandemOpticsRules`
+`KeepLooking`, `KeyOf`, `WatchersOf`, `TargetOf`, `Shares`,
+`FollowsOf`) through `TandemOpticsRules`
 (`plugin/src/optics_natives.cpp`, `OpticsNatives.reds`). The others' views are read from the plugin's copy of
 their activities. Script only: the game's reads, the log and HUD words
 (`SortName`, `PartyKey`), the test commands.
@@ -284,7 +325,7 @@ off`; queries `remote [player N]`, `traffic ID position`.
 - Through a partner's optics, the look-at was seen on the view's ray (2.51,
   2026-12-21 and 12-23). Measured in no game yet: the scanner and panel
   opened with the keys while looking, the
-  camera axes' signs, the quickhack's reach from a far V, the third-person
+  quickhack's reach from a far V, the third-person
   body and listener without a takeover object; a key to look in combat
   (the phone is closed then).
 - Measured in no game yet: the remote range (`player.vehicleQuickHacks.

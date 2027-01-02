@@ -383,6 +383,7 @@ found through this table, each number once.
 | 13.641 | The move component's lock: around a controller's Attach and Detach, not around its send (`0x14223A881`); two threads never detach one controller; a send meeting a detach of the game's not excluded, closed on our side | `puppets.md` |
 | 13.642 | An NPC our lists held past its world, and the release too many it makes: `gameComponent.persistentState` let go with no reference left, as the next world's systems are made; the lists weak now | `re.md` |
 | 13.643 | What silences every voice and effect at once (`st_loading_screen`, `st_bink`), who sets it, and how a queued dialog line plays: gender, event, its end | `presence.md` |
+| 13.670 | What turns V's own first person: the raw axis value, the player's sensitivity and inversion (`FPP_MouseX`…), `SensitivityConfig.Base.mouse` and `.pad`, the 80 degree limits; what the scripts judge from V's body (a car's quickhacks 100 m, a scan in a car 25 m) | `devices.md` |
 
 ## Top traps (one line each)
 

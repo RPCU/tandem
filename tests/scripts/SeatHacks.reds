@@ -137,15 +137,6 @@ public abstract class VmStubsSeatHacks {
     return none;
   }
 
-  public static func TandemOpticsRules_EyeOf(x: Float, y: Float, z: Float, i: Float, j: Float, k: Float, r: Float, yaw: Float, pitch: Float) -> TandemOpticsEye {
-    let eye: TandemOpticsEye;
-    eye.x = x;
-    eye.y = y;
-    eye.z = z;
-    eye.r = 1.0;
-    return eye;
-  }
-
   // Core's (core/src/optics.cpp KeepLooking, MayLook): 0 yes, else Why.
   public static func TandemOpticsRules_KeepLooking(session: Bool, linked: Bool, elsewhere: Bool, theyLook: Bool, distance: Float, down: Bool, mounted: Bool, scene: Bool, remote: Bool, silent: Float) -> Int32 {
     if !session {
@@ -190,6 +181,7 @@ public abstract class VmStubsSeatHacks {
 @addMethod(TandemOptics)
 public func TandemVmThrough(player: Uint32, eyes: Vector4) -> Void {
   this.m_game = GetGameInstance();
+  this.m_gaze = TandemGaze.New(this.m_game);
   this.m_target = player;
   this.m_place = eyes;
 }

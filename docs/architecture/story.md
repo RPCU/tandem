@@ -650,7 +650,9 @@ lifted`); a camera that comes after that lift takes a second short black
     - **The picture** (2027-01-02, not run in game): in the host's head the view is
       drawn at the moment its puppet is (`AtMoment`, as a partner's optics), its
       samples stamped with their frame and weighed 6 in the scene's budget; the
-      host's marker and nameplate are off. The host reads who sees through its eyes
+      host's marker and nameplate are off. Framed with whose eyes they are, and the
+      guest may look round through them (not in a cutscene):
+      [`remote-views.md`](remote-views.md), "Our own look through their eyes". The host reads who sees through its eyes
       (`Company-Watched`). Watched from elsewhere, not in the host's company, our V
       stays where it stands, seen and hurt as at a camera it took over
       (`m_alive`).

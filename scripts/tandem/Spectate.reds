@@ -129,6 +129,9 @@ public class TandemSpectate {
   private let m_testMissing: Bool;
   // Guest: the ping key on the host's picture (WatchPing.reds).
   private let m_ping: ref<TandemWatchPing>;
+  // Guest: our own look through the host's eyes, and the frame that says whose
+  // they are (Gaze.reds).
+  private let m_gaze: ref<TandemGaze>;
   // Everyone: the other guests that watch now (their puppets hidden here).
   private let m_spectators: array<Uint32>;
 
@@ -136,6 +139,8 @@ public class TandemSpectate {
     this.m_game = game;
     this.m_story = story;
     this.m_ping = TandemWatchPing.New(game);
+    this.m_gaze = TandemGaze.New(game);
+    TandemGazeFrame.Sweep();
     // A choice of another session's moment is over with it (the plugin keeps it: a
     // guest that rejoined was in the host's eyes again at once, 2026-12-31).
     TandemStory.SpectateLift();
@@ -868,6 +873,7 @@ public class TandemSpectate {
       return;
     }
     this.m_watching = false;
+    this.m_gaze.End();
     let player = GetPlayer(this.m_game);
     if IsDefined(player) && this.m_listening {
       TandemLeaveKey.Listen(player, this, false);
@@ -1052,12 +1058,13 @@ public class TandemSpectate {
     }
   }
 
-  // Guest: its copy, and where our camera was in the last picture (scene::RideLens).
-  private func SayRide() -> Void {
+  // Guest: its copy, and where our camera was in the last picture
+  // (scene::RideLens). The copy (none: the host is on foot).
+  private func SayRide() -> ref<VehicleObject> {
     let system = TandemSystem.Of(this.m_game);
     let car = IsDefined(system) ? GameInstance.FindEntityByID(this.m_game, system.CarOf(this.m_story.HostPlayer())) as VehicleObject : null;
     if !IsDefined(car) {
-      return;
+      return null;
     }
     TandemSpectate.SayCar(car);
     let shown: Transform; // assigned on every path
@@ -1065,6 +1072,7 @@ public class TandemSpectate {
       let at = Transform.GetPosition(shown);
       TandemStory.SpectateShown(at.X, at.Y, at.Z);
     }
+    return TandemRemoteView.Seated(this.m_story.HostPlayer()) ? car : null;
   }
 
   // Guest: the host's view on a camera of ours (the watch camera's way,
@@ -1072,7 +1080,7 @@ public class TandemSpectate {
   private func GuestFrame() -> Void {
     // (In its head: the view of the moment its body is drawn at, or its own
     // arms trembled in front of it.)
-    this.SayRide();
+    let ride = this.SayRide();
     let view = TandemStory.SpectateView(this.m_headHidden ? this.m_story.HostPlayer() : 0u);
     if !view.on {
       // No view yet, or a gap (a loading screen on the host): the last
@@ -1081,6 +1089,11 @@ public class TandemSpectate {
     }
     let position = Vector4(view.x, view.y, view.z, 1.0);
     let orientation = Quaternion(view.i, view.j, view.k, view.r);
+    if this.m_cameraLive {
+      this.m_gaze.Begin(this.m_story.NameOf(this.m_story.HostPlayer()), n"TandemSpectate", "Spectate-Leave");
+      let look = this.m_gaze.Step(position, orientation, ride, TandemGazeRules.Allowed(this.m_headHidden, this.m_story.TierOf(this.m_story.HostPlayer())), 0.0);
+      orientation = Quaternion(look.i, look.j, look.k, look.r);
+    }
     if !this.m_cameraAsked {
       let spec = new DynamicEntitySpec();
       spec.templatePath = r"base\\entities\\cameras\\simple_free_camera.ent";
@@ -1308,6 +1321,7 @@ public class TandemSpectate {
   // Our own eyes again; the camera body goes.
   private func ReleaseCamera() -> Void {
     this.m_ping.End();
+    this.m_gaze.End();
     if this.m_cameraLive {
       this.m_cameraLive = false;
       let body = GameInstance.FindEntityByID(this.m_game, this.m_camera);
@@ -1396,6 +1410,10 @@ public class TandemSpectate {
     }
   }
 
+  public func Gaze() -> ref<TandemGaze> {
+    return this.m_gaze;
+  }
+
   // That player watches the host's moment (its puppet parked, unseen).
   public func IsSpectator(player: Uint32) -> Bool {
     return ArrayContains(this.m_spectators, player);
@@ -1469,6 +1487,9 @@ public class TandemSpectate {
         }
         TandemNative.Log(s"spectate: watching \(on ? "allowed" : "off for this session")");
       }
+    } else if StrBeginsWith(command, "story spectate turn ") {
+      // (test, guest) as if the mouse turned the picture.
+      this.m_gaze.Turn(StrAfterFirst(command, "story spectate turn "));
     } else if Equals(command, "story spectate parts") {
       this.Parts();
     } else if StrBeginsWith(command, "story spectate missing") {
