@@ -1,7 +1,6 @@
 // Calls and texts in co-op (docs/research/coop-quests-design.md §3): both
-// phones ring in sync from the host's PhoneSystem, either player answers for
-// the crew (the first answer wins: plugin core/story CallArbiter) and the
-// answer goes to the host's phone; texts come through the journal mirror
+// phones ring in sync from the host's PhoneSystem, and the host alone answers
+// (the user, 2027-01-02); texts come through the journal mirror
 // (Story.reds) and the first reply wins. A guest presents the host's call on
 // its own HUD through its own PhoneSystem's TriggerCall (final.reds:240618),
 // with its phone facts held back, so nothing it shows can wake its own
@@ -488,22 +487,12 @@ public class TandemPhone {
       return;
     }
     let reject = event.index == 2;
-    let why = this.RefusedFor(event.player, NameToString(event.contact), IsDefined(phone) && phone.TandemCallHasChoice());
-    if StrLen(why) > 0 {
-      // Our endpoint already told every phone it was answered: it rings on.
-      if IsDefined(phone) {
-        phone.TandemRing();
-      }
-      TandemNative.Log(s"phone: player \(event.player)'s \(reject ? "reject" : "answer") refused (\(NameToString(event.contact)): \(why)), it rings on");
-      return;
+    // Our calls are ours to answer (the user, 2027-01-02). Our endpoint already told
+    // every phone it was answered: it rings on.
+    if IsDefined(phone) {
+      phone.TandemRing();
     }
-    if IsDefined(phone) && phone.TandemAnswerFor(event.contact, reject) {
-      TandemNative.Log(s"phone: \(reject ? "rejected" : "answered") by player \(event.player)");
-      this.m_story.Notice(reject ? "Phone-Declined" : "Phone-Answered", this.m_story.NameOf(event.player));
-
-    } else {
-      TandemNative.Log(s"phone: player \(event.player)'s answer came too late");
-    }
+    TandemNative.Log(s"phone: player \(event.player)'s \(reject ? "reject" : "answer") refused (\(NameToString(event.contact)): ours alone), it rings on");
   }
 
   // A guest's text reply: applied as our messenger would (ActivateReply,
@@ -589,10 +578,6 @@ public let m_tandemEnded: CName;
 @addField(PhoneSystem)
 public let m_tandemEndedAt: Float;
 
-// Host: a pickup tandem makes for a guest (not sent as ours).
-@addField(PhoneSystem)
-public let m_tandemAnswering: Bool;
-
 // Host: the ringing call this phone picked up (our own answer or reject,
 // or a guest's applied): a guest's answer heard after it is too late. Our
 // pickup and a guest's crossed: the endpoint's arbiter had the guest's
@@ -619,29 +604,6 @@ public final func TandemPresent(contact: CName, phase: Int32, playerCalling: Boo
 @addMethod(PhoneSystem)
 public final func TandemCloseContacts() -> Void {
   this.ToggleContacts(false);
-}
-
-// Host: a guest answered first: the pickup our HUD would make (:408455).
-@addMethod(PhoneSystem)
-public final func TandemAnswerFor(contact: CName, reject: Bool) -> Bool {
-  if NotEquals(this.m_LastCallInformation.callPhase, questPhoneCallPhase.IncomingCall)
-    || NotEquals(this.m_LastCallInformation.contactName, contact)
-    || Equals(this.m_tandemPicked, contact) {
-    return false;
-  }
-  let request = new PickupPhoneRequest();
-  request.CallInformation = this.m_LastCallInformation;
-  request.shouldBeRejected = reject;
-  this.m_tandemAnswering = true;
-  this.OnPickupPhone(request);
-  this.m_tandemAnswering = false;
-  return true;
-}
-
-// Host: the ringing call may be declined (a choice: answer or decline).
-@addMethod(PhoneSystem)
-public final func TandemCallHasChoice() -> Bool {
-  return this.m_LastCallInformation.isRejectable;
 }
 
 // Host: a guest's answer we refused: every phone shows our call ringing
@@ -849,7 +811,7 @@ private final func TandemSayKeyed(before: PhoneCallInformation) -> Void {
   }
 }
 
-// Guest: our answer goes to the host's phone instead of our own quests.
+// Guest: the host's call is not ours to answer.
 // Host: our own answer is sent so every phone shows it picked up.
 @wrapMethod(PhoneSystem)
 private final func OnPickupPhone(request: ref<PickupPhoneRequest>) {
@@ -866,18 +828,10 @@ private final func OnPickupPhone(request: ref<PickupPhoneRequest>) {
       story.PhoneOf().Choose(false);
       return;
     }
-    // Not ours to answer: the call rings on, the reason on our screen.
-    let why = TandemPhone.Refusal(story, NameToString(request.CallInformation.contactName), request.CallInformation.isRejectable);
-    if StrLen(why) > 0 {
-      story.Notice(why, story.NameOf(TandemStory.HostId()));
-      TandemNative.Log(s"phone: our answer not sent (\(why))");
-      return;
-    }
-    let audio = GameInstance.GetAudioSystem(this.GetGameInstance());
-    audio.Play(n"ui_phone_initiation_call_stop");
-    audio.Play(n"ui_phone_incoming_call_stop");
-    TandemStory.SendPhoneAction(1, request.CallInformation.contactName);
-    TandemNative.Log("phone: our answer sent to the host");
+    // The host's to answer, always (the user, 2027-01-02): it rings on, and we
+    // are in it once the host picks up.
+    story.Notice("Phone-HostAnswers", story.NameOf(TandemStory.HostId()));
+    TandemNative.Log("phone: the host's call is the host's to answer: it rings on");
     return;
   }
   let ringing = Equals(this.m_LastCallInformation.callPhase, questPhoneCallPhase.IncomingCall)
@@ -886,7 +840,7 @@ private final func OnPickupPhone(request: ref<PickupPhoneRequest>) {
   if ringing {
     this.m_tandemPicked = request.CallInformation.contactName;
   }
-  if IsDefined(story) && story.SendsStory() && ringing && !this.m_tandemAnswering {
+  if IsDefined(story) && story.SendsStory() && ringing {
     let info = this.m_LastCallInformation;
     TandemStory.SendCall(info.contactName, EnumInt(info.callPhase), EnumInt(info.callMode), EnumInt(info.visuals), request.shouldBeRejected ? 16 : 0, story.SenderId());
   }

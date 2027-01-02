@@ -702,6 +702,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Pause-By", "{1} paused the game");
     this.Text("Tandem-Phone-Declined", "{1} declined the call");
     this.Text("Tandem-Phone-Answered", "{1} answered the call");
+    this.Text("Tandem-Phone-HostAnswers", "{1}'s call: only they can answer");
     this.Text("Tandem-Phone-HostOnly", "Only {1} can answer this contact: it is theirs alone");
     this.Text("Tandem-Phone-Away", "Too far from {1} to answer this call");
     this.Text("Tandem-Phone-AwayReply", "Too far from {1} to reply for them");
@@ -1664,6 +1665,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Pause-By", "{1} a mis le jeu en pause");
     this.Text("Tandem-Phone-Declined", "{1} a refusé l'appel");
     this.Text("Tandem-Phone-Answered", "{1} a répondu à l'appel");
+    this.Text("Tandem-Phone-HostAnswers", "{1} est la seule personne à pouvoir répondre");
     this.Text("Tandem-Phone-HostOnly", "Ce contact est réservé à {1} : vous ne pouvez pas lui répondre");
     this.Text("Tandem-Phone-Away", "Trop loin de {1} pour répondre à cet appel");
     this.Text("Tandem-Phone-AwayReply", "Trop loin de {1} pour répondre à sa place");

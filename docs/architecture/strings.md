@@ -509,6 +509,7 @@ in either: `TandemText.Said`, above.
 | `Phone-CallsOff` | Stop listening to {1}'s calls | Ne plus écouter les appels de {1} | PhoneContacts.reds |
 | `Phone-CallsAbout` | Hear and read the story's calls, and answer them | Entendre et lire les appels de l'histoire, et y répondre | PhoneContacts.reds |
 | `Phone-HostOnCall` | {1} is on a call. To listen in: your phone, {1} | {1} est en appel. Pour écouter : votre téléphone, {1} | Phone.reds |
+| `Phone-HostAnswers` | {1}'s call: only they can answer | {1} est la seule personne à pouvoir répondre | Phone.reds |
 | `Phone-Answered` | {1} answered the call | {1} a répondu à l'appel | Phone.reds |
 
 ### Dialogue
