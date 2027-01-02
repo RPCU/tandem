@@ -371,7 +371,8 @@ write` follows `net pass` when a line was written.
   (`TestCostStreet`: 334,392 to 262,708 a round, worst 542,951 to 269,680).
   The scan of the attitudes every 2 s, 9 to 13 ms in some slow ticks, finds
   each pair where the last one left off (`TestCostAttitudes`, 120 people:
-  201,668 to 46,032). An NPC's visibility stat is read only while it sees a puppet; the devices
+  201,668 to 46,032), and goes on over the next ticks (`ScanOn`: 16 NPCs a tick,
+  then the anger; 6 ms at once in the sessions of 2027-01-01). An NPC's visibility stat is read only while it sees a puppet; the devices
   get 960 looks a second, not 32 a frame, whatever the frame rate.
 - **A flood of lines** (`tandem/log_budget.hpp`, `plugin/src/log.cpp`): most
   lines say what another game did, one each. Of one kind (its format; a

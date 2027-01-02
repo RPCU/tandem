@@ -325,6 +325,29 @@ TEST_CASE("a V is in the call's pose only standing or walking with nothing else 
   CHECK(pose::CallWeight(0.1f, false, 1.f) == 0.f);
 }
 
+TEST_CASE("a V on a call that walks and runs by turns keeps its hand down") {
+  pose::CallTurn turn;
+  bool held = false;
+  int raised = 0;
+  const auto run = [&](double from, double until, auto free) {
+    for (double t = from; t < until; t += 0.02) {
+      const bool next = turn.Next(held, free(t), t);
+      raised += next && !held;
+      held = next;
+    }
+  };
+  // Slow for 0.4 s of every 2 (the session of 2027-01-01).
+  run(0.0, 60.0, [](double t) { return std::fmod(t, 2.0) < 0.4; });
+  CHECK(raised == 0);
+  // Free for good: up after 1.2 s, once; down at once.
+  run(61.0, 62.1, [](double) { return true; });
+  CHECK_FALSE(held);
+  run(62.1, 70.0, [](double) { return true; });
+  CHECK(held);
+  CHECK(raised == 1);
+  CHECK_FALSE(turn.Next(held, false, 70.0));
+}
+
 TEST_CASE("the aiming arms blend in and out across 0.2 s") {
   CHECK(pose::AimWeight(0.f, true, 0.1f) == doctest::Approx(0.5f));
   CHECK(pose::AimWeight(0.5f, true, 0.2f) == 1.f);
