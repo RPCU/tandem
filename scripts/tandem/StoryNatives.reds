@@ -600,6 +600,13 @@ public native class TandemStory extends IScriptable {
   public static native func GuestTier(hostFlags: Int32, hostTier: Int32, hostAway: Bool, ourAway: Bool) -> Int32;
   // Near the host's V (30 m): its scene holds ours, its effects are worn.
   public static native func NearHost(distance: Float) -> Bool;
+  // Guest: in the host's story (story::Company): 1 with it, 2 not there for
+  // anybody, 4 bring our V beside it now. `placement`: RemotePlacement.
+  public static native func CompanyUpdate(inQuest: Bool, fights: Bool, tier: Int32, metres: Float, up: Float, shut: Bool, rides: Bool, placement: Int32, busy: Bool, weFight: Bool, now: Float) -> Int32;
+  public static native func CompanyClear() -> Void;
+  // Host: a guest's act on one who is not our enemy, while we are at peace in
+  // our quest (story::PeaceRefuses).
+  public static native func PeaceRefuses(inQuest: Bool, fights: Bool, tier: Int32, hostile: Bool) -> Bool;
   public static native func HoldsCombat(distance: Float, tier: Int32) -> Bool;
   public static native func HoldsGod(distance: Float, tier: Int32) -> Bool;
   // A change of the host's journal is one we take part in (150 m).

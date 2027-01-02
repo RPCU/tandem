@@ -74,8 +74,6 @@ public class TandemSpectate {
   private let m_cameraLive: Bool;
   private let m_cameraLogged: Bool;
   private let m_madeInvisible: Bool;
-  // Our V unseen in the host's peaceful moment (Truce): we did it.
-  private let m_truce: Bool;
   // Host: our V's scene tier, as last looked at (Quiet).
   private let m_tier: Int32;
   // What we took out of the picture with our V (its weapon, its clothes): given
@@ -335,7 +333,6 @@ public class TandemSpectate {
     this.Asks(player, change, why, now);
     this.TakeTalk(moment, tier);
     this.ShowHands(player, now);
-    this.Truce(player, moment && this.Peaceful(host));
     this.Offer(player, (this.m_asking || TandemStory.PostureOffer() == 3) && !this.m_watching && !this.m_finishing);
     if change == 2 && !this.m_asking {
       this.m_why = why;
@@ -481,6 +478,14 @@ public class TandemSpectate {
     return this.m_watching;
   }
 
+  // It keeps our V unseen now (Park): Company.reds leaves it so.
+  public func Parks() -> Bool {
+    if this.m_watching {
+      this.m_madeInvisible = true;
+    }
+    return this.m_watching;
+  }
+
   private func KeepPing(host: Uint32) -> Void {
     let puppet = this.m_story.PuppetOf(host);
     let through = this.m_headHidden && IsDefined(puppet) ? puppet.GetEntityID() : EntityID.FromHash(0ul);
@@ -538,14 +543,6 @@ public class TandemSpectate {
     TandemNative.Log(s"spectate: watching \(name)'s moment through their camera, our V parked: \(TandemSpectate.Why(this.m_why))");
   }
 
-  // The host's story moment, its V not fighting: a scene that holds it (tier 3 on)
-  // is no fight, whatever hunts a V meanwhile.
-  private func Peaceful(host: Uint32) -> Bool {
-    let metres = this.m_story.DistanceToHost();
-    let quiet = (TandemPresence.Flags(host) & 4) == 0 || this.m_story.TierOf(host) >= 3;
-    return quiet && metres >= 0.0 && metres <= TandemSpectate.QuietMetres();
-  }
-
   // How far from the host's V a guest's is out of its story.
   public static func QuietMetres() -> Float {
     return 60.0;
@@ -556,27 +553,7 @@ public class TandemSpectate {
   // our V hid (2027-01-01).
   public func Quiet() -> Bool {
     let player = GetPlayer(this.m_game);
-    return this.m_moment && IsDefined(player) && (this.m_tier >= 3 || !player.IsInCombat());
-  }
-
-  // Unseen by our world's cameras, turrets and people as long as it lasts: our own
-  // story never let our V in here, and at Konpeki's reception our copy of a camera
-  // had it, our security put the turrets on and the host was told of both
-  // (2027-01-01). The host's fight ends it at once.
-  private func Truce(player: ref<PlayerPuppet>, on: Bool) -> Void {
-    if on && !this.m_truce && !player.IsInvisible() {
-      player.SetInvisible(true);
-      this.m_truce = true;
-      TandemNative.Log("spectate: the host's peaceful moment: our V unseen by our world's cameras and people");
-    } else if !on && this.m_truce {
-      this.m_truce = false;
-      if !this.m_watching {
-        player.SetInvisible(false);
-      } else {
-        this.m_madeInvisible = true;
-      }
-      TandemNative.Log("spectate: our V seen again");
-    }
+    return (this.m_moment || this.m_story.OurQuest()) && IsDefined(player) && (this.m_tier >= 3 || !player.IsInCombat());
   }
 
   // What keeps our V out of the moment: unseen by the NPCs (PlayerPuppet.
@@ -937,7 +914,6 @@ public class TandemSpectate {
     let player = GetPlayer(this.m_game);
     if IsDefined(player) {
       this.Offer(player, false);
-      this.Truce(player, false);
     }
     this.ShowSpectators();
   }

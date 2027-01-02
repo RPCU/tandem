@@ -4,6 +4,7 @@
 // (scripts/tandem/Story.reds through plugin/src/story_natives.cpp). Kept
 // apart from Runtime: the story has its own messages and its own script.
 
+#include "tandem/company.hpp"
 #include "tandem/exceptions.hpp"
 #include "tandem/hostworld.hpp"
 #include "tandem/interact.hpp"
@@ -144,6 +145,8 @@ public:
   // script gathered for its next answer (PostureNear, PostureStage).
   story::Posture &Posture() { return m_posture; }
   story::PostureInput &PostureIn() { return m_postureIn; }
+  // Guest: in the host's story (story::Company, Company.reds).
+  story::Company &Company() { return m_company; }
   // The join was not offered for a gate between (to be said once).
   bool &JoinGated() { return m_joinGated; }
   bool &SpectateOff() { return m_spectateOff; }
@@ -319,6 +322,7 @@ private:
   gates::Watcher m_gateWatcher;
   story::HostMoment m_moment;
   story::Posture m_posture;
+  story::Company m_company;
   story::PostureInput m_postureIn;
   bool m_joinGated{};
   bool m_spectateOff{};

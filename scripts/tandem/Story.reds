@@ -61,6 +61,8 @@ public class TandemStorySystem extends ScriptableSystem {
   // worn while in the host's moment.
   private let m_restrictions: ref<TandemRestrictions>;
   private let m_spectate: ref<TandemSpectate>;
+  // A guest in the host's story (Company.reds).
+  private let m_company: ref<TandemCompany>;
   // The host's quest prefabs in our world, the story's gates (StoryWorld.reds).
   private let m_world: ref<TandemStoryWorld>;
   // The host's open-world activities on our map (OpenWorld.reds).
@@ -417,6 +419,8 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_restrictions.Start(this.GetGameInstance(), this);
     this.m_spectate = new TandemSpectate();
     this.m_spectate.Start(this.GetGameInstance(), this);
+    this.m_company = new TandemCompany();
+    this.m_company.Start(this.GetGameInstance(), this);
     this.m_interact = new TandemInteract();
     this.m_interact.Start(this.GetGameInstance(), this);
     this.m_world = new TandemStoryWorld();
@@ -1124,6 +1128,24 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // We present the host's call (ringing or talking): its lines and hubs
   // are everyone's on the call, wherever they stand (design §2.2, §2.4).
+  public func Company() -> ref<TandemCompany> {
+    return this.m_company;
+  }
+
+  // Guest: the host is in its quest now: a moment of it (16), its quest's hold on
+  // fast travel (128), or what it keeps from the host's V; never a private scene.
+  public func HostsQuest() -> Bool {
+    let flags = this.StoryFlagsOf(this.m_host);
+    let kept = TandemStory.RestrictHostSet();
+    let hold = (flags & 144) != 0 || ArraySize(kept) > 0;
+    return hold && (flags & 8) == 0 && this.Grouped();
+  }
+
+  // Host: ours is (the same signs).
+  public func OurQuest() -> Bool {
+    return (this.m_ourFlags & 144) != 0 && (this.m_ourFlags & 8) == 0;
+  }
+
   public func PhoneOf() -> ref<TandemPhone> {
     return this.m_phone;
   }
@@ -1770,6 +1792,7 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_lastAutosaveDrop = this.Now();
       GameInstance.GetAutoSaveSystem(this.GetGameInstance()).InvalidateAutoSaveRequests();
     }
+    this.m_company.Tick(this.Now());
     // Whether we watch the host's moment first: the holds follow it.
     this.m_spectate.GuestTick(this.Now());
     this.UpdateHolds();
@@ -2228,6 +2251,7 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_guestNotes.Forget();
     }
     this.m_scenes.Leave();
+    this.m_company.Leave();
     this.m_spectate.Leave();
     this.ReleaseHolds();
     this.TakeOffEffects();
@@ -2331,6 +2355,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_objectives.ClearPins();
     this.m_scenes.Leave();
     this.m_listen.Leave();
+    this.m_company.Leave();
     this.m_spectate.Leave();
     // What we loaded of the host's world (its quest interiors), off again.
     if IsDefined(this.m_world) {

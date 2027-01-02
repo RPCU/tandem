@@ -34,6 +34,7 @@
 #include "tandem/landing.hpp"
 #include "tandem/lipsync.hpp"
 #include "tandem/moments.hpp"
+#include "tandem/movement.hpp"
 #include "tandem/owncontent.hpp"
 #include "tandem/session.hpp"
 #include "tandem/story.hpp"
@@ -2731,6 +2732,26 @@ struct TandemStory : Red::IScriptable {
     return story::GuestTier(hostFlags, hostTier, hostAway, ourAway);
   }
   static bool NearHost(float distance) { return story::NearHost(distance); }
+  static std::int32_t CompanyUpdate(bool quest, bool fights, std::int32_t tier, float metres,
+                                    float up, bool shut, bool rides, std::int32_t placement,
+                                    bool busy, bool weFight, float now) {
+    const bool carried = placement == static_cast<std::int32_t>(movement::Placement::Platform);
+    const auto answer = Story::Get().Company().Update({.quest = quest,
+                                                       .fights = fights,
+                                                       .tier = tier,
+                                                       .metres = metres,
+                                                       .up = up,
+                                                       .shut = shut,
+                                                       .moving = rides || carried,
+                                                       .busy = busy,
+                                                       .weFight = weFight},
+                                                      now);
+    return (answer.with ? 1 : 0) | (answer.unseen ? 2 : 0) | (answer.fetch ? 4 : 0);
+  }
+  static void CompanyClear() { Story::Get().Company().Clear(); }
+  static bool PeaceRefuses(bool quest, bool fights, std::int32_t tier, bool hostile) {
+    return story::PeaceRefuses(quest, fights, tier, hostile);
+  }
   static bool HoldsCombat(float distance, std::int32_t tier) {
     return story::HoldsCombat(distance, tier);
   }
@@ -3347,6 +3368,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(NearHost);
   RTTI_METHOD(HoldsCombat);
   RTTI_METHOD(HoldsGod);
+  RTTI_METHOD(CompanyUpdate);
+  RTTI_METHOD(CompanyClear);
+  RTTI_METHOD(PeaceRefuses);
   RTTI_METHOD(TakesPart);
   RTTI_METHOD(OurFlags);
   RTTI_METHOD(HostFlagNews);

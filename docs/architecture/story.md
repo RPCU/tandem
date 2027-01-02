@@ -624,12 +624,20 @@ lifted`); a camera that comes after that lift takes a second short black
       black; read offline). One notice per moment: none for (a) and (b), `Spectate-Taken`
       for (c), `Spectate-Watching` for (d) and (f), none for (g), `Spectate-Missing` for (e) (in
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
-    - **Unseen in a peaceful moment** (`Truce`, 0.5.7, not run in game): while the
-      host's moment lasts, its V not fighting (or held by a scene, tier 3 on), the guest's V within 60 m is
-      invisible to its own world's cameras, turrets and NPCs: its own story never let
-      it into Konpeki, whose cameras raised the alarm in the host's quest
-      (2027-01-01). The host's own NPCs do not see its
-      puppet either, and those after it lose it (`Stealth.reds` `OutOfOurStory`: the host's scripts).
+    - **In the host's company** (`company.hpp` `story::Company`, `Company.reds`; the
+      user, 2027-01-02: no more moment by moment; not run in game): one rule for
+      every quest. The host is in its quest while its flags say a moment or a hold on
+      fast travel, or its set keeps something from its V (12 s on between two). A
+      guest within 60 m is with it, until the quest is over or it is 400 m off. With
+      it, and the host not fighting (or held by a scene, tier 3 on):
+      nobody sees the guest (its own world: `SetInvisible`; the host's people:
+      `Stealth.reds` `OutOfOurStory`), and its strikes, takedowns and hacks on who is
+      not the host's enemy are refused (`Restrictions.reds` `AtPeace`). Left behind, it
+      is **brought beside the host, asked nothing** (`TandemTravel.BringAlong`, behind
+      the dark): a door the quest shut with the host 8 m past it for 2 s; another
+      floor (3.5 m up or down, 12 m off) or 80 m for 8 s, once the host's ride or lift
+      stands, our V in no fight of its own; again after 15 s. An offer at a shut door
+      (`WatchDoors`) is for a guest not in its company.
     - **Taken, not asked** (the user, 2027-01-01, against the question of
       2026-12-31 below; 0.5.7, not run in game): (a) to (f) put the guest in the
       host's eyes at once, and so does a conversation of tier 3 or 4 it shares
