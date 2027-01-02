@@ -1138,8 +1138,9 @@ public class TandemStorySystem extends ScriptableSystem {
     return this.m_company;
   }
 
-  // Guest: the host is in its quest now: a moment of it (16), its quest's hold on
-  // fast travel (128), or what it keeps from the host's V; never a private scene.
+  // Guest: a quest holds the host, near its objective or not: a moment of it (16),
+  // its hold on fast travel (128), or what it keeps from the host's V; never a
+  // private scene. (Whether it is in it here and now: Company.reds.)
   public func HostsQuest() -> Bool {
     let flags = this.StoryFlagsOf(this.m_host);
     let kept = TandemStory.RestrictHostSet();
@@ -1147,9 +1148,9 @@ public class TandemStorySystem extends ScriptableSystem {
     return hold && (flags & 8) == 0 && this.Grouped();
   }
 
-  // Host: ours is (the same signs).
+  // Host: our V is in its quest, here and now (core's rule).
   public func OurQuest() -> Bool {
-    return (this.m_ourFlags & 144) != 0 && (this.m_ourFlags & 8) == 0;
+    return this.m_company.OurQuest(this.m_ourFlags, this.m_ourTier, this.m_restrictions);
   }
 
   public func PhoneOf() -> ref<TandemPhone> {

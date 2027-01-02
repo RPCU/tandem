@@ -626,23 +626,43 @@ lifted`); a camera that comes after that lift takes a second short black
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
     - **In the host's company** (`company.hpp` `story::Company`, `Company.reds`; the
       user, 2027-01-02: no more moment by moment; not run in game): one rule for
-      every quest. The host is in its quest while its flags say a moment or a hold on
-      fast travel, or its set keeps something from its V (12 s on between two). A
-      guest within 60 m is with it, until the quest is over, it is 400 m off, or past
-      60 m because it went itself: who of the two moved more since they were last
-      together (12 m) says whether the host left it or it walked off (the user,
-      2027-01-02: free to go, back by Join; only asked to watch then). Its HUD says
-      what happens (`StoryCard.reds`): a card as it is brought along or put in the
-      host's eyes, a tag at the top while nobody sees it. With
-      it, and the host not fighting (or held by a scene, tier 3 on):
-      nobody sees the guest (its own world: `SetInvisible`; the host's people:
-      `Stealth.reds` `OutOfOurStory`), and its strikes, takedowns and hacks on who is
-      not the host's enemy are refused (`Restrictions.reds` `AtPeace`). Left behind, it
-      is **brought beside the host, asked nothing** (`TandemTravel.BringAlong`, behind
-      the dark): a door the quest shut with the host 8 m past it for 2 s; another
-      floor (3.5 m up or down, 12 m off) or 80 m for 8 s, once the host's ride or lift
-      stands, our V in no fight of its own; again after 15 s. An offer at a shut door
-      (`WatchDoors`) is for a guest not in its company.
+      every quest, checked offline against 1,669 of their steps (`story-audit.md`,
+      "The company rule, step by step").
+      - _The host is in its quest_ (`story::InQuest`) in a scene (tier 2 on), a ride
+        its scene drives, a moment only its view shows, or while its story keeps from
+        its V more than what it keeps for hours (`records::kLoose`: no time skip,
+        clock, summons, crafting, calls, photo mode, zoom; the phone). Under such a
+        loose hold or a hold on fast travel (not a call's) it is, unless its
+        objective is more than 250 m away: free roam. With no sign at all it is
+        within 40 m of its objective (the tracked main, side or minor quest's, by
+        its map mappins: a mirrored journal is the host's). 12 s on between two
+        moments.
+      - _A guest_ within 60 m is with it until it goes its own way: past 60 m because
+        it opened the distance more than the host did since they were last together
+        (12 m; who follows closes it, so a convoy counts for neither), or 400 m off
+        and more than 40 m from where it was left (the user, 2027-01-02: free to go,
+        back by Join; only asked to watch then). One that stayed put is with the
+        host at any distance, and for 5 min after the quest's hold: the host drives
+        to its next place, the guest is brought there. Its HUD says what happens
+        (`StoryCard.reds`): a card as it is brought along or put in the host's eyes,
+        a tag at the top while nobody sees it.
+      - _At peace_ (the host not fighting, or held by a scene, tier 3 on; its private
+        scenes too) nobody sees a guest with it (its own world: `SetInvisible`; the
+        host's people: `Stealth.reds` `OutOfOurStory`), and its strikes, takedowns
+        and hacks on who is not the host's enemy are refused (`Restrictions.reds`
+        `AtPeace`, `story::PeaceRefuses`). Its quest's people are never a guest's to
+        hurt, in the host's fight either, nor anybody in its fist fight
+        (`FistFight`: the ring is the host's alone).
+      - _Left behind_, it is **brought beside the host, asked nothing**
+        (`TandemTravel.BringAlong`, behind the dark): a door the quest shut (locked
+        or sealed) on the straight way between, out of sight, the host 8 m off for
+        2 s; such a door within 15 m of our V and the host 30 m off for 6 s; another
+        floor (3.5 m up or down, 12 m off) for 8 s after a lift or a ride, 20 s by
+        stairs; 80 m for 8 s. Each time 4 m nearer starts the last two over: our V is
+        on its way. Once the host's ride or lift stands (a workspot or a scene's
+        animation that holds it still is no lift), our V in no fight of its own (but
+        for a door); again after 15 s; never into a private scene. An offer at a
+        shut door (`WatchDoors`) is for a guest not in its company.
     - **The picture** (2027-01-02, not run in game): in the host's head the view is
       drawn at the moment its puppet is (`AtMoment`, as a partner's optics), its
       samples stamped with their frame and weighed 6 in the scene's budget; the
